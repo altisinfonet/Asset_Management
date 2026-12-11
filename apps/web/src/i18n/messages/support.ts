@@ -110,11 +110,16 @@ export const supportMessages = {
       back: 'Back to the operator console',
     },
     operator: {
+      // the Support access column: one short badge, the full sentence and the note in its tooltip
+      badge: {
+        read_only: 'Read-only until {time}',
+        allow_changes: 'Changes allowed until {time}',
+      },
       grantedUntil: 'Support access granted until {time} ({level})',
       grantNote: 'Note: {note}',
       noGrant: 'No support access',
-      start: 'Start support session',
-      startNamed: 'Start support session in {name}',
+      // the row's Actions menu (founder 2026-12-11: no button in the Support access column)
+      startItem: 'Start support session...',
       dialogTitle: 'Start a support session in {name}',
       dialogDescription:
         'Opens {name} in support mode, {level}. The session lasts at most 1 hour and never beyond the grant ({time}). The organisation’s Administrators are emailed, and everything you look at or do is recorded in their audit log and ours.',

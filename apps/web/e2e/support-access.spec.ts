@@ -32,10 +32,10 @@ async function operatorSignIn(page: Page) {
 
 async function startSession(page: Page) {
   const acme = page.getByRole('row').filter({ hasText: 'acme-schools' });
-  await expect(acme.getByTestId('operator-support-grant')).toContainText(
-    'Support access granted until',
-  );
-  await acme.getByRole('button', { name: 'Start support session in Acme Schools' }).click();
+  // one short badge in the Support access column; the session starts from the row's Actions menu
+  await expect(acme.getByTestId('operator-support-grant')).toContainText('Read-only until');
+  await acme.getByRole('button', { name: 'Actions for Acme Schools' }).click();
+  await page.getByRole('menuitem', { name: 'Start support session...' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a support session in Acme Schools' });
   await dialog.getByLabel(/^Reason or ticket/).fill('HD-2291: labels print blank');
   await dialog.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);

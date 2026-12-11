@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell/app-shell';
@@ -62,23 +62,93 @@ describe('operator console: support sessions (ED-82)', () => {
     Object.defineProperty(window, 'location', { configurable: true, value: original });
   });
 
-  it('shows the grant on its organisation only and starts a session with a reason and the code', async () => {
+  /** Opens a row's Actions menu and returns it. */
+  async function openActions(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+    return screen.findByRole('menu');
+  }
+
+  // a short date and time: "Dec 12, 11:12 AM" (the year only when it is not this year)
+  const SHORT_TIME = String.raw`[A-Z][a-z]{2} \d{1,2},(?: \d{4},)? \d{1,2}:\d{2}\s?[AP]M`;
+
+  it('one short calm badge for a read-only grant; the full sentence and the note in its tooltip', async () => {
+    const user = userEvent.setup();
+    const { container } = renderConsole(<OrganisationsScreen />);
+    const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
+    const badge = await within(acme).findByTestId('operator-support-grant');
+    expect(badge).toHaveTextContent(new RegExp(`^Read-only until ${SHORT_TIME}$`));
+    expect(badge.className).toContain('bg-info-subtle');
+    expect(badge.className).not.toContain('warning');
+    // no button and no note line in the cell: the row stays one line high
+    expect(within(acme).queryByRole('button', { name: /support session/ })).toBeNull();
+    expect(within(acme).queryByText('Note: HD-2291')).toBeNull();
+    // screen readers get the full sentence and the note as the badge's description
+    expect(badge).toHaveAccessibleDescription(
+      /^Support access granted until .* \(Read-only\)\. Note: HD-2291$/,
+    );
+    const initech = screen.getByText('Initech Labs').closest('tr')!;
+    expect(initech).toHaveTextContent('No support access');
+
+    // keyboard focus opens the tooltip
+    act(() => badge.focus());
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent(/Support access granted until .* \(Read-only\)/);
+    expect(tooltip).toHaveTextContent('Note: HD-2291');
+    await expectNoA11yViolations(container);
+    await user.keyboard('{Escape}');
+  });
+
+  it('a grant that allows changes; the year when the grant ends in another year', async () => {
+    mutateSupport((state) => {
+      const grant = state.grants.find((g) => g.status === 'active')!;
+      grant.level = 'allow_changes';
+      grant.note = null;
+      grant.expires_at = new Date(Date.now() + 400 * 24 * 3600 * 1000).toISOString();
+    });
+    renderConsole(<OrganisationsScreen />);
+    const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
+    const badge = await within(acme).findByTestId('operator-support-grant');
+    expect(badge).toHaveTextContent(
+      new RegExp(String.raw`^Changes allowed until [A-Z][a-z]{2} \d{1,2}, \d{4}, `),
+    );
+    expect(badge).toHaveAccessibleDescription(
+      /^Support access granted until .* \(Changes allowed\)$/,
+    );
+  });
+
+  it('Start support session... is in the Actions menu only with a grant on an active organisation', async () => {
     const user = userEvent.setup();
     renderConsole(<OrganisationsScreen />);
     const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
-    await waitFor(() =>
-      expect(within(acme).getByTestId('operator-support-grant')).toHaveTextContent(
-        /Support access granted until .* \(Read-only\)/,
-      ),
-    );
-    expect(acme).toHaveTextContent('Note: HD-2291');
-    const initech = screen.getByText('Initech Labs').closest('tr')!;
-    expect(initech).toHaveTextContent('No support access');
-    expect(within(initech).queryByRole('button', { name: /support session/ })).toBeNull();
+    await within(acme).findByTestId('operator-support-grant');
+    // without a grant: no item
+    let menu = await openActions(user, 'Initech Labs');
+    expect(within(menu).queryByRole('menuitem', { name: /Start support session/ })).toBeNull();
+    await user.keyboard('{Escape}');
+    // with a grant: the first item
+    menu = await openActions(user, 'Acme Schools');
+    expect(within(menu).getAllByRole('menuitem')[0]).toHaveTextContent('Start support session...');
+    await user.keyboard('{Escape}');
+  });
 
-    await user.click(
-      within(acme).getByRole('button', { name: 'Start support session in Acme Schools' }),
-    );
+  it('a suspended organisation offers no support session, whatever its grant', async () => {
+    const user = userEvent.setup();
+    await operatorApi.suspend(MOCK_ORGANISATIONS.acme);
+    renderConsole(<OrganisationsScreen />);
+    const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
+    await waitFor(() => expect(acme).toHaveTextContent('Suspended'));
+    expect(acme).toHaveTextContent('No support access');
+    const menu = await openActions(user, 'Acme Schools');
+    expect(within(menu).queryByRole('menuitem', { name: /Start support session/ })).toBeNull();
+  });
+
+  it('starts a session from the Actions menu with a reason and the code', async () => {
+    const user = userEvent.setup();
+    renderConsole(<OrganisationsScreen />);
+    const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
+    await within(acme).findByTestId('operator-support-grant');
+    const menu = await openActions(user, 'Acme Schools');
+    await user.click(within(menu).getByRole('menuitem', { name: 'Start support session...' }));
     const dialog = await screen.findByRole('dialog', {
       name: 'Start a support session in Acme Schools',
     });

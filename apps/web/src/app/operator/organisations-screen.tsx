@@ -65,8 +65,8 @@ const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; ico
 /**
  * Operator console -> Organisations (M4-TOPS-01): every organisation with its plan and counts only
  * (never tenant data), a debounced search on name and slug, "New organisation" (creates it and
- * invites the first owner), and per row one Actions menu: resend the owner's invitation while it is
- * pending, the plan, the organisation's operator audit log, and suspend or reactivate (with a
+ * invites the first owner), and per row one Actions menu: Start support session... while a support
+ * access grant is in force (ED-82), resend the owner's invitation while it is pending, the plan, the organisation's operator audit log, and suspend or reactivate (with a
  * confirmation).
  */
 export function OrganisationsScreen() {
@@ -257,11 +257,7 @@ export function OrganisationsScreen() {
         id: 'support',
         header: t('support.access.title'),
         cell: (row) => (
-          <SupportGrantCell
-            organisation={row}
-            grant={row.status === 'active' ? grants.get(row.id) : undefined}
-            onStart={(organisation, grant) => setSupportOf({ organisation, grant })}
-          />
+          <SupportGrantCell grant={row.status === 'active' ? grants.get(row.id) : undefined} />
         ),
       },
       {
@@ -271,47 +267,62 @@ export function OrganisationsScreen() {
         align: 'end',
         // One row-actions menu (founder 2026-12-11): the separate buttons wrapped into a tall
         // stack once the Support access column made the table wide.
-        cell: (row) => (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                icon={MoreHorizontal}
-                label={t('operator.organisations.actions.menuNamed', { name: row.name })}
-                size="icon-sm"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {row.owner_status === 'invited' && row.status === 'active' ? (
-                <DropdownMenuItem disabled={resending === row.id} onSelect={() => void resend(row)}>
-                  {t('operator.organisations.actions.resend')}
+        cell: (row) => {
+          // ED-82: Start support session... only while a grant is in force on an active organisation
+          const grant = row.status === 'active' ? grants.get(row.id) : undefined;
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  icon={MoreHorizontal}
+                  label={t('operator.organisations.actions.menuNamed', { name: row.name })}
+                  size="icon-sm"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {grant ? (
+                  <DropdownMenuItem onSelect={() => setSupportOf({ organisation: row, grant })}>
+                    {t('support.operator.startItem')}
+                  </DropdownMenuItem>
+                ) : null}
+                {row.owner_status === 'invited' && row.status === 'active' ? (
+                  <DropdownMenuItem
+                    disabled={resending === row.id}
+                    onSelect={() => void resend(row)}
+                  >
+                    {t('operator.organisations.actions.resend')}
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onSelect={() => setPlanOf(row)}>
+                  {t('operator.organisations.actions.plan')}
                 </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuItem onSelect={() => setPlanOf(row)}>
-                {t('operator.organisations.actions.plan')}
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link href={routes.operatorAudit(row.id)}>
-                  {t('operator.organisations.actions.audit')}
-                </Link>
-              </DropdownMenuItem>
-              {row.status === 'active' ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-danger-text" onSelect={() => setChanging(row)}>
-                    {t('operator.organisations.actions.suspendItem')}
-                  </DropdownMenuItem>
-                </>
-              ) : row.status === 'suspended' ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setChanging(row)}>
-                    {t('operator.organisations.actions.reactivateItem')}
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ),
+                <DropdownMenuItem asChild>
+                  <Link href={routes.operatorAudit(row.id)}>
+                    {t('operator.organisations.actions.audit')}
+                  </Link>
+                </DropdownMenuItem>
+                {row.status === 'active' ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-danger-text"
+                      onSelect={() => setChanging(row)}
+                    >
+                      {t('operator.organisations.actions.suspendItem')}
+                    </DropdownMenuItem>
+                  </>
+                ) : row.status === 'suspended' ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setChanging(row)}>
+                      {t('operator.organisations.actions.reactivateItem')}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          );
+        },
       },
     ],
     [t, formatNumber, formatDate, resend, resending, grants],

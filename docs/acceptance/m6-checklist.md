@@ -256,11 +256,11 @@ export quotas (6); refunding paid but unfinished sign-ups automatically after 7 
 is over a smaller plan's limit (8; answered 2026-12-10: reminders now, and after 12 months over the oldest files are
 removed, with warnings at 30 and 7 days and a data export offered; the removal is M6-TOPS-05, not built, and the Terms
 of Service must say it).
-| S1  | Operator profile: sign in at http://localhost:3001/operator | Acme's row: **No support access**, no Start button | |
+| S1  | Operator profile: sign in at http://localhost:3001/operator | Acme's row: **No support access**; its **Actions** menu (⋯) has no **Start support session...** | |
 | S2  | Customer profile: sign in as `owner@acme.example`, **Settings > Support access** | "Support access is off. Nobody from the Asset Tracker team can look into your organisation."; the list of what support can and can never do; **24 hours** and **Read-only (recommended)** chosen | |
 | S3  | Type the note `HD-1 labels`, press **Grant support access** | "Support access is on until ..." (24 hours ahead), Read-only, the note; **Earlier grants** shows it Active; Settings > Audit log: `support.access.granted` | |
-| S4  | Operator: reload | Acme: "Support access granted until ... (Read-only)" and the note; **Start support session** | |
-| S5  | **Start support session**; type a reason, a wrong code, **Start session** | "The authenticator code is wrong or was already used." Nothing started | |
+| S4  | Operator: reload | Acme's row stays one line high: a calm badge **Read-only until ...** (date and time, no year this year); hover or Tab to it: "Support access granted until ... (Read-only)" and "Note: HD-1 labels"; its **Actions** menu (⋯) starts with **Start support session...** | |
+| S5  | **Actions** (⋯) > **Start support session...**; type a reason, a wrong code, **Start session** | "The authenticator code is wrong or was already used." Nothing started | |
 | S6  | The right code, **Start session** | The customer's app opens with a banner "Support session for Acme ... by <you> — read-only — ends at ..." (at most an hour from now) and **End session**; no bell; the user menu has no Security or Switch organisation | |
 | S7  | Customer profile: the bell and Mailpit | A notification and an email to the Administrators: who started a support session, the reason, until when | |
 | S8  | Operator in support mode: open an asset, press **Edit**, change the name, **Save** | "This is a read-only support session: nothing was changed." The asset is unchanged | |

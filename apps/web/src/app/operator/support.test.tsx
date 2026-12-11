@@ -69,7 +69,8 @@ describe('operator console: support sessions (ED-82)', () => {
   }
 
   // a short date and time: "Dec 12, 11:12 AM" (the year only when it is not this year)
-  const SHORT_TIME = String.raw`[A-Z][a-z]{2} \d{1,2},(?: \d{4},)? \d{1,2}:\d{2}\s?[AP]M`;
+  // the time when the grant ends today, else the day (the year only when it is not this year)
+  const SHORT_TIME = String.raw`(?:\d{1,2}:\d{2}\s?[AP]M|[A-Z][a-z]{2} \d{1,2}(?:, \d{4})?)`;
 
   it('one short calm badge for a read-only grant; the full sentence and the note in its tooltip', async () => {
     const user = userEvent.setup();
@@ -109,7 +110,7 @@ describe('operator console: support sessions (ED-82)', () => {
     const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
     const badge = await within(acme).findByTestId('operator-support-grant');
     expect(badge).toHaveTextContent(
-      new RegExp(String.raw`^Changes allowed until [A-Z][a-z]{2} \d{1,2}, \d{4}, `),
+      new RegExp(String.raw`^Changes allowed until [A-Z][a-z]{2} \d{1,2}, \d{4}$`),
     );
     expect(badge).toHaveAccessibleDescription(
       /^Support access granted until .* \(Changes allowed\)$/,

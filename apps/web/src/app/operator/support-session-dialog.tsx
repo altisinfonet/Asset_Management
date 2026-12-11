@@ -35,7 +35,7 @@ export interface SupportTarget {
 
 /**
  * The organisation row's support access (ED-82), on one line (founder 2026-12-11): a short calm badge
- * "Read-only until Dec 12, 11:12 AM" (the year only when it is not this year) or "No support access"
+ * "Read-only until Dec 12" (the time instead when it ends today; the year only when it is not this year) or "No support access"
  * (no way to look in). The full sentence and the Administrator's note are in the badge's tooltip (the
  * badge takes keyboard focus) and, for screen readers, in its description. Start support session... is
  * in the row's Actions menu.
@@ -47,15 +47,23 @@ export function SupportGrantCell({ grant }: { grant: OperatorSupportGrant | unde
   const thisYear =
     formatDate(grant.expires_at, { dateStyle: undefined, year: 'numeric' }) ===
     formatDate(new Date(), { dateStyle: undefined, year: 'numeric' });
-  const short = formatDateTime(grant.expires_at, {
-    dateStyle: undefined,
-    timeStyle: undefined,
-    month: 'short',
-    day: 'numeric',
-    ...(thisYear ? {} : { year: 'numeric' }),
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  // the time when it ends today, else the day (the exact time is in the tooltip): the badge stays short
+  const today =
+    formatDate(grant.expires_at, { dateStyle: 'medium' }) ===
+    formatDate(new Date(), { dateStyle: 'medium' });
+  const short = today
+    ? formatDateTime(grant.expires_at, {
+        dateStyle: undefined,
+        timeStyle: undefined,
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    : formatDate(grant.expires_at, {
+        dateStyle: undefined,
+        month: 'short',
+        day: 'numeric',
+        ...(thisYear ? {} : { year: 'numeric' }),
+      });
   const full = t('support.operator.grantedUntil', {
     time: formatDateTime(grant.expires_at),
     level: t(`support.access.levelShort.${grant.level}`),

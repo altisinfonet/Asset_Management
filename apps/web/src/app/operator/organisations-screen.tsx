@@ -230,22 +230,19 @@ export function OrganisationsScreen() {
         header: t('operator.organisations.columns.name'),
         sticky: true,
         sortable: true,
-        cell: (row) => (
-          <span className="flex flex-col">
-            <span className="font-medium">{row.name}</span>
-            <span className="font-tag text-sm text-muted">{row.slug}</span>
-          </span>
-        ),
-      },
-      {
-        id: 'status',
-        header: t('operator.organisations.columns.status'),
+        // the status under the name (founder 2026-12-11: the table fits a laptop screen without scrolling)
         cell: (row) => {
           const style = STATUS_STYLE[row.status];
           return (
-            <Badge tone={style.tone} icon={style.icon} data-testid={`status-${row.slug}`}>
-              {t(`operator.organisations.status.${row.status}`)}
-            </Badge>
+            <span className="flex flex-col">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-medium">{row.name}</span>
+                <Badge tone={style.tone} icon={style.icon} data-testid={`status-${row.slug}`}>
+                  {t(`operator.organisations.status.${row.status}`)}
+                </Badge>
+              </span>
+              <span className="font-tag text-sm text-muted">{row.slug}</span>
+            </span>
           );
         },
       },

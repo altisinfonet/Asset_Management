@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.5** (Delete my account on the web and the phone, erasure after 7 days, the public deletion page; Expo SDK 58 patch updates). Tag `v0.6.5`; see the entry below for the commit.
+**Current version: 0.6.6** (plan limits: storage, audit retention, imports and exports per plan; Settings > Plan and billing redesigned; storage over the plan with monthly reminders; the support console). Tag `v0.6.6`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.6) - Plan limits and the support console
+## 0.6.6 - 2026-12-11 - Plan limits and the support console
 
 Each plan now also limits stored files, how long the audit log is kept and how many imports and exports run at once
 (M6-TOPS-03, M6-BILL-03); paid but unfinished sign-ups are refunded. ED-81; AUDIT B.82; migrations 0600, 0640; user guide

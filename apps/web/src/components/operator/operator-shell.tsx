@@ -21,7 +21,7 @@ export function operatorLoginUrl(reason?: 'signed_out' | 'expired'): string {
 }
 
 /**
- * Frame of the signed-in operator console (M4-TOPS-01): its own header (console name, the two
+ * Frame of the signed-in operator console (M4-TOPS-01): its own header (console name, the
  * sections, the signed-in operator, Sign out). It never uses the tenant app shell or its session.
  * Without an operator session it goes to the operator sign-in.
  */
@@ -62,6 +62,8 @@ export function OperatorShell({ children }: { children: ReactNode }) {
     { href: routes.operator, label: t('operator.nav.organisations') },
     // M6-TOPS-01 (ED-78): sign-ups waiting for a second Free organisation, and the funnel
     { href: routes.operatorSignups, label: t('operatorPlan.signups.nav') },
+    // ED-83: the Contact support messages of every organisation
+    { href: routes.operatorSupportRequests(), label: t('operatorSupportRequests.nav') },
     { href: routes.operatorAudit(), label: t('operator.nav.audit') },
   ];
 

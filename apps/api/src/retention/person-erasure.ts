@@ -286,6 +286,14 @@ async function eraseTarget(
              where tenant_id = ${tenantId}::uuid
                and (subject = ${userId} or subject = any (${target.emails}::text[]))`,
         );
+        // ED-83: the operator console's copies of the login's Contact support messages (they name the person; the
+        // organisation's own rows stay, pointing at "Erased person")
+        count(
+          'identity.support_request_lookup',
+          await trx.$executeRaw`
+            delete from identity.support_request_lookup
+             where tenant_id = ${tenantId}::uuid and user_id = ${userId}::uuid`,
+        );
         // ED-80: the login's deletion requests (the operator audit row below keeps the record)
         count(
           'identity.account_deletion',

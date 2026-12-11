@@ -38,6 +38,7 @@ import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { accountDeletionHandlers } from './account-deletion-handlers';
 import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
+import { operatorSupportRequestHandlers } from './operator-support-requests';
 import { pendingSignupLogin, planHandlers } from './plan-handlers';
 import {
   currentOrganisationKey,
@@ -357,6 +358,7 @@ export const handlers: HttpHandler[] = [
   // M6-TOPS-06 (ED-83): Contact support
   ...helpHandlers,
   ...operatorHandlers,
+  ...operatorSupportRequestHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,
   // M5-LIC: software licences and the expiry alert settings

@@ -1239,6 +1239,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/support.ts'],
   },
   {
+    operationId: 'listOperatorSupportRequests',
+    method: 'GET',
+    path: '/v1/operator/support-requests',
+    usedIn: ['lib/operator/support-requests.ts'],
+  },
+  {
     operationId: 'listOperatorSupportSessions',
     method: 'GET',
     path: '/v1/operator/support-sessions',

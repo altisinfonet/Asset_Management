@@ -411,7 +411,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **343 operations on 250 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **344 operations on 251 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -903,6 +903,7 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | POST   | `/v1/operator/organisations/{id}/support-sessions`  | operator session (ED-58) | -        | Start a support session                            |
 | POST   | `/v1/operator/organisations/{id}/suspend`           | operator session (ED-58) | -        | Suspend an organisation                            |
 | GET    | `/v1/operator/support-grants`                       | operator session (ED-58) | -        | Organisations that granted support access          |
+| GET    | `/v1/operator/support-requests`                     | operator session (ED-58) | -        | Contact support messages of every organisation     |
 | GET    | `/v1/operator/support-sessions`                     | operator session (ED-58) | -        | Recent support sessions                            |
 | POST   | `/v1/operator/support-sessions/{id}/end`            | operator session (ED-58) | -        | End a support session                              |
 | GET    | `/v1/operator/unfinished-signups`                   | operator session (ED-58) | -        | Paid but unfinished sign-ups                       |

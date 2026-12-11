@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext, ClientInfo } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem } from '../platform/index.js';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../ports/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { supportReference } from './reference.js';
+import { supportRoles } from './support-person.js';
 import type { CreateSupportRequestBody } from './schemas.js';
 
 /** The outbox event of a new Contact support message; its subscriber sends the two emails. */
@@ -33,6 +35,11 @@ export interface SupportRequestDto {
  * entry (`support.request.created`: the reference, the category, the length of the message, never its text) and the
  * outbox event `support_request.created` (ids only). The subscriber ({@link SupportRequestMailer}) then mails the
  * support team and the person, in the relay's transaction: the emails exist if and only if the message was stored.
+ *
+ * Last, still inside the tenant transaction, the control-plane copy the operator console lists
+ * (`identity.support_request_lookup`, migration 0700, on the sign-in pool): ED-61 rule 4, like a support grant. A
+ * failure there rolls the whole message back (the person sees an error and sends again); the copy can only outlive
+ * its row if the tenant commit itself fails after the copy committed.
  */
 @Injectable()
 export class SupportRequestsService {
@@ -41,6 +48,7 @@ export class SupportRequestsService {
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly identity: IdentityDb,
   ) {}
 
   /** `POST /v1/support/requests`. */
@@ -96,6 +104,25 @@ export class SupportRequestsService {
           aggregateId: id,
           payload: { supportRequestId: id },
         });
+        const [who] = await trx.$queryRaw<
+          Array<{ user_name: string; user_email: string; tenant_name: string }>
+        >`
+          select coalesce(nullif(u.display_name, ''), u.email) as user_name, u.email as user_email,
+                 t.name as tenant_name
+            from app.user_account u
+            join app.tenant t on t.id = u.tenant_id
+           where u.id = ${auth.userId}::uuid`;
+        const roles = await supportRoles(trx, auth.userId);
+        await this.identity.tx(
+          (itx) => itx.$executeRaw`
+            insert into identity.support_request_lookup
+              (id, tenant_id, reference, organisation_name, user_id, user_name, user_email, user_roles, category,
+               message, app_version, user_agent, created_at)
+            values (${id}::uuid, ${auth.tenantId}::uuid, ${reference}, ${who!.tenant_name.slice(0, 200)},
+                    ${auth.userId}::uuid, ${who!.user_name.slice(0, 320)}, ${who!.user_email}, ${roles},
+                    ${body.category}, ${body.message}, ${appVersion}, ${client.userAgent || null},
+                    ${row!.created_at}::timestamptz)`,
+        );
         return {
           id,
           reference,

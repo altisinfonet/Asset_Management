@@ -20,6 +20,7 @@ import { custodyPhotosMessages } from './custody-photos';
 import { cameraScanMessages } from './camera-scan';
 import { orgSwitchMessages } from './org-switch';
 import { operatorMessages } from './operator';
+import { operatorSupportRequestsMessages } from './operator-support-requests';
 import { onboardingMessages } from './onboarding';
 import { dataExportMessages } from './data-export';
 import { licensesMessages } from './licenses';
@@ -595,6 +596,7 @@ export const en = {
   ...cameraScanMessages,
   ...orgSwitchMessages,
   ...operatorMessages,
+  ...operatorSupportRequestsMessages,
   ...onboardingMessages,
   ...dataExportMessages,
   ...licensesMessages,

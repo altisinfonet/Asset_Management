@@ -153,6 +153,8 @@ describe('role x operation matrix', () => {
         // 0.6.7: the audit log's CSV export and its operator filter
         'exportOperatorAuditEvents',
         'listOperators',
+        // M6-TOPS-06 follow-up (ED-83): the Contact support messages of every organisation
+        'listOperatorSupportRequests',
       ].sort(),
     );
     for (const op of operatorOps) {

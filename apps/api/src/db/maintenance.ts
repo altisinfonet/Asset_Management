@@ -189,6 +189,8 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   // M6-TOPS-04 (ED-82, migration 0620): the support console reads the active grants and starts and ends sessions
   'identity.support_grant_lookup': ['SELECT'],
   'identity.support_session_lookup': ['SELECT', 'INSERT', 'UPDATE'],
+  // M6-TOPS-06 follow-up (ED-83, migration 0700): the Support requests page reads the copy of each message
+  'identity.support_request_lookup': ['SELECT'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -252,6 +254,9 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // is authenticated against its session (last seen, ended), and a revocation ends the sessions
     'identity.support_grant_lookup': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.support_session_lookup': ['SELECT', 'UPDATE'],
+    // M6-TOPS-06 follow-up (ED-83, migration 0700): the api copies each Contact support message for the operator
+    // console, blind (INSERT only, like the security log)
+    'identity.support_request_lookup': ['INSERT'],
   },
   columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
 };
@@ -463,6 +468,8 @@ export const RETENTION_IDENTITY_TABLES = [
   // M6-TOPS-04 (ED-82): its support sessions and grants (the sessions point at the grants)
   'support_session_lookup',
   'support_grant_lookup',
+  // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages
+  'support_request_lookup',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */

@@ -11776,10 +11776,121 @@
                   "value": "",
                   "description": "Only the events about this organisation.",
                   "disabled": true
+                },
+                {
+                  "key": "operator_id",
+                  "value": "",
+                  "description": "Only the events of this operator account (`GET /v1/operator/operators`).",
+                  "disabled": true
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "description": "Only this action.",
+                  "disabled": true
+                },
+                {
+                  "key": "outcome",
+                  "value": "",
+                  "description": "Only succeeded or only failed (refused) events.",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "At or after.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Before.",
+                  "disabled": true
+                },
+                {
+                  "key": "support_session_id",
+                  "value": "",
+                  "description": "Only the entries of this support session (its start, its requests, its end).",
+                  "disabled": true
+                },
+                {
+                  "key": "group",
+                  "value": "",
+                  "description": "Group the requests of each support session (`operator.support.request`) into one entry with `group` set. The grouping covers every matching request, not a page: a session is never split across pages.",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Every operator action and sign-in attempt (operator, action, organisation, time, IP), newest first, cursor-paginated. `organisation_id` narrows it to one organisation.",
+            "description": "Every operator action and sign-in attempt (operator, action, organisation, time, IP, user agent, request id, the detail), newest first, cursor-paginated; the cursor is bound to the filters. Filter by organisation, operator, action, outcome, time and support session. With `group=support_session` the requests of each support session come back as one entry (`group`: how many, how many refused, the first and last time); list them with `support_session_id` and `action=operator.support.request`. `GET /v1/operator/audit-events/export` is the same list as a CSV file.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "25b9e5ee-fb8f-4ebf-aac0-feed3d34792a",
+          "name": "Export the operator audit log (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/audit-events/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "audit-events",
+                "export"
+              ],
+              "query": [
+                {
+                  "key": "organisation_id",
+                  "value": "",
+                  "description": "Only the events about this organisation.",
+                  "disabled": true
+                },
+                {
+                  "key": "operator_id",
+                  "value": "",
+                  "description": "Only the events of this operator account (`GET /v1/operator/operators`).",
+                  "disabled": true
+                },
+                {
+                  "key": "action",
+                  "value": "",
+                  "description": "Only this action.",
+                  "disabled": true
+                },
+                {
+                  "key": "outcome",
+                  "value": "",
+                  "description": "Only succeeded or only failed (refused) events.",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "description": "At or after.",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "description": "Before.",
+                  "disabled": true
+                },
+                {
+                  "key": "support_session_id",
+                  "value": "",
+                  "description": "Only the entries of this support session (its start, its requests, its end).",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The filtered operator audit log as a CSV file (UTF-8 with a byte order mark, RFC 4180, a leading apostrophe on a cell that could be read as a formula): one line per entry, never grouped, newest first, at most 100,000 lines. Columns: `Time (UTC)`, `Operator`, `Operator id`, `Action`, `Outcome`, `Organisation`, `Organisation id`, `IP address`, `User agent`, `Request id`, `Support session`, `Method`, `Path`, `Status` (the support request's), `Details` (the rest of the detail as JSON). Redacted like the list: no secret is ever written.",
             "auth": {
               "type": "noauth"
             }
@@ -11907,6 +12018,30 @@
               ]
             },
             "description": "Counts of the self-service funnel over the last `days` (default 30): sign-ups started, emails verified, organisations created, checkouts, and of those organisations how many reached the first asset, 100 assets and the first label sheet (the activation timestamps the console last counted).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "d1db1607-392e-4420-a426-6be795dbf555",
+          "name": "Operator accounts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/operators",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "operators"
+              ]
+            },
+            "description": "Every operator account (name, email, last sign-in), by name: the audit log's operator filter. Accounts are created, reset and disabled by the CLI only.",
             "auth": {
               "type": "noauth"
             }

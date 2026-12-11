@@ -597,6 +597,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/support.ts'],
   },
   {
+    operationId: 'exportOperatorAuditEvents',
+    method: 'GET',
+    path: '/v1/operator/audit-events/export',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'extendLoan',
     method: 'POST',
     path: '/v1/loans/{id}/extend',
@@ -1218,6 +1224,12 @@ export const UI_ACTIONS = [
     operationId: 'listOperatorOrganisations',
     method: 'GET',
     path: '/v1/operator/organisations',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'listOperators',
+    method: 'GET',
+    path: '/v1/operator/operators',
     usedIn: ['lib/operator/api.ts'],
   },
   {

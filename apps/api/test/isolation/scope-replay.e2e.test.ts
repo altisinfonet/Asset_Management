@@ -1170,6 +1170,11 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
       'post /v1/operator/support-sessions/:id/end':
         'operator console (ED-58, ED-82): no tenant credential is accepted, control-plane rows only; the session it starts is replayed by test/isolation/support-isolation (test/support-access)',
+      // 0.6.7: the operator audit log's CSV export and the operator accounts (test/operator/operator-audit)
+      'get /v1/operator/audit-events/export':
+        'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'get /v1/operator/operators':
+        'operator console (ED-58): no tenant credential is accepted, control-plane rows only (test/operator)',
       'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
       'post /v1/signup':
         'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',

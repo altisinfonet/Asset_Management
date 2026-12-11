@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import {
   Body,
   Controller,
@@ -9,6 +10,7 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { Client, type ClientInfo, OperatorOnly, Public } from '../auth/index.js';
@@ -20,7 +22,9 @@ import { OperatorOrganisationsService } from './operator-organisations.service.j
 import { OperatorPlansService } from './operator-plans.service.js';
 import { OperatorSupportService } from './operator-support.service.js';
 import {
+  type AuditFilters,
   type AuditListQuery,
+  auditExportQuery,
   auditListQuery,
   type CreateOrganisationBody,
   funnelQuery,
@@ -145,6 +149,30 @@ export class OperatorController {
   @NoStore()
   auditEvents(@Query(new ZodValidationPipe(auditListQuery, 'query')) query: AuditListQuery) {
     return this.audit.list(query);
+  }
+
+  /** The filtered audit log as a CSV file (0.6.7): one line per entry, newest first. */
+  @Get('audit-events/export')
+  @OperatorOnly()
+  exportAuditEvents(
+    @Query(new ZodValidationPipe(auditExportQuery, 'query')) query: AuditFilters,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): StreamableFile {
+    void reply.header('cache-control', 'private, no-store');
+    void reply.header('x-content-type-options', 'nosniff');
+    const day = new Date().toISOString().slice(0, 10);
+    return new StreamableFile(Readable.from(this.audit.exportCsv(query)), {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="operator-audit-${day}.csv"`,
+    });
+  }
+
+  /** The operator accounts (the audit log's operator filter). */
+  @Get('operators')
+  @OperatorOnly()
+  @NoStore()
+  operators() {
+    return this.audit.operators();
   }
 
   // ---- M6 (ED-77, ED-78): the Plan action, second Free organisations, the sign-up funnel

@@ -411,7 +411,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **341 operations on 248 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **343 operations on 250 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -888,10 +888,12 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | Method | Path                                                | Permission               | Requires | Purpose                                            |
 | ------ | --------------------------------------------------- | ------------------------ | -------- | -------------------------------------------------- |
 | GET    | `/v1/operator/audit-events`                         | operator session (ED-58) | -        | Operator audit log                                 |
+| GET    | `/v1/operator/audit-events/export`                  | operator session (ED-58) | -        | Export the operator audit log (CSV)                |
 | POST   | `/v1/operator/auth/login`                           | public                   | -        | Operator sign-in (password and authenticator code) |
 | POST   | `/v1/operator/auth/logout`                          | operator session (ED-58) | -        | Operator sign-out                                  |
 | GET    | `/v1/operator/auth/me`                              | operator session (ED-58) | -        | Current operator                                   |
 | GET    | `/v1/operator/funnel`                               | operator session (ED-58) | -        | The sign-up activation funnel                      |
+| GET    | `/v1/operator/operators`                            | operator session (ED-58) | -        | Operator accounts                                  |
 | GET    | `/v1/operator/organisations`                        | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
 | POST   | `/v1/operator/organisations`                        | operator session (ED-58) | -        | Create an organisation and invite its first owner  |
 | GET    | `/v1/operator/organisations/{id}/plan`              | operator session (ED-58) | -        | An organisation's plan settings                    |

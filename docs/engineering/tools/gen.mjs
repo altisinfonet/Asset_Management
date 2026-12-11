@@ -5672,6 +5672,76 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [M6-TOPS-06] END
+// [OPS-AUDIT] BEGIN The operator audit log as useful as the organisation's (founder 2026-12-11, ED-58 amendment): every
+// action as an enum (the console names each one), the user agent and request id, filters (operator, organisation,
+// action, outcome, dates, one support session), the support requests of a session grouped into one entry, the CSV
+// export of the filtered log and the list of operator accounts for the operator filter.
+{
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked (a tenant session or API key is never an operator credential).' };
+  const OP_404 = { codes: ['not-found'], text: 'The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  // apps/api/src/operator/operator-actions.ts (OPERATOR_ACTIONS; a unit test compares the two lists)
+  const ACTIONS = [
+    'operator.login', 'operator.logout',
+    'operator.organisation.create', 'operator.organisation.resend_invitation', 'operator.organisation.suspend', 'operator.organisation.reactivate',
+    'operator.organisation.api_limit_set',
+    'operator.organisation.purged', 'operator.person.erased', 'operator.retention.partitions_dropped', 'operator.retention.audit_purged',
+    'operator.organisation.plan_set', 'operator.signup.free_approved', 'operator.organisation.contract_reminder', 'operator.organisation.plan_lapsed',
+    'operator.organisation.plan_checkout', 'operator.organisation.plan_payment',
+    'operator.billing.unfinished_signup_swept', 'operator.billing.unfinished_signup_resolved',
+    'operator.support.session_started', 'operator.support.session_ended', 'operator.support.request',
+  ];
+  const auditAction = S_.OperatorAuditEvent.properties.action;
+  auditAction.enum = ACTIONS;
+  auditAction.description += ' Also `operator.organisation.api_limit_set` (an organisation\'s API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation\'s audit log deleted, ED-73), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first.';
+  Object.assign(S_.OperatorAuditEvent.properties, {
+    user_agent: nstr({ description: 'The browser of the operator (null for the scheduler, the CLI and Razorpay).' }),
+    request_id: nstr({ description: 'The `X-Request-Id` of the request that wrote the entry.' }),
+    group: {
+      ...obj({
+        kind: en(['support_session']),
+        session_id: str({ description: 'The support session.' }),
+        count: int({ minimum: 1, description: 'Requests of the session that match the filters.' }),
+        failed: int({ minimum: 0, description: 'Of those, how many were refused (`outcome: failed`: read-only, not allowed).' }),
+        first_at: dt({ description: 'The first of those requests.' }),
+        last_at: dt({ description: 'The latest of those requests (also the entry\'s `at`).' }),
+      }, ['kind', 'session_id', 'count', 'failed', 'first_at', 'last_at']),
+      type: ['object', 'null'],
+      description: 'Only with `group=support_session`: this entry stands for every request (`operator.support.request`) of one support session; its other fields are those of the latest request. `null` for an ordinary entry.',
+    },
+  });
+  S_.OperatorAuditEvent.properties.detail.description = 'What the action recorded, redacted like the organisation\'s audit log (a value under a key that names a secret is `[REDACTED]`, and so is a token-like segment of a support request\'s `path`). A plan change: `before` and `after`; a suspension: `reason`; a support session: `session_id`, `level`, `reason`, `expires_at`, `end_reason`; a support request: `session_id`, `method`, `path`, `status` and `refused` when it was refused.';
+  S_.OperatorAuditEvent.required.push('user_agent', 'request_id', 'group');
+  S_.OperatorList = obj({ data: arr(S('Operator')) }, ['data']);
+
+  const filters = [
+    qp('organisation_id', uuid(), 'Only the events about this organisation.'),
+    qp('operator_id', uuid(), 'Only the events of this operator account (`GET /v1/operator/operators`).'),
+    qp('action', en(ACTIONS), 'Only this action.'),
+    qp('outcome', en(['succeeded', 'failed']), 'Only succeeded or only failed (refused) events.'),
+    qp('from', dt(), 'At or after.'),
+    qp('to', dt(), 'Before.'),
+    qp('support_session_id', uuid(), 'Only the entries of this support session (its start, its requests, its end).'),
+  ];
+  const list = doc.paths['/v1/operator/audit-events'].get;
+  list.parameters = [P('Cursor'), P('Limit'), ...filters, qp('group', en(['support_session']), 'Group the requests of each support session (`operator.support.request`) into one entry with `group` set. The grouping covers every matching request, not a page: a session is never split across pages.')];
+  list.description = 'Every operator action and sign-in attempt (operator, action, organisation, time, IP, user agent, request id, the detail), newest first, cursor-paginated; the cursor is bound to the filters. Filter by organisation, operator, action, outcome, time and support session. With `group=support_session` the requests of each support session come back as one entry (`group`: how many, how many refused, the first and last time); list them with `support_session_id` and `action=operator.support.request`. `GET /v1/operator/audit-events/export` is the same list as a CSV file.';
+
+  addOp('/v1/operator/audit-events/export', 'get', {
+    tag: 'Operator', id: 'exportOperatorAuditEvents', summary: 'Export the operator audit log (CSV)', hasId: false, extensions: OPERATOR,
+    description: 'The filtered operator audit log as a CSV file (UTF-8 with a byte order mark, RFC 4180, a leading apostrophe on a cell that could be read as a formula): one line per entry, never grouped, newest first, at most 100,000 lines. Columns: `Time (UTC)`, `Operator`, `Operator id`, `Action`, `Outcome`, `Organisation`, `Organisation id`, `IP address`, `User agent`, `Request id`, `Support session`, `Method`, `Path`, `Status` (the support request\'s), `Details` (the rest of the detail as JSON). Redacted like the list: no secret is ever written.',
+    params: filters,
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: { description: 'The CSV file.', headers: { 'X-Request-Id': H('RequestId'), 'Content-Disposition': { description: 'attachment; filename="operator-audit-YYYY-MM-DD.csv"', schema: str() } }, content: { 'text/csv': { schema: str() } } } },
+  });
+  addOp('/v1/operator/operators', 'get', {
+    tag: 'Operator', id: 'listOperators', summary: 'Operator accounts', hasId: false, extensions: OPERATOR,
+    description: 'Every operator account (name, email, last sign-in), by name: the audit log\'s operator filter. Accounts are created, reset and disabled by the CLI only.',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The operator accounts.', S('OperatorList'), { replay: false }) },
+  });
+}
+// [OPS-AUDIT] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

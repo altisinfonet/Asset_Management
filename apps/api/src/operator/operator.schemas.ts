@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OPERATOR_ACTIONS } from './operator-actions.js';
 
 /** Request shapes of the operator console (contract tag Operator). */
 export const operatorLoginSchema = z
@@ -40,10 +41,24 @@ export const organisationListQuery = z.object({
   q: z.string().min(1).max(200).optional(),
 });
 
+/** The filters of the operator audit log (list and CSV export; 0.6.7 adds all but `organisation_id`). */
+const auditFilters = {
+  organisation_id: z.uuid().optional(),
+  operator_id: z.uuid().optional(),
+  action: z.enum(OPERATOR_ACTIONS).optional(),
+  outcome: z.enum(['succeeded', 'failed']).optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  support_session_id: z.uuid().optional(),
+};
+export const auditExportQuery = z.object(auditFilters);
+export type AuditFilters = z.infer<typeof auditExportQuery>;
+
 export const auditListQuery = z.object({
   cursor: z.string().max(1024).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
-  organisation_id: z.uuid().optional(),
+  ...auditFilters,
+  group: z.enum(['support_session']).optional(),
 });
 export type AuditListQuery = z.infer<typeof auditListQuery>;
 

@@ -212,8 +212,9 @@ describe('route access rules', async () => {
     const implemented = new Set(routes.map((r) => `${r.method} ${toTemplate(r.path)}`));
     const operator = operations.filter((o) => o.tag === 'Operator');
     // 9 of M4-TOPS-01, the 3 of M6 (ED-77, ED-78: the plan and the funnel; the 2 approval operations were removed in
-    // 0.6.7), the 2 of ED-81 (paid but unfinished sign-ups) and the 4 of the support console (ED-82)
-    expect(operator.length).toBe(18);
+    // 0.6.7), the 2 of ED-81 (paid but unfinished sign-ups), the 4 of the support console (ED-82) and the 2 of the
+    // audit log (0.6.7: its CSV export and the operator accounts for its filter)
+    expect(operator.length).toBe(20);
     const missing = operator
       .filter((o) => !implemented.has(`${o.method} ${o.path}`))
       .map((o) => `${o.method.toUpperCase()} ${o.path} (${o.operationId})`);

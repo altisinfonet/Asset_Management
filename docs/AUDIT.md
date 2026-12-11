@@ -4650,6 +4650,53 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   api-client, developer docs and the UI-API parity manifest (312 actions over 340 operations, 0 problems) regenerated.
   Own compose project `atnoappr` (ports 64001-64006, infrastructure only), removed afterwards.
 
+### B.87 The operator audit log made useful - 2026-12-11 (unreleased, in 0.6.7)
+
+- **Scope:** founder request 2026-12-11 (Operator console > Audit log as useful as Settings > Audit log), ED-58
+  amendment of 2026-12-11. API: `OPERATOR_ACTIONS` (`apps/api/src/operator/operator-actions.ts`, 22 actions) is the
+  contract's `OperatorAuditEvent.action` enum; `GET /v1/operator/audit-events` gains the filters `operator_id`,
+  `action`, `outcome`, `from`, `to`, `support_session_id` (bound to the cursor) and `group=support_session` (the
+  requests of a support session as one entry with `group`: count, refused, first and last time; aggregated over every
+  matching request, merged in `(at, id)` order, so pages are exact), and every entry answers `user_agent`,
+  `request_id`, `group`; the detail is redacted on read (`redactSensitive` by key, token-like path segments). New
+  operations `exportOperatorAuditEvents` (`GET /v1/operator/audit-events/export`, CSV) and `listOperators`
+  (`GET /v1/operator/operators`); contract block `[OPS-AUDIT]`, 343 operations. Migration 0680 (expand-only: two
+  indexes on `identity.operator_audit`). Web: the audit screen rebuilt (filters in the address, grouped support
+  sessions that open to their requests, the details drawer, Export CSV), labels for every action
+  (`lib/operator/audit-labels.ts`), `Select` with optional group headings; MSW handlers and a seed with sign-ins, a plan
+  change, a suspension, a scheduler entry and a support session of 20 requests. The organisations screen is untouched
+  (its **Audit log** link `?organisation=` still opens the log filtered).
+- **Security review:** operator-only routes like the rest of `/v1/operator/*` (`@OperatorOnly`, no CSRF on a GET),
+  added to the route-replay and scope-replay exemptions and the role matrix (every tenant principal refused). The
+  role `app_operator` reads only `identity.operator_audit`, `operator_account` (id, email, name, last sign-in in the
+  answer; never the password hash or TOTP secret) and `tenant_overview`: no new grant. The CSV goes through the
+  exports' writer (RFC 4180, formula guard) and the same redaction as the list; both refuse a secret under a secret's
+  key and blank out a token-like path segment even in old entries. The web hides a value under a secret's name again
+  ("Hidden"). The export is capped at 100,000 lines and streamed in pages of 1000.
+- **Tests:** API e2e `test/operator/operator-audit.e2e.test.ts` (7): every planted entry with user agent, request id and
+  redacted detail (a secret and a token path never appear); each filter and their combination; grouping across page
+  sizes 1, 2, 3 and 25 (each session exactly once, in time order, count / refused / first / last), a group following
+  the outcome filter, a group expanded by `support_session_id`; the cursor bound to the filters and `400` for bad
+  filters; the CSV (header, one line per entry, a quote and comma quoted, the formula guard, the support request's
+  columns, no secret); the operator accounts; `401` for anonymous and tenant sessions on the three routes and a `401`
+  for an operator session on a tenant route. API unit `operator-actions.test.ts` (the contract enum equals
+  `OPERATOR_ACTIONS`; every `'operator.*'` action written in `apps/api/src` is listed; redaction; CSV cells), role matrix
+  and route rules (20 operator operations). Web unit `operator-audit-labels.test.ts` (every action of the contract's
+  enum in `openapi.yaml` has words and a filter group; support request wording), `audit-screen.test.tsx` (8, axe on
+  the list, the expanded session and both drawers: grouping, expanding, plan change before / after, a hidden secret,
+  Show this support session, filters in the address, grouped action choices, `?organisation=`, CSV export),
+  `operator-handlers.test.ts` (the mock filters, groups and lists operators like the API). Mock e2e
+  `operator-audit.spec.ts` (2 flows and axe on 4 screens light and dark) and `operator.spec.ts` updated to the new
+  words.
+- **Results:** API e2e 1171/1171 directly and 1171/1171 through PgBouncer (112 files each; the S3 and ClamAV variants
+  not generated without `S3_ENDPOINT` / `CLAMD_HOST`), 0 skipped (`assert-no-skips.mjs`); API unit 1057 (85 files);
+  web unit 1450 (137 files); mock e2e 1188 passed, 0 failed, 0 skipped with `--workers=3` on a fresh `build-mock`
+  export (port 63571); `turbo lint typecheck test build --concurrency=2` 28/28; Prettier clean; Redocly lint valid;
+  migration classifier OK (0680: 2 expand), `migrate` applied 0680, schema lint 0 violations, role audit OK, `db:pull`
+  reproduces the committed `schema.prisma`; contract, API.md, api-client, developer docs and the UI-API parity manifest
+  (315 actions over 343 operations, 0 problems) regenerated and their `--check` runs clean. Own compose project
+  `atopaudit` (ports 64201-64204, infrastructure only), removed afterwards.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

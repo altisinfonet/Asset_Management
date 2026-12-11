@@ -317,3 +317,31 @@ later (question 1); `support@<your domain>` once decided (2); every signed-in pe
 support session (3); four subjects (4); 5 messages per person an hour (5); what the email to support contains (6); a
 confirmation to the person (7); the messages kept in the organisation and in its data export (8); no list in the
 operator console yet (9); guide titles until they are published (10).
+
+## Operator audit log (0.6.7)
+
+The operator console's Audit log in plain words, its filters, a support session's requests in one line, the details
+drawer and the CSV export (founder request 2026-12-11; ED-58 amendment; runbook
+[operator-console.md](../engineering/operator-console.md) section 7). About 10 minutes.
+
+- Written for **version 0.6.7** (unreleased). Before release (AUDIT B.87) the whole API suite ran directly and through
+  PgBouncer with the operator audit suite (filters, grouping across pages, the CSV, no secret in either).
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0680 runs by itself).
+- You need an operator account and, for O3-O5, a support session done earlier (the Support console section, step
+  with a few pages opened and one change refused while read-only) so the log has support requests.
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| O1  | Operator console (http://localhost:3001/operator) > **Audit log** | Filters (Operator, Organisation, Action, Outcome, From, To, **Group the requests of each support session** ticked) and the list newest first: When and who, Action **in words** ("Signed in", "Suspended organisation", "Changed plan", "Started support session", "Support session ended"...), Organisation, Outcome, **Details**. No `operator.` code in the list | |
+| O2  | Sign out, sign in once with a wrong authenticator code, then correctly; back in **Audit log** | "Sign-in failed" (Failed) and "Signed in" (Succeeded) at the top | |
+| O3  | Find the support session | One line "Support session by (you) for (organisation): N requests, hh:mm-hh:mm" with "1 refused" (or "All allowed"), between "Started support session" and "Support session ended"; no line per request | |
+| O4  | **Show the requests** on that line | The requests below it: "Support viewed assets", "Support viewed the session", "Support was refused (read-only)"...; **Hide the requests** closes them | |
+| O5  | Select the refused request (or its **Details**) | A drawer: the time to the second, you, the organisation, Failed, your IP address, request id, browser, `operator.support.request`, and Details: Method PATCH (or POST), Path, Status 403, Refused because `support-read-only`, Session. **Show this support session** filters the log to that session (a chip "Support session ..." with a remove button) | |
+| O6  | On an organisation's row in **Organisations**: **Actions** (⋯) > **Plan...**, change the asset limit, **Save**; then **Actions** > **Audit log** | The log with **Organisation** set to it; "Changed plan" on top; its **Details** show a **Changes** table with Before and After (the asset limit, the other fields unchanged) | |
+| O7  | **Action** > the list | Choices under Sign-in, Organisations, Plans and billing, Support, Data retention; choosing "Suspended organisation" lists only suspensions; the address bar keeps the filters (reload: same view) | |
+| O8  | **Outcome** Failed, then **Export CSV** | A file `operator-audit-(date).csv` opens in Excel / LibreOffice with one line per entry (support requests one by one), the columns Time (UTC), Operator, Action, Outcome, Organisation, IP address, Browser (User agent), Request id, Support session, Method, Path, Status, Details; no password, token or key anywhere | |
+| O9  | **Clear filters**; untick **Group the requests of each support session** | Every support request is its own line again | |

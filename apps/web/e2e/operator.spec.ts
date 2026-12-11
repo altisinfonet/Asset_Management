@@ -101,20 +101,27 @@ test('operator console: sign in, search, create, resend, suspend, reactivate, au
   await actions.click();
   await menu.getByRole('menuitem', { name: 'Audit log' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
-  await expect(page.getByText('Showing the events of Umbrella Health.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Organisation' })).toHaveValue('Umbrella Health');
   const events = page.getByRole('row').filter({ hasText: 'Umbrella Health' });
   await expect(events).toHaveCount(4);
-  await expect(events.nth(0)).toContainText('Reactivate organisation');
-  await expect(events.nth(1)).toContainText('Suspend organisation');
-  await expect(events.nth(2)).toContainText('Resend owner invitation');
-  await expect(events.nth(3)).toContainText('Create organisation');
+  await expect(events.nth(0)).toContainText('Reactivated organisation');
+  await expect(events.nth(1)).toContainText('Suspended organisation');
+  await expect(events.nth(2)).toContainText('Resent owner invitation');
+  await expect(events.nth(3)).toContainText('Created organisation');
 
   // the whole log also has the failed and the successful sign-in
-  await page.getByRole('link', { name: 'Show all events' }).click();
-  await expect(page.getByText('Showing the events of')).toHaveCount(0);
-  const signIns = page.getByRole('row').filter({ hasText: 'Sign-in' });
-  await expect(signIns.filter({ hasText: 'Failed' }).first()).toBeVisible();
-  await expect(signIns.filter({ hasText: 'Succeeded' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.getByRole('combobox', { name: 'Organisation' })).toHaveValue('');
+  await expect(
+    page
+      .getByRole('row')
+      .filter({ hasText: 'Sign-in failed' })
+      .filter({ hasText: 'Failed' })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('row').filter({ hasText: 'Signed in' }).filter({ hasText: 'Succeeded' }).first(),
+  ).toBeVisible();
 
   // the nav goes back to the organisations
   await page
@@ -172,7 +179,7 @@ const SCREENS: Array<{ name: string; open: (page: Page) => Promise<void> }> = [
       await signIn(page);
       await expect(row(page, 'Acme Schools')).toBeVisible();
       await page.goto('/operator/audit');
-      await expect(page.getByRole('row').filter({ hasText: 'Sign-in' }).first()).toBeVisible();
+      await expect(page.getByRole('row').filter({ hasText: 'Signed in' }).first()).toBeVisible();
     },
   },
 ];

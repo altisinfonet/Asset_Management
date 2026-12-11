@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.7** (Help and support with Contact support; the public website `apps/site`; "(optional)" form labels; the operator console: one Actions menu, organisation filters, the audit log in words with details and CSV, the support badge; no operator approval of a second Free organisation). Tag `v0.6.7`; see the entry below for the commit.
+**Current version: 0.6.8** (Contact support emails sent again after the 0.6.7 worker bug; the operator console's Support requests page; the app's Help page links to the guides on the public website; SAML marked "coming soon"). Tag `v0.6.8`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.8)
+## 0.6.8 - 2026-12-11 - Contact support emails fixed, Support requests, guide links
 
 ### Added
 

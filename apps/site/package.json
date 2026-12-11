@@ -1,6 +1,6 @@
 {
   "name": "@assettracker/site",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "private": true,
   "description": "Public marketing website (Next.js 16 static export): home, pricing, features, security, help, legal drafts, contact. Brand facts live in site.config.ts",
   "scripts": {

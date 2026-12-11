@@ -440,4 +440,24 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     ).toHaveTextContent('₹34,990 a year');
     await expectNoA11yViolations(container);
   });
+
+  it('ED-81 (2026-12-10): over the storage since a day: the meter says since when and links to Data export', async () => {
+    setMockPlan({
+      key: 'free',
+      assetsInUse: 10,
+      storageInUse: 9.4 * 1024 ** 3,
+      storageOverSince: '2026-11-20',
+    });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const storage = await screen.findByTestId('plan-meter-storage');
+    expect(within(storage).getByTestId('plan-meter-storage-warning')).toHaveTextContent(
+      /^Over your plan's file storage since .+: 9\.4 GB of the 1 GB the Free plan includes\. Nothing is deleted, but new files cannot be uploaded\./,
+    );
+    expect(within(storage).getByRole('link', { name: 'Data export' })).toHaveAttribute(
+      'href',
+      '/settings/data-export',
+    );
+    await expectNoA11yViolations(container);
+  });
 });

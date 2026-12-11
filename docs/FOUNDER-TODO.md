@@ -112,6 +112,9 @@ The lawyer and the pictures take the longest.
 - [ ] **5-10 design partners** signed up (F-10): K-12 schools, nonprofits, small IT teams.
 - [ ] **Legal documents** with the lawyer (F-11): Terms of Service, Privacy Policy, data processing agreement,
       list of subprocessors, design-partner agreement, security disclosure policy.
+      The Terms of Service must also say (your decision of 2026-12-10, ED-81, story M6-TOPS-05): an organisation that
+      stays over the file storage of its plan for 12 months in a row, after warnings 30 and 7 days before and an offer
+      of a full data export, has its oldest files removed down to the limit; until then nothing is deleted.
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
       the grievance contact, how long data is kept.
 - [ ] **Choose the cloud set-up** (F-16), discussed 2026-12-09:

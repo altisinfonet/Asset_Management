@@ -20,6 +20,7 @@ import {
 } from '../retention/index.js';
 import { Prisma, type Tx } from '../tenancy/index.js';
 import { readRetentionState } from './retention-state.js';
+import { decideStorageOver, type StorageOverDecision } from './storage-over.js';
 
 export const PLAN_LIMITS_CHECK_JOB = 'plan.limits-check';
 
@@ -37,6 +38,10 @@ export const monthsText = (n: number): string => `${n} month${n === 1 ? '' : 's'
  *     after a notice: the Administrators get `plan.audit_retention_reduced` (in the app and by mail) and the
  *     organisation's audit log `plan.audit_retention_notice`; when the notice has run its course the new maximum is
  *     applied (`plan.audit_retention_applied`) and the next purge of the retention role keeps only that long.
+ *  3. an organisation over its plan's file storage (a smaller plan, a lapse): records the day it went over, reminds the
+ *     Administrators when it first does and then at most monthly (`plan.storage_over_limit`), and ends the period when
+ *     it is back under. Nothing is deleted (ED-81, amended 2026-12-10; the clean-up after 12 months is backlog
+ *     M6-TOPS-05, not built).
  * Replay-safe: every step reads the state it changes, so a second run the same day changes nothing.
  */
 @Injectable()
@@ -57,7 +62,74 @@ export class PlanLimitsCheck {
         'stored bytes recounted (the counter had drifted)',
       );
     }
+    await this.storageOver(trx, ctx.tenantId, storage.after, now);
     return this.auditRetention(trx, ctx.tenantId, now);
+  }
+
+  /** Step 3: the organisation's file storage against its plan's ({@link decideStorageOver}). */
+  async storageOver(
+    trx: Tx,
+    tenantId: string,
+    usedBytes: number,
+    now: Date,
+  ): Promise<StorageOverDecision> {
+    const e = await this.source.entitlementsFor(tenantId, trx);
+    const [row] = await trx.$queryRaw<
+      Array<{ storage_over_since: Date | null; storage_reminded_at: Date | null }>
+    >`select storage_over_since, storage_reminded_at from app.plan_usage`;
+    const limitBytes = e.quotas.storageBytes;
+    const decision = decideStorageOver({
+      limitBytes,
+      usedBytes,
+      since: row?.storage_over_since ?? null,
+      remindedAt: row?.storage_reminded_at ?? null,
+      now,
+    });
+    if (decision.kind === 'none' || decision.kind === 'waiting') return decision;
+    if (decision.kind === 'cleared') {
+      await trx.$executeRaw`
+        update app.plan_usage set storage_over_since = null, storage_reminded_at = null, updated_at = now()
+         where tenant_id = ${USAGE_ROW}`;
+      if (row?.storage_over_since) {
+        await this.audit.write(trx, {
+          action: 'plan.storage_back_under_limit',
+          entityType: 'tenant',
+          entityId: tenantId,
+          before: { storage_over_since: row.storage_over_since.toISOString() },
+          after: { storage_over_since: null },
+          meta: { plan: e.plan.key, used_bytes: usedBytes, limit_bytes: limitBytes },
+        });
+      }
+      return decision;
+    }
+    // started or remind: the limit is set here
+    const since = decision.kind === 'started' ? now : (row?.storage_over_since ?? now);
+    await trx.$executeRaw`
+      update app.plan_usage
+         set storage_over_since = ${since}, storage_reminded_at = ${now}, updated_at = now()
+       where tenant_id = ${USAGE_ROW}`;
+    if (decision.kind === 'started') {
+      await this.audit.write(trx, {
+        action: 'plan.storage_over_limit',
+        entityType: 'tenant',
+        entityId: tenantId,
+        before: { storage_over_since: null },
+        after: { storage_over_since: since.toISOString() },
+        meta: { plan: e.plan.key, used_bytes: usedBytes, limit_bytes: limitBytes },
+      });
+    }
+    await this.outbox.publish(trx, {
+      type: 'plan.storage_over_limit',
+      aggregateType: 'tenant',
+      aggregateId: tenantId,
+      payload: {
+        plan: e.plan.key,
+        usedBytes,
+        limitBytes,
+        since: since.toISOString().slice(0, 10),
+      },
+    });
+    return decision;
   }
 
   async auditRetention(trx: Tx, tenantId: string, now: Date): Promise<RetentionDecision> {

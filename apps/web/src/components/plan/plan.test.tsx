@@ -180,6 +180,27 @@ describe('plan limits (ED-81)', () => {
     });
   });
 
+  it('over the storage since a day is its own line with the date, the use and the limit', () => {
+    const plan: OrganisationPlan = {
+      ...planView(),
+      plan: { key: 'free', name: 'Free' },
+      limits: { assets: 250, users: null, licenses: 25, storage_bytes: 1024 ** 3 },
+      usage: { active_assets: 10, users: 4, licenses: 1, storage_bytes: 9.4 * 1024 ** 3 },
+      storage_over_since: '2026-11-20T06:00:00.000Z',
+      warnings: ['storage_over_limit'],
+    };
+    const [line] = planWarningLines(plan, t, formatNumber, formatDate);
+    expect(line).toMatchObject({ key: 'storage_over_limit', tone: 'warning' });
+    expect(line!.text).toBe(
+      `Over your plan's file storage since ${formatDate('2026-11-20T06:00:00.000Z')}: 9.4 GB of the 1 GB the Free plan includes. Nothing is deleted, but new files cannot be uploaded. Delete files or upgrade.`,
+    );
+    // people who are not administrators get no counts
+    const [short] = planWarningLines({ ...plan, usage: null }, t, formatNumber, formatDate);
+    expect(short!.text).toBe(
+      `Your organisation has been over its plan's file storage since ${formatDate('2026-11-20T06:00:00.000Z')}. New files cannot be uploaded. Ask an Administrator to delete files or upgrade.`,
+    );
+  });
+
   it('a storage refusal is worded like a plan limit, with the size', () => {
     expect(storageSize(1024 ** 3)).toBe('1 GB');
     expect(storageSize(1.5 * 1024 ** 3)).toBe('1.5 GB');
@@ -248,6 +269,43 @@ describe('plan in the app shell', () => {
     expect(banner).toHaveTextContent(
       /Your plan allows \d+ active assets\. Retire assets or upgrade\./,
     );
+    expect(within(banner).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('over the plan storage since a day: the banner says since when, links to Data export and Plan and billing', async () => {
+    setMockPlan({ key: 'free', storageInUse: 9.4 * 1024 ** 3, storageOverSince: '2026-11-20' });
+    seedSession();
+    renderApp(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+    const banner = await screen.findByTestId('plan-banner');
+    expect(banner).toHaveAttribute('data-warning', 'storage_over_limit');
+    expect(banner).toHaveTextContent(
+      `Over your plan's file storage since ${formatDate('2026-11-20T06:00:00.000Z')}: 9.4 GB of the 1 GB the Free plan includes.`,
+    );
+    expect(banner).toHaveTextContent('Nothing is deleted, but new files cannot be uploaded.');
+    expect(within(banner).getByRole('link', { name: 'Data export' })).toHaveAttribute(
+      'href',
+      '/settings/data-export',
+    );
+    expect(within(banner).getByRole('link', { name: 'Plan and billing' })).toHaveAttribute(
+      'href',
+      '/settings/plan',
+    );
+  });
+
+  it('a viewer sees the overage banner without the links', async () => {
+    setMockPlan({ key: 'free', storageInUse: 9.4 * 1024 ** 3, storageOverSince: '2026-11-20' });
+    seedSession(MOCK_ACCOUNTS.viewer);
+    renderApp(
+      <AppShell>
+        <p>page content</p>
+      </AppShell>,
+    );
+    const banner = await screen.findByTestId('plan-banner');
+    expect(banner).toHaveAttribute('data-warning', 'storage_over_limit');
     expect(within(banner).queryByRole('link')).not.toBeInTheDocument();
   });
 

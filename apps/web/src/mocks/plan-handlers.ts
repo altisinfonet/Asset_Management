@@ -47,7 +47,8 @@ import { startSession } from './handlers';
  *
  *   { "plan": { "key": "free", "storageInUse": 1000000000 } }               Free, 0.93 of 1 GB (the 90 % warning)
  *   { "plan": { "key": "free", "storageInUse": 1073741824 } }               at the limit: uploads are refused (403)
- *   { "plan": { "key": "free", "auditPending": true } }                     a shorter audit log announced (30 days)
+ *   { "plan": { "key": "free", "storageInUse": 9400000000, "storageOverSince": "2026-11-20" } }   over the plan for a while
+ *   { "plan": { "key": "free", "auditPending": true } }                   a shorter audit log announced (30 days)
  *   { "plan": { "key": "starter", "provider": "razorpay", "razorpayPrices": { "starter": { "monthly": 349900,
  *     "yearly": 3499000 } } } }                                             Starter paid by card at ₹3,499 a month
  *
@@ -93,6 +94,8 @@ export interface MockPlan {
   softLimit?: boolean;
   /** ED-81: bytes of stored files in use (default 48 MB). */
   storageInUse?: number;
+  /** ED-81 (2026-12-10): the day the organisation went over its storage (needs `storageInUse` over the limit). */
+  storageOverSince?: string;
   /** ED-81: an operator's storage override in bytes (null: no limit). */
   storageLimit?: number | null;
   /** ED-81: a smaller plan's shorter audit retention announced (applied 30 days from today). */
@@ -415,7 +418,8 @@ export function planView(): OrganisationPlan {
   }
   const storage = storageOf();
   if (storage.limit !== null) {
-    if (storage.used >= storage.limit) warnings.push('storage_at_limit');
+    if (storage.used > storage.limit && plan.storageOverSince) warnings.push('storage_over_limit');
+    else if (storage.used >= storage.limit) warnings.push('storage_at_limit');
     else if (storage.used >= Math.ceil(storage.limit * 0.9)) warnings.push('storage_near_limit');
   }
   const retention = auditRetentionOf();
@@ -456,6 +460,10 @@ export function planView(): OrganisationPlan {
     payment_provider: provider,
     subscription,
     soft_limit: softLimit,
+    storage_over_since:
+      storage.limit !== null && storage.used > storage.limit && plan.storageOverSince
+        ? `${plan.storageOverSince}T06:00:00.000Z`
+        : null,
     limits: { assets: limit, users: null, licenses: def.licenses, storage_bytes: storage.limit },
     usage: { active_assets: active, users, licenses, storage_bytes: storage.used },
     quotas: { ...QUOTAS[plan.key], storage_bytes: storage.limit },

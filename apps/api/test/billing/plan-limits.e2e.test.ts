@@ -242,6 +242,139 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       expect(refused.body.current).toBe(2 * MiB);
     });
 
+    // ------------------------------------------------- storage over the plan (founder 2026-12-10)
+
+    it('over the plan: the day is recorded, one reminder, none again in the same month, then monthly; back under clears it', async () => {
+      const t = await createTenant(app, tenancy, 'limover', { plan: 'free' });
+      const loc = await locationOf(t);
+      const reminders = () =>
+        testPorts.outbox.events.filter(
+          (e) => e.type === 'plan.storage_over_limit' && e.aggregateId === t.tenantId,
+        );
+      const usageRow = async () =>
+        (
+          await ownerTenantSql(
+            t.tenantId,
+            'select storage_over_since, storage_reminded_at from app.plan_usage',
+          )
+        ).rows[0];
+      // 9 MiB stored under an agreed 20 MiB; then the plan's storage is cut to 5 MiB (a smaller plan, a lowered quota)
+      expect(
+        (await setPlan(t, { plan_key: 'free', payment: 'none', storage_limit_bytes: 20 * MiB }))
+          .status,
+      ).toBe(200);
+      const files: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const up = await upload(t, loc, 3 * MiB);
+        expect(up.status, up.raw).toBe(201);
+        files.push(up.body.attachment.id as string);
+      }
+      // not over: the daily check records nothing and the plan says nothing
+      await limitsCheck(t);
+      expect((await usageRow()).storage_over_since).toBeNull();
+      expect(reminders()).toHaveLength(0);
+      expect((await t.admin.get('/v1/plan')).body.storage_over_since).toBeNull();
+      expect(
+        (await setPlan(t, { plan_key: 'free', payment: 'none', storage_limit_bytes: 5 * MiB }))
+          .status,
+      ).toBe(200);
+      // over now, but the daily job has not looked yet: "at the limit", no date
+      let plan = await t.admin.get('/v1/plan');
+      expect(plan.body.warnings).toContain('storage_at_limit');
+      expect(plan.body.storage_over_since).toBeNull();
+
+      // the first daily check after it went over: the day is recorded, the Administrators are told once
+      const day1 = new Date();
+      await limitsCheck(t, day1);
+      const row = await usageRow();
+      expect(new Date(row.storage_over_since as Date).getTime()).toBe(day1.getTime());
+      expect(reminders()).toHaveLength(1);
+      expect(reminders()[0]!.payload).toEqual({
+        plan: 'free',
+        usedBytes: 9 * MiB,
+        limitBytes: 5 * MiB,
+        since: day1.toISOString().slice(0, 10),
+      });
+      const started = testPorts.audit.entries.filter(
+        (e) => e.tenantId === t.tenantId && e.action === 'plan.storage_over_limit',
+      );
+      expect(started).toHaveLength(1);
+      plan = await t.admin.get('/v1/plan');
+      expect(plan.body.warnings).toContain('storage_over_limit');
+      expect(plan.body.warnings).not.toContain('storage_at_limit');
+      expect(new Date(plan.body.storage_over_since as string).getTime()).toBe(day1.getTime());
+      // a new upload is still refused, nothing was deleted
+      expect((await upload(t, loc, MiB)).status).toBe(403);
+
+      // the same day, and two weeks on: no second reminder
+      await limitsCheck(t, day1);
+      await limitsCheck(t, new Date(day1.getTime() + 14 * DAY));
+      expect(reminders()).toHaveLength(1);
+      // five weeks on: the monthly reminder, the day it went over stays
+      await limitsCheck(t, new Date(day1.getTime() + 35 * DAY));
+      expect(reminders()).toHaveLength(2);
+      expect(reminders()[1]!.payload).toMatchObject({ since: day1.toISOString().slice(0, 10) });
+      expect(
+        testPorts.audit.entries.filter(
+          (e) => e.tenantId === t.tenantId && e.action === 'plan.storage_over_limit',
+        ),
+      ).toHaveLength(1);
+      expect(new Date((await usageRow()).storage_over_since as Date).getTime()).toBe(
+        day1.getTime(),
+      );
+
+      // back under: two files purged (9 - 6 = 3 MiB of 5)
+      for (const id of files.slice(0, 2)) {
+        expect((await t.admin.del(`/v1/attachments/${id}`)).status).toBe(204);
+        await ownerTenantSql(
+          t.tenantId,
+          'update app.attachment set purged_at = now() where id = $1',
+          [id],
+        );
+      }
+      await limitsCheck(t, new Date(day1.getTime() + 36 * DAY));
+      expect(await usageRow()).toMatchObject({
+        storage_over_since: null,
+        storage_reminded_at: null,
+      });
+      plan = await t.admin.get('/v1/plan');
+      expect(plan.body.storage_over_since).toBeNull();
+      expect(plan.body.warnings).not.toContain('storage_over_limit');
+      expect(
+        testPorts.audit.entries.some(
+          (e) => e.tenantId === t.tenantId && e.action === 'plan.storage_back_under_limit',
+        ),
+      ).toBe(true);
+      expect(reminders()).toHaveLength(2);
+      // a second check changes nothing
+      await limitsCheck(t, new Date(day1.getTime() + 37 * DAY));
+      expect(reminders()).toHaveLength(2);
+
+      // going over again starts a new period with a new day and a new reminder
+      expect(
+        (await setPlan(t, { plan_key: 'free', payment: 'none', storage_limit_bytes: 2 * MiB }))
+          .status,
+      ).toBe(200);
+      const day2 = new Date(day1.getTime() + 40 * DAY);
+      await limitsCheck(t, day2);
+      expect(new Date((await usageRow()).storage_over_since as Date).getTime()).toBe(
+        day2.getTime(),
+      );
+      expect(reminders()).toHaveLength(3);
+    });
+
+    it('an organisation within its plan is never reminded', async () => {
+      const t = await createTenant(app, tenancy, 'limwithin', { plan: 'free' });
+      const loc = await locationOf(t);
+      expect((await upload(t, loc, 2 * MiB)).status).toBe(201);
+      await limitsCheck(t);
+      expect(
+        testPorts.outbox.events.filter(
+          (e) => e.type === 'plan.storage_over_limit' && e.aggregateId === t.tenantId,
+        ),
+      ).toHaveLength(0);
+    });
+
     // -------------------------------------------------------------------------- audit retention
 
     it('the organisation may choose less than its plan keeps, never more ("Available on ...")', async () => {

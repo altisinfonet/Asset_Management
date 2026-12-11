@@ -11586,8 +11586,8 @@ export interface components {
             limits: components["schemas"]["PlanLimits"];
             /** @description What is in use. Only for the organisation's Administrators (`organisation:manage`, organisation-wide); `null` for everybody else. */
             usage: components["schemas"]["PlanUsage"] | null;
-            /** @description `*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. `storage_near_limit` / `storage_at_limit`: 90 % or all of the plan's storage is used (at the limit new uploads are refused; downloads, deleting and exports always work); `audit_retention_reducing`: a smaller plan keeps the audit log for less time from `audit_retention.pending.purge_from`. */
-            warnings: ("assets_near_limit" | "assets_at_limit" | "assets_over_limit" | "users_near_limit" | "users_at_limit" | "licenses_near_limit" | "licenses_at_limit" | "storage_near_limit" | "storage_at_limit" | "audit_retention_reducing" | "contract_ending" | "in_grace" | "lapsed")[];
+            /** @description `*_near_limit`: 90 % or more of a limit in use; `*_at_limit`: nothing more can be added; `assets_over_limit`: a paid card plan over its limit while the soft limit runs (`soft_limit`); `contract_ending`: the contract ends within 30 days; `in_grace`: it ended and the grace runs; `lapsed`: the grace passed and the Free limits apply. `storage_near_limit` / `storage_at_limit`: 90 % or all of the plan's storage is used (at the limit new uploads are refused; downloads, deleting and exports always work); `storage_over_limit`: the organisation stores more than its plan includes (after a move to a smaller plan or a lapse) since `storage_over_since`: nothing is deleted, new uploads are refused, the Administrators are reminded monthly; `audit_retention_reducing`: a smaller plan keeps the audit log for less time from `audit_retention.pending.purge_from`. */
+            warnings: ("assets_near_limit" | "assets_at_limit" | "assets_over_limit" | "users_near_limit" | "users_at_limit" | "licenses_near_limit" | "licenses_at_limit" | "storage_near_limit" | "storage_at_limit" | "storage_over_limit" | "audit_retention_reducing" | "contract_ending" | "in_grace" | "lapsed")[];
             modules: components["schemas"]["PlanModules"];
             features: components["schemas"]["PlanFeatures"];
             addons: "saml"[];
@@ -11612,6 +11612,11 @@ export interface components {
             checkout?: components["schemas"]["ProviderCheckout"];
             quotas: components["schemas"]["PlanQuotas"];
             audit_retention: components["schemas"]["PlanAuditRetention"];
+            /**
+             * Format: date-time
+             * @description ED-81 (amended 2026-12-10): when the organisation went over its plan's file storage, recorded by the daily `plan.limits-check` job; `null` when it is not over (also while the job has not yet noticed a new overage). Everybody gets it (it is not a count). Nothing is deleted while over; the Administrators get the reminder `plan.storage_over_limit` once and then at most monthly; they can download everything with Settings > Data export.
+             */
+            storage_over_since: string | null;
         };
         PlanCheckout: {
             /**
@@ -36653,7 +36658,8 @@ export interface operations {
                      *           "months": 1,
                      *           "purge_from": "2027-01-09"
                      *         }
-                     *       }
+                     *       },
+                     *       "storage_over_since": "2026-12-08T09:30:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -36841,7 +36847,8 @@ export interface operations {
                      *           "months": 1,
                      *           "purge_from": "2027-01-09"
                      *         }
-                     *       }
+                     *       },
+                     *       "storage_over_since": "2026-12-08T09:30:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -37089,7 +37096,8 @@ export interface operations {
                      *           "months": 1,
                      *           "purge_from": "2027-01-09"
                      *         }
-                     *       }
+                     *       },
+                     *       "storage_over_since": "2026-12-08T09:30:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -37391,7 +37399,8 @@ export interface operations {
                      *           "months": 1,
                      *           "purge_from": "2027-01-09"
                      *         }
-                     *       }
+                     *       },
+                     *       "storage_over_since": "2026-12-08T09:30:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];

@@ -1,3 +1,4 @@
+import { formatBytes, PLANS } from '../control-plane/index.js';
 import type { OutboxDelivery } from '../outbox/index.js';
 import type { Tx } from '../tenancy/index.js';
 import {
@@ -195,6 +196,30 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         },
         entity: { type: 'tenant', id: event.aggregateId },
         link: '/settings/audit-log',
+      };
+    },
+  },
+  // M6-TOPS-03 (ED-81, amended 2026-12-10): the organisation stores more than its plan includes. Payload { plan (key),
+  // usedBytes, limitBytes, since (the day it went over) }. Recipients: the users who manage the organisation (the
+  // Administrators). One when it first goes over, then at most one a month (the daily job decides).
+  {
+    event: 'plan.storage_over_limit',
+    type: 'plan.storage_over_limit',
+    recipients: holdersOf('organisation:manage'),
+    async describe(event) {
+      const key = typeof event.payload.plan === 'string' ? event.payload.plan : '';
+      const plan = Object.hasOwn(PLANS, key) ? PLANS[key as keyof typeof PLANS].name : 'current';
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      const since = typeof event.payload.since === 'string' ? event.payload.since : '';
+      return {
+        vars: {
+          plan,
+          used: formatBytes(num(event.payload.usedBytes)),
+          limit: formatBytes(num(event.payload.limitBytes)),
+          date: since,
+        },
+        entity: { type: 'tenant', id: event.aggregateId },
+        link: '/settings/plan',
       };
     },
   },

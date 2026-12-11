@@ -4444,6 +4444,19 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   classifier OK (0600: 15 expand); schema lint and role audit clean; Prisma schema regenerated with `db:pull`; contract,
   API.md, api-client, developer docs (74 problem codes, 334 requests) and the UI-API parity manifest (306 actions over
   334 operations, 0 problems) regenerated. Own compose project `atlim` (ports 633xx), removed afterwards.
+- **Note 2026-12-10: storage over the plan** (ED-81 amendment; founder "do what you recommend"; migration 0640,
+  expand only): the day an organisation went over its storage is recorded and cleared when it is back under; the
+  Administrators get `plan.storage_over_limit` at most once a month (in-app and email, the notification preferences
+  apply); the banner and the storage meter say since when, with links to Data export and Plan and billing. The removal
+  of files after 12 months over is decided and recorded (backlog M6-TOPS-05, Terms of Service under F-11) but not
+  built (it will ship behind `STORAGE_CLEANUP_ENABLED`, off by default). Tests: 5 plan-limits unit cases, 1 notification subscription case, 2 e2e
+  cases in `plan-limits.e2e.test.ts`, 3 in `plan.test.tsx`, 1 in `plan-screen.test.tsx`, 1 mock e2e in `plans.spec.ts`.
+  Results after the rebase on main `dc33f26` (with the support console): API e2e 1233/1233 directly and 1233/1233
+  through PgBouncer, 0 skipped (`assert-no-skips.mjs`); mock e2e 1175/1175 with `--workers=3` on a fresh `build-mock`
+  export (port 63511); `turbo lint typecheck test build --concurrency=2` 24/24; migrate applied and a second run a
+  no-op; schema lint, role audit and migration classifier OK; contract regenerated from `gen.mjs` (342 operations, 314
+  UI actions, 0 parity problems); Prettier clean. Own compose project `atstore` (ports 635xx), removed afterwards.
+
 ### B.83 The support console (M6-TOPS-04) - 2026-12-10 (unreleased, in 0.6.6)
 
 - **Scope:** ED-82. Support access granted by an organisation's Administrator (Settings > Support access: 1 hour,

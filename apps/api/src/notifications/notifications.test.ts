@@ -117,6 +117,33 @@ describe('the subscriber mapping table', () => {
   });
 });
 
+describe('the storage-over-the-plan reminder (ED-81, 2026-12-10)', () => {
+  it('goes to the Administrators with the use, the limit and the day from the payload; the plan link', async () => {
+    const sub = NOTIFICATION_SUBSCRIPTIONS.find((s) => s.event === 'plan.storage_over_limit')!;
+    expect(sub.type).toBe('plan.storage_over_limit');
+    expect(NOTIFICATION_TYPES['plan.storage_over_limit']).toMatchObject({
+      roleConfigurable: false,
+      defaults: { inApp: true, email: 'immediate' },
+    });
+    const GB = 1024 ** 3;
+    const described = await sub.describe(
+      delivery({
+        type: 'plan.storage_over_limit',
+        aggregateType: 'tenant',
+        payload: { plan: 'free', usedBytes: 10 * GB, limitBytes: GB, since: '2026-12-10' },
+      }),
+      {} as Tx,
+    );
+    expect(described).toMatchObject({
+      vars: { plan: 'Free', used: '10 GB', limit: '1 GB', date: '2026-12-10' },
+      entity: { type: 'tenant' },
+      link: '/settings/plan',
+    });
+    const text = renderNotification('plan.storage_over_limit', 'en', described!.vars);
+    expect(text.body).toContain('since Dec 10, 2026');
+  });
+});
+
 describe('NotificationSubscribers.handle', () => {
   const notifier = () => new FakeNotifier();
   const subscribers = (n: FakeNotifier) => new NotificationSubscribers({} as never, n);

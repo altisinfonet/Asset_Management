@@ -80,7 +80,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-77 | Plans and entitlements (unreleased, in 0.6.1; M6-BILL-02/04/05, AUDIT B.77): one plan table in code (Free 250 active assets and 25 licences, Starter 500, Pro 2,500, Enterprise 10,000 by agreement; no row = Free, no unlimited plan; every module on every plan; site limits from Starter; SAML Enterprise or the Pro add-on; API 60/120/600), a plan row per organisation in `identity.tenant_plan` (no row = Free), the Free limits after a contract's end and grace, the active-asset meter (retired, disposed, archived never count) enforced in the transaction of every write that adds (never reads, export, check-in, retiring, archiving), `403 plan-limit-reached` / `plan-feature`, module flags (`@PlanModule`, `x-plan-module`), the operator's Plan action and daily contract job, the fake payment provider (dev and tests only) | M6 | migration 0510; contract `[M6-PLANS]`; settings `PAYMENT_PROVIDER`, `PLAN_GRACE_DAYS`, `PLAN_REMINDER_DAYS`, `ENTITLEMENTS_CACHE_SECONDS` |
 | ED-78 | Self-service sign-up (unreleased, in 0.6.1; M6-TOPS-01, M6-TOPS-03 organisation limits, AUDIT B.78): nothing before the email is verified, then the organisation in seconds on Free (the tenant bootstrap, the owner signed in, the set-up guide), one Free organisation per person (a paid plan; from 2026-12-10 no customer request for approval, only the operator can allow one more), a honeypot, a signed timing token and daily limits instead of a CAPTCHA (refusals in the security log), the sign-up funnel, `SIGNUP_ENABLED` off in production until the launch, control-plane mail straight to the transport. **Amended 2026-12-09 (founder):** two steps (the person, then after the link "Create your organisation" with the invitations of the email first), 7 days to finish, "Create an organisation" in the user menu (the current login's password hash copied, then a switch, ED-59). **Amended 2026-12-09 (founder), in 0.6.2:** signing in with a pending sign-up's email and password (no login matched) asks to confirm the email first, then shows Create your organisation with a 30-minute token; the same 401, cost and lockout otherwise; `/signup/resume` removed. **Security amendment 2026-12-09 (0.6.2):** signing up again never replaces a waiting sign-up's password; the link's holder confirms it (or sets a new one) before it is used. **Amended 2026-12-10 (founder), in 0.6.2:** a second Free organisation must be paid; no customer request for approval, `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` removed | M6 | migrations 0520, 0540, 0550; contract tag Sign-up, `/v1/auth/new-organisation`; settings `SIGNUP_ENABLED`, `SIGNUP_*` |
 | ED-80 | Delete my account (unreleased, in 0.6.5; M6-MOBL-02, AUDIT B.81): `POST /v1/auth/me/deletion` (password, plus TOTP when enrolled) switches the login off at once (disabled, every session, phone sign-in and API key revoked) and schedules the ED-62 person erasure 7 days later (`account.deletion-erase`, hourly, scheduler, retention role); cancellable from the mailed link (a person's own) or by an Administrator (an Administrator's, `POST`/`DELETE /v1/users/{id}/deletion`); `409 last-administrator` for the only active Administrator; "all my logins" mails a confirmation link to each other login of the email (its own factor asked, no organisation learns about another); Administrators notified of items still checked out; web Account > Delete account, phone Me > Delete my account, public `/delete-account` (draft text for the lawyer) | M6 | migration 0580 (`identity.account_deletion`); contract block `[M6-MOBL-02]` (7 operations, problem code `last-administrator`); env `ACCOUNT_DELETION_GRACE_DAYS`, `ACCOUNT_DELETION_CONFIRM_HOURS`; notification `user.account_deleted`; 8 founder questions |
-| ED-81 | Per-plan limits (unreleased, in 0.6.6; M6-TOPS-03, M6-BILL-03, AUDIT B.82): stored files per plan (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; counted by a trigger on attachments, recounted daily; `403 storage-limit-reached` on a new upload only; exports and data-export archives never count); the plan sets the longest audit retention (Free 1, Starter 12, Pro 36 months; the organisation may choose less; a smaller plan applies only after a 30-day notice to the Administrators, existing organisations included); imports and list exports at a time and rows per import per plan (`429 import-quota-exceeded`, `429 export-quota-exceeded`); operator overrides of storage and retention; paid but unfinished sign-ups cancelled and refunded through Razorpay after 7 days (or an operator's task), with a mail | M6 | migration 0600 (`app.plan_usage`, two `tenant_plan` overrides, the sweep's columns on `billing_subscription`); contract block `[M6-LIMITS]` (2 operations, 334 in all); env `AUDIT_RETENTION_NOTICE_DAYS`, `BILLING_UNFINISHED_SIGNUP_DAYS`, `BILLING_UNFINISHED_REFUND`, `IMPORT_MAX_CONCURRENT` default 4; jobs `plan.limits-check`, `billing.unfinished-signups`; notification `plan.audit_retention_reduced`; 8 founder questions |
+| ED-81 | Per-plan limits (unreleased, in 0.6.6; M6-TOPS-03, M6-BILL-03, AUDIT B.82): stored files per plan (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; counted by a trigger on attachments, recounted daily; `403 storage-limit-reached` on a new upload only; exports and data-export archives never count); the plan sets the longest audit retention (Free 1, Starter 12, Pro 36 months; the organisation may choose less; a smaller plan applies only after a 30-day notice to the Administrators, existing organisations included); imports and list exports at a time and rows per import per plan (`429 import-quota-exceeded`, `429 export-quota-exceeded`); operator overrides of storage and retention; paid but unfinished sign-ups cancelled and refunded through Razorpay after 7 days (or an operator's task), with a mail; amended 2026-12-10 (founder): over its plan's storage an organisation keeps its files and is refused new uploads, its Administrators are reminded monthly with the day it went over, and after 12 months continuously over (warnings at 30 and 7 days, a full data export offered) the oldest files would be removed down to the limit (decided, NOT built: M6-TOPS-05; Terms of Service) | M6 | migrations 0600 and 0640 (`app.plan_usage`, two `tenant_plan` overrides, the sweep's columns on `billing_subscription`); contract block `[M6-LIMITS]` (2 operations, 334 in all); env `AUDIT_RETENTION_NOTICE_DAYS`, `BILLING_UNFINISHED_SIGNUP_DAYS`, `BILLING_UNFINISHED_REFUND`, `IMPORT_MAX_CONCURRENT` default 4; jobs `plan.limits-check`, `billing.unfinished-signups`; notifications `plan.audit_retention_reduced` and `plan.storage_over_limit`; 8 founder questions |
 | ED-82 | The support console (unreleased, in 0.6.6; M6-TOPS-04, AUDIT B.83): an organisation-wide Administrator grants support access in Settings > Support access (1 hour, 24 hours by default or 7 days; read-only by default, "allow changes" by choice; a note; one grant at a time, revocable, expiring); while it is in force an operator starts a support session from the operator console (the authenticator code again, a reason; at most `SUPPORT_SESSION_MINUTES`, 60, never past the grant) in its own cookie `__Host-at_support`: a separate principal (`actor_type: support`) acting for the granting Administrator, refused every change when read-only (`403 support-read-only`) and a fixed deny-list at every level (`403 support-not-allowed`); every request in the organisation's audit log as the operator, marked support, and in the operator audit log; the Administrators notified at the start; web only | M6 | migration 0620 (`app.support_grant`, `app.support_session`, `identity.support_grant_lookup`, `identity.support_session_lookup`, `actor_type` `support`); contract block `[M6-TOPS-04]` (8 operations, 4 problem codes); env `SUPPORT_SESSION_MINUTES`; job `support.expiry`; notification `support.session_started`; 11 founder questions |
 
 ## ED-01. `person` is separate from `user_account`
@@ -4049,6 +4049,63 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     (`POST .../{id}/resolve`, audited `operator.billing.unfinished_signup_resolved`). `identity.billing_subscription`
     gains `abandoned_at`, `refund_status`, `refund_id`, `refund_note`, `resolved_at`, `resolved_by`; the operator role
     may update only the last two and `refund_status`.
+  - **Storage over the plan: reminders now, a clean-up later (amendment 2026-12-10, founder).** An organisation can
+    stay over its plan's storage without uploading anything (10 GB used after Starter moves to Free with 1 GB, a
+    lapse, a lowered agreed quota). The founder's rule: **keep the files and refuse new uploads** (above, built), **plus
+    reminders now**, **plus a long-term rule**: after **12 months continuously over the limit**, with warnings **30 and 7
+    days before**, the **oldest files are removed down to the limit**, **after offering a full data export**. Built now:
+    the date and the reminders. **The removal itself is NOT built**: it is the backlog story M6-TOPS-05 "Over-storage
+    clean-up after 12 months" ([05_backlog.md](../05_backlog.md)), and the Terms of Service (the lawyer, F-11) must state
+    the rule before the story is built or switched on.
+    - **Built now (migration 0640, expand-only).** `app.plan_usage` gains `storage_over_since` and
+      `storage_reminded_at`. The daily `plan.limits-check` job (after the recount; pure `decideStorageOver`) sets
+      `storage_over_since` the first time the counted bytes are **above** the plan's storage (exactly at the limit is not
+      over), clears both columns the first time they are at or under it (or the plan has no limit), and a later overage
+      starts a new period. Plan changes are picked up by the next daily run, not at once (cheap and enough for a rule
+      measured in months; `GET /v1/plan` shows the date only while the usage is over the limit now, so deleting files
+      is never shown as still over). The first run that finds the organisation over writes the audit entry
+      `plan.storage_over_limit`, ending writes `plan.storage_back_under_limit`.
+    - **Reminders.** The notification type `plan.storage_over_limit` (in the app and by mail, Administrators = holders
+      of `organisation:manage`, the usual preferences; not role-configurable, like the audit retention notice) is sent
+      when the organisation first goes over, then **at most once a month** (the same day of the next month, not
+      before) while it stays over; `storage_reminded_at` makes a second run the same month change nothing. The text is
+      plain: what is used against the plan's limit and since when, that **nothing is deleted** now, that new files
+      cannot be uploaded until it is back under, how to fix it (delete files, or upgrade in Settings > Plan and
+      billing) and, **without a date yet**, that "if your organisation stays over the limit for a long time, older files
+      may be removed after advance warning; you can always download everything with Settings > Data export".
+    - **Web.** `GET /v1/plan` adds `storage_over_since` (everybody; null when not over) and the warning
+      `storage_over_limit`, which replaces `storage_at_limit` once the day is recorded. The banner and the storage
+      meter say "Over your plan's file storage since <date>: 9.4 GB of the 1 GB the Free plan includes. Nothing is
+      deleted, but new files cannot be uploaded. Delete files or upgrade." with links to **Data export** and **Plan and
+      billing** (Administrators); people who are not administrators get the sentence without the counts.
+    - **The long-term rule (decided, not built; M6-TOPS-05).** The details the founder left open, decided here so the
+      Terms of Service and the story agree:
+      1. **The clock** is `storage_over_since`: 12 months **continuously** over. Any run that finds the organisation at
+         or under its limit resets it; going over again starts again from zero. An upgrade that covers the usage ends it.
+      2. **Warnings** to the Administrators (in the app, by mail and on the banner) **30 days and 7 days before** the
+         removal day, each saying the exact day, how much would be removed (files and bytes, from the oldest) and the
+         ways out (delete files, upgrade, download everything); the monthly reminder says the day too from month 11. A
+         warning is never skipped: if the job was down, the removal day moves back until both warnings were sent at the
+         right distance.
+      3. **Offering the data export.** At the 30-day warning the system starts a full data export of the organisation
+         (ED-63; it never counts against storage) and keeps the archive downloadable until 30 days after the removal;
+         the removal job refuses to run unless that export finished. The Administrators may download it at any time.
+      4. **What goes, in what order.** The oldest files first by upload date (`attachment.created_at`) until the stored
+         bytes are **at or under the plan's limit** (never further). Only the file's stored object is removed: the
+         record stays with its name, size and the note "File removed on <date>: the organisation was over its plan's file
+         storage", and every removal is audited (`attachment.removed_over_storage`, in the organisation's audit log).
+         Assets, people, custody, repairs and the history are never touched.
+      5. **Never removed:** files of an **open repair**, of an **unfinished stocktake**, the **signature of a check-out
+         that is still open**, an **import file of an import that has not finished**, a file with a **legal hold**
+         (an operator flag, to be built with the story), and a file uploaded in the **last 30 days** (so a recent upload is
+         never the first to go). If the files that may be removed do not bring the organisation under the limit, nothing
+         more is removed and the operator is told; the organisation stays over (and keeps being reminded).
+      6. **Enterprise and invoiced plans** (an agreed quota): nothing is removed automatically; the operator console
+         gets a task to speak to the customer. A cancelled or suspended organisation follows the tenant lifecycle
+         (M6-TOPS-02), not this rule.
+      7. **A switch.** `STORAGE_CLEANUP_ENABLED` (default off) until the Terms of Service state the rule. Since the
+         date starts to be recorded only with migration 0640, no organisation can reach 12 months before 12 months after
+         this release.
   - **Roles** (migration 0600; the role audit checks the exact sets): `app_user` SELECT, INSERT, UPDATE on
     `app.plan_usage` and SELECT of the two new plan columns; `app_retention` SELECT, DELETE on the new table (every tenant
     table) and UPDATE of `storage_bytes` and `updated_at` only (the trigger runs when the organisation purge or a
@@ -4070,7 +4127,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   fields on `OrganisationPlan`, `PlanOffer`, `PlanLimits`, `PlanUsage`, `AuditLogSettings`, `OperatorPlanDetail`,
   `OperatorPlanUpdate`; problem codes `storage-limit-reached` and `export-quota-exceeded`). New jobs
   `plan.limits-check` (daily per tenant) and `billing.unfinished-signups` (daily, scheduler). Notification type
-  `plan.audit_retention_reduced`. Settings > Plan and billing redesigned with the founder's review of 2026-12-10 (one
+  `plan.audit_retention_reduced`. The 2026-12-10 amendment adds migration 0640 (range 0640-0649), the notification
+  type `plan.storage_over_limit`, `storage_over_since` and the warning `storage_over_limit` on `GET /v1/plan`, and the
+  audit actions `plan.storage_over_limit` and `plan.storage_back_under_limit`. Settings > Plan and billing redesigned with the founder's review of 2026-12-10 (one
   width, a summary card, a usage card with the storage bar and the audit retention, no "What your plan includes", prices
   without ".00" in Indian grouping); the audit retention panel, the upload refusal and the operator console's Plan
   dialog and unfinished sign-ups. Tests: AUDIT B.82.
@@ -4095,7 +4154,12 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      Razorpay, mail the person, an operator's task only when the refund fails (built; `BILLING_UNFINISHED_REFUND=manual`
      if you prefer to approve every refund by hand). This replaces the weekly dashboard check of ED-79 question 5.
   8. **Storage of a plan below what is stored** (a downgrade, a lapse). Recommendation: nothing is deleted; only new
-     uploads are refused until files are deleted or the plan is raised (built).
+     uploads are refused until files are deleted or the plan is raised (built). **Answered by the founder on
+     2026-12-10** (see "Storage over the plan" above): keep the files and refuse new uploads, send reminders now (built),
+     and after 12 months continuously over the limit, with warnings at 30 and 7 days, remove the oldest files down to
+     the limit after offering a full data export (decided; **not built**, M6-TOPS-05; the Terms of Service must say so).
+- **Milestone.** M6 (unreleased, in 0.6.6).
+
 ## ED-82. The support console: the customer grants, the operator looks in through a separate support session, everything audited, no standing access
 
 - **Context** (M6-TOPS-04, backlog "Time-boxed, tenant-approved, fully audited impersonation; staff access protected by

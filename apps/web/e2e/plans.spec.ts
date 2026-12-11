@@ -335,6 +335,33 @@ test.describe('plan limits', () => {
     );
   });
 
+  test('over the plan storage for a while: every page says since when, with links to Data export and the plan', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: { key: 'free', storageInUse: 9.4 * 1024 ** 3, storageOverSince: '2026-11-20' },
+    });
+    await gotoApp(page, '/assets');
+    const banner = page.getByTestId('plan-banner');
+    await expect(banner).toContainText("Over your plan's file storage since");
+    await expect(banner).toContainText('9.4 GB of the 1 GB the Free plan includes');
+    await expect(banner.getByRole('link', { name: 'Data export' })).toHaveAttribute(
+      'href',
+      /\/settings\/data-export\/?$/,
+    );
+    await expect(banner.getByRole('link', { name: 'Plan and billing' })).toHaveAttribute(
+      'href',
+      /\/settings\/plan\/?$/,
+    );
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-meter-storage-warning')).toContainText(
+      "Over your plan's file storage since",
+    );
+    await expect(page.getByTestId('plan-storage-data-export')).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
+
   test('a full storage refuses a new upload with the plan message and a link to the plans', async ({
     page,
   }) => {

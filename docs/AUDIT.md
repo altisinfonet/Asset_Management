@@ -4531,6 +4531,42 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   removed afterwards. Screenshots of the web (light, 1280 and 390): Settings > Support access with a grant and a
   session's activity, the operator's start dialog, the support banner, a read-only refusal.
 
+### B.84 The public website (M6-GTM-01, first part) - 2026-12-11 (unreleased, in 0.6.7)
+
+- **Scope:** founder decision 2026-12-11: build the marketing website now, with the brand facts as settings. New
+  workspace app `apps/site` (`@assettracker/site`, Next.js 16.4.6 static export, Tailwind 4 and
+  `@assettracker/ui-tokens`; one new dependency, `marked` 18.2.1, released 2026-11-16, for the guides). Pages: home,
+  features, pricing, security and privacy, help index and 23 guide pages, contact, privacy and terms drafts, delete
+  your account, 404, `sitemap.xml`, `robots.txt`. Settings in `apps/site/site.config.ts` (`NEXT_PUBLIC_SITE_*`
+  overrides). Turbo tasks `@assettracker/site#build|typecheck|test` with inputs outside the package (`docs/guides`,
+  `docs/02_product_plan.md`, the API plan table, the web app's delete-account texts); CI job `site-e2e` (optional).
+  Branch `worktree-agent-a20a8e90be5af8869` on `main` (`e1c39c6`).
+- **Facts, not claims:** plan limits are compared with `apps/api/src/control-plane/plans.ts` (`PLANS`) by a unit test;
+  the prices with plan decision 34 in `docs/02_product_plan.md`; the delete-account text with the web app's
+  `deleteAccountInfo`. Feature and security text only from `docs/FEATURES.md`; hosting, backups and the penetration test
+  are marked "Being prepared"; the security page says no certification is held. Privacy policy and terms carry a
+  "DRAFT FOR THE LAWYER" banner and [bracket] placeholders. The Expo Go test guide (10) is not published.
+- **Security:** a static site with no forms, no cookies, no analytics and no third-party requests (fonts bundled).
+  The guides' HTML comes from the repository at build time only (`marked`, trusted input); links to repository
+  documents that are not public render as text.
+- **Accessibility:** skip link, landmarks, one h1 per page, `aria-current` in the navigation, `aria-pressed` theme and
+  billing-period toggles, native `<details>` for the phone menu and the questions, focus ring from the tokens, wide
+  guide tables scroll in a focusable box.
+- **Verification (2026-12-11, Windows, local):**
+  - `pnpm install`: the lockfile gains the `apps/site` importer and `marked` only.
+  - `pnpm turbo run lint typecheck test build --concurrency=2`: 28/28 tasks successful (site 6 files / 48 tests, web
+    134 / 1,432, api 83 / 1,048, ui-tokens 22, schemas 16, api-client 16, mobile green). The first run had one api
+    unit test time out under load (`audit-retention.test.ts`, 15 s); it passed on the rerun, unrelated to this change.
+  - `pnpm --filter @assettracker/site test:e2e` (Chrome channel): 40 passed: every page in light and dark at 1280 px with
+    axe (WCAG 2.2 A/AA, contrast included) and the canonical and Open Graph tags; every page at 390 px without
+    horizontal scroll; the phone menu with axe; Start free / Sign in to `${appUrl}/signup` and `/login`; the theme
+    toggle kept after a reload; pricing monthly and yearly; help index (23 guides), screenshots load, guide links;
+    draft banners; 404 status and page; sitemap and robots on the configured domain; skip link.
+  - A second build with `NEXT_PUBLIC_SITE_PRODUCT_NAME=Trackrova` shows "Trackrova" in the title, header, text and
+    guides (also a unit test); `pnpm format:check` clean.
+- **Open:** name, domain, company and logo (F-25, F-15); the lawyer's privacy policy and terms (F-11, F-31); hosting
+  and the site's own security headers at the edge; a changelog page, comparison pages, the developer docs on the site.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

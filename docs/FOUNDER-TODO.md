@@ -173,6 +173,17 @@ The lawyer and the pictures take the longest.
 - [ ] **SOC 2**: a compliance platform and an auditor, from the start of M5 (F-20).
 - [ ] **Penetration test**: choose a vendor and book a slot at the start of M5; queues are often 4-8 weeks (F-21).
 - [ ] **Marketing site and docs site**: domain and hosting; a legal check of any comparison page (F-25).
+- [ ] **Public website (built 2026-12-11, `apps/site`; look at it with `pnpm --filter @assettracker/site dev`, then
+      http://localhost:3005)**. To finish it I need:
+  - [ ] **The product name and the domain** (possibly "Trackrova", F-25): I change only `apps/site/site.config.ts`
+        (`productName`, `domain`, `appUrl`, `supportEmail`).
+  - [ ] **The company name and registered address** for the footer, the contact page and the legal pages
+        (`companyName`, `contactAddress`).
+  - [ ] **The logo** (F-15): the site uses a simple placeholder mark and a placeholder social preview image (`og.png`).
+  - [ ] **The lawyer finalises the Privacy policy and the Terms of service** (F-11, F-31): the site has both as
+        "DRAFT FOR THE LAWYER" pages with the structure and the facts of what the product does; every [bracket] is a
+        question for you or the lawyer (refunds, retention periods, grievance officer, sub-processors, governing court).
+  - [ ] Check the wording of the home, features, pricing and security pages (a "yes" or your changes is enough).
 - [ ] **Acceptance session** at the end of each milestone: half a day to a day with real data (F-26).
 
 ## 6. Postponed (only if the Self-hosted edition is built)

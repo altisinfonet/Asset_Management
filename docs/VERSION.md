@@ -46,6 +46,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.6.7)
 
+### Added
+
+- **Public website `apps/site`** (M6-GTM-01, F-25; founder 2026-12-11). A new Next.js 16 static export with the app's
+  design tokens (teal, light and dark, System / Light / Dark toggle): Home (who it is for, twelve feature areas, how it
+  works in three steps, plans teaser, questions, Start free / Sign in into the app), Features, Pricing (Free / Starter /
+  Pro / Enterprise with the API plan table's limits and the provisional prices of plan decision 34, Monthly / Yearly,
+  "+ GST", Enterprise "Contact us"), Security and privacy (only what is built, planned items marked "Being prepared",
+  no certifications claimed), Help (the 23 customer guides of `docs/guides` rendered at build time, screenshots
+  included; the Expo Go test guide is left out), Privacy policy and Terms of service as **DRAFT FOR THE LAWYER** pages
+  (DPDP-aware structure with placeholders), the public **Delete your account** page (the store listing link; text from
+  the app's `deleteAccountInfo`), Contact, 404, `sitemap.xml`, `robots.txt`, canonical URLs, Open Graph tags and a
+  placeholder mark. **The product name, domain, app URL, support email, company and address are settings**
+  (`apps/site/site.config.ts`, or `NEXT_PUBLIC_SITE_*` at build time), so naming the product (possibly "Trackrova") changes
+  one file. `pnpm --filter @assettracker/site dev` (port 3005) or `build` then `serve`. Tests: vitest (settings, plan
+  limits against `apps/api/src/control-plane/plans.ts`, prices against decision 34, delete-account text against the web
+  app, guide rendering, no brand fact outside the settings) and a Playwright suite (every page light and dark with axe,
+  390 px, links, pricing, help, sitemap); CI job `site-e2e` (optional).
+
 ### Changed
 
 - **Form labels say "(optional)" instead of "(required)"** (founder 2026-12-11, design system W8, the GOV.UK pattern).

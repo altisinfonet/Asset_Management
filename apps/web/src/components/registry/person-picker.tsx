@@ -20,6 +20,7 @@ export interface PersonPickerProps {
   onChange: (person: PersonRef | null) => void;
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-required'?: boolean;
   id?: string;
   invalid?: boolean;
   disabled?: boolean;

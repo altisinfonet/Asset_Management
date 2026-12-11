@@ -19,6 +19,7 @@ export interface AssetPickerProps {
   excludeId?: string;
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-required'?: boolean;
   id?: string;
   invalid?: boolean;
   disabled?: boolean;

@@ -590,7 +590,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
           />
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('assetForm.status')} error={errors.status_id || undefined}>
+          <Field label={t('assetForm.status')} required error={errors.status_id || undefined}>
             {(c) => (
               <Select
                 {...c}

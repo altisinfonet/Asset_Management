@@ -80,8 +80,39 @@ describe('Field, Input, Select, Checkbox', () => {
     const described = input.getAttribute('aria-describedby') ?? '';
     expect(described.split(' ')).toHaveLength(2);
     expect(screen.getByText('Already in use').closest('p')?.id).toBe(described.split(' ')[0]);
-    expect(screen.getByText('(required)')).toBeInTheDocument();
     await expectNoA11yViolations();
+  });
+
+  it('a required field carries no text marker but stays required for assistive technology', () => {
+    render(
+      <Field label="Name" required>
+        {(c) => <Input {...c} />}
+      </Field>,
+    );
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    expect(input).toBeRequired();
+    expect(input).toHaveAttribute('aria-required', 'true');
+    expect(screen.queryByText(/\(required\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\(optional\)/)).not.toBeInTheDocument();
+  });
+
+  it('an optional field says "(optional)" after its label', async () => {
+    render(<Field label="Notes">{(c) => <Input {...c} />}</Field>);
+    const input = screen.getByRole('textbox', { name: 'Notes (optional)' });
+    expect(input).not.toBeRequired();
+    expect(input).not.toHaveAttribute('aria-required');
+    expect(screen.getByText('(optional)')).toHaveClass('text-muted');
+    await expectNoA11yViolations();
+  });
+
+  it('hideOptional leaves the marker out (search boxes, read-only values, set choices)', () => {
+    render(
+      <Field label="Search" hideOptional>
+        {(c) => <Input {...c} type="search" />}
+      </Field>,
+    );
+    expect(screen.getByRole('searchbox', { name: 'Search' })).not.toBeRequired();
+    expect(screen.queryByText(/\(optional\)/)).not.toBeInTheDocument();
   });
 
   it('select and checkbox render accessibly', async () => {

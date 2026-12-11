@@ -400,6 +400,7 @@ function ValueGroup({
         {creatable ? (
           <Field
             label={t('importValues.policyFor', { field: refName.toLowerCase() })}
+            hideOptional
             className="w-60"
           >
             {(control) => (
@@ -427,6 +428,7 @@ function ValueGroup({
         <div className="flex flex-wrap items-end gap-3">
           <Field
             label={t('importValues.search', { field: refName.toLowerCase() })}
+            hideOptional
             className="w-72"
           >
             {(control) => (

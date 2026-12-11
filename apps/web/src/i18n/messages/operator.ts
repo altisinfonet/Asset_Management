@@ -124,7 +124,7 @@ export const operatorMessages = {
         reactivateTitle: 'Reactivate {name}?',
         reactivateDescription: 'Its people can sign in again and its scheduled jobs resume.',
         reason: 'Reason',
-        reasonHint: 'Optional. Recorded in the operator audit log.',
+        reasonHint: 'Recorded in the operator audit log.',
       },
     },
     audit: {

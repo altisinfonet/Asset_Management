@@ -23,6 +23,7 @@ export interface SelectProps {
   /** Needed when the select has no visible `<label htmlFor>`. */
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-required'?: boolean;
   className?: string;
   /** `md` is the 36px form control; `sm` is the 28px dense control (24px inside a compact table). */
   size?: 'md' | 'sm';
@@ -48,6 +49,7 @@ export function Select({
   variant = 'outline',
   'aria-label': ariaLabel,
   'aria-describedby': describedBy,
+  'aria-required': ariaRequired,
   ...root
 }: SelectProps) {
   return (
@@ -56,6 +58,7 @@ export function Select({
         id={id}
         aria-label={ariaLabel}
         aria-describedby={describedBy}
+        aria-required={ariaRequired || undefined}
         aria-invalid={invalid || undefined}
         className={cn(
           'flex items-center justify-between rounded-md border text-text',

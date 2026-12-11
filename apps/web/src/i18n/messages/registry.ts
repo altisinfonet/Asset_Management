@@ -482,7 +482,7 @@ export const registryMessages = {
       eol: 'End-of-life date',
       minInStock: 'Minimum in stock',
       minInStockHint:
-        'Optional. When the units in stock (ready to deploy) fall to or below it, the people who add assets are told. Leave it empty for no minimum.',
+        'When the units in stock (ready to deploy) fall to or below it, the people who add assets are told. Leave it empty for no minimum.',
       minInStockError: 'Enter a whole number from 0 to 100000, or leave it empty.',
     },
     months_one: '{count} month',

@@ -217,7 +217,6 @@ export function CreateKeyDialog({
               >
                 <legend className="text-base font-medium text-text">
                   {t('apiKeys.form.permissions')}
-                  <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
                 </legend>
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <p id="api-key-scopes-hint" className="text-sm text-muted">

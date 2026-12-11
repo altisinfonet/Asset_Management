@@ -22,7 +22,7 @@ vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navig
  */
 const png = (name = 'front.png') => new File([new Uint8Array(2048)], name, { type: 'image/png' });
 
-const photoGroup = () => screen.getByRole('group', { name: 'Photo' });
+const photoGroup = () => screen.getByRole('group', { name: 'Photo (optional)' });
 const photoInput = () => photoGroup().querySelector<HTMLInputElement>('input[type=file]')!;
 
 async function pick(label: RegExp | string, option: RegExp | string) {
@@ -73,7 +73,7 @@ describe('asset photo: new asset', () => {
     const user = userEvent.setup();
     const { container } = renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours' }), '10');
+    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
     await user.upload(photoInput(), png('projector.png'));
 
     const group = photoGroup();
@@ -102,7 +102,7 @@ describe('asset photo: new asset', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours' }), '10');
+    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
     await user.upload(photoInput(), png());
     await user.click(within(photoGroup()).getByRole('button', { name: 'Remove photo' }));
     expect(within(photoGroup()).getByRole('button', { name: 'Add photo' })).toBeVisible();
@@ -132,7 +132,7 @@ describe('asset photo: edit and asset page', () => {
     window.history.pushState({}, '', `/assets/edit/?id=${id}`);
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="edit" />);
-    await screen.findByRole('group', { name: 'Photo' });
+    await screen.findByRole('group', { name: 'Photo (optional)' });
     await user.upload(photoInput(), png('desk.png'));
     expect(
       await within(photoGroup()).findByText(
@@ -157,7 +157,9 @@ describe('asset photo: edit and asset page', () => {
     const user = userEvent.setup();
     const view = renderApp(<AssetFormScreen kind="edit" />);
     expect(
-      await within(await screen.findByRole('group', { name: 'Photo' })).findByText('Current photo'),
+      await within(await screen.findByRole('group', { name: 'Photo (optional)' })).findByText(
+        'Current photo',
+      ),
     ).toBeVisible();
     await user.upload(photoInput(), png('second.png'));
     await within(photoGroup()).findByText(
@@ -177,7 +179,9 @@ describe('asset photo: edit and asset page', () => {
     resetRouter();
     window.history.pushState({}, '', `/assets/edit/?id=${id}`);
     renderApp(<AssetFormScreen kind="edit" />);
-    await within(await screen.findByRole('group', { name: 'Photo' })).findByText('Current photo');
+    await within(await screen.findByRole('group', { name: 'Photo (optional)' })).findByText(
+      'Current photo',
+    );
     await user.click(within(photoGroup()).getByRole('button', { name: 'Remove photo' }));
     expect(
       within(photoGroup()).getByText(
@@ -252,7 +256,7 @@ describe('a picked photo that is not saved is deleted (ED-48)', () => {
     const archive = vi.spyOn(attachmentsApi, 'archive');
     const user = userEvent.setup();
     const view = renderApp(<AssetFormScreen kind="edit" />);
-    await screen.findByRole('group', { name: 'Photo' });
+    await screen.findByRole('group', { name: 'Photo (optional)' });
     await user.upload(photoInput(), png('left.png'));
     await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
     expect(create.mock.calls[0]![0]).toMatchObject({ kind: 'photo', purpose: 'picture' });
@@ -268,7 +272,7 @@ describe('a picked photo that is not saved is deleted (ED-48)', () => {
     const archive = vi.spyOn(attachmentsApi, 'archive');
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="edit" />);
-    await screen.findByRole('group', { name: 'Photo' });
+    await screen.findByRole('group', { name: 'Photo (optional)' });
     await user.upload(photoInput(), png('tab.png'));
     await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
     window.dispatchEvent(new Event('pagehide'));
@@ -281,7 +285,7 @@ describe('a picked photo that is not saved is deleted (ED-48)', () => {
     const archive = vi.spyOn(attachmentsApi, 'archive');
     const user = userEvent.setup();
     const view = renderApp(<AssetFormScreen kind="edit" />);
-    await screen.findByRole('group', { name: 'Photo' });
+    await screen.findByRole('group', { name: 'Photo (optional)' });
     await user.upload(photoInput(), png('one.png'));
     await within(photoGroup()).findByText(READY, {}, { timeout: 5000 });
     await user.upload(photoInput(), png('two.png'));
@@ -305,7 +309,7 @@ describe('a picked photo that is not saved is deleted (ED-48)', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours' }), '10');
+    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
     await user.upload(photoInput(), png('lost.png'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled(), { timeout: 5000 });

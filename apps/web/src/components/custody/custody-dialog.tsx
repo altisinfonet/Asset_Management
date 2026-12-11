@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Field } from '@/components/ui/field';
+import { Field, OptionalMark } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -319,7 +319,10 @@ function PhotoField({
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-base font-medium">{t('custody.photo')}</span>
+      <span className="text-base font-medium">
+        {t('custody.photo')}
+        <OptionalMark />
+      </span>
       <UploadSlot
         entityType="asset"
         entityId={asset.id}

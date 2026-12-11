@@ -85,7 +85,7 @@ export function BulkEditDialog({
           <DialogTitle>{t('assets.bulk.editTitle', { count: items.length })}</DialogTitle>
           <DialogDescription>{t('assets.bulk.editDescription')}</DialogDescription>
         </DialogHeader>
-        <Field label={t('assets.bulk.field')}>
+        <Field label={t('assets.bulk.field')} hideOptional>
           {(c) => (
             <Select
               {...c}
@@ -106,7 +106,7 @@ export function BulkEditDialog({
             />
           )}
         </Field>
-        <Field label={t('assets.bulk.newValue')}>
+        <Field label={t('assets.bulk.newValue')} required>
           {(c) =>
             field === 'location_id' ? (
               <div className="flex flex-col gap-2">

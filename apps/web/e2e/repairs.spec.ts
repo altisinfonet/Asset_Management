@@ -38,7 +38,7 @@ test.describe('Repairs page', () => {
 
     await pick(
       page,
-      dialog.getByRole('combobox', { name: /^Asset\(required\)/ }),
+      dialog.getByRole('combobox', { name: /^Asset$/ }),
       asset.asset_tag,
       new RegExp(asset.asset_tag),
     );

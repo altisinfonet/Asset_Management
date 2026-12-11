@@ -803,7 +803,7 @@ describe('0.3.3 checklist: dark mode, larger text, screen reader on the sheets',
       checked: true,
     });
     expect(screen.getByRole('button', { name: 'Check out' })).toBeTruthy();
-    expect(screen.getByLabelText('Expected return')).toBeTruthy();
+    expect(screen.getByLabelText('Expected return (optional)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Take photo' })).toBeTruthy();
   });
 });

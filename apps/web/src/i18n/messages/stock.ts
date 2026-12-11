@@ -248,7 +248,7 @@ export const stockMessages = {
         quantity: 'Units used',
         quantityHint: '{max} on hand.',
         person: 'Used by',
-        personHint: 'Optional: who took them.',
+        personHint: 'Who took them.',
         submit: 'Use',
         done: '{count} used. {balance} on hand.',
       },
@@ -263,7 +263,6 @@ export const stockMessages = {
         done: 'Count saved. {balance} on hand.',
       },
       note: 'Note',
-      noteHint: 'Optional.',
       errors: {
         quantity: 'Enter a whole number greater than 0.',
         tooMany: 'Only {max} are on hand.',

@@ -207,7 +207,7 @@ const SCENARIOS: Scenario[] = [
       const dialog = p.getByRole('dialog', { name: 'Log a repair' });
       await pick(
         p,
-        dialog.getByRole('combobox', { name: /^Asset\(required\)/ }),
+        dialog.getByRole('combobox', { name: /^Asset$/ }),
         asset.asset_tag,
         new RegExp(asset.asset_tag),
       );

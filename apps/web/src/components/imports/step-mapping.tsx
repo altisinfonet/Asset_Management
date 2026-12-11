@@ -298,7 +298,7 @@ export function StepMapping({
       { value: NONE, label: t('importMapping.doNotImport') },
       ...targets.map((target) => ({
         value: target.key,
-        label: target.required ? `${target.label} ${t('common.required')}` : target.label,
+        label: target.label,
       })),
     ],
     [targets, t],
@@ -681,6 +681,7 @@ export function StepMapping({
           {entity === 'asset' ? (
             <Field
               label={t('importMapping.options.matchOn')}
+              hideOptional
               hint={
                 edit.match_on === 'auto' ? t('importMapping.options.matchOnAutoHint') : undefined
               }
@@ -702,7 +703,7 @@ export function StepMapping({
               )}
             </Field>
           ) : null}
-          <Field label={t('importMapping.options.onMatch')}>
+          <Field label={t('importMapping.options.onMatch')} hideOptional>
             {(control) => (
               <Select
                 {...control}
@@ -718,7 +719,7 @@ export function StepMapping({
             )}
           </Field>
           {updating ? (
-            <Field label={t('importMapping.options.blankCells')}>
+            <Field label={t('importMapping.options.blankCells')} hideOptional>
               {(control) => (
                 <Select
                   {...control}
@@ -742,7 +743,7 @@ export function StepMapping({
             />
           ) : null}
           {showDates ? (
-            <Field label={t('importMapping.options.dateFormat')}>
+            <Field label={t('importMapping.options.dateFormat')} hideOptional>
               {(control) => (
                 <Select
                   {...control}
@@ -760,7 +761,7 @@ export function StepMapping({
           ) : null}
           {hasNumberTarget(mapping) ? (
             <>
-              <Field label={t('importMapping.options.numberFormat')}>
+              <Field label={t('importMapping.options.numberFormat')} hideOptional>
                 {(control) => (
                   <Select
                     {...control}
@@ -801,7 +802,7 @@ export function StepMapping({
             />
           ) : null}
           {entity === 'location' ? (
-            <Field label={t('importMapping.options.locationKind')}>
+            <Field label={t('importMapping.options.locationKind')} hideOptional>
               {(control) => (
                 <Select
                   {...control}
@@ -828,7 +829,7 @@ export function StepMapping({
             </legend>
             <p className="text-sm text-muted">{t('importMapping.defaults.note')}</p>
             {defaultFields.map((key) => (
-              <Field key={key} label={t(`importMapping.defaults.${key}`)}>
+              <Field key={key} label={t(`importMapping.defaults.${key}`)} hideOptional>
                 {(control) => (
                   <Select
                     {...control}
@@ -854,7 +855,7 @@ export function StepMapping({
             </legend>
             {saved.data && saved.data.length > 0 ? (
               <div className="flex items-end gap-2">
-                <Field label={t('importMapping.saved.apply')} className="flex-1">
+                <Field label={t('importMapping.saved.apply')} hideOptional className="flex-1">
                   {(control) => (
                     <Select
                       {...control}
@@ -892,7 +893,12 @@ export function StepMapping({
               <p className="text-sm text-muted">{t('importMapping.saved.none')}</p>
             )}
             <div className="flex items-end gap-2">
-              <Field label={t('importMapping.saved.name')} error={nameError} className="flex-1">
+              <Field
+                label={t('importMapping.saved.name')}
+                required
+                error={nameError}
+                className="flex-1"
+              >
                 {(control) => (
                   <Input
                     {...control}

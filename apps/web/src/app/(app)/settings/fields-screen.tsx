@@ -508,7 +508,7 @@ function FieldBuilderDialog({
                 />
               )}
             </Field>
-            <Field label={t('fields.form.appliesTo')} error={errors.category_id}>
+            <Field label={t('fields.form.appliesTo')} required error={errors.category_id}>
               {(c) => (
                 <Select
                   {...c}

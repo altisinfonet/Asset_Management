@@ -316,7 +316,7 @@ function LabelBody({
                 {collecting ? t('labels.collecting') : sourceText}
               </p>
 
-              <Field label={t('labels.template')} hint={templateHint(t, template)}>
+              <Field label={t('labels.template')} hideOptional hint={templateHint(t, template)}>
                 {(control) => (
                   <Select
                     {...control}

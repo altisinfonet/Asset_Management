@@ -436,7 +436,7 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
   test('edit saves with the ETag and shows the result', async ({ page }) => {
     await page.goto(`/assets/edit?id=${assetId(124)}`);
     await expect(page.getByRole('heading', { name: 'Edit asset', level: 1 })).toBeVisible();
-    await page.getByLabel('Name', { exact: true }).fill('Renamed Chromebook');
+    await page.getByLabel('Name (optional)', { exact: true }).fill('Renamed Chromebook');
     await page.keyboard.press('Control+Enter');
     await expect(page.getByRole('heading', { name: 'Renamed Chromebook' })).toBeVisible();
     await expect(page.getByTestId('asset-tag')).toHaveText('AT-00124');
@@ -451,7 +451,7 @@ test.describe('create, edit and clone (M1-WEB-08)', () => {
     await expect(page.getByTestId('asset-tag')).toHaveText('AT-00125');
     await page.getByRole('link', { name: 'Edit', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Edit asset', level: 1 })).toBeVisible();
-    await page.getByLabel('Name', { exact: true }).fill('QA Edited');
+    await page.getByLabel('Name (optional)', { exact: true }).fill('QA Edited');
     await page.getByLabel('Serial number').fill('QA-SERIAL-1');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'QA Edited', level: 1 })).toBeVisible();

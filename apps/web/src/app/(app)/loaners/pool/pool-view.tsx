@@ -496,6 +496,7 @@ function AddDeviceDialog({
       {({ errors }) => (
         <Field
           label={t('loanerPool.add.label')}
+          required
           hint={t('loanerPool.add.help')}
           error={errors.asset}
         >

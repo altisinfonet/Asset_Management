@@ -134,7 +134,7 @@ describe('asset form: choosing a not-deployable status', () => {
     const status = await screen.findByRole('combobox', { name: 'Status' });
     expect(screen.queryByTestId('no-repair-notice')).not.toBeInTheDocument();
 
-    await user.type(screen.getByRole('textbox', { name: 'Serial number' }), '-X');
+    await user.type(screen.getByRole('textbox', { name: 'Serial number (optional)' }), '-X');
     await user.click(status);
     await user.click(await screen.findByRole('option', { name: 'Out for fix' }));
     const hint = await screen.findByTestId('no-repair-notice');
@@ -167,7 +167,7 @@ describe('asset form: choosing a not-deployable status', () => {
     // logging the repair did not submit the form behind the dialog
     expect(router.push).not.toHaveBeenCalled();
     // the form still shows what was typed and the status, and saving it works on the new version
-    expect(screen.getByRole('textbox', { name: 'Serial number' })).toHaveValue(
+    expect(screen.getByRole('textbox', { name: 'Serial number (optional)' })).toHaveValue(
       `${asset.serial ?? ''}-X`,
     );
     expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Out for fix');

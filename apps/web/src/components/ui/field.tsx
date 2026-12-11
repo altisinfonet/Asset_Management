@@ -19,7 +19,14 @@ export interface FieldProps {
   hint?: ReactNode;
   /** Error text; makes the control invalid and is announced through `aria-describedby`. */
   error?: ReactNode;
+  /** The control must have a value: sets `aria-required`; the label carries no marker. */
   required?: boolean;
+  /**
+   * Leave out the "(optional)" marker of a field that is not `required`: read-only values, search
+   * and filter boxes, and choices that always have a value (a select with no empty option that is
+   * a setting rather than data, for example the import options).
+   */
+  hideOptional?: boolean;
   className?: string;
   /** Something at the end of the label row, outside the label (for example "Forgot password?"). */
   labelAside?: ReactNode;
@@ -27,7 +34,8 @@ export interface FieldProps {
 
 /**
  * Form layout: label above the control, hint and error below, linked with `aria-describedby`.
- * Required fields say "(required)" in text, not only with an asterisk (design system W8).
+ * Fields a person may leave empty say "(optional)" after the label; required fields carry no text
+ * marker but keep `aria-required` (design system W8, founder 2026-12-11).
  */
 export function Field({
   label,
@@ -35,10 +43,10 @@ export function Field({
   hint,
   error,
   required,
+  hideOptional,
   className,
   labelAside,
 }: FieldProps) {
-  const t = useT();
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -47,9 +55,7 @@ export function Field({
   const labelElement = (
     <label htmlFor={id} className="text-base font-medium text-text">
       {label}
-      {required ? (
-        <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
-      ) : null}
+      {required || hideOptional ? null : <OptionalMark />}
     </label>
   );
 
@@ -81,5 +87,20 @@ export function Field({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The muted "(optional)" after the label of a field a person may leave empty (design system W8).
+ * A real space comes first (it renders as wide as `ml-1`), so the accessible name reads
+ * "Notes (optional)" and not "Notes(optional)".
+ */
+export function OptionalMark() {
+  const t = useT();
+  return (
+    <>
+      {' '}
+      <span className="font-normal text-muted">{t('common.optional')}</span>
+    </>
   );
 }

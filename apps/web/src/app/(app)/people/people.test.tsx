@@ -108,7 +108,7 @@ describe('PeopleScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Add person' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Dept Dana');
-    const picker = within(dialog).getByRole('combobox', { name: 'Department' });
+    const picker = within(dialog).getByRole('combobox', { name: 'Department (optional)' });
     await user.click(picker);
     await user.type(picker, 'sci');
     await user.click(await screen.findByRole('option', { name: /^Science/ }));

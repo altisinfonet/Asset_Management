@@ -53,10 +53,10 @@ describe('CustomFieldInput renders one input per type', () => {
     const { rerender } = render(
       <Controlled def={{ ...base, data_type: 'text', label: 'OS version' }} onValue={onValue} />,
     );
-    await user.type(screen.getByRole('textbox', { name: 'OS version' }), 'ChromeOS');
+    await user.type(screen.getByRole('textbox', { name: 'OS version (optional)' }), 'ChromeOS');
     expect(onValue).toHaveBeenLastCalledWith('ChromeOS');
     rerender(<Controlled def={{ ...base, data_type: 'long_text', label: 'Remarks' }} />);
-    expect(screen.getByRole('textbox', { name: 'Remarks' }).tagName).toBe('TEXTAREA');
+    expect(screen.getByRole('textbox', { name: 'Remarks (optional)' }).tagName).toBe('TEXTAREA');
   });
 
   it('number carries min and max and uses a numeric input', () => {
@@ -70,7 +70,7 @@ describe('CustomFieldInput renders one input per type', () => {
         }}
       />,
     );
-    const input = screen.getByRole('spinbutton', { name: 'Screen size' });
+    const input = screen.getByRole('spinbutton', { name: 'Screen size (optional)' });
     expect(input).toHaveAttribute('min', '5');
     expect(input).toHaveAttribute('max', '20');
   });
@@ -96,9 +96,9 @@ describe('CustomFieldInput renders one input per type', () => {
         <Controlled def={{ ...base, data_type: 'email', label: 'Owner' }} />
       </>,
     );
-    expect(screen.getByLabelText('Enrolled')).toHaveAttribute('type', 'date');
-    expect(screen.getByLabelText('Link')).toHaveAttribute('type', 'url');
-    expect(screen.getByLabelText('Owner')).toHaveAttribute('type', 'email');
+    expect(screen.getByLabelText('Enrolled (optional)')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Link (optional)')).toHaveAttribute('type', 'url');
+    expect(screen.getByLabelText('Owner (optional)')).toHaveAttribute('type', 'email');
   });
 
   it('select offers the options and a "not set" choice unless required', async () => {
@@ -114,7 +114,7 @@ describe('CustomFieldInput renders one input per type', () => {
         onValue={onValue}
       />,
     );
-    await user.click(screen.getByRole('combobox', { name: 'Condition' }));
+    await user.click(screen.getByRole('combobox', { name: 'Condition (optional)' }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Not set',
       'Good',
@@ -124,7 +124,7 @@ describe('CustomFieldInput renders one input per type', () => {
     expect(onValue).toHaveBeenLastCalledWith('poor');
   });
 
-  it('a required select has no "not set" choice and says (required)', async () => {
+  it('a required select has no "not set" choice and no "(optional)"', async () => {
     const user = userEvent.setup();
     render(
       <Controlled
@@ -137,7 +137,11 @@ describe('CustomFieldInput renders one input per type', () => {
         }}
       />,
     );
-    expect(screen.getByText('(required)')).toBeInTheDocument();
+    expect(screen.queryByText('(optional)')).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Condition' })).toHaveAttribute(
+      'aria-required',
+      'true',
+    );
     await user.click(screen.getByRole('combobox', { name: /Condition/ }));
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Good']);
   });
@@ -155,7 +159,7 @@ describe('CustomFieldInput renders one input per type', () => {
         onValue={onValue}
       />,
     );
-    const group = screen.getByRole('group', { name: 'Accessories' });
+    const group = screen.getByRole('group', { name: 'Accessories (optional)' });
     expect(group).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Charger' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Case' }));
@@ -188,7 +192,7 @@ describe('CustomFieldInput renders one input per type', () => {
         />
       </>,
     );
-    const input = screen.getByRole('spinbutton', { name: 'Screen size' });
+    const input = screen.getByRole('spinbutton', { name: 'Screen size (optional)' });
     expect(input).toBeInvalid();
     expect(input).toHaveAccessibleDescription(/Must be at most 20\..*Diagonal in inches\./);
     await expectNoA11yViolations(container);

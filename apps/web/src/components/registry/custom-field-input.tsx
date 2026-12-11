@@ -3,7 +3,7 @@
 import { CircleX } from 'lucide-react';
 import { useId } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Field } from '@/components/ui/field';
+import { Field, OptionalMark } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/i18n';
@@ -58,9 +58,7 @@ export function CustomFieldInput({ def, value, onChange, error, disabled }: Cust
       >
         <legend className="mb-1.5 text-base font-medium text-text">
           {def.label}
-          {def.required ? (
-            <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
-          ) : null}
+          {def.required ? null : <OptionalMark />}
         </legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {(def.options ?? []).map((option) => (

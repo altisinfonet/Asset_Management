@@ -246,7 +246,7 @@ export const stocktakesMessages = {
       title: 'Cancel {name}?',
       description:
         'The stocktake ends without changing any asset. The counts stay readable. This cannot be undone.',
-      note: 'Reason (optional)',
+      note: 'Reason',
       confirm: 'Cancel stocktake',
       done: 'Stocktake cancelled.',
     },

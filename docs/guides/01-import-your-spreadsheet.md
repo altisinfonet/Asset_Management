@@ -77,8 +77,8 @@ at a glance.
 
 1. Look at each row. If a suggestion is wrong, open the list in **Goes to** and pick the right field. Choose **(Do not
    import)** for a column you do not need.
-2. Make sure the **Category (required)** field is matched to a column. No category column? Choose one under **Defaults
-   for empty cells**.
+2. Make sure the **Category** field is matched to a column (every asset needs one; until then the page says so). No
+   category column? Choose one under **Defaults for empty cells**.
    - Under the column matched to **Purchase cost**, a line says which currency its plain numbers get, for example
      **Currency: INR (from the column name "Price (Rs)")**. To change it, open the list below that line: choose another
      currency, or **Use the organisation's currency**. Your choice is kept in the mapping, so a saved mapping brings it

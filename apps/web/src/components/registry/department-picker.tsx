@@ -12,6 +12,7 @@ export interface DepartmentPickerProps {
   /** Accessible name when the picker has no visible `<label htmlFor>` (filters, table cells). */
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-required'?: boolean;
   id?: string;
   invalid?: boolean;
   disabled?: boolean;

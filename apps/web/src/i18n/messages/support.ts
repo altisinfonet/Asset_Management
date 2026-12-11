@@ -46,7 +46,7 @@ export const supportMessages = {
       allowChangesWarning:
         'Support will be able to change your records. Every change is recorded in the audit log under the support person’s name.',
       note: 'Note or ticket reference',
-      noteHint: 'Optional, up to 500 characters. Support sees it with the grant.',
+      noteHint: 'Up to 500 characters. Support sees it with the grant.',
       grant: 'Grant support access',
       replace: 'Replace grant',
       granted: 'Support access granted until {time}.',
@@ -119,7 +119,7 @@ export const supportMessages = {
       dialogDescription:
         'Opens {name} in support mode, {level}. The session lasts at most 1 hour and never beyond the grant ({time}). The organisation’s Administrators are emailed, and everything you look at or do is recorded in their audit log and ours.',
       reason: 'Reason or ticket',
-      reasonHint: 'Required. The organisation sees it.',
+      reasonHint: 'The organisation sees it.',
       reasonRequired: 'Enter the reason or ticket.',
       code: 'Authenticator code',
       codeHint: 'The current 6-digit code: a support session always asks for it again.',

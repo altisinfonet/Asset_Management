@@ -38,7 +38,7 @@ describe('AssetsTable: bulk move and bulk dispose (v0.2.8)', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'New value' }));
     await user.click(await screen.findByRole('option', { name: /^Gym/ }));
     await user.type(
-      within(dialog).getByRole('textbox', { name: 'Note for the history' }),
+      within(dialog).getByRole('textbox', { name: 'Note for the history (optional)' }),
       'Exam week',
     );
     await expectNoA11yViolations(dialog);

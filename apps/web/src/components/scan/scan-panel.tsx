@@ -87,7 +87,7 @@ export function ScanPanel() {
         </DialogHeader>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('scan.panel.mode')}>
+          <Field label={t('scan.panel.mode')} hideOptional>
             {(control) => (
               <Select
                 {...control}

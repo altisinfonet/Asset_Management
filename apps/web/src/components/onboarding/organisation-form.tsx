@@ -126,7 +126,7 @@ export function OrganisationForm({
         <FormError message={uiErrorText(t, formError)} requestId={formError.requestId} />
       ) : null}
       {showName ? (
-        <Field label={t('organisationEdit.name')} error={errors.name}>
+        <Field label={t('organisationEdit.name')} required error={errors.name}>
           {(control) => (
             <Input
               {...control}
@@ -143,6 +143,7 @@ export function OrganisationForm({
       {showCurrency ? (
         <Field
           label={t('organisationEdit.currency')}
+          required
           hint={t('organisationEdit.currencyHint')}
           error={errors.currency}
         >
@@ -150,6 +151,7 @@ export function OrganisationForm({
             <Select
               id={control.id}
               aria-describedby={control['aria-describedby']}
+              aria-required={control['aria-required']}
               options={options}
               value={currency}
               invalid={!!errors.currency}

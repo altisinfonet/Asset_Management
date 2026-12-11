@@ -26,6 +26,8 @@ export interface FormFieldSpec {
   kind:
     'text' | 'textarea' | 'number' | 'select' | 'date' | 'checkbox' | 'email' | 'url' | 'custom';
   required?: boolean;
+  /** Leave out the "(optional)" marker (a group of checkboxes, a choice that always has a value). */
+  hideOptional?: boolean;
   hint?: ReactNode;
   placeholder?: string;
   options?: SelectOption[];
@@ -278,6 +280,8 @@ export function FormDialog({
                 key={field.name}
                 label={field.label}
                 required={field.required}
+                // a disabled field cannot be changed here: "(optional)" would say nothing
+                hideOptional={field.hideOptional || field.disabled}
                 hint={field.hint}
                 error={errors[field.name] || undefined}
               >

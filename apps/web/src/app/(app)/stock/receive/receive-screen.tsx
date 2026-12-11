@@ -347,7 +347,6 @@ function ReceiveForm({
       <div className="flex flex-col gap-1.5">
         <label htmlFor={serialsId} className="text-base font-medium text-text">
           {t('receive.serials')}
-          <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
         </label>
         <Textarea
           id={serialsId}
@@ -503,6 +502,7 @@ function ReceiveForm({
           </Field>
           <Field
             label={t('receive.status')}
+            required
             hint={t('receive.statusHint')}
             error={errors.status_id || undefined}
           >

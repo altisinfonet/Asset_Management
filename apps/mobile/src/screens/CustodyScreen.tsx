@@ -586,8 +586,8 @@ export function CustodyScreen({
   const returnDate = (
     <View style={{ gap: t.space[2] }}>
       <TextField
-        label="Expected return"
-        hint="Optional. YYYY-MM-DD; leave empty when there is no due date."
+        label="Expected return (optional)"
+        hint="YYYY-MM-DD; leave empty when there is no due date."
         value={expected}
         onChangeText={setExpected}
         placeholder="YYYY-MM-DD"
@@ -620,7 +620,7 @@ export function CustodyScreen({
 
   const noteField = (
     <TextField
-      label="Notes"
+      label="Notes (optional)"
       value={note}
       onChangeText={setNote}
       multiline
@@ -781,7 +781,7 @@ export function CustodyScreen({
               />
               {returnDate}
               <TextField
-                label="Reason"
+                label="Reason (optional)"
                 value={reason}
                 onChangeText={setReason}
                 maxLength={REASON_MAX}

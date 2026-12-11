@@ -171,7 +171,7 @@ export function LogRepairDialog({
               </Field>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('repairForm.kind')}>
+              <Field label={t('repairForm.kind')} required>
                 {(control) => (
                   <Select
                     {...control}
@@ -408,7 +408,7 @@ export function EditRepairDialog({
       {({ errors }) => (
         <>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('repairForm.kind')} error={errors.kind}>
+            <Field label={t('repairForm.kind')} required error={errors.kind}>
               {(control) => (
                 <Select
                   {...control}

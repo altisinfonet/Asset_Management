@@ -126,7 +126,7 @@ describe('CustodyDialog', () => {
 
     await choosePerson(user, dialog, 'Maria Reyes');
     await user.click(within(dialog).getByRole('button', { name: 'In a week' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Notes' }), 'Exam week');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Notes (optional)' }), 'Exam week');
     await user.click(within(dialog).getByRole('button', { name: 'Check out' }));
 
     expect(
@@ -225,9 +225,12 @@ describe('CustodyDialog', () => {
     );
     const { user } = await openDialog([asset!], 'checkin');
     const dialog = await screen.findByRole('dialog', { name: `Check in ${asset!.asset_tag}` });
-    await user.click(within(dialog).getByRole('combobox', { name: 'Condition' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Condition (optional)' }));
     await user.click(await screen.findByRole('option', { name: 'Fair' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Notes' }), 'Cracked bezel');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Notes (optional)' }),
+      'Cracked bezel',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Check in' }));
     expect(await screen.findByText(`${asset!.asset_tag} checked in.`)).toBeVisible();
     expect(body).toMatchObject({ note: 'Cracked bezel', condition: 'fair' });

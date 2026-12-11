@@ -1,0 +1,4 @@
+# guide screenshots copied from docs/guides/img by scripts/copy-guide-images.mjs (predev / prebuild)
+public/help/
+# extra exports built with other settings (SITE_EXPORT_DIR)
+out-*/

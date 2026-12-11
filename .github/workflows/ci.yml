@@ -137,6 +137,31 @@ jobs:
           path: apps/web/test-results
           retention-days: 7
 
+  # ------------------------------------------------------------------ M6-GTM-01
+  # The public website (apps/site, static export): every page in light and dark with axe, phone width, the sign-up
+  # links, pricing toggle, help guides, sitemap/robots, 404. About a minute. Not a required check (like web-e2e);
+  # lint, typecheck, unit tests and the build run in `check` through turbo.
+  site-e2e:
+    name: Website e2e (apps/site, optional)
+    runs-on: ubuntu-latest
+    needs: check
+    continue-on-error: true
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          filter: '@assettracker/site...'
+      - run: pnpm turbo run build --filter=@assettracker/site...
+      - run: pnpm --filter @assettracker/site exec playwright install --with-deps chromium
+      - run: pnpm --filter @assettracker/site test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: site-e2e-traces
+          path: apps/site/test-results
+          retention-days: 7
+
   # ------------------------------------------------------------------ M1-CI-02
   api-e2e:
     name: API e2e + tenant isolation (Postgres ${{ matrix.postgres }})

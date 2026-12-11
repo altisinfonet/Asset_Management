@@ -1,0 +1,114 @@
+/**
+ * THE settings of the public website (M6-GTM-01, F-25). The product name, the domain and every other brand fact the
+ * pages show come from here, so when the founder decides the name (possibly "Trackrova"), the domain and the company
+ * details, only this file (or the matching `NEXT_PUBLIC_SITE_*` variables at build time) changes. No page spells the
+ * product name or the domain itself (a unit test checks the sources).
+ *
+ * Build-time overrides (each optional; an empty value keeps the default):
+ *
+ *   NEXT_PUBLIC_SITE_PRODUCT_NAME    productName      e.g. "Trackrova"
+ *   NEXT_PUBLIC_SITE_DOMAIN          domain           e.g. "trackrova.com" (no scheme)
+ *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.trackrova.com" (no trailing slash)
+ *   NEXT_PUBLIC_SITE_SUPPORT_EMAIL   supportEmail
+ *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal drafts
+ *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
+ *
+ * Example: `NEXT_PUBLIC_SITE_PRODUCT_NAME=Trackrova pnpm --filter @assettracker/site build`.
+ */
+
+export interface SiteConfig {
+  /** The product name in titles, headings and text. */
+  productName: string;
+  /** The public domain of this website, without scheme (canonical URLs, sitemap.xml, robots.txt). */
+  domain: string;
+  /** The web app's base URL: sign-up is `${appUrl}/signup`, sign-in `${appUrl}/login`. */
+  appUrl: string;
+  /** The support mailbox (contact page, legal drafts, delete-account page). */
+  supportEmail: string;
+  /** The legal entity that runs the service (footer copyright, privacy policy, terms). */
+  companyName: string;
+  /** The registered postal address of the company (legal drafts, contact page). */
+  contactAddress: string;
+  /** Open Graph / social preview image, a path under public/. */
+  ogImage: string;
+  /** One line on what the product is, for meta descriptions and the hero. */
+  tagline: string;
+  /** Where the cloud service is hosted, as the security page says it. */
+  hostingRegion: string;
+}
+
+/** The defaults: placeholders until the founder decides the name, domain and company (F-25, F-15). */
+export const DEFAULT_SITE_CONFIG: SiteConfig = {
+  productName: 'Asset Tracker',
+  domain: 'assettrack.com',
+  appUrl: 'http://localhost:3001',
+  supportEmail: 'support@assettrack.com',
+  companyName: '[Company name]',
+  contactAddress: '[Registered address]',
+  ogImage: '/og.png',
+  tagline:
+    'Know where every device is: a simple asset register with phone scanning for schools and small teams.',
+  hostingRegion: 'India',
+};
+
+/** The `NEXT_PUBLIC_SITE_*` variables (see the header). */
+export interface SiteEnv {
+  NEXT_PUBLIC_SITE_PRODUCT_NAME?: string | undefined;
+  NEXT_PUBLIC_SITE_DOMAIN?: string | undefined;
+  NEXT_PUBLIC_SITE_APP_URL?: string | undefined;
+  NEXT_PUBLIC_SITE_SUPPORT_EMAIL?: string | undefined;
+  NEXT_PUBLIC_SITE_COMPANY_NAME?: string | undefined;
+  NEXT_PUBLIC_SITE_CONTACT_ADDRESS?: string | undefined;
+}
+
+const pick = (value: string | undefined, fallback: string) => value?.trim() || fallback;
+
+/** The configuration with the build-time overrides applied. */
+export function resolveSiteConfig(
+  env: SiteEnv,
+  base: SiteConfig = DEFAULT_SITE_CONFIG,
+): SiteConfig {
+  return {
+    ...base,
+    productName: pick(env.NEXT_PUBLIC_SITE_PRODUCT_NAME, base.productName),
+    domain: pick(env.NEXT_PUBLIC_SITE_DOMAIN, base.domain)
+      .replace(/^https?:\/\//, '')
+      .replace(/\/+$/, ''),
+    appUrl: pick(env.NEXT_PUBLIC_SITE_APP_URL, base.appUrl).replace(/\/+$/, ''),
+    supportEmail: pick(env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL, base.supportEmail),
+    companyName: pick(env.NEXT_PUBLIC_SITE_COMPANY_NAME, base.companyName),
+    contactAddress: pick(env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS, base.contactAddress),
+  };
+}
+
+// Each variable is named in full so Next.js inlines it at build time.
+export const siteConfig: SiteConfig = resolveSiteConfig({
+  NEXT_PUBLIC_SITE_PRODUCT_NAME: process.env.NEXT_PUBLIC_SITE_PRODUCT_NAME,
+  NEXT_PUBLIC_SITE_DOMAIN: process.env.NEXT_PUBLIC_SITE_DOMAIN,
+  NEXT_PUBLIC_SITE_APP_URL: process.env.NEXT_PUBLIC_SITE_APP_URL,
+  NEXT_PUBLIC_SITE_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL,
+  NEXT_PUBLIC_SITE_COMPANY_NAME: process.env.NEXT_PUBLIC_SITE_COMPANY_NAME,
+  NEXT_PUBLIC_SITE_CONTACT_ADDRESS: process.env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS,
+});
+
+/** The site's own origin, e.g. `https://assettrack.com`. */
+export const siteUrl = `https://${siteConfig.domain}`;
+
+/** Sign-up and sign-in links into the web app. */
+export const appLinks = {
+  signup: `${siteConfig.appUrl}/signup`,
+  login: `${siteConfig.appUrl}/login`,
+  /** The app itself (signed-in users find Help and support in its menu). */
+  app: `${siteConfig.appUrl}/`,
+};
+
+/**
+ * Prices of the card plans, in rupees before GST (18 %, added at checkout). PROVISIONAL: plan decision 34 of
+ * docs/02_product_plan.md (2026-12-10), to be validated with design partners (F-23). The app reads the live prices
+ * from Razorpay; this copy is for the website only, and `src/lib/plans.test.ts` checks it against decision 34.
+ * Plan LIMITS are not here: they come from the API's plan table (src/lib/plans.ts, checked by the same test).
+ */
+export const PRICES_INR = {
+  starter: { monthly: 3499, yearly: 34990 },
+  pro: { monthly: 10999, yearly: 109990 },
+} as const;

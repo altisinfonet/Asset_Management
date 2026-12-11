@@ -1591,6 +1591,13 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 
 - **M6-GTM-01** - Public docs, pricing and migration content. Size: L - Owner: Both - Deps: M5-API-04, F-23, F-25
   - [ ] Public docs site, changelog, pricing page ("no minimum band", "retired assets don't count", API on every tier), "Migrate from Snipe-IT" guide, Google Admin import guide; comparison pages reviewed for facts and legal.
+  - Progress (2026-12-11, unreleased in 0.6.7, AUDIT B.84): the public website `apps/site` is built: home, features,
+    pricing page (no minimum, retired assets don't count, API on every plan; limits from the API plan table, provisional
+    prices), security and privacy, help (every customer guide of `docs/guides`, including "Move from Snipe-IT" and the
+    Google Admin import, rendered at build time), contact, privacy policy and terms drafts for the lawyer, the public
+    delete-account page, sitemap and robots; the name, domain and company are settings (`apps/site/site.config.ts`).
+    Left: hosting and the domain (F-25), the logo (F-15), the lawyer's texts (F-11, F-31), a changelog page,
+    comparison pages, the developer docs on the site (ED-76).
 - **M6-LAUNCH-01** - Launch readiness review. Size: M - Owner: Both - Deps: all M6 stories except LAUNCH-02
   - [ ] Go/no-go checklist covering pen-test closure, restore drill, store approval, billing in live mode, status page, support readiness, DPA and legal pages; open risks accepted in writing.
 - **M6-LAUNCH-02** - M6 founder acceptance (UX). Size: S - Owner: Founder - Deps: M6-LAUNCH-01

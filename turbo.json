@@ -24,6 +24,29 @@
     "test": {
       "dependsOn": ["^build", "db:generate"]
     },
+    "@assettracker/site#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/guides/**"],
+      "outputs": ["out/**", ".next/**", "!.next/cache/**"]
+    },
+    "@assettracker/site#typecheck": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/api/src/control-plane/plans.ts",
+        "$TURBO_ROOT$/apps/web/src/i18n/messages/account-deletion.ts"
+      ]
+    },
+    "@assettracker/site#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/guides/**",
+        "$TURBO_ROOT$/docs/02_product_plan.md",
+        "$TURBO_ROOT$/apps/api/src/control-plane/plans.ts",
+        "$TURBO_ROOT$/apps/web/src/i18n/messages/account-deletion.ts"
+      ]
+    },
     "test:e2e": {
       "dependsOn": ["^build", "db:generate"],
       "cache": false,

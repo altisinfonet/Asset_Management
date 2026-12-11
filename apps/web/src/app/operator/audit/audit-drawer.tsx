@@ -54,7 +54,35 @@ const DETAIL_NAMES = [
 /** The detail fields shown first, in this order (a support request's method, path and status lead). */
 const ORDER: readonly string[] = DETAIL_NAMES;
 
-function Value({ value }: { value: DiffValue }) {
+const PLANS = ['free', 'starter', 'pro', 'enterprise'] as const;
+const PAYMENTS = ['card', 'invoiced', 'none'] as const;
+
+/** A plan's key, payment and add-ons in the console's own words ("starter" -> "Starter"). */
+export function valueInWords(
+  t: (key: TranslationKey) => string,
+  field: string,
+  text: string,
+): string {
+  if (field === 'plan_key' && (PLANS as readonly string[]).includes(text)) {
+    return t(`operatorPlan.plans.${text as (typeof PLANS)[number]}`);
+  }
+  if (field === 'payment' && (PAYMENTS as readonly string[]).includes(text)) {
+    return t(`operatorPlan.payments.${text as (typeof PAYMENTS)[number]}`);
+  }
+  if (field === 'addons') {
+    try {
+      const addons: unknown = JSON.parse(text);
+      if (Array.isArray(addons)) {
+        return addons.map((a) => (a === 'saml' ? t('operatorPlan.saml') : String(a))).join(', ');
+      }
+    } catch {
+      // not JSON: shown as it is
+    }
+  }
+  return text;
+}
+
+function Value({ value, field }: { value: DiffValue; field?: string }) {
   const { t } = useI18n();
   if (value.kind === 'hidden') {
     return (
@@ -66,7 +94,9 @@ function Value({ value }: { value: DiffValue }) {
   if (value.kind === 'none') return null;
   if (value.text === '')
     return <span className="text-muted">{t('operator.audit.drawer.empty')}</span>;
-  return <span className="break-words whitespace-pre-wrap">{value.text}</span>;
+  const text = field ? valueInWords(t, field, value.text) : value.text;
+  if (text === '') return <span className="text-muted">{t('operator.audit.drawer.empty')}</span>;
+  return <span className="break-words whitespace-pre-wrap">{text}</span>;
 }
 
 function Fact({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
@@ -204,10 +234,10 @@ export function OperatorAuditDrawer({
                               {name(row.field)}
                             </th>
                             <td className="bg-danger-subtle/40 px-2 py-1.5 align-top">
-                              <Value value={row.before} />
+                              <Value value={row.before} field={row.field} />
                             </td>
                             <td className="bg-success-subtle/40 px-2 py-1.5 align-top">
-                              <Value value={row.after} />
+                              <Value value={row.after} field={row.field} />
                             </td>
                           </tr>
                         ))}
@@ -235,7 +265,7 @@ export function OperatorAuditDrawer({
                               : 'text-sm'
                           }
                         >
-                          <Value value={d.value} />
+                          <Value value={d.value} field={d.field} />
                         </dd>
                       </div>
                     ))}

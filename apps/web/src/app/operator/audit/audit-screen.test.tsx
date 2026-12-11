@@ -117,8 +117,15 @@ describe('OperatorAuditScreen', () => {
     expect(within(drawer).getByText(/Chrome\/131/)).toBeVisible();
     const diff = within(drawer).getByTestId('op-audit-diff');
     const plan = within(diff).getByRole('row', { name: /^Plan/ });
-    expect(plan).toHaveTextContent('starter');
-    expect(plan).toHaveTextContent('pro');
+    // in words, not codes
+    expect(plan).toHaveTextContent('Starter');
+    expect(plan).toHaveTextContent('Pro');
+    expect(within(diff).getByRole('row', { name: /^Payment/ })).toHaveTextContent(
+      'Card (self-service)',
+    );
+    expect(within(diff).getByRole('row', { name: /^Add-ons/ })).toHaveTextContent(
+      'SAML single sign-on add-on',
+    );
     expect(within(diff).getByRole('row', { name: /^Note/ })).toHaveTextContent('PO 2026-118');
     await expectNoA11yViolations(drawer);
   });

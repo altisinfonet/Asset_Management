@@ -71,10 +71,10 @@ test('the audit log in words: a support session in one line, its requests, the d
   await page.getByRole('button', { name: /^Details: Changed plan/ }).click();
   const plan = page.getByRole('dialog', { name: 'Changed plan' });
   await expect(plan.getByTestId('op-audit-diff').getByRole('row', { name: /^Plan/ })).toContainText(
-    'starter',
+    'Starter',
   );
   await expect(plan.getByTestId('op-audit-diff').getByRole('row', { name: /^Plan/ })).toContainText(
-    'pro',
+    'Pro',
   );
   await page.keyboard.press('Escape');
 

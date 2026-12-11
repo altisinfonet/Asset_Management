@@ -213,6 +213,25 @@ API: `GET /v1/operator/audit-events` (filters `organisation_id`, `operator_id`, 
 (`apps/api/src/operator/operator-actions.ts`); a new action is added there, to `gen.mjs` and to the web's
 `lib/operator/audit-labels.ts` (unit tests on both sides fail otherwise).
 
+## 7a. Support requests (0.6.8, ED-83)
+
+**Support requests** (in the console's menu, between Sign-ups and Audit log) lists the **Contact support** messages
+of every organisation, newest first: the reference (`SR-...`, also in the subject of the email to the support
+address), when it was received, the organisation (its name opens Organisations searched for it), the person (name,
+email and roles), the subject and the start of the message. **Read** (or a click on the line) opens the drawer: the
+whole message as written, the app version and the browser or phone app, **Reply by email** (a mail to the person with
+the reference in the subject) and **Only this organisation**. Filters: **Organisation**, **Subject**, **Received
+from** / **to** (UTC days, both included), kept in the address; 25 a page, **Load more**.
+
+The console still reads no tenant table: the page reads `identity.support_request_lookup` (migration 0700), a copy the
+api writes with each message (the same details the support mailbox gets). The copy is deleted with the organisation,
+and a person's copies when that person is erased. Reading the list is not written to the operator audit log (no list
+of the console is). To look into the organisation's data about a message, start a support session from its row
+(section 9) once an Administrator has granted access.
+
+API: `GET /v1/operator/support-requests` (`organisation_id`, `category` as a comma list, `from`, `to`, `cursor`,
+`limit`).
+
 ## 8. Troubleshooting
 
 | Symptom                                                         | Cause and fix                                                                                     |

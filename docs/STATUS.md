@@ -990,10 +990,28 @@ external pen test wait on the founder.
   the organisation, the person, the plan and the app (never a secret), and a confirmation to the person.
 - **One support address** for the web, the phone and the API: `packages/schemas/src/support.ts`
   (`support@assettrack.com`, a placeholder).
-- **TODO:** the user guides are not served by the app or any site yet: the page lists their titles only; link them
-  once they are published (docs site or web pages). The real support address and the help desk are the founder's
-  (FOUNDER-TODO). Follow-up: a read-only "Support requests" list in the operator console (ED-83, Later).
+- **TODO:** the real support address and the help desk are the founder's (FOUNDER-TODO). The guide links and the
+  operator console's Support requests list are done (unreleased, in 0.6.8: see the next section).
 - **Left:** the release.
+
+### Help and support follow-ups 🟡 (built, unreleased, in 0.6.8)
+
+- **Request:** founder 2026-12-11 (three follow-ups). Decisions: ED-83, ED-58 and ED-77 amendments; verification
+  [AUDIT.md](AUDIT.md) B.89; migration 0700; contract block `[OPS-SUPPORT-REQUESTS]` (1 operation, 344 in all).
+- **SAML "(coming soon)":** the plan lines of the app and of the API catalogue say SAML single sign-on is coming soon
+  (it is not built, M6-SSO); the website shows the API's lines word for word; the operator's SAML add-on checkbox says
+  "Not built yet: the add-on is recorded for the contract."
+- **Guides linked:** the web Help page links every customer guide to the public website (`NEXT_PUBLIC_SITE_URL`, a new
+  build setting of the web app, default `http://localhost:3005`), in a new tab; the list is `GUIDES` of
+  `@assettracker/schemas` (a test fails when a guide has no entry); the phone's Help and support has a Guides row; the
+  website's Contact and Help pages link Help and support in the app (`${appUrl}/help`).
+- **Operator console > Support requests:** the Contact support messages of every organisation (filters, pages, a
+  drawer with the whole message), read from `identity.support_request_lookup`, a control-plane copy the api writes
+  with each message (backfilled by migration 0700); the console still reads no tenant table.
+- **Fixed:** the worker did not mail Contact support messages (the subscriber needed the sign-in pool, which only the
+  api has); it reads the directory with the runtime role now.
+- **Left:** the release; set `NEXT_PUBLIC_SITE_URL` (and the phone's `CLOUD_SITE_URL`) once the website's domain is
+  decided (F-25).
 
 ### v0.6.7 — the operator audit log made useful ✅ (2026-12-11)
 
@@ -1025,8 +1043,9 @@ external pen test wait on the founder.
   organisations from the browser, existing ones Asia/Kolkata) that decides "today", "due today" and "overdue",
   reports and the dashboard, and sends reminder emails at about 08:00 local; a personal time zone under Account
   ("Same as the organisation" by default) for the times shown, on the web and the phone.
-- **Follow-ups:** SAML marked "coming soon" on the app's Plan page (not built yet); the app's Help page links to
-  the guides on the public website; a read-only Support requests page in the operator console.
+- **Follow-ups** (built, unreleased; "Help and support follow-ups" above, AUDIT B.89): SAML marked "coming soon" on
+  the plan lines (not built yet); the app's Help page links to the guides on the public website; a read-only Support
+  requests page in the operator console.
 
 ## 4. Waiting on the founder 👤
 
@@ -1068,7 +1087,8 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] Cloud set-up (F-16), decided 2026-12-10 (plan decision 35): Coolify hosts the Cloud for M6, with PostgreSQL on the
       Coolify server (continuous backups and a tested restore; a managed database with a standby is reconsidered later);
       database backups (encrypted, write-only key, 35-day expiry) and the files in Cloudflare R2; GlitchTip for errors
-      instead of Sentry. Still needed: the server in India, the R2 account and buckets, the domain.
+      instead of Sentry. Still needed: the server in India, the R2 account and buckets, the domain. The web export's
+      build sets `NEXT_PUBLIC_SITE_URL` (the public website, for the Help page's guide links; since 0.6.8).
 - [ ] Store builds: a free Expo account for the builds (recommended), or builds without Expo (Android on any machine,
       iPhone on a Mac or GitHub's macOS runners, signing keys kept by us).
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared

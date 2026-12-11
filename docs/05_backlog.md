@@ -1527,8 +1527,8 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [x] API: `POST /v1/support/requests` (self-service: browser or phone, never an API key or a support session; `Idempotency-Key`; `422`; 5 per person an hour, `429`), stored in `app.support_request` (FORCE RLS, exported with the data), audited (`support.request.created`), mailed through the outbox to `SUPPORT_EMAIL` (the organisation, the person and roles, the plan, the app and server versions, the user agent, the message; never a secret) with a confirmation to the person. Done in 0.6.7.
   - [x] One support address for the web, the phone and the API (`packages/schemas/src/support.ts`, a placeholder until the domain is decided). Done in 0.6.7.
   - [ ] The real support address and a help desk (a shared mailbox or Zoho Desk / Freshdesk): Founder (FOUNDER-TODO).
-  - [ ] Link the guides once they are published (a docs site or pages of the web app); the page lists their titles until then.
-  - [ ] Operator console: a read-only "Support requests" list (follow-up; the mailbox is the list for now).
+  - [x] Link the guides once they are published. Done in 0.6.8 (founder 2026-12-11; ED-83 amendment, AUDIT B.89): every customer guide on the web Help page links to the public website (`${NEXT_PUBLIC_SITE_URL}/help/<slug>/`, a new tab), the list is `GUIDES` of `@assettracker/schemas` (a test fails when a guide has no entry), the phone's Help and support has a Guides row, the site's Contact and Help pages link Help and support in the app.
+  - [x] Operator console: a read-only "Support requests" list. Done in 0.6.8 (founder 2026-12-11; ED-58 and ED-83 amendments, AUDIT B.89, migration 0700): filters by organisation, subject and days, newest first, pages, a drawer with the whole message, read from the control-plane copy `identity.support_request_lookup` the api writes with each message (the console never reads the tenant table); `GET /v1/operator/support-requests`.
 
 ### E6.3 Billing and entitlements
 

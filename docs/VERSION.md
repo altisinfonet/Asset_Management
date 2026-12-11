@@ -44,6 +44,44 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.8)
+
+### Added
+
+- **Operator console: Support requests** (M6-TOPS-06 follow-up, ED-58 and ED-83 amendments of 2026-12-11; AUDIT B.89).
+  A new page between Sign-ups and Audit log lists the Contact support messages of every organisation, newest first:
+  the reference, when it was received, the organisation (a link to its row in Organisations), the person (name, email,
+  roles), the subject and the start of the message; a drawer shows the whole message, the app version and the browser,
+  with **Reply by email** and **Only this organisation**. Filters (organisation, subject, received from / to) are kept
+  in the address; 25 a page, **Load more**. Read only, not written to the operator audit log (no console list is).
+- **`GET /v1/operator/support-requests`** (`listOperatorSupportRequests`, tag Operator; contract block
+  `[OPS-SUPPORT-REQUESTS]`, 344 operations): filters `organisation_id`, `category` (comma list), `from` / `to` (UTC
+  days, inclusive), cursor bound to the filters; `401` without an operator session.
+- **Migration 0700** (expand-only): `identity.support_request_lookup`, the control-plane copy of each Contact support
+  message that the console reads (it still reads no tenant table). Written by the api with each message on the sign-in
+  pool (`app_identity` INSERT only, last inside the tenant transaction), read by `app_operator` (SELECT only), deleted
+  with the organisation and with a person's erasure (`app_retention`); the messages stored before it are backfilled.
+- **Help links the guides to the public website** (ED-83 amendment). The web's Help page lists every customer guide
+  (24), each a link to `${NEXT_PUBLIC_SITE_URL}/help/<slug>/` in a new tab ("(opens in a new tab)" for screen
+  readers), and **All guides on the website**. New web build setting **`NEXT_PUBLIC_SITE_URL`** (default
+  `http://localhost:3005`; set it for the production export). The list is `GUIDES` in `@assettracker/schemas`; a test
+  fails when a guide in docs/guides has no entry. The phone app's Help and support has a **Guides** row (the website's
+  `/help/`; `CLOUD_SITE_URL`, or `EXPO_PUBLIC_SITE_URL` in development). The website's Contact page has **Open Help and
+  support in the app** and its Help page links there (`${appUrl}/help`).
+
+### Changed
+
+- **SAML single sign-on says "(coming soon)"** on every plan line that names it (ED-77 amendment): the API catalogue's
+  `includes`, the plan cards of Settings > Plan and billing, and the public pricing page, which now shows the API's
+  lines word for word. The operator's Plan dialog keeps the "SAML single sign-on add-on" checkbox and adds "Not built
+  yet: the add-on is recorded for the contract." Guide 21 marks it.
+
+### Fixed
+
+- **Contact support messages were not mailed by the worker.** The outbox subscriber read the organisation's slug on the
+  sign-in pool, which only the api role has, so in the worker every message's two emails failed until dead-lettered.
+  It reads the directory with the runtime role now (ED-83 amendment).
+
 ## 0.6.7 - 2026-12-11 - Help and support, the public website, the operator console
 
 ### Added

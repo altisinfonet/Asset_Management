@@ -122,7 +122,7 @@ test('creates an asset: the tag is generated from the category prefix and the cu
   await choose(page, /^Category/, CATEGORY);
   await expect(page.getByRole('group', { name: `Fields for ${CATEGORY}` })).toBeVisible();
   await choose(page, /^Model/, MODEL);
-  await page.getByLabel('Name', { exact: true }).fill(`Lobby display ${id}`);
+  await page.getByLabel(/^Name( \(optional\))?$/).fill(`Lobby display ${id}`);
   await page.getByLabel('Serial number').fill(`SN-${id}`);
   await page.getByLabel(new RegExp(`^${FIELD}`)).fill('Iiyama');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -135,7 +135,7 @@ test('creates an asset: the tag is generated from the category prefix and the cu
 test('edits the asset, and a concurrent change answers 412 with a way to keep my work', async () => {
   await page.goto(`/assets/edit?id=${assetId}`);
   await expect(page.getByRole('heading', { name: 'Edit asset', level: 1 })).toBeVisible();
-  await page.getByLabel('Name', { exact: true }).fill(`Lobby display ${id} (renamed)`);
+  await page.getByLabel(/^Name( \(optional\))?$/).fill(`Lobby display ${id} (renamed)`);
   await page.keyboard.press('Control+Enter');
   await expect(page.getByRole('heading', { name: `Lobby display ${id} (renamed)` })).toBeVisible();
 

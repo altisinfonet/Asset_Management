@@ -126,7 +126,7 @@ test('editing an asset to "In repair" shows the hint; Log a repair opens the dia
   await hint.getByRole('button', { name: 'Log a repair' }).click();
   const dialog = page.getByRole('dialog', { name: `Log a repair for ${asset.tag}` });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('combobox', { name: /^Asset\(required\)/ })).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: /^Asset$/ })).toHaveCount(0);
   await expect(dialog.getByRole('combobox', { name: /^Asset status while/ })).toContainText(
     'In repair',
   );

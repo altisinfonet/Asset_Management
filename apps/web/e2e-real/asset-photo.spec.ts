@@ -69,7 +69,7 @@ test('a photo chosen in the new-asset form becomes the photo once the asset exis
 
   await page.goto('/assets/new');
   await choose(page, /^Category/, CATEGORY);
-  await page.getByLabel('Name', { exact: true }).fill(NAME);
+  await page.getByLabel(/^Name( \(optional\))?$/).fill(NAME);
   await photo(page)
     .locator('input[type=file]')
     .setInputFiles({ name: 'stand-front.png', mimeType: 'image/png', buffer: PNG_A });

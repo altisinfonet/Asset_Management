@@ -2,6 +2,7 @@ import {
   ApiError,
   createTypedClient,
   type components,
+  type paths,
   type TypedClient,
 } from '@assettracker/api-client';
 import { toUiError, type UiError } from '@/lib/api';
@@ -19,6 +20,11 @@ import type { OperatorAuditFilters } from './audit-view';
 export type Operator = components['schemas']['Operator'];
 export type OperatorSession = components['schemas']['OperatorSession'];
 export type OperatorOrganisation = components['schemas']['OperatorOrganisation'];
+export type OperatorOrganisationList = components['schemas']['OperatorOrganisationList'];
+/** The search, filters, sort and page of the organisation list (0.6.7). */
+export type OperatorOrganisationQuery = NonNullable<
+  paths['/v1/operator/organisations']['get']['parameters']['query']
+>;
 export type OperatorOrganisationCreate = components['schemas']['OperatorOrganisationCreate'];
 export type OperatorAuditEvent = components['schemas']['OperatorAuditEvent'];
 export type OperatorAuditEventList = components['schemas']['OperatorAuditEventList'];
@@ -85,13 +91,27 @@ export const operatorApi = {
     }
   },
 
+  /**
+   * The organisations by name, slug or owner email, newest first: the first 200 (the audit log's
+   * organisation filter). The Organisations screen pages through them with {@link organisationList}.
+   */
   async organisations(q?: string, signal?: AbortSignal): Promise<OperatorOrganisation[]> {
     const term = q?.trim();
+    return (
+      await operatorApi.organisationList({ limit: 200, ...(term ? { q: term } : {}) }, signal)
+    ).data;
+  },
+
+  /** One page of the organisations, searched, filtered and sorted on the server (0.6.7). */
+  async organisationList(
+    query: OperatorOrganisationQuery = {},
+    signal?: AbortSignal,
+  ): Promise<OperatorOrganisationList> {
     const { data } = await http().GET('/v1/operator/organisations', {
-      params: { query: term ? { q: term } : {} },
+      params: { query },
       signal,
     });
-    return (data as { data: OperatorOrganisation[] }).data;
+    return data as OperatorOrganisationList;
   },
 
   async createOrganisation(body: OperatorOrganisationCreate): Promise<OperatorOrganisation> {

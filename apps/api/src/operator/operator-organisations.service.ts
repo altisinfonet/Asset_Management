@@ -12,21 +12,29 @@ import {
 } from '../control-plane/index.js';
 import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
-import { ApiProblem, problem } from '../platform/index.js';
+import {
+  ApiProblem,
+  bindingFor,
+  decodeCursor,
+  encodeCursor,
+  type ListSpec,
+  parseSort,
+  problem,
+  type SortTerm,
+} from '../platform/index.js';
 import type { GuideStatus } from '../onboarding/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
-import { afterTenantCommit, asBytes, TenancyService, type Tx } from '../tenancy/index.js';
+import { afterTenantCommit, asBytes, Prisma, TenancyService, type Tx } from '../tenancy/index.js';
 import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
 import { operatorPlanDto, OperatorPlansService } from './operator-plans.service.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
+import type { OrganisationListQuery } from './operator.schemas.js';
 
 /** Counts older than this are taken again before the list is shown. */
 const OVERVIEW_MAX_AGE_SECONDS = 60;
 /** Most organisations counted by one list request (the rest keep their older counts until the next one). */
 const REFRESH_BATCH = 200;
-/** Most organisations one list shows (the Cloud beta has a handful; search narrows a longer list). */
-const LIST_MAX = 500;
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 
 interface Owner {
@@ -119,42 +127,151 @@ export class OperatorOrganisationsService {
 
   // ------------------------------------------------------------------------------------- reads
 
-  async list(q?: string) {
-    const term = q?.trim();
-    // The full list first counts the organisations never counted yet (newest first, bounded), so that a later
-    // search by name finds them too. A search only counts what it shows (the slug always matches).
-    if (!term) await this.refreshMissing();
+  /**
+   * The organisations a page of the console shows (0.6.7, founder 2026-12-11): search on name, slug and the first
+   * owner's email, the filters, one sort key and a keyset cursor, all in SQL on the operator pool. Every value
+   * filtered or sorted on is a control-plane column the console already reads (directory, overview, plan row,
+   * support grant lookup): no operator input reaches a query of tenant data.
+   */
+  async list(query: OrganisationListQuery) {
+    // Organisations never counted yet are counted first (bounded), so that a search or a filter on the overview
+    // (name, owner, guide, counts) finds them too.
+    if (!query.cursor) await this.refreshMissing();
+    const terms = parseSort(query.sort, ORGANISATION_LIST);
+    const filters = {
+      q: query.q?.toLowerCase(),
+      status: query.status,
+      plan: query.plan,
+      lapsed: query.lapsed,
+      payment: query.payment,
+      owner: query.owner,
+      setup_guide: query.setup_guide,
+      support: query.support,
+      created_from: query.created_from,
+      created_to: query.created_to,
+    };
+    const binding = bindingFor(terms, filters);
+    const after = query.cursor ? decodeCursor(query.cursor, terms, binding) : null;
+    const where = this.listWhere(query);
+    const order = Prisma.join(
+      terms.map(
+        (t) =>
+          Prisma.sql`${SORT_EXPR[t.key as SortKey]} ${t.direction === 'asc' ? Prisma.sql`asc` : Prisma.sql`desc`}`,
+      ),
+    );
     const read = () =>
-      operatorTx(this.db, (trx) =>
-        trx.tenant_directory.findMany({
-          where: term
-            ? {
-                OR: [
-                  { slug: { contains: term.toLowerCase() } },
-                  { tenant_overview: { name: { contains: term, mode: 'insensitive' } } },
-                ],
-              }
-            : {},
-          select: DIRECTORY_SELECT,
-          orderBy: [{ created_at: 'desc' }, { tenant_id: 'desc' }],
-          take: LIST_MAX,
-        }),
-      );
-    let rows = await read();
+      operatorTx(this.db, async (trx) => {
+        const keys = await trx.$queryRaw<ListKey[]>`
+          select d.tenant_id::text as id,
+                 to_char(d.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
+                 ${SORT_EXPR.name} as name,
+                 ${SORT_EXPR.active_assets} as active_assets,
+                 ${SORT_EXPR.users} as users
+            from identity.tenant_directory d
+            left join identity.tenant_overview v on v.tenant_id = d.tenant_id
+            left join identity.tenant_plan p on p.tenant_id = d.tenant_id
+           where ${where} and ${after ? keysetSql(terms, after) : Prisma.sql`true`}
+           order by ${order}
+           limit ${query.limit + 1}`;
+        const ids = keys.slice(0, query.limit).map((k) => k.id);
+        const rows =
+          ids.length === 0
+            ? []
+            : await trx.tenant_directory.findMany({
+                where: { tenant_id: { in: ids } },
+                select: DIRECTORY_SELECT,
+              });
+        const byId = new Map(rows.map((r) => [r.tenant_id, r]));
+        return {
+          keys,
+          rows: ids.map((id) => byId.get(id)).filter((r): r is DirectoryRow => !!r),
+        };
+      });
+    let page = await read();
     // Then the counts of what is shown, when older than a minute.
     const staleBefore = Date.now() - OVERVIEW_MAX_AGE_SECONDS * 1000;
-    const stale = rows.filter(
+    const stale = page.rows.filter(
       (r) => !r.tenant_overview || r.tenant_overview.refreshed_at.getTime() < staleBefore,
     );
     if (stale.length > 0) {
       for (const r of stale.slice(0, REFRESH_BATCH)) {
         await this.tryRefresh(r.tenant_id, r.tenant_overview?.owner_user_id ?? null);
       }
-      rows = await read();
+      page = await read();
     }
+    const hasMore = page.keys.length > query.limit;
+    const last = page.keys[Math.min(page.keys.length, query.limit) - 1];
+    const total = query.include_total
+      ? await operatorTx(this.db, async (trx) => {
+          const [row] = await trx.$queryRaw<Array<{ n: number }>>`
+            select count(*)::int as n
+              from identity.tenant_directory d
+              left join identity.tenant_overview v on v.tenant_id = d.tenant_id
+              left join identity.tenant_plan p on p.tenant_id = d.tenant_id
+             where ${where}`;
+          return row?.n ?? 0;
+        })
+      : undefined;
     // M6 (ED-77): the plans of every organisation shown, in one read
-    const plans = await this.plans.plansOf(rows.map((r) => r.tenant_id));
-    return { data: rows.map((r) => this.dto(r, plans.get(r.tenant_id)!)) };
+    const plans = await this.plans.plansOf(page.rows.map((r) => r.tenant_id));
+    return {
+      data: page.rows.map((r) => this.dto(r, plans.get(r.tenant_id)!)),
+      page: {
+        next_cursor: hasMore && last ? encodeCursor(terms, binding, { ...last }) : null,
+        has_more: hasMore,
+        ...(total !== undefined ? { total } : {}),
+      },
+    };
+  }
+
+  /** The search and the filters as one SQL condition over `d` (directory), `v` (overview) and `p` (plan row). */
+  private listWhere(query: OrganisationListQuery): Prisma.Sql {
+    const and: Prisma.Sql[] = [Prisma.sql`true`];
+    if (query.q) {
+      const term = query.q.toLowerCase();
+      and.push(Prisma.sql`(strpos(d.slug, ${term}) > 0
+        or strpos(lower(coalesce(v.name, '')), ${term}) > 0
+        or strpos(lower(coalesce(v.owner_email, '')), ${term}) > 0)`);
+    }
+    if (query.status) and.push(Prisma.sql`d.status = any(${query.status}::text[])`);
+    if (query.plan) and.push(Prisma.sql`${PLAN_EXPR} = any(${query.plan}::text[])`);
+    if (query.lapsed !== undefined) {
+      const lapsed = Prisma.sql`coalesce(p.plan_key in ('free', 'starter', 'pro', 'enterprise')
+        and p.contract_end is not null
+        and (now() at time zone 'UTC')::date
+            >= p.contract_end + 1 + coalesce(p.grace_days, ${this.config.PLAN_GRACE_DAYS}::int), false)`;
+      and.push(query.lapsed ? lapsed : Prisma.sql`not ${lapsed}`);
+    }
+    if (query.payment) {
+      and.push(Prisma.sql`(case when p.plan_key in ('free', 'starter', 'pro', 'enterprise')
+        and p.payment in ('card', 'invoiced') then p.payment else 'none' end) = any(${query.payment}::text[])`);
+    }
+    if (query.owner) {
+      const statuses = query.owner.flatMap((o) =>
+        o === 'pending' ? ['invited'] : ['active', 'disabled'],
+      );
+      and.push(Prisma.sql`v.owner_status = any(${statuses}::text[])`);
+    }
+    if (query.setup_guide) {
+      and.push(Prisma.sql`v.guide_status = any(${query.setup_guide}::text[])`);
+    }
+    if (query.support) {
+      const granted = Prisma.sql`(d.status = 'active' and exists (
+        select 1 from identity.support_grant_lookup g
+         where g.tenant_id = d.tenant_id and g.revoked_at is null and g.expires_at > now()))`;
+      and.push(query.support === 'granted' ? granted : Prisma.sql`not ${granted}`);
+    }
+    if (query.created_from) {
+      and.push(
+        Prisma.sql`d.created_at >= (${query.created_from}::date)::timestamp at time zone 'UTC'`,
+      );
+    }
+    if (query.created_to) {
+      and.push(
+        Prisma.sql`d.created_at < ((${query.created_to}::date) + 1)::timestamp at time zone 'UTC'`,
+      );
+    }
+    return Prisma.join(and, ' and ');
   }
 
   /** One organisation (404 when unknown), refreshing its overview first when it has none yet. */
@@ -612,6 +729,62 @@ const DIRECTORY_SELECT = {
     },
   },
 } as const;
+
+/** The sort keys of the organisation list and how a cursor carries them (the id is the tiebreaker). */
+const ORGANISATION_LIST: ListSpec = {
+  sortable: {
+    created_at: { kind: 'string' },
+    name: { kind: 'string' },
+    active_assets: { kind: 'number' },
+    users: { kind: 'number' },
+  },
+  defaultSort: '-created_at',
+};
+type SortKey = 'created_at' | 'name' | 'active_assets' | 'users' | 'id';
+
+/** One row of the key query: the id and the sort values (the creation time to the microsecond, as text). */
+interface ListKey {
+  id: string;
+  created_at: string;
+  name: string;
+  active_assets: number;
+  users: number;
+}
+
+const SORT_EXPR: Record<SortKey, Prisma.Sql> = {
+  created_at: Prisma.sql`d.created_at`,
+  name: Prisma.sql`lower(coalesce(v.name, d.slug))`,
+  active_assets: Prisma.sql`coalesce(v.active_assets, 0)`,
+  users: Prisma.sql`coalesce(v.users, 0)`,
+  id: Prisma.sql`d.tenant_id`,
+};
+
+/** A cursor value as SQL of its column's type. */
+function sortValue(key: SortKey, value: string | number | Date): Prisma.Sql {
+  if (key === 'created_at') return Prisma.sql`${String(value)}::timestamptz`;
+  if (key === 'id') return Prisma.sql`${String(value)}::uuid`;
+  if (key === 'name') return Prisma.sql`${String(value)}::text`;
+  return Prisma.sql`${Number(value)}::int`;
+}
+
+/** "Strictly after the cursor row": (a > x) or (a = x and b > y) ..., `<` for descending terms. */
+function keysetSql(terms: SortTerm[], values: Array<string | number | Date>): Prisma.Sql {
+  const alternatives = terms.map((term, i) => {
+    const and: Prisma.Sql[] = [];
+    for (let j = 0; j < i; j++) {
+      const k = terms[j]!.key as SortKey;
+      and.push(Prisma.sql`${SORT_EXPR[k]} = ${sortValue(k, values[j]!)}`);
+    }
+    const k = term.key as SortKey;
+    const op = term.direction === 'asc' ? Prisma.sql`>` : Prisma.sql`<`;
+    and.push(Prisma.sql`${SORT_EXPR[k]} ${op} ${sortValue(k, values[i]!)}`);
+    return Prisma.sql`(${Prisma.join(and, ' and ')})`;
+  });
+  return Prisma.sql`(${Prisma.join(alternatives, ' or ')})`;
+}
+
+/** The plan as set (an organisation without a plan row, or with an unknown key, is on Free). */
+const PLAN_EXPR = Prisma.sql`(case when p.plan_key in ('free', 'starter', 'pro', 'enterprise') then p.plan_key else 'free' end)`;
 
 const ACTIVATION_SELECT = {
   first_asset_at: true,

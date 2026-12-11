@@ -1,7 +1,12 @@
 import { ApiError } from '@assettracker/api-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getCsrfToken } from '@/lib/auth/http';
-import { getOperatorCsrfToken, operatorApi, setOperatorCsrfToken } from '@/lib/operator/api';
+import {
+  getOperatorCsrfToken,
+  operatorApi,
+  setOperatorCsrfToken,
+  type OperatorOrganisationQuery,
+} from '@/lib/operator/api';
 import { seedSession } from '@/test/render';
 import { MOCK_ACCOUNTS, MOCK_OPERATOR } from './fixtures';
 import { MOCK_ORGANISATIONS, MOCK_SUPPORT_SESSION, operatorState } from './operator-state';
@@ -92,18 +97,109 @@ describe('mock operator organisations', () => {
     await signIn();
   });
 
-  it('lists the seeded organisations newest first, with counts and a search on name and slug', async () => {
-    const all = await operatorApi.organisations();
-    expect(all.map((o) => o.name)).toEqual(['Initech Labs', 'Globex Clinics', 'Acme Schools']);
+  it('lists the seeded organisations newest first, with counts and a search on name, slug and owner email', async () => {
+    const { data: all, page } = await operatorApi.organisationList();
+    expect(all.map((o) => o.name)).toEqual([
+      'Initech Labs',
+      'Globex Clinics',
+      'Stark Logistics',
+      'Acme Schools',
+      'Hooli Systems',
+      'Vandelay Imports',
+    ]);
+    expect(page).toEqual({ next_cursor: null, has_more: false });
     expect(all[0]).toMatchObject({
       status: 'active',
       owner_status: 'invited',
       plan: { key: 'free', name: 'Free' },
     });
     expect(all[1]?.status).toBe('suspended');
-    expect((await operatorApi.organisations('ACME')).map((o) => o.slug)).toEqual(['acme-schools']);
-    expect((await operatorApi.organisations('globex-cl')).map((o) => o.name)).toEqual([
-      'Globex Clinics',
+    const slugs = async (query: OperatorOrganisationQuery) =>
+      (await operatorApi.organisationList(query)).data.map((o) => o.slug);
+    expect(await slugs({ q: 'ACME' })).toEqual(['acme-schools']);
+    expect(await slugs({ q: 'globex-cl' })).toEqual(['globex-clinics']);
+    expect(await slugs({ q: 'PEPPER@stark' })).toEqual(['stark-logistics']);
+  });
+
+  it('filters, sorts and pages as the API does (0.6.7)', async () => {
+    const slugs = async (query: OperatorOrganisationQuery) =>
+      (await operatorApi.organisationList(query)).data.map((o) => o.slug.split('-')[0]);
+    expect(await slugs({ status: ['suspended'] })).toEqual(['globex']);
+    expect(await slugs({ plan: ['free'] })).toEqual(['initech', 'globex', 'vandelay']);
+    expect(await slugs({ plan: ['starter', 'pro'] })).toEqual(['stark', 'acme']);
+    expect(await slugs({ lapsed: true })).toEqual(['hooli']);
+    expect(await slugs({ payment: ['invoiced'] })).toEqual(['stark', 'hooli']);
+    expect(await slugs({ payment: ['card'] })).toEqual(['acme']);
+    expect(await slugs({ owner: ['pending'] })).toEqual(['initech']);
+    expect(await slugs({ owner: ['joined'] })).toEqual(['globex', 'stark', 'acme', 'hooli']);
+    expect(await slugs({ setup_guide: ['not_offered'] })).toEqual(['acme', 'vandelay']);
+    expect(await slugs({ setup_guide: ['open'] })).toEqual(['initech']);
+    expect(await slugs({ setup_guide: ['dismissed'] })).toEqual(['hooli']);
+    expect(await slugs({ support: 'granted' })).toEqual(['stark']);
+    expect(await slugs({ support: 'none' })).toHaveLength(5);
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+    expect(await slugs({ created_from: day(80), created_to: day(30) })).toEqual([
+      'globex',
+      'stark',
+    ]);
+    expect(await slugs({ status: ['active'], payment: ['none'], owner: ['pending'] })).toEqual([
+      'initech',
+    ]);
+    expect(await slugs({ sort: 'users' })).toEqual([
+      'vandelay',
+      'initech',
+      'globex',
+      'acme',
+      'stark',
+      'hooli',
+    ]);
+    expect(await slugs({ sort: '-active_assets' })).toEqual([
+      'hooli',
+      'stark',
+      'acme',
+      'globex',
+      'vandelay',
+      'initech',
+    ]);
+    expect((await slugs({ sort: 'name' }))[0]).toBe('acme');
+
+    // pages keep the filters; a cursor of other filters is refused
+    const first = await operatorApi.organisationList({
+      status: ['active'],
+      sort: 'name',
+      limit: 2,
+      include_total: true,
+    });
+    expect(first.data.map((o) => o.slug)).toEqual(['acme-schools', 'hooli-systems']);
+    expect(first.page).toMatchObject({ has_more: true, total: 5 });
+    const second = await operatorApi.organisationList({
+      status: ['active'],
+      sort: 'name',
+      limit: 2,
+      include_total: true,
+      cursor: first.page.next_cursor!,
+    });
+    expect(second.data.map((o) => o.slug)).toEqual(['initech-labs', 'stark-logistics']);
+    const other = await fails(
+      operatorApi.organisationList({ status: ['suspended'], cursor: first.page.next_cursor! }),
+    );
+    expect([other.status, (other.body as { code: string }).code]).toEqual([400, 'invalid-cursor']);
+  });
+
+  it('refuses a bad value (400) with the parameter named', async () => {
+    const bad = async (query: Record<string, unknown>) => {
+      const err = await fails(operatorApi.organisationList(query as OperatorOrganisationQuery));
+      const body = err.body as { code: string; errors: Array<{ pointer: string }> };
+      return [err.status, body.code, body.errors[0]?.pointer];
+    };
+    expect(await bad({ status: ['closed'] })).toEqual([400, 'bad-request', 'query:status']);
+    expect(await bad({ plan: ['gold'] })).toEqual([400, 'bad-request', 'query:plan']);
+    expect(await bad({ support: 'yes' })).toEqual([400, 'bad-request', 'query:support']);
+    expect(await bad({ sort: 'slug' })).toEqual([400, 'bad-request', 'query:sort']);
+    expect(await bad({ created_from: '2026-03-02', created_to: '2026-03-01' })).toEqual([
+      400,
+      'bad-request',
+      'query:created_to',
     ]);
   });
 

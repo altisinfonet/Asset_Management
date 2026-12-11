@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_OPERATOR } from './fixtures';
 import { problem } from './http';
 import {
+  extraSupportGrants,
   MOCK_OPERATOR_ID,
   MOCK_OPERATOR_IP,
   MOCK_OPERATOR_UA,
@@ -13,6 +14,7 @@ import {
   type MockUnfinishedSignup,
   type OperatorAuditEvent,
 } from './operator-state';
+import { activeGrant, SUPPORT_ORGANISATION } from './support-state';
 
 /**
  * Mock handlers of the operator console (contract tag Operator, M4-TOPS-01), mirroring
@@ -277,6 +279,168 @@ function view(org: MockOperatorOrganisation) {
   };
 }
 
+// ---- 0.6.7 (founder 2026-12-11): the organisation list's search, filters, sort and pages, as the API
+
+const LIST_VALUES = {
+  status: ['active', 'suspended', 'pending_deletion'],
+  plan: ['free', 'starter', 'pro', 'enterprise'],
+  payment: ['card', 'invoiced', 'none'],
+  owner: ['pending', 'joined'],
+  setup_guide: ['not_offered', 'open', 'completed', 'dismissed'],
+} as const;
+const LIST_SORTS = ['created_at', 'name', 'active_assets', 'users'] as const;
+
+/** The organisations with support access in force: Acme's own grant (the support mock) and the seed's others. */
+function operatorGrants(): Array<{ organisation_id: string }> {
+  const acme = activeGrant();
+  return [...(acme ? [{ organisation_id: SUPPORT_ORGANISATION.id }] : []), ...extraSupportGrants()];
+}
+
+/** A support access grant in force for the organisation (and the organisation active), as the API's filter. */
+function supportGranted(org: MockOperatorOrganisation): boolean {
+  if (org.status !== 'active') return false;
+  return operatorGrants().some((g) => g.organisation_id === org.id);
+}
+
+/** `GET /v1/operator/organisations`: the same parameters, checks and answers as apps/api/src/operator. */
+function listOrganisations(params: URLSearchParams): Response {
+  const bad = (name: string, message: string) =>
+    problem(400, 'bad-request', 'Bad request', {
+      detail: `Query parameter "${name}": ${message}`,
+      errors: [{ pointer: `query:${name}`, message, code: 'invalid_value' }],
+    });
+  const lists: Partial<Record<keyof typeof LIST_VALUES, string[]>> = {};
+  for (const key of Object.keys(LIST_VALUES) as Array<keyof typeof LIST_VALUES>) {
+    const raw = params.getAll(key);
+    if (raw.length === 0) continue;
+    const values = raw
+      .join(',')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const allowed: readonly string[] = LIST_VALUES[key];
+    if (values.length === 0 || values.some((v) => !allowed.includes(v))) {
+      return bad(key, `one or more of ${allowed.join(', ')}`);
+    }
+    lists[key] = values;
+  }
+  const one = (name: string, allowed: readonly string[]) => {
+    const v = params.get(name);
+    return v === null
+      ? { ok: true as const, value: undefined }
+      : allowed.includes(v)
+        ? { ok: true as const, value: v }
+        : { ok: false as const, value: undefined };
+  };
+  const lapsed = one('lapsed', ['true', 'false']);
+  if (!lapsed.ok) return bad('lapsed', 'true or false');
+  const support = one('support', ['granted', 'none']);
+  if (!support.ok) return bad('support', 'granted or none');
+  const includeTotal = one('include_total', ['true', 'false']);
+  if (!includeTotal.ok) return bad('include_total', 'true or false');
+  const sortRaw = params.get('sort') ?? '-created_at';
+  const sortKey = sortRaw.replace(/^-/, '');
+  if (!(LIST_SORTS as readonly string[]).includes(sortKey)) {
+    return bad('sort', `one of ${LIST_SORTS.join(', ')}, - for descending`);
+  }
+  const days: Record<'created_from' | 'created_to', string | undefined> = {
+    created_from: undefined,
+    created_to: undefined,
+  };
+  for (const name of ['created_from', 'created_to'] as const) {
+    const v = params.get(name);
+    if (v === null) continue;
+    if (!ISO_DAY.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`))) {
+      return bad(name, 'a date YYYY-MM-DD');
+    }
+    days[name] = v;
+  }
+  if (days.created_from && days.created_to && days.created_from > days.created_to) {
+    return bad('created_to', 'must not be before created_from');
+  }
+  const limit = Number(params.get('limit') ?? 50);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) return bad('limit', '1 to 200');
+  const q = params.get('q')?.trim().toLowerCase();
+  if (q !== undefined && (q.length === 0 || q.length > 200)) return bad('q', '1 to 200 characters');
+
+  const binding = JSON.stringify([
+    q ?? null,
+    lists,
+    lapsed.value ?? null,
+    support.value ?? null,
+    days,
+    sortRaw,
+  ]);
+  let offset = 0;
+  const cursor = params.get('cursor');
+  if (cursor) {
+    try {
+      const decoded = JSON.parse(atob(cursor)) as { o: number; b: string };
+      if (decoded.b !== binding || !Number.isInteger(decoded.o) || decoded.o < 0) throw new Error();
+      offset = decoded.o;
+    } catch {
+      return problem(400, 'invalid-cursor', 'Invalid cursor', {
+        detail: 'The cursor is not valid for this list. Start again without a cursor.',
+        errors: [{ pointer: 'query:cursor', message: 'invalid cursor', code: 'invalid_cursor' }],
+      });
+    }
+  }
+
+  const matches = (org: MockOperatorOrganisation) => {
+    const plan = planOf(org.id);
+    const guide = org.setup_guide?.status ?? 'open';
+    const ownerState =
+      org.owner_status === 'invited'
+        ? 'pending'
+        : org.owner_status === 'active' || org.owner_status === 'disabled'
+          ? 'joined'
+          : null;
+    const day = org.created_at.slice(0, 10);
+    return (
+      (!q ||
+        org.slug.includes(q) ||
+        org.name.toLowerCase().includes(q) ||
+        (org.owner_email ?? '').toLowerCase().includes(q)) &&
+      (!lists.status || lists.status.includes(org.status)) &&
+      (!lists.plan || lists.plan.includes(plan.plan_key)) &&
+      (lapsed.value === undefined || effectiveOf(plan).lapsed === (lapsed.value === 'true')) &&
+      (!lists.payment || lists.payment.includes(plan.payment)) &&
+      (!lists.owner || (ownerState !== null && lists.owner.includes(ownerState))) &&
+      (!lists.setup_guide || lists.setup_guide.includes(guide)) &&
+      (support.value === undefined || supportGranted(org) === (support.value === 'granted')) &&
+      (!days.created_from || day >= days.created_from) &&
+      (!days.created_to || day <= days.created_to)
+    );
+  };
+  const value = (org: MockOperatorOrganisation): string | number =>
+    sortKey === 'name'
+      ? org.name.toLowerCase()
+      : sortKey === 'active_assets'
+        ? org.active_assets
+        : sortKey === 'users'
+          ? org.users
+          : org.created_at;
+  const direction = sortRaw.startsWith('-') ? -1 : 1;
+  const all = operatorState()
+    .organisations.filter(matches)
+    .sort((a, b) => {
+      const [x, y] = [value(a), value(b)];
+      const by = x < y ? -1 : x > y ? 1 : 0;
+      // the id breaks a tie, ascending both ways
+      return by * direction || a.id.localeCompare(b.id);
+    });
+  const data = all.slice(offset, offset + limit);
+  const hasMore = offset + limit < all.length;
+  return HttpResponse.json({
+    data: data.map(view),
+    page: {
+      next_cursor: hasMore ? btoa(JSON.stringify({ o: offset + limit, b: binding })) : null,
+      has_more: hasMore,
+      ...(includeTotal.value === 'true' ? { total: all.length } : {}),
+    },
+  });
+}
+
 function audit(
   action: string,
   outcome: 'succeeded' | 'failed',
@@ -519,14 +683,7 @@ export const operatorHandlers: HttpHandler[] = [
   http.get('/v1/operator/organisations', ({ request }) => {
     const denied = guard(request);
     if (denied) return denied;
-    const q = new URL(request.url).searchParams.get('q')?.trim();
-    const rows = operatorState()
-      .organisations.filter(
-        (o) =>
-          !q || o.slug.includes(q.toLowerCase()) || o.name.toLowerCase().includes(q.toLowerCase()),
-      )
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
-    return HttpResponse.json({ data: rows.map(view) });
+    return listOrganisations(new URL(request.url).searchParams);
   }),
 
   http.post('/v1/operator/organisations', async ({ request }) => {

@@ -95,6 +95,31 @@ Open `/operator` (it sends you to `/operator/login`), enter the email, the passw
 A slug that already exists is refused ("An organisation with the slug … already exists"): the console never reuses an
 existing organisation.
 
+## 4a. Find an organisation: search, filters and sort (0.6.7)
+
+Above the **Organisations** table (founder 2026-12-11):
+
+- **Search**: name, slug or the first owner's email, any case (`acme`, `ACME-sch`, `pepper@`).
+- **Filters**, one value each, combined: **Status** (Active, Suspended); **Plan** (Free, Starter, Pro, Enterprise as
+  set, a lapsed one included, or **Lapsed (contract ended)**: the contract ended and its grace passed); **Payment**
+  (Card, Invoiced, Nothing to pay); **Owner** (Invitation pending, Joined: accepted, active or disabled since; an
+  organisation without an owner is neither); **Set-up** (Not offered, In progress, Finished, Hidden); **Support
+  access** (Granted: an active organisation whose Administrator's grant is in force; None); **Created from** /
+  **Created to** (days in UTC, both included).
+- **Sort**: click **Organisation**, **Active assets**, **Users** or **Created** (ascending, descending, then back to
+  the default, newest first).
+- The number found ("12 organisations"), **Clear filters**, and pages of 50 (**Previous** / **Next**).
+- Everything is in the address (`/operator?status=suspended&plan=lapsed&sort=-users`): bookmark it or send it to a
+  colleague; **Back** returns to the previous filters (typing in the search does not add a step). An unknown value in
+  an address is ignored. `/operator` alone is the whole list, newest first.
+
+The server does it (`GET /v1/operator/organisations`: `q`, `status`, `plan`, `lapsed`, `payment`, `owner`,
+`setup_guide`, `support`, `created_from`, `created_to`, `sort`, `cursor`, `limit`, `include_total`; a bad value is
+`400` naming the parameter). It reads only what the console already reads: the directory, the overview (the counts,
+the owner's email and status, the set-up guide), the plan row and the support grant lookup; never a tenant table. The
+owner, set-up and counts are those of the last count (taken again when older than a minute for the rows shown, and
+for organisations never counted before a search). No index was needed (one row per organisation).
+
 ## 5. Suspend and reactivate
 
 Every action on an organisation is in its row's **Actions** menu (⋯, since 0.6.7): **Resend invitation** (while the

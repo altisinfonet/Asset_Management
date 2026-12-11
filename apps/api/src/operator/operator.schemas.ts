@@ -37,9 +37,59 @@ export type StatusChangeBody = z.infer<typeof statusChangeSchema>;
 
 export const organisationIdParam = z.object({ id: z.uuid() });
 
-export const organisationListQuery = z.object({
-  q: z.string().min(1).max(200).optional(),
-});
+/** A comma-separated list (`status=active,suspended`; a repeated parameter works too) of known values. */
+const csvOf = <const T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess(
+    (v) =>
+      v === undefined
+        ? undefined
+        : (Array.isArray(v) ? v.join(',') : String(v))
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+    z.array(z.enum(values)).min(1).max(values.length).optional(),
+  );
+
+export const ORGANISATION_SORTS = [
+  'created_at',
+  '-created_at',
+  'name',
+  '-name',
+  'active_assets',
+  '-active_assets',
+  'users',
+  '-users',
+] as const;
+
+/** `GET /v1/operator/organisations` (0.6.7, founder 2026-12-11): search, filters, sort, pages. */
+export const organisationListQuery = z
+  .object({
+    q: z.string().trim().min(1).max(200).optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+    include_total: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    status: csvOf(['active', 'suspended', 'pending_deletion']),
+    plan: csvOf(['free', 'starter', 'pro', 'enterprise']),
+    lapsed: z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+    payment: csvOf(['card', 'invoiced', 'none']),
+    owner: csvOf(['pending', 'joined']),
+    setup_guide: csvOf(['not_offered', 'open', 'completed', 'dismissed']),
+    support: z.enum(['granted', 'none']).optional(),
+    created_from: z.iso.date().optional(),
+    created_to: z.iso.date().optional(),
+    sort: z.enum(ORGANISATION_SORTS).default('-created_at'),
+  })
+  .refine((q) => !q.created_from || !q.created_to || q.created_from <= q.created_to, {
+    path: ['created_to'],
+    message: 'must not be before created_from',
+  });
+export type OrganisationListQuery = z.output<typeof organisationListQuery>;
 
 /** The filters of the operator audit log (list and CSV export; 0.6.7 adds all but `organisation_id`). */
 const auditFilters = {

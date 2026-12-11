@@ -12070,10 +12070,88 @@
                   "value": "",
                   "description": "Free-text search (trigram / prefix match).",
                   "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "description": "Opaque cursor from `page.next_cursor` of the previous page.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Page size.",
+                  "disabled": true
+                },
+                {
+                  "key": "include_total",
+                  "value": "false",
+                  "description": "Also return `page.total` (an extra count query; avoid on large lists).",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Only these statuses.",
+                  "disabled": true
+                },
+                {
+                  "key": "plan",
+                  "value": "",
+                  "description": "Only these plans, as set (a lapsed Pro is `pro`).",
+                  "disabled": true
+                },
+                {
+                  "key": "lapsed",
+                  "value": "",
+                  "description": "`true`: only plans whose contract ended and whose grace passed (the Free limits apply); `false`: the others.",
+                  "disabled": true
+                },
+                {
+                  "key": "payment",
+                  "value": "",
+                  "description": "Only these ways of paying (`none`: nothing to pay).",
+                  "disabled": true
+                },
+                {
+                  "key": "owner",
+                  "value": "",
+                  "description": "`pending`: the first owner has not accepted the invitation yet; `joined`: the owner has (active or disabled since).",
+                  "disabled": true
+                },
+                {
+                  "key": "setup_guide",
+                  "value": "",
+                  "description": "The first-run set-up guide: `not_offered`, `open` (in progress), `completed` (finished), `dismissed`.",
+                  "disabled": true
+                },
+                {
+                  "key": "support",
+                  "value": "",
+                  "description": "`granted`: an active organisation whose Administrator granted support access now in force (ED-82); `none`: the others.",
+                  "disabled": true
+                },
+                {
+                  "key": "created_from",
+                  "value": "",
+                  "description": "Created on or after this day (UTC).",
+                  "disabled": true
+                },
+                {
+                  "key": "created_to",
+                  "value": "",
+                  "description": "Created on or before this day (UTC); not before `created_from`.",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "-created_at",
+                  "description": "One sort key, `-` = descending (the id is the tiebreaker).",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name or slug.",
+            "description": "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.",
             "auth": {
               "type": "noauth"
             }

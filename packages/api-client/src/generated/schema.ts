@@ -3842,7 +3842,7 @@ export interface paths {
         };
         /**
          * List organisations (aggregate counts only)
-         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name or slug.
+         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.
          */
         get: operations["listOperatorOrganisations"];
         put?: never;
@@ -10858,6 +10858,7 @@ export interface components {
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
+            page: components["schemas"]["PageInfo"];
         };
         OperatorOrganisationCreate: {
             name: string;
@@ -34094,6 +34095,32 @@ export interface operations {
             query?: {
                 /** @description Free-text search (trigram / prefix match). */
                 q?: components["parameters"]["Q"];
+                /** @description Opaque cursor from `page.next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Also return `page.total` (an extra count query; avoid on large lists). */
+                include_total?: components["parameters"]["IncludeTotal"];
+                /** @description Only these statuses. */
+                status?: ("active" | "suspended" | "pending_deletion")[];
+                /** @description Only these plans, as set (a lapsed Pro is `pro`). */
+                plan?: ("free" | "starter" | "pro" | "enterprise")[];
+                /** @description `true`: only plans whose contract ended and whose grace passed (the Free limits apply); `false`: the others. */
+                lapsed?: boolean;
+                /** @description Only these ways of paying (`none`: nothing to pay). */
+                payment?: ("card" | "invoiced" | "none")[];
+                /** @description `pending`: the first owner has not accepted the invitation yet; `joined`: the owner has (active or disabled since). */
+                owner?: ("pending" | "joined")[];
+                /** @description The first-run set-up guide: `not_offered`, `open` (in progress), `completed` (finished), `dismissed`. */
+                setup_guide?: ("not_offered" | "open" | "completed" | "dismissed")[];
+                /** @description `granted`: an active organisation whose Administrator granted support access now in force (ED-82); `none`: the others. */
+                support?: "granted" | "none";
+                /** @description Created on or after this day (UTC). */
+                created_from?: string;
+                /** @description Created on or before this day (UTC); not before `created_from`. */
+                created_to?: string;
+                /** @description One sort key, `-` = descending (the id is the tiebreaker). */
+                sort?: "created_at" | "-created_at" | "name" | "-name" | "active_assets" | "-active_assets" | "users" | "-users";
             };
             header?: never;
             path?: never;
@@ -34144,7 +34171,12 @@ export interface operations {
                      *             "dismissed_at": null
                      *           }
                      *         }
-                     *       ]
+                     *       ],
+                     *       "page": {
+                     *         "next_cursor": "eyJrIjpbIjIwMjYtMTItMDgiXX0",
+                     *         "has_more": false,
+                     *         "total": 3
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisationList"];

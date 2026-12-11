@@ -94,6 +94,19 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   and `GET /v1/operator/operators` (`listOperators`, the operator filter). `GET /v1/operator/audit-events` takes
   `operator_id`, `action`, `outcome`, `from`, `to`, `support_session_id` and `group=support_session`, and every entry
   answers `user_agent`, `request_id` and `group`. **Migration 0680** adds two indexes on `identity.operator_audit`.
+- **Operator console: find an organisation** (founder 2026-12-11; AUDIT B.88; runbook
+  [operator-console.md](engineering/operator-console.md) section 4a). Above the **Organisations** table: the search
+  now also finds the first owner's email; filters **Status**, **Plan** (or **Lapsed (contract ended)**), **Payment**,
+  **Owner** (invitation pending / joined), **Set-up** (not offered / in progress / finished / hidden), **Support
+  access** (granted / none) and **Created from / to**; sort by clicking **Organisation**, **Active assets**, **Users**
+  or **Created** (`aria-sort`); the number found ("12 organisations"), **Clear filters**, and pages of 50. The filters
+  and the sort are in the address (bookmarkable; **Back** returns to the previous filters; `/operator` still opens the
+  whole list). All on the server: `GET /v1/operator/organisations` (`listOperatorOrganisations`, operator-only) takes
+  the new, additive query parameters `status`, `plan`, `lapsed`, `payment`, `owner`, `setup_guide`, `support`,
+  `created_from`, `created_to`, `sort`, `cursor`, `limit` and `include_total`, and answers `page` (cursor pagination;
+  before, up to 500 organisations at once); a bad value is `400 bad-request` naming the parameter, a cursor of other
+  filters `400 invalid-cursor`. No migration. The mock API has three more organisations (Stark Logistics, Hooli
+  Systems, Vandelay Imports) so every filter has a match.
 
 ### Changed
 

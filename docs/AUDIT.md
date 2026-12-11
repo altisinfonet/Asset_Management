@@ -4697,6 +4697,42 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   (315 actions over 343 operations, 0 problems) regenerated and their `--check` runs clean. Own compose project
   `atopaudit` (ports 64201-64204, infrastructure only), removed afterwards.
 
+### B.88 Operator console: find an organisation - 2026-12-11 (unreleased, in 0.6.7)
+
+- **Scope:** founder request 2026-12-11 (Operator console > Organisations had only a name or slug search).
+  `GET /v1/operator/organisations` (`listOperatorOrganisations`, operator-only) takes the additive query parameters
+  `status`, `plan`, `lapsed`, `payment`, `owner` (`pending` / `joined`), `setup_guide`, `support` (`granted` /
+  `none`), `created_from`, `created_to`, `sort` (`created_at`, `name`, `active_assets`, `users`, `-` descending),
+  `cursor`, `limit` and `include_total`; `q` also matches the first owner's email; the answer gains `page` (keyset
+  cursor bound to the sort and filters; before, at most 500 rows at once). Filtering, sorting and paging are one SQL
+  query on the operator pool over `identity.tenant_directory`, `tenant_overview`, `tenant_plan` and
+  `support_grant_lookup` (the lapse computed as the entitlements do: contract end + 1 day + grace, UTC). Web: a filter
+  bar on `/operator` (search, seven filters, the count, **Clear filters**), sortable headers with `aria-sort`, pages
+  of 50, and the filters and sort in the address (push per change, replace while typing; unknown values ignored;
+  `/operator` unchanged). Contract block of `listOperatorOrganisations` only (gen.mjs); no migration (one row per
+  organisation: no index needed). The mock API filters the same way over three more seeded organisations. Branch
+  `worktree-agent-acd3f06f294dc00fe` on `main` (`1278d49`).
+- **Security review:** no new grant and no tenant table: every column filtered, sorted or searched is one the console
+  already read (the role audit is unchanged and clean). All values are bound parameters (`Prisma.sql`); the sort
+  column and direction come from an allow-list, never from the input; the search uses `strpos` (no pattern
+  characters). A bad value is `400 bad-request` with `query:<name>` (the API's rule for query parameters; the
+  founder's note said 422); a cursor of another sort or filter is `400 invalid-cursor`. Operator session required
+  (`401` without one, with a tenant session or a tenant token in the operator cookie). "Support access: Granted"
+  means an active organisation with a grant in force, as the column shows it.
+- **Tests:** API e2e `test/operator/organisation-filters.e2e.test.ts` (14 tests): every filter alone and combined,
+  the owner's email (any case), slug and name, the four sorts both ways with the id tiebreaker, pages with filters
+  and the total, cursor reuse refused, sixteen bad values, operator only. Web unit `organisation-filters.test.tsx`
+  (address parsing and writing, the API query, a link opening filtered, filters pushed and cleared, dates and owner
+  email, sort headers, pages, axe) and `operator-handlers.test.ts` (the mock filters as the API). Mock e2e
+  `operator-filters.spec.ts` (filters, Back / Forward, Clear filters, search, sort headers, a bookmarked address,
+  axe light and dark).
+- **Results:** API e2e 1260/1260 directly and 1260/1260 through PgBouncer (113 files each), 0 skipped (`assert-no-skips.mjs`);
+  API unit 1057 (85 files); web unit 1463 (138 files); mock e2e 1192 passed, 0 failed, 0 skipped with `--workers=3` on a fresh
+  `build-mock` export (port 63591); `turbo lint typecheck test build --concurrency=2` 28/28; Prettier clean; contract,
+  API.md, api-client, developer docs and the UI-API parity manifest (315 actions over 343 operations, 0 problems)
+  regenerated and checked. Own compose project `atorgflt` (ports 64301-64307, infrastructure only, no image built),
+  removed afterwards.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

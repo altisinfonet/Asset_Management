@@ -23194,12 +23194,122 @@ paths:
         - Operator
       operationId: listOperatorOrganisations
       summary: List organisations (aggregate counts only)
-      description: "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name or slug."
+      description: "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`."
       security:
         - operatorSession: []
       x-operator: true
       parameters:
         - $ref: "#/components/parameters/Q"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/IncludeTotal"
+        - name: status
+          in: query
+          description: Only these statuses.
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - active
+                - suspended
+                - pending_deletion
+              description: "`suspended`: every request and job of the organisation is refused, its data kept."
+        - name: plan
+          in: query
+          description: Only these plans, as set (a lapsed Pro is `pro`).
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - free
+                - starter
+                - pro
+                - enterprise
+        - name: lapsed
+          in: query
+          description: "`true`: only plans whose contract ended and whose grace passed (the Free limits apply); `false`: the others."
+          schema:
+            type: boolean
+        - name: payment
+          in: query
+          description: "Only these ways of paying (`none`: nothing to pay)."
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - card
+                - invoiced
+                - none
+        - name: owner
+          in: query
+          description: "`pending`: the first owner has not accepted the invitation yet; `joined`: the owner has (active or disabled since)."
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - pending
+                - joined
+        - name: setup_guide
+          in: query
+          description: "The first-run set-up guide: `not_offered`, `open` (in progress), `completed` (finished), `dismissed`."
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - not_offered
+                - open
+                - completed
+                - dismissed
+        - name: support
+          in: query
+          description: "`granted`: an active organisation whose Administrator granted support access now in force (ED-82); `none`: the others."
+          schema:
+            type: string
+            enum:
+              - granted
+              - none
+        - name: created_from
+          in: query
+          description: Created on or after this day (UTC).
+          schema:
+            type: string
+            format: date
+        - name: created_to
+          in: query
+          description: Created on or before this day (UTC); not before `created_from`.
+          schema:
+            type: string
+            format: date
+        - name: sort
+          in: query
+          description: One sort key, `-` = descending (the id is the tiebreaker).
+          schema:
+            type: string
+            enum:
+              - created_at
+              - -created_at
+              - name
+              - -name
+              - active_assets
+              - -active_assets
+              - users
+              - -users
+            default: -created_at
       responses:
         "200":
           description: The organisations.
@@ -23243,6 +23353,10 @@ paths:
                       started_at: "2026-12-08T09:30:00Z"
                       completed_at: null
                       dismissed_at: null
+                page:
+                  next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
+                  has_more: false
+                  total: 3
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -23294,7 +23408,7 @@ paths:
         - lang: Shell
           label: curl
           source: |-
-            curl -X GET "$AT_BASE_URL/v1/operator/organisations" \
+            curl -X GET "$AT_BASE_URL/v1/operator/organisations?limit=50" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION"
     post:
       tags:
@@ -47413,8 +47527,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OperatorOrganisation"
+        page:
+          $ref: "#/components/schemas/PageInfo"
       required:
         - data
+        - page
     OperatorOrganisationCreate:
       type: object
       properties:

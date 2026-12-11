@@ -2,7 +2,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { Me } from '@/lib/auth/types';
 import { MOCK_OPERATOR } from './fixtures';
 import { problem, requireSession } from './http';
-import { operatorState } from './operator-state';
+import { extraSupportGrants, operatorState } from './operator-state';
 import {
   SUPPORT_GRANTOR,
   SUPPORT_OPERATOR,
@@ -342,18 +342,22 @@ export const supportHandlers: HttpHandler[] = [
     if (denied) return denied;
     const grant = activeGrant();
     return HttpResponse.json({
-      data: grant
-        ? [
-            {
-              organisation_id: SUPPORT_ORGANISATION.id,
-              grant_id: grant.id,
-              level: grant.level,
-              granted_at: grant.granted_at,
-              expires_at: grant.expires_at,
-              note: grant.note,
-            },
-          ]
-        : [],
+      data: [
+        ...(grant
+          ? [
+              {
+                organisation_id: SUPPORT_ORGANISATION.id,
+                grant_id: grant.id,
+                level: grant.level,
+                granted_at: grant.granted_at,
+                expires_at: grant.expires_at,
+                note: grant.note,
+              },
+            ]
+          : []),
+        // 0.6.7: the seed's grants of other organisations (operator side only)
+        ...extraSupportGrants(),
+      ],
     });
   }),
 

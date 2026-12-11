@@ -35,6 +35,7 @@ import {
   operatorLoginSchema,
   organisationIdParam,
   organisationListQuery,
+  type OrganisationListQuery,
   type StatusChangeBody,
   statusChangeSchema,
   type UnfinishedResolveBody,
@@ -94,8 +95,8 @@ export class OperatorController {
   @Get('organisations')
   @OperatorOnly()
   @NoStore()
-  list(@Query(new ZodValidationPipe(organisationListQuery, 'query')) query: { q?: string }) {
-    return this.organisations.list(query.q);
+  list(@Query(new ZodValidationPipe(organisationListQuery, 'query')) query: OrganisationListQuery) {
+    return this.organisations.list(query);
   }
 
   @Post('organisations')

@@ -62,14 +62,18 @@ describe('mock support console', () => {
 
     await signInOperator();
     const grants = await operatorSupportApi.grants();
+    // (the seed's other grant, Stark Logistics', is listed too: 0.6.7)
     expect(grants).toEqual([
       expect.objectContaining({ organisation_id: MOCK_ORGANISATIONS.acme, level: 'allow_changes' }),
+      expect.objectContaining({ organisation_id: MOCK_ORGANISATIONS.stark, level: 'read_only' }),
     ]);
 
     await supportAccessApi.revoke();
     expect((await supportAccessApi.get()).active).toBeNull();
     expect(codeOf(await fails(supportAccessApi.revoke()))).toBe('not-found');
-    expect(await operatorSupportApi.grants()).toEqual([]);
+    expect((await operatorSupportApi.grants()).map((g) => g.organisation_id)).toEqual([
+      MOCK_ORGANISATIONS.stark,
+    ]);
   });
 
   it('starts a session only with a grant and the right code, then answers as the support principal', async () => {

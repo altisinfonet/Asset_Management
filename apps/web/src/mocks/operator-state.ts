@@ -45,6 +45,13 @@ export type MockOperatorPlan = Omit<
   audit_retention_months?: number | null;
 };
 
+/**
+ * ED-82: a support access grant of an organisation other than Acme Schools (whose grant is the support
+ * mock's, `support-state.ts`), as the operator console reads it. MOCK DATA, so the Organisations
+ * filter "Support access: Granted" has a match; a support session can only be started in Acme.
+ */
+export type MockOperatorSupportGrant = components['schemas']['OperatorSupportGrant'];
+
 /** ED-81: a Razorpay subscription paid for a sign-up whose organisation was never created. */
 export type MockUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
 
@@ -55,6 +62,8 @@ export interface OperatorMockState {
   plans?: Record<string, MockOperatorPlan>;
   /** ED-81: paid but unfinished sign-ups (absent: the seed's). */
   unfinished?: MockUnfinishedSignup[];
+  /** ED-82: support access grants of organisations other than Acme (absent: none). */
+  supportGrants?: MockOperatorSupportGrant[];
   /** Newest first. */
   audit: OperatorAuditEvent[];
 }
@@ -74,9 +83,40 @@ export const MOCK_ORGANISATIONS = {
   acme: '0190a6b2-0000-7000-8000-0000000000aa',
   globex: '0190a6b2-0000-7000-8000-0000000000bb',
   initech: '0190a6b2-0000-7000-8000-0000000000cc',
+  // 0.6.7: more organisations so every filter of the Organisations list has a match
+  hooli: '0190a6b2-0000-7000-8000-0000000000dd',
+  stark: '0190a6b2-0000-7000-8000-0000000000ee',
+  vandelay: '0190a6b2-0000-7000-8000-0000000000ff',
 } as const;
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const dayIn = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The plan of an organisation an operator manages (invoiced, with a contract). */
+function invoiced(planKey: 'starter' | 'enterprise', contractEnd: string): MockOperatorPlan {
+  return {
+    plan_key: planKey,
+    payment: 'invoiced',
+    asset_limit: null,
+    user_limit: null,
+    addons: [],
+    contract_start: null,
+    contract_end: contractEnd,
+    grace_days: null,
+    note: 'PO-EXAMPLE-0001',
+    signup_email: null,
+    updated_at: daysAgo(60),
+    updated_by: 'operator@assettracker.test',
+    subscription: null,
+  };
+}
+
+export function extraSupportGrants(): MockOperatorSupportGrant[] {
+  const now = Date.now();
+  return (operatorState().supportGrants ?? []).filter(
+    (g) => new Date(g.expires_at).getTime() > now,
+  );
+}
 
 function seed(): OperatorMockState {
   const organisations: MockOperatorOrganisation[] = [
@@ -135,6 +175,73 @@ function seed(): OperatorMockState {
         status: 'not_offered',
         started_at: null,
         completed_at: null,
+        dismissed_at: null,
+      },
+    },
+    {
+      // Enterprise by agreement whose contract ended long ago: lapsed (the Free limits apply)
+      id: MOCK_ORGANISATIONS.hooli,
+      name: 'Hooli Systems',
+      slug: 'hooli-systems',
+      status: 'active',
+      active_assets: 640,
+      users: 52,
+      owner_email: 'gavin@hooli.example',
+      owner_status: 'active',
+      base_currency: 'USD',
+      created_at: daysAgo(400),
+      activation: {
+        first_asset_at: daysAgo(398),
+        hundred_assets_at: daysAgo(390),
+        first_label_printed_at: daysAgo(395),
+      },
+      setup_guide: {
+        status: 'dismissed',
+        started_at: daysAgo(400),
+        completed_at: null,
+        dismissed_at: daysAgo(399),
+      },
+    },
+    {
+      // created by the CLI long ago: no owner was ever invited
+      id: MOCK_ORGANISATIONS.vandelay,
+      name: 'Vandelay Imports',
+      slug: 'vandelay-imports',
+      status: 'active',
+      active_assets: 3,
+      users: 0,
+      owner_email: null,
+      owner_status: null,
+      base_currency: 'USD',
+      created_at: daysAgo(500),
+      setup_guide: {
+        status: 'not_offered',
+        started_at: null,
+        completed_at: null,
+        dismissed_at: null,
+      },
+    },
+    {
+      // the owner accepted, then was disabled; the contract of its Starter plan runs
+      id: MOCK_ORGANISATIONS.stark,
+      name: 'Stark Logistics',
+      slug: 'stark-logistics',
+      status: 'active',
+      active_assets: 330,
+      users: 18,
+      owner_email: 'pepper@stark.example',
+      owner_status: 'disabled',
+      base_currency: 'USD',
+      created_at: daysAgo(75),
+      activation: {
+        first_asset_at: daysAgo(74),
+        hundred_assets_at: daysAgo(60),
+        first_label_printed_at: daysAgo(70),
+      },
+      setup_guide: {
+        status: 'completed',
+        started_at: daysAgo(75),
+        completed_at: daysAgo(70),
         dismissed_at: null,
       },
     },
@@ -244,7 +351,20 @@ function seed(): OperatorMockState {
           created_at: daysAgo(30),
         },
       },
+      [MOCK_ORGANISATIONS.hooli]: invoiced('enterprise', dayIn(-120)),
+      [MOCK_ORGANISATIONS.stark]: invoiced('starter', dayIn(200)),
     },
+    // ED-82: Stark Logistics' Administrator granted support access (read only, three more days)
+    supportGrants: [
+      {
+        organisation_id: MOCK_ORGANISATIONS.stark,
+        grant_id: '0190a6b2-0000-7000-8000-00000000a0e1',
+        level: 'read_only',
+        granted_at: daysAgo(1),
+        expires_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+        note: 'Ticket SR-EXAMPLE-0042',
+      },
+    ],
     audit: [
       ...support.reverse(),
       event(

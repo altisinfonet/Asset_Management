@@ -2,15 +2,17 @@
 
 import {
   Building2,
+  ChevronLeft,
+  ChevronRight,
   CircleCheck,
   CirclePause,
   Hourglass,
   MoreHorizontal,
   Plus,
-  Search,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { PageHeader } from '@/components/page-header';
@@ -18,7 +20,7 @@ import { PageTitle } from '@/components/page-title';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button, IconButton } from '@/components/ui/button';
-import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
+import { DataTable, type DataTableColumn, type SortState } from '@/components/ui/data-table';
 import {
   Dialog,
   DialogContent,
@@ -44,7 +46,18 @@ import { uiErrorText } from '@/lib/error-text';
 import { operatorApi, toOperatorError, type OperatorOrganisation } from '@/lib/operator/api';
 import { useOperatorSession } from '@/lib/operator/session';
 import { routes } from '@/lib/routes';
-import { useDebounced } from '@/lib/use-debounced';
+import { OrganisationFilterBar } from './organisation-filter-bar';
+import {
+  apiQuery,
+  DEFAULT_SORT,
+  filtersFromParams,
+  isFiltered,
+  NO_FILTERS,
+  paramsFromFilters,
+  sameFilters,
+  type OrganisationFilters,
+  type SortKey,
+} from './organisation-filters';
 import { PlanDialog } from './plan-dialog';
 // M6-TOPS-04 (ED-82): the support console (grant status and Start support session)
 import { useSupportGrants, type OperatorSupportGrant } from '@/lib/operator/support';
@@ -56,6 +69,14 @@ import {
 
 type Status = OperatorOrganisation['status'];
 
+/** The table's sortable columns and the API sort key of each. */
+const SORT_COLUMNS: Record<string, SortKey> = {
+  name: 'name',
+  assets: 'active_assets',
+  users: 'users',
+  created: 'created_at',
+};
+
 const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; icon: LucideIcon }> = {
   active: { tone: 'success', icon: CircleCheck },
   suspended: { tone: 'danger', icon: CirclePause },
@@ -64,17 +85,29 @@ const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; ico
 
 /**
  * Operator console -> Organisations (M4-TOPS-01): every organisation with its plan and counts only
- * (never tenant data), a debounced search on name and slug, "New organisation" (creates it and
+ * (never tenant data), a debounced search on name, slug and owner email, the filters and the sort
+ * (0.6.7, founder 2026-12-11: server-side, kept in the address so a filtered list can be bookmarked
+ * and Back returns to the previous filters), pages of 50, "New organisation" (creates it and
  * invites the first owner), and per row one Actions menu: Start support session... while a support
- * access grant is in force (ED-82), resend the owner's invitation while it is pending, the plan, the organisation's operator audit log, and suspend or reactivate (with a
+ * access grant is in force (ED-82), resend the owner's invitation while it is pending, the plan,
+ * the organisation's operator audit log, and suspend or reactivate (with a
  * confirmation).
  */
 export function OrganisationsScreen() {
   const { t, formatNumber, formatDate } = useI18n();
   const { toast } = useToast();
   const { ended } = useOperatorSession();
-  const [search, setSearch] = useState('');
-  const q = useDebounced(search.trim(), 300);
+  const router = useRouter();
+  const params = useSearchParams();
+  const address = params.toString();
+  // The address is where the filters live; this state follows it (a link, Back) and leads it (a change here).
+  const [filters, setFilters] = useState<OrganisationFilters>(() => filtersFromParams(params));
+  const [search, setSearch] = useState(filters.q);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const [page, setPage] = useState<{ next: string | null; total: number | null }>({
+    next: null,
+    total: null,
+  });
   const [rows, setRows] = useState<OperatorOrganisation[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -100,13 +133,63 @@ export function OrganisationsScreen() {
     [ended],
   );
 
+  /** New filters: a new first page, and a new step in the history (`push`) or the same one (`replace`). */
+  const commit = useCallback(
+    (current: OrganisationFilters, next: OrganisationFilters, mode: 'push' | 'replace') => {
+      if (sameFilters(next, current)) return;
+      setFilters(next);
+      setCursors([]);
+      const query = paramsFromFilters(next).toString();
+      router[mode](query ? `${routes.operator}?${query}` : routes.operator, { scroll: false });
+    },
+    [router],
+  );
+  const apply = (next: OrganisationFilters) => commit(filters, next, 'push');
+
+  // The search box, after a pause: the same history step (typing is not a step to go Back to).
+  const latest = useRef(filters);
   useEffect(() => {
-    // The previous rows stay on screen while a new search loads.
+    latest.current = filters;
+  }, [filters]);
+  const searchTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
+  const changeSearch = (text: string) => {
+    setSearch(text);
+    window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(() => {
+      commit(latest.current, { ...latest.current, q: text.trim().slice(0, 200) }, 'replace');
+    }, 300);
+  };
+
+  // Back, Forward or a link changed the address: the list follows it (adjusted while rendering).
+  const [seenAddress, setSeenAddress] = useState(address);
+  if (address !== seenAddress) {
+    setSeenAddress(address);
+    const fromAddress = filtersFromParams(new URLSearchParams(address));
+    if (!sameFilters(filters, fromAddress)) {
+      setFilters(fromAddress);
+      setCursors([]);
+      setSearch(fromAddress.q);
+    }
+  }
+
+  const update = (patch: Partial<OrganisationFilters>) => apply({ ...filters, ...patch });
+  const clear = () => {
+    window.clearTimeout(searchTimer.current);
+    setSearch('');
+    apply({ ...NO_FILTERS, sort: filters.sort });
+  };
+
+  const cursor = cursors[cursors.length - 1];
+  const queryKey = JSON.stringify(apiQuery(filters, cursor));
+  useEffect(() => {
+    // The previous rows stay on screen while a new page loads.
     const controller = new AbortController();
     operatorApi
-      .organisations(q, controller.signal)
-      .then((data) => {
-        setRows(data);
+      .organisationList(JSON.parse(queryKey) as ReturnType<typeof apiQuery>, controller.signal)
+      .then((list) => {
+        setRows(list.data);
+        setPage({ next: list.page.next_cursor, total: list.page.total ?? null });
         setLoadError(false);
       })
       .catch((err: unknown) => {
@@ -114,7 +197,7 @@ export function OrganisationsScreen() {
         if (!sessionEnded(toOperatorError(err))) setLoadError(true);
       });
     return () => controller.abort();
-  }, [q, reload, sessionEnded]);
+  }, [queryKey, reload, sessionEnded]);
 
   const replaceRow = (updated: OperatorOrganisation) =>
     setRows((current) => current?.map((r) => (r.id === updated.id ? updated : r)) ?? current);
@@ -146,6 +229,7 @@ export function OrganisationsScreen() {
         id: 'name',
         header: t('operator.organisations.columns.name'),
         sticky: true,
+        sortable: true,
         cell: (row) => (
           <span className="flex flex-col">
             <span className="font-medium">{row.name}</span>
@@ -189,12 +273,14 @@ export function OrganisationsScreen() {
         id: 'assets',
         header: t('operator.organisations.columns.assets'),
         align: 'end',
+        sortable: true,
         cell: (row) => formatNumber(row.active_assets),
       },
       {
         id: 'users',
         header: t('operator.organisations.columns.users'),
         align: 'end',
+        sortable: true,
         cell: (row) => formatNumber(row.users),
       },
       {
@@ -251,6 +337,7 @@ export function OrganisationsScreen() {
       {
         id: 'created',
         header: t('operator.organisations.columns.created'),
+        sortable: true,
         cell: (row) => formatDate(row.created_at),
       },
       {
@@ -328,7 +415,18 @@ export function OrganisationsScreen() {
     [t, formatNumber, formatDate, resend, resending, grants],
   );
 
-  const searching = q.length > 0;
+  const searching = isFiltered(filters);
+  const sortKey = filters.sort.replace(/^-/, '') as SortKey;
+  const sort: SortState = {
+    columnId: Object.keys(SORT_COLUMNS).find((id) => SORT_COLUMNS[id] === sortKey) ?? 'created',
+    direction: filters.sort.startsWith('-') ? 'desc' : 'asc',
+  };
+  const changeSort = (next: SortState | null) => {
+    const key = next ? SORT_COLUMNS[next.columnId] : undefined;
+    update({
+      sort: key ? (next!.direction === 'desc' ? `-${key}` : key) : DEFAULT_SORT,
+    });
+  };
 
   return (
     <>
@@ -343,19 +441,14 @@ export function OrganisationsScreen() {
           </Button>
         }
       />
-      <div role="search" className="mb-4 max-w-sm">
-        <label className="relative flex items-center">
-          <span className="sr-only">{t('operator.organisations.search')}</span>
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-muted" />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('operator.organisations.searchPlaceholder')}
-            className="pl-8"
-          />
-        </label>
-      </div>
+      <OrganisationFilterBar
+        filters={filters}
+        search={search}
+        onSearchChange={changeSearch}
+        onChange={update}
+        onClear={clear}
+        total={rows === null ? null : page.total}
+      />
       {loadError && !rows ? (
         <Banner
           tone="danger"
@@ -369,6 +462,8 @@ export function OrganisationsScreen() {
           columns={columns}
           rows={rows ?? []}
           getRowId={(row) => row.id}
+          sort={sort}
+          onSortChange={changeSort}
           loading={rows === null}
           empty={
             <EmptyState
@@ -387,6 +482,32 @@ export function OrganisationsScreen() {
           }
         />
       )}
+      {cursors.length > 0 || page.next ? (
+        <nav
+          aria-label={t('operator.organisations.pagination')}
+          className="mt-3 flex justify-end gap-2"
+        >
+          <Button
+            size="sm"
+            disabled={cursors.length === 0}
+            onClick={() => setCursors((c) => c.slice(0, -1))}
+          >
+            <ChevronLeft aria-hidden className="size-4" />
+            {t('operator.organisations.previous')}
+          </Button>
+          <Button
+            size="sm"
+            disabled={!page.next}
+            onClick={() => {
+              const next = page.next;
+              if (next) setCursors((c) => [...c, next]);
+            }}
+          >
+            {t('operator.organisations.next')}
+            <ChevronRight aria-hidden className="size-4" />
+          </Button>
+        </nav>
+      ) : null}
 
       <CreateOrganisationDialog
         open={creating}

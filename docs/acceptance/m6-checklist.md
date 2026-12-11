@@ -345,3 +345,34 @@ drawer and the CSV export (founder request 2026-12-11; ED-58 amendment; runbook
 | O7  | **Action** > the list | Choices under Sign-in, Organisations, Plans and billing, Support, Data retention; choosing "Suspended organisation" lists only suspensions; the address bar keeps the filters (reload: same view) | |
 | O8  | **Outcome** Failed, then **Export CSV** | A file `operator-audit-(date).csv` opens in Excel / LibreOffice with one line per entry (support requests one by one), the columns Time (UTC), Operator, Action, Outcome, Organisation, IP address, Browser (User agent), Request id, Support session, Method, Path, Status, Details; no password, token or key anywhere | |
 | O9  | **Clear filters**; untick **Group the requests of each support session** | Every support request is its own line again | |
+
+## Operator console: find an organisation (0.6.7)
+
+Search, filters, sort and pages of the **Organisations** list, kept in the address (founder 2026-12-11; runbook
+[operator-console.md](../engineering/operator-console.md) section 4a). About 10 minutes.
+
+- Written for **version 0.6.7** (unreleased). Before release (AUDIT B.88) the API suite ran directly and through
+  PgBouncer with the filter suite (every filter, combined, owner email, the four sorts both ways, pages, bad values,
+  operator only).
+- You need an operator account (`operator:create`, as for the 0.6.1 checklist). The demo has Acme and Globex; create
+  two or three organisations with **Create organisation** first (one owner left invited) so the filters have something
+  to tell apart, and set one of them a plan with **Actions** (⋯) > **Plan...** (**Invoiced by us**, a contract end a
+  month ago: it shows **Lapsed**).
+
+| Date | Tester | Browser |
+| ---- | ------ | ------- |
+|      |        |         |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| F1  | Operator console (http://localhost:3001/operator), sign in | Above the table: the search ("Name, slug or owner email"), **Status**, **Plan**, **Payment**, **Owner**, **Set-up**, **Support access**, **Created from**, **Created to**; "N organisations" under them | |
+| F2  | Type part of an owner's email (e.g. `alice@`) in the search | Only that organisation; the address ends in `?q=alice%40` | |
+| F3  | Clear the search. **Status** > **Suspended** (suspend one first if none is) | Only suspended organisations; the address has `status=suspended`; **Clear filters** appears | |
+| F4  | **Plan** > **Lapsed (contract ended)** on top | Only the organisation with the ended contract (if it is also suspended; otherwise "0 organisations" and "No organisations match") | |
+| F5  | Press the browser's **Back** | The list and the **Plan** filter are as before F4 | |
+| F6  | **Clear filters** | The whole list again; the address is `/operator` | |
+| F7  | **Owner** > **Invitation pending** | Only organisations whose owner has not accepted (the ones you created) | |
+| F8  | **Owner** > **Any**; **Created from** today | Only the organisations created today | |
+| F9  | **Clear filters**; click the **Users** column header twice | Most users first; the header shows the arrow down; the address has `sort=-users` | |
+| F10 | Copy the address, open it in a new tab | The same filters and order | |
+| F11 | Optional: as Acme's Administrator grant support access (Settings > Support access), then in the console **Support access** > **Granted** | Only Acme, with "Support access granted until ..." | |

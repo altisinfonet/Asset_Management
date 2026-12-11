@@ -6,6 +6,7 @@ import {
   CirclePause,
   Hourglass,
   Mail,
+  MoreHorizontal,
   Plus,
   Search,
   type LucideIcon,
@@ -17,7 +18,7 @@ import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
-import { Button } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
   Dialog,
@@ -27,6 +28,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Field } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
@@ -58,8 +66,9 @@ const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; ico
 /**
  * Operator console -> Organisations (M4-TOPS-01): every organisation with its plan and counts only
  * (never tenant data), a debounced search on name and slug, "New organisation" (creates it and
- * invites the first owner), and per row: resend the owner's invitation while it is pending, suspend
- * or reactivate (with a confirmation), and the organisation's operator audit log.
+ * invites the first owner), and per row one Actions menu: resend the owner's invitation while it is
+ * pending, the plan, the organisation's operator audit log, and suspend or reactivate (with a
+ * confirmation).
  */
 export function OrganisationsScreen() {
   const { t, formatNumber, formatDate } = useI18n();
@@ -261,54 +270,49 @@ export function OrganisationsScreen() {
         header: t('operator.organisations.columns.actions'),
         srOnlyHeader: true,
         align: 'end',
+        // One row-actions menu (founder 2026-12-11): the separate buttons wrapped into a tall
+        // stack once the Support access column made the table wide.
         cell: (row) => (
-          <span className="inline-flex flex-wrap justify-end gap-1">
-            {row.owner_status === 'invited' && row.status === 'active' ? (
-              <Button
-                size="sm"
-                loading={resending === row.id}
-                onClick={() => void resend(row)}
-                aria-label={t('operator.organisations.actions.resendNamed', { name: row.name })}
-              >
-                <Mail aria-hidden className="size-4" />
-                {t('operator.organisations.actions.resend')}
-              </Button>
-            ) : null}
-            {row.status === 'active' ? (
-              <Button
-                size="sm"
-                onClick={() => setChanging(row)}
-                aria-label={t('operator.organisations.actions.suspendNamed', { name: row.name })}
-              >
-                {t('operator.organisations.actions.suspend')}
-              </Button>
-            ) : row.status === 'suspended' ? (
-              <Button
-                size="sm"
-                onClick={() => setChanging(row)}
-                aria-label={t('operator.organisations.actions.reactivateNamed', {
-                  name: row.name,
-                })}
-              >
-                {t('operator.organisations.actions.reactivate')}
-              </Button>
-            ) : null}
-            <Button
-              size="sm"
-              onClick={() => setPlanOf(row)}
-              aria-label={t('operatorPlan.actionNamed', { name: row.name })}
-            >
-              {t('operatorPlan.action')}
-            </Button>
-            <Button size="sm" variant="ghost" asChild>
-              <Link
-                href={routes.operatorAudit(row.id)}
-                aria-label={t('operator.organisations.actions.auditNamed', { name: row.name })}
-              >
-                {t('operator.organisations.actions.audit')}
-              </Link>
-            </Button>
-          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                icon={MoreHorizontal}
+                label={t('operator.organisations.actions.menuNamed', { name: row.name })}
+                size="icon-sm"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {row.owner_status === 'invited' && row.status === 'active' ? (
+                <DropdownMenuItem disabled={resending === row.id} onSelect={() => void resend(row)}>
+                  <Mail aria-hidden className="size-4" />
+                  {t('operator.organisations.actions.resend')}
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onSelect={() => setPlanOf(row)}>
+                {t('operator.organisations.actions.plan')}
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={routes.operatorAudit(row.id)}>
+                  {t('operator.organisations.actions.audit')}
+                </Link>
+              </DropdownMenuItem>
+              {row.status === 'active' ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-danger-text" onSelect={() => setChanging(row)}>
+                    {t('operator.organisations.actions.suspendItem')}
+                  </DropdownMenuItem>
+                </>
+              ) : row.status === 'suspended' ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setChanging(row)}>
+                    {t('operator.organisations.actions.reactivateItem')}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         ),
       },
     ],

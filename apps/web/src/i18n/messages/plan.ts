@@ -342,8 +342,6 @@ export const planMessages = {
     column: 'Plan',
     contractEnds: 'Contract ends {date}',
     lapsedBadge: 'Lapsed',
-    action: 'Plan',
-    actionNamed: 'Plan of {name}',
     title: 'Plan of {name}',
     description:
       'Set the plan by hand for an invoiced customer, or correct one. Every change is in the operator audit log.',

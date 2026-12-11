@@ -37,6 +37,15 @@ function renderConsole() {
 
 const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) });
 
+/** Opens the row's one Actions menu (founder 2026-12-11) and returns its menu items' names. */
+async function openActions(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  const menu = await screen.findByRole('menu');
+  return within(menu)
+    .getAllByRole('menuitem')
+    .map((item) => item.textContent);
+}
+
 describe('OrganisationsScreen', () => {
   beforeEach(() => {
     resetRouter();
@@ -67,22 +76,55 @@ describe('OrganisationsScreen', () => {
     expect(acme).toHaveTextContent('Set-up: not offered');
     expect(acme).toHaveTextContent(/First asset .*100 assets .*First labels /);
     expect(screen.getByTestId('activation-globex-clinics')).toHaveTextContent('Set-up: finished');
-    // only a pending invitation of an active organisation can be resent
-    expect(
-      screen.getByRole('button', { name: 'Resend invitation for Initech Labs' }),
-    ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Resend invitation for Acme Schools' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Reactivate Globex Clinics' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Audit log of Acme Schools' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/operator/audit?organisation='),
-    );
     await expectNoA11yViolations(container);
 
     const user = userEvent.setup();
     await user.type(screen.getByRole('searchbox', { name: 'Search organisations' }), 'globex');
     await waitFor(() => expect(screen.queryByText('Initech Labs')).toBeNull());
     expect(screen.getByText('Globex Clinics')).toBeVisible();
+  });
+
+  it('has one Actions menu per row: Plan, Audit log, Suspend or Reactivate, Resend only while invited', async () => {
+    seedOperatorSession();
+    const { container } = renderConsole();
+    await screen.findByText('Initech Labs');
+    const user = userEvent.setup();
+    // one row-actions button per row, none of the former separate buttons
+    expect(
+      within(row('Acme Schools')).getAllByRole('button', { name: /^Actions for / }),
+    ).toHaveLength(1);
+    expect(within(row('Acme Schools')).queryByRole('button', { name: /Suspend|Plan/ })).toBeNull();
+    expect(within(row('Acme Schools')).queryByRole('link', { name: /Audit log/ })).toBeNull();
+
+    // an active organisation whose owner accepted: no Resend
+    expect(await openActions(user, 'Acme Schools')).toEqual(['Plan...', 'Audit log', 'Suspend...']);
+    expect(screen.getByRole('menuitem', { name: 'Audit log' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/operator/audit?organisation='),
+    );
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+    await expectNoA11yViolations(container.ownerDocument.body);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    // focus goes back to the trigger
+    expect(screen.getByRole('button', { name: 'Actions for Acme Schools' })).toHaveFocus();
+
+    // the owner is still invited: Resend first
+    expect(await openActions(user, 'Initech Labs')).toEqual([
+      'Resend invitation',
+      'Plan...',
+      'Audit log',
+      'Suspend...',
+    ]);
+    await user.keyboard('{Escape}');
+
+    // a suspended organisation: Reactivate, and no Resend
+    expect(await openActions(user, 'Globex Clinics')).toEqual([
+      'Plan...',
+      'Audit log',
+      'Reactivate...',
+    ]);
+    await user.keyboard('{Escape}');
   });
 
   it('creates an organisation; a taken slug is shown on the slug field', async () => {
@@ -125,7 +167,8 @@ describe('OrganisationsScreen', () => {
     renderConsole();
     await screen.findByText('Acme Schools');
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Suspend Acme Schools' }));
+    await openActions(user, 'Acme Schools');
+    await user.click(screen.getByRole('menuitem', { name: 'Suspend...' }));
     const dialog = await screen.findByRole('dialog', { name: 'Suspend Acme Schools?' });
     expect(dialog).toHaveTextContent('Nobody in a suspended organisation can sign in');
     expect(dialog).toHaveTextContent('Its data is kept');
@@ -133,7 +176,9 @@ describe('OrganisationsScreen', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(row('Acme Schools')).getByText('Suspended')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Reactivate Acme Schools' })).toBeVisible();
+    await openActions(user, 'Acme Schools');
+    expect(screen.getByRole('menuitem', { name: 'Reactivate...' })).toBeVisible();
+    await user.keyboard('{Escape}');
     expect(operatorState().audit[0]).toMatchObject({
       action: 'operator.organisation.suspend',
       detail: { reason: 'Unpaid invoice' },
@@ -144,9 +189,9 @@ describe('OrganisationsScreen', () => {
     seedOperatorSession();
     renderConsole();
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole('button', { name: 'Resend invitation for Initech Labs' }),
-    );
+    await screen.findByText('Initech Labs');
+    await openActions(user, 'Initech Labs');
+    await user.click(screen.getByRole('menuitem', { name: 'Resend invitation' }));
     expect(
       await screen.findByText('Invitation sent again to peter@initech.example.'),
     ).toBeVisible();

@@ -66,15 +66,21 @@ test('operator console: sign in, search, create, resend, suspend, reactivate, au
   await expect(umbrella.getByText('Invitation pending')).toBeVisible();
   await expect(umbrella.getByText('ada@umbrella.example')).toBeVisible();
 
+  // every row action is in the row's one Actions menu (founder 2026-12-11)
+  const actions = page.getByRole('button', { name: 'Actions for Umbrella Health' });
+  const menu = page.getByRole('menu');
+
   // resend the new owner's invitation
-  await page.getByRole('button', { name: 'Resend invitation for Umbrella Health' }).click();
+  await actions.click();
+  await menu.getByRole('menuitem', { name: 'Resend invitation' }).click();
   // .first(): the toast and its screen-reader announcement both carry the text
   await expect(
     page.getByText('Invitation sent again to ada@umbrella.example.').first(),
   ).toBeVisible();
 
   // suspend with the confirmation, then reactivate
-  await page.getByRole('button', { name: 'Suspend Umbrella Health' }).click();
+  await actions.click();
+  await menu.getByRole('menuitem', { name: 'Suspend...' }).click();
   const confirm = page.getByRole('dialog', { name: 'Suspend Umbrella Health?' });
   await expect(confirm).toContainText('Its data is kept');
   await confirm.getByLabel(/^Reason/).fill('Trial ended');
@@ -82,18 +88,18 @@ test('operator console: sign in, search, create, resend, suspend, reactivate, au
   await expect(confirm).toBeHidden();
   await expect(umbrella.getByText('Suspended')).toBeVisible();
   // a suspended organisation's invitation cannot be resent
-  await expect(
-    page.getByRole('button', { name: 'Resend invitation for Umbrella Health' }),
-  ).toHaveCount(0);
-
-  await page.getByRole('button', { name: 'Reactivate Umbrella Health' }).click();
+  await actions.click();
+  await expect(menu.getByRole('menuitem', { name: 'Reactivate...' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Resend invitation' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Reactivate...' }).click();
   const reactivate = page.getByRole('dialog', { name: 'Reactivate Umbrella Health?' });
   await reactivate.getByRole('button', { name: 'Reactivate' }).click();
   await expect(reactivate).toBeHidden();
   await expect(umbrella.getByText('Active', { exact: true })).toBeVisible();
 
   // the audit log of the organisation shows every action, newest first
-  await umbrella.getByRole('link', { name: 'Audit log of Umbrella Health' }).click();
+  await actions.click();
+  await menu.getByRole('menuitem', { name: 'Audit log' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
   await expect(page.getByText('Showing the events of Umbrella Health.')).toBeVisible();
   const events = page.getByRole('row').filter({ hasText: 'Umbrella Health' });

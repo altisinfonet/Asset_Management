@@ -589,7 +589,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
         c.query("select count(*)::int as n from identity.operator_account where status = 'active'"),
       )
     ).rows[0].n;
-    expect(aboutSoon).toHaveLength(operators);
+    // each operator once (other test files may add operators meanwhile, so the count read now is an upper bound)
+    expect(new Set(aboutSoon.map((m) => m.to)).size).toBe(aboutSoon.length);
+    expect(aboutSoon.length).toBeLessThanOrEqual(operators);
     // a renewal (a new end date) starts the reminders again
     await setPlan(soon, {
       plan_key: 'pro',

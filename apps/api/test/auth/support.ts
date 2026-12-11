@@ -26,10 +26,15 @@ export interface Resp {
   raw: string;
 }
 
-let ipCounter = Math.floor(Math.random() * 200) + 20;
-/** A unique client address per test client: per-IP throttling must not couple unrelated tests. */
-export const freshIp = () =>
-  `10.${(ipCounter >> 8) & 255}.${ipCounter++ & 255}.${Math.floor(Math.random() * 250) + 1}`;
+/**
+ * A unique client address per test client: per-IP throttling must not couple unrelated tests. Random over
+ * 10.0.0.0/8 (16 million addresses): test files run in parallel processes and share the throttle table, so a
+ * per-process counter could hand two files the same address.
+ */
+export const freshIp = () => {
+  const [a, b, c] = randomBytes(3);
+  return `10.${a}.${b}.${(c! % 250) + 1}`;
+};
 
 export const uniq = () => randomBytes(5).toString('hex');
 export const newPassword = () => `Pw-${randomBytes(9).toString('base64url')}-ok`;

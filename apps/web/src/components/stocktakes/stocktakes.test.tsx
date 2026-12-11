@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { StocktakesScreen } from '@/app/(app)/stocktakes/stocktakes-screen';
 import { StocktakeView } from '@/app/(app)/stocktakes/view/stocktake-view';
 import { stocktakesApi, type Stocktake } from '@/lib/stocktakes/api';
@@ -326,6 +326,12 @@ describe('one stocktake', () => {
   });
 
   it('shows a checked-out asset found here with its holder: Check in here, never Move', async () => {
+    // the demo loans have fixed due dates (around 2026-11-17): pin the clock so one is late and one on time
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-20T09:00:00Z'));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const s = await openStocktake();
     const today = new Date().toISOString().slice(0, 10);
     const held = heldIn(ROOM_101);

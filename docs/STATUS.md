@@ -1007,7 +1007,26 @@ external pen test wait on the founder.
   support session in one line ("Support session by ... for ...: 20 requests, 12:41-12:43") that opens to its requests,
   grouped by the API so pages stay exact; a details drawer (plan before / after, reasons, support session and request,
   IP, browser, request id; secrets hidden); Export CSV of the filtered list.
-- **Left:** the release; an XLSX export if wanted (not asked for).
+- **Left:** an XLSX export if wanted (not asked for).
+
+### v0.6.7 — also released ✅ (2026-12-11)
+
+- Form labels: optional fields say "(optional)", required ones carry no marker (screen readers still hear
+  "required"); no markers on the sign-in pages. The sign-in page no longer links to Delete your account.
+- Operator console: one Actions menu (⋯) per organisation row; Support access as one short badge with the details
+  in a tooltip and Start support session... in the menu; find an organisation by name, slug or owner email with
+  filters (status, plan or lapsed, payment, owner, set-up, support access, created dates), sorting and pages
+  (AUDIT B.88); no operator approval of a second Free organisation (plan decision 30, AUDIT B.86).
+- One eye on password fields in Edge; the Usage card on Settings > Plan and billing in one shape.
+
+### In progress (0.6.8) 🟡
+
+- **Time zones** (founder 2026-12-11): an organisation time zone (Settings > Organisation, the set-up guide; new
+  organisations from the browser, existing ones Asia/Kolkata) that decides "today", "due today" and "overdue",
+  reports and the dashboard, and sends reminder emails at about 08:00 local; a personal time zone under Account
+  ("Same as the organisation" by default) for the times shown, on the web and the phone.
+- **Follow-ups:** SAML marked "coming soon" on the app's Plan page (not built yet); the app's Help page links to
+  the guides on the public website; a read-only Support requests page in the operator console.
 
 ## 4. Waiting on the founder 👤
 
@@ -1043,7 +1062,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] Self-service sign-up (ED-78), built as recommended: no CAPTCHA (honeypot, timing check, daily limits); the daily
       limits 20 per address, 5 mails per email, 3 organisations per email, 5 per address; `SIGNUP_ENABLED` off in
       production until you open it at the launch.
-- [ ] Razorpay business account (decision 33, chosen 2026-12-10): KYC, Subscriptions (and international cards if wanted) turned on; test keys done (the live check passed 2026-12-10). Payments are built (ED-79, unreleased 0.6.3): run the [M6 checklist](acceptance/m6-checklist.md) "Razorpay test mode", complete the GST settings in Razorpay, then live keys and the live webhook ([razorpay.md](engineering/razorpay.md)).
+- [ ] Razorpay business account (decision 33, chosen 2026-12-10): KYC, Subscriptions (and international cards if wanted) turned on; test keys done (the live check passed 2026-12-10). Payments are built (ED-79, released in 0.6.3): run the [M6 checklist](acceptance/m6-checklist.md) "Razorpay test mode", complete the GST settings in Razorpay, then live keys and the live webhook ([razorpay.md](engineering/razorpay.md)).
 - [ ] Razorpay payments (ED-79), built as recommended: no proration on Change plan, 7 days of grace after a failed payment, the soft limit (30 days, +20 %) on paid card plans, paid but unfinished sign-ups reused (check the Razorpay dashboard weekly), subscriptions of 10 years.
 - [x] Provisional prices (plan decision 34, 2026-12-10): Starter ₹3,499 a month / ₹34,990 a year, Pro ₹10,999 a month / ₹1,09,990 a year, before GST; test-mode Razorpay plans created; to be validated with design partners (F-23). ED-79's other questions accepted as recommended.
 - [ ] Cloud set-up (F-16), decided 2026-12-10 (plan decision 35): Coolify hosts the Cloud for M6, with PostgreSQL on the

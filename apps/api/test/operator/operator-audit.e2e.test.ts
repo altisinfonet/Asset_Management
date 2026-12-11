@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TenancyService } from '../../src/tenancy/index.js';
@@ -38,7 +38,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`operator audit log (0.6.7; ${mo
   const at = (minutes: number) => new Date(base + minutes * 60_000).toISOString();
   // made up, and built from pieces so secret scanners do not take it for a real key
   const SECRET = ['sk', 'live', 'do_not_show_9f8e7d6c'].join('_');
-  const TOKEN_SEGMENT = 'aZ9_kQ2mT8xLp4Vr7Ns1Wd3Fg6Hj0Yc5Bb';
+  // a long token-like path segment, random so no fixed made-up token sits in the source
+  const TOKEN_SEGMENT = randomBytes(24).toString('base64url');
 
   async function plant(e: {
     at: string;

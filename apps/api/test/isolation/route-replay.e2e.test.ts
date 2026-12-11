@@ -2390,6 +2390,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'identity.tenant_overview':
       'operator console snapshot: taken only when an operator lists organisations',
   };
+  /**
+   * Listed above, but another file may give A a row meanwhile: listing organisations (in parallel test
+   * files sharing the database) counts every organisation not counted yet, these fixtures' included.
+   */
+  const MAY_GAIN_ROWS_OF_A = new Set(['identity.tenant_overview']);
 
   // the probe reads each table's truth as the owner (ADMIN_DATABASE_URL); without it the test is skipped
   it.skipIf(!env.adminUrl)(
@@ -2403,7 +2408,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         'tenant tables without a fixture row of A: give them one in this file',
       ).toEqual([]);
       expect(
-        Object.keys(NO_ROWS_OF_A).filter((t) => !r.empty.includes(t)),
+        Object.keys(NO_ROWS_OF_A).filter((t) => !r.empty.includes(t) && !MAY_GAIN_ROWS_OF_A.has(t)),
         'stale NO_ROWS_OF_A entries',
       ).toEqual([]);
       expect(r.checked.length).toBeGreaterThanOrEqual(40);

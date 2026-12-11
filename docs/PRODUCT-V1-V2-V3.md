@@ -796,7 +796,7 @@ in M6; 👤 F-21, F-29)
   invitation.
 - **Why v1:** the Cloud beta onboards invited organisations before public sign-up exists [D29].
 - **After the launch:** it stays permanently: self-service for the many, hands-on for the few big ones [D31]. The
-  operator sets up Enterprise and invoiced customers, approves a second Free organisation [D30] and handles
+  operator sets up Enterprise and invoiced customers, creates an organisation by hand for a special case [D30] and handles
   suspensions and deletions; plans set by hand come with billing (Q4).
 
 **O2. First-run set-up guide** — Must · ✅ 0.5.1 (built as 0.4.0) (`M4-TOPS-03`)
@@ -814,8 +814,8 @@ in M6; 👤 F-21, F-29)
 **O4. Public sign-up, one Free organisation per person** — Must · ⏳ M6 (`M6-TOPS-01`)
 
 - **What:** anyone creates an organisation, with email verification and bot protection; a verified email may create
-  one Free organisation; another needs a paid plan or our approval in the operator console; invitations are never
-  limited; the sign-up funnel is measured.
+  one Free organisation; another needs a paid plan (a special case: we create it in the operator console); invitations
+  are never limited; the sign-up funnel is measured.
 - **Why v1:** product-led growth [plan 10 item 2]; D30 stops people stacking Free organisations to get around the
   250-asset limit.
 

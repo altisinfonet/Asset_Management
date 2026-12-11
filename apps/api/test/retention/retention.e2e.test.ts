@@ -622,13 +622,24 @@ describe.skipIf(!dbEnabled || !env.retentionUrl)(
             expect(await sqlState(c.query('drop table app.audit_log_2001_01'))).toBe('42501');
           });
 
-          const result = await withOwnerClient(env.retentionUrl!, (c) =>
-            dropExpiredPartitions(
-              c,
-              { auditLogMonths: 36, assetHistoryMonths: 84, webhookDeliveryMonths: 3 },
-              actor,
-            ),
-          );
+          // the drop takes its locks with NOWAIT (the scheduler tries again next day); the other files of the suite
+          // write assets at the same moment, so the test tries again on a lock conflict too
+          let result!: Awaited<ReturnType<typeof dropExpiredPartitions>>;
+          for (let attempt = 1; ; attempt++) {
+            try {
+              result = await withOwnerClient(env.retentionUrl!, (c) =>
+                dropExpiredPartitions(
+                  c,
+                  { auditLogMonths: 36, assetHistoryMonths: 84, webhookDeliveryMonths: 3 },
+                  actor,
+                ),
+              );
+              break;
+            } catch (err) {
+              if (attempt >= 100 || !/could not obtain lock/.test(String(err))) throw err;
+              await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
+            }
+          }
           expect(result.dropped).toEqual(
             expect.arrayContaining([
               'asset_history_2001_01',

@@ -1156,10 +1156,6 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58, ED-77): no tenant credential is accepted, the operator role reads no tenant data (test/billing)',
       'put /v1/operator/organisations/:id/plan':
         'operator console (ED-58, ED-77): no tenant credential is accepted, the operator role reads no tenant data (test/billing)',
-      'get /v1/operator/signup-approvals':
-        'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
-      'post /v1/operator/signup-approvals':
-        'operator console (ED-58, ED-78): no tenant credential is accepted, control-plane rows only (test/signup)',
       'get /v1/operator/funnel':
         'operator console (ED-58, ED-78): no tenant credential is accepted, counts only (test/signup)',
       'get /v1/operator/unfinished-signups':

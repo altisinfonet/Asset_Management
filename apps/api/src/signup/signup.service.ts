@@ -47,7 +47,7 @@ const FORM_CONTEXT = 'signup:form';
 const TOKEN_ENDPOINT_MAX_PER_IP = 60;
 /** Ended sign-ups are deleted this long after they ended. */
 const KEEP_ENDED_DAYS = 30;
-/** A request still waiting for its second step (or for a paid plan or an approval). */
+/** A request still waiting for its second step or a paid plan (`approval_requested`: rows from before 0.6.2). */
 const WAITING = ['pending', 'needs_approval', 'approval_requested'] as const;
 /**
  * The token a sign-in hands out for the second step of a verified sign-up (ED-78, 2026-12-09): `rs.` and the secret
@@ -111,7 +111,7 @@ interface OpenInvitation {
 export type { CreateOrganisationStepDto };
 
 type PlanChoice =
-  | { plan: 'free'; approvalId: string | null }
+  | { plan: 'free' }
   | {
       plan: CardPlanKey;
       reference: string;
@@ -142,7 +142,9 @@ const lower = (email: string) => email.trim().toLowerCase();
  *  - Creating goes through the tenant bootstrap (the one code path of the CLI and the operator console) on the Free
  *    plan, the person its active Administrator (their invitation accepted at once with the password chosen), and signs
  *    them in; the set-up guide opens. ONE Free organisation per person (decision 30): an email that already created a
- *    Free organisation needs a paid plan (`/checkout`, the fake provider in development) or an operator's approval.
+ *    Free organisation needs a paid plan (`/checkout`, the fake provider in development). There is no approval of a
+ *    second Free organisation (founder 2026-12-11, ED-78 amendment): for an exception an operator creates the
+ *    organisation in the operator console (Create organisation) and invites the person as its owner.
  *  - A signed-in person (`/v1/auth/new-organisation`): the same step for the email of their sign-in; the new login
  *    gets the password of the current one (hash copied server side), then the browser session switches there (ED-59).
  *  - Limits per day, counted from the requests themselves: sign-ups and mails per address and per email;
@@ -345,8 +347,8 @@ export class SignupService implements SignupResumer {
     const now = new Date();
     const linkEnds = new Date(Date.now() + this.config.SIGNUP_LINK_HOURS * 3_600_000);
     const name = await this.identity.tx(async (itx) => {
-      // Signing up again while a request of the email waits (for its link, its second step, a paid plan or an
-      // approval) only sends a new link, like Send again: it NEVER replaces the password or the name (2026-12-09).
+      // Signing up again while a request of the email waits (for its link, its second step or a paid plan) only
+      // sends a new link, like Send again: it NEVER replaces the password or the name (2026-12-09).
       // Anybody can send this form with anybody's email; the password a request holds is used only once the holder
       // of the link confirmed it (`confirmPassword`, `newPassword`). The answer is the same either way.
       const waiting = await itx.signup_request.findFirst({
@@ -408,7 +410,7 @@ export class SignupService implements SignupResumer {
 
   /**
    * Send the link again (also "Confirm your email" after signing in, 2026-12-09): a new link for the newest
-   * request of the email that is still waiting (for its link, its second step, a paid plan or an approval). Always
+   * request of the email that is still waiting (for its link, its second step or a paid plan). Always
    * the same answer.
    */
   async resend(emailInput: string, client: ClientInfo) {
@@ -617,7 +619,8 @@ export class SignupService implements SignupResumer {
       email: row.email,
       display_name: row.display_name,
       organisation_name: row.organisation_name,
-      approval_requested: row.status === 'approval_requested',
+      // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
+      approval_requested: false,
       checkout_available: this.provider.available,
       finish_by: row.expires_at.toISOString(),
       password_confirmed: row.password_confirmed_at !== null,
@@ -723,32 +726,23 @@ export class SignupService implements SignupResumer {
     return this.stepOf({ ...row, password_hash: hash, password_confirmed_at: now });
   }
 
-  /** Whether the email may create one more Free organisation: none yet, or an operator's approval not used. */
-  private async freeAllowance(
-    email: string,
-  ): Promise<{ allowed: boolean; approvalId: string | null }> {
-    return this.identity.tx(async (itx) => {
-      const existing = await itx.tenant_plan.count({
-        where: { signup_email: email, plan_key: 'free' },
-      });
-      if (existing === 0) return { allowed: true, approvalId: null };
-      const approval = await itx.free_org_approval.findFirst({
-        where: { email, used_at: null },
-        orderBy: { approved_at: 'asc' },
-        select: { id: true },
-      });
-      return { allowed: approval !== null, approvalId: approval?.id ?? null };
-    });
+  /** Whether the email may create a Free organisation: one per verified email (decision 30), never more. */
+  private async freeAllowed(email: string): Promise<boolean> {
+    const existing = await this.identity.tx((itx) =>
+      itx.tenant_plan.count({ where: { signup_email: email, plan_key: 'free' } }),
+    );
+    return existing === 0;
   }
 
-  private secondFree(email: string, organisationName: string, asked: boolean): ApiProblem {
+  private secondFree(email: string, organisationName: string): ApiProblem {
     return new ApiProblem({
       code: 'second-free-organisation',
       detail: 'You already have a Free organisation. A second one needs a paid plan.',
       extensions: {
         email,
         organisation_name: organisationName,
-        approval_requested: asked,
+        // deprecated (0.6.7): always false; removed after the 6-month deprecation period
+        approval_requested: false,
         checkout_available: this.provider.available,
       },
     });
@@ -777,25 +771,18 @@ export class SignupService implements SignupResumer {
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
-    const allowance = await this.freeAllowance(row.email);
-    if (!allowance.allowed) {
-      const asked = row.status === 'approval_requested';
+    if (!(await this.freeAllowed(row.email))) {
+      // the name waits with the request for a paid plan (`/checkout`)
       await this.identity.tx((itx) =>
         itx.signup_request.updateMany({
           where: { id: row.id, status: { in: [...WAITING] } },
-          data: {
-            status: asked ? 'approval_requested' : 'needs_approval',
-            organisation_name: name,
-          },
+          data: { status: 'needs_approval', organisation_name: name },
         }),
       );
-      throw this.secondFree(row.email, name, asked);
+      throw this.secondFree(row.email, name);
     }
     await this.assertCreateLimits(row.email, client);
-    return this.createFromRequest(row, name, client, {
-      plan: 'free',
-      approvalId: allowance.approvalId,
-    });
+    return this.createFromRequest(row, name, client, { plan: 'free' });
   }
 
   /**
@@ -891,63 +878,6 @@ export class SignupService implements SignupResumer {
     }
   }
 
-  /** After an operator approved a second Free organisation: a waiting request of the email is told. */
-  async resumeAfterApproval(email: string): Promise<boolean> {
-    const token = generateToken();
-    const row = await this.identity.tx(async (itx) => {
-      const waiting = await itx.signup_request.findFirst({
-        where: { email, status: { in: ['needs_approval', 'approval_requested'] } },
-        orderBy: { created_at: 'desc' },
-        select: {
-          id: true,
-          display_name: true,
-          organisation_name: true,
-          send_count: true,
-          source: true,
-        },
-      });
-      if (!waiting) return null;
-      await itx.signup_request.update({
-        where: { id: waiting.id },
-        data: {
-          // Approved: a sign-up waits for its second step again (a fresh link, the name kept); a signed-in person's
-          // request has no link and nothing more to wait for (they create the organisation from the app again).
-          status: waiting.source === 'public' ? 'pending' : 'expired',
-          token_hash: waiting.source === 'public' ? asBytes(hashToken(token)) : null,
-          link_opened_at: null,
-          expires_at: new Date(
-            Date.now() +
-              (waiting.source === 'public'
-                ? this.config.SIGNUP_LINK_HOURS * 3_600_000
-                : this.config.SIGNUP_FINISH_DAYS * DAY_MS),
-          ),
-          last_sent_at: new Date(),
-          send_count: waiting.send_count + 1,
-        },
-        select: { id: true },
-      });
-      return waiting;
-    });
-    if (!row) return false;
-    const organisation = row.organisation_name ?? 'your organisation';
-    if (row.source === 'public') {
-      await this.mailer.send(email, {
-        title: `Your organisation "${organisation}" was approved`,
-        body: `Hello ${row.display_name}, we approved a second Free organisation for you. Use the button to create "${organisation}". The link works for ${this.config.SIGNUP_LINK_HOURS} hours.`,
-        url: this.link(token),
-        ctaLabel: 'Create the organisation',
-      });
-    } else {
-      await this.mailer.send(email, {
-        title: `Your organisation "${organisation}" was approved`,
-        body: `Hello ${row.display_name}, we approved a second Free organisation for you. Sign in and choose Create an organisation in your user menu to create "${organisation}".`,
-        url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/login`,
-        ctaLabel: 'Sign in',
-      });
-    }
-    return true;
-  }
-
   // ------------------------------------------------------------------- signed in: the same step
 
   /** The step for a signed-in person: the email of their sign-in, invitations into OTHER organisations. */
@@ -955,12 +885,13 @@ export class SignupService implements SignupResumer {
     this.assertEnabled();
     this.switcher.assertBrowserSwitchPossible(auth, client);
     const email = lower(auth.user.email);
-    const waiting = await this.waitingApproval(email);
+    const waiting = await this.waitingForPaidPlan(email);
     return {
       email,
       display_name: auth.user.displayName,
       organisation_name: waiting?.organisation_name ?? null,
-      approval_requested: waiting?.status === 'approval_requested',
+      // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
+      approval_requested: false,
       checkout_available: this.provider.available,
       finish_by: null,
       // the live sign-in's own password is used: nothing to confirm
@@ -993,13 +924,8 @@ export class SignupService implements SignupResumer {
     const email = lower(auth.user.email);
     const name = input.organisation_name.trim();
     const wanted = input.plan ?? 'free';
-    let allowance: { allowed: boolean; approvalId: string | null } | null = null;
     if (wanted === 'free') {
-      allowance = await this.freeAllowance(email);
-      if (!allowance.allowed) {
-        const waiting = await this.waitingApproval(email);
-        throw this.secondFree(email, name, waiting?.status === 'approval_requested');
-      }
+      if (!(await this.freeAllowed(email))) throw this.secondFree(email, name);
     } else if (!this.provider.available) {
       throw checkoutUnavailable();
     }
@@ -1008,7 +934,7 @@ export class SignupService implements SignupResumer {
     let plan: PlanChoice;
     let id = uuidv7();
     if (wanted === 'free') {
-      plan = { plan: 'free', approvalId: allowance?.approvalId ?? null };
+      plan = { plan: 'free' };
     } else if (this.cards.razorpay) {
       // Razorpay (ED-79): pay first (202 with the checkout), then the same call with Razorpay's three values
       const owner = { kind: 'in_app' as const, email };
@@ -1099,7 +1025,6 @@ export class SignupService implements SignupResumer {
       this.logger.error(`organisation of ${id} (in the app) failed: ${String(err)}`);
       throw err;
     }
-    if (plan.plan === 'free' && plan.approvalId) await this.settleWaiting(email);
     return this.switcher.switchBrowser(auth, { tenant_slug: created.slug }, client);
   }
 
@@ -1148,8 +1073,8 @@ export class SignupService implements SignupResumer {
     });
   }
 
-  /** The newest request of the email waiting for a paid plan or an approval. */
-  private waitingApproval(email: string) {
+  /** The newest request of the email waiting for a paid plan (a refused second Free organisation). */
+  private waitingForPaidPlan(email: string) {
     return this.identity.tx((itx) =>
       itx.signup_request.findFirst({
         where: {
@@ -1159,16 +1084,6 @@ export class SignupService implements SignupResumer {
         },
         orderBy: { created_at: 'desc' },
         select: { organisation_name: true, status: true },
-      }),
-    );
-  }
-
-  /** A waiting request of the email ends once an approval was used by an organisation created in the app. */
-  private async settleWaiting(email: string): Promise<void> {
-    await this.identity.tx((itx) =>
-      itx.signup_request.updateMany({
-        where: { email, status: { in: ['needs_approval', 'approval_requested'] } },
-        data: { status: 'expired', password_hash: null, token_hash: null },
       }),
     );
   }
@@ -1359,12 +1274,6 @@ export class SignupService implements SignupResumer {
           },
           select: { tenant_id: true },
         });
-        if (plan.approvalId) {
-          await itx.free_org_approval.updateMany({
-            where: { id: plan.approvalId, used_at: null },
-            data: { used_at: new Date(), used_tenant_id: tenantId },
-          });
-        }
       } else {
         await writeCardPlan(
           itx,

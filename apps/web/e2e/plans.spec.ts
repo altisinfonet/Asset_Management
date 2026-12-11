@@ -630,7 +630,9 @@ test.describe('operator console', () => {
 
     await page.getByRole('link', { name: 'Sign-ups' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign-ups' })).toBeVisible();
-    await expect(page.getByText('ana.silva@example.org')).toBeVisible();
+    await expect(page.getByTestId('signup-funnel')).toBeVisible();
+    // 2026-12-11: no waiting list and no approval of a second Free organisation
+    await expect(page.getByRole('button', { name: /Approve/ })).toHaveCount(0);
     // ED-81: paid but unfinished sign-ups
     const unfinished = page.getByTestId('signup-unfinished');
     await expect(unfinished.getByText('Refund to do')).toBeVisible();

@@ -767,7 +767,7 @@
                 "new-organisation"
               ]
             },
-            "description": "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan (or for an approval asked for before 0.6.2) if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).",
+            "description": "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).",
             "auth": {
               "type": "noauth"
             }
@@ -12269,73 +12269,6 @@
           "response": []
         },
         {
-          "id": "89b4eb80-25e0-472e-afbc-4f4b96412faf",
-          "name": "Sign-ups waiting for a second Free organisation",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/v1/operator/signup-approvals",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v1",
-                "operator",
-                "signup-approvals"
-              ]
-            },
-            "description": "Verified sign-ups whose email already created a Free organisation (plan decision 30), newest first, with the Free organisations that email created.",
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "response": []
-        },
-        {
-          "id": "7882edff-2c0a-4f06-a519-924d768ce74e",
-          "name": "Approve a second Free organisation for an email",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}",
-                "description": "Browser sessions only."
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/v1/operator/signup-approvals",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v1",
-                "operator",
-                "signup-approvals"
-              ]
-            },
-            "description": "Lets the email create one more Free organisation (for example an IT contractor who looks after several schools). When a sign-up of that email is waiting, it gets a fresh link by mail to finish; otherwise the approval is used by its next sign-up. Audited (`operator.signup.free_approved`).",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"it-contractor@example.org\",\n  \"note\": \"Looks after three schools.\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "response": []
-        },
-        {
           "id": "2f22809b-d153-44e1-a55d-1c54435477b6",
           "name": "Organisations that granted support access",
           "request": {
@@ -14191,7 +14124,7 @@
                 "organisation"
               ]
             },
-            "description": "Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`); only an operator can allow one more Free organisation. Limits per day of organisations created per email and per address (`429`, recorded in the security log).",
+            "description": "Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`), and since 0.6.7 no operator approval either (founder decision 2026-12-11): for an exception an operator creates the organisation in the operator console and invites the person as its owner. Limits per day of organisations created per email and per address (`429`, recorded in the security log).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"organisation_name\": \"Oak Valley School\"\n}",
@@ -14306,7 +14239,7 @@
                 "resend"
               ]
             },
-            "description": "Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step, for a paid plan or an approval by the operator; the old link stops working). Also \"Send again\" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.",
+            "description": "Public. A new link for the newest sign-up of the email that is not finished yet (waiting for its link, for its second step or for a paid plan; the old link stops working). Also \"Send again\" after signing in with the email and password of a sign-up whose email is not confirmed (`signup_verification_required`). Always `202`; limited per email and per address per day.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"ana.silva@example.org\"\n}",
@@ -14344,7 +14277,7 @@
                 "verify"
               ]
             },
-            "description": "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan (or an approval by the operator) if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.",
+            "description": "Public. Verifies the email of the link (counted once in the funnel) and answers the second step: who, the organisation waiting for a paid plan if any, and the organisations that invited this email (shown first so an invited person joins instead of creating a duplicate). The first opening of a link gives the person `SIGNUP_FINISH_DAYS` (7) to finish; until then the same link opens the step again. Signing in with the email and password of the sign-up gives the same step and a token that every route of the step takes in place of the link's (`POST /v1/auth/login`, `signup_organisation_required`). Nothing is created here.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\"\n}",

@@ -816,7 +816,7 @@ external pen test wait on the founder.
   then the organisation on Free in seconds with the person signed in as Administrator and the set-up guide open; **Finish
   creating your organisation** on the sign-in page sends a new link. **Create an organisation** in the user menu for
   signed-in people (the same step; the same password; the session switches there). One Free organisation per person (a
-  paid plan through the placeholder checkout; no customer request for approval since 2026-12-10, only the operator can allow one more, on the console's **Sign-ups** page); honeypot,
+  paid plan through the placeholder checkout; no customer request for approval since 2026-12-10, and no operator approval since 2026-12-11 (0.6.7): a special case is the operator's **Create organisation**); honeypot,
   timing check and daily limits (refusals in the security log); the funnel; `SIGNUP_ENABLED` (off in production)
   governs both.
 - **Placeholder:** card plans use a fake payment provider in development and tests only (refused in production) until
@@ -828,7 +828,7 @@ external pen test wait on the founder.
   card is gone (plan decision 32; Expo Go uses `apps/mobile/.env`); the phone's "Lost this phone?" note.
 - **Founder questions** (recommendations built): ED-77 1-8 (which features in which plan, design partners get a plan
   set by the operator, hard or soft limit on paid plans, audit retention per plan, grace and reminders, the Pro trial, usage for
-  administrators only, no prices until F-23) and ED-78 1-6 (no CAPTCHA, the daily limits, disposable domains, mail about approvals,
+  administrators only, no prices until F-23) and ED-78 1-6 (no CAPTCHA, the daily limits, disposable domains, mail about approvals (moot since 0.6.7: no approvals),
   `SIGNUP_ENABLED` at the launch, who counts as a person).
 - **Not done here:** the payment provider and its checkout, portal, proration, dunning and tax (M6-BILL-01, M6-BILL-03,
   👤 F-17); organisation-type templates in the sign-up; a "Create an organisation" link in the phone app; audit retention by plan (founder question).
@@ -1039,7 +1039,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       iPhone on a Mac or GitHub's macOS runners, signing keys kept by us).
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared
       `app.<domain>` for every organisation (decision 32, 2026-12-09); no Beta exemption, every organisation starts on
-      Free (2026-12-09); docs site, npm package and the deprecation promise (ED-76, 2026-12-09; 6 months since 2026-12-10); a second Free organisation must be paid, no customer request for approval (decision 30, 2026-12-10).
+      Free (2026-12-09); docs site, npm package and the deprecation promise (ED-76, 2026-12-09; 6 months since 2026-12-10); a second Free organisation must be paid, no customer request for approval (decision 30, 2026-12-10), and no operator approval either (2026-12-11, in 0.6.7: the operator's Create organisation handles a special case).
 - [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
 
 **Hardware / data for M2 acceptance**

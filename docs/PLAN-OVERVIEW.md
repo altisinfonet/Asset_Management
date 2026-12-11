@@ -992,7 +992,7 @@ alerts, restore drill and isolation tests from the beta are re-run; the go/no-go
 ### Public sign-up and running many organisations
 
 1. **Public sign-up** — anyone creates an organisation, with email verification and bot protection; **one Free
-   organisation per person** (a second one needs a paid plan or our approval; invitations are never limited); sign-up
+   organisation per person** (a second one needs a paid plan; for a special case we create it in the operator console; invitations are never limited); sign-up
    funnel measured. `M6-TOPS-01` · Must · ⏳
 2. **Quotas and noisy neighbours** — limits on jobs, imports, exports and storage per plan; a daily limit on
    organisations created per email and per internet address. `M6-TOPS-03` · Must · ⏳
@@ -1298,8 +1298,8 @@ published. Prices are per month, billed yearly (monthly billing about 20% more).
 tracking; only active assets are counted.
 
 **One Free organisation per person** (decision 30, 2026-12-03): from public sign-up (M6), a verified email may create
-one Free organisation; another one needs a paid plan or our approval in the operator console (for example an IT
-contractor for several schools). Being invited into other organisations is never limited. Until M6 only we create
+one Free organisation; another one needs a paid plan (since 2026-12-11 there is no approval: for a special case, for
+example an IT contractor for several schools, we create the organisation in the operator console and invite the owner). Being invited into other organisations is never limited. Until M6 only we create
 organisations, so nothing changes before then.
 
 **Also proposed:** a 30% nonprofit/education discount (or a district plan after talks with school IT teams), a 14-day

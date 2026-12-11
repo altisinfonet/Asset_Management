@@ -9,7 +9,6 @@ import { OperatorAuthService } from './operator-auth.service.js';
 import { OPERATOR_DB, type OperatorDb } from './operator-db.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
-import { SignupModule } from '../signup/index.js';
 import { SupportAccessModule } from '../support-access/index.js';
 import { OperatorSupportController } from './operator-support.controller.js';
 import { OperatorSupportService } from './operator-support.service.js';
@@ -24,7 +23,7 @@ import { OperatorGuard } from './operator.guard.js';
  */
 @Module({
   // ED-82: the support console (AuthModule for the support cookie, SupportAccessModule for the organisation's half)
-  imports: [SignupModule, AuthModule, SupportAccessModule],
+  imports: [AuthModule, SupportAccessModule],
   controllers: [OperatorController, OperatorSupportController],
   providers: [
     {

@@ -248,11 +248,6 @@ export function CreateOrganisationStepView({
             {t('signup.step.orCreate')}
           </Heading>
         ) : null}
-        {step.approval_requested && step.organisation_name ? (
-          <Banner tone="info">
-            {t('signup.step.waiting', { organisation: step.organisation_name })}
-          </Banner>
-        ) : null}
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <Field
             label={t('signup.step.organisation')}

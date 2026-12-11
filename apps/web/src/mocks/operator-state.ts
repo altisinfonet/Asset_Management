@@ -48,17 +48,11 @@ export type MockOperatorPlan = Omit<
 /** ED-81: a Razorpay subscription paid for a sign-up whose organisation was never created. */
 export type MockUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
 
-export type MockSignupWaiting = components['schemas']['OperatorSignupWaiting'];
-
 export interface OperatorMockState {
   session?: { id: string; csrf: string; createdAt: string };
   organisations: MockOperatorOrganisation[];
   /** Plans by organisation id (ED-77). */
   plans?: Record<string, MockOperatorPlan>;
-  /** Sign-ups waiting for a second Free organisation (ED-78). */
-  waiting?: MockSignupWaiting[];
-  /** Emails approved for a second Free organisation. */
-  approvals?: string[];
   /** ED-81: paid but unfinished sign-ups (absent: the seed's). */
   unfinished?: MockUnfinishedSignup[];
   /** Newest first. */

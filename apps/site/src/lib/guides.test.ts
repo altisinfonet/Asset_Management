@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getGuide, listGuides, rewriteHref, rewriteImage, slugify } from './guides';
 
@@ -9,7 +11,12 @@ describe('help guides from docs/guides', () => {
 
   it('lists the public guides in order, without the Expo Go test guide', () => {
     const guides = listGuides();
-    expect(guides).toHaveLength(23);
+    // every numbered guide in docs/guides except the Expo Go test guide
+    const files = readdirSync(path.resolve(import.meta.dirname, '../../../../docs/guides')).filter(
+      (f) => /^\d{2}-.*\.md$/.test(f) && f !== '10-mobile-app-testing.md',
+    );
+    expect(guides).toHaveLength(files.length);
+    expect(files.length).toBeGreaterThanOrEqual(24);
     expect(guides[0]).toMatchObject({ slug: '01-import-your-spreadsheet', number: 1 });
     expect(guides.map((g) => g.slug)).not.toContain('10-mobile-app-testing');
     for (const guide of guides) {

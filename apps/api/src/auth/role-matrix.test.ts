@@ -138,11 +138,9 @@ describe('role x operation matrix', () => {
         'reactivateOperatorOrganisation',
         'resendOperatorOwnerInvitation',
         'suspendOperatorOrganisation',
-        // M6 (ED-77, ED-78): the Plan action, second Free organisations, the funnel
+        // M6 (ED-77, ED-78): the Plan action, the funnel
         'getOperatorOrganisationPlan',
         'setOperatorOrganisationPlan',
-        'listOperatorSignupApprovals',
-        'approveOperatorSecondFreeOrganisation',
         'getOperatorFunnel',
         // M6-BILL-03 (ED-81): paid but unfinished sign-ups
         'listOperatorUnfinishedSignups',

@@ -13,8 +13,10 @@ export type OperatorAction =
   | 'operator.organisation.resend_invitation'
   | 'operator.organisation.suspend'
   | 'operator.organisation.reactivate'
-  // M6 (ED-77, ED-78): the Plan action, a second Free organisation, and the scheduler's contract job
+  // M6 (ED-77, ED-78): the Plan action, and the scheduler's contract job
   | 'operator.organisation.plan_set'
+  // a second Free organisation approved: no longer written since 0.6.7 (ED-78 amendment of 2026-12-11); older
+  // entries keep it
   | 'operator.signup.free_approved'
   | 'operator.organisation.contract_reminder'
   | 'operator.organisation.plan_lapsed'

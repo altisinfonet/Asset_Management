@@ -9,7 +9,6 @@ import {
   operatorState,
   type MockOperatorOrganisation,
   type MockOperatorPlan,
-  type MockSignupWaiting,
   type MockUnfinishedSignup,
   type OperatorAuditEvent,
 } from './operator-state';
@@ -66,7 +65,7 @@ function slugify(name: string): string {
   return slug.length >= 3 ? slug : `${slug}-org`.replace(/^-/, '');
 }
 
-// ---- M6-BILL-05, M6-TOPS-01 (ED-77, ED-78): the Plan action, waiting sign-ups, the funnel
+// ---- M6-BILL-05, M6-TOPS-01 (ED-77, ED-78): the Plan action, the funnel
 
 const PLAN_NAMES = {
   free: 'Free',
@@ -241,35 +240,6 @@ function unfinishedList() {
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-function seedWaiting(): MockSignupWaiting[] {
-  const acme = operatorState().organisations.find((o) => o.slug === 'acme-schools');
-  return [
-    {
-      id: '0190a6b2-0000-7000-8000-0000000051a1',
-      email: 'ana.silva@example.org',
-      display_name: 'Ana Silva',
-      organisation_name: 'Hillside Primary',
-      status: 'approval_requested',
-      source: 'public',
-      verified_at: new Date(Date.now() - 3_600_000).toISOString(),
-      approval_requested_at: new Date(Date.now() - 1_800_000).toISOString(),
-      free_organisations: acme ? [{ id: acme.id, name: acme.name, slug: acme.slug }] : [],
-    },
-  ];
-}
-
-function waiting(): MockSignupWaiting[] {
-  const state = operatorState();
-  if (!state.waiting) {
-    const seeded = seedWaiting();
-    mutateOperator((s) => {
-      s.waiting = seeded;
-    });
-    return seeded;
-  }
-  return state.waiting;
-}
 
 function view(org: MockOperatorOrganisation) {
   const plan = planOf(org.id);
@@ -697,41 +667,6 @@ export const operatorHandlers: HttpHandler[] = [
       after: { plan_key: next.plan_key, payment: next.payment },
     });
     return HttpResponse.json(planDetail(id));
-  }),
-
-  http.get('/v1/operator/signup-approvals', ({ request }) => {
-    const denied = guard(request);
-    if (denied) return denied;
-    return HttpResponse.json({ data: waiting() });
-  }),
-
-  http.post('/v1/operator/signup-approvals', async ({ request }) => {
-    const denied = guard(request, true);
-    if (denied) return denied;
-    const body = await readBody(request);
-    if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
-    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-    if (!EMAIL.test(email)) {
-      return validation([
-        { pointer: '/email', message: 'Enter a valid email address.', code: 'format' },
-      ]);
-    }
-    const notified = waiting().some((w) => w.email === email);
-    mutateOperator((state) => {
-      state.waiting = (state.waiting ?? []).filter((w) => w.email !== email);
-      state.approvals = [...(state.approvals ?? []), email];
-    });
-    audit('operator.signup.free_approved', 'succeeded', null, { email });
-    return HttpResponse.json(
-      {
-        id: newUuid(),
-        email,
-        approved_at: new Date().toISOString(),
-        note: typeof body.note === 'string' ? body.note : null,
-        notified,
-      },
-      { status: 201 },
-    );
   }),
 
   // ED-81: paid but unfinished sign-ups

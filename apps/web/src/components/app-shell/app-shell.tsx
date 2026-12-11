@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   Building2,
   Bell,
+  LifeBuoy,
   Boxes,
   History,
   Keyboard,
@@ -419,6 +420,13 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
             onSelect: () => router.push(routes.notificationSettings),
           },
           {
+            id: 'help',
+            label: t('help.palette'),
+            icon: LifeBuoy,
+            keywords: ['help', 'support', 'contact', 'guides', 'question'],
+            onSelect: () => router.push(routes.help),
+          },
+          {
             id: 'shortcuts',
             label: t('palette.shortcuts'),
             icon: Keyboard,
@@ -757,6 +765,13 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                         {t('topbar.notificationSettings')}
                       </Link>
                     </DropdownMenuItem>
+                    {/* ED-83: guides, the support address and Contact support */}
+                    <DropdownMenuItem asChild>
+                      <Link href={routes.help}>
+                        <LifeBuoy aria-hidden className="size-4" />
+                        {t('help.menuItem')}
+                      </Link>
+                    </DropdownMenuItem>
                   </>
                 )}
                 <DropdownMenuItem onSelect={openShortcuts}>
@@ -923,6 +938,7 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
   if (pathname === '/account/security') {
     return [{ label: t('nav.account') }, { label: t('security.title') }];
   }
+  if (pathname === '/help') return [{ label: t('help.title') }];
   if (pathname === '/settings/webhooks/view') {
     return [
       { label: t('nav.settings'), href: routes.settings() },

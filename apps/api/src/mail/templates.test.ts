@@ -59,7 +59,57 @@ describe('mail templates (M1-PLAT-09)', () => {
       'auth.new-login',
       'auth.password-reset',
       'notification.message',
+      'support.request',
+      'support.request-received',
     ]);
+  });
+
+  it('a Contact support message: the facts for support, the text as written, escaped; a confirmation to the person (ED-83)', () => {
+    const message = 'Labels print blank.\nWe tried <b>two</b> rolls & a new driver.';
+    const support = renderTemplate(
+      'support.request',
+      'en',
+      parseTemplateData('support.request', {
+        reference: 'SR-0H2K9TQZ',
+        category: 'problem',
+        message,
+        organisationName: 'Acme Schools',
+        organisationSlug: 'acme-schools',
+        organisationId: '0193c1a0-0000-7000-8000-000000000001',
+        userName: 'Ada',
+        userEmail: 'ada@acme.example',
+        userRoles: 'Administrator',
+        plan: 'Pro (card)',
+        appVersion: '0.6.7',
+        serverVersion: '0.6.7 (abc1234)',
+        userAgent: 'Mozilla/5.0',
+        sentAt: '2026-12-11T09:30:00.000Z',
+      }),
+    );
+    expect(support.subject).toBe('[SR-0H2K9TQZ] Something is not working from Acme Schools');
+    expect(support.text).toContain('Organisation: Acme Schools (slug acme-schools, id 0193c1a0-');
+    expect(support.text).toContain('From: Ada <ada@acme.example>');
+    expect(support.text).toContain('Plan: Pro (card)');
+    expect(support.text).toContain(message);
+    expect(support.html).toContain('We tried &lt;b&gt;two&lt;/b&gt; rolls &amp; a new driver.');
+    expect(support.html).not.toContain('<b>two</b>');
+
+    const person = renderTemplate(
+      'support.request-received',
+      'en',
+      parseTemplateData('support.request-received', {
+        userName: 'Ada',
+        reference: 'SR-0H2K9TQZ',
+        message,
+      }),
+    );
+    expect(person.subject).toBe('We received your message SR-0H2K9TQZ');
+    expect(person.text).toContain('Hello Ada,');
+    expect(person.text).toContain('We reply by email to this address.');
+    expect(person.text).toContain(message);
+    expect(() =>
+      parseTemplateData('support.request', { reference: 'SR-1', category: 'sales' }),
+    ).toThrow(TemplateDataError);
   });
 
   it.each(Object.keys(SAMPLE))('%s renders subject, plain text and HTML', (template) => {

@@ -5675,6 +5675,39 @@ S_.Me.required.push('mfa_policy');
   auditAction.description += ' Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status).';
 }
 // [M6-TOPS-04] END
+// [M6-TOPS-06] BEGIN Help and support (M6-TOPS-06, ED-83): a signed-in person sends a Contact support message from the
+// web app or the phone app; it is stored in the organisation (`app.support_request`), audited, and mailed through the
+// outbox to the support team (`SUPPORT_EMAIL`) with a confirmation to the person. Session or phone only, never an API
+// key nor a support session; at most `SUPPORT_REQUESTS_PER_HOUR` (5) per person an hour.
+{
+  doc.tags.push({ name: 'Support', description: 'Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Asset Tracker team look into your data is Settings > Support access (tag Organisation, ED-82).' });
+  const CATEGORY = en(['question', 'problem', 'billing', 'other'], { description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.' });
+  S_.SupportRequestCreate = obj({
+    category: CATEGORY,
+    message: str({ minLength: 10, maxLength: 5000, description: 'What you need, in your own words: 10 to 5000 characters (after trimming). Do not send passwords or keys.' }),
+    app_version: str({ minLength: 1, maxLength: 40, description: 'Optional: the version of the app the message is sent from (the phone app sends its own). Without it the `X-App-Version` header is used, if any.' }),
+  }, ['category', 'message'], { additionalProperties: false });
+  S_.SupportRequest = obj({
+    id: uuid(),
+    reference: str({ pattern: '^SR-[0-9A-HJKMNP-TV-Z]{8}$', examples: ['SR-0H2K9TQZ'], description: 'What to quote when you write to support about this message.' }),
+    category: CATEGORY,
+    reply_to: str({ format: 'email', description: 'Where support replies: the signed-in person\'s email address.' }),
+    created_at: dt(),
+  }, ['id', 'reference', 'category', 'reply_to', 'created_at']);
+
+  addOp('/v1/support/requests', 'post', {
+    tag: 'Support', id: 'createSupportRequest', summary: 'Contact support', selfService: true, hasId: false, conflict: false,
+    description: 'Sends a message to the Asset Tracker support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).',
+    body: jsonBody(S('SupportRequestCreate'), true, { category: 'problem', message: 'Labels print blank on our Brother QL-820 since this morning.', app_version: '0.6.7' }),
+    problems: {
+      403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'support-not-allowed'], text: 'Not a signed-in person (an API key, or a support session: `support-not-allowed`), a bad CSRF token, a limited session or a suspended organisation.' },
+      422: { codes: ['validation', 'idempotency-key-reuse'], text: 'No category, a message shorter than 10 or longer than 5000 characters, or an unknown field.' },
+      429: { codes: ['too-many-requests'], text: 'More than `SUPPORT_REQUESTS_PER_HOUR` (5) messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support.' },
+    },
+    success: { 201: okResp(201, 'Sent: the reference, and where support replies.', S('SupportRequest')) },
+  });
+}
+// [M6-TOPS-06] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

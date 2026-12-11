@@ -411,7 +411,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **342 operations on 248 paths in 35 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **343 operations on 249 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -1005,6 +1005,14 @@ The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by c
 | Method | Path                           | Permission | Requires | Purpose          |
 | ------ | ------------------------------ | ---------- | -------- | ---------------- |
 | POST   | `/v1/billing/razorpay/webhook` | public     | -        | Razorpay webhook |
+
+### Support
+
+Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Asset Tracker team look into your data is Settings > Support access (tag Organisation, ED-82).
+
+| Method | Path                   | Permission                  | Requires | Purpose         |
+| ------ | ---------------------- | --------------------------- | -------- | --------------- |
+| POST   | `/v1/support/requests` | signed in (browser session) | -        | Contact support |
 
 <!-- api-catalogue:end -->
 

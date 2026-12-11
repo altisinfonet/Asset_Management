@@ -256,6 +256,15 @@ describe.skipIf(!dbEnabled)(
         'get /v1/settings/support-access/sessions/:id/activity': [
           orgOnly('GET', `/v1/settings/support-access/sessions/${c.adminSession}/activity`),
         ],
+        // ED-83: Contact support is self-service: a scoped person sends their own message (no record of a site)
+        'post /v1/support/requests': [
+          ok(
+            'POST',
+            '/v1/support/requests',
+            { category: 'question', message: 'A question from a site administrator.' },
+            201,
+          ),
+        ],
         'put /v1/settings/organisation': [
           orgOnly('PUT', '/v1/settings/organisation', { name: 'Scoped', base_currency: 'EUR' }),
         ],

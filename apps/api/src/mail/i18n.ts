@@ -80,6 +80,35 @@ export const en: Catalogue = {
     'This link works until {expiresAt} and can be used once.',
   'auth.account-deletion-confirm.ignore':
     'If you did not ask for this, ignore this email: your account in {tenantName} stays as it is.',
+
+  // M6-TOPS-06 (ED-83): Contact support
+  'support.category.question': 'Question',
+  'support.category.problem': 'Something is not working',
+  'support.category.billing': 'Billing',
+  'support.category.other': 'Other',
+  'support.request.subject': '[{reference}] {category} from {organisationName}',
+  'support.request.preheader': 'A Contact support message from {organisationName}.',
+  'support.request.intro': 'A Contact support message was sent from {product}.',
+  'support.request.detail.reference': 'Reference: {reference}',
+  'support.request.detail.category': 'Category: {category}',
+  'support.request.detail.organisation': 'Organisation: {name} (slug {slug}, id {id})',
+  'support.request.detail.person': 'From: {name} <{email}>',
+  'support.request.detail.roles': 'Roles: {roles}',
+  'support.request.detail.plan': 'Plan: {plan}',
+  'support.request.detail.app': 'App version: {appVersion}',
+  'support.request.detail.server': 'Server version: {serverVersion}',
+  'support.request.detail.userAgent': 'User agent: {userAgent}',
+  'support.request.detail.sentAt': 'Sent at: {sentAt}',
+  'support.request.message': 'Message:',
+  'support.request.reply':
+    'Reply to {email} and keep the reference in the subject. To look into their data, ask an Administrator of the organisation to grant support access (Settings > Support access).',
+  'support.request-received.subject': 'We received your message {reference}',
+  'support.request-received.preheader': 'Your message to {product} support, reference {reference}.',
+  'support.request-received.intro':
+    'Thank you for contacting {product} support. We received your message; its reference is {reference}.',
+  'support.request-received.reply':
+    'We reply by email to this address. If you write to us about it again, please mention {reference}.',
+  'support.request-received.copy': 'A copy of your message:',
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */

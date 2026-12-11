@@ -14418,6 +14418,61 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "Support",
+      "description": "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Asset Tracker team look into your data is Settings > Support access (tag Organisation, ED-82).",
+      "item": [
+        {
+          "id": "8759e4df-cb8d-453f-a30d-f0c20aab6270",
+          "name": "Contact support",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/support/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "support",
+                "requests"
+              ]
+            },
+            "description": "Sends a message to the Asset Tracker support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation (\"We received your message SR-...; we reply by email\"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"problem\",\n  \"message\": \"Labels print blank on our Brother QL-820 since this morning.\",\n  \"app_version\": \"0.6.7\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ]
 }

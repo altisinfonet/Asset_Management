@@ -280,3 +280,40 @@ The recommendations are built; say yes or change them: 24 hours by default (ques
 separate support principal rather than signing in as a customer (6), the deny-list (7), no audit log screen for
 support (8), one grant at a time (9), no SSO for our staff until a vendor is chosen (10), no support mode on the phone
 (11).
+
+## Help and support (0.6.7)
+
+Help and support in the user menu and on the phone's Me tab, Contact support with its reference and the two emails,
+the way to Settings > Support access (M6-TOPS-06; ED-83; user guide [25](../guides/25-get-help.md)). About 10 minutes.
+
+- Written for **version 0.6.7** (unreleased). Before release (AUDIT B.85) the whole API suite ran directly and through
+  PgBouncer with the Contact support suite (the two emails, `422`, `429`, an API key and a support session refused, two
+  organisations kept apart).
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0660 runs by itself). Mails
+  arrive in Mailpit (http://localhost:8025); in development the support team's copy goes to `SUPPORT_EMAIL`
+  (`support@assettrack.com` unless you set it in `.env`), which Mailpit also catches.
+
+| Date | Tester | Browser / phone |
+| ---- | ------ | --------------- |
+|      |        |                 |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| H1  | Sign in as `owner@acme.example`, open the user menu (the person icon, top right) | **Help and support** between Notification settings and Keyboard shortcuts | |
+| H2  | Press **Help and support** | The page **Help and support**: Contact support, **Email us** with `support@assettrack.com` (a mail link), **If we need to look into your data** with **Open Settings > Support access**, **Guides** with the titles only (they are not online yet) | |
+| H3  | Type `Help me` in **Message** and press **Send message** | "Write at least 10 characters." under the field; nothing sent | |
+| H4  | Choose **Something is not working**, write a real sentence, **Send message** | "We received your message SR-XXXXXXXX" and "We reply by email to owner@acme.example"; a toast with the reference | |
+| H5  | Mailpit | Two emails: to the support address "[SR-...] Something is not working from Acme ..." with the organisation (name, slug, id), you, your roles, the plan, app version "web", the browser, and your message as you wrote it; to you "We received your message SR-..." with a copy. No password, token or IP address in either | |
+| H6  | **Send another message** four more times (any text), then a sixth | The sixth: "You have sent several messages in the last hour. Try again later, or email us at ..." | |
+| H7  | **Open Settings > Support access** | Settings > Support access opens | |
+| H8  | Sign in as a Viewer (`viewer@acme.example`), **Help and support** | "Only an Administrator can grant it: if support asks, ask your Administrator."; no Settings link; the form works | |
+| H9  | Phone (Expo Go): **Me** > **Help and support** | The address (tapping opens the mail app), the same form, "You may reply to" your email, and the text about support access (web app only); sending shows "Sent: SR-..." and the confirmation email arrives | |
+| H10 | Optional: in a support session (the Support console section), open the user menu | No **Help and support** item (the page at `/help` says Contact support is for the organisation's people) | |
+
+### Founder decisions to take (ED-83)
+
+The recommendations are built; say yes or change them: a shared mailbox first, a help desk (Zoho Desk or Freshdesk)
+later (question 1); `support@<your domain>` once decided (2); every signed-in person may write, never an API key or a
+support session (3); four subjects (4); 5 messages per person an hour (5); what the email to support contains (6); a
+confirmation to the person (7); the messages kept in the organisation and in its data export (8); no list in the
+operator console yet (9); guide titles until they are published (10).

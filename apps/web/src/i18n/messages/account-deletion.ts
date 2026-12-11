@@ -155,8 +155,6 @@ export const accountDeletionMessages = {
       'The only Administrator of an organisation cannot delete their account: make someone else Administrator first. To close a whole organisation, export its data and contact support.',
     contactHeading: 'Questions',
     contact: 'Email {email}.',
-    // placeholder until the founder names the mailbox (F-27; ED-80 founder question 5)
-    supportEmail: 'support@assettrack.com',
     signIn: 'Sign in',
   },
 } as const;

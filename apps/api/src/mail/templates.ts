@@ -72,6 +72,30 @@ export const TEMPLATE_SCHEMAS = {
     confirmUrl: httpUrl,
     expiresAt: shortText(60),
   }),
+  // M6-TOPS-06 (ED-83): a Contact support message, to the support team (`SUPPORT_EMAIL`). Facts about the sender and
+  // their organisation only; never a session, token, key or IP address
+  'support.request': z.object({
+    reference: shortText(20),
+    category: z.enum(['question', 'problem', 'billing', 'other']),
+    message: z.string().trim().min(1).max(5000),
+    organisationName: shortText(200),
+    organisationSlug: shortText(120),
+    organisationId: z.uuid(),
+    userName: shortText(200),
+    userEmail: z.email().max(254),
+    userRoles: shortText(300),
+    plan: shortText(120),
+    appVersion: shortText(60),
+    serverVersion: shortText(60),
+    userAgent: shortText(300),
+    sentAt: shortText(60),
+  }),
+  // M6-TOPS-06 (ED-83): the confirmation to the person who sent a Contact support message
+  'support.request-received': z.object({
+    userName: shortText(200).optional(),
+    reference: shortText(20),
+    message: z.string().trim().min(1).max(5000),
+  }),
 } as const;
 
 export type TemplateId = keyof typeof TEMPLATE_SCHEMAS;
@@ -117,6 +141,8 @@ export function parseTemplateData(template: string, data: unknown): Record<strin
 type Block =
   | { type: 'p'; text: string }
   | { type: 'note'; text: string }
+  // the person's own text (a Contact support message): kept as written, line breaks included
+  | { type: 'quote'; text: string }
   | { type: 'list'; items: string[] }
   | { type: 'button'; label: string; url: string };
 
@@ -264,6 +290,57 @@ function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Trans
         ],
       };
     }
+    case 'support.request': {
+      const vars = {
+        reference: d.reference,
+        category: t(`support.category.${String(d.category)}`),
+        organisationName: d.organisationName,
+        product,
+      };
+      return {
+        subject: t('support.request.subject', vars),
+        preheader: t('support.request.preheader', vars),
+        blocks: [
+          { type: 'p', text: t('support.request.intro', vars) },
+          {
+            type: 'list',
+            items: [
+              t('support.request.detail.reference', { reference: d.reference }),
+              t('support.request.detail.category', vars),
+              t('support.request.detail.organisation', {
+                name: d.organisationName,
+                slug: d.organisationSlug,
+                id: d.organisationId,
+              }),
+              t('support.request.detail.person', { name: d.userName, email: d.userEmail }),
+              t('support.request.detail.roles', { roles: d.userRoles }),
+              t('support.request.detail.plan', { plan: d.plan }),
+              t('support.request.detail.app', { appVersion: d.appVersion }),
+              t('support.request.detail.server', { serverVersion: d.serverVersion }),
+              t('support.request.detail.userAgent', { userAgent: d.userAgent }),
+              t('support.request.detail.sentAt', { sentAt: d.sentAt }),
+            ],
+          },
+          { type: 'p', text: t('support.request.message') },
+          { type: 'quote', text: String(d.message) },
+          { type: 'note', text: t('support.request.reply', { email: d.userEmail }) },
+        ],
+      };
+    }
+    case 'support.request-received': {
+      const vars = { reference: d.reference, product };
+      return {
+        subject: t('support.request-received.subject', vars),
+        preheader: t('support.request-received.preheader', vars),
+        blocks: [
+          greeting(t, d.userName as string | undefined),
+          { type: 'p', text: t('support.request-received.intro', vars) },
+          { type: 'p', text: t('support.request-received.reply', vars) },
+          { type: 'note', text: t('support.request-received.copy') },
+          { type: 'quote', text: String(d.message) },
+        ],
+      };
+    }
     case 'notification.message': {
       const items = (d.items as unknown as string[] | undefined) ?? [];
       return {
@@ -341,6 +418,7 @@ function toText(layout: Layout, t: Translator, footer: string): string {
     switch (block.type) {
       case 'p':
       case 'note':
+      case 'quote':
         parts.push(block.text);
         break;
       case 'list':
@@ -373,6 +451,8 @@ function toHtml(layout: Layout, t: Translator, footer: string, locale: string): 
           return `<p style="margin:0 0 16px;line-height:1.5">${e(block.text)}</p>`;
         case 'note':
           return `<p style="margin:0 0 12px;line-height:1.5;color:#555;font-size:13px">${e(block.text)}</p>`;
+        case 'quote':
+          return `<blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #c7cbd1;line-height:1.5;white-space:pre-wrap">${e(block.text)}</blockquote>`;
         case 'list':
           return `<ul style="margin:0 0 16px;padding-left:20px;line-height:1.6">${block.items
             .map((i) => `<li>${e(i)}</li>`)

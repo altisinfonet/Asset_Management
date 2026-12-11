@@ -4566,6 +4566,51 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
     guides (also a unit test); `pnpm format:check` clean.
 - **Open:** name, domain, company and logo (F-25, F-15); the lawyer's privacy policy and terms (F-11, F-31); hosting
   and the site's own security headers at the edge; a changelog page, comparison pages, the developer docs on the site.
+### B.85 Help and support (M6-TOPS-06) - 2026-12-11 (unreleased, in 0.6.7)
+
+- **Scope:** ED-83. Help and support in the web's user menu and command palette (`/help`) and on the phone's Me tab;
+  Contact support (`POST /v1/support/requests`, `createSupportRequest`, tag Support, contract block `[M6-TOPS-06]`, 343
+  operations); migration 0660 (`app.support_request`); the outbox subscriber's two emails (templates `support.request`
+  to `SUPPORT_EMAIL`, `support.request-received` to the person); settings `SUPPORT_EMAIL`, `SUPPORT_REQUESTS_PER_HOUR`;
+  one support address and one request schema in `packages/schemas/src/support.ts` (the public delete-account page reads
+  the address from there now). Branch `worktree-agent-ab11f332667a9ffae` on `main` (`e1c39c6`).
+- **Security review:**
+  - **Who may write:** self-service (`@SelfService`): a browser session or the phone's token; an API key is `403
+    forbidden`, a support session `403 support-not-allowed` (also in the role matrix for every role and both support
+    levels); no credential `401`; CSRF on the browser like every mutation.
+  - **Abuse:** at most 5 messages per person per rolling hour, counted from the stored rows under a transaction-scoped
+    advisory lock per person (two tabs cannot both pass), `429` with `Retry-After`; the message is bounded (10-5000
+    after trimming) by one schema shared by the API, the web and the phone; unknown fields `422`.
+  - **No secrets in mail or queue:** the outbox payload and the `mail.send` job carry ids only; the stored mail is
+    encrypted (the mail port); the support email names the organisation, the person, roles, plan, versions and user
+    agent, never a session, token, key or IP address (asserted on the rendered text); the message is escaped in the HTML
+    part; the audit entry holds the reference, category and length, never the text.
+  - **Isolation:** FORCE RLS and the standard policy (`app_user` SELECT, INSERT only); B never sees A's messages (e2e
+    under B's context), the owner without a tenant context sees none; the route-replay harness has a row of A and
+    replays the create as B; the scoped replay sends as a location administrator; the catalogue probe covers the table.
+- **Tests:**
+  - API e2e `test/help-support/support-requests.e2e.test.ts` (6 tests, direct and through PgBouncer): stored, audited,
+    announced; the relay sends both emails (data, rendered subjects and text, no secrets, a redelivery sends nothing
+    more); `422` with pointers and nothing stored; `Idempotency-Key` replays once; five per hour then `429` with
+    `Retry-After`, an hour later one more, another person unaffected; the phone works, an API key `403`, a support
+    session `403 support-not-allowed`, no credential `401`; two organisations kept apart. Plus the conformance suite
+    (create, replay, reuse, 401, validation, audit and outbox automatically), route replay, scope replay, the data export
+    classification (exported as `support_requests`).
+  - API unit: `src/support/reference.test.ts` (2), the two templates in `src/mail/templates.test.ts`, the role matrix
+    (every role, session and phone allowed, API key and support refused), route rules (self-service, the one Support
+    operation); `packages/schemas/src/support.test.ts` (3).
+  - Web unit: `app/(app)/help/help-screen.test.tsx` (5, with axe), `mocks/help-handlers.test.ts` (3), the user menu item
+    in `app-shell.test.tsx` and its absence in support mode in `app/operator/support.test.tsx`; mock e2e
+    `e2e/help.spec.ts` (2: the menu item, validation, the reference, the Administrator's link, a Viewer; axe).
+  - Phone: `src/screens/help-screen.test.tsx` (6: the address and mail link, a short message refused unsent, the
+    reference and the exact request, `429`, back, the Me row).
+- **Results:** API e2e 1211/1211 directly and 1211/1211 through PgBouncer (111 files each), 0 skipped
+  (`assert-no-skips.mjs`); API unit 1053 (84 files); web unit 1440 (136 files); mobile 450 (45 suites); mock e2e 1178
+  passed, 0 failed with `--workers=3` on a fresh `build-mock` export (port 63551); `turbo lint typecheck test build
+  --concurrency=2` 24/24; migration classifier OK (0660: 2 expand); schema lint OK (0 violations), role audit OK; Prisma
+  schema regenerated with `db:pull`; contract, API.md, api-client, developer docs and the UI-API parity manifest (315
+  actions over 343 operations, 0 problems) regenerated. Own compose project `athelp` (ports 641xx), removed afterwards.
+  Screenshots (web, light and dark, 1280 and 390; the user menu).
 
 ## C. Open items
 

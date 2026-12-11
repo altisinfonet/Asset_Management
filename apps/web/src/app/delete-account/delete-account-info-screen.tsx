@@ -1,5 +1,6 @@
 'use client';
 
+import { SUPPORT_EMAIL } from '@assettracker/schemas';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
@@ -17,7 +18,8 @@ const GRACE_DAYS = 7;
  */
 export function DeleteAccountInfoScreen() {
   const t = useT();
-  const email = t('deleteAccountInfo.supportEmail');
+  // ED-83: the one support address of the web, the phone app and the API (a placeholder until F-27)
+  const email = SUPPORT_EMAIL;
   const mail = (
     <a href={`mailto:${email}`} className="text-primary-text underline underline-offset-2">
       {email}

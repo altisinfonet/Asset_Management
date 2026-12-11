@@ -85,6 +85,10 @@ x-api-env: &api-env
   BILLING_UNFINISHED_REFUND: ${BILLING_UNFINISHED_REFUND:-auto}
   # ED-82: the longest one support session of our staff lasts (minutes, never past the organisation's grant).
   SUPPORT_SESSION_MINUTES: ${SUPPORT_SESSION_MINUTES:-60}
+  # ED-83: where Contact support messages go (unset = the address the apps show, packages/schemas/src/support.ts) and
+  # how many a person may send an hour.
+  SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+  SUPPORT_REQUESTS_PER_HOUR: ${SUPPORT_REQUESTS_PER_HOUR:-5}
   PLAN_SOFT_LIMIT_DAYS: ${PLAN_SOFT_LIMIT_DAYS:-30}
   PLAN_SOFT_LIMIT_PERCENT: ${PLAN_SOFT_LIMIT_PERCENT:-20}
   # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until

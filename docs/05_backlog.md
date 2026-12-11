@@ -1246,7 +1246,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 | **New:** M4-TOPS-01 (operator console), M4-TOPS-02 (switch organisation on web and phone), M4-TOPS-03 (first-run onboarding of an invited organisation, carved out of M6-TOPS-01) | — | **M4 Cloud beta** |
 | **New:** M4-CLD-01 (production configuration), M4-CLD-02 (mobile defaults to the Cloud address), M4-CLD-03 (data protection, India DPDP Act), M4-CLD-04 (Cloud beta founder acceptance) | — | **M4 Cloud beta** |
 | M5 stories (all) | M5 | M5, unchanged scope, shipped to the Cloud beta instead of self-hosted releases |
-| M6-TOPS-01 (public self-serve sign-up), M6-TOPS-03 (quotas), M6-TOPS-04 (support console and impersonation) | M6 | **M6 Cloud launch** |
+| M6-TOPS-01 (public self-serve sign-up), M6-TOPS-03 (quotas), M6-TOPS-04 (support console and impersonation), M6-TOPS-06 (Help and support: Contact support from the app) | M6 | **M6 Cloud launch** |
 | M6-BILL-01..04 (billing: Stripe or Razorpay, entitlements, plan changes, parity tests) | M6 | **M6 Cloud launch** |
 | M6-MON-04 (load test and capacity), M6-SEC-02 (external pen test), M6-SEC-03 (DAST, WAF, hardening) | M6 | **M6 Cloud launch** |
 | M4-SHA-01 (built-in OIDC login: Google, Microsoft) | M4 Self-hosted | **M6 Cloud launch** (pull into the beta if a partner needs it) |
@@ -1520,6 +1520,15 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] Never removed: files of an open repair or an unfinished stocktake, the signature of a check-out that is still open, the file of an import that has not finished, a file under an operator's legal hold, a file uploaded in the last 30 days. When these keep the organisation over the limit, nothing more is removed and the operator is told.
   - [ ] Going at or under the limit at any time before the day (deleting files, upgrading, a bigger agreed quota) ends the period, cancels the pending removal and the next overage starts again from zero.
   - [ ] Tests: the clock resets when back under; the warnings come first and are replay-safe; a missed warning moves the day; the exclusions; Enterprise and cancelled organisations are skipped; with the switch off nothing is removed; the export refusal; a removal crash half way is resumed without removing twice; isolation (one organisation's removal never touches another's).
+- **M6-TOPS-06** - Help and support (Contact support from the app). Size: S - Owner: Claude (the support address and the help desk: Founder) - Deps: M6-TOPS-04
+  - _Status 2026-12-11: built, unreleased (0.6.7; ED-83, AUDIT B.85, migration 0660). Founder's check: [m6-checklist.md](acceptance/m6-checklist.md) "Help and support"; user guide [25](guides/25-get-help.md)._
+  - [x] Web: **Help and support** in the user menu (and the command palette) opens `/help`: the guides by title, the support address, Contact support (Question / Something is not working / Billing / Other and a message of 10-5000 characters; "You may reply to" read-only; the reference and "We reply by email" on success), and "If we need to look into your data" (Administrators get the link to Settings > Support access, anybody else "ask your Administrator"). Done in 0.6.7.
+  - [x] Phone: a **Help and support** row on the Me tab with the support address (tap to email), the same Contact support form and the support access text (support looks in through the web app only). Done in 0.6.7.
+  - [x] API: `POST /v1/support/requests` (self-service: browser or phone, never an API key or a support session; `Idempotency-Key`; `422`; 5 per person an hour, `429`), stored in `app.support_request` (FORCE RLS, exported with the data), audited (`support.request.created`), mailed through the outbox to `SUPPORT_EMAIL` (the organisation, the person and roles, the plan, the app and server versions, the user agent, the message; never a secret) with a confirmation to the person. Done in 0.6.7.
+  - [x] One support address for the web, the phone and the API (`packages/schemas/src/support.ts`, a placeholder until the domain is decided). Done in 0.6.7.
+  - [ ] The real support address and a help desk (a shared mailbox or Zoho Desk / Freshdesk): Founder (FOUNDER-TODO).
+  - [ ] Link the guides once they are published (a docs site or pages of the web app); the page lists their titles until then.
+  - [ ] Operator console: a read-only "Support requests" list (follow-up; the mailbox is the list for now).
 
 ### E6.3 Billing and entitlements
 

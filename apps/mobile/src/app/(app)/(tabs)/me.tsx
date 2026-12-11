@@ -33,6 +33,8 @@ export default function MeTab() {
       organisations={organisations}
       queued={outbox.snapshot.entries.length}
       onOpenQueue={() => router.push('/queue')}
+      // M6-TOPS-06 (ED-83): Help and support, with Contact support
+      onOpenHelp={() => router.push('/help')}
       onRefreshOrganisations={refresh}
       onSwitchOrganisation={async (slug, mfa) => {
         // ED-59: an action is only ever sent to the organisation it was taken in.

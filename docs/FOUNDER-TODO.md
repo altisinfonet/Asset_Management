@@ -71,6 +71,12 @@ The lawyer and the pictures take the longest.
 - [ ] **Privacy policy** (F-11, with India's data-protection law, F-31): written with the lawyer, published on a public
       web page on your domain (not a PDF, no sign-in). **Send me the link.**
 - [ ] **Support**: a `support@` mailbox and a public help page (F-27). **Send me the link.**
+- [ ] **The real support address and a help desk** (ED-83, Help and support, unreleased 0.6.7): the app shows and
+      mails `support@assettrack.com`, a placeholder. Tell me the real address once the domain is decided (I change it in
+      one file, `packages/schemas/src/support.ts`, and set `SUPPORT_EMAIL` on the server). Choose where the messages
+      land: a **shared mailbox** to start (my recommendation; every message has its reference SR-... in the subject) or
+      a **help desk** that takes email in (Zoho Desk or Freshdesk) once several people answer. Also say if 5 messages
+      per person an hour is right.
 - [ ] **Account deletion**: agree with the lawyer how a person asks for their account to be deleted, and publish that on
       a page. Apple and Google may require it; it is not confirmed for accounts an organisation creates. My suggestion:
       a "Delete my account" row on Me that opens the page ("ask your administrator, or write to support").

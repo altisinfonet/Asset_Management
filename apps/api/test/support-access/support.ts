@@ -1,6 +1,6 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { PasswordService, SUPPORT_COOKIE } from '../../src/auth/index.js';
-import { base32Decode, hotp, totpStep } from '../../src/auth/totp.js';
+import { base32Decode, hotp, TOTP_STEP_SECONDS, totpStep } from '../../src/auth/totp.js';
 import { withOwnerClient } from '../../src/db/maintenance.js';
 import {
   createOperatorAccount,
@@ -18,6 +18,16 @@ import { observe } from '../support/contract-observer.js';
 
 const totpAt = (secret: string, offsetSteps = 0) =>
   hotp(base32Decode(secret), totpStep(Date.now()) + offsetSteps);
+
+/**
+ * Waits for the next time step when the current one ends within 3 seconds: the previous step's code is accepted
+ * only while the current step lasts, and a slow CI request crossing the boundary would see it two steps old.
+ */
+async function awayFromStepEnd(): Promise<void> {
+  const stepMs = TOTP_STEP_SECONDS * 1000;
+  const left = stepMs - (Date.now() % stepMs);
+  if (left < 3000) await new Promise((resolve) => setTimeout(resolve, left + 50));
+}
 
 export class OperatorBrowser {
   cookie: string | undefined;
@@ -64,6 +74,7 @@ export class OperatorBrowser {
 
   /** Signs in with the code of the PREVIOUS time step, so the current one is free for a session start. */
   async login(): Promise<void> {
+    await awayFromStepEnd();
     const res = await this.post('/v1/operator/auth/login', {
       email: this.op.email,
       password: this.op.password,

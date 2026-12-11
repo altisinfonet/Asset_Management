@@ -211,9 +211,13 @@ function Forms() {
         <Field label="Serial number" error="This serial number is already in use.">
           {(c) => <Input defaultValue="5CG1234XYZ" className="font-tag" {...c} />}
         </Field>
-        <Field label="Read only">{(c) => <Input readOnly defaultValue="AT-00124" {...c} />}</Field>
-        <Field label="Disabled">{(c) => <Input disabled defaultValue="Locked" {...c} />}</Field>
-        <Field label="Status">
+        <Field label="Read only" hideOptional>
+          {(c) => <Input readOnly defaultValue="AT-00124" {...c} />}
+        </Field>
+        <Field label="Disabled" hideOptional>
+          {(c) => <Input disabled defaultValue="Locked" {...c} />}
+        </Field>
+        <Field label="Status" required>
           {(c) => (
             <Select
               {...c}

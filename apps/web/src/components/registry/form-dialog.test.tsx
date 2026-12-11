@@ -58,9 +58,9 @@ describe('FormDialog', () => {
     });
     const { onOpenChange } = setup(onSubmit);
     await userEvent.type(screen.getByLabelText(/^Name/), 'CDW');
-    await userEvent.type(screen.getByLabelText('Contact email'), 'nope');
+    await userEvent.type(screen.getByLabelText('Contact email (optional)'), 'nope');
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
-    const email = await screen.findByLabelText('Contact email');
+    const email = await screen.findByLabelText('Contact email (optional)');
     await waitFor(() => expect(email).toBeInvalid());
     expect(email).toHaveAccessibleDescription('must be an email address');
     expect(screen.getByLabelText(/^Name/)).toHaveValue('CDW');
@@ -128,9 +128,9 @@ describe('FormDialog problems the form cannot place', () => {
         errors: [{ pointer: '/address/country', message: 'must be a two-letter country code' }],
       });
     });
-    await userEvent.type(screen.getByLabelText('Country'), 'Norway');
+    await userEvent.type(screen.getByLabelText('Country (optional)'), 'Norway');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    const country = screen.getByLabelText('Country');
+    const country = screen.getByLabelText('Country (optional)');
     await waitFor(() => expect(country).toBeInvalid());
     expect(country).toHaveAccessibleDescription('must be a two-letter country code');
     // every problem landed on a field: no generic banner on top
@@ -155,11 +155,13 @@ describe('FormDialog problems the form cannot place', () => {
     const onSubmit = vi.fn(async () => undefined);
     open(onSubmit);
     await userEvent.type(screen.getByLabelText(/^Name/), 'toolong');
-    await userEvent.type(screen.getByLabelText('Country'), 'bad');
+    await userEvent.type(screen.getByLabelText('Country (optional)'), 'bad');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Name/)).toHaveAccessibleDescription('Use at most 5 characters.');
-    expect(screen.getByLabelText('Country')).toHaveAccessibleDescription('Use a two-letter code.');
+    expect(screen.getByLabelText('Country (optional)')).toHaveAccessibleDescription(
+      'Use a two-letter code.',
+    );
   });
 
   it('a 412 says someone saved first and offers to reload the latest version', async () => {

@@ -21,6 +21,7 @@ export interface UserPickerProps {
   onChange: (user: UserRef | null) => void;
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-required'?: boolean;
   id?: string;
   autoFocus?: boolean;
   invalid?: boolean;

@@ -164,6 +164,7 @@ export function InvitationScreen() {
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
             <Field
               label={t('invitation.email')}
+              hideOptional
               hint={
                 load.invitation.role_name
                   ? t('invitation.role', { role: load.invitation.role_name })

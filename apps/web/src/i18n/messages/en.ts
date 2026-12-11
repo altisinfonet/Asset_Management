@@ -53,7 +53,6 @@ export const en = {
     loading: 'Loading',
     search: 'Search',
     retry: 'Try again',
-    required: '(required)',
     optional: '(optional)',
     skipToContent: 'Skip to main content',
     comingSoon: 'Coming soon',

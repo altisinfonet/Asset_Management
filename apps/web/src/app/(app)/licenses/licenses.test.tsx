@@ -150,7 +150,9 @@ describe('licence cards and settings', () => {
   it('edits the expiry alert lead times and refuses a bad list', async () => {
     const user = userEvent.setup();
     renderApp(<ExpiryAlertSettings />);
-    const field = await screen.findByRole('textbox', { name: 'Licence alerts (days before)' });
+    const field = await screen.findByRole('textbox', {
+      name: 'Licence alerts (days before) (optional)',
+    });
     await waitFor(() => expect(field).toHaveValue('60, 30, 7'));
     await user.clear(field);
     await user.type(field, '400');

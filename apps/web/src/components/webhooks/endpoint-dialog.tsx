@@ -260,7 +260,6 @@ export function EndpointDialog({
               >
                 <legend className="text-base font-medium text-text">
                   {t('webhooks.form.events')}
-                  <span className="ml-1 font-normal text-muted">{t('common.required')}</span>
                 </legend>
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <p id="webhook-events-hint" className="text-sm text-muted">

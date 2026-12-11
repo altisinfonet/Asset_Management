@@ -474,11 +474,7 @@ export function MovementDialog({
           ) : null}
           <NoteField
             label={t('stockActions.movement.note')}
-            hint={
-              mode === 'adjust'
-                ? t('stockActions.movement.adjust.noteHint')
-                : t('stockActions.movement.noteHint')
-            }
+            hint={mode === 'adjust' ? t('stockActions.movement.adjust.noteHint') : undefined}
             value={note}
             onChange={setNote}
             error={errors.note}

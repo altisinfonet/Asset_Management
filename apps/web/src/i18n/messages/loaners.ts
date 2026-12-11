@@ -74,7 +74,7 @@ export const loanersMessages = {
       title: 'Extend the loan of {tag}',
       description: 'Now due {date}. The new date must be later and within what the pool allows.',
       date: 'New due date',
-      note: 'Reason (optional)',
+      note: 'Reason',
       submit: 'Extend loan',
       done: 'The loan of {tag} now ends {date}.',
       errors: {

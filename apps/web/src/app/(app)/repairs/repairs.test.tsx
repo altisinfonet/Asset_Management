@@ -15,8 +15,8 @@ import { RepairsScreen } from './repairs-screen';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
-/** The asset picker of the log dialog: its label, then "(required)" with no space in the name. */
-const ASSET_FIELD = /^Asset\(required\)/;
+/** The asset picker of the log dialog (required: no text marker after the label). */
+const ASSET_FIELD = /^Asset$/;
 
 describe('RepairsScreen', () => {
   beforeEach(() => {
@@ -140,7 +140,7 @@ describe('RepairsScreen', () => {
       within(dialog).getByRole('textbox', { name: /^What needs doing/ }),
       'Broken hinge',
     );
-    await user.click(within(dialog).getByRole('combobox', { name: 'Supplier' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Supplier (optional)' }));
     await user.click(await screen.findByRole('option', { name: 'CDW' }));
     await user.type(within(dialog).getByRole('textbox', { name: /^Quoted cost/ }), '45');
     await user.click(within(dialog).getByRole('button', { name: 'Log repair' }));

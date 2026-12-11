@@ -48,7 +48,10 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
       `It is checked out to ${holder}. Marking it lost closes that check-out`,
     );
     await expectNoA11yViolations(dialog);
-    await user.type(within(dialog).getByRole('textbox', { name: 'What happened' }), 'Left on bus');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'What happened (optional)' }),
+      'Left on bus',
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Mark as lost' }));
     expect(await screen.findByText(`${taken.asset_tag} is marked lost`)).toBeVisible();
 
@@ -98,7 +101,10 @@ describe('AssetView: lost, found and dispose (M2-LIFE-05)', () => {
     const date = within(dialog).getByLabelText(/^Date/);
     await user.clear(date);
     await user.type(date, '2026-11-20');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Note' }), 'Certificate R-2210');
+    await user.type(
+      within(dialog).getByRole('textbox', { name: 'Note (optional)' }),
+      'Certificate R-2210',
+    );
     await expectNoA11yViolations(dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Dispose' }));
     expect(await screen.findByText(`${asset.asset_tag} is disposed of and archived`)).toBeVisible();

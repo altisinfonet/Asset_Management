@@ -141,6 +141,7 @@ export function CustodyDefaults({
             </Field>
             <Field
               label={t('loanerPools.defaults.reminder')}
+              required
               hint={t('loanerPools.defaults.reminderHint')}
               error={errors.reminder}
             >

@@ -44,6 +44,21 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.7)
+
+### Changed
+
+- **Form labels say "(optional)" instead of "(required)"** (founder 2026-12-11, design system W8, the GOV.UK pattern).
+  On the web app and the phone app a field a person may leave empty says "(optional)" in muted text after its label;
+  required fields carry no text marker but stay `required` / `aria-required="true"`, so screen readers still announce
+  them and the validation messages are unchanged. Sign-in, sign-up, password reset, two-step and the other auth
+  forms show no markers at all. Checkboxes, radio groups, selects that always have a value, read-only values and search
+  or filter boxes carry none either (`Field hideOptional`). Accessible names change with the labels ("Name (required)"
+  is now "Name", "Notes" is now "Notes (optional)"). Selects and pickers now pass `aria-required` to the control (before,
+  only the visible "(required)" said so). The import column list no longer marks fields "(required)": the mapping
+  problems ("Choose a column for the category ...") say which fields must be matched. Hints that started with
+  "Optional." or "Required." lost those words.
+
 ## 0.6.6 - 2026-12-11 - Plan limits and the support console
 
 Each plan now also limits stored files, how long the audit log is kept and how many imports and exports run at once

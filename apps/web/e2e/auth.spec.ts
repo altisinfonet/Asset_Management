@@ -104,6 +104,18 @@ test.describe('login', () => {
     await expect(alerts(page)).toContainText('Too many sign-in attempts. Try again in 2 minutes.');
   });
 
+  test('the sign-in form carries no "(required)" or "(optional)" markers; the fields stay required', async ({
+    page,
+  }) => {
+    // founder 2026-12-11: every field of a sign-in form is required, so no label says so
+    await page.goto('/login');
+    const email = page.getByRole('textbox', { name: 'Email', exact: true });
+    await expect(email).toBeVisible();
+    await expect(email).toHaveAttribute('aria-required', 'true');
+    await expect(page.getByText('(required)')).toHaveCount(0);
+    await expect(page.getByText('(optional)')).toHaveCount(0);
+  });
+
   test('empty submit announces the field errors and focuses the first one', async ({ page }) => {
     await page.goto('/login');
     await page.getByRole('button', { name: 'Sign in' }).click();

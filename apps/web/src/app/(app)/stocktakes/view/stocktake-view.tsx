@@ -619,7 +619,7 @@ export function StocktakeView() {
         </TabsList>
         <TabsContent value={tab} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-end gap-3">
-            <Field label={t('stocktakes.items.search')} className="w-full max-w-sm">
+            <Field label={t('stocktakes.items.search')} hideOptional className="w-full max-w-sm">
               {(control) => (
                 <Input
                   {...control}

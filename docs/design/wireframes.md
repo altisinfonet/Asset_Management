@@ -225,13 +225,13 @@ Notes
 | Sidebar   | Assets > New asset                                                       |
 |           |--------------------------------------------------------------------------|
 |           |  Basics                                                                  |
-|           |  Category (required)   [Chromebook                  v]                   |
-|           |  Model                 [Dell Chromebook 3100        v]  <Add model>      |
-|           |  Name (required)       [Chromebook 3100_______________] (default: model) |
+|           |  Category              [Chromebook                  v]                   |
+|           |  Model (optional)      [Dell Chromebook 3100        v]  <Add model>      |
+|           |  Name (optional)       [Chromebook 3100_______________] (default: model) |
 |           |  Asset tag             [AT-00131] auto-numbered  (o) Auto ( ) Enter own  |
-|           |  Serial number         [______________________]   duplicate check inline |
+|           |  Serial no. (optional) [______________________]   duplicate check inline |
 |           |  Status                [Ready                       v]                   |
-|           |  Location (required)   [Riverside > Main > Room 101 v]                   |
+|           |  Location (optional)   [Riverside > Main > Room 101 v]                   |
 |           |                                                                          |
 |           |  Purchase                                                                |
 |           |  Date [2026-11-01]  Cost [$_____]  Supplier [CDW v]  Order no. [______]  |
@@ -249,7 +249,7 @@ Notes
 +-----------+--------------------------------------------------------------------------+
 Notes
 - Changing Category swaps the "Fields for ..." section and warns if entered values would be discarded.
-- Required fields marked "(required)" in text. Errors inline + summary on submit.
+- Optional fields say "(optional)" after the label; required fields have no text marker (founder 2026-12-11, design system W8). Errors inline + summary on submit.
 - "Save and add another" keeps category, model, location, purchase info (fast bulk entry, D1).
 - Clone prefills everything except tag and serial.
 - Serial/tag duplicates flagged on blur with a link to the existing asset.

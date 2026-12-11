@@ -185,7 +185,7 @@ export function FinishDialog({
             {permissionText ? <Banner tone="info">{t(permissionText)}</Banner> : null}
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('stocktakes.finish.missingDefault')}>
+              <Field label={t('stocktakes.finish.missingDefault')} hideOptional>
                 {(control) => (
                   <Select
                     {...control}
@@ -203,6 +203,7 @@ export function FinishDialog({
               </Field>
               <Field
                 label={t('stocktakes.finish.unexpectedDefault')}
+                hideOptional
                 hint={t('stocktakes.finish.unexpectedHint')}
               >
                 {(control) => (

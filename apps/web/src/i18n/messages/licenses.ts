@@ -173,7 +173,7 @@ export const licensesMessages = {
       'All {count} seats of {name} are in use. Free a seat or raise the number of seats.',
     unassignTitle: 'Free the seat of {holder}?',
     unassignDescription: 'The seat becomes free for someone else; it stays in the history.',
-    unassignNote: 'Note (optional)',
+    unassignNote: 'Note',
     unassignSubmit: 'Free seat',
     unassigned: 'Seat freed.',
   },

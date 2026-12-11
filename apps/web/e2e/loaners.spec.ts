@@ -186,7 +186,7 @@ test.describe('loaner desk', () => {
     await dialog
       .getByLabel(/^New due date/)
       .fill(new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10));
-    await dialog.getByLabel('Reason (optional)').fill('Exam week');
+    await dialog.getByLabel('Reason (optional)', { exact: true }).fill('Exam week');
     await dialog.getByRole('button', { name: 'Extend loan' }).click();
     await expect(page.getByText(/^The loan of .* now ends /)).toBeVisible();
     await expect(overdue.getByText('5 days late')).toHaveCount(0);

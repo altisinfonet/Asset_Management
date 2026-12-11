@@ -147,7 +147,10 @@ describe('LocationsScreen', () => {
     await user.click(within(await tree()).getByRole('treeitem', { name: /^Riverside Elementary/ }));
     await user.click(await screen.findByRole('button', { name: 'Move' }));
     const dialog = await screen.findByRole('dialog', { name: 'Move Riverside Elementary' });
-    await user.type(within(dialog).getByRole('combobox', { name: 'New parent' }), 'Main');
+    await user.type(
+      within(dialog).getByRole('combobox', { name: 'New parent (optional)' }),
+      'Main',
+    );
     expect(await screen.findByRole('option', { name: /^Main building/ })).toHaveAttribute(
       'aria-disabled',
       'true',

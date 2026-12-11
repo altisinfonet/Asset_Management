@@ -4,6 +4,7 @@ import { ImagePlus, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { FileDropzone, ScanBadge, UploadList } from '@/components/files/file-parts';
 import { Button } from '@/components/ui/button';
+import { OptionalMark } from '@/components/ui/field';
 import { useT } from '@/i18n';
 import { megabytes } from '@/lib/files/messages';
 import type { UnsavedPictures } from '@/lib/files/unsaved-pictures';
@@ -165,7 +166,10 @@ export function PhotoField({
       aria-describedby={message ? `${hintId} ${errorId}` : hintId}
       data-testid="photo-field"
     >
-      <legend className="mb-1 text-base font-medium">{t('assetPhoto.legend')}</legend>
+      <legend className="mb-1 text-base font-medium">
+        {t('assetPhoto.legend')}
+        <OptionalMark />
+      </legend>
       {hasPicture ? (
         <div className="flex flex-wrap items-start gap-4">
           {shown ? (

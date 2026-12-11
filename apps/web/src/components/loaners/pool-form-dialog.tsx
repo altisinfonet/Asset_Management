@@ -124,6 +124,7 @@ export function PoolFormDialog({
         name: 'eligible_person_kinds',
         label: t('loanerPools.form.kinds'),
         kind: 'custom',
+        hideOptional: true,
         hint: t('loanerPools.form.kindsHint'),
         render: ({ value, set }) => {
           const chosen = String(value).split(',').filter(Boolean);
@@ -170,6 +171,7 @@ export function PoolFormDialog({
         name: 'email_borrowers_without_login',
         label: t('loanerPools.form.emailLogin'),
         kind: 'select',
+        required: true,
         hint: t('loanerPools.form.emailLoginHint'),
         options: [
           { value: 'auto', label: t('loanerPools.form.emailAuto') },

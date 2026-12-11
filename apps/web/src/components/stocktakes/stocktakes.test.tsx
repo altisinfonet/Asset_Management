@@ -99,7 +99,7 @@ describe('stocktakes list', () => {
     expect(
       within(dialog).getByRole('checkbox', { name: 'Include everything inside it' }),
     ).toBeChecked();
-    await user.type(within(dialog).getByLabelText('Name'), 'Q4 Room 101');
+    await user.type(within(dialog).getByLabelText('Name (optional)'), 'Q4 Room 101');
     await expectNoA11yViolations(dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Start stocktake' }));
     await waitFor(() =>

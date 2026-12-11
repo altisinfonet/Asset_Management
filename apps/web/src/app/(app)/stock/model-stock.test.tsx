@@ -183,7 +183,7 @@ describe('ModelView', () => {
     renderApp(<ModelView />);
     await user.click(await screen.findByRole('button', { name: 'Edit minimum' }));
     const dialog = await screen.findByRole('dialog', { name: 'Minimum in stock of EB-X49' });
-    const field = within(dialog).getByRole('spinbutton', { name: 'Minimum in stock' });
+    const field = within(dialog).getByRole('spinbutton', { name: 'Minimum in stock (optional)' });
     expect(field).toHaveValue(3);
     await user.clear(field);
     await user.type(field, '-2');
@@ -244,7 +244,10 @@ describe('ReceiveScreen', () => {
     expect(posted).not.toHaveBeenCalled();
     expect(createButton()).toHaveTextContent('Create 2 assets');
     // Enter in a single-line field does not send the form either
-    await user.type(screen.getByRole('textbox', { name: 'Order number' }), 'PO-1{Enter}');
+    await user.type(
+      screen.getByRole('textbox', { name: 'Order number (optional)' }),
+      'PO-1{Enter}',
+    );
     expect(posted).not.toHaveBeenCalled();
     expect(screen.queryByTestId('receipt-done')).not.toBeInTheDocument();
     await expectNoA11yViolations(container);
@@ -291,7 +294,7 @@ describe('ReceiveScreen', () => {
     open();
     const serials = [fresh(), fresh(), fresh()];
     fireEvent.change(serialsBox(), { target: { value: serials.join('\n') } });
-    await user.type(screen.getByRole('textbox', { name: 'Order number' }), 'PO-77');
+    await user.type(screen.getByRole('textbox', { name: 'Order number (optional)' }), 'PO-77');
     await waitFor(() => expect(createButton()).toBeEnabled());
     await user.click(createButton());
     expect(await screen.findByRole('heading', { name: '3 assets created' })).toBeVisible();
@@ -311,7 +314,7 @@ describe('ReceiveScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Receive more' }));
     expect(serialsBox()).toHaveValue('');
     expect(screen.getByRole('combobox', { name: /Model/ })).toHaveValue('Dell Latitude 5440');
-    expect(screen.getByRole('textbox', { name: 'Order number' })).toHaveValue('PO-77');
+    expect(screen.getByRole('textbox', { name: 'Order number (optional)' })).toHaveValue('PO-77');
   });
 
   it('says "1 asset created" for one unit', async () => {
@@ -397,8 +400,11 @@ describe('ReceiveScreen', () => {
     const user = userEvent.setup();
     seedSession(MOCK_ACCOUNTS.scopedAdmin);
     open();
-    expect(await screen.findByText(/Location/, { selector: 'label' })).toHaveTextContent(
-      '(required)',
+    const location = await screen.findByText(/Location/, { selector: 'label' });
+    expect(location).not.toHaveTextContent('(optional)');
+    expect(screen.getByRole('combobox', { name: 'Location' })).toHaveAttribute(
+      'aria-required',
+      'true',
     );
     fireEvent.change(serialsBox(), { target: { value: fresh() } });
     await waitFor(() => expect(createButton()).toBeEnabled());
@@ -414,7 +420,7 @@ describe('Settings, Models: Minimum in stock', () => {
     renderApp(<ModelsScreen />);
     await user.click(await screen.findByRole('button', { name: 'Edit Latitude 5440' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit model' });
-    const field = within(dialog).getByRole('spinbutton', { name: 'Minimum in stock' });
+    const field = within(dialog).getByRole('spinbutton', { name: 'Minimum in stock (optional)' });
     expect(field).toHaveValue(null);
     expect(dialog).toHaveTextContent('Leave it empty for no minimum.');
     await user.type(field, '4');
@@ -424,7 +430,7 @@ describe('Settings, Models: Minimum in stock', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit Latitude 5440' }));
     const again = await screen.findByRole('dialog', { name: 'Edit model' });
-    const minimum = within(again).getByRole('spinbutton', { name: 'Minimum in stock' });
+    const minimum = within(again).getByRole('spinbutton', { name: 'Minimum in stock (optional)' });
     expect(minimum).toHaveValue(4);
     await user.clear(minimum);
     await user.click(within(again).getByRole('button', { name: 'Save' }));

@@ -42,6 +42,7 @@ export interface ComboboxProps {
   name?: string;
   'aria-label'?: string;
   'aria-describedby'?: string;
+  'aria-required'?: boolean;
   invalid?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
@@ -76,6 +77,7 @@ export function Combobox({
   name,
   'aria-label': ariaLabel,
   'aria-describedby': describedBy,
+  'aria-required': ariaRequired,
   invalid,
   disabled,
   autoFocus,
@@ -204,6 +206,7 @@ export function Combobox({
         autoFocus={autoFocus}
         aria-label={ariaLabel}
         aria-describedby={describedBy}
+        aria-required={ariaRequired || undefined}
         aria-invalid={invalid || undefined}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}

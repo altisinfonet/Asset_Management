@@ -178,7 +178,7 @@ describe('Snipe-IT import: a new run', () => {
     await user.click(
       screen.getByRole('checkbox', { name: 'Save this connection for repeat imports' }),
     );
-    await user.type(screen.getByLabelText('Name of the connection'), 'Snipe prod');
+    await user.type(screen.getByLabelText('Name of the connection (optional)'), 'Snipe prod');
     await user.click(screen.getByRole('button', { name: 'Test connection' }));
     await screen.findByText(/Connected\./);
     await user.click(screen.getByRole('button', { name: 'Next' }));

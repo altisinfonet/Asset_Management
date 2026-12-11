@@ -55,10 +55,10 @@ describe('CategoriesScreen', () => {
     await screen.findByRole('row', { name: /Laptop/ });
     await user.click(screen.getByRole('button', { name: 'New category' }));
     const dialog = await screen.findByRole('dialog', { name: 'New category' });
-    expect(within(dialog).getByLabelText('Tag prefix')).toBeVisible();
+    expect(within(dialog).getByLabelText('Tag prefix (optional)')).toBeVisible();
     await user.click(within(dialog).getByRole('combobox', { name: /^Kind/ }));
     await user.click(await screen.findByRole('option', { name: 'Accessory' }));
-    expect(within(dialog).queryByLabelText('Tag prefix')).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Tag prefix (optional)')).not.toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(/^Name/), 'Headsets');
     await user.click(within(dialog).getByRole('button', { name: 'Create category' }));
     await waitFor(() => expect(create).toHaveBeenCalled());

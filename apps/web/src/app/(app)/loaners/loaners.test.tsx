@@ -119,7 +119,7 @@ describe('loaner pools', () => {
     expect(within(row).getByText('Active')).toBeVisible();
     // no return date is offered at check-out until the organisation sets one; reminders default to 2 days
     expect(
-      await screen.findByLabelText('Return date offered at check-out (days from today)'),
+      await screen.findByLabelText('Return date offered at check-out (days from today) (optional)'),
     ).toHaveValue(null);
     expect(screen.getByLabelText('Remind the borrower (days before the due date)')).toHaveValue(2);
     await expectNoA11yViolations(container);
@@ -196,7 +196,7 @@ describe('loaner pools', () => {
     const user = userEvent.setup();
     renderApp(<PoolsScreen />);
     const expected = await screen.findByLabelText(
-      'Return date offered at check-out (days from today)',
+      'Return date offered at check-out (days from today) (optional)',
     );
     // the hint says both what an empty value does at check-out and what pools then lend for (ED-24)
     expect(expected).toHaveAccessibleDescription(

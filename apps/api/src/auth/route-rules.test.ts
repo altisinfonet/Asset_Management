@@ -225,6 +225,17 @@ describe('route access rules', async () => {
     }
   });
 
+  it('implements the Support operation as self-service: a person, never an API key (M6-TOPS-06, ED-83)', () => {
+    const support = operations.filter((o) => o.tag === 'Support');
+    expect(support.map((o) => o.operationId)).toEqual(['createSupportRequest']);
+    const route = routes.find(
+      (r) => r.method === 'post' && toTemplate(r.path) === '/v1/support/requests',
+    );
+    expect(route?.rule).toEqual({ kind: 'self-service' });
+    expect(support[0]!.selfService).toBe(true);
+    expect(support[0]!.permission).toBeNull();
+  });
+
   it('implements every Stocktakes operation of the contract (M3-STK-01)', () => {
     const implemented = new Set(routes.map((r) => `${r.method} ${toTemplate(r.path)}`));
     const stocktakes = operations.filter((o) => o.tag === 'Stocktakes');

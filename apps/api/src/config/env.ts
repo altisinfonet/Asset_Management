@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@assettracker/schemas';
 import { z } from 'zod';
 import { parseTrustProxy } from './trust-proxy.js';
 import { versionAtLeast } from './app-version.js';
@@ -388,6 +389,14 @@ const envSchema = z
      * organisation's grant either).
      */
     SUPPORT_SESSION_MINUTES: z.coerce.number().int().min(5).max(240).default(60),
+    /**
+     * Help and support (M6-TOPS-06, ED-83): where a Contact support message is sent (the reference, the organisation,
+     * the person, the plan and the message). Defaults to the address the web and the phone app show
+     * (`SUPPORT_EMAIL` of @assettracker/schemas, a placeholder until the domain is decided).
+     */
+    SUPPORT_EMAIL: z.email().max(254).default(SUPPORT_EMAIL),
+    /** Contact support messages one person may send in an hour (`429 too-many-requests` after that). */
+    SUPPORT_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).max(100).default(5),
     /**
      * The soft asset limit of paid card plans (ED-77 founder question 3, ED-79): over the plan's active-asset limit, a
      * Starter or Pro organisation paid by card may keep adding for this many days (0 = a hard limit), up to

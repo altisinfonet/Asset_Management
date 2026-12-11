@@ -51,7 +51,10 @@ export function MeScreen({
   onRefreshOrganisations = () => undefined,
   accountDeletion = null,
   deleteInfoUrl = null,
+  onOpenHelp,
 }: {
+  /** M6-TOPS-06 (ED-83): opens Help and support (the in-app screen); without it the row links `links.support`. */
+  onOpenHelp?: () => void;
   me: Me | null;
   /** Development runs only (Expo Go, development builds): the server address, read-only. */
   devServerUrl?: string | null;
@@ -309,15 +312,23 @@ export function MeScreen({
         />
         <ListItem
           title="Help and support"
-          subtitle={links.support ? null : "Ask your organisation's administrator"}
+          subtitle={
+            onOpenHelp
+              ? 'Contact the Asset Tracker team'
+              : links.support
+                ? null
+                : "Ask your organisation's administrator"
+          }
           icon="life-buoy"
           iconColor={t.colors.info.text}
-          {...(links.support
-            ? {
-                onPress: () => openLink(links.support!),
-                accessibilityHint: 'Opens the support page in the browser',
-              }
-            : {})}
+          {...(onOpenHelp
+            ? { onPress: onOpenHelp, accessibilityHint: 'Opens Help and support' }
+            : links.support
+              ? {
+                  onPress: () => openLink(links.support!),
+                  accessibilityHint: 'Opens the support page in the browser',
+                }
+              : {})}
           testID="about-support"
         />
         <ListItem

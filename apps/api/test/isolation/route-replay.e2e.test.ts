@@ -641,6 +641,15 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'get /v1/settings/support-access/sessions/:id/activity': [
         notFound('GET', `/v1/settings/support-access/sessions/${c.supportSessionId}/activity`),
       ],
+      // ---- [ED-83] Contact support: B's message is B's own (nothing of A in the answer; A's rows untouched)
+      'post /v1/support/requests': [
+        {
+          method: 'POST',
+          url: '/v1/support/requests',
+          body: { category: 'question', message: `Replay from B about ${c.assetId}` },
+          expect: [201],
+        },
+      ],
       'get /v1/settings/audit-log': [list('/v1/settings/audit-log')],
       'put /v1/settings/audit-log': [
         {
@@ -1932,6 +1941,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        values ($1, $2, $3, 'Replay operator', 'read_only', $4, now() + interval '30 minutes')`,
       [supportSessionId, A.tenantId, supportGrant.body.id, marker],
     );
+    // ED-83: a Contact support message of A (its row is A's; B's replay sends its own)
+    const supportRequest = await a.post('/v1/support/requests', {
+      category: 'question',
+      message: `Replay question ${marker}`,
+    });
+    expect(supportRequest.status, supportRequest.raw).toBe(201);
     // ...and its control-plane half (the console's operator, the cookie's hash), so the catalogue probe covers it
     const supportOperatorId = randomUUID();
     await ownerSql(

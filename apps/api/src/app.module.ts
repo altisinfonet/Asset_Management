@@ -35,6 +35,7 @@ import { RegistryModule } from './registry/index.js';
 import { StockModule } from './stock/index.js';
 import { StocktakesModule } from './stocktakes/index.js';
 import { SupportAccessModule } from './support-access/index.js';
+import { SupportModule } from './support/index.js';
 import { TaggingModule } from './tagging/index.js';
 import { TenancyModule } from './tenancy/index.js';
 
@@ -106,6 +107,8 @@ export class AppModule {
               PlanLimitsModule,
               // M6: the support console, the organisation's side (ED-82)
               SupportAccessModule,
+              // M6: Help and support, the Contact support message (ED-83)
+              SupportModule,
             ]
           : []),
         HealthModule,

@@ -198,6 +198,20 @@ describe('role x operation matrix', () => {
     }
   });
 
+  it('Contact support (ED-83): every role from a browser or the phone; never an API key nor a support session', () => {
+    const op = operations.find((o) => o.operationId === 'createSupportRequest')!;
+    expect(op.selfService).toBe(true);
+    for (const roleKey of roles) {
+      expect(decideAccess(ruleOf(op), subjectOf(roleKey, 'session')), roleKey).toBe('allow');
+      expect(decideAccess(ruleOf(op), subjectOf(roleKey, 'mobile')), roleKey).toBe('allow');
+      expect(decideAccess(ruleOf(op), subjectOf(roleKey, 'api_key')), roleKey).toBe('forbidden');
+      expect(decideAccess(ruleOf(op), subjectOf(roleKey, 'support')), roleKey).toBe('forbidden');
+    }
+    for (const level of ['read_only', 'allow_changes'] as const) {
+      expect(supportVerdict(ruleOf(op), 'POST', level)).not.toBe('allow');
+    }
+  });
+
   it('a mobile access token is decided exactly like a browser session, for every role and operation (ED-44)', () => {
     for (const roleKey of roles) {
       for (const op of operations) {

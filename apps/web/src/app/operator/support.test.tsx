@@ -162,6 +162,8 @@ describe('support mode in the customer app (ED-82)', () => {
     await user.click(screen.getByRole('button', { name: 'User menu' }));
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: /Security/ })).toBeNull();
+    // ED-83: Contact support is the organisation's people's, never a support session's
+    expect(within(menu).queryByRole('menuitem', { name: 'Help and support' })).toBeNull();
     await user.keyboard('{Escape}');
     await expectNoA11yViolations(container);
 

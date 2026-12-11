@@ -82,6 +82,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 | ED-80 | Delete my account (unreleased, in 0.6.5; M6-MOBL-02, AUDIT B.81): `POST /v1/auth/me/deletion` (password, plus TOTP when enrolled) switches the login off at once (disabled, every session, phone sign-in and API key revoked) and schedules the ED-62 person erasure 7 days later (`account.deletion-erase`, hourly, scheduler, retention role); cancellable from the mailed link (a person's own) or by an Administrator (an Administrator's, `POST`/`DELETE /v1/users/{id}/deletion`); `409 last-administrator` for the only active Administrator; "all my logins" mails a confirmation link to each other login of the email (its own factor asked, no organisation learns about another); Administrators notified of items still checked out; web Account > Delete account, phone Me > Delete my account, public `/delete-account` (draft text for the lawyer) | M6 | migration 0580 (`identity.account_deletion`); contract block `[M6-MOBL-02]` (7 operations, problem code `last-administrator`); env `ACCOUNT_DELETION_GRACE_DAYS`, `ACCOUNT_DELETION_CONFIRM_HOURS`; notification `user.account_deleted`; 8 founder questions |
 | ED-81 | Per-plan limits (unreleased, in 0.6.6; M6-TOPS-03, M6-BILL-03, AUDIT B.82): stored files per plan (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; counted by a trigger on attachments, recounted daily; `403 storage-limit-reached` on a new upload only; exports and data-export archives never count); the plan sets the longest audit retention (Free 1, Starter 12, Pro 36 months; the organisation may choose less; a smaller plan applies only after a 30-day notice to the Administrators, existing organisations included); imports and list exports at a time and rows per import per plan (`429 import-quota-exceeded`, `429 export-quota-exceeded`); operator overrides of storage and retention; paid but unfinished sign-ups cancelled and refunded through Razorpay after 7 days (or an operator's task), with a mail; amended 2026-12-10 (founder): over its plan's storage an organisation keeps its files and is refused new uploads, its Administrators are reminded monthly with the day it went over, and after 12 months continuously over (warnings at 30 and 7 days, a full data export offered) the oldest files would be removed down to the limit (decided, NOT built: M6-TOPS-05; Terms of Service) | M6 | migrations 0600 and 0640 (`app.plan_usage`, two `tenant_plan` overrides, the sweep's columns on `billing_subscription`); contract block `[M6-LIMITS]` (2 operations, 334 in all); env `AUDIT_RETENTION_NOTICE_DAYS`, `BILLING_UNFINISHED_SIGNUP_DAYS`, `BILLING_UNFINISHED_REFUND`, `IMPORT_MAX_CONCURRENT` default 4; jobs `plan.limits-check`, `billing.unfinished-signups`; notifications `plan.audit_retention_reduced` and `plan.storage_over_limit`; 8 founder questions |
 | ED-82 | The support console (unreleased, in 0.6.6; M6-TOPS-04, AUDIT B.83): an organisation-wide Administrator grants support access in Settings > Support access (1 hour, 24 hours by default or 7 days; read-only by default, "allow changes" by choice; a note; one grant at a time, revocable, expiring); while it is in force an operator starts a support session from the operator console (the authenticator code again, a reason; at most `SUPPORT_SESSION_MINUTES`, 60, never past the grant) in its own cookie `__Host-at_support`: a separate principal (`actor_type: support`) acting for the granting Administrator, refused every change when read-only (`403 support-read-only`) and a fixed deny-list at every level (`403 support-not-allowed`); every request in the organisation's audit log as the operator, marked support, and in the operator audit log; the Administrators notified at the start; web only | M6 | migration 0620 (`app.support_grant`, `app.support_session`, `identity.support_grant_lookup`, `identity.support_session_lookup`, `actor_type` `support`); contract block `[M6-TOPS-04]` (8 operations, 4 problem codes); env `SUPPORT_SESSION_MINUTES`; job `support.expiry`; notification `support.session_started`; 11 founder questions |
+| ED-83 | Help and support (unreleased, in 0.6.7; M6-TOPS-06, AUDIT B.84): Help and support in the web's user menu (`/help`) and on the phone's Me tab: the guides by title, the support address, Contact support (a subject and a message of 10-5000 characters; `POST /v1/support/requests`, self-service: never an API key or a support session; 5 per person an hour, `429`), stored in the organisation, audited, mailed through the outbox to the support address (the organisation, the person, the plan, the app; never a secret) with a confirmation to the person ("SR-..., we reply by email"); "If we need to look into your data" leads to Settings > Support access (ED-82); one support address for web, phone and API (`packages/schemas`) | M6 | migration 0660 (`app.support_request`); contract block `[M6-TOPS-06]` (1 operation, tag Support); env `SUPPORT_EMAIL`, `SUPPORT_REQUESTS_PER_HOUR`; mail templates `support.request`, `support.request-received`; 10 founder questions |
 
 ## ED-01. `person` is separate from `user_account`
 
@@ -4313,3 +4314,80 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   step kept at session start; per-session allow-lists (for example one module or one record) if customers ask for a
   narrower grant; a "Request support" button for the customer that opens a ticket and proposes a grant.
 - **Milestone.** M6 (unreleased, in 0.6.6).
+
+## ED-83. Help and support: Contact support from the app, stored in the organisation, mailed through the outbox, one support address
+
+- **Context** (founder decision 2026-12-11: customers need a way to reach the Asset Tracker team from inside the app,
+  which also leads into the Support access flow). Until now the only contact was the placeholder address on the public
+  "Delete your account" page; a customer with a question had no way to us from the app, and support access (ED-82)
+  could only be granted, never explained where a customer would look for help.
+- **Decision** (unreleased, in 0.6.7).
+  - **Where.** Web: **Help and support** in the user menu (next to Security and Notification settings; also in the
+    command palette), the page `/help`. Phone: a **Help and support** row on the Me tab opening its own screen. The web
+    menu item is not offered in a support session (ED-82), and the route refuses one.
+  - **What the page shows.** A short intro; **Contact support** (below); **Email us** with the support address (a
+    `mailto:` link); **If we need to look into your data** (support may ask an Administrator to grant support access in
+    Settings > Support access; an Administrator gets the link to that page, anybody else reads "ask your
+    Administrator"; support looks in through the web app only); **Guides** by title (the user guides of docs/guides are
+    not served by the app or any site yet: the titles only, with "ask us and we send the one you need"; STATUS tracks
+    publishing them).
+  - **Contact support.** A subject (Question, Something is not working, Billing, Other; Question by default) and a
+    message (required, 10-5000 characters after trimming); "You may reply to" shows the signed-in person's email,
+    read-only. Sent with `POST /v1/support/requests` (operationId `createSupportRequest`, tag Support): **self-service**
+    (a browser session or the phone app; never an API key, never a support session: `403`), an optional
+    `Idempotency-Key` like every create, `422 validation` with a pointer, and at most `SUPPORT_REQUESTS_PER_HOUR` (new
+    setting, default 5) messages per person in the last hour (`429 too-many-requests` with `Retry-After`; counted from
+    the stored rows under a per-person advisory lock, so two tabs cannot both pass). The answer: the id, the
+    **reference** (`SR-` and eight Crockford base-32 characters of the id's random bits), the category, `reply_to` and
+    the time; the page shows "We received your message SR-...; we reply by email" and a toast.
+  - **Stored in the organisation.** Migration **0660** (expand-only): tenant table `app.support_request` (`user_id`,
+    `reference` unique per organisation, `category`, `message`, `app_version`, `user_agent`), made by
+    `app.create_tenant_table` (FORCE RLS, the standard policy, `app_user` SELECT and INSERT only: a message is never
+    changed by the app). It is the organisation's own record: exported with the full data export (`support_requests`),
+    erased with the organisation, covered by the catalogue probe and the route-replay harnesses.
+  - **Audit and outbox.** In the same transaction: the audit entry `support.request.created` (the reference, the
+    category, the length of the message and the app version; never the text) and the outbox event
+    `support_request.created` (ids only; not a webhook event). The relay's subscriber then sends two emails through the
+    mail port (stored encrypted, sent by the `mail.send` job, so they exist if and only if the message was stored, and a
+    redelivered event never mails twice):
+    - to the **support address** (`SUPPORT_EMAIL`): the reference and category in the subject, the organisation (name,
+      slug, id), the person (name, email, roles), the plan (name, payment, lapsed or in grace), the app version, the
+      server version, the user agent, the time and the message as written; never a session, token, key or IP address;
+    - to the **person**: "We received your message SR-...; we reply by email", with a copy of the message.
+  - **One support address.** `SUPPORT_EMAIL` in `packages/schemas/src/support.ts` (`support@assettrack.com`, a
+    placeholder until the domain is decided) is the one place it is written: the web's Help and support page and the
+    public "Delete your account" page (the address moved out of its i18n catalogue), the phone app's screen, and the
+    default of the API's `SUPPORT_EMAIL` setting (where messages go; set it only if the receiving mailbox differs). The
+    shared schema `supportRequestCreateSchema` (categories, 10-5000) is used by the API, the web and the phone alike.
+- **Founder questions** (each answered by our recommendation; built as recommended):
+  1. **Help desk or a mailbox.** Recommendation: a shared mailbox first (the emails carry the reference in the subject,
+     so replies thread); move to a help desk (Zoho Desk or Freshdesk, both take mail in) when the volume needs
+     assignment and response times. FOUNDER-TODO.
+  2. **The address.** Recommendation: `support@<the product domain>` once the domain is decided; until then the
+     placeholder, changed in one file.
+  3. **Who may write.** Recommendation: every signed-in person of an organisation, every role; not an API key (a script
+     should not open tickets) and not a support session (our own staff).
+  4. **Subjects.** Recommendation: four (Question, Something is not working, Billing, Other); the team triages from
+     the subject line.
+  5. **Limit.** Recommendation: 5 messages per person per hour; enough for a real conversation, too few for a flood.
+  6. **What the email to support contains.** Recommendation: everything needed to answer without asking back (the
+     organisation, the person and their roles, the plan, app and server versions, the user agent) and nothing secret.
+  7. **A confirmation to the person.** Recommendation: yes, with the reference, so they can quote it and know it
+     arrived.
+  8. **Keep the messages.** Recommendation: yes, in the organisation (its own data: exported with it, erased with it);
+     no screen lists them yet.
+  9. **Operator console list.** Recommendation: not now; the mailbox is the list. A read-only "Support requests" list in
+     the operator console is a follow-up (Later).
+  10. **Guides.** Recommendation: titles on the page now; link them once they are published (a docs site or pages of
+      the web app).
+- **Rationale.** Storing the message before mailing it, and mailing through the outbox, means a message is never lost
+  to an SMTP hiccup and never mailed twice; it also leaves the organisation a record of what its people asked. Making
+  the route self-service reuses the existing rule (a person only, never a key or support) instead of a new permission.
+  One constant for the address removes the copies that would otherwise drift.
+- **Consequences.** Migration 0660. Settings `SUPPORT_EMAIL`, `SUPPORT_REQUESTS_PER_HOUR`. Mail templates
+  `support.request`, `support.request-received`. Contract block `[M6-TOPS-06]` (1 operation, 343 in all; tag Support;
+  schemas `SupportRequestCreate`, `SupportRequest`). Web `/help`; phone Help and support. User guide 25. Tests: AUDIT
+  B.84.
+- **Later.** The operator console's read-only "Support requests" list; publishing the guides and linking them; a
+  "Request support access" step that proposes a grant from a message (ED-82 Later); a screenshot attached to a message.
+- **Milestone.** M6 (unreleased, in 0.6.7).

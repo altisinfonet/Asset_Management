@@ -46,6 +46,28 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.6.7)
 
+### Added
+
+- **Help and support** (M6-TOPS-06, ED-83, founder decision 2026-12-11; AUDIT B.84; user guide
+  [25](guides/25-get-help.md)). Web: **Help and support** in the user menu (and the command palette) opens `/help`:
+  **Contact support** (Question / Something is not working / Billing / Other and a message of 10-5000 characters;
+  "You may reply to" shows your sign-in email), answered with a reference **SR-...** and "We reply by email";
+  **Email us** with the support address; **If we need to look into your data** (Administrators get the link to
+  Settings > Support access, everybody else "ask your Administrator"); the **Guides** by title (not online yet).
+  Phone: a **Help and support** row on the Me tab with the address (tap to email), the same form and the support
+  access text. Not offered in a support session.
+- **`POST /v1/support/requests`** (`createSupportRequest`, tag Support; contract block `[M6-TOPS-06]`, 343
+  operations): a signed-in person's message (browser or phone; never an API key or a support session, `403`), with
+  `Idempotency-Key`, `422` for a short or long message, and at most `SUPPORT_REQUESTS_PER_HOUR` (5) per person an hour
+  (`429` with `Retry-After`). Stored in the organisation (**migration 0660**, `app.support_request`, FORCE RLS, in the
+  full data export as `support_requests`), audited (`support.request.created`, without the text), and mailed through
+  the outbox: to `SUPPORT_EMAIL` with the reference, the organisation (name, slug, id), the person and roles, the plan,
+  the app and server versions, the user agent and the message (never a secret), and a confirmation to the person.
+- **One support address** for the web, the phone and the API: `SUPPORT_EMAIL` in `packages/schemas/src/support.ts`
+  (`support@assettrack.com`, a placeholder until the domain is decided); the public "Delete your account" page reads it
+  from there now. New settings `SUPPORT_EMAIL` (default: that address) and `SUPPORT_REQUESTS_PER_HOUR` (5). New mail
+  templates `support.request` and `support.request-received`.
+
 ### Changed
 
 - **Form labels say "(optional)" instead of "(required)"** (founder 2026-12-11, design system W8, the GOV.UK pattern).

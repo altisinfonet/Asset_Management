@@ -1767,6 +1767,33 @@ model support_grant {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model support_request {
+  id           String       @id @db.Uuid
+  tenant_id    String       @db.Uuid
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime     @default(now()) @db.Timestamptz(6)
+  created_by   String?      @db.Uuid
+  updated_by   String?      @db.Uuid
+  archived_at  DateTime?    @db.Timestamptz(6)
+  version      Int          @default(1)
+  user_id      String       @db.Uuid
+  reference    String
+  category     String
+  message      String
+  app_version  String?
+  user_agent   String?
+  tenant       tenant       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account user_account @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, reference], map: "support_request_reference_key")
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at(sort: Desc), id(sort: Desc)], map: "support_request_tenant_created_idx")
+  @@index([tenant_id, user_id, created_at(sort: Desc)], map: "support_request_user_idx")
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model support_session {
   id            String        @id @db.Uuid
   tenant_id     String        @db.Uuid
@@ -1860,6 +1887,7 @@ model tenant {
   stocktake               stocktake[]
   stocktake_item          stocktake_item[]
   support_grant           support_grant[]
+  support_request         support_request[]
   support_session         support_session[]
   tenant_onboarding       tenant_onboarding?
   transfer                transfer[]
@@ -1958,6 +1986,7 @@ model user_account {
   stocktake_item_stocktake_item_tenant_id_flagged_byTouser_account  stocktake_item[]          @relation("stocktake_item_tenant_id_flagged_byTouser_account")
   stocktake_item_stocktake_item_tenant_id_resolved_byTouser_account stocktake_item[]          @relation("stocktake_item_tenant_id_resolved_byTouser_account")
   support_grant                                                     support_grant[]
+  support_request                                                   support_request[]
   tenant                                                            tenant                    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   account_deletion                                                  account_deletion?
   credential                                                        credential?

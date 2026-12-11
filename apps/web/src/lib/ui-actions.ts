@@ -501,6 +501,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/stocktakes/api.ts'],
   },
   {
+    operationId: 'createSupportRequest',
+    method: 'POST',
+    path: '/v1/support/requests',
+    usedIn: ['lib/support/api.ts'],
+  },
+  {
     operationId: 'createUser',
     method: 'POST',
     path: '/v1/users',

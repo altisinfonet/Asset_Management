@@ -36,6 +36,7 @@ import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { accountDeletionHandlers } from './account-deletion-handlers';
+import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
 import { pendingSignupLogin, planHandlers } from './plan-handlers';
 import {
@@ -353,6 +354,8 @@ export const handlers: HttpHandler[] = [
   ...orgSwitchHandlers,
   // M6-MOBL-02 (ED-80): Delete my account, its mailed links, an Administrator's Delete account
   ...accountDeletionHandlers,
+  // M6-TOPS-06 (ED-83): Contact support
+  ...helpHandlers,
   ...operatorHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,

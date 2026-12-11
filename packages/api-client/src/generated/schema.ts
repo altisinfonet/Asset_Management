@@ -5275,6 +5275,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/support/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Contact support
+         * @description Sends a message to the Asset Tracker support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).
+         */
+        post: operations["createSupportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users": {
         parameters: {
             query?: never;
@@ -12640,6 +12660,38 @@ export interface components {
         };
         OperatorSupportSessionList: {
             data: components["schemas"]["OperatorSupportSession"][];
+        };
+        SupportRequestCreate: {
+            /**
+             * @description What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.
+             * @enum {string}
+             */
+            category: "question" | "problem" | "billing" | "other";
+            /** @description What you need, in your own words: 10 to 5000 characters (after trimming). Do not send passwords or keys. */
+            message: string;
+            /** @description Optional: the version of the app the message is sent from (the phone app sends its own). Without it the `X-App-Version` header is used, if any. */
+            app_version?: string;
+        };
+        SupportRequest: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description What to quote when you write to support about this message.
+             * @example SR-0H2K9TQZ
+             */
+            reference: string;
+            /**
+             * @description What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.
+             * @enum {string}
+             */
+            category: "question" | "problem" | "billing" | "other";
+            /**
+             * Format: email
+             * @description Where support replies: the signed-in person's email address.
+             */
+            reply_to: string;
+            /** Format: date-time */
+            created_at: string;
         };
     };
     responses: {
@@ -42944,6 +42996,120 @@ export interface operations {
             404: components["responses"]["NotFound"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createSupportRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "category": "problem",
+                 *       "message": "Labels print blank on our Brother QL-820 since this morning.",
+                 *       "app_version": "0.6.7"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SupportRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Sent: the reference, and where support replies. */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "reference": "SR-0H2K9TQZ",
+                     *       "category": "question",
+                     *       "reply_to": "maria.lopez@example.org",
+                     *       "created_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SupportRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a signed-in person (an API key, or a support session: `support-not-allowed`), a bad CSRF token, a limited session or a suspended organisation. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-not-allowed`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No category, a message shorter than 10 or longer than 5000 characters, or an unknown field. Codes: `validation`, `idempotency-key-reuse`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description More than `SUPPORT_REQUESTS_PER_HOUR` (5) messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listUsers: {

@@ -105,6 +105,11 @@ describe('AppShell navigation', () => {
       'href',
       '/account/notifications',
     );
+    // ED-83: Help and support, next to the personal settings
+    expect(screen.getByRole('menuitem', { name: 'Help and support' })).toHaveAttribute(
+      'href',
+      '/help',
+    );
     owner.unmount();
 
     // a viewer reads both (every built-in role holds the read permissions)

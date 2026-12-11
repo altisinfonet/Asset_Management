@@ -200,6 +200,12 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     exclude: ['storage_key', 'thumb_key', 'etag'],
   },
   {
+    file: 'support_requests',
+    table: 'support_request',
+    description:
+      'Messages sent to the Asset Tracker team from Help and support (ED-83): who, when, the reference, the category and the message.',
+  },
+  {
     file: 'audit_log',
     table: 'audit_log',
     description: `The audit log of the last ${AUDIT_WINDOW_DAYS} days (who did what, when, from where).`,

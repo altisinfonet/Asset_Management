@@ -40,6 +40,8 @@ const NEVER: readonly RegExp[] = [
   /^\/v1\/notifications/,
   /^\/v1\/notification-preferences/,
   /^\/v1\/saved-views/,
+  // ED-83: Contact support is a self-service route (a person's own message)
+  /^\/v1\/support\//,
   /^\/v1\/settings\/(support-access|organisation|audit-log)/,
   /^\/v1\/audit-log/,
   /^\/v1\/api-keys/,

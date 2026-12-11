@@ -51,6 +51,7 @@ export default function SignedInLayout() {
       <Stack.Screen name="loan-desk" />
       <Stack.Screen name="person/[id]" />
       <Stack.Screen name="queue" />
+      <Stack.Screen name="help" />
       <Stack.Screen name="stocktakes" />
       <Stack.Screen name="stocktake-new" />
       <Stack.Screen name="stocktake/[id]" />

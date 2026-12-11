@@ -32,6 +32,7 @@ import { apiKeysMessages } from './api-keys';
 import { planMessages } from './plan';
 import { accountDeletionMessages } from './account-deletion';
 import { supportMessages } from './support';
+import { helpMessages } from './help';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -606,6 +607,7 @@ export const en = {
   ...planMessages,
   ...accountDeletionMessages,
   ...supportMessages,
+  ...helpMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

@@ -57,6 +57,25 @@ export const supportAccessApi = {
   },
 };
 
+export type SupportRequest = S['SupportRequest'];
+export type SupportRequestCreate = S['SupportRequestCreate'];
+export type SupportCategory = SupportRequest['category'];
+
+/** What the web app says it is in a Contact support message (the email also has the browser's user agent). */
+export const WEB_APP_VERSION = 'web';
+
+/**
+ * Help and support (M6-TOPS-06, ED-83): `POST /v1/support/requests`, a Contact support message of the signed-in
+ * person (a browser session; never an API key nor a support session). The client adds an `Idempotency-Key`, so a
+ * retried send is stored once.
+ */
+export const supportRequestsApi = {
+  async create(body: SupportRequestCreate): Promise<SupportRequest> {
+    const { data } = await http().POST('/v1/support/requests', { body });
+    return data as SupportRequest;
+  },
+};
+
 /**
  * The support session this browser is in (`auth.method: support`, `Me.support`), or null for anybody
  * else. In support mode the shell shows the banner and leaves out what a support session can never do.

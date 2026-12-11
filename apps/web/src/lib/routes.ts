@@ -25,6 +25,8 @@ export const routes = {
   mfaEnrol: (next?: string) =>
     next && next !== '/' ? `/mfa/enroll?next=${encodeURIComponent(next)}` : '/mfa/enroll',
   security: '/account/security',
+  /** M6-TOPS-06 (ED-83): Help and support (guides, the support address, Contact support), in the user menu. */
+  help: '/help',
   /** M6-MOBL-02 (ED-80): Account > Delete account, and the public pages around it. */
   deleteAccount: '/account/delete',
   accountDeleted: '/account-deleted',

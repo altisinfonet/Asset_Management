@@ -153,6 +153,8 @@ tags:
     description: "Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person."
   - name: Billing
     description: The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by clients.
+  - name: Support
+    description: "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Asset Tracker team look into your data is Settings > Support access (tag Organisation, ED-82)."
 paths:
   /v1/accessories:
     get:
@@ -32656,6 +32658,130 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/stocktakes/0193c1a0-551c-7691-80a4-b642563f546f/variance" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/support/requests:
+    post:
+      tags:
+        - Support
+      operationId: createSupportRequest
+      summary: Contact support
+      description: 'Sends a message to the Asset Tracker support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).'
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportRequestCreate"
+            example:
+              category: problem
+              message: Labels print blank on our Brother QL-820 since this morning.
+              app_version: 0.6.7
+      responses:
+        "201":
+          description: "Sent: the reference, and where support replies."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportRequest"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                reference: SR-0H2K9TQZ
+                category: question
+                reply_to: maria.lopez@example.org
+                created_at: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a signed-in person (an API key, or a support session: `support-not-allowed`), a bad CSRF token, a limited session or a suspended organisation. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `support-not-allowed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - support-not-allowed
+        "422":
+          description: "No category, a message shorter than 10 or longer than 5000 characters, or an unknown field. Codes: `validation`, `idempotency-key-reuse`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - idempotency-key-reuse
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "More than `SUPPORT_REQUESTS_PER_HOUR` (5) messages from this person in the last hour (or the general rate limit). See `Retry-After`; or email support. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/support/requests" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"category":"problem","message":"Labels print blank on our Brother QL-820 since this morning.","app_version":"0.6.7"}'
   /v1/users:
     get:
       tags:
@@ -51253,6 +51379,64 @@ components:
             $ref: "#/components/schemas/OperatorSupportSession"
       required:
         - data
+    SupportRequestCreate:
+      type: object
+      properties:
+        category:
+          type: string
+          enum:
+            - question
+            - problem
+            - billing
+            - other
+          description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.'
+        message:
+          type: string
+          minLength: 10
+          maxLength: 5000
+          description: "What you need, in your own words: 10 to 5000 characters (after trimming). Do not send passwords or keys."
+        app_version:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: "Optional: the version of the app the message is sent from (the phone app sends its own). Without it the `X-App-Version` header is used, if any."
+      required:
+        - category
+        - message
+      additionalProperties: false
+    SupportRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          pattern: ^SR-[0-9A-HJKMNP-TV-Z]{8}$
+          examples:
+            - SR-0H2K9TQZ
+          description: What to quote when you write to support about this message.
+        category:
+          type: string
+          enum:
+            - question
+            - problem
+            - billing
+            - other
+          description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.'
+        reply_to:
+          type: string
+          format: email
+          description: "Where support replies: the signed-in person's email address."
+        created_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - reference
+        - category
+        - reply_to
+        - created_at
 x-problem-codes:
   bad-request:
     status:

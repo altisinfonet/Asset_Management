@@ -126,7 +126,6 @@ export const accountDeletionMessages = {
       cancelConfirm: 'Cancel deletion',
       cancelled: 'The deletion of {name} is cancelled.',
     },
-    signInFooter: 'Delete your account',
   },
   deleteAccountInfo: {
     title: 'Delete your Asset Tracker account',

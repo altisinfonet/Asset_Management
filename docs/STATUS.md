@@ -893,7 +893,7 @@ external pen test wait on the founder.
   while its queue holds actions.
 - **Administrators:** Settings > Users > Delete account and Cancel account deletion; a deletion the person asked for
   is theirs to cancel.
-- **Public page:** `/delete-account` (no sign-in), linked from the sign-in page, the phone and the "being deleted" page;
+- **Public page:** `/delete-account` (no sign-in), linked from the phone and the "being deleted" page (not from the sign-in page, founder 2026-12-11);
   draft text for the lawyer; the final URL will be on the marketing site.
 - **Founder questions** (recommendations built): ED-80 1-8 (7 days of grace; closing an organisation by support for
   now; data export archives deleted with an erasure; the Administrators' notification names the person; the support

@@ -85,6 +85,8 @@ Each plan now also limits stored files, how long the audit log is kept and how m
 
 ### Changed
 
+- **The sign-in page no longer links to Delete your account** (founder 2026-12-11): the public page `/delete-account`
+  stays (the app stores ask for its address) and is linked from the phone and the "being deleted" page; ED-80 amended.
 - **Plan limits: Settings > Plan and billing redesigned** (founder review 2026-12-10): one width for the whole page, a
   summary card (plan, how it is paid, the price "₹3,499 a month", renewal or end, the payment state, Show invoices and
   Cancel subscription), a usage card (active assets, storage, licences, users and the audit retention, each warning in

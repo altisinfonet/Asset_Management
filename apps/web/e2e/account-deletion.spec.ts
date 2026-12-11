@@ -4,8 +4,8 @@ import { expect, gotoApp, test } from './fixtures';
 
 /**
  * M6-MOBL-02 (ED-80): "Delete my account" against the mock API: Account > Security > Delete my account, the
- * refusal for the only Administrator, the public "being deleted" page, the public `/delete-account` page linked from
- * the sign-in page, and the cancel link.
+ * refusal for the only Administrator, the public "being deleted" page, the public `/delete-account` page (not linked
+ * from the sign-in page, founder 2026-12-11), and the cancel link.
  */
 test.describe('delete my account', () => {
   test.describe('a person who may delete their account', () => {
@@ -51,12 +51,12 @@ test.describe('delete my account', () => {
   test.describe('public pages', () => {
     test.use({ session: 'none' });
 
-    test('the sign-in page links to /delete-account, which works without signing in', async ({
+    test('/delete-account works without signing in; the sign-in page does not link to it', async ({
       page,
     }) => {
       await page.goto('/login');
-      await page.getByRole('link', { name: 'Delete your account' }).click();
-      await expect(page).toHaveURL(/\/delete-account\/?$/);
+      await expect(page.getByRole('link', { name: /Delete your account/ })).toHaveCount(0);
+      await page.goto('/delete-account');
       await expect(
         page.getByRole('heading', { level: 1, name: 'Delete your Asset Tracker account' }),
       ).toBeVisible();

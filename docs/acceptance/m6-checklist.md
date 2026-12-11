@@ -179,8 +179,8 @@ Administrator's Delete account and the public page (M6-MOBL-02; ED-80; user guid
 | #   | Do this | Expected | OK / Not OK |
 | --- | ------- | -------- | ----------- |
 | D1  | Sign in as `owner@acme.example`. **Settings > Users > Invite user**: `del1@example.com` and `del2@example.com` (Viewer), `del3@example.com` (Viewer). Accept each invitation from Mailpit with a password you note | Three new active users | |
-| D2  | Sign out; open http://localhost:3001/login | Under the form: **Delete your account** | |
-| D3  | Press **Delete your account** | The public page **Delete your Asset Tracker account** without signing in: how (app, web, email), what is deleted, what is kept, how long it takes, the draft notice | |
+| D2  | Sign out; open http://localhost:3001/login | No **Delete your account** link on the sign-in page | |
+| D3  | Open http://localhost:3001/delete-account | The public page **Delete your Asset Tracker account** without signing in: how (app, web, email), what is deleted, what is kept, how long it takes, the draft notice | |
 | D4  | Sign in as `owner@acme.example`, open the menu under your name > **Security** > **Delete my account...** | **Delete my account**: "You are the only Administrator of Acme..." with **Open Users** and **Open Data export**; no password field | |
 | D5  | Sign in as `del1@example.com` > **Security** > **Delete my account...**. Type a wrong password and your email, press **Delete my account** | "The password or code is incorrect." | |
 | D6  | Type the right password, type the email, press **Delete my account** | **Your account is being deleted**, the date 7 days ahead. Mailpit: "Your Asset Tracker account in Acme is being deleted" with **Cancel the deletion**. Signing in as `del1` fails | |

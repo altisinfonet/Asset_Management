@@ -3916,8 +3916,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     would be lost with the sign-in; "Open the queue"). After the result the person taps Done and the phone signs out
     locally (the server already ended the sign-in). About has **Deleting your account**, opening the public page
     (`expo.extra.links.deleteAccount`, else `<server>/delete-account`).
-  - **The public page** `/delete-account` (no sign-in, no API call; linked from the sign-in page, the phone's Me and the
-    "being deleted" page): how (in the app, on the web, by email to support), what is deleted and kept, the timing.
+  - **The public page** `/delete-account` (no sign-in, no API call; linked from the phone's Me and the
+    "being deleted" page; not from the sign-in page, founder 2026-12-11): how (in the app, on the web, by email to support), what is deleted and kept, the timing.
     Its texts are a **draft for the lawyer** (marked in the source and on the page). The final public URL will be on the
     marketing site (`assettrack.com/delete-account`, F-03); until then this page is the store link.
 - **Rationale.** Switching off at once satisfies the person and the stores immediately and stops any further use;

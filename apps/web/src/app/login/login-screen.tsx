@@ -229,14 +229,6 @@ export function LoginScreen() {
           ) : null}
         </AuthCard>
       ) : null}
-      {step.kind === 'credentials' ? (
-        // M6-MOBL-02 (ED-80): the public page on deleting an account, below the card
-        <p className="text-sm">
-          <Link href={routes.deleteAccountInfo} className={authLinkClass}>
-            {t('accountDeletion.signInFooter')}
-          </Link>
-        </p>
-      ) : null}
 
       {step.kind === 'tenant' ? (
         <TenantStep

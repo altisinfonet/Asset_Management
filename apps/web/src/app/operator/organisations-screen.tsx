@@ -5,7 +5,6 @@ import {
   CircleCheck,
   CirclePause,
   Hourglass,
-  Mail,
   MoreHorizontal,
   Plus,
   Search,
@@ -284,7 +283,6 @@ export function OrganisationsScreen() {
             <DropdownMenuContent align="end">
               {row.owner_status === 'invited' && row.status === 'active' ? (
                 <DropdownMenuItem disabled={resending === row.id} onSelect={() => void resend(row)}>
-                  <Mail aria-hidden className="size-4" />
                   {t('operator.organisations.actions.resend')}
                 </DropdownMenuItem>
               ) : null}

@@ -141,10 +141,19 @@ The lawyer and the pictures take the longest.
 - [ ] **Support routine** (F-27): response targets and incident message templates.
 - [ ] **Decide** whether to get a security review before partners put real data in (F-29). Decision only. The internal review (2026-12, M4-SHA-04) **recommends yes**: a 3-5 day external test of the staging Cloud stack before the first partner's data, see [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6, which also lists three smaller founder items (SR-14, SR-15, SR-17).
 - [ ] **Business insurance** (cyber / tech E&O, F-28): before partner data is on the beta.
-- [x] **Payment provider** (F-17): **Razorpay**, decided 2026-12-10 (plan decision 33).
+- [x] **Payment providers** (F-17): **several providers, managed in the operator console** (founder 2026-12-14,
+      amends plan decision 33): Razorpay, Stripe, Cashfree and PayU; the operator adds, enables, disables and removes
+      them, enters their keys there and sets which one is used (for example per currency). Providers **only receive
+      payments**: plans, prices, renewals, grace, invoices and GST are ours. Renewals charge the saved card or UPI
+      AutoPay mandate (RBI e-mandate rules: pre-debit notice, approval above Rs 15,000). Being built (0.7.0).
+- [ ] **For our GST invoices** (0.7.0): the company's **legal name, registered address, GSTIN and state** (for
+      CGST+SGST or IGST), and your accountant's confirmation of the **SAC code** (proposed 998314) and the 18 % rate.
+- [ ] **Provider accounts** in the company's name for each provider you want: **Stripe**, **Cashfree**, **PayU**
+      (Razorpay below). Each needs its KYC and **recurring payments / e-mandates** switched on; the keys are entered
+      later in the operator console, never sent in a chat or an email.
 - [ ] **Razorpay business account** in the company's name: complete its verification (KYC: company documents, PAN,
-      GSTIN, bank account) and ask for **Subscriptions** (and **international cards** if customers abroad should pay by
-      card; ED-79 question 7).
+      GSTIN, bank account) and ask for **recurring payments (card e-mandates and UPI AutoPay)** (and **international
+      cards** if customers abroad should pay by card; ED-79 question 7). Razorpay Subscriptions are no longer needed.
 - [x] **Razorpay test keys**: done; the payments are built on them (ED-79, unreleased 0.6.3) and the live check passed
       17 of 17 on 2026-12-10.
 - [ ] **Try the payments in test mode**: the [M6 checklist](acceptance/m6-checklist.md), "Razorpay test mode" (about an
@@ -152,8 +161,8 @@ The lawyer and the pictures take the longest.
       defaults (a "yes" is enough): no proration on Change plan (refund by hand on request), 7 days of grace after a
       failed payment, the soft limit (30 days, 20 % over) on paid card plans, subscriptions of 10 years. (Paid but
       unfinished sign-ups are now cancelled and refunded automatically after 7 days, ED-81 question 7.)
-- [ ] **GST settings in Razorpay** (ED-79 question 4): complete the GSTIN and tax settings in the dashboard before live
-      mode, so Razorpay's invoices carry GST. Ask your accountant which GST rate applies.
+- [x] ~~**GST settings in Razorpay**~~: no longer needed from 0.7.0, our own GST invoices replace Razorpay's (see
+      "For our GST invoices" above).
 - [ ] **Live mode** (after the KYC, the GST settings and the prices): generate the **live keys** and set up the **live
       webhook** (`https://<api host>/v1/billing/razorpay/webhook`, the events and a secret; I give you the exact steps,
       [engineering/razorpay.md](engineering/razorpay.md)); the key secret and the webhook secret go into the Cloud's

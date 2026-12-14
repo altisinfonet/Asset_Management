@@ -1074,6 +1074,18 @@ external pen test wait on the founder.
   (AUDIT B.88); no operator approval of a second Free organisation (plan decision 30, AUDIT B.86).
 - One eye on password fields in Edge; the Usage card on Settings > Plan and billing in one shape.
 
+### In progress (0.7.0) 🟡 — several payment providers, our own billing
+
+- **Decision** (founder 2026-12-14, amends plan decision 33): several payment providers (Razorpay, Stripe, Cashfree,
+  PayU) that the operator adds, enables, disables and removes in the operator console, with routing rules (for
+  example per currency). Providers **only receive payments**; our system owns plans, prices, subscriptions and
+  renewals, grace and dunning, upgrades and downgrades, and the GST tax invoices (our own numbers per financial
+  year, CGST+SGST or IGST). Renewals charge the customer's saved card or UPI AutoPay mandate, within the RBI
+  e-mandate rules (the provider's pre-debit notice; the customer's approval for a charge above Rs 15,000).
+- **Phase 1, being built:** the billing engine, invoices, the operator's Payment providers page and routing rules,
+  Razorpay reworked to recurring payments (no Razorpay Subscriptions), a fake provider for tests.
+- **Phase 2:** the Stripe, Cashfree and PayU adapters.
+
 ## 4. Waiting on the founder 👤
 
 Everything in one list, in plain words and grouped by when it is needed: [FOUNDER-TODO.md](FOUNDER-TODO.md).
@@ -1108,7 +1120,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [ ] Self-service sign-up (ED-78), built as recommended: no CAPTCHA (honeypot, timing check, daily limits); the daily
       limits 20 per address, 5 mails per email, 3 organisations per email, 5 per address; `SIGNUP_ENABLED` off in
       production until you open it at the launch.
-- [ ] Razorpay business account (decision 33, chosen 2026-12-10): KYC, Subscriptions (and international cards if wanted) turned on; test keys done (the live check passed 2026-12-10). Payments are built (ED-79, released in 0.6.3): run the [M6 checklist](acceptance/m6-checklist.md) "Razorpay test mode", complete the GST settings in Razorpay, then live keys and the live webhook ([razorpay.md](engineering/razorpay.md)).
+- [ ] Razorpay business account (decision 33, chosen 2026-12-10; several providers from 0.7.0): KYC, recurring payments (and international cards if wanted) turned on; test keys done (the live check passed 2026-12-10). Payments are built (ED-79, released in 0.6.3): run the [M6 checklist](acceptance/m6-checklist.md) "Razorpay test mode", complete the GST settings in Razorpay, then live keys and the live webhook ([razorpay.md](engineering/razorpay.md)).
 - [ ] Razorpay payments (ED-79), built as recommended: no proration on Change plan, 7 days of grace after a failed payment, the soft limit (30 days, +20 %) on paid card plans, paid but unfinished sign-ups reused (check the Razorpay dashboard weekly), subscriptions of 10 years.
 - [x] Provisional prices (plan decision 34, 2026-12-10): Starter ₹3,499 a month / ₹34,990 a year, Pro ₹10,999 a month / ₹1,09,990 a year, before GST; test-mode Razorpay plans created; to be validated with design partners (F-23). ED-79's other questions accepted as recommended.
 - [ ] Cloud set-up (F-16), decided 2026-12-10 (plan decision 35): Coolify hosts the Cloud for M6, with PostgreSQL on the

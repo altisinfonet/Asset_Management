@@ -118,6 +118,8 @@ export interface ProviderCheckoutDto {
   order_id: string | null;
   customer_id: string | null;
   recurring: boolean;
+  /** A hosted checkout reached by a form POST (PayU): the page posts these fields there; null for a script checkout. */
+  form: { action: string; method: 'POST'; fields: Record<string, string> } | null;
   amount: number;
   currency: string;
   /** Our subscription's reference (`sub_...`); kept for 0.6.x clients (deprecated). */
@@ -488,6 +490,7 @@ export class BillingEngine {
         order_id: started.checkout.orderId,
         customer_id: started.checkout.customerId,
         recurring: started.checkout.recurring,
+        form: started.checkout.form ?? null,
         amount: amounts.total,
         currency,
         subscription_id: reference,
@@ -551,6 +554,59 @@ export class BillingEngine {
       { cause: 'checkout', ...(actorId ? { actorId } : {}) },
     );
     return (await this.subscription(sub.id))!;
+  }
+
+  /**
+   * A hosted checkout's return (PayU, ED-85 phase 2): the provider posts the customer's browser back to
+   * `POST /v1/billing/checkout-return/{checkoutId}` (no session: a cross-site form POST carries no cookie). The
+   * provider's answer is verified like a confirmation (its hash over OUR order id and amount, then the payment asked of
+   * the provider itself) and a verified payment is marked paid here; the browser is then sent to the page that
+   * confirms it through the API with the session (`result`: `paid`, `pending` or `failed`). Nothing in the answer is
+   * trusted on its own; a refused answer changes nothing.
+   */
+  async checkoutReturn(
+    checkoutId: string,
+    response: CheckoutResponse,
+  ): Promise<{ result: 'paid' | 'pending' | 'failed'; owner: 'tenant' | 'signup' | null }> {
+    const pay = await this.payment(Prisma.sql`id = ${checkoutId}::uuid`);
+    if (!pay || !pay.provider_order_id) return { result: 'failed', owner: null };
+    const sub = await this.subscription(pay.subscription_id);
+    const owner = sub?.tenant_id ? 'tenant' : 'signup';
+    if (pay.status === 'paid') return { result: 'paid', owner };
+    if (pay.status !== 'created') return { result: 'failed', owner };
+    const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
+    if (!provider) return { result: 'failed', owner };
+    try {
+      const result = await provider.adapter.verifyCheckout(
+        {
+          providerOrderId: pay.provider_order_id,
+          amount: n(pay.amount_total),
+          currency: pay.currency,
+        },
+        response,
+      );
+      await this.markPaid(
+        pay,
+        {
+          providerPaymentId: result.providerPaymentId!,
+          providerOrderId: pay.provider_order_id,
+          mandate: result.mandate,
+        },
+        { cause: 'checkout' },
+      );
+      return { result: 'paid', owner };
+    } catch (err) {
+      if (err instanceof VerificationError) {
+        if (err.reason === 'status_pending') return { result: 'pending', owner };
+        if (err.reason !== 'status_failure') {
+          this.logger.warn(`checkout return of ${pay.id} refused: ${err.reason}`);
+        }
+        return { result: 'failed', owner };
+      }
+      // the provider could not be asked: its webhook (or the page's own confirmation) completes the payment
+      this.logger.warn(`checkout return of ${pay.id}: the provider could not be asked`);
+      return { result: 'pending', owner };
+    }
   }
 
   // ---------------------------------------------------------------------------------- paid / failed
@@ -1443,6 +1499,7 @@ export class BillingEngine {
         order_id: started.checkout.orderId,
         customer_id: started.checkout.customerId,
         recurring: started.checkout.recurring,
+        form: started.checkout.form ?? null,
         amount: n(pay.amount_total),
         currency: pay.currency,
         subscription_id: sub.reference,

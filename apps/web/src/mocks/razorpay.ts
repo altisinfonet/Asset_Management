@@ -1,3 +1,4 @@
+import { goToHostedCheckout } from '@/lib/plan/hosted-checkout';
 import {
   CheckoutLoadError,
   paymentOf,
@@ -33,7 +34,14 @@ function mode(): string | null {
 
 let payments = 0;
 
-export const mockRazorpayOpener: CheckoutOpener = async (checkout): Promise<CheckoutOutcome> => {
+export const mockRazorpayOpener: CheckoutOpener = async (
+  checkout,
+  context,
+): Promise<CheckoutOutcome> => {
+  // PayU (a hosted checkout): the real way out, with the mock's stand-in for the form POST (src/mocks/payu.ts)
+  if (checkout.form) {
+    return goToHostedCheckout(checkout, context?.purpose ?? 'plan', context?.resume);
+  }
   const how = mode();
   if (how === 'load-error') throw new CheckoutLoadError();
   if (how === 'dismiss') return { status: 'dismissed' };

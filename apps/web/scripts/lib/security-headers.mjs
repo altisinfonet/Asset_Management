@@ -20,12 +20,18 @@
  * (`same-origin` severed it and the payment never completed). When SR-16 adds a script policy, it must allow
  * Razorpay: `script-src https://checkout.razorpay.com`, `frame-src https://api.razorpay.com` and
  * `connect-src https://lumberjack.razorpay.com` (Razorpay's telemetry), besides the app's own sources.
+ *
+ * PayU (ED-85 phase 2): its hosted checkout is a FORM POST from the plan page (and paid sign-up) to
+ * https://secure.payu.in/_payment (test mode https://test.payu.in/_payment), so `form-action` allows PayU's hosts
+ * (`https://*.payu.in`: browsers also check the redirects of a form submission, and PayU's page may move on to
+ * another of its hosts).
+ * PayU then posts the browser back to our API (`/v1/billing/checkout-return/...`, same origin).
  */
 export const EDGE_CSP = [
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "object-src 'none'",
-  "form-action 'self'",
+  "form-action 'self' https://*.payu.in",
 ].join('; ');
 
 /** @type {Readonly<Record<string, string>>} */

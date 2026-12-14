@@ -6,8 +6,9 @@ import { ApiProblem } from '../../platform/index.js';
  * turns our requests into the provider's API calls and the provider's answers and webhooks into a few neutral facts.
  *
  * Built: `razorpay` (recurring payments: a customer, an order with a token for the mandate, Razorpay Checkout,
- * subsequent payments on the token; NOT Razorpay Subscriptions) and `fake` (development, tests, the mock).
- * Phase 2: `stripe`, `cashfree`, `payu` slot in by implementing this interface (see `phase2.ts`).
+ * subsequent payments on the token; NOT Razorpay Subscriptions), `payu` (standing instructions: hosted checkout by a
+ * form POST, pre-debit notification and debit on the mandate; `payu.ts`) and `fake` (development, tests, the mock).
+ * Phase 2: `stripe`, `cashfree` slot in by implementing this interface (see `phase2.ts`).
  */
 
 export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
@@ -19,7 +20,7 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
   'fake',
 ];
 /** The kinds an operator can add today (phase 1); `fake` only outside production. */
-export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'fake'];
+export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'fake', 'payu'];
 
 /** The credentials of a provider account: the public part is stored as is, the secrets encrypted. */
 export interface ProviderCredentials {
@@ -68,6 +69,11 @@ export interface BrowserCheckout {
   orderId: string | null;
   customerId: string | null;
   recurring: boolean;
+  /**
+   * A hosted checkout the browser reaches by a form POST (PayU): the provider's page and every field to post, the
+   * hash computed on the server (the secret never reaches the browser). Absent for a script checkout (Razorpay).
+   */
+  form?: { action: string; method: 'POST'; fields: Record<string, string> };
 }
 
 export type CheckoutStart =

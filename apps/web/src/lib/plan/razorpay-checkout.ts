@@ -1,6 +1,7 @@
 import type { components } from '@assettracker/api-client';
 import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
+import { goToHostedCheckout, type HostedCheckoutStash, type HostedResume } from './hosted-checkout';
 
 /**
  * Razorpay Checkout in the browser (ED-79, ED-85). The API records our subscription and its first payment and
@@ -14,6 +15,10 @@ import { isPaymentRequired, type PaymentRequired } from './api';
  *
  * No key is written in the code: the key id comes from the API's answer. The mock build and the tests never
  * reach razorpay.com: they install a stand-in opener with `setCheckoutOpener` (src/mocks/razorpay.ts).
+ *
+ * PayU (ED-85 phase 2) is a HOSTED checkout: the answer carries `form` and the browser leaves for PayU's page by a
+ * form POST (`hosted-checkout.ts`); the result comes back on Settings > Plan and billing (or the sign-up's payment
+ * return), so its promise never settles here.
  */
 export type ProviderCheckout = components['schemas']['ProviderCheckout'];
 export type CheckoutPayment = components['schemas']['PlanCheckoutConfirm'];
@@ -21,7 +26,16 @@ export type CheckoutPayment = components['schemas']['PlanCheckoutConfirm'];
 export type CheckoutOutcome =
   { status: 'paid'; payment: CheckoutPayment } | { status: 'dismissed' };
 
-export type CheckoutOpener = (checkout: ProviderCheckout) => Promise<CheckoutOutcome>;
+/** What the page is doing, for a hosted checkout's way back (`hosted-checkout.ts`). */
+export interface CheckoutContext {
+  purpose: HostedCheckoutStash['purpose'];
+  resume?: HostedResume;
+}
+
+export type CheckoutOpener = (
+  checkout: ProviderCheckout,
+  context?: CheckoutContext,
+) => Promise<CheckoutOutcome>;
 
 /** Razorpay's script; the edge headers allow it (security-headers.mjs, ED-79). */
 export const RAZORPAY_CHECKOUT_SCRIPT = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -161,23 +175,37 @@ export function setCheckoutOpener(next: CheckoutOpener | null): void {
   opener = next;
 }
 
-/** Opens the checkout of a `ProviderCheckout`: Razorpay's, or the stand-in of the mock build. */
-export function openCheckout(checkout: ProviderCheckout): Promise<CheckoutOutcome> {
-  return (opener ?? razorpayOpener)(checkout);
+/** The real opener: PayU's hosted page (a form POST, the page leaves), or Razorpay Checkout. */
+export const providerOpener: CheckoutOpener = (checkout, context) =>
+  checkout.form
+    ? goToHostedCheckout(checkout, context?.purpose ?? 'plan', context?.resume)
+    : razorpayOpener(checkout);
+
+/** Opens the checkout of a `ProviderCheckout`: the provider's, or the stand-in of the mock build. */
+export function openCheckout(
+  checkout: ProviderCheckout,
+  context: CheckoutContext = { purpose: 'plan' },
+): Promise<CheckoutOutcome> {
+  return (opener ?? providerOpener)(checkout, context);
 }
 
 /**
  * A paid creation (ED-79, ED-85): `POST /v1/signup/checkout` or `POST /v1/auth/new-organisation` on Starter or Pro.
  * With Razorpay the first call answers `202 payment_required` and creates nothing; the checkout opens, and the
  * SAME call is sent again with `checkout_id` and Razorpay's values (`201` as before). `dismissed`: nothing was created.
- * Without Razorpay (the fake provider) the first answer is already the `201`.
+ * Without Razorpay (the fake provider) the first answer is already the `201`. With PayU the page leaves for PayU's
+ * hosted page and `resume` says what to send again on the way back (`/signup/payment-return/`).
  */
 export async function payAndRepeat<T>(
   call: (payment?: CheckoutPayment) => Promise<T | PaymentRequired>,
+  resume?: HostedResume,
 ): Promise<T | 'dismissed'> {
   const first = await call();
   if (!isPaymentRequired(first)) return first;
-  const outcome = await openCheckout(first.checkout);
+  const outcome = await openCheckout(first.checkout, {
+    purpose: 'creation',
+    ...(resume ? { resume } : {}),
+  });
   if (outcome.status === 'dismissed') return 'dismissed';
   const second = await call(outcome.payment);
   if (isPaymentRequired(second)) throw new Error('The payment was not accepted.');

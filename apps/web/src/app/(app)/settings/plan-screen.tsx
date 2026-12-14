@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CreditCard, Download, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { planWarningLines, UsageMeter } from '@/components/plan/plan-banner';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
@@ -27,6 +27,7 @@ import {
   type PlanInvoice,
   type PlanOffer,
 } from '@/lib/plan/api';
+import { hostedReturnOf, takeHostedStash } from '@/lib/plan/hosted-checkout';
 import { PLAN_KEY, usePlan } from '@/lib/plan/queries';
 import { CheckoutLoadError, openCheckout } from '@/lib/plan/razorpay-checkout';
 import { BillingDetailsCard } from './billing-details-card';
@@ -77,10 +78,88 @@ function PlanDetails({ plan }: { plan: OrganisationPlan }) {
   return (
     // one content width for the whole page, the width of the Change plan grid (founder 2026-12-10)
     <div className="flex w-full max-w-5xl min-w-0 flex-col gap-4" data-testid="plan-page">
+      <HostedReturn />
       <SummaryCard plan={plan} />
       <UsageCard plan={plan} />
       {plan.managed_by_account_manager ? null : <BillingDetailsCard />}
       {plan.managed_by_account_manager ? null : <Offers plan={plan} />}
+    </div>
+  );
+}
+
+/**
+ * The way back from a hosted checkout (PayU, ED-85 phase 2): the API verified PayU's answer and sent the browser
+ * here with `?checkout=<id>&result=paid|pending|failed`. Nothing in the address is trusted: a `paid` is confirmed
+ * through the API with the session (the plan as it is now), the address is cleaned at once (a reload asks nothing
+ * again), `pending` says the bank has not confirmed yet (the provider's webhook completes it), `failed` that
+ * nothing changed.
+ */
+function HostedReturn() {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const client = useQueryClient();
+  const started = useRef(false);
+  const [notice, setNotice] = useState<{
+    tone: 'info' | 'danger';
+    text: string;
+    requestId?: string | undefined;
+  } | null>(null);
+
+  useEffect(() => {
+    if (started.current) return;
+    const back = hostedReturnOf(window.location.search);
+    if (!back) return;
+    started.current = true;
+    const stash = takeHostedStash(back.checkoutId);
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+    // the answer is shown once the effect has run (never a state change inside it)
+    void Promise.resolve(back.result).then((result) => {
+      if (result === 'failed') {
+        setNotice({ tone: 'danger', text: t('plan.checkout.returnFailed') });
+        return;
+      }
+      if (result === 'pending') {
+        setNotice({ tone: 'info', text: t('plan.checkout.returnPending') });
+        return;
+      }
+      return confirmed();
+    });
+    const confirmed = () =>
+      planApi
+        .confirm({ checkout_id: back.checkoutId })
+        .then((next) => {
+          client.setQueryData(PLAN_KEY, next);
+          void client.invalidateQueries({ queryKey: INVOICES_KEY });
+          toast({
+            variant: 'success',
+            title:
+              stash?.purpose === 'renewal'
+                ? t('plan.subscription.renewed')
+                : t('plan.changed', { name: next.plan.name }),
+          });
+        })
+        .catch((err: unknown) => {
+          const ui = getApi().toUiError(err);
+          setNotice({
+            tone: 'danger',
+            text: `${t('plan.checkout.returnUnconfirmed')} ${uiErrorText(t, ui)}`,
+            requestId: ui.requestId,
+          });
+        });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the way back
+  }, []);
+
+  if (!notice) return null;
+  return (
+    <div data-testid="plan-hosted-return" data-result={notice.tone}>
+      {notice.tone === 'danger' ? (
+        <FormError
+          message={notice.text}
+          {...(notice.requestId ? { requestId: notice.requestId } : {})}
+        />
+      ) : (
+        <Banner tone="info">{notice.text}</Banner>
+      )}
     </div>
   );
 }
@@ -137,7 +216,9 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const canCancel = sub ? sub.payment_state !== 'cancelled' && !sub.cancel_at_period_end : false;
   const invoiced = plan.managed_by_account_manager;
   // ED-85: our GST invoices, for a plan paid online
-  const showInvoices = !invoiced && (sub !== null || plan.payment_provider === 'razorpay');
+  const showInvoices =
+    !invoiced &&
+    (sub !== null || plan.payment_provider === 'razorpay' || plan.payment_provider === 'payu');
   const gst = (currency: string | undefined) =>
     currency === 'INR' ? (
       <span
@@ -157,7 +238,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
       const answer = await planApi.approveRenewal();
       let next = answer;
       if (answer.checkout) {
-        const outcome = await openCheckout(answer.checkout);
+        const outcome = await openCheckout(answer.checkout, { purpose: 'renewal' });
         if (outcome.status === 'dismissed') {
           setPayError(t('plan.checkout.dismissed'));
           return;
@@ -674,7 +755,8 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   const [error, setError] = useState<UiError | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const razorpay = plan.payment_provider === 'razorpay';
+  // a real provider (Razorpay, PayU): our prices, intervals and the provider's checkout
+  const razorpay = plan.payment_provider === 'razorpay' || plan.payment_provider === 'payu';
   const sub = plan.subscription;
   const offers = plan.offers;
   const bothIntervals = razorpay && offers.some((o) => pricedIntervals(o).length === 2);

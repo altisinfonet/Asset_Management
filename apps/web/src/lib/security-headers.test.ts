@@ -33,6 +33,13 @@ describe('edge security headers (SR-11)', () => {
     expect(EDGE_CSP).toContain("frame-ancestors 'none'");
   });
 
+  it("let PayU's hosted checkout work (ED-85): the form POST to PayU, nothing else", () => {
+    expect(EDGE_CSP).toContain("form-action 'self' https://*.payu.in");
+    // no other site and no bare wildcard
+    const formAction = EDGE_CSP.split('; ').find((d) => d.startsWith('form-action'));
+    expect(formAction).toBe("form-action 'self' https://*.payu.in");
+  });
+
   describe('the static server', () => {
     let root: string;
     let server: ReturnType<typeof createStaticServer>;

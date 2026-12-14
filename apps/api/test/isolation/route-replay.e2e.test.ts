@@ -1389,6 +1389,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       "public, Razorpay's webhook (ED-79, deprecated in ED-85): no tenant credential; the signature over the raw body is the credential and a payment is looked up in this server's own records, never by the payload's notes (test/billing/razorpay)",
     'post /v1/billing/webhooks/:providerId':
       "public, a payment provider's webhook (ED-85): no tenant credential; the provider's signature over the raw body is the credential and a payment is looked up in this server's own records per provider, its state fetched from the provider (test/billing/payments, test/billing/razorpay)",
+    'post /v1/billing/checkout-return/:checkoutId':
+      "public, the browser's way back from PayU's hosted page (ED-85 phase 2): no tenant credential; PayU's reverse hash over this server's own txnid and amount, then verify_payment asked of PayU, are the credential; it only marks that payment paid and redirects to the web app (test/billing/payu)",
     'get /v1/operator/payment-providers':
       'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
     'post /v1/operator/payment-providers':

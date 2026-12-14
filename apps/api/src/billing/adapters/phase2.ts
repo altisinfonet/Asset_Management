@@ -1,7 +1,7 @@
 import type { ProviderKind } from './adapter.js';
 
 /**
- * Phase 2 (ED-85): Stripe, Cashfree and PayU. Each becomes a class implementing `PaymentProviderAdapter`
+ * Phase 2 (ED-85): Stripe, Cashfree and PayU (PayU built: `payu.ts`). Each becomes a class implementing `PaymentProviderAdapter`
  * (adapter.ts) next to `razorpay.ts`, registered in `ProviderRegistry.build` (providers.service.ts), with its
  * credential fields in `CREDENTIAL_FIELDS` below, its webhook signature in `parseWebhook`, and its fixtures-based unit
  * tests (no network in CI). Until then the operator console lists them as "Coming soon" and adding one answers
@@ -12,8 +12,7 @@ import type { ProviderKind } from './adapter.js';
  *   (timestamped HMAC-SHA256), refunds; keys `pk_...` (public) and `sk_...` / `whsec_...` (secret).
  * TODO(phase 2, Cashfree): Subscriptions "auth" flow or the Payment Gateway's recurring token; `x-webhook-signature`
  *   (base64 HMAC-SHA256 of timestamp + body); app id (public) and secret key.
- * TODO(phase 2, PayU): standing instruction (SI) on cards / UPI AutoPay via `si_details`, recurring charge by the
- *   `si_transaction` API, the SHA-512 hash of the response; merchant key (public) and salt (secret).
+ * PayU: built (`payu.ts`, ED-85 phase 2).
  */
 
 /** The credential fields an operator enters per kind: the public key id's label and the secret fields. */
@@ -41,11 +40,14 @@ export const CREDENTIAL_FIELDS: Record<
     secrets: ['secret_key', 'webhook_secret'],
     built: false,
   },
+  // PayU India (built, `payu.ts`): the merchant key (public: it is posted with the hosted checkout) and the salt
+  // (secret: every hash; also checks PayU's webhooks, which carry the same reverse hash). No client id or secret: the
+  // checkout and the server API (`postservice`) take only the key and the salt.
   payu: {
     keyId: 'Merchant key',
-    keyIdPattern: /^[A-Za-z0-9_-]{4,120}$/,
+    keyIdPattern: /^[A-Za-z0-9]{4,20}$/,
     secrets: ['salt'],
-    built: false,
+    built: true,
   },
 };
 

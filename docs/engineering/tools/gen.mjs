@@ -6016,6 +6016,43 @@ S_.Me.required.push('mfa_policy');
   legacy.description = 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard\'s webhook at the provider\'s own URL (shown in the console).';
   doc.tags.find((t) => t.name === 'Billing').description = 'The payment providers\' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.';
 
+  // ---- [M6-PAYMENTS-PAYU] PayU India (ED-85, payments phase 2): a hosted checkout reached by a form POST (the hash
+  // computed on the server; the salt never reaches the browser), the customer's browser posted back to the API
+  // (surl/furl), PayU's webhooks as forms. Additive: a new member of ProviderCheckout, a new form body of the webhook,
+  // a new public operation.
+  pc.properties.form = {
+    type: ['object', 'null'],
+    additionalProperties: false,
+    required: ['action', 'method', 'fields'],
+    properties: {
+      action: str({ format: 'uri', examples: ['https://secure.payu.in/_payment'], description: 'The provider\'s hosted checkout page the browser posts the form to (PayU: `https://secure.payu.in/_payment`, test mode `https://test.payu.in/_payment`).' }),
+      method: en(['POST']),
+      fields: { type: 'object', additionalProperties: str({ maxLength: 2000 }), maxProperties: 40, description: 'Every field to post, exactly as answered (PayU: `key`, `txnid`, `amount`, `productinfo`, `firstname`, `email`, `phone`, `udf1`, `udf2`, `surl`, `furl`, `hash`, and for the saved payment method `api_version`, `si`, `si_details`, `enforce_paymethod`). The hash is computed on the server; the secret never reaches the browser.', examples: [{ key: 'EXAMPL', txnid: 'atEXAMPLEonly0001', amount: '4128.82', hash: '...' }] },
+    },
+    description: 'A hosted checkout reached by a form POST (PayU): the page submits a form with `fields` to `action` (the browser leaves the app); PayU sends the browser back through `POST /v1/billing/checkout-return/{checkoutId}`, which lands on Settings > Plan and billing (or the sign-up) with `checkout` and `result`. `null` (or absent) for a script checkout (Razorpay Checkout).',
+  };
+  pc.properties.provider.description = 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`.';
+
+  // the webhook also takes PayU's form (its fields and reverse hash, no signature header)
+  const payuHook = doc.paths['/v1/billing/webhooks/{providerId}'].post;
+  payuHook.requestBody.content['application/x-www-form-urlencoded'] = {
+    schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }), description: 'PayU: the payment\'s fields as PayU posts them (`mihpayid`, `status`, `txnid`, `amount`, `key`, `udf1`..., `hash`); the reverse hash `sha512(SALT|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)` is checked in constant time before anything is read.' },
+    example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' },
+  };
+  payuHook.description += ' PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted.';
+
+  addOp('/v1/billing/checkout-return/{checkoutId}', 'post', {
+    tag: 'Billing', id: 'returnFromHostedCheckout', summary: 'Return from a hosted checkout (PayU)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    params: [
+      { name: 'checkoutId', in: 'path', required: true, description: 'Our payment (`checkout.checkout_id`): part of the `surl` and `furl` the server gave the provider.', schema: uuid() },
+    ],
+    description: '**Public, reached by the customer\'s browser from the provider\'s hosted checkout** (PayU\'s `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider\'s answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up\'s payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider\'s webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).',
+    body: { required: false, content: { 'application/x-www-form-urlencoded': { schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }) }, example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' } } } },
+    problems: { 400: { codes: ['bad-request'], text: 'Not a form, or the checkout id is not a uuid.' } },
+    success: { 303: { description: 'To the web app\'s page that confirms the payment (`Location`), with `checkout` and `result`.', headers: { 'X-Request-Id': H('RequestId'), Location: { description: 'The web app: `/settings/plan/?checkout=...&result=paid|pending|failed` or `/signup/payment-return/?...`.', schema: str({ format: 'uri' }) } } } },
+  });
+  delete doc.paths['/v1/billing/checkout-return/{checkoutId}'].post.responses['422'];
+
   // ---- the operator's view of an organisation's subscription
   const ops = S_.OperatorPlanSubscription;
   ops.properties.provider = KIND;

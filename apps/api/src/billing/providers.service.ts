@@ -5,6 +5,7 @@ import { IdentityDb } from '../identity/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import type { PaymentProviderAdapter, ProviderKind } from './adapters/adapter.js';
 import { FakeAdapter } from './adapters/fake.js';
+import { PayuAdapter } from './adapters/payu.js';
 import { RazorpayAdapter } from './adapters/razorpay.js';
 
 /** The EnvelopeSecretBox context of a provider's secrets: bound to the provider's id (ED-85). */
@@ -154,7 +155,7 @@ export class ProviderRegistry {
 
   private allowedKind(kind: ProviderKind): boolean {
     if (kind === 'fake') return this.config.NODE_ENV !== 'production';
-    return kind === 'razorpay';
+    return kind === 'razorpay' || kind === 'payu';
   }
 
   private async resolve(row: ProviderRow): Promise<ResolvedProvider | null> {
@@ -165,7 +166,14 @@ export class ProviderRegistry {
       return { id: row.id, kind: row.kind, label: row.label, adapter: cached.adapter };
     }
     const secrets = await openSecrets(this.box, row.id, row.secret_ciphertext);
-    const adapter = buildAdapter(row.kind, row.key_id, secrets, row.settings, this.config);
+    const adapter = buildAdapter(
+      row.kind,
+      row.key_id,
+      secrets,
+      row.settings,
+      this.config,
+      row.mode,
+    );
     if (!adapter) return null;
     this.adapters.set(row.id, { version, adapter });
     return { id: row.id, kind: row.kind, label: row.label, adapter };
@@ -179,6 +187,7 @@ export function buildAdapter(
   secrets: Record<string, string>,
   settings: Record<string, unknown>,
   config: AppConfig,
+  mode: 'test' | 'live' = 'test',
 ): PaymentProviderAdapter | null {
   switch (kind) {
     case 'razorpay':
@@ -194,12 +203,27 @@ export function buildAdapter(
         method: settings.method === 'card' || settings.method === 'upi' ? settings.method : null,
         ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
       });
+    case 'payu':
+      if (!keyId || !secrets.salt) return null;
+      return new PayuAdapter({
+        merchantKey: keyId,
+        salt: secrets.salt,
+        mode,
+        baseUrl: config.PAYU_BASE_URL,
+        returnUrl: (paymentId) =>
+          `${(config.API_PUBLIC_URL ?? config.WEB_BASE_URL).replace(/\/+$/, '')}/v1/billing/checkout-return/${paymentId}`,
+        timeoutMs: config.OUTBOUND_TIMEOUT_MS,
+        outboundAllowlist: config.OUTBOUND_PRIVATE_ALLOWLIST,
+        inrAutoDebitLimit: config.BILLING_AFA_LIMIT_MINOR,
+        method: settings.method === 'card' || settings.method === 'upi' ? settings.method : null,
+        ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
+      });
     case 'fake':
       return config.NODE_ENV === 'production'
         ? null
         : new FakeAdapter(secrets.webhook_secret ?? null, config.BILLING_AFA_LIMIT_MINOR);
     default:
-      // TODO(phase 2): stripe, cashfree, payu (adapters/phase2.ts)
+      // TODO(phase 2): stripe, cashfree (adapters/phase2.ts)
       return null;
   }
 }

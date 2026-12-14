@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 import { MOCK_OPERATOR } from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { expect, settled, test } from './fixtures';
@@ -17,6 +17,20 @@ async function signIn(page: Page) {
   await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
+}
+
+/** Review screenshots (1280 wide, light and dark) when `PW_SHOTS_DIR` is set; nothing otherwise. */
+async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
+  const dir = process.env.PW_SHOTS_DIR;
+  if (!dir) return;
+  const scheme = info.project.use.colorScheme === 'dark' ? 'dark' : 'light';
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const mode of [scheme, scheme === 'dark' ? 'light' : 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: mode });
+    await settled(page);
+    await page.screenshot({ path: `${dir}/${name}-${mode}.png` });
+  }
+  await page.emulateMedia({ colorScheme: scheme });
 }
 
 const row = (page: Page, name: string) =>
@@ -54,7 +68,7 @@ test('Add provider: the kind, the keys, the authenticator code; then the webhook
   await page.getByRole('button', { name: 'Add provider' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a payment provider' });
   await expect(dialog.getByRole('radio', { name: /Stripe/ })).toBeDisabled();
-  await expect(dialog.getByText('Coming soon')).toHaveCount(3);
+  await expect(dialog.getByText('Coming soon')).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByLabel(/^Name in the console/).fill('Razorpay Bank B');
   await dialog.getByLabel(/^Key id/).fill('rzp_test_EXAMPLEonlyNew1');
@@ -75,6 +89,42 @@ test('Add provider: the kind, the keys, the authenticator code; then the webhook
   await expect(added.getByTestId('provider-status')).toHaveText('Enabled');
   // the secrets never come back
   await expect(page.getByText('EXAMPLEonly-secret-1234')).toHaveCount(0);
+});
+
+test('Add provider: PayU with its merchant key, salt and mode (ED-85 phase 2)', async ({
+  page,
+}, info) => {
+  await openPage(page);
+  await page.getByRole('button', { name: 'Add provider' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a payment provider' });
+  await dialog.getByRole('radio', { name: /PayU/ }).check();
+  await expect(
+    dialog.getByText(
+      "Cards and UPI in India on PayU's payment page, with standing instructions for renewals.",
+    ),
+  ).toBeVisible();
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+  await shot(page, info, 'payu-add-kind');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel(/^Name in the console/).fill('PayU India (test)');
+  await dialog.getByLabel(/^Merchant key/).fill('EXAMPL');
+  await dialog.getByLabel(/^Salt/).fill('EXAMPLEonlySalt0000000000000abcd');
+  await expect(dialog.getByLabel(/^Salt/)).toHaveAttribute('type', 'password');
+  await expect(dialog.getByText(/test\.payu\.in/)).toBeVisible();
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+  await shot(page, info, 'payu-add-keys');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
+  await dialog.getByRole('button', { name: 'Add provider' }).click();
+  const done = page.getByRole('dialog', { name: 'PayU India (test) was added' });
+  await expect(done.getByText(/on the PayU dashboard \(Developer, Webhooks/)).toBeVisible();
+  await expect(done.getByTestId('provider-webhook-url')).toContainText('/v1/billing/webhooks/');
+  await shot(page, info, 'payu-add-done');
+  await done.getByRole('button', { name: 'Done' }).click();
+  await expect(row(page, 'PayU India (test)').getByText('•••• abcd')).toBeVisible();
+  await expect(page.getByText('EXAMPLEonlySalt0000000000000abcd')).toHaveCount(0);
 });
 
 test('Remove of a provider in use says what uses it and advises Disable', async ({ page }) => {

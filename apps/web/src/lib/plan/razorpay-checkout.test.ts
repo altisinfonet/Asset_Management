@@ -168,7 +168,7 @@ describe('razorpayOpener', () => {
     const stand = vi.fn().mockResolvedValue({ status: 'dismissed' });
     mod.setCheckoutOpener(stand);
     await expect(mod.openCheckout(CHECKOUT)).resolves.toEqual({ status: 'dismissed' });
-    expect(stand).toHaveBeenCalledWith(CHECKOUT);
+    expect(stand).toHaveBeenCalledWith(CHECKOUT, { purpose: 'plan' });
     mod.setCheckoutOpener(null);
   });
 });

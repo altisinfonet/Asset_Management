@@ -360,6 +360,12 @@ const envSchema = z
     /** Razorpay's API (tests and the fake Razorpay server only; https://api.razorpay.com in every real use). */
     RAZORPAY_API_BASE_URL: z.url().default('https://api.razorpay.com'),
     /**
+     * Tests and the fake PayU server only (ED-85 phase 2): one base for PayU's hosted checkout (`<base>/_payment`) and
+     * server API (`<base>/merchant/postservice.php?form=2`). Unset in every real use: the provider's mode decides
+     * (test: test.payu.in; live: secure.payu.in and info.payu.in).
+     */
+    PAYU_BASE_URL: z.url().optional(),
+    /**
      * Renewals (ED-85): a renewal charge on a saved payment method is requested this many hours before the renewal
      * date. India's e-mandate rules need a pre-debit notification at least 24 hours before the debit, and Razorpay
      * debits a card mandate about 36 hours after the request: 48 leaves a margin.

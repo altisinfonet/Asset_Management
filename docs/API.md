@@ -413,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **360 operations on 261 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **361 operations on 262 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -1020,10 +1020,11 @@ Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, 
 
 The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.
 
-| Method | Path                                | Permission | Requires | Purpose                  |
-| ------ | ----------------------------------- | ---------- | -------- | ------------------------ |
-| POST   | `/v1/billing/razorpay/webhook`      | public     | -        | Razorpay webhook         |
-| POST   | `/v1/billing/webhooks/{providerId}` | public     | -        | Payment provider webhook |
+| Method | Path                                       | Permission | Requires | Purpose                              |
+| ------ | ------------------------------------------ | ---------- | -------- | ------------------------------------ |
+| POST   | `/v1/billing/checkout-return/{checkoutId}` | public     | -        | Return from a hosted checkout (PayU) |
+| POST   | `/v1/billing/razorpay/webhook`             | public     | -        | Razorpay webhook                     |
+| POST   | `/v1/billing/webhooks/{providerId}`        | public     | -        | Payment provider webhook             |
 
 ### Support
 

@@ -47,7 +47,7 @@ const SECRETS: Record<Kind, string[]> = {
   razorpay: ['key_secret', 'webhook_secret'],
   stripe: ['secret_key', 'webhook_secret'],
   cashfree: ['client_secret', 'webhook_secret'],
-  payu: ['merchant_salt'],
+  payu: ['salt'],
   fake: [],
 };
 const KEY_ID_LABEL: Record<Kind, string | null> = {
@@ -57,7 +57,7 @@ const KEY_ID_LABEL: Record<Kind, string | null> = {
   payu: 'Merchant key',
   fake: null,
 };
-const AVAILABLE: Kind[] = ['razorpay', 'fake'];
+const AVAILABLE: Kind[] = ['razorpay', 'fake', 'payu'];
 const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]{6,40}$/;
 
@@ -306,7 +306,14 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       id,
       kind,
       label,
-      mode: keyId?.startsWith('rzp_live_') ? 'live' : 'test',
+      mode:
+        kind === 'razorpay'
+          ? keyId?.startsWith('rzp_live_')
+            ? 'live'
+            : 'test'
+          : body.mode === 'live'
+            ? 'live'
+            : 'test',
       status: 'disabled',
       key_id: keyId,
       secrets: SECRETS[kind].map((name) => ({

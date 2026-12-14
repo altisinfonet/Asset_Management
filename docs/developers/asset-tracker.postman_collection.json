@@ -15098,6 +15098,38 @@
       "description": "The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.",
       "item": [
         {
+          "id": "f6fd99ea-7b06-4640-a190-50371a538b03",
+          "name": "Return from a hosted checkout (PayU)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/billing/checkout-return/:checkoutId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "billing",
+                "checkout-return",
+                ":checkoutId"
+              ],
+              "variable": [
+                {
+                  "key": "checkoutId",
+                  "value": "",
+                  "description": "Our payment (`checkout.checkout_id`): part of the `surl` and `furl` the server gave the provider."
+                }
+              ]
+            },
+            "description": "**Public, reached by the customer's browser from the provider's hosted checkout** (PayU's `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider's answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up's payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider's webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "7cfffce1-806e-4f81-ad46-11597a0984a3",
           "name": "Razorpay webhook",
           "request": {
@@ -15190,7 +15222,7 @@
                 }
               ]
             },
-            "description": "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.",
+            "description": "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"entity\": \"event\",\n  \"account_id\": \"acc_EXAMPLEonly0001\",\n  \"event\": \"payment.captured\",\n  \"contains\": [\n    \"payment\"\n  ],\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_EXAMPLEonly0001\",\n        \"order_id\": \"order_EXAMPLEonly0001\",\n        \"status\": \"captured\"\n      }\n    }\n  },\n  \"created_at\": 1765359000\n}",

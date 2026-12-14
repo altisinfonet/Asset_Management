@@ -101,7 +101,12 @@ export function SignupCreateOrganisation({
     },
     checkout: async (name, plan) => {
       // Razorpay (ED-79): pay first, then the same call creates it; a closed payment page changes nothing
-      const done = await payAndRepeat((payment) => signupApi.checkout(token, plan, name, payment));
+      const done = await payAndRepeat((payment) => signupApi.checkout(token, plan, name, payment), {
+        kind: 'signup',
+        token,
+        plan,
+        ...(name ? { name } : {}),
+      });
       if (done === 'dismissed') return done;
       openDashboard();
       return undefined;

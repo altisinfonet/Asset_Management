@@ -35,6 +35,8 @@ import {
 
 const KIND_ORDER: PaymentProviderKind[] = ['razorpay', 'fake', 'stripe', 'cashfree', 'payu'];
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]+$/;
+/** PayU's merchant key (ED-85 phase 2): a few letters and digits, as the PayU dashboard shows it. */
+const PAYU_KEY = /^[A-Za-z0-9]{4,20}$/;
 const CODE = /^\d{6}$/;
 const ANY = '__any';
 
@@ -104,6 +106,37 @@ function MethodSelect({
             { value: ANY, label: t('operatorPayments.methods.any') },
             { value: 'card', label: t('operatorPayments.methods.card') },
             { value: 'upi', label: t('operatorPayments.methods.upi') },
+          ]}
+        />
+      )}
+    </Field>
+  );
+}
+
+/** Test or live, for a provider whose key does not say it (PayU: test.payu.in or secure.payu.in). */
+function ModeSelect({
+  value,
+  onChange,
+}: {
+  value: 'test' | 'live';
+  onChange: (value: 'test' | 'live') => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Field
+      label={t('operatorPayments.addDialog.mode')}
+      hint={t('operatorPayments.addDialog.modeHint')}
+      hideOptional
+    >
+      {(control) => (
+        <Select
+          {...control}
+          name="mode"
+          value={value}
+          onValueChange={(v) => onChange(v === 'live' ? 'live' : 'test')}
+          options={[
+            { value: 'test', label: t('operatorPayments.modes.test') },
+            { value: 'live', label: t('operatorPayments.modes.live') },
           ]}
         />
       )}
@@ -181,8 +214,18 @@ function KeyFields({
     <>
       {hasKeyId ? (
         <Field
-          label={t('operatorPayments.addDialog.keyId')}
-          hint={kind === 'razorpay' ? t('operatorPayments.addDialog.keyIdHint') : undefined}
+          label={
+            kind === 'payu'
+              ? t('operatorPayments.addDialog.payuKeyId')
+              : t('operatorPayments.addDialog.keyId')
+          }
+          hint={
+            kind === 'razorpay'
+              ? t('operatorPayments.addDialog.keyIdHint')
+              : kind === 'payu'
+                ? t('operatorPayments.addDialog.payuKeyIdHint')
+                : undefined
+          }
           required={!keepHints}
           error={errors.key_id}
         >
@@ -206,7 +249,9 @@ function KeyFields({
             ? t('operatorPayments.keysDialog.keySecretKeep', { last4: last4 ?? '' })
             : name === 'webhook_secret'
               ? t('operatorPayments.keysDialog.webhookSecretKeep', { last4: last4 ?? '' })
-              : secretLabel(t, name)
+              : name === 'salt'
+                ? t('operatorPayments.keysDialog.saltKeep', { last4: last4 ?? '' })
+                : secretLabel(t, name)
           : secretLabel(t, name);
         return (
           <Field
@@ -250,6 +295,8 @@ function checkKeys(
     if (!keyId && !partial) found.key_id = t('operatorPayments.addDialog.keyIdInvalid');
     else if (keyId && kind === 'razorpay' && !RAZORPAY_KEY_ID.test(keyId))
       found.key_id = t('operatorPayments.addDialog.keyIdInvalid');
+    else if (keyId && kind === 'payu' && !PAYU_KEY.test(keyId))
+      found.key_id = t('operatorPayments.addDialog.payuKeyIdInvalid');
   }
   for (const name of info?.secrets ?? []) {
     const value = secrets[name] ?? '';
@@ -262,9 +309,9 @@ function checkKeys(
 type AddStep = 'kind' | 'keys' | 'code' | 'done';
 
 /**
- * Add provider in three steps (ED-85): the kind (Razorpay; the test provider where it is available; Stripe,
- * Cashfree and PayU "Coming soon"), the name, the key id, the secrets (password fields) and an optional payment
- * method restriction, then the operator's authenticator code. Afterwards the webhook URL to set on the provider's
+ * Add provider in three steps (ED-85): the kind (Razorpay, PayU; the test provider where it is available; Stripe and
+ * Cashfree "Coming soon"), the name, the key id, the secrets (password fields), test or live for PayU (its key does
+ * not say) and an optional payment method restriction, then the operator's authenticator code. Afterwards the webhook URL to set on the provider's
  * dashboard, and Test connection.
  */
 export function AddProviderDialog({
@@ -289,6 +336,7 @@ export function AddProviderDialog({
   const [keyId, setKeyId] = useState('');
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<PaymentMethodRestriction>(null);
+  const [mode, setMode] = useState<'test' | 'live'>('test');
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<KeyErrors>({});
   const [formError, setFormError] = useState<UiError | null>(null);
@@ -307,6 +355,7 @@ export function AddProviderDialog({
     setKeyId('');
     setSecrets({});
     setMethod(null);
+    setMode('test');
     setCode('');
     setErrors({});
     setFormError(null);
@@ -344,6 +393,7 @@ export function AddProviderDialog({
           (info?.secrets ?? []).map((name) => [name, secrets[name] ?? '']),
         ),
         settings: { method },
+        ...(kind === 'payu' ? { mode } : {}),
         code,
       });
       setAdded(provider);
@@ -377,7 +427,9 @@ export function AddProviderDialog({
         ? t('operatorPayments.addDialog.stepKeys')
         : step === 'code'
           ? t('operatorPayments.addDialog.stepCode')
-          : t('operatorPayments.addDialog.doneDescription');
+          : added?.kind === 'payu'
+            ? t('operatorPayments.addDialog.payuDoneDescription')
+            : t('operatorPayments.addDialog.doneDescription');
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
@@ -445,6 +497,7 @@ export function AddProviderDialog({
               onKeyId={setKeyId}
               onSecret={(name, value) => setSecrets((s) => ({ ...s, [name]: value }))}
             />
+            {kind === 'payu' ? <ModeSelect value={mode} onChange={setMode} /> : null}
             <MethodSelect value={method} onChange={setMethod} />
             <DialogFooter>
               <Button onClick={() => setStep('kind')}>
@@ -510,9 +563,11 @@ function KindOption({
   const hint: ReactNode =
     kind === 'razorpay'
       ? t('operatorPayments.addDialog.razorpayHint')
-      : kind === 'fake'
-        ? t('operatorPayments.addDialog.fakeHint')
-        : null;
+      : kind === 'payu' && available
+        ? t('operatorPayments.addDialog.payuHint')
+        : kind === 'fake'
+          ? t('operatorPayments.addDialog.fakeHint')
+          : null;
   return (
     <label
       className={cn(

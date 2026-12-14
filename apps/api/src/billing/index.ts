@@ -36,6 +36,8 @@ export {
 } from './adapters/adapter.js';
 export { FakeAdapter, fakeProviderControl, settleFakePayment } from './adapters/fake.js';
 export { RazorpayAdapter } from './adapters/razorpay.js';
+export { PayuAdapter } from './adapters/payu.js';
+export { PayuApi, PayuError } from './payu/payu-api.js';
 export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';
 export {
   buildAdapter,

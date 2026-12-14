@@ -274,7 +274,8 @@ describe('route access rules', async () => {
     for (const r of routes) {
       const op = byKey.get(`${r.method} ${toTemplate(r.path)}`);
       if (!op) continue;
-      const success = op.statuses.filter((s) => s >= 200 && s < 300);
+      // a 303 is the documented success of a redirect (the hosted checkout's way back, ED-85)
+      const success = op.statuses.filter((s) => s >= 200 && s < 400);
       if (!success.includes(r.successStatus)) {
         wrong.push(
           `${op.operationId}: handler answers ${r.successStatus}, contract documents ${success.join('/')}`,

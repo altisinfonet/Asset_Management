@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setFormSubmitter } from '@/lib/plan/hosted-checkout';
+import { mockHostedResult } from '@/mocks/plan-handlers';
 import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter } from '@/test/navigation';
@@ -625,5 +627,74 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(await within(card).findAllByText('Required.')).toHaveLength(3);
     expect(within(card).getByText('Choose the state (the place of supply).')).toBeVisible();
     expect(within(card).getByRole('textbox', { name: /^Legal name/ })).toHaveFocus();
+  });
+});
+
+describe('Settings > Plan and billing with PayU (ED-85 phase 2)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/settings/plan/');
+  });
+  afterEach(() => {
+    setFormSubmitter(null);
+  });
+
+  it("Upgrade leaves for PayU's page with the form from the API; the way back confirms and the plan changes", async () => {
+    setMockPlan({ key: 'free', provider: 'payu', assetsInUse: 10 });
+    seedSession();
+    const submitted = vi.fn();
+    setFormSubmitter(submitted);
+    const first = renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to Starter' }));
+    await vi.waitFor(() => expect(submitted).toHaveBeenCalledOnce());
+    const form = submitted.mock.calls[0]![0] as { action: string; fields: Record<string, string> };
+    expect(form.action).toBe('https://test.payu.in/_payment');
+    expect(form.fields).toMatchObject({ amount: '4128.82' });
+    const checkoutId = form.fields.udf1!;
+    first.unmount();
+    // PayU -> the API (verified) -> 303 here
+    mockHostedResult(checkoutId, 'paid');
+    window.history.replaceState(null, '', `/settings/plan/?checkout=${checkoutId}&result=paid`);
+    renderApp(<PlanScreen />);
+    expect(await screen.findByText('You are now on the Starter plan.')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Starter plan' })).toBeVisible();
+    // the address is cleaned: a reload asks nothing again
+    expect(window.location.search).toBe('');
+  });
+
+  it('a return that failed or is still pending says so; the plan stays', async () => {
+    setMockPlan({ key: 'free', provider: 'payu', assetsInUse: 10 });
+    seedSession();
+    const id = '0193c1a0-0000-7000-8000-000000000042';
+    window.history.replaceState(null, '', `/settings/plan/?checkout=${id}&result=failed`);
+    const first = renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-hosted-return')).toHaveTextContent(
+      'The payment did not go through, so your plan has not changed. You can try again.',
+    );
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+    first.unmount();
+    window.history.replaceState(null, '', `/settings/plan/?checkout=${id}&result=pending`);
+    const { container } = renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-hosted-return')).toHaveTextContent(
+      'Your bank has not confirmed the payment yet.',
+    );
+    await expectNoA11yViolations(container);
+  });
+
+  it('a "paid" in the address alone proves nothing: the API refuses and the plan stays', async () => {
+    setMockPlan({ key: 'free', provider: 'payu', assetsInUse: 10 });
+    seedSession();
+    window.history.replaceState(
+      null,
+      '',
+      '/settings/plan/?checkout=0193c1a0-0000-7000-8000-000000000043&result=paid',
+    );
+    renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-hosted-return')).toHaveTextContent(
+      /The payment could not be confirmed\. .*could not be verified/,
+    );
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
   });
 });

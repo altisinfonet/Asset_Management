@@ -13294,7 +13294,7 @@ export interface components {
             country: string;
             /**
              * @description The customer's GSTIN (optional; its first two digits are the state code).
-             * @example 19AAACR5055K1Z5
+             * @example 19AAACR5055K1Z4
              */
             gstin: string | null;
             /**
@@ -39247,7 +39247,7 @@ export interface operations {
                      *       "postal_code": "700016",
                      *       "state_code": "19",
                      *       "country": "IN",
-                     *       "gstin": "19AAACR5055K1Z5",
+                     *       "gstin": "19AAACR5055K1Z4",
                      *       "email": "accounts@example.org",
                      *       "phone": "+919000090000",
                      *       "updated_at": "2026-12-08T09:30:00Z"
@@ -39309,7 +39309,7 @@ export interface operations {
                      *       "postal_code": "700016",
                      *       "state_code": "19",
                      *       "country": "IN",
-                     *       "gstin": "19AAACR5055K1Z5",
+                     *       "gstin": "19AAACR5055K1Z4",
                      *       "email": "accounts@example.org",
                      *       "phone": "+919000090000",
                      *       "updated_at": "2026-12-08T09:30:00Z"

@@ -5935,7 +5935,7 @@ S_.Me.required.push('mfa_policy');
     postal_code: nstr({ maxLength: 20, examples: ['700016'] }),
     state_code: nstr({ pattern: '^[0-9]{2}$', examples: ['19'], description: 'GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST.' }),
     country: str({ pattern: '^[A-Z]{2}$', examples: ['IN'], description: 'ISO country; outside India the service is an export (no GST).' }),
-    gstin: nstr({ pattern: '^[0-9]{2}[A-Z0-9]{13}$', examples: ['19AAACR5055K1Z5'], description: 'The customer\'s GSTIN (optional; its first two digits are the state code).' }),
+    gstin: nstr({ pattern: '^[0-9]{2}[A-Z0-9]{13}$', examples: ['19AAACR5055K1Z4'], description: 'The customer\'s GSTIN (optional; its first two digits are the state code).' }),
     email: nstr({ format: 'email', examples: ['accounts@example.org'], description: 'Where invoices and billing mails go (else the person who paid).' }),
     phone: { ...PHONE, type: ['string', 'null'], description: 'The payer\'s mobile number for the saved payment method (Razorpay needs one for a card e-mandate).' },
     updated_at: ndt(),

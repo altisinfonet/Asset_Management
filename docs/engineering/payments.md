@@ -4,15 +4,16 @@ The payments engine of 0.7.0 (ED-85, plan decision 36). Payment providers **only
 for a refund); plans, prices, subscriptions, renewals, dunning, the grace and the invoices are ours. Code:
 `apps/api/src/billing/` (engine `engine.service.ts`, providers and routing `providers.service.ts`, adapters
 `adapters/`, catalogue `catalogue.ts`, GST `gst.ts`, invoices `invoices.ts`), operator side
-`apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md).
+`apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md); PayU: section 9.
 
 ## 1. Providers
 
 | Kind | State | Credentials (secrets encrypted) |
 | --- | --- | --- |
 | `razorpay` | built (recurring payments) | key id (public), `key_secret`, `webhook_secret` |
+| `payu` | built (standing instructions, hosted checkout; 0.7.1, section 9) | merchant key (public), `salt`; mode test or live chosen by the operator |
 | `fake` | development and tests only (refused in production) | `webhook_secret` |
-| `stripe`, `cashfree`, `payu` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
+| `stripe`, `cashfree` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
 
 The operator adds a provider in **Payment providers** (DISABLED), tests the connection, enables it. Adding or changing
 keys asks for the operator's authenticator code again. Secrets: EnvelopeSecretBox ciphertext in
@@ -114,7 +115,92 @@ per provider (`identity.payment_event`, no payload); the payment found by the pr
 `apps/api/test/billing/payments.e2e.test.ts` (the fake provider: provider CRUD, codes, encryption, routing, removal,
 GST split, numbering under concurrency, renewals with an injected clock, approval, dunning, grace, lapse, cancel,
 change plan, refund and credit note, webhook de-duplication per provider, isolation) and
-`apps/api/test/billing/razorpay.e2e.test.ts` (Razorpay against `test/support/fake-razorpay.ts`); unit tests
-`engine.test.ts`, `razorpay/razorpay.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
+`apps/api/test/billing/razorpay.e2e.test.ts` (Razorpay against `test/support/fake-razorpay.ts`),
+`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`); unit tests `engine.test.ts`,
+`razorpay/razorpay.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.
+
+## 9. PayU India (0.7.1, ED-85 phase 2)
+
+Code: `adapters/payu.ts` (the adapter), `payu/payu-api.ts` (PayU's server API), `payu/hashes.ts` (the SHA-512
+hashes, pure), the browser's way back `POST /v1/billing/checkout-return/{checkoutId}`
+(`razorpay-webhook.controller.ts`, `BillingEngine.checkoutReturn`), web `lib/plan/hosted-checkout.ts` and
+`app/signup/payment-return/`. Sources: docs.payu.in (hosted checkout, recurring payments, pre-debit notification,
+verify payment, refunds, webhooks), December 2026.
+
+**Credentials.** The merchant key (public: it is posted with the checkout form) and the **salt** (secret, encrypted
+like every provider secret). No client id or secret: the hosted checkout and the server API (`postservice`) take only
+the key and the salt, and PayU's webhooks carry a hash made with the same salt (no separate webhook secret). The key
+does not say test or live, so the operator chooses the **mode**: test = `https://test.payu.in` (checkout and API),
+live = `https://secure.payu.in/_payment` and `https://info.payu.in/merchant/postservice.php?form=2`.
+
+**First payment = the standing instruction's registration (hosted checkout).** `createCheckout` builds the form for
+PayU's page: `key`, `txnid` (ours, 25 characters at most, new on every checkout), `amount` (rupees, 2 decimals),
+`productinfo`, `firstname`, `email`, `phone`, `udf1` (our payment id), `udf2` (our subscription), `surl` = `furl` =
+`<API_PUBLIC_URL or WEB_BASE_URL>/v1/billing/checkout-return/<payment id>`, and for the renewals `api_version=7`,
+`si=1`, `si_details` (`billingAmount` = the renewal amount as the most one debit may take, `MONTHLY` or `YEARLY`,
+interval 1, start today, end in 10 years, India dates), `enforce_paymethod` (`creditcard|debitcard|upi`, or the
+console's card-only / UPI-only setting). The **hash is computed on the server**:
+`sha512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||si_details|SALT)` (without
+`si_details` for a plain payment); the salt never reaches the browser. The API answers `ProviderCheckout.form`
+(`action`, `method`, `fields`); the page posts it, so the **browser leaves the app** for PayU's page (web CSP
+`form-action 'self' https://*.payu.in`). PayU takes the first payment at once and registers the card standing
+instruction or the UPI AutoPay mandate; its `mihpayid` is the mandate's `authpayuid` (our mandate's token; its
+"customer id" holds the method, `card` or `upi`, which the renewal and the revoke need). Above the automatic-debit
+limit (INR 15,000: yearly Pro) no standing instruction is asked: every such renewal is approved by the customer
+anyway, and UPI AutoPay refuses those amounts.
+
+**The way back.** PayU posts the browser to the checkout-return URL (a cross-site form POST: no session cookie). The
+API checks the **reverse hash** `sha512([additional_charges|]SALT|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|
+productinfo|amount|txnid|key)` (constant time), our txnid and amount, then asks PayU **`verify_payment`** of our txnid
+(success, our amount, the same `mihpayid`) before marking the payment paid (subscription, plan row, invoice, as a
+Razorpay confirmation). It always answers `303` to the web: **Settings > Plan and billing** (`/settings/plan/`) for an
+organisation, `/signup/payment-return/` for a paid creation, with `checkout` and `result` (`paid`, `pending`,
+`failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with
+`checkout_id`: the payment is already paid; a "paid" in the address alone proves nothing, the API refuses it) or, for
+a paid creation, sends the same call again with `checkout_id` (kept in the tab's `sessionStorage` before leaving).
+`pending` (UPI, the bank has not confirmed): PayU's webhook completes it.
+
+**Renewal (RBI pre-debit notification).** PayU does NOT send the pre-debit notification on its own: the merchant must
+call **`pre_debit_SI`** ("unless the Pre-Debit notification API is implemented, the Recurring Payment Transaction API
+will not work"), at least **48 hours** before the debit (cards; UPI monthly and yearly), at most 30 days; PayU then
+notifies the customer (cards: an invoice; UPI: the UPI app). So `chargeMandate` (our scheduler, 48 hours ahead) sends
+the pre-debit notification with the debit date and answers `pending` with the scheduled debit's reference
+(`si.<authpayuid>.<paise>.<time>.<method>` in `provider_payment_id`). The polling of pending payments
+(`fetchPayment`, hourly) makes the debit **`si_transaction`** once 48 hours have passed (a new unique txnid, which is
+also the card's `invoiceDisplayNumber` of the notification; UPI never at NPCI's peak hours 10:00-13:00 and
+17:00-21:30 India time), then reads `verify_payment`. Cards are usually captured at once; UPI resolves in minutes
+(webhook or the next poll). A txnid is never debited twice (PayU refuses a duplicate; the poll first asks
+`verify_payment`). **With PayU set `BILLING_DEBIT_LEAD_HOURS` to 72** (FOUNDER-TODO): with the default 48 the debit
+falls on the renewal date itself and an hourly run may start the grace before a UPI debit settles (a late payment
+clears it). Above INR 15,000: never debited automatically (`autoDebitLimit`), "Approve your renewal" as for Razorpay.
+
+**Webhooks** (`POST /v1/billing/webhooks/<provider id>`): set it on the PayU dashboard (**Developer > Webhooks**, for
+successful and failed payments). PayU posts the payment's form fields with the **same reverse hash** as the browser's
+return (no signature header); the state is then fetched with `verify_payment`. Event id: `payu:<mihpayid>:<status>`.
+Mandate notifications (JSON, set up by PayU support): cards `sha512(status|authpayuId|notificationType|billingAmount|
+paymentStartDate|paymentEndDate|message|eventDate|key|udf1..udf5|SALT)`, UPI `sha512(status|action|authpayuid|
+dateTime|amount|endDate|SALT)`; a cancellation or revoke marks the mandate cancelled. Refund notifications carry no
+hash: only noted.
+
+**Refund** `cancel_refund_transaction` (`mihpayid`, our token, the amount); **cancel** `mandate_revoke` (cards) or
+`upi_mandate_revoke` (UPI), with `{authPayuId, requestId}`; an already inactive mandate counts as stopped.
+**Connection test**: `verify_payment` of a txnid nobody used (a wrong key or salt answers "Invalid Hash.").
+
+**Founder set-up.** (1) A PayU business account with **recurring payments / standing instructions (cards and UPI
+AutoPay)** switched on by PayU. (2) Dashboard > Test mode > Developer > API keys: the test merchant key and salt; later
+the live ones (Merchant Salt version 1, the 32-character salt). (3) Console > Payment providers > Add provider >
+PayU, mode **Test**, the key and the salt, the authenticator code; set the webhook URL it shows on the PayU dashboard
+(Developer > Webhooks, payment success and failure); ask PayU support to send the card and UPI mandate notifications
+to the same URL. (4) Test connection, a routing rule, Enable. (5) Pay once on the test page (test card
+5123456789012346, 05/30, CVV 123, OTP 123456; or `test@upi`). Live: add a second provider with mode **Live** and the
+live keys, then route to it.
+
+**Live check.** `PAYU_LIVE_TEST=1 PAYU_ENV_FILE=/path/outside/the/repo/payu-test.env node apps/api/scripts/payu-live-test.mjs`
+(after `pnpm build`; the file holds `PAYU_MERCHANT_KEY` and `PAYU_SALT` of a test account; skips without them; test
+host only; prints no secret). It posts a real SI checkout form to test.payu.in (PayU must accept the hash) and checks
+a flipped hash is refused, the reverse hash both ways, and PayU's answers to a pre-debit notification, a refund and a
+revoke for unknown ids (refused by PayU, not by the hash). Run on 2026-12-14 against PayU's public test merchant:
+9 of 9. Not covered without a real test account and a payment by hand: the answer PayU posts back after a real
+payment (whether `si_details` changes the reverse hash: the docs say not), a real mandate, a debit, a webhook.

@@ -10,6 +10,20 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.7.1) - PayU
+
+ED-85 phase 2. 361 operations.
+
+- **Added:** `POST /v1/billing/checkout-return/{checkoutId}` (`returnFromHostedCheckout`): public, called by the
+  customer's browser from PayU's hosted page (form-encoded); always `303` to the web app with `checkout` and
+  `result`. `ProviderCheckout.form` (`action`, `method`, `fields`, or `null`): a hosted checkout the page submits as a
+  form (PayU); `provider` and `payment_provider` may now be `payu`.
+- **Changed, compatible:** `POST /v1/billing/webhooks/{providerId}` also takes `application/x-www-form-urlencoded`
+  (PayU's payment webhook, verified by its reverse hash).
+- Integrations that open the checkout themselves: when `form` is present, post its `fields` to its `action` instead
+  of opening Razorpay Checkout; afterwards confirm with `checkout_id` alone (`POST /v1/plan/checkout/confirm`, or the
+  same sign-up or new-organisation call with `checkout_id` and an empty `provider_response`).
+
 ## 0.7.0 - 2026-12-14 - Payments: several providers, our renewals and GST invoices
 
 ED-85. 360 operations.

@@ -180,7 +180,16 @@ The lawyer and the pictures take the longest.
       then in the operator console **Payment providers > Add provider** with the test keys (and later the live keys),
       set the webhook URL it shows on the Razorpay dashboard, **Test connection**, **Enable** (razorpay.md section 2).
 - [ ] **Cancel the 0.6.x test subscriptions** on the Razorpay test dashboard (Subscriptions; they are no longer used).
-- [ ] **Stripe, Cashfree, PayU** (phase 2): open an account in the company's name for each one you want, with its KYC
+- [ ] **PayU** (built, unreleased 0.7.1): open a PayU business account in the company's name, complete its KYC and
+      ask PayU to switch on **recurring payments / standing instructions (cards and UPI AutoPay)** and the **pre-debit
+      notification API**. Take the **test** merchant key and salt from the dashboard (Test mode > Developer > API
+      keys) and enter them **only in the operator console** (Payment providers > Add provider > PayU, mode Test),
+      never in a chat or an email; set the webhook URL it shows under Developer > Webhooks (payment success and
+      failure) and ask PayU support to send the card and UPI mandate notifications there too; Test connection, pay
+      once on the test page (payments.md section 9). Optional: run the live check with your test keys
+      (`apps/api/scripts/payu-live-test.mjs`, the keys in a file outside the repository). With PayU set
+      `BILLING_DEBIT_LEAD_HOURS=72`. Decide whether PayU or Razorpay takes India (routing rules).
+- [ ] **Stripe, Cashfree** (phase 2): open an account in the company's name for each one you want, with its KYC
       and **recurring payments / e-mandates** switched on; the keys are added in the console later, never sent in a
       chat or an email.
 - [ ] Answer ED-85's questions 1-8 (built as recommended meanwhile).

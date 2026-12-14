@@ -44,6 +44,26 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.7.1)
+
+### Added
+
+- **PayU** as a payment provider (ED-85 phase 2): in the operator console's **Payment providers**, Add provider >
+  PayU with the merchant key, the salt (encrypted) and the mode (test or live). Customers routed to PayU go to
+  **PayU's payment page** and come back to Settings > Plan and billing (a paid sign-up or a new organisation to its
+  own return page); the payment is checked with PayU before anything changes. The first payment also sets up a card
+  standing instruction or UPI AutoPay; renewals: our pre-debit notification through PayU 48 hours ahead, then the
+  debit; above INR 15,000 the customer approves as before. Webhooks, refunds and the cancel of a mandate through
+  PayU. An opt-in live check against PayU's test environment (`apps/api/scripts/payu-live-test.mjs`).
+- API: `POST /v1/billing/checkout-return/{checkoutId}` (public: PayU's page posts the browser back; `303` to the web
+  app); `ProviderCheckout.form` (the hosted checkout's page and fields); the provider webhook also takes PayU's form
+  posts (361 operations).
+
+### Upgrade notes
+
+- No migration. With PayU set `BILLING_DEBIT_LEAD_HOURS=72` (the debit then lands a day before the renewal date). The
+  web edge's Content-Security-Policy now has `form-action 'self' https://*.payu.in` (CloudFront and Caddy copies).
+
 ## 0.7.0 - 2026-12-14 - Several payment providers, our own renewals and GST invoices
 
 Founder decision 2026-12-14 (plan decision 36, ED-85): payment providers only receive payments; plans, prices,

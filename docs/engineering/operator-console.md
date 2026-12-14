@@ -173,10 +173,12 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
 **Payment providers** (in the console's menu) is where the payment companies that take our customers' payments are set
 up. Providers only receive payments: plans, prices, renewals and invoices are ours ([payments.md](payments.md)).
 
-- **Add provider**: choose the type (Razorpay now; Stripe, Cashfree and PayU say "Coming soon"; Fake only on test
-  stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret), optionally restrict the first
-  payment to card or UPI, then your **authenticator code** again. It is saved **disabled**. The page then shows the
-  provider's **webhook URL**: set it, with the webhook secret, on the provider's dashboard ([razorpay.md](razorpay.md)).
+- **Add provider**: choose the type (Razorpay, PayU; Stripe and Cashfree say "Coming soon"; Fake only on test
+  stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret; PayU: merchant key and salt,
+  and **Mode** test or live, since a PayU key does not say), optionally restrict the first payment to card or UPI,
+  then your **authenticator code** again. It is saved **disabled**. The page then shows the provider's **webhook
+  URL**: set it on the provider's dashboard (Razorpay with the webhook secret, [razorpay.md](razorpay.md); PayU under
+  Developer > Webhooks, [payments.md](payments.md) section 9). For PayU live, add a second provider in mode Live.
 - The list shows each provider's mode (test or live), status, key id, the secrets as `•••• last4` (never more), the last
   connection test and what uses it (subscriptions, saved payment methods, pending payments). **Actions** (⋯): **Test
   connection**, **Enable** (only after a passing test), **Disable** (no new checkout; subscriptions already on it keep

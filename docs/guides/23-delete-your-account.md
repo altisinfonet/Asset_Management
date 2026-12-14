@@ -15,7 +15,7 @@ what is kept.
 | When                | What happens                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | At once             | Your account is switched off. You are signed out on every browser and phone; your API keys stop working. You cannot sign in any more. |
-| After 7 days        | Your name, email address, phone number, employee number, department, job title and notes, your notifications and saved views, and the files attached to your person record are erased. |
+| After 7 days        | Your name, email address, phone number, employee number, department, job title and notes, your notifications and saved views, and the files attached to your person record are erased. The text of any Contact support message you sent is replaced by "[Message erased]". |
 | Kept                | The organisation's records: which assets you had and when, stocktakes, repairs, loans and the audit log. They show **"Erased person"** instead of your name. |
 
 Items still checked out to you are allowed: they stay recorded under "Erased person", and your administrators get a

@@ -6,6 +6,12 @@ import { type RetentionActor, RetentionRefusedError } from './actor.js';
 /** What an erased person and login are called from now on (the history still shows "Erased person"). */
 export const ERASED_NAME = 'Erased person';
 export const erasedEmail = (userId: string) => `erased-${userId}@erased.invalid`;
+/**
+ * What an erased person's Contact support messages say from now on (ED-83 amendment, founder 2026-12-11): the row
+ * keeps its reference, category, app version and time; the text and the user agent go. 10 characters or more, so it
+ * passes the column's check (10-5000).
+ */
+export const ERASED_SUPPORT_MESSAGE = '[Message erased]';
 
 export interface ErasePersonResult {
   tenantId: string;
@@ -14,6 +20,8 @@ export interface ErasePersonResult {
   userId: string | null;
   /** Rows deleted per table; tables with none are left out. */
   deleted: Record<string, number>;
+  /** Rows whose personal content was cleared in place, per table (the Contact support messages); none left out. */
+  cleared: Record<string, number>;
   /** Stored files removed (the person's own attachments). */
   objects: number;
 }
@@ -105,7 +113,8 @@ async function isLastAdministrator(trx: Tx, userId: string): Promise<boolean> {
  * person created, invitations, stored Idempotency-Key responses, the login's account deletion rows (ED-80).
  * Anonymised in place (the rows other records point at): the person (name "Erased person", every other
  * personal field emptied, inactive, archived) and the login (address `erased-<id>@erased.invalid`, name, disabled,
- * archived).
+ * archived); the login's Contact support messages (ED-83: the text becomes "[Message erased]", the user agent goes; the
+ * reference, category, app version and time stay).
  * Kept: custody, history, stocktake, stock and repair records and the audit log, which hold ids only and now show
  * "Erased person"; old audit diffs keep whatever text they recorded until the audit retention removes them.
  * Refused: a confirmation that does not repeat `who`, an organisation being purged, an unknown person, a full data
@@ -204,10 +213,11 @@ async function eraseTarget(
   const { target, keys } = found;
   for (const key of keys) await storage.delete(key);
 
-  const deleted = await retention.withTenantTx(
+  const { deleted, cleared } = await retention.withTenantTx(
     { tenantId },
     async (trx) => {
       const counts: Record<string, number> = {};
+      const clearedCounts: Record<string, number> = {};
       const count = (table: string, n: number) => {
         if (n > 0) counts[table] = (counts[table] ?? 0) + n;
       };
@@ -294,6 +304,14 @@ async function eraseTarget(
             delete from identity.support_request_lookup
              where tenant_id = ${tenantId}::uuid and user_id = ${userId}::uuid`,
         );
+        // ED-83 amendment (founder 2026-12-11): the login's Contact support messages lose their personal content; the
+        // rows stay (reference, category, app version, time) and keep pointing at the login, now "Erased person"
+        const n = await trx.$executeRaw`
+          update app.support_request
+             set message = ${ERASED_SUPPORT_MESSAGE}, user_agent = null
+           where user_id = ${userId}::uuid
+             and (message <> ${ERASED_SUPPORT_MESSAGE} or user_agent is not null)`;
+        if (n > 0) clearedCounts['app.support_request'] = n;
         // ED-80: the login's deletion requests (the operator audit row below keeps the record)
         count(
           'identity.account_deletion',
@@ -320,6 +338,7 @@ async function eraseTarget(
         person_id: personId,
         user_id: userId,
         deleted: counts,
+        ...(Object.keys(clearedCounts).length > 0 ? { cleared: clearedCounts } : {}),
         objects: keys.length,
         ...(opts.viaAccountDeletion ? { via: 'account_deletion' } : {}),
       };
@@ -327,7 +346,7 @@ async function eraseTarget(
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
         values (${uuidv7()}::uuid, 'operator.person.erased', 'succeeded', ${opts.actor.operatorId ?? null}::uuid,
                 ${opts.actor.subject.slice(0, 320)}, ${tenantId}::uuid, ${JSON.stringify(detail)}::jsonb)`;
-      return counts;
+      return { deleted: counts, cleared: clearedCounts };
     },
     { maxWaitMs: 30_000, timeoutMs: 5 * 60_000 },
   );
@@ -336,6 +355,7 @@ async function eraseTarget(
     personId: target.personId,
     userId: target.userId,
     deleted,
+    cleared,
     objects: keys.length,
   };
 }

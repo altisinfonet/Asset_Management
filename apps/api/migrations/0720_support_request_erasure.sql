@@ -1,0 +1,21 @@
+-- 0720_support_request_erasure [ED-62, ED-80, ED-83 amendments; founder 2026-12-11]: erasing a person (DPDP / DSAR,
+-- the operator's `person:erase`) and the erasure after "Delete my account" (ED-80, the same code path) clear the
+-- personal content of that person's Contact support messages (0660) in the organisation's own table:
+--
+--   message     replaced by the fixed marker `[Message erased]` (the column is NOT NULL and checked to 10-5000
+--               characters; the marker fits, so neither the column nor its check changes)
+--   user_agent  emptied (NULL)
+--
+-- The row stays: the reference, the category, the app version, the time and the organisation, so the counts (the
+-- per-person hourly limit, the operator console) and the audit trail stay whole; `user_id` keeps pointing at the
+-- erased login, which now reads "Erased person" (the rule of custody, history and every other record of ids). The
+-- control-plane copies (`identity.support_request_lookup`, 0700) are still deleted with the person.
+--
+-- Grants: `app_retention` may UPDATE exactly these two columns (column-level, like the person and the login in 0241);
+-- the table's standard tenant policy (FORCE RLS) scopes it to the organisation being erased. The touch trigger sets
+-- `updated_at` and `version` itself (a BEFORE trigger needs no column privilege). The role audit
+-- (src/db/maintenance.ts, RETENTION_COLUMNS) checks the set exactly.
+--
+-- Expand-only (ED-64): one grant. Migration range 0720-0739 belongs to this change.
+
+grant update (message, user_agent) on app.support_request to app_retention;

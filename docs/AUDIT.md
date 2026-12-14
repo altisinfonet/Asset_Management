@@ -4786,6 +4786,39 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   `atfollow` (ports 64401-64407, infrastructure only, no image built), removed afterwards. Screenshots (1280 px, light
   and dark): the plan cards, the Help page's guide links, the Support requests list and drawer.
 
+### B.90 An erased person's Contact support messages lose their content - 2026-12-11 (unreleased, in 0.6.9)
+
+- **Scope:** founder decision of 2026-12-11 (ED-62, ED-80 and ED-83 amendments). Erasing a person (`person:erase`,
+  ED-62) and the erasure 7 days after Delete my account (ED-80, the same `eraseTarget` code) now update the login's
+  rows of `app.support_request`: `message` becomes the fixed marker `[Message erased]` (16 characters: the NOT NULL
+  column and its 10-5000 check are unchanged, so expand-only) and `user_agent` becomes NULL; the row keeps its id,
+  reference, category, app version, time, organisation and `user_id` (the erased login, "Erased person", like custody
+  and history). Only rows not yet cleared are updated, so a second run changes nothing. The control-plane copies in
+  `identity.support_request_lookup` are still deleted (0700). The result and the operator audit row
+  `operator.person.erased` gain `cleared` (`{"app.support_request": n}`, counts only). **Migration 0720**: `grant
+  update (message, user_agent) on app.support_request to app_retention`; `RETENTION_COLUMNS` of the role audit lists
+  the two columns. The data export's `support_requests` description mentions the marker. Guides 23 and 25, the web's
+  Delete account texts and the website's `/delete-account` page say the message text is erased. Docs: decisions
+  (ED-62, ED-80, ED-83 rows and sections), database-roles, data_model, FEATURES, STATUS, VERSION.
+- **Security review:** the retention role gains UPDATE on exactly two columns of one tenant table, still bound by
+  FORCE RLS and the tenant policy (the erasure runs under the organisation's context); no new INSERT, no UPDATE of the
+  audit log or history, no new table. The marker and the counts carry no personal data; the operator audit never
+  holds the text. The runtime role's grants on the table are unchanged (`select, insert`: the app never changes a
+  message). Migration classifier: 1 statement, expand.
+- **Tests:** API e2e `test/retention/support-request-erasure.e2e.test.ts` (3 tests: a technician with two messages and
+  the Administrator with one; erasure clears the two rows to the marker with no user agent and every other column
+  equal, the login reads "Erased person", the Administrator's row and copy untouched, the technician's two copies
+  deleted, `detail.cleared` counted without the text; a second run clears nothing and changes nothing; a full data
+  export afterwards succeeds and its CSV and JSON show the marker and an empty user agent, the other row's text kept);
+  `test/auth/account-deletion.e2e.test.ts` (the Delete my account path: the due login's message cleared, its
+  reference and `user_id` kept, `detail.cleared`). The operator suite's existing erasure test still passes.
+- **Results:** API e2e 1273/1273 directly and 1273/1273 through PgBouncer (115 files each; a first pooled run had one
+  transaction timeout under load in `test/perf/import-perf.e2e.test.ts`, unrelated, green on the full rerun); 0 skipped (`assert-no-skips.mjs`); `turbo lint typecheck test
+  build --concurrency=2` 28/28 (the first run had one web unit timeout under load in `imports.test.tsx`, unrelated,
+  green on the rerun; API unit 1057, web unit 1469); migrate twice (the second applies nothing); migration classifier
+  OK; schema lint and role audit OK; Prettier clean; gitleaks on a clean export: no leaks. Own compose project
+  `aterase` (ports 64601-64607, infrastructure only, no image built), removed afterwards.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

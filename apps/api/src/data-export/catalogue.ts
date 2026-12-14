@@ -203,7 +203,7 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     file: 'support_requests',
     table: 'support_request',
     description:
-      'Messages sent to the Asset Tracker team from Help and support (ED-83): who, when, the reference, the category and the message.',
+      'Messages sent to the Asset Tracker team from Help and support (ED-83): who, when, the reference, the category and the message (an erased person\'s message reads "[Message erased]").',
   },
   {
     file: 'audit_log',

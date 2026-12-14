@@ -2,7 +2,12 @@ import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeStorageAdapter } from '../../src/ports/fakes.js';
-import { ERASED_NAME, eraseDueAccounts, erasedEmail } from '../../src/retention/index.js';
+import {
+  ERASED_NAME,
+  ERASED_SUPPORT_MESSAGE,
+  eraseDueAccounts,
+  erasedEmail,
+} from '../../src/retention/index.js';
 import { env, mode, sqlState, withClient } from '../support/db.js';
 import {
   type App,
@@ -407,6 +412,13 @@ describe.skipIf(!dbEnabled)(`account deletion (${mode})`, () => {
             keyed(),
           );
           expect(out.status, out.raw).toBe(201);
+          // ED-83 amendment (founder 2026-12-11): a Contact support message sent before the deletion
+          const sr = await due.client.post(
+            '/v1/support/requests',
+            { category: 'other', message: 'Please delete my account and my data.' },
+            { headers: { 'user-agent': 'Mozilla/5.0 (e2e) Firefox/140.0' } },
+          );
+          expect(sr.status, sr.raw).toBe(201);
           expect(
             (await due.client.post('/v1/auth/me/deletion', { password: due.password })).status,
           ).toBe(202);
@@ -467,6 +479,21 @@ describe.skipIf(!dbEnabled)(`account deletion (${mode})`, () => {
             [A.tenantId, due.id],
           );
           expect(op.rows[0]?.detail.via).toBe('account_deletion');
+          // the Contact support message keeps its row and reference, without its text or user agent
+          const [message] = (
+            await ownerTenantSql(
+              A.tenantId,
+              'select reference, user_id, message, user_agent from app.support_request where id = $1',
+              [sr.body.id],
+            )
+          ).rows as Array<Record<string, unknown>>;
+          expect(message).toEqual({
+            reference: sr.body.reference,
+            user_id: due.id,
+            message: ERASED_SUPPORT_MESSAGE,
+            user_agent: null,
+          });
+          expect(op.rows[0]?.detail.cleared).toEqual({ 'app.support_request': 1 });
           // the audit log keeps the request, naming the login by its id only
           expect(
             (await auditRows(A.tenantId, `entity_id = '${due.id}'`)).map((r) => r.action),

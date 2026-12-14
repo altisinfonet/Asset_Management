@@ -472,7 +472,7 @@ export const RETENTION_IDENTITY_TABLES = [
   'support_request_lookup',
 ] as const;
 
-/** Columns the retention role may update (DSAR anonymisation in place, and the directory's status). */
+/** Columns the retention role may update (DSAR anonymisation in place, Contact support messages cleared, and the directory's status). */
 export const RETENTION_COLUMNS: Readonly<
   Record<string, Readonly<Record<string, readonly string[]>>>
 > = {
@@ -507,6 +507,9 @@ export const RETENTION_COLUMNS: Readonly<
   // M6-TOPS-03 (ED-81, migration 0600): the storage counter's trigger runs when the organisation purge or a person's
   // erasure deletes attachments
   'app.plan_usage': { UPDATE: ['storage_bytes', 'updated_at'] },
+  // ED-83 amendment (founder 2026-12-11, migration 0720): a person's erasure clears the text and the user agent of
+  // their Contact support messages
+  'app.support_request': { UPDATE: ['message', 'user_agent'] },
 };
 
 /**

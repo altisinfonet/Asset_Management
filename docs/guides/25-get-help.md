@@ -31,6 +31,11 @@ What we receive with your message, so you do not have to tell us: your organisat
 roles, your plan, the version of the app and your browser or phone. We never receive your password, your sessions or
 your API keys.
 
+Your organisation keeps your messages (they are part of its full data export). If your personal data is erased (you
+deleted your account, see guide [23 Delete your account](23-delete-your-account.md), or your organisation asked us to
+erase you), each message keeps its reference, subject and date, but its text is replaced by **[Message erased]** and
+the browser or phone it came from is removed.
+
 ## Email us instead
 
 The **Email us** part shows the support address. Click or tap it to open your mail program. Mention your organisation

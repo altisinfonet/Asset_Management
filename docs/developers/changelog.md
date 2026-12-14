@@ -10,6 +10,17 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## 0.7.1 (unreleased) - Cashfree
+
+ED-85 phase 2. 360 operations (none added).
+
+- **Changed, compatible:** `ProviderCheckout` gains the optional `session_id` and `environment` (`sandbox`,
+  `production`), present only when `provider` is `cashfree` (open Cashfree's hosted subscription checkout with
+  cashfree.js `subscriptionsCheckout`); confirm a Cashfree payment with `checkout_id` and
+  `provider_response: { subscription_id }`. The operator's `cashfree` kind is now `available` (app id, `secret_key`,
+  `mode` as chosen; a `TEST...` app id is test). A Cashfree checkout without a payer's mobile number answers `422
+  validation` with the pointer `/phone`. `provider-not-available` now names Stripe and PayU only.
+
 ## 0.7.0 - 2026-12-14 - Payments: several providers, our renewals and GST invoices
 
 ED-85. 360 operations.

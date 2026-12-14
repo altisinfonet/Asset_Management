@@ -5,7 +5,8 @@ This guide shows where to see your plan and what you use of it, what happens at 
 
 - Written for **version 0.7.0** (ED-85): plans since 0.6.1 (ED-77), files, the audit log and imports per plan since
   0.6.6 (ED-81), and from 0.7.0 our own subscriptions, renewals and GST invoices. Card plans are paid through the
-  payment provider your country uses (Razorpay in India); the provider only takes the payment. On a test stack
+  payment provider your country uses (Razorpay in India; Cashfree can take them too from 0.7.1); the provider only
+  takes the payment. On a test stack
   without a payment provider in the operator console, **Change plan** cannot take a payment.
 
 ## The plans
@@ -125,8 +126,8 @@ You cannot move to a plan that allows fewer active assets than you use: retire o
 
 ### Paying online
 
-Starter and Pro are paid online. The payment is taken by a payment company we work with (today **Razorpay**, an Indian
-payment company); you see one checkout and never choose. We never see or keep your card details: you type them into the
+Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay** or **Cashfree**,
+Indian payment companies); you see one checkout and never choose. We never see or keep your card details: you type them into the
 payment company's own window. **Your subscription, its renewals and your invoices are ours** (since 0.7.0).
 
 **Prices.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between **Monthly** and
@@ -209,7 +210,9 @@ never deleted or locked: only adding beyond the Free limits is refused.
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |
 | "Prices are not set yet, so this plan cannot be bought online yet." | No price is set in your currency yet: contact us. |
 | "The payment could not be verified, so nothing was changed." | Nothing changed on your plan. If money was taken, Razorpay refunds it or we sort it out: contact us. |
-| "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again." | A blocker or a company firewall stops Razorpay: allow `checkout.razorpay.com` and `api.razorpay.com`, or try another network. |
+| "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again." | A blocker or a company firewall stops the payment company: allow `checkout.razorpay.com` and `api.razorpay.com` (Razorpay) or `sdk.cashfree.com` and `api.cashfree.com` (Cashfree), or try another network. |
+| "Complete the payment at Cashfree" | Cashfree's payment page opened in a new tab: pay there and approve the saved card or UPI AutoPay, come back and press **I have paid**. No tab? Press **Open the payment page again** (allow pop-ups for this site). |
+| "Enter your mobile number: the payment provider needs it ..." | Cashfree needs a mobile number for the saved payment method: add it in **Billing details** and try again. |
 | The bank's or UPI app's window does not open | Allow pop-ups for this site and try again. |
 | A message that the payment service could not be reached | Try again in a few minutes. Nothing was changed. |
 | **Plan payment failed** | Press **Pay now** in the summary within the 7 days. |

@@ -1089,8 +1089,10 @@ external pen test wait on the founder.
   Plan and billing, the operator's Payment providers page (keys encrypted, the authenticator code again, test,
   enable, disable, remove) and routing rules, Razorpay reworked to recurring payments (no Razorpay Subscriptions), a
   fake provider for tests. Verified against Razorpay test mode (10 of 10).
-- **Next (phase 2, 0.7.x):** the Stripe, Cashfree and PayU adapters; moving saved payment methods off a disabled
-  provider; an operator Refund action with its credit note.
+- **Next (phase 2, 0.7.x):** ~~Cashfree~~ **built** (unreleased 0.7.1: Subscriptions with an ON_DEMAND plan, we raise
+  every charge; checked against recorded fixtures and a fake Cashfree, not yet against the sandbox: FOUNDER-TODO); the
+  Stripe and PayU adapters; moving saved payment methods off a disabled provider; an operator Refund action with its
+  credit note.
 
 ## 4. Waiting on the founder 👤
 

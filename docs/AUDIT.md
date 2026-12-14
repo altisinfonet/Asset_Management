@@ -4990,6 +4990,36 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 - **Open (founder):** ED-85 questions 1-8 (supplier details and SAC, LUT for exports, signed PDF, price changes, an
   operator refund action).
 
+### B.94 Cashfree: Subscriptions with an ON_DEMAND plan, our charges - 2026-12-14 (unreleased, in 0.7.1)
+
+- **Scope:** ED-85 phase 2: the Cashfree adapter (`billing/adapters/cashfree.ts`, `billing/cashfree/`), the operator
+  console's Cashfree fields (Account, App id, Secret key), the web checkout through cashfree.js in a new tab, the edge's
+  `form-action` for Cashfree's checkout hosts, an opt-in sandbox live check. No migration; the contract gains two
+  optional `ProviderCheckout` members.
+- **Flow chosen:** Cashfree's recurring payments exist only as its Subscriptions product; of its plan types PERIODIC
+  makes Cashfree run the schedule and its retries, ON_DEMAND only holds the mandate up to `plan_max_amount`. ON_DEMAND
+  with an inline plan, the authorisation amount kept as the first payment (`authorization_amount_refund: false`), cards
+  and UPI AutoPay; every renewal is a `CHARGE` our scheduler raises (payments.md section 9).
+- **Security review:** (1) the checkout result: Cashfree's subscription checkout gives the page no signature, so the
+  server fetches OUR subscription and its authorisation payment from Cashfree with the secret key and requires SUCCESS,
+  our amount and currency, not refunded; the page's word is only compared (another subscription refused). (2) webhooks:
+  base64 HMAC-SHA256 of timestamp + raw body under the secret key, constant time, the timestamp within 5 minutes
+  (replays refused), the payment's state fetched again. (3) the secret key: encrypted like every provider secret, never
+  answered or audited (e2e reads the answers, the table and the audit rows). (4) a charge is never retried blindly: an
+  idempotency key, a lost answer polled. (5) the client's errors carry Cashfree's 4xx message only, never the raw answer
+  or a header. (6) the CSP widens only `form-action`, to Cashfree's two checkout hosts. (7) gitleaks: test keys made at
+  run time.
+- **Found while building:** Cashfree requires the payer's mobile number; the in-app checkout takes it from the billing
+  details, approving a renewal now falls back to the number of the first checkout (the e2e found the approval refused
+  without it). The paid sign-up pages do not ask for a number yet (open item).
+- **Tests:** unit `billing/cashfree/cashfree.test.ts` (17 tests: recorded fixtures for checkout, verification good and
+  bad, amount and currency mismatch, renewal charge pending / failed / refused / lost, fetch, webhooks good / forged /
+  stale, refund, cancel, connection; the HTTP client against a local stand-in); e2e `test/billing/cashfree.e2e.test.ts`
+  (13 tests, against `test/support/fake-cashfree.ts`) direct and through PgBouncer; web unit (checkout dialog, operator
+  Add provider) and the mock Playwright Payment providers spec.
+- **Not verified (no sandbox keys yet):** Cashfree's real answers (payments.md section 9 lists them); the live check is
+  ready for the keys.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

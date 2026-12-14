@@ -4,15 +4,17 @@ The payments engine of 0.7.0 (ED-85, plan decision 36). Payment providers **only
 for a refund); plans, prices, subscriptions, renewals, dunning, the grace and the invoices are ours. Code:
 `apps/api/src/billing/` (engine `engine.service.ts`, providers and routing `providers.service.ts`, adapters
 `adapters/`, catalogue `catalogue.ts`, GST `gst.ts`, invoices `invoices.ts`), operator side
-`apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md).
+`apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md); Cashfree (0.7.1):
+[section 9](#9-cashfree-071) below.
 
 ## 1. Providers
 
 | Kind | State | Credentials (secrets encrypted) |
 | --- | --- | --- |
 | `razorpay` | built (recurring payments) | key id (public), `key_secret`, `webhook_secret` |
+| `cashfree` | built in 0.7.1 (Subscriptions, ON_DEMAND plan; [section 9](#9-cashfree-071)) | app id (public), `secret_key` (also signs the webhooks); the mode chosen (test = sandbox) |
 | `fake` | development and tests only (refused in production) | `webhook_secret` |
-| `stripe`, `cashfree`, `payu` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
+| `stripe`, `payu` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
 
 The operator adds a provider in **Payment providers** (DISABLED), tests the connection, enables it. Adding or changing
 keys asks for the operator's authenticator code again. Secrets: EnvelopeSecretBox ciphertext in
@@ -114,7 +116,102 @@ per provider (`identity.payment_event`, no payload); the payment found by the pr
 `apps/api/test/billing/payments.e2e.test.ts` (the fake provider: provider CRUD, codes, encryption, routing, removal,
 GST split, numbering under concurrency, renewals with an injected clock, approval, dunning, grace, lapse, cancel,
 change plan, refund and credit note, webhook de-duplication per provider, isolation) and
-`apps/api/test/billing/razorpay.e2e.test.ts` (Razorpay against `test/support/fake-razorpay.ts`); unit tests
-`engine.test.ts`, `razorpay/razorpay.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
+`apps/api/test/billing/razorpay.e2e.test.ts` (Razorpay against `test/support/fake-razorpay.ts`),
+`apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`); unit tests
+`engine.test.ts`, `razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.
+
+## 9. Cashfree (0.7.1)
+
+Code: `apps/api/src/billing/adapters/cashfree.ts` (the adapter), `billing/cashfree/cashfree-api.ts` (the client),
+`billing/cashfree/signatures.ts` (the webhook signature); web `apps/web/src/lib/plan/cashfree-checkout.ts`.
+
+**The flow: Cashfree Subscriptions with an ON_DEMAND plan** (Payment Gateway API `/pg`, `x-api-version: 2025-01-01`;
+sandbox `https://sandbox.cashfree.com/pg`, production `https://api.cashfree.com/pg`, chosen by the provider's mode).
+Cashfree's recurring payments always go through its Subscriptions product: a mandate is a Cashfree "subscription" with a
+plan. Of its two plan types, **PERIODIC** makes Cashfree run the billing schedule (amount, interval, first charge time,
+its own retries), which would duplicate ours; **ON_DEMAND** has no interval and no `next_schedule_date`: Cashfree only
+holds the mandate up to `plan_max_amount` and **we raise every charge**. So the plan is ON_DEMAND, given inline in the
+create call (no plan objects of ours at Cashfree, no plan per price), and Cashfree owns nothing but the money.
+
+1. **First payment** (`POST /pg/subscriptions`): our subscription id `at_<our payment id, 32 hex>`, the customer (name,
+   email and a **mobile number**: Cashfree requires both; without a number the checkout answers `422 validation` on
+   `/phone` before Cashfree is asked), `plan_details` ON_DEMAND with `plan_max_amount` = the renewal amount,
+   `authorization_details` with `authorization_amount` = the first payment and `authorization_amount_refund: false`
+   (the authorisation IS the first period's payment) and `payment_methods` `card` and `upi` (the console's "First
+   payment by" narrows it; eNACH is left out: it authorises with 0 and takes days). Amounts at Cashfree are rupees, ours
+   paise. The browser loads `https://sdk.cashfree.com/js/v3/cashfree.js` and calls `subscriptionsCheckout` with the
+   `subscription_session_id` (`ProviderCheckout.session_id`, mode `ProviderCheckout.environment`). Cashfree's hosted
+   subscription checkout supports no modal or frame (its FAQ): it opens **in a new tab**, and our page shows a small
+   dialog ("Complete the payment at Cashfree": **I have paid**, **Cancel**, **Open the payment page again**). No
+   `return_url` is set: the static web export cannot take the POST Cashfree sends to it.
+2. **Verification**: Cashfree's subscription checkout hands the page **no signed answer** (cashfree.js only redirects;
+   the return URL's `signature` never reaches our page), so the server does what a signature would prove and more: it
+   fetches the subscription by OUR id (`GET /pg/subscriptions/{id}`) and its authorisation payment
+   (`GET /pg/subscriptions/{id}/payments/{payment_id}`) with the secret key, and requires `SUCCESS`, our amount and
+   currency, the subscription being ours, the amount not refunded. An unfinished payment is refused (`400
+   payment-verification-failed`, nothing changes) and can be confirmed again; the signed `SUBSCRIPTION_AUTH_STATUS`
+   webhook completes it when the page was closed. The mandate (the Cashfree subscription id is its token) is `active`,
+   or `pending` while the bank approves it (`BANK_APPROVAL_PENDING`; the `SUBSCRIPTION_STATUS_CHANGED` webhook activates
+   it).
+3. **Renewal** (`POST /pg/subscriptions/pay`, `payment_type: CHARGE`): our payment id `at_<32 hex>` (also the
+   `x-idempotency-key`), the amount, `payment_schedule_date` two days ahead in India's time (cards need T+2, UPI T+1;
+   our scheduler asks 48 hours before the renewal date). Cashfree sends the pre-debit notification and debits on that
+   day; the result comes by `SUBSCRIPTION_PAYMENT_SUCCESS` / `_FAILED` or by our hourly polling of the payment. A 4xx is
+   a failed attempt (dunning as usual); a lost answer stays pending and is polled, never charged twice.
+4. **Above INR 15,000** (and UPI AutoPay mandates are capped at INR 1,00,000 by NPCI): no automatic debit, the customer
+   approves the renewal in a new checkout, which creates a new Cashfree subscription; the old one is cancelled
+   (`POST /pg/subscriptions/{id}/manage`, `CANCEL`).
+5. **Refunds** `POST /pg/subscriptions/{id}/refunds` (speed `STANDARD`: UPI takes no other); **cancel** = manage `CANCEL`.
+
+Our references: a first payment's order is the Cashfree subscription id; a charge's order is
+`<subscription id>:<payment id>`; every provider payment id is `<subscription id>:<Cashfree payment_id>` (Cashfree
+addresses payments and refunds under their subscription).
+
+**Webhooks** at `/v1/billing/webhooks/<provider id>`: `x-webhook-signature` = base64 HMAC-SHA256 of
+`x-webhook-timestamp` + the raw body under the **secret key** (no separate webhook secret), compared in constant time;
+the timestamp (milliseconds) must be within **5 minutes** of our clock (a replay of an old delivery is refused). Events
+read: `SUBSCRIPTION_AUTH_STATUS`, `SUBSCRIPTION_PAYMENT_SUCCESS`, `_FAILED`, `_CANCELLED` (payment: its state is fetched),
+`SUBSCRIPTION_STATUS_CHANGED` (the mandate: active, paused, cancelled), `SUBSCRIPTION_REFUND_STATUS` (noted); payloads
+of versions 2025-01-01 and 2026-01-01 are read the same way. The event id is the SHA-256 of the body (a delivery
+repeated by Cashfree is the same event).
+
+**Connection test**: an authenticated read of a subscription that cannot exist (`404` = keys accepted, `401`/`403` =
+refused).
+
+**Set-up for the founder (Cashfree dashboard)**:
+
+1. Open a Cashfree Payments merchant account in the company's name, complete the KYC, and ask Cashfree to activate
+   **Subscriptions** (card standing instructions and UPI AutoPay) on it, in the sandbox first.
+2. Merchant Dashboard > **Payment Gateway > Developers > API Keys**: generate the **test** app id and secret key (a
+   sandbox app id starts with `TEST`).
+3. Operator console > **Payment providers > Add provider > Cashfree**: Account **Test**, the app id, the secret key, your
+   authenticator code. Copy the **webhook URL** it shows (`https://<api host>/v1/billing/webhooks/<provider id>`).
+4. Merchant Dashboard > **Developers > Webhooks > Subscriptions**: add that URL, version **2025-01-01**, with the
+   subscription events (authorisation status, payment success / failed / cancelled, status changed, refund status).
+   Cashfree signs with the secret key you entered; there is nothing else to copy.
+5. **Test connection**, then a routing rule (for example INR / IN to Cashfree, or another country) and **Enable**.
+6. Try it in **test mode**: a Starter checkout with a mobile number, Cashfree's sandbox simulator on the hosted page,
+   **I have paid**; the plan changes and the invoice is issued. Run the live check (below) once with the sandbox keys.
+7. Live: generate the production keys, add a second provider with Account **Live**, its webhook on the production
+   dashboard, test, route, enable (keys are typed into the console only, never into a chat or an email).
+
+**The opt-in live check**: `apps/api/scripts/cashfree-live-test.mjs` runs the api's own adapter against Cashfree's
+sandbox (connection, a subscription with an ON_DEMAND plan fetched back, an unpaid checkout refused, the webhook
+signature, cleanup). The keys come from environment variables only, a production app id is refused, nothing of them is
+printed; never part of CI:
+
+```bash
+pnpm --filter @assettracker/api build
+CASHFREE_LIVE_TEST=1 CASHFREE_APP_ID=TEST... CASHFREE_SECRET_KEY=... node apps/api/scripts/cashfree-live-test.mjs
+```
+
+**Not verified without sandbox keys** (built from Cashfree's API reference and recorded shapes): that Cashfree answers
+`404` to the connection test's read with good keys; the exact shape of the authorisation payment of a card mandate
+(`payment_method.card` with a masked number); that the authorisation amount of a kept (non-refunded) card or UPI
+mandate is collected as a payment; Cashfree's answer to cancelling a never-authorised subscription.
+
+**Limits**: the paid sign-up and Create organisation pages do not ask for a mobile number yet; with Cashfree routed for
+them the checkout answers `422` on `/phone` (in the app, a mobile number in **Billing details** is used). The approval
+of a renewal falls back to the number given at the first checkout.

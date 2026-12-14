@@ -44,6 +44,32 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.7.1)
+
+### Added
+
+- **Cashfree** as a payment provider (ED-85 phase 2): the operator adds it in **Payment providers** (Account test or
+  live, the app id, the secret key, the authenticator code), tests it, routes checkouts to it and enables it. It goes
+  through Cashfree **Subscriptions with an ON_DEMAND plan**: Cashfree holds the saved card or UPI AutoPay mandate and
+  runs no schedule; the authorisation takes the first payment at once and our scheduler raises every renewal charge
+  (two days ahead; Cashfree sends the pre-debit notice). Above INR 15,000 the customer approves the renewal as before.
+  The payment is verified on the server by fetching it from Cashfree (its checkout gives the page no signed answer);
+  webhooks are checked by their signature (the secret key) and timestamp (5 minutes).
+- The checkout page opens Cashfree's hosted page in a new tab (`cashfree.js` from sdk.cashfree.com) with a small
+  "Complete the payment at Cashfree" dialog (**I have paid**, **Cancel**, **Open the payment page again**).
+- `apps/api/scripts/cashfree-live-test.mjs`: an opt-in check against Cashfree's sandbox (keys from environment
+  variables only).
+
+### Changed
+
+- The edge's `form-action` allows `https://sandbox.cashfree.com` and `https://api.cashfree.com` (cashfree.js posts its
+  checkout form there).
+- A checkout through Cashfree without a mobile number answers `422 validation` on `/phone` (Cashfree requires one);
+  approving a renewal uses the number of the first checkout when the billing details hold none.
+- "The payment page could not be loaded" names `sdk.cashfree.com` as well.
+
+---
+
 ## 0.7.0 - 2026-12-14 - Several payment providers, our own renewals and GST invoices
 
 Founder decision 2026-12-14 (plan decision 36, ED-85): payment providers only receive payments; plans, prices,

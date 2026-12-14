@@ -1,0 +1,254 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { setOperatorCsrfToken } from '@/lib/operator/api';
+import { OperatorSessionProvider } from '@/lib/operator/session';
+import { MOCK_OPERATOR } from '@/mocks/fixtures';
+import { mutateOperator, operatorState, resetOperatorState } from '@/mocks/operator-state';
+import { expectNoA11yViolations } from '@/test/axe';
+import { resetRouter } from '@/test/navigation';
+import { renderApp } from '@/test/render';
+import { PaymentProvidersScreen } from './payment-providers-screen';
+
+vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
+
+function signIn() {
+  mutateOperator((state) => {
+    state.session = {
+      id: 'op-sess-test',
+      csrf: 'op-csrf-test',
+      createdAt: new Date().toISOString(),
+    };
+  });
+  setOperatorCsrfToken(undefined);
+}
+
+const renderScreen = () =>
+  renderApp(
+    <OperatorSessionProvider>
+      <PaymentProvidersScreen />
+    </OperatorSessionProvider>,
+  );
+
+const row = (name: string) =>
+  screen
+    .getAllByRole('row', { hidden: true })
+    .find((r) => within(r).queryByText(name, { exact: true }))!;
+
+async function openActions(name: string, item: string) {
+  await userEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: item }));
+}
+
+const lastAudit = () => operatorState().audit[0]!;
+
+describe('Operator console: Payment providers (ED-85)', () => {
+  beforeEach(() => {
+    resetOperatorState();
+    resetRouter();
+    signIn();
+  });
+
+  it('lists the providers: kind, mode, status, key id, secrets by their last 4, last test, usage', async () => {
+    const { container } = renderScreen();
+    expect(
+      await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' }),
+    ).toBeVisible();
+    const live = row('Razorpay India (live)');
+    expect(within(live).getByText('Live')).toBeVisible();
+    expect(within(live).getByTestId('provider-status')).toHaveTextContent('Enabled');
+    expect(within(live).getByText('rzp_live_EXAMPLEonlyKeyId')).toBeVisible();
+    expect(within(live).getByText('•••• x9Qa')).toBeVisible();
+    expect(within(live).getByText('2 subscriptions')).toBeVisible();
+    expect(within(live).getByText('2 saved payment methods')).toBeVisible();
+    expect(within(live).getByTestId('provider-last-test')).toHaveTextContent(/^Passed /);
+    const test = row('Razorpay India (test)');
+    expect(within(test).getByText('Test')).toBeVisible();
+    expect(within(test).getByTestId('provider-status')).toHaveTextContent('Disabled');
+    expect(within(test).getByTestId('provider-last-test')).toHaveTextContent(
+      /Failed .+Razorpay refused the keys/,
+    );
+    expect(within(test).getByText('Not used yet')).toBeVisible();
+    // the secrets themselves are never on the page
+    expect(container).not.toHaveTextContent(/EXAMPLE-only-secret/);
+    // the routing rules, in order, and the one-line rule
+    const routing = screen.getByTestId('payment-routing');
+    expect(routing).toHaveTextContent(
+      'A new checkout goes through the first enabled provider whose currency and country match; the customer never chooses.',
+    );
+    expect(within(routing).getAllByTestId('routing-rule')).toHaveLength(2);
+    await expectNoA11yViolations(container);
+  });
+
+  it('adds a Razorpay provider in three steps, the authenticator code last; then shows the webhook URL', async () => {
+    renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
+    // step 1: the kinds; the ones not built yet are coming soon
+    expect(within(dialog).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /Stripe/ })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: /Cashfree/ })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: /PayU/ })).toBeDisabled();
+    expect(within(dialog).getAllByText('Coming soon')).toHaveLength(3);
+    await expectNoA11yViolations(dialog);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    // step 2: a bad key id and a short secret are refused before anything is sent
+    await userEvent.type(within(dialog).getByLabelText(/^Name in the console/), 'Razorpay Bank B');
+    await userEvent.type(within(dialog).getByLabelText(/^Key id/), 'key_123');
+    await userEvent.type(within(dialog).getByLabelText(/^Key secret/), 'short');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(
+      within(dialog).getByText('A Razorpay key id starts with rzp_test_ or rzp_live_.'),
+    ).toBeVisible();
+    expect(within(dialog).getAllByText('At least 8 characters.')).toHaveLength(2);
+    // the secrets are password fields
+    expect(within(dialog).getByLabelText(/^Key secret/)).toHaveAttribute('type', 'password');
+    expect(within(dialog).getByLabelText(/^Webhook secret/)).toHaveAttribute('type', 'password');
+    await userEvent.clear(within(dialog).getByLabelText(/^Key id/));
+    await userEvent.type(within(dialog).getByLabelText(/^Key id/), 'rzp_test_EXAMPLEonlyNew1');
+    await userEvent.type(within(dialog).getByLabelText(/^Key secret/), '-EXAMPLEonly1234');
+    await userEvent.type(within(dialog).getByLabelText(/^Webhook secret/), 'EXAMPLEonlyHook9');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    // step 3: the authenticator code; a wrong one is said on the field
+    const code = await within(dialog).findByLabelText(/^Authenticator code/);
+    await userEvent.type(code, '000000');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add provider' }));
+    expect(
+      await within(dialog).findByText(
+        'That code is not right. Try the current code of your authenticator app.',
+      ),
+    ).toBeVisible();
+    await userEvent.type(within(dialog).getByLabelText(/^Authenticator code/), MOCK_OPERATOR.code);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add provider' }));
+
+    // done: the webhook URL to set on Razorpay, and Test connection
+    const done = await screen.findByRole('dialog', { name: 'Razorpay Bank B was added' });
+    expect(within(done).getByTestId('provider-webhook-url')).toHaveTextContent(
+      /\/v1\/billing\/webhooks\/[0-9a-f-]{36}$/,
+    );
+    expect(lastAudit().action).toBe('operator.billing.provider_added');
+    expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonly1234');
+    const added = row('Razorpay Bank B');
+    expect(within(added).getByTestId('provider-status')).toHaveTextContent('Disabled');
+    expect(within(added).getByText('•••• 1234')).toBeVisible();
+    await userEvent.click(within(done).getByRole('button', { name: 'Test connection' }));
+    expect(await screen.findByText('Connection to Razorpay Bank B works.')).toBeVisible();
+  });
+
+  it('Remove of a provider in use says what uses it and offers Disable instead', async () => {
+    renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    await openActions('Razorpay India (live)', 'Remove...');
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Razorpay India (live)?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(await within(dialog).findByTestId('provider-in-use')).toHaveTextContent(
+      'Razorpay India (live) is still in use: 2 subscriptions, 2 saved payment methods and 0 pending payments. Disable it instead',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disable instead' }));
+    await waitFor(() =>
+      expect(within(row('Razorpay India (live)')).getByTestId('provider-status')).toHaveTextContent(
+        'Disabled',
+      ),
+    );
+    expect(lastAudit().action).toBe('operator.billing.provider_disabled');
+  });
+
+  it('Remove of an unused provider removes it and its routing rule', async () => {
+    renderScreen();
+    await screen.findByText('Razorpay India (test)');
+    await openActions('Razorpay India (test)', 'Remove...');
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Razorpay India (test)?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(screen.queryByText('Razorpay India (test)')).toBeNull());
+    expect(
+      within(screen.getByTestId('payment-routing')).getAllByTestId('routing-rule'),
+    ).toHaveLength(1);
+  });
+
+  it('Enable needs a passing test; Change keys with the code clears the failure, then Test and Enable', async () => {
+    renderScreen();
+    await screen.findByText('Razorpay India (test)');
+    await openActions('Razorpay India (test)', 'Enable');
+    expect(
+      await screen.findByText(
+        'Test the connection first: a provider can only be enabled after a passing test.',
+      ),
+    ).toBeVisible();
+
+    await openActions('Razorpay India (test)', 'Change keys...');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Change the keys of Razorpay India (test)',
+    });
+    // nothing changed: nothing to send
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(within(dialog).getByText('Change the key id or enter a new secret.')).toBeVisible();
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Key secret \(leave empty to keep •••• T3st\)/),
+      'EXAMPLEonlyFixed',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(
+      await within(dialog).findByLabelText(/^Authenticator code/),
+      MOCK_OPERATOR.code,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Change keys' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const test = row('Razorpay India (test)');
+    expect(within(test).getByText('•••• ixed')).toBeVisible();
+    expect(within(test).getByText('Not tested yet')).toBeVisible();
+    expect(lastAudit().action).toBe('operator.billing.provider_keys_changed');
+
+    await openActions('Razorpay India (test)', 'Test connection');
+    expect(await screen.findByText('Connection to Razorpay India (test) works.')).toBeVisible();
+    await openActions('Razorpay India (test)', 'Enable');
+    await waitFor(() =>
+      expect(within(row('Razorpay India (test)')).getByTestId('provider-status')).toHaveTextContent(
+        'Enabled',
+      ),
+    );
+  });
+
+  it('Rename changes the name in the list and in the routing rules', async () => {
+    renderScreen();
+    await screen.findByText('Razorpay India (test)');
+    await openActions('Razorpay India (test)', 'Rename...');
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Razorpay India (test)' });
+    const label = within(dialog).getByLabelText(/^Name in the console/);
+    await userEvent.clear(label);
+    await userEvent.type(label, 'Razorpay sandbox');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    expect(await screen.findByText('Renamed to Razorpay sandbox.')).toBeVisible();
+    expect(lastAudit().action).toBe('operator.billing.provider_updated');
+  });
+
+  it('the routing editor: reorder, change a rule, add and remove one, then Save sends the list in order', async () => {
+    renderScreen();
+    const routing = await screen.findByTestId('payment-routing');
+    await within(routing).findAllByTestId('routing-rule');
+    const save = within(routing).getByRole('button', { name: 'Save rules' });
+    expect(save).toBeDisabled();
+    // the second rule goes first
+    await userEvent.click(within(routing).getByRole('button', { name: 'Move rule 2 up' }));
+    expect(within(routing).getByTestId('routing-unsaved')).toHaveTextContent('Unsaved changes');
+    // its country
+    await userEvent.type(within(routing).getByLabelText('Country, Rule 1'), 'us');
+    expect(within(routing).getByLabelText('Country, Rule 1')).toHaveValue('US');
+    // a third rule, then removed again
+    await userEvent.click(within(routing).getByRole('button', { name: 'Add rule' }));
+    expect(within(routing).getAllByTestId('routing-rule')).toHaveLength(3);
+    await userEvent.click(within(routing).getByRole('button', { name: 'Remove rule 3' }));
+    expect(within(routing).getAllByTestId('routing-rule')).toHaveLength(2);
+    await userEvent.click(save);
+    expect(await screen.findByText('The routing rules were saved.')).toBeVisible();
+    const after = (lastAudit().detail as { after: unknown }).after;
+    expect(lastAudit().action).toBe('operator.billing.routing_updated');
+    expect(after).toEqual([
+      { provider_id: '0190a6b2-0000-7000-8000-00000000fa02', currency: null, country: 'US' },
+      { provider_id: '0190a6b2-0000-7000-8000-00000000fa01', currency: 'INR', country: 'IN' },
+    ]);
+    expect(within(routing).queryByTestId('routing-unsaved')).toBeNull();
+  });
+});

@@ -14,6 +14,8 @@ export const NO_IDEMPOTENCY_KEY_ROUTES = [
   'POST /v1/api-keys',
   // ED-79: called by Razorpay only (never by the web); the API refuses a key there too
   'POST /v1/billing/razorpay/webhook',
+  // ED-85: one webhook URL per payment provider, called by the provider only
+  'POST /v1/billing/webhooks/:providerId',
   'POST /v1/integrations/snipeit/test',
   'POST /v1/webhooks',
   'POST /v1/webhooks/:id/rotate-secret',

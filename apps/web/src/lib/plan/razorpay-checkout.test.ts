@@ -9,17 +9,36 @@ import type { ProviderCheckout } from './razorpay-checkout';
  */
 type Mod = typeof import('./razorpay-checkout');
 
-/** MOCK values only (never a real key or id). */
+/** MOCK values only (never a real key or id): an order checkout of ED-85. */
 const CHECKOUT: ProviderCheckout = {
   provider: 'razorpay',
+  provider_id: '0190a6b2-0000-7000-8000-00000000fa01',
   key_id: 'rzp_EXAMPLEonlyKeyId',
-  subscription_id: 'sub_EXAMPLEonly0002',
+  checkout_id: '0193c1a0-0000-7000-8000-000000000002',
+  order_id: 'order_EXAMPLEonly0002',
+  customer_id: 'cust_EXAMPLEonly0001',
+  recurring: true,
+  amount: 412882,
+  currency: 'INR',
+  subscription_id: 'sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e02',
   plan: 'starter',
   interval: 'monthly',
   name: 'Asset Tracker',
   description: 'Starter plan, monthly',
-  prefill: { name: 'Alice Admin', email: null },
-  notes: { checkout_id: 'chk_EXAMPLEonly2', plan: 'starter', interval: 'monthly' },
+  prefill: { name: 'Alice Admin', email: null, contact: '+919000090000' },
+  notes: {
+    checkout_id: '0193c1a0-0000-7000-8000-000000000002',
+    plan: 'starter',
+    interval: 'monthly',
+  },
+};
+/** A checkout of 0.6.x (a Razorpay subscription, no order). */
+const LEGACY: ProviderCheckout = {
+  ...CHECKOUT,
+  order_id: null,
+  customer_id: null,
+  recurring: false,
+  subscription_id: 'sub_EXAMPLEonly0002',
 };
 
 let mod: Mod;
@@ -78,26 +97,54 @@ describe('razorpayOpener', () => {
     return opened;
   }
 
-  it('opens with the key id, subscription and texts of the API answer; the handler resolves paid', async () => {
+  it('opens the order with the customer and recurring (ED-85); the handler resolves paid with checkout_id', async () => {
     const opened = fakeRazorpay();
     const outcome = mod.razorpayOpener(CHECKOUT);
     await vi.waitFor(() => expect(opened).toHaveLength(1));
     const options = opened[0]!;
     expect(options).toMatchObject({
       key: 'rzp_EXAMPLEonlyKeyId',
-      subscription_id: 'sub_EXAMPLEonly0002',
+      order_id: 'order_EXAMPLEonly0002',
+      customer_id: 'cust_EXAMPLEonly0001',
+      recurring: '1',
+      amount: 412882,
+      currency: 'INR',
       name: 'Asset Tracker',
       description: 'Starter plan, monthly',
       // a null prefill is left out
-      prefill: { name: 'Alice Admin' },
+      prefill: { name: 'Alice Admin', contact: '+919000090000' },
       notes: CHECKOUT.notes,
       theme: { color: expect.stringMatching(/^#[0-9A-Fa-f]{6}$/) },
     });
+    expect(options).not.toHaveProperty('subscription_id');
+    (options.handler as (r: unknown) => void)({
+      razorpay_payment_id: 'pay_EXAMPLEonly0001',
+      razorpay_order_id: 'order_EXAMPLEonly0002',
+      razorpay_signature: 'sig_EXAMPLEonly',
+      razorpay_extra: 'ignored',
+    });
+    await expect(outcome).resolves.toEqual({
+      status: 'paid',
+      payment: {
+        checkout_id: '0193c1a0-0000-7000-8000-000000000002',
+        razorpay_payment_id: 'pay_EXAMPLEonly0001',
+        razorpay_order_id: 'order_EXAMPLEonly0002',
+        razorpay_signature: 'sig_EXAMPLEonly',
+      },
+    });
+  });
+
+  it('a checkout of 0.6.x without an order still opens its subscription', async () => {
+    const opened = fakeRazorpay();
+    const outcome = mod.razorpayOpener(LEGACY);
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    const options = opened[0]!;
+    expect(options).toMatchObject({ subscription_id: 'sub_EXAMPLEonly0002' });
+    expect(options).not.toHaveProperty('order_id');
     (options.handler as (r: unknown) => void)({
       razorpay_payment_id: 'pay_EXAMPLEonly0001',
       razorpay_subscription_id: 'sub_EXAMPLEonly0002',
       razorpay_signature: 'sig_EXAMPLEonly',
-      razorpay_extra: 'ignored',
     });
     await expect(outcome).resolves.toEqual({
       status: 'paid',
@@ -128,8 +175,9 @@ describe('razorpayOpener', () => {
 
 describe('payAndRepeat (a paid creation)', () => {
   const PAID = {
+    checkout_id: '0193c1a0-0000-7000-8000-000000000002',
     razorpay_payment_id: 'pay_EXAMPLEonly0001',
-    razorpay_subscription_id: 'sub_EXAMPLEonly0002',
+    razorpay_order_id: 'order_EXAMPLEonly0002',
     razorpay_signature: 'sig_EXAMPLEonly',
   };
 

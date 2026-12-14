@@ -192,6 +192,8 @@ export const routes = {
   operatorLogin: '/operator/login',
   /** M6-TOPS-01 (ED-78): sign-ups waiting for a second Free organisation, and the funnel. */
   operatorSignups: '/operator/signups',
+  /** ED-85: the payment providers (keys, test, enable) and the routing rules of new checkouts. */
+  operatorPaymentProviders: '/operator/payment-providers',
   /** The organisations list, optionally searched (`?q=`: name, slug or owner email). */
   operatorOrganisations: (q?: string) => (q ? `/operator?q=${encodeURIComponent(q)}` : '/operator'),
   /** ED-83: the Contact support messages of every organisation, optionally of one (`?organisation=`). */

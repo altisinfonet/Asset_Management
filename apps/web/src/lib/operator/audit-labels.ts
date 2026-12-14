@@ -28,6 +28,17 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.billing.unfinished_signup_swept',
     'operator.billing.unfinished_signup_resolved',
   ],
+  // ED-85: the payment providers and the routing rules
+  payments: [
+    'operator.billing.provider_added',
+    'operator.billing.provider_updated',
+    'operator.billing.provider_keys_changed',
+    'operator.billing.provider_tested',
+    'operator.billing.provider_enabled',
+    'operator.billing.provider_disabled',
+    'operator.billing.provider_removed',
+    'operator.billing.routing_updated',
+  ],
   support: [
     'operator.support.session_started',
     'operator.support.request',

@@ -115,6 +115,7 @@ test('the link from an organisation opens its events; the action filter is group
     'Sign-in',
     'Organisations',
     'Plans and billing',
+    'Payment providers',
     'Support',
     'Data retention',
   ]) {

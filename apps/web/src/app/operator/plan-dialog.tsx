@@ -32,6 +32,19 @@ type PlanKey = OperatorPlanUpdate['plan_key'];
 type Payment = OperatorPlanUpdate['payment'];
 const PLAN_KEYS: PlanKey[] = ['free', 'starter', 'pro', 'enterprise'];
 const PAYMENTS: Payment[] = ['card', 'invoiced', 'none'];
+type SubscriptionStatus = NonNullable<OperatorPlanDetail['subscription']>['status'];
+/** The statuses this console has words for; a newer one is shown as it is. */
+const STATUS_KEYS: readonly SubscriptionStatus[] = [
+  'incomplete',
+  'active',
+  'pending_approval',
+  'past_due',
+  'grace',
+  'cancelled',
+  'lapsed',
+  'replaced',
+  'abandoned',
+];
 
 interface FormState {
   plan_key: PlanKey;
@@ -103,15 +116,27 @@ function wholeNumber(value: string): number | null | undefined {
 }
 
 /**
- * The organisation's Razorpay subscription (ED-79), read-only: the console never changes it (a change or a
- * refund is made on the Razorpay dashboard; Razorpay's webhook then updates the plan).
+ * The organisation's subscription (ED-79, ED-85), read-only: the provider it is paid through, its status, the
+ * period, the next renewal and the saved payment method. The console never changes it (a refund is made on the
+ * provider's dashboard).
  */
 function SubscriptionFacts({ sub }: { sub: NonNullable<OperatorPlanDetail['subscription']> }) {
   const { t, formatDate, formatDateTime } = useI18n();
   const none = t('operatorPlan.subscription.none');
+  const kind = t(`operatorPayments.kinds.${sub.provider}`);
+  const status = STATUS_KEYS.includes(sub.status)
+    ? t(`operatorPlan.subscription.statuses.${sub.status}`)
+    : sub.status;
   const rows: Array<[string, string]> = [
+    [
+      t('operatorPlan.subscription.provider'),
+      t('operatorPlan.subscription.paidThrough', {
+        label: sub.provider_label || kind,
+        provider: kind,
+      }),
+    ],
     [t('operatorPlan.subscription.id'), sub.subscription_id],
-    [t('operatorPlan.subscription.status'), sub.status],
+    [t('operatorPlan.subscription.status'), status],
     [
       t('operatorPlan.subscription.plan'),
       `${t(`operatorPlan.plans.${sub.plan}`)}, ${t(`operatorPlan.subscription.interval.${sub.interval}`)}`,
@@ -119,6 +144,14 @@ function SubscriptionFacts({ sub }: { sub: NonNullable<OperatorPlanDetail['subsc
     [
       t('operatorPlan.subscription.periodEnd'),
       sub.current_period_end ? formatDate(sub.current_period_end) : none,
+    ],
+    [
+      t('operatorPlan.subscription.nextCharge'),
+      sub.next_charge_at ? formatDateTime(sub.next_charge_at) : none,
+    ],
+    [
+      t('operatorPlan.subscription.paymentMethod'),
+      sub.payment_method ?? t('operatorPlan.subscription.noPaymentMethod'),
     ],
     [
       t('operatorPlan.subscription.cancelAtPeriodEnd'),
@@ -130,6 +163,11 @@ function SubscriptionFacts({ sub }: { sub: NonNullable<OperatorPlanDetail['subsc
       t('operatorPlan.subscription.paymentFailedAt'),
       sub.payment_failed_at ? formatDateTime(sub.payment_failed_at) : none,
     ],
+    ...(sub.grace_ends_at
+      ? ([[t('operatorPlan.subscription.graceEndsAt'), formatDateTime(sub.grace_ends_at)]] as Array<
+          [string, string]
+        >)
+      : []),
     [
       t('operatorPlan.subscription.verifiedAt'),
       sub.verified_at ? formatDateTime(sub.verified_at) : none,

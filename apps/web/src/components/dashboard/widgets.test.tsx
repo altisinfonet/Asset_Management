@@ -78,7 +78,12 @@ describe('DashboardWidgets (M5-RPT-03)', () => {
     expect(expiring.licenses).not.toBeNull();
 
     const act = await loaded('activity');
-    expect(within(act).getAllByRole('listitem')).toHaveLength(activity.items.length);
+    // the mock's activity is the last 30 days of its seeded history: it can be empty on a later day
+    if (activity.items.length > 0) {
+      expect(within(act).getAllByRole('listitem')).toHaveLength(activity.items.length);
+    } else {
+      expect(within(act).queryAllByRole('listitem')).toHaveLength(0);
+    }
   });
 
   it('shows a skeleton while a widget loads, then its empty state', async () => {

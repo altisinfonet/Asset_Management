@@ -133,7 +133,7 @@ describe('operator console: the Plan action (ED-77)', () => {
     ).toBeVisible();
   });
 
-  it('shows the Razorpay subscription read-only, and saving keeps it (ED-79)', async () => {
+  it('shows the subscription and its provider read-only, and saving keeps it (ED-79, ED-85)', async () => {
     seedOperatorSession();
     renderConsole(<OrganisationsScreen />);
     await screen.findByText('Acme Schools');
@@ -141,10 +141,14 @@ describe('operator console: the Plan action (ED-77)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Plan of Acme Schools' });
     const facts = await within(dialog).findByTestId('operator-plan-subscription');
     expect(within(facts).getByText('sub_EXAMPLEonly0001')).toBeVisible();
-    expect(within(facts).getByText('active')).toBeVisible();
+    expect(within(facts).getByText('Paid through Razorpay India (live) (Razorpay)')).toBeVisible();
+    expect(within(facts).getByText('Active')).toBeVisible();
+    expect(within(facts).getByText('Visa ending 1111')).toBeVisible();
     expect(within(facts).getByText('Pro, monthly')).toBeVisible();
     expect(within(facts).getByText('No')).toBeVisible();
-    expect(within(facts).getByText('Change or refund it on the Razorpay dashboard.')).toBeVisible();
+    expect(
+      within(facts).getByText("Read only. A refund is made on the payment provider's dashboard."),
+    ).toBeVisible();
     // nothing of it is a form field
     expect(within(facts).queryByRole('textbox')).toBeNull();
     await expectNoA11yViolations(dialog);

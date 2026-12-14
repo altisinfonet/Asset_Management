@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CreditCard, ExternalLink, TriangleAlert } from 'lucide-react';
+import { Check, CreditCard, Download, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
@@ -13,7 +13,7 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { useI18n, type TranslationKey } from '@/i18n';
+import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { storageSize, uiErrorText } from '@/lib/error-text';
@@ -29,6 +29,7 @@ import {
 } from '@/lib/plan/api';
 import { PLAN_KEY, usePlan } from '@/lib/plan/queries';
 import { CheckoutLoadError, openCheckout } from '@/lib/plan/razorpay-checkout';
+import { BillingDetailsCard } from './billing-details-card';
 import { routes } from '@/lib/routes';
 
 const CARD_PLANS: readonly string[] = ['starter', 'pro'];
@@ -38,11 +39,13 @@ const CARD_PLANS: readonly string[] = ['starter', 'pro'];
  * usage of each limit as a bar (active assets: retired, disposed and archived ones never count), the
  * warnings, the contract of an operator-managed plan, and what the plan includes. An invoiced plan says
  * "Your plan is managed by your account manager" and offers nothing to buy; otherwise the plans on offer.
- * With Razorpay (ED-79, plan decision 33) the offers show their prices (monthly or yearly), buying opens
- * Razorpay Checkout and the API verifies the payment; a plan paid by card shows its subscription (renewal,
- * a failed payment with the link to update the payment method, Cancel subscription) and Razorpay's
- * invoices. The fake provider (development and tests) keeps the placeholder checkout that changes the plan
- * at once. Organisation-wide Administrators only (`organisation:manage`).
+ * With a payment provider (ED-79, ED-85) the offers show our prices (monthly or yearly, + GST), buying opens
+ * the provider's checkout (the server's routing chooses it; the customer sees one button) and the API verifies
+ * the payment; a plan paid by card shows its subscription (the renewal with its amount, the saved payment
+ * method, a renewal in progress, "Approve your renewal" above the automatic-debit limit, a failed payment with
+ * Pay now, Cancel subscription), our GST invoices with their PDFs, and the billing details of the invoices.
+ * The fake provider (development and tests) keeps the placeholder checkout that changes the plan at once.
+ * Organisation-wide Administrators only (`organisation:manage`).
  */
 export function PlanScreen() {
   const { t } = useI18n();
@@ -73,9 +76,10 @@ export function PlanScreen() {
 function PlanDetails({ plan }: { plan: OrganisationPlan }) {
   return (
     // one content width for the whole page, the width of the Change plan grid (founder 2026-12-10)
-    <div className="flex w-full max-w-5xl flex-col gap-4" data-testid="plan-page">
+    <div className="flex w-full max-w-5xl min-w-0 flex-col gap-4" data-testid="plan-page">
       <SummaryCard plan={plan} />
       <UsageCard plan={plan} />
+      {plan.managed_by_account_manager ? null : <BillingDetailsCard />}
       {plan.managed_by_account_manager ? null : <Offers plan={plan} />}
     </div>
   );
@@ -85,6 +89,7 @@ const STATE_TONE: Record<CardSubscription['payment_state'], NonNullable<BadgePro
   paid: 'success',
   payment_failed: 'danger',
   cancelled: 'neutral',
+  approval_required: 'warning',
 };
 
 /** Warnings that belong to a meter of the usage card; the rest are said in the summary. */
@@ -116,6 +121,10 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const [invoicesOpen, setInvoicesOpen] = useState(false);
   const sub = plan.subscription;
   const failed = sub?.payment_state === 'payment_failed';
+  const approval = sub?.payment_state === 'approval_required';
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState<string | null>(null);
+  const [payRequestId, setPayRequestId] = useState<string | undefined>();
   // a failed payment is told once, here with its link to fix it; meter warnings sit in their meters
   const warnings = planWarningLines(plan, t, formatNumber, formatDate).filter(
     (w) => !METER_WARNINGS.includes(w.key) && !(failed && w.key === 'in_grace'),
@@ -124,10 +133,52 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const name = offer?.name ?? plan.plan.name;
   const price = sub ? offer?.prices?.[sub.interval] : null;
   const ends = sub ? sub.cancel_at_period_end || sub.payment_state === 'cancelled' : false;
-  const grace = plan.contract?.grace_ends_on;
+  const grace = sub?.grace_ends_on ?? plan.contract?.grace_ends_on;
   const canCancel = sub ? sub.payment_state !== 'cancelled' && !sub.cancel_at_period_end : false;
   const invoiced = plan.managed_by_account_manager;
-  const showInvoices = plan.payment_provider === 'razorpay' && !invoiced;
+  // ED-85: our GST invoices, for a plan paid online
+  const showInvoices = !invoiced && (sub !== null || plan.payment_provider === 'razorpay');
+  const gst = (currency: string | undefined) =>
+    currency === 'INR' ? (
+      <span
+        className="ml-1 text-sm font-normal whitespace-nowrap text-muted"
+        data-testid="plan-price-gst"
+      >
+        {t('plan.offer.plusGst')}
+      </span>
+    ) : null;
+
+  /** "Approve your renewal" and "Pay now": the provider's checkout, or paid at once (the fake provider). */
+  const payRenewal = async () => {
+    setPaying(true);
+    setPayError(null);
+    setPayRequestId(undefined);
+    try {
+      const answer = await planApi.approveRenewal();
+      let next = answer;
+      if (answer.checkout) {
+        const outcome = await openCheckout(answer.checkout);
+        if (outcome.status === 'dismissed') {
+          setPayError(t('plan.checkout.dismissed'));
+          return;
+        }
+        next = await planApi.confirm(outcome.payment);
+      }
+      client.setQueryData(PLAN_KEY, next);
+      void client.invalidateQueries({ queryKey: INVOICES_KEY });
+      toast({ variant: 'success', title: t('plan.subscription.renewed') });
+    } catch (err) {
+      if (err instanceof CheckoutLoadError) {
+        setPayError(t('plan.checkout.loadFailed'));
+      } else {
+        const ui = getApi().toUiError(err);
+        setPayError(`${t('plan.subscription.renewFailed')} ${uiErrorText(t, ui)}`);
+        setPayRequestId(ui.requestId);
+      }
+    } finally {
+      setPaying(false);
+    }
+  };
   const badge =
     plan.payment === 'none' && plan.plan.key === 'free'
       ? t('plan.paidBy.free')
@@ -149,7 +200,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   return (
     <section
       aria-labelledby="plan-current"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4"
       data-testid="plan-current"
     >
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -173,24 +224,42 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
           </div>
           {sub ? (
             <div className="flex flex-col gap-0.5" data-testid="plan-subscription">
-              <p className="text-lg font-medium text-text" data-testid="plan-subscription-price">
-                {price
-                  ? t(sub.interval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth', {
-                      amount: formatPrice(price.amount, price.currency, locale),
-                    })
-                  : t('plan.subscription.summary', {
-                      plan: name,
-                      interval: t(`plan.interval.${sub.interval}Lower`),
-                    })}
+              <p className="text-lg font-medium text-text">
+                <span data-testid="plan-subscription-price">
+                  {price
+                    ? t(sub.interval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth', {
+                        amount: formatPrice(price.amount, price.currency, locale),
+                      })
+                    : t('plan.subscription.summary', {
+                        plan: name,
+                        interval: t(`plan.interval.${sub.interval}Lower`),
+                      })}
+                </span>
+                {price ? gst(price.currency) : null}
               </p>
               {/* after a failed payment the banner below says until when the plan works */}
               {sub.current_period_end && !failed ? (
                 <p className="text-base text-text" data-testid="plan-subscription-period">
                   {ends
                     ? t('plan.subscription.endsOn', { date: formatDate(sub.current_period_end) })
-                    : t('plan.subscription.renewsOn', {
-                        date: formatDate(sub.renews_on ?? sub.current_period_end),
-                      })}
+                    : sub.renewal_amount
+                      ? t('plan.subscription.renewsOnAmount', {
+                          date: formatDate(sub.renews_on ?? sub.current_period_end),
+                          amount: formatPrice(sub.renewal_amount, sub.currency, locale),
+                        })
+                      : t('plan.subscription.renewsOn', {
+                          date: formatDate(sub.renews_on ?? sub.current_period_end),
+                        })}
+                </p>
+              ) : null}
+              {sub.payment_method && sub.payment_state !== 'cancelled' ? (
+                <p className="text-sm text-muted" data-testid="plan-payment-method">
+                  {t('plan.subscription.paidWith', { method: sub.payment_method })}
+                </p>
+              ) : null}
+              {sub.renewal_in_progress ? (
+                <p className="text-sm text-text" data-testid="plan-renewal-in-progress">
+                  {t('plan.subscription.renewalInProgress')}
                 </p>
               ) : null}
               {sub.cancel_at_period_end && sub.payment_state !== 'cancelled' ? (
@@ -236,6 +305,29 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
           </div>
         ) : null}
       </div>
+      {approval && sub ? (
+        <div data-testid="plan-approve-renewal">
+          <Banner tone="warning" title={t('plan.subscription.approveTitle')}>
+            <p>
+              {sub.renewal_amount && sub.renews_on
+                ? t('plan.subscription.approveText', {
+                    amount: formatPrice(sub.renewal_amount, sub.currency, locale),
+                    date: formatDate(sub.renews_on),
+                  })
+                : t('plan.subscription.approveTextNoDate')}
+            </p>
+            {/* below the sentence, not beside it: a phone keeps the sentence readable */}
+            <Button
+              variant="primary"
+              className="mt-2"
+              loading={paying}
+              onClick={() => void payRenewal()}
+            >
+              {t('plan.subscription.approve')}
+            </Button>
+          </Banner>
+        </div>
+      ) : null}
       {failed && sub ? (
         <div data-testid="plan-payment-failed">
           <Banner tone="danger">
@@ -244,19 +336,20 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                 ? t('plan.subscription.failed', { date: formatDate(grace) })
                 : t('plan.subscription.failedNoDate')}
             </p>
-            {/* below the sentence, not beside it: a phone keeps the sentence readable */}
-            {sub.update_payment_url ? (
-              <Button asChild variant="primary" className="mt-2">
-                <a href={sub.update_payment_url} target="_blank" rel="noopener noreferrer">
-                  {t('plan.subscription.updatePayment')}
-                  <span className="sr-only"> {t('plan.subscription.updatePaymentHint')}</span>
-                  <ExternalLink aria-hidden className="size-4" />
-                </a>
+            {sub.approval_required ? (
+              <Button
+                variant="primary"
+                className="mt-2"
+                loading={paying}
+                onClick={() => void payRenewal()}
+              >
+                {t('plan.subscription.payNow')}
               </Button>
             ) : null}
           </Banner>
         </div>
       ) : null}
+      <FormError message={payError} requestId={payRequestId} />
       {warnings.map((w) => (
         <Banner key={w.key} tone={w.tone === 'danger' ? 'danger' : w.tone}>
           {w.text}
@@ -265,7 +358,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
       {showInvoices && invoicesOpen ? (
         <div
           id="plan-invoices"
-          className="flex flex-col gap-2 border-t border-border pt-3"
+          className="flex min-w-0 flex-col gap-2 border-t border-border pt-3"
           data-testid="plan-invoices"
         >
           <h4 className="text-base font-semibold text-text">{t('plan.invoices.title')}</h4>
@@ -410,10 +503,12 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
 }
 
 const INVOICES_KEY = [...PLAN_KEY, 'invoices'] as const;
-const INVOICE_STATES = ['paid', 'issued', 'partially_paid', 'draft', 'cancelled', 'expired'];
 
+/** Our GST invoices and credit notes (ED-85): number, date, what for, taxable, GST, total, and the PDF. */
 function InvoiceList() {
   const { t, formatDate, locale } = useI18n();
+  const { toast } = useToast();
+  const [downloading, setDownloading] = useState<string | null>(null);
   const invoices = useQuery({
     queryKey: INVOICES_KEY,
     queryFn: ({ signal }) => planApi.invoices(signal),
@@ -447,20 +542,42 @@ function InvoiceList() {
       </p>
     );
   }
-  const dateOf = (i: PlanInvoice) => i.issued_at ?? i.period_start ?? i.paid_at;
+  const money = (amount: number, currency: string, credit: boolean) =>
+    `${credit ? '-' : ''}${formatPrice(amount, currency, locale)}`;
+  const download = async (invoice: PlanInvoice) => {
+    setDownloading(invoice.id);
+    try {
+      await planApi.downloadInvoice(invoice);
+    } catch (err) {
+      const ui = getApi().toUiError(err);
+      toast({
+        variant: 'danger',
+        title: t('plan.invoices.downloadFailed'),
+        requestId: ui.requestId,
+      });
+    } finally {
+      setDownloading(null);
+    }
+  };
   return (
     <div className="max-w-full overflow-x-auto">
       <table className="w-full text-left text-base" aria-label={t('plan.invoices.tableLabel')}>
         <thead>
           <tr className="border-b border-border text-sm text-muted">
             <th scope="col" className="py-2 pr-3 font-medium">
+              {t('plan.invoices.columns.number')}
+            </th>
+            <th scope="col" className="py-2 pr-3 font-medium">
               {t('plan.invoices.columns.date')}
             </th>
             <th scope="col" className="py-2 pr-3 text-right font-medium">
-              {t('plan.invoices.columns.amount')}
+              {t('plan.invoices.columns.taxable')}
             </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              {t('plan.invoices.columns.status')}
+            <th scope="col" className="py-2 pr-3 text-right font-medium">
+              {t('plan.invoices.columns.tax')}
+            </th>
+            <th scope="col" className="py-2 pr-3 text-right font-medium">
+              {t('plan.invoices.columns.total')}
             </th>
             <th scope="col" className="py-2 font-medium">
               <span className="sr-only">{t('plan.invoices.columns.invoice')}</span>
@@ -469,38 +586,64 @@ function InvoiceList() {
         </thead>
         <tbody>
           {invoices.data.map((invoice) => {
-            const date = dateOf(invoice);
-            const shown = date ? formatDate(date) : '-';
+            const credit = invoice.kind === 'credit_note';
+            // CGST and SGST on two lines: the table stays narrow enough for a laptop
+            const tax =
+              invoice.cgst + invoice.sgst > 0
+                ? [
+                    t('plan.invoices.cgst', {
+                      amount: formatPrice(invoice.cgst, invoice.currency, locale),
+                    }),
+                    t('plan.invoices.sgst', {
+                      amount: formatPrice(invoice.sgst, invoice.currency, locale),
+                    }),
+                  ]
+                : invoice.igst > 0
+                  ? [
+                      t('plan.invoices.igst', {
+                        igst: formatPrice(invoice.igst, invoice.currency, locale),
+                      }),
+                    ]
+                  : [t('plan.invoices.noTax')];
             return (
               <tr
                 key={invoice.id}
-                className="border-b border-border last:border-0"
+                className="border-b border-border align-top last:border-0"
                 data-testid="plan-invoice"
               >
-                <td className="py-2 pr-3 whitespace-nowrap">{shown}</td>
-                <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
-                  {formatPrice(invoice.amount, invoice.currency, locale)}
+                <td className="min-w-48 py-2 pr-3">
+                  {/* the number, what it is for below it (a narrow table fits a laptop) */}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-tag text-sm">{invoice.number}</span>
+                    {credit ? <Badge tone="info">{t('plan.invoices.creditNote')}</Badge> : null}
+                  </span>
+                  <span className="block text-sm text-muted">{invoice.description}</span>
                 </td>
-                <td className="py-2 pr-3">
-                  <Badge tone={invoice.status === 'paid' ? 'success' : 'neutral'}>
-                    {INVOICE_STATES.includes(invoice.status)
-                      ? t(`plan.invoices.status.${invoice.status}` as TranslationKey)
-                      : invoice.status}
-                  </Badge>
+                <td className="py-2 pr-3 whitespace-nowrap">{formatDate(invoice.issued_on)}</td>
+                <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
+                  {money(invoice.amount_taxable, invoice.currency, credit)}
+                </td>
+                <td className="py-2 pr-3 text-right text-sm whitespace-nowrap text-muted tabular-nums">
+                  {tax.map((line) => (
+                    <span key={line} className="block">
+                      {line}
+                    </span>
+                  ))}
+                </td>
+                <td className="py-2 pr-3 text-right font-medium whitespace-nowrap tabular-nums">
+                  {money(invoice.amount, invoice.currency, credit)}
                 </td>
                 <td className="py-2 text-right">
-                  {invoice.url ? (
-                    <a
-                      href={invoice.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={t('plan.invoices.viewLabel', { date: shown })}
-                      className="inline-flex items-center gap-1 text-primary-text underline underline-offset-4"
-                    >
-                      {t('plan.invoices.view')}
-                      <ExternalLink aria-hidden className="size-4" />
-                    </a>
-                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="link"
+                    loading={downloading === invoice.id}
+                    aria-label={t('plan.invoices.pdfLabel', { number: invoice.number })}
+                    onClick={() => void download(invoice)}
+                  >
+                    <Download aria-hidden className="size-4" />
+                    {t('plan.invoices.pdf')}
+                  </Button>
                 </td>
               </tr>
             );
@@ -585,6 +728,11 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       {!plan.checkout_available ? (
         <Banner tone="info">{t('plan.checkoutUnavailable')}</Banner>
       ) : null}
+      {razorpay && plan.checkout_available ? (
+        <p className="text-sm text-muted" data-testid="plan-gst-note">
+          {t('plan.offer.gstNote')}
+        </p>
+      ) : null}
       {razorpay && sub && sub.payment_state !== 'cancelled' && plan.checkout_available ? (
         <p className="text-sm text-muted" data-testid="plan-change-note">
           {t('plan.changeNote')}
@@ -664,10 +812,18 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
                 </div>
                 {price ? (
                   <div className="flex flex-col">
-                    <p className="text-base font-medium text-text" data-testid="plan-offer-price">
-                      {t(buyInterval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth', {
-                        amount: formatPrice(price.amount, price.currency, locale),
-                      })}
+                    <p className="flex flex-wrap items-baseline gap-x-1 text-base font-medium text-text">
+                      <span className="whitespace-nowrap" data-testid="plan-offer-price">
+                        {t(
+                          buyInterval === 'yearly' ? 'plan.offer.perYear' : 'plan.offer.perMonth',
+                          { amount: formatPrice(price.amount, price.currency, locale) },
+                        )}
+                      </span>
+                      {price.currency === 'INR' ? (
+                        <span className="text-sm font-normal whitespace-nowrap text-muted">
+                          {t('plan.offer.plusGst')}
+                        </span>
+                      ) : null}
                     </p>
                     {buyInterval === 'yearly' ? (
                       <p className="text-sm text-muted" data-testid="plan-offer-monthly">

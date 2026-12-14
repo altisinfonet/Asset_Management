@@ -73,8 +73,10 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
     });
     expect(bodies[1]).toMatchObject({
       ...bodies[0],
+      // ED-85: our checkout id with Razorpay's order, payment and signature
+      checkout_id: expect.any(String),
       razorpay_payment_id: expect.stringMatching(/^pay_EXAMPLEonly/),
-      razorpay_subscription_id: expect.stringMatching(/^sub_EXAMPLEonly/),
+      razorpay_order_id: expect.stringMatching(/^order_EXAMPLEonly/),
       razorpay_signature: expect.any(String),
     });
   });

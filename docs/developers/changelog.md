@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.7.0) - Payments: several providers, our renewals and GST invoices
+## 0.7.0 - 2026-12-14 - Payments: several providers, our renewals and GST invoices
 
 ED-85. 360 operations.
 

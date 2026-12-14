@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.9** (the organisation's and a person's time zone: today, overdue and reports by the organisation's day, reminder emails at about 08:00 local; an erased person's Contact support text cleared; large imports and two reports fast again; user guide 26). Tag `v0.6.9`; see the entry below for the commit.
+**Current version: 0.7.0** (several payment providers managed in the operator console with routing rules; our own subscriptions renewed on the saved card or UPI AutoPay mandate, with approval above Rs 15,000; GST tax invoices and credit notes; billing details; Razorpay through recurring payments). Tag `v0.7.0`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,10 +44,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.7.0) - Several payment providers, our own renewals and GST invoices
+## 0.7.0 - 2026-12-14 - Several payment providers, our own renewals and GST invoices
 
 Founder decision 2026-12-14 (plan decision 36, ED-85): payment providers only receive payments; plans, prices,
-subscriptions, renewals and invoices are ours. A bigger change than a 0.6.x step: proposed as **0.7.0**.
+subscriptions, renewals and invoices are ours. A bigger change than a 0.6.x step, so released as **0.7.0**.
 
 ### Added
 

@@ -3,13 +3,10 @@
 Every organisation is on a **plan**. The plan decides how many **active assets** you can have and a few features.
 This guide shows where to see your plan and what you use of it, what happens at the limit, and how to change plan.
 
-- Written for **version 0.6.1** (unreleased; ED-77); **Paying with Razorpay** for version 0.6.3 (unreleased; ED-79);
-  **files, the audit log and imports per plan** and the new page layout for version 0.6.6 (unreleased; ED-81).
-  Card plans are paid through **Razorpay**. Prices are not decided yet: until they are, the plans say **Prices are not
-  set yet** and cannot be bought online. On a test stack without Razorpay, **Change plan** is a placeholder that takes
-  no payment.
-- Who: **Settings > Plan and billing** is for Administrators. Everybody sees the banner when the organisation is close
-  to a limit.
+- Written for **version 0.7.0** (ED-85): plans since 0.6.1 (ED-77), files, the audit log and imports per plan since
+  0.6.6 (ED-81), and from 0.7.0 our own subscriptions, renewals and GST invoices. Card plans are paid through the
+  payment provider your country uses (Razorpay in India); the provider only takes the payment. On a test stack
+  without a payment provider in the operator console, **Change plan** cannot take a payment.
 
 ## The plans
 

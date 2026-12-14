@@ -96,6 +96,11 @@ export interface AssetWithVersion {
   changed?: string[];
 }
 
+/** New active assets a transaction was cleared to create without a plan check each (`clearAssetCapacity`). */
+export interface AssetCapacity {
+  cleared: number;
+}
+
 const toDate = (v: string | null | undefined): Date | null | undefined =>
   v === undefined ? undefined : v === null ? null : new Date(`${v}T00:00:00Z`);
 
@@ -415,6 +420,15 @@ export class AssetsFacade extends RegistryBase {
     return this.plans.assertAssetCapacity(trx, auth.tenantId, count);
   }
 
+  /**
+   * M6-BILL-02 (ED-77): an allowance of up to `count` new active assets that `createInTx` may create in this transaction
+   * without counting the organisation's assets once per asset (see `PlanEnforcement.clearedAssetCapacity`). Pass it
+   * as `options.capacity`; once it is used up, or when nothing was cleared (near the limit), each asset checks itself.
+   */
+  async clearAssetCapacity(trx: Tx, auth: AuthContext, count: number): Promise<AssetCapacity> {
+    return { cleared: await this.plans.clearedAssetCapacity(trx, auth.tenantId, count) };
+  }
+
   /** Create inside an open tenant transaction (also used by clone and, in M2, imports). */
   async createInTx(
     trx: Tx,
@@ -428,6 +442,8 @@ export class AssetsFacade extends RegistryBase {
       receiptId?: string;
       /** false: no audit row of its own (a receipt audits once for all its units); the outbox event stays. */
       audit?: boolean;
+      /** An allowance from {@link clearAssetCapacity}: while it lasts, the plan's asset limit is not counted again. */
+      capacity?: AssetCapacity | undefined;
     } = {},
   ): Promise<AssetWithVersion> {
     const refs = AssetRefs.for(trx);
@@ -484,7 +500,8 @@ export class AssetsFacade extends RegistryBase {
     // M6-BILL-02 (ED-77): every path that creates an asset (form, clone, receipt, import, Snipe-IT, phone) passes
     // here; an asset created Retired does not count
     if (status!.state_type !== 'archived') {
-      await this.plans.assertAssetCapacity(trx, auth.tenantId, 1);
+      if (options.capacity && options.capacity.cleared > 0) options.capacity.cleared--;
+      else await this.plans.assertAssetCapacity(trx, auth.tenantId, 1);
     }
     if (!manual) tag = await this.tags.allocate(trx, category!.tag_prefix);
 
@@ -1405,6 +1422,7 @@ export class AssetsFacade extends RegistryBase {
       const base = this.cloneBase(source, copy);
       // M6-BILL-02 (ED-77): all the copies must fit the plan, or none is made
       await this.plans.assertAssetCapacity(trx, auth.tenantId, body.count);
+      const capacity: AssetCapacity = { cleared: body.count };
       const created: AssetDto[] = [];
       for (let i = 0; i < body.count; i++) {
         const out = await this.createInTx(
@@ -1412,6 +1430,8 @@ export class AssetsFacade extends RegistryBase {
           auth,
           { ...base, ...(tags ? { asset_tag: tags[i]! } : {}) },
           { cloned_from: source.id },
+          '',
+          { capacity },
         ).catch((err: unknown) => {
           if (err instanceof ApiProblem && err.code === 'conflict' && tags) {
             throw new ApiProblem({

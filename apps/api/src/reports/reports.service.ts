@@ -275,9 +275,14 @@ export class ReportsService extends RegistryBase {
       this.inReportScope(auth, def, async () => {
         const [clock] = await trx.$queryRaw<Array<{ now: Date }>>`select now() as now`;
         return withHashJoins(trx, async () => {
-          const page = await reportPage(trx, def, filters, paging.data);
           // totals belong to the whole report, not the page: only on the first page
           const totals = paging.data.cursor ? null : await reportTotals(trx, def, filters);
+          // a report whose totals count its rows answers include_total from them (one evaluation fewer)
+          const counted =
+            totals && def.countColumn
+              ? totals.reduce((n, t) => n + Number(t.values[def.countColumn!] ?? 0), 0)
+              : undefined;
+          const page = await reportPage(trx, def, filters, paging.data, counted);
           return { report: def.key, as_of: clock!.now.toISOString(), totals, ...page };
         });
       }),

@@ -87,6 +87,12 @@ export interface ReportDefinition<F = Record<string, unknown>> {
   /** Totals per currency: rows of `currency` and the money columns named in {@link totalColumns}. */
   totals?(f: F): Prisma.Sql;
   totalColumns?: readonly string[];
+  /**
+   * The column of {@link totals} that counts the report's rows, when the totals cover exactly the rows of
+   * {@link select}: a first page asked with `include_total` then takes its total from the totals it reads anyway,
+   * instead of evaluating the whole report a third time (the depreciation report, AUDIT B.92).
+   */
+  countColumn?: string;
 }
 
 /** Query parameters every report takes besides its filters. */
@@ -432,6 +438,8 @@ export async function reportPage(
   def: ReportDefinition<unknown>,
   filters: unknown,
   paging: Paging,
+  /** The number of rows of the whole report when the caller already knows it ({@link ReportDefinition.countColumn}). */
+  knownTotal?: number,
 ): Promise<ReportPage> {
   const terms = reportSortTerms(def, paging.sort);
   const bound = binding(def.key, terms, filters);
@@ -452,7 +460,9 @@ export async function reportPage(
         : null,
     has_more: hasMore,
   };
-  if (paging.include_total) {
+  if (paging.include_total && knownTotal !== undefined) {
+    page.total = knownTotal;
+  } else if (paging.include_total) {
     const [count] = await trx.$queryRaw<Array<{ n: bigint }>>`
       select count(*) as n from (${def.select(filters)}) r`;
     page.total = Number(count?.n ?? 0);

@@ -157,6 +157,7 @@ model asset {
   @@index([tenant_id, model_id, status_id, location_id, archived_at], map: "asset_model_stock_idx", where: raw("(model_id IS NOT NULL)"))
   @@index([tenant_id, parent_asset_id], map: "asset_parent_idx", where: raw("(parent_asset_id IS NOT NULL)"))
   @@index([tenant_id, receipt_id], map: "asset_receipt_idx", where: raw("(receipt_id IS NOT NULL)"))
+  @@index([tenant_id, location_id, id], map: "asset_scope_location_idx")
   @@index([tenant_id, serial_key], map: "asset_serial_idx")
   @@index([tenant_id, status_id, id(sort: Desc)], map: "asset_status_idx", where: raw("(archived_at IS NULL)"))
   @@index([tenant_id, updated_at(sort: Desc), id(sort: Desc)], map: "asset_updated_idx")

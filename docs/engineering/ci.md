@@ -192,7 +192,9 @@ and a loaded machine can push a p95 to several times its budget while the same t
 therefore **record** their numbers (the table printed at the end of the run, `test-results/registry-perf.json`,
 `labels-perf.json`, `import-perf.json`, `stocktake-perf.json`) and assert only a generous sanity ceiling (10 times the budget) unless the
 environment variable `PERF` is set. The nightly `perf.yml` runs `pnpm --filter @assettracker/api test:e2e test/perf`
-against its stack with `PERF=1` (and `IMPORT_PERF_ROWS=100000`), which enforces the real budgets, then
+(without the two import suites, four files at once) and then the two 100,000-row import suites one at a time
+(`E2E_MAX_WORKERS=1`, AUDIT B.92: their throughput gate assumes the machine to itself; next to each other and to the
+other files they measured the runner) against its stack with `PERF=1` (and `IMPORT_PERF_ROWS=100000`), which enforces the real budgets, then
 `scripts/ci/perf-summary.mjs` writes the job summary and the JSON files are uploaded with `perf-results.json` (90
 days). To enforce them locally: `PERF=1 pnpm --filter @assettracker/api test:e2e test/perf` on a quiet machine.
 

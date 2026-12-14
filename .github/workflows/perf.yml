@@ -34,7 +34,8 @@ jobs:
   perf:
     name: Performance budgets
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    # 90 (was 75): the two 100,000-row import suites run on their own, one after the other (AUDIT B.92)
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -103,7 +104,25 @@ jobs:
           MIGRATOR_DATABASE_URL: postgres://app_owner:dev@localhost:5433/app
           ADMIN_DATABASE_URL: postgres://postgres:dev@localhost:5433/app
           JOBS_SCHEMA: pgboss_e2e
-        run: pnpm --filter @assettracker/api test:e2e test/perf
+        run: pnpm --filter @assettracker/api test:e2e test/perf --exclude 'test/perf/import-*.e2e.test.ts'
+
+      # AUDIT B.92: the two 100,000-row imports measure throughput "with the machine to itself" (their gate: 10,000
+      # committed rows a minute). Run next to each other and to the other perf files (4 at once on the runner) they
+      # measured the runner instead: import-perf 9,198 rows/min on 2026-12-08 and 9,628 in the local reproduction
+      # while import-corpus-scale committed beside it, 17,612 alone; the stocktake beside them 3,071-3,410 ms for a
+      # 3,000 ms budget, 1,255 ms without them. Same budgets, one file at a time, after the others.
+      - name: Import throughput budgets, one file at a time (vitest, PERF=1)
+        if: ${{ !cancelled() }}
+        env:
+          PERF: '1'
+          IMPORT_PERF_ROWS: '100000'
+          E2E_MAX_WORKERS: '1'
+          ISOLATION_MODE: direct
+          DATABASE_URL: postgres://app_user:dev@localhost:5433/app
+          MIGRATOR_DATABASE_URL: postgres://app_owner:dev@localhost:5433/app
+          ADMIN_DATABASE_URL: postgres://postgres:dev@localhost:5433/app
+          JOBS_SCHEMA: pgboss_e2e
+        run: pnpm --filter @assettracker/api test:e2e test/perf/import-perf.e2e.test.ts test/perf/import-corpus-scale.e2e.test.ts
 
       - name: Summarise the in-process budgets
         if: always()

@@ -1,6 +1,7 @@
 import { locationScopeWhere } from '../../tenancy/index.js';
 import type { CustodyService } from '../../lifecycle/index.js';
 import {
+  type AssetCapacity,
   type AssetCreate,
   type AssetRow,
   type AssetUpdate,
@@ -386,6 +387,10 @@ export class AssetHandler implements EntityHandler {
         rows.map((r) => r.mapped),
       ),
     );
+    // M6-BILL-02 (ED-77): the plan's asset limit is counted once for the batch's creates, not once per row (a count
+    // of the organisation's assets per row made a commit quadratic); near the limit every row still checks itself
+    const creates = rows.filter((r) => r.plan === 'create').length;
+    env.memo.set('asset:capacity', await this.assets.clearAssetCapacity(env.tx, env.auth, creates));
   }
 
   /** Makes an asset created by this batch visible to the later rows of the batch (a repeated tag or serial). */
@@ -843,6 +848,8 @@ export class AssetHandler implements EntityHandler {
         env.auth,
         parsed.data as AssetCreate,
         meta,
+        '',
+        { capacity: env.memo.get('asset:capacity') as AssetCapacity | undefined },
       );
       const id = created.asset.id;
       this.remember(env, id, prep);

@@ -1025,6 +1025,17 @@ external pen test wait on the founder.
 - **Left:** the release; set `NEXT_PUBLIC_SITE_URL` (and the phone's `CLOUD_SITE_URL`) once the website's domain is
   decided (F-25).
 
+### Unreleased (in 0.6.9) — the nightly performance run green again
+
+- **Request:** the nightly Performance workflow failed every night from 2026-12-08 to 2026-12-13. Verification
+  [AUDIT.md](AUDIT.md) B.92 (bisect per failure, before and after numbers); migration 0760 (an index); no contract
+  change.
+- **Done:** an import counts the plan's asset limit once per batch instead of once per row (quadratic since the plan
+  limits of 0.6.1); the scoped Reports overview reads the scope's assets through the new index instead of every
+  asset; the depreciation report's total comes from its totals; the workflow runs the two 100,000-row import suites
+  one at a time (same budgets); two test fixes (the import sampler, the registry sorts' plan check).
+- **Left:** the release; the next nightly run confirms on the GitHub runner.
+
 ### v0.6.9 — Time zones (unreleased)
 
 - **Request:** founder 2026-12-11 (the recommendation approved). Decision: ED-84 (ED-21 amended); backlog M6-TOPS-07;

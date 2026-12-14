@@ -5,6 +5,7 @@
 export { Prisma } from '../generated/prisma/client.js';
 export { asBytes } from './bytes.js';
 export {
+  assetIdInScopeSql,
   assetInScope,
   currentLocationScope,
   isLocationScoped,

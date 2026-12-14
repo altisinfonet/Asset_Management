@@ -3,7 +3,13 @@ import { ApiProblem } from '../platform/index.js';
 import { assetScopeSql } from '../registry/index.js';
 import { STOCKTAKE_SQL } from '../stocktakes/index.js';
 import { dayInZone, startOfDayInZone } from '@assettracker/schemas';
-import { Prisma, type Tx, isLocationScoped, locationScopeSql } from '../tenancy/index.js';
+import {
+  Prisma,
+  type Tx,
+  assetIdInScopeSql,
+  isLocationScoped,
+  locationScopeSql,
+} from '../tenancy/index.js';
 
 /**
  * The Reports overview (founder request 2026-12-08, ED-72 amendment): a handful of summary cards, each with the value
@@ -181,24 +187,20 @@ interface SeriesSource {
 }
 
 const ONE = Prisma.sql`1`;
-/** The asset the row belongs to, joined only when the scope needs its place. */
-const assetJoin = (fk: string) =>
-  isLocationScoped()
-    ? Prisma.sql`join app.asset a on a.tenant_id = x.tenant_id and a.id = ${Prisma.raw(fk)}`
-    : Prisma.empty;
+/** The row's asset is inside the location scope: a semi-join, not a join (AUDIT B.92; `true` when not scoped). */
+const assetOf = (fk: string) => assetIdInScopeSql(Prisma.raw(fk));
 const assetScope = () => (isLocationScoped() ? assetScopeSql() : Prisma.sql`true`);
 
 /** Seats held by people and assets inside the scope (the seat list's rule, ED-66). */
 const seatFrom = () =>
   isLocationScoped()
     ? Prisma.sql`app.license_seat x
-        left join app.person p on p.tenant_id = x.tenant_id and p.id = x.person_id
-        left join app.asset a on a.tenant_id = x.tenant_id and a.id = x.asset_id`
+        left join app.person p on p.tenant_id = x.tenant_id and p.id = x.person_id`
     : Prisma.sql`app.license_seat x`;
 const seatScope = () =>
   isLocationScoped()
     ? Prisma.sql`(x.person_id is null or ${locationScopeSql(Prisma.sql`p.location_id`)})
-        and (x.asset_id is null or ${locationScopeSql(Prisma.sql`a.location_id`)})`
+        and (x.asset_id is null or ${assetOf('x.asset_id')})`
     : Prisma.sql`true`;
 
 export const SERIES: Record<
@@ -211,8 +213,8 @@ export const SERIES: Record<
     source: {
       at: Prisma.sql`x.checked_out_at`,
       amount: ONE,
-      from: () => Prisma.sql`app.assignment x ${assetJoin('x.asset_id')}`,
-      where: () => Prisma.sql`x.asset_id is not null and ${assetScope()}`,
+      from: () => Prisma.sql`app.assignment x`,
+      where: () => Prisma.sql`x.asset_id is not null and ${assetOf('x.asset_id')}`,
     },
   },
   checkins: {
@@ -221,8 +223,8 @@ export const SERIES: Record<
     source: {
       at: Prisma.sql`x.checked_in_at`,
       amount: ONE,
-      from: () => Prisma.sql`app.assignment x ${assetJoin('x.asset_id')}`,
-      where: () => Prisma.sql`x.asset_id is not null and ${assetScope()}`,
+      from: () => Prisma.sql`app.assignment x`,
+      where: () => Prisma.sql`x.asset_id is not null and ${assetOf('x.asset_id')}`,
     },
   },
   new_assets: {
@@ -241,8 +243,8 @@ export const SERIES: Record<
     source: {
       at: Prisma.sql`x.reported_at`,
       amount: ONE,
-      from: () => Prisma.sql`app.maintenance_record x ${assetJoin('x.asset_id')}`,
-      where: () => Prisma.sql`x.archived_at is null and ${assetScope()}`,
+      from: () => Prisma.sql`app.maintenance_record x`,
+      where: () => Prisma.sql`x.archived_at is null and ${assetOf('x.asset_id')}`,
     },
   },
   people_added: {
@@ -501,10 +503,10 @@ export async function openRepairsCard(trx: Tx, period: OverviewPeriod, now: Date
     await trx.$queryRaw<Pair>`
       select count(*) filter (where ${open(t)}) as now_n,
              count(*) filter (where ${open(t0)}) as start_n
-        from app.maintenance_record x ${assetJoin('x.asset_id')}
+        from app.maintenance_record x
        where x.status <> 'cancelled'
          and (x.status in ('open', 'in_progress') or x.completed_at >= ${t0})
-         and ${assetScope()}`,
+         and ${assetOf('x.asset_id')}`,
   );
 }
 

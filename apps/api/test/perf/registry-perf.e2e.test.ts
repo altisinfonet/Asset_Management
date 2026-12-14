@@ -583,6 +583,18 @@ describe.skipIf(!dbEnabled)(
       await withClient(env.migratorUrl!, async (c) => {
         for (const t of ['asset', 'assignment', 'location', 'person'])
           await c.query(`vacuum (analyze) app.${t}`);
+        // The plan check below expects the index-only scan the planner picks once the visibility map says the
+        // updated pages are all-visible. A VACUUM cannot mark a page all-visible while an older transaction is still
+        // open, and the other perf files run long transactions next to this one (an import step, a 50,000-asset
+        // seed): the nightly of 2026-12-13 got a bitmap heap scan instead. Vacuum again until the map caught up.
+        for (let i = 0; i < 30; i++) {
+          const vm = await c.query(
+            `select relallvisible::float8 / greatest(relpages, 1) as ratio from pg_class where oid = 'app.asset'::regclass`,
+          );
+          if ((vm.rows[0] as { ratio: number }).ratio >= 0.95) break;
+          await new Promise((r) => setTimeout(r, 2_000));
+          await c.query('vacuum (analyze) app.asset');
+        }
       });
       const open = await ownerTenantSql(
         A.tenantId,

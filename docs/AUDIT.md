@@ -4882,6 +4882,86 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
     `gen-dev-docs --check`, api-client `generate:check`, UI-API parity 0 problems over 345 operations); Prettier
     clean. Own compose project `attz` (ports 64501-64507, infrastructure only, no image built), removed afterwards.
 
+### B.92 The nightly Performance run green again: bisect and fixes - 2026-12-14 (unreleased, in 0.6.9)
+
+- **Scope:** `.github/workflows/perf.yml` failed every night from 2026-12-08 (`bac92b6`) to 2026-12-13 (`ac5568f`);
+  last green 2026-12-07 (`e1f25fa`). The job annotations (public check-run API) per night: 12-08 import-perf 9,198
+  rows/min (gate 10,000) and stocktake complete 3,410 ms (3,000); 12-09 and 12-10 the scoped overview 507 / 514 ms
+  (500), import-corpus-scale 3,085 rows/min and `Transaction API error ... expired transaction ... 30000 ms` at
+  `importer/handlers/asset.ts:441`; 12-11 "Measure budgets" (perf-check.mjs) failed, the vitest step skipped (which
+  endpoint is only in the run log, which needs a sign-in: not identified; locally every perf-check failure seen was
+  transient on the shared machine and passed on a rerun); 12-12 the scoped overview 635 ms, depreciation + total 718 ms,
+  the transaction timeouts, "Fastify has already been closed"; 12-13 the registry sorts' plan check (`sort=location`:
+  a bitmap heap scan instead of the index-only scan), the timeouts, "Fastify has already been closed".
+- **Bisect (culprit per failure):**
+  - Import transaction timeouts and import throughput: **`f124c86`** (2026-12-09, plans and entitlements) made
+    `AssetsFacade.createInTx` call `PlanEnforcement.assertAssetCapacity(trx, tenant, 1)` for every created asset,
+    which counts the organisation's active assets (`count(*)` joined to the status labels: 146 ms at 50,000 assets).
+    **`7303bb8`** (same day) put the e2e and perf tenants on Enterprise with an asset override (10,000,000) instead of
+    the unlimited Beta, so the count ran for every imported row: a commit became quadratic (local, 10,000 rows: steps
+    of 5.6 s growing to 11 s, 7,116 rows/min; at 50,000+ assets a 1,000-row step passed the 30 s transaction of the
+    test harness). Production paid the same on every plan with a limit (the worker's step transaction is 3 minutes).
+  - The scoped overview ("12 months by day, one site"): **`5750d5d`** (2026-12-08, the Reports overview) joined the
+    asset table for the location scope in each series; under the reports' hash joins (nested loops off) every scoped
+    statement read every asset of the table (30-45 ms each, 6 of them). It crossed 500 ms on the runner once
+    **`34214ec`** (2026-12-09, the M5 perf pass) seeded the bigger M5 data model next to it.
+  - Depreciation + total: **`d3b4d48`** (2026-12-08, reports): with `include_total` the report evaluated the
+    depreciation view over the organisation three times (page, count, totals); borderline (466 ms locally, 718 ms on
+    the runner under the parallel import load).
+  - The registry plan check: no code change (the location sort is unchanged since `6272026`, 2026-11-24). `VACUUM`
+    cannot mark pages all-visible while older transactions are open, and the import steps of the other perf files
+    now held 30-second transactions: the planner then (rightly) chose a bitmap heap scan. A knock-on of `f124c86`.
+  - "Fastify has already been closed": a test bug in `import-perf.e2e.test.ts` since its sampler was written: the
+    background list sampler kept calling the app after a failed step had ended the test and `afterAll` had closed it.
+    A knock-on of the timeouts.
+  - 12-08 import-perf 9,198 rows/min and stocktake 3,410 ms (before the plans): the nightly started running
+    `reports-perf` and `snipeit-perf` (`d3b4d48`, `43623a1`) four files at a time next to the two 100,000-row
+    imports; the import gate (10,000 rows/min) and the stocktake budget assume the machine to themselves.
+- **Fixes:**
+  - `PlanEnforcement.clearedAssetCapacity(trx, tenant, n)`: one count for a batch; all `n` cleared when the plan has
+    no limit or the organisation stays more than `NEAR_LIMIT` (25) below it with all of them (exactly where
+    `assertAssetCapacity` passes without its lock), else none. `createInTx` takes `options.capacity` and skips the
+    per-asset check while the allowance lasts; otherwise every asset checks itself as before (near the limit under the
+    advisory lock, the soft limit, `plan-limit` per row). The importer's asset handler clears the batch's creates in
+    `begin` (again after a fast-path rollback); receipts and clone pass the count they already asserted. The commit's
+    up-front check of `plan_create` is unchanged: what an import creates, refuses or reports is identical.
+  - `assetIdInScopeSql` (tenancy): "the referenced asset is inside the scope" as a semi-join reading the scope's
+    assets through the new index; the overview's check-out, return, repair, open-repair and seat statements use it
+    instead of a join (same rows). **Migration 0760** (expand-only, `create index concurrently if not exists`):
+    `asset_scope_location_idx on app.asset (tenant_id, location_id) include (id)`, archived assets included (the
+    partial `asset_location_idx` leaves them out). One statement: 53 ms -> 12 ms (Bergen campus, 16,735 assets).
+  - `ReportDefinition.countColumn`: a first page with `include_total` takes the total from the totals it reads anyway
+    (the depreciation report: `assets`; its `select` and `totals` share the WHERE and the category join never drops an
+    asset). The page, the count and the totals answer as before.
+  - `perf.yml`: the vitest step runs `test/perf` without the two import suites; a second step runs
+    `import-perf` and `import-corpus-scale` one at a time (`E2E_MAX_WORKERS=1`, `if: !cancelled()`); job timeout 75 ->
+    90 minutes. Budgets unchanged (numbers below: import-perf 9,628 rows/min next to the corpus import, 17,612 alone;
+    the stocktake 3,071 ms next to the imports, 1,203-1,255 ms without them).
+  - Tests: the import sampler stops in a `finally`; the registry sorts vacuum `app.asset` again (up to 30 times, 2 s
+    apart) until `relallvisible / relpages >= 0.95` before the plan check, which stays as strict.
+- **Before / after** (local reproduction with the workflow's seed and commands, Postgres 18 of an own compose stack on
+  a shared 28-core machine; before = `ac5568f`, after = this branch rebased on `e97f1f0`):
+
+  | Item | Budget | Before | After |
+  | --- | --- | --- | --- |
+  | import commit, 10,000 rows (alone) | 10,000 rows/min | 7,116 (steps 5.6 -> 11 s) | 17,612 (steps 3.2-3.7 s, flat) |
+  | import-perf 100,000 rows | 10,000 rows/min | did not finish in 45 min (CI: 30 s timeouts) | 17,258 (dry run 39,924 rows/min) |
+  | import-corpus-scale 100,000 rows | 10,000 rows/min | CI 3,085 | 19,268 |
+  | overview 12 months by day, one site (p95) | 500 ms | 664 ms (522 alone) | 180 ms |
+  | report depreciation + total (p95) | 500 ms | 466 ms (CI 718) | 185 ms |
+  | registry sort=location plan check | index-only scan | passed locally, failed on CI 12-13 | passed |
+  | stocktake complete | 3,000 ms | 1,255 ms (3,071 next to the imports) | 1,203 ms |
+  | perf-check.mjs (51 endpoints) | each budget | 6 transient failures on a loaded machine, all green on rerun | all green (`OK`) |
+- **Results** (after the rebase on `e97f1f0`; own compose project `atperf`, ports 64700-64708, own api image,
+  stack, volumes and image removed afterwards): the workflow's steps on its own seed (`perf-seed.sh`, 2 x 50,000 + M5)
+  - `perf-check.mjs`: all 51 endpoints within budget (`OK`); the vitest step without the imports 8 files, 22/22 tests
+  (registry sorts plan check passed, custody p95 25-33 ms); the import step one file at a time 2 files, 3/3 tests; no
+  "Fastify has already been closed". API e2e 1284/1284 directly and 1284/1284 through PgBouncer (116 files each), 0
+  skipped (`assert-no-skips.mjs`); `turbo lint typecheck test build --concurrency=2` 28/28 (API unit 1057, web unit
+  1479, mobile 461); migrate twice on a fresh database (the second applies nothing); migration classifier OK (0760: 1
+  statement, expand, no transaction); schema lint and role audit OK; Prettier clean; gitleaks on a clean export: no
+  leaks.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

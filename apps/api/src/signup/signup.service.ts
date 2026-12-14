@@ -18,6 +18,7 @@ import {
   type BillingInterval,
   checkoutUnavailable,
   ControlPlaneMailer,
+  type MandateMethod,
   type ProviderCheckout,
   type ProviderKind,
   recordFunnel,
@@ -623,6 +624,7 @@ export class SignupService implements SignupResumer {
       // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
       approval_requested: false,
       checkout_available: await this.engine.available(),
+      payment_methods: await this.engine.newCheckoutMethods(),
       finish_by: row.expires_at.toISOString(),
       password_confirmed: row.password_confirmed_at !== null,
       invitations: (await this.openInvitations(row.email)).map(invitationDto),
@@ -808,6 +810,7 @@ export class SignupService implements SignupResumer {
       payment?: CheckoutPayment;
       timeZone?: string;
       phone?: string;
+      method?: MandateMethod;
     } = {},
   ) {
     this.assertEnabled();
@@ -835,6 +838,7 @@ export class SignupService implements SignupResumer {
         payer: { name: row.display_name, email: row.email, contact: opts.phone ?? null },
         customerName: name,
         createdBy: 'signup',
+        method: opts.method ?? null,
       });
       if (started.status === 'pending') return { paymentRequired: started.checkout };
       paid = started.subscription;
@@ -899,6 +903,7 @@ export class SignupService implements SignupResumer {
       // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
       approval_requested: false,
       checkout_available: await this.engine.available(),
+      payment_methods: await this.engine.newCheckoutMethods(),
       finish_by: null,
       // the live sign-in's own password is used: nothing to confirm
       password_confirmed: true,
@@ -927,6 +932,7 @@ export class SignupService implements SignupResumer {
       checkout_id?: string;
       provider_response?: Record<string, string>;
       phone?: string;
+      method?: MandateMethod;
     },
     client: ClientInfo,
   ) {
@@ -971,6 +977,7 @@ export class SignupService implements SignupResumer {
           payer: { name: auth.user.displayName, email, contact: input.phone ?? null },
           customerName: name,
           createdBy: `in_app:${email}`,
+          method: input.method ?? null,
         });
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         paid = started.subscription;

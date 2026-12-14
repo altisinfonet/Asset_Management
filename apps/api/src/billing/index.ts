@@ -13,9 +13,11 @@ export {
 } from './catalogue.js';
 export {
   BillingEngine,
+  checkMandateMethod,
   checkoutUnavailable,
   type CheckoutOutcome,
   type CheckoutOwner,
+  mandateMethodsOf,
   pricesNotSet,
   type ProviderCheckoutDto as ProviderCheckout,
   renewalSchedule,
@@ -27,6 +29,8 @@ export {
 export {
   BUILT_KINDS,
   lastFour,
+  MANDATE_METHODS,
+  type MandateMethod,
   type PaymentProviderAdapter,
   PROVIDER_KINDS,
   ProviderError,
@@ -36,6 +40,14 @@ export {
 } from './adapters/adapter.js';
 export { FakeAdapter, fakeProviderControl, settleFakePayment } from './adapters/fake.js';
 export { RazorpayAdapter } from './adapters/razorpay.js';
+export { CashfreeAdapter, cashfreePhone } from './adapters/cashfree.js';
+export {
+  CASHFREE_API_VERSION,
+  CASHFREE_BASE_URLS,
+  CashfreeApi,
+  CashfreeError,
+} from './cashfree/cashfree-api.js';
+export { webhookSignature as cashfreeWebhookSignature } from './cashfree/signatures.js';
 export { PayuAdapter } from './adapters/payu.js';
 export { PayuApi, PayuError } from './payu/payu-api.js';
 export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';

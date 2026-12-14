@@ -280,10 +280,10 @@ export quotas (6); refunding paid but unfinished sign-ups automatically after 7 
 is over a smaller plan's limit (8; answered 2026-12-10: reminders now, and after 12 months over the oldest files are
 removed, with warnings at 30 and 7 days and a data export offered; the removal is M6-TOPS-05, not built, and the Terms
 of Service must say it).
-| S1  | Operator profile: sign in at http://localhost:3001/operator | Acme's row: **No support access**; its **Actions** menu (⋯) has no **Start support session...** | |
+| S1  | Operator profile: sign in at http://localhost:3001/operator | Acme's row: Support access **None**; its **Actions** menu (⋯) has no **Start support session...** | |
 | S2  | Customer profile: sign in as `owner@acme.example`, **Settings > Support access** | "Support access is off. Nobody from the Asset Tracker team can look into your organisation."; the list of what support can and can never do; **24 hours** and **Read-only (recommended)** chosen | |
 | S3  | Type the note `HD-1 labels`, press **Grant support access** | "Support access is on until ..." (24 hours ahead), Read-only, the note; **Earlier grants** shows it Active; Settings > Audit log: `support.access.granted` | |
-| S4  | Operator: reload | Acme's row stays one line high: a calm badge **Read-only until ...** (date and time, no year this year); hover or Tab to it: "Support access granted until ... (Read-only)" and "Note: HD-1 labels"; its **Actions** menu (⋯) starts with **Start support session...** | |
+| S4  | Operator: reload | Acme's row: a calm badge **Read-only** with **until ...** under it (the time when it ends today, else the date; no year this year); hover or Tab to it: "Support access granted until ... (Read-only)" and "Note: HD-1 labels"; its **Actions** menu (⋯) starts with **Start support session...** | |
 | S5  | **Actions** (⋯) > **Start support session...**; type a reason, a wrong code, **Start session** | "The authenticator code is wrong or was already used." Nothing started | |
 | S6  | The right code, **Start session** | The customer's app opens with a banner "Support session for Acme ... by <you> — read-only — ends at ..." (at most an hour from now) and **End session**; no bell; the user menu has no Security or Switch organisation | |
 | S7  | Customer profile: the bell and Mailpit | A notification and an email to the Administrators: who started a support session, the reason, until when | |
@@ -292,8 +292,8 @@ of Service must say it).
 | S10 | Press **End session** | Back at the operator console; the **Support sessions** list shows the session Ended | |
 | S11 | Customer profile: **Settings > Support access** > **Support sessions** > **Show activity** | Every page the operator opened (`GET ...`), the refused edit (**Refused (support-read-only)**), the start and the end | |
 | S12 | Customer: **Grant support access** again with **Allow changes** (read the warning) and **Replace grant**. Operator: start a session, rename an asset, save | Saved. The asset's history and the audit log show "<you> (support)" with the **Support** badge | |
-| S13 | While that session is open, customer: **Revoke support access** > confirm. Operator: click any link | "The support session ended" with **Back to the operator console**; Acme shows **No support access** again | |
-| S14 | Optional (the e2e suite covers expiry, B.83): grant for **1 hour** and come back after it | Acme shows **No support access**; within 5 minutes more the grant is **Expired** and the audit log has `support.access.expired` | |
+| S13 | While that session is open, customer: **Revoke support access** > confirm. Operator: click any link | "The support session ended" with **Back to the operator console**; Acme shows Support access **None** again | |
+| S14 | Optional (the e2e suite covers expiry, B.83): grant for **1 hour** and come back after it | Acme shows Support access **None**; within 5 minutes more the grant is **Expired** and the audit log has `support.access.expired` | |
 | S15 | Operator console: **Audit log** | `operator.support.session_started` (also the failed one of S5), `operator.support.request` entries and `operator.support.session_ended` | |
 | S16 | Phone (Expo Go), signed in as `owner@acme.example` while a support session is open | The phone works as before; there is no support mode in the app | |
 

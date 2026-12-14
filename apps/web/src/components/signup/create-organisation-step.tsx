@@ -2,17 +2,29 @@
 
 import { ApiError } from '@assettracker/api-client';
 import { Building2 } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+  defaultMethod,
+  MOBILE_NUMBER,
+  needsMethodChoice,
+  PaymentMethodChoice,
+} from '@/components/plan/payment-method-choice';
 import { useI18n } from '@/i18n';
 import { toUiError } from '@/lib/api';
 import { errorCode, isStatus } from '@/lib/auth/messages';
 import { uiErrorText } from '@/lib/error-text';
-import type { CardPlan, CreateOrganisationStep, OpenInvitation } from '@/lib/plan/api';
+import type {
+  CardPlan,
+  CreateOrganisationStep,
+  OpenInvitation,
+  PaymentChoice,
+  PaymentMethod,
+} from '@/lib/plan/api';
 import { CheckoutLoadError } from '@/lib/plan/razorpay-checkout';
 
 /** Refusals of a paid creation whose own words (`detail`) say what to do (ED-79). */
@@ -28,9 +40,14 @@ export interface CreateOrganisationActions {
   create: (organisationName: string) => Promise<void>;
   /**
    * A paid plan: the placeholder checkout of the fake provider, or Razorpay Checkout first (ED-79).
-   * `dismissed`: the person closed the payment page, nothing was created.
+   * `dismissed`: the person closed the payment page, nothing was created. `choice`: card or UPI AutoPay (0.7.1)
+   * and, for a card, the payer's mobile number.
    */
-  checkout: (organisationName: string, plan: CardPlan) => Promise<void | 'dismissed'>;
+  checkout: (
+    organisationName: string,
+    plan: CardPlan,
+    choice?: PaymentChoice,
+  ) => Promise<void | 'dismissed'>;
   join: (invitation: OpenInvitation) => Promise<void>;
 }
 
@@ -96,6 +113,13 @@ export function CreateOrganisationStepView({
   const [invitations, setInvitations] = useState(step.invitations);
   /** The payment page of a paid plan was closed without paying (ED-79). */
   const [notPaid, setNotPaid] = useState(false);
+  /** 0.7.1: card or UPI AutoPay before the payment page, and the mobile number a card needs. */
+  const methods = step.payment_methods ?? [];
+  const [method, setMethod] = useState<PaymentMethod | undefined>(() =>
+    defaultMethod(methods, false),
+  );
+  const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState<string>();
 
   const fail = (err: unknown, organisation: string) => {
     const refused = refusalOf(err, organisation);
@@ -105,7 +129,9 @@ export function CreateOrganisationStepView({
     }
     if (onUnhandled?.(err)) return;
     const ui = toUiError(err);
-    if (isStatus(err, 429)) {
+    if (isStatus(err, 422) && ui.fieldErrors.some((f) => f.pointer === '/phone')) {
+      setPhoneError(t('plan.method.phoneInvalid'));
+    } else if (isStatus(err, 429)) {
       setFormError({ message: t('signup.errors.tooManyOrganisations'), requestId: ui.requestId });
     } else if (err instanceof CheckoutLoadError) {
       setFormError({ message: t('plan.checkout.loadFailed') });
@@ -179,10 +205,41 @@ export function CreateOrganisationStepView({
         heading={Heading}
         error={formError}
         notPaid={notPaid}
+        choice={
+          needsMethodChoice(methods) ? (
+            <PaymentMethodChoice
+              value={method}
+              onChange={(m) => {
+                setMethod(m);
+                setPhoneError(undefined);
+              }}
+              phone={{
+                kind: 'input',
+                value: phone,
+                onChange: (v) => {
+                  setPhone(v);
+                  setPhoneError(undefined);
+                },
+                error: phoneError,
+              }}
+              disabled={disabled}
+            />
+          ) : null
+        }
         onCheckout={(plan) => {
           setNotPaid(false);
+          const chosen = needsMethodChoice(methods) ? method : undefined;
+          const number = phone.replace(/[\s-]/g, '');
+          if (chosen === 'card' && !MOBILE_NUMBER.test(number)) {
+            setPhoneError(t('plan.method.phoneInvalid'));
+            document.querySelector<HTMLInputElement>('input[name="payer_phone"]')?.focus();
+            return;
+          }
+          const choice: PaymentChoice | undefined = chosen
+            ? { method: chosen, ...(chosen === 'card' ? { phone: number } : {}) }
+            : undefined;
           void run(plan, refusal.organisation, async () => {
-            if ((await actions.checkout(refusal.organisation, plan)) !== 'dismissed')
+            if ((await actions.checkout(refusal.organisation, plan, choice)) !== 'dismissed')
               return 'leave';
             // the payment page was closed: nothing was created, the person stays on this step
             setNotPaid(true);
@@ -289,9 +346,11 @@ function SecondFree({
   heading: Heading,
   error,
   notPaid,
+  choice,
   onCheckout,
   onBack,
 }: {
+  choice: ReactNode;
   refusal: Refusal;
   busy: Busy;
   disabled: boolean;
@@ -323,6 +382,7 @@ function SecondFree({
         <div className="flex flex-col gap-2">
           <p className="text-base font-semibold text-text">{t('signup.second.paid')}</p>
           <p className="text-sm text-muted">{t('signup.second.payNote')}</p>
+          {choice}
           <div className="flex flex-wrap gap-2">
             {PAID.map((p) => (
               <Button

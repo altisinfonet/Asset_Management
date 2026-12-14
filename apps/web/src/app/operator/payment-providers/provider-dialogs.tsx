@@ -37,6 +37,8 @@ const KIND_ORDER: PaymentProviderKind[] = ['razorpay', 'fake', 'stripe', 'cashfr
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]+$/;
 /** PayU's merchant key (ED-85 phase 2): a few letters and digits, as the PayU dashboard shows it. */
 const PAYU_KEY = /^[A-Za-z0-9]{4,20}$/;
+/** A Cashfree app id (letters and digits; a sandbox one starts with TEST). */
+const CASHFREE_APP_ID = /^[A-Za-z0-9]{8,64}$/;
 const CODE = /^\d{6}$/;
 const ANY = '__any';
 
@@ -113,21 +115,22 @@ function MethodSelect({
   );
 }
 
-/** Test or live, for a provider whose key does not say it (PayU: test.payu.in or secure.payu.in). */
+/**
+ * The account's mode where the key id does not say it (Cashfree: sandbox or production; PayU: test.payu.in or
+ * secure.payu.in), with the kind's own hint.
+ */
 function ModeSelect({
   value,
   onChange,
+  hint,
 }: {
   value: 'test' | 'live';
   onChange: (value: 'test' | 'live') => void;
+  hint: string;
 }) {
   const { t } = useI18n();
   return (
-    <Field
-      label={t('operatorPayments.addDialog.mode')}
-      hint={t('operatorPayments.addDialog.modeHint')}
-      hideOptional
-    >
+    <Field label={t('operatorPayments.addDialog.mode')} hint={hint} hideOptional>
       {(control) => (
         <Select
           {...control}
@@ -215,16 +218,20 @@ function KeyFields({
       {hasKeyId ? (
         <Field
           label={
-            kind === 'payu'
-              ? t('operatorPayments.addDialog.payuKeyId')
-              : t('operatorPayments.addDialog.keyId')
+            kind === 'cashfree'
+              ? t('operatorPayments.addDialog.appId')
+              : kind === 'payu'
+                ? t('operatorPayments.addDialog.payuKeyId')
+                : t('operatorPayments.addDialog.keyId')
           }
           hint={
             kind === 'razorpay'
               ? t('operatorPayments.addDialog.keyIdHint')
-              : kind === 'payu'
-                ? t('operatorPayments.addDialog.payuKeyIdHint')
-                : undefined
+              : kind === 'cashfree'
+                ? t('operatorPayments.addDialog.appIdHint')
+                : kind === 'payu'
+                  ? t('operatorPayments.addDialog.payuKeyIdHint')
+                  : undefined
           }
           required={!keepHints}
           error={errors.key_id}
@@ -295,6 +302,8 @@ function checkKeys(
     if (!keyId && !partial) found.key_id = t('operatorPayments.addDialog.keyIdInvalid');
     else if (keyId && kind === 'razorpay' && !RAZORPAY_KEY_ID.test(keyId))
       found.key_id = t('operatorPayments.addDialog.keyIdInvalid');
+    else if (keyId && kind === 'cashfree' && !CASHFREE_APP_ID.test(keyId))
+      found.key_id = t('operatorPayments.addDialog.appIdInvalid');
     else if (keyId && kind === 'payu' && !PAYU_KEY.test(keyId))
       found.key_id = t('operatorPayments.addDialog.payuKeyIdInvalid');
   }
@@ -388,12 +397,13 @@ export function AddProviderDialog({
       const provider = await paymentProvidersApi.add({
         kind,
         label: label.trim(),
+        // Razorpay's key id says its mode; a Cashfree or PayU account's mode is chosen here (a TEST app id is test)
+        ...(kind === 'cashfree' || kind === 'payu' ? { mode } : {}),
         ...(keyId ? { key_id: keyId } : {}),
         secrets: Object.fromEntries(
           (info?.secrets ?? []).map((name) => [name, secrets[name] ?? '']),
         ),
         settings: { method },
-        ...(kind === 'payu' ? { mode } : {}),
         code,
       });
       setAdded(provider);
@@ -427,9 +437,11 @@ export function AddProviderDialog({
         ? t('operatorPayments.addDialog.stepKeys')
         : step === 'code'
           ? t('operatorPayments.addDialog.stepCode')
-          : added?.kind === 'payu'
-            ? t('operatorPayments.addDialog.payuDoneDescription')
-            : t('operatorPayments.addDialog.doneDescription');
+          : added?.kind === 'cashfree'
+            ? t('operatorPayments.addDialog.doneDescriptionCashfree')
+            : added?.kind === 'payu'
+              ? t('operatorPayments.addDialog.payuDoneDescription')
+              : t('operatorPayments.addDialog.doneDescription');
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
@@ -488,6 +500,13 @@ export function AddProviderDialog({
                 />
               )}
             </Field>
+            {kind === 'cashfree' ? (
+              <ModeSelect
+                value={mode}
+                onChange={setMode}
+                hint={t('operatorPayments.addDialog.modeHint')}
+              />
+            ) : null}
             <KeyFields
               kind={kind}
               info={info}
@@ -497,7 +516,13 @@ export function AddProviderDialog({
               onKeyId={setKeyId}
               onSecret={(name, value) => setSecrets((s) => ({ ...s, [name]: value }))}
             />
-            {kind === 'payu' ? <ModeSelect value={mode} onChange={setMode} /> : null}
+            {kind === 'payu' ? (
+              <ModeSelect
+                value={mode}
+                onChange={setMode}
+                hint={t('operatorPayments.addDialog.payuModeHint')}
+              />
+            ) : null}
             <MethodSelect value={method} onChange={setMethod} />
             <DialogFooter>
               <Button onClick={() => setStep('kind')}>
@@ -527,6 +552,11 @@ export function AddProviderDialog({
         ) : added ? (
           <div className="flex flex-col gap-4">
             <WebhookUrl url={added.webhook_url} />
+            {added.kind === 'cashfree' ? (
+              <p className="text-sm text-muted">
+                {t('operatorPayments.addDialog.cashfreeWebhookNote')}
+              </p>
+            ) : null}
             <DialogFooter>
               <Button onClick={close}>{t('operatorPayments.addDialog.close')}</Button>
               <Button
@@ -563,11 +593,13 @@ function KindOption({
   const hint: ReactNode =
     kind === 'razorpay'
       ? t('operatorPayments.addDialog.razorpayHint')
-      : kind === 'payu' && available
-        ? t('operatorPayments.addDialog.payuHint')
-        : kind === 'fake'
-          ? t('operatorPayments.addDialog.fakeHint')
-          : null;
+      : kind === 'cashfree' && available
+        ? t('operatorPayments.addDialog.cashfreeHint')
+        : kind === 'payu' && available
+          ? t('operatorPayments.addDialog.payuHint')
+          : kind === 'fake'
+            ? t('operatorPayments.addDialog.fakeHint')
+            : null;
   return (
     <label
       className={cn(

@@ -16,6 +16,8 @@ import {
   type CheckoutRequest,
   type CheckoutResponse,
   type CheckoutStart,
+  MANDATE_METHODS,
+  type MandateMethod,
   type MandateResult,
   type PaymentProviderAdapter,
   type ProviderPayment,
@@ -150,6 +152,16 @@ export class PayuAdapter implements PaymentProviderAdapter {
     return currency === 'INR' ? this.opts.inrAutoDebitLimit : null;
   }
 
+  /** Card or UPI AutoPay, chosen in our page (0.7.1); the operator's card-only or UPI-only setting leaves one. */
+  mandateMethods(): readonly MandateMethod[] {
+    return this.opts.method ? [this.opts.method] : MANDATE_METHODS;
+  }
+
+  /** PayU debits only after OUR pre-debit notification (`pre_debit_SI`), at least 48 hours before. */
+  preDebitNoticeHours(): number {
+    return PAYU_PRE_DEBIT_LEAD_MS / HOUR;
+  }
+
   async testConnection(): Promise<{ ok: true } | { ok: false; error: string }> {
     try {
       await this.api.ping(newTxnid('atping'));
@@ -196,7 +208,9 @@ export class PayuAdapter implements PaymentProviderAdapter {
     };
     const phone = (req.payer.contact ?? '').replace(/[^0-9]/g, '').slice(-10);
     if (phone) fields.phone = phone;
-    const method = this.opts.method ?? null;
+    // the customer's choice in our page (checked by the engine against mandateMethods(), a card only with a mobile
+    // number), else the operator's restriction; a standing instruction without a mobile number: UPI AutoPay only
+    const method = req.method ?? this.opts.method ?? (si && !phone ? 'upi' : null);
     if (method === 'card') fields.enforce_paymethod = 'creditcard|debitcard';
     else if (method === 'upi') fields.enforce_paymethod = 'upi';
     else if (si) fields.enforce_paymethod = 'creditcard|debitcard|upi';

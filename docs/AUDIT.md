@@ -4990,7 +4990,62 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 - **Open (founder):** ED-85 questions 1-8 (supplier details and SAC, LUT for exports, signed PDF, price changes, an
   operator refund action).
 
-### B.94 PayU India: hosted checkout, standing instructions, our pre-debit notification - 2026-12-14 (unreleased, in 0.7.1)
+### B.94 Cashfree: Subscriptions with an ON_DEMAND plan, our charges - 2026-12-14 (unreleased, in 0.7.1)
+
+- **Scope:** ED-85 phase 2: the Cashfree adapter (`billing/adapters/cashfree.ts`, `billing/cashfree/`), the operator
+  console's Cashfree fields (Account, App id, Secret key), the web checkout through cashfree.js in a new tab, the edge's
+  `form-action` for Cashfree's checkout hosts, an opt-in sandbox live check. No migration; the contract gains two
+  optional `ProviderCheckout` members.
+- **Flow chosen:** Cashfree's recurring payments exist only as its Subscriptions product; of its plan types PERIODIC
+  makes Cashfree run the schedule and its retries, ON_DEMAND only holds the mandate up to `plan_max_amount`. ON_DEMAND
+  with an inline plan, the authorisation amount kept as the first payment (`authorization_amount_refund: false`), cards
+  and UPI AutoPay; every renewal is a `CHARGE` our scheduler raises (payments.md section 9).
+- **Security review:** (1) the checkout result: Cashfree's subscription checkout gives the page no signature, so the
+  server fetches OUR subscription and its authorisation payment from Cashfree with the secret key and requires SUCCESS,
+  our amount and currency, not refunded; the page's word is only compared (another subscription refused). (2) webhooks:
+  base64 HMAC-SHA256 of timestamp + raw body under the secret key, constant time, the timestamp within 5 minutes
+  (replays refused), the payment's state fetched again. (3) the secret key: encrypted like every provider secret, never
+  answered or audited (e2e reads the answers, the table and the audit rows). (4) a charge is never retried blindly: an
+  idempotency key, a lost answer polled. (5) the client's errors carry Cashfree's 4xx message only, never the raw answer
+  or a header. (6) the CSP widens only `form-action`, to Cashfree's two checkout hosts. (7) gitleaks: test keys made at
+  run time.
+- **Found while building:** Cashfree requires the payer's mobile number; the in-app checkout takes it from the billing
+  details, approving a renewal now falls back to the number of the first checkout (the e2e found the approval refused
+  without it). The paid sign-up pages do not ask for a number yet (open item).
+- **Tests:** unit `billing/cashfree/cashfree.test.ts` (17 tests: recorded fixtures for checkout, verification good and
+  bad, amount and currency mismatch, renewal charge pending / failed / refused / lost, fetch, webhooks good / forged /
+  stale, refund, cancel, connection; the HTTP client against a local stand-in); e2e `test/billing/cashfree.e2e.test.ts`
+  (13 tests, against `test/support/fake-cashfree.ts`) direct and through PgBouncer; web unit (checkout dialog, operator
+  Add provider) and the mock Playwright Payment providers spec.
+- **Not verified (no sandbox keys yet):** Cashfree's real answers (payments.md section 9 lists them); the live check is
+  ready for the keys.
+
+### B.95 Card or UPI AutoPay chosen before the checkout - 2026-12-14 (unreleased, in 0.7.1)
+
+- **Finding (founder, Razorpay test mode on 0.7.0):** with the provider's "First payment by: Card or UPI" (setting
+  `method` null) the recurring order was created without `method` and Razorpay Checkout offered **cards only**; with
+  "UPI only" (`method: upi`) UPI AutoPay showed. A recurring order carries one method, so it must be chosen before the
+  order exists.
+- **Fix:** the adapter interface gains `CheckoutRequest.method` and the optional `mandateMethods()` (generic, so the
+  Cashfree and PayU adapters can implement it; Razorpay and the fake do). The engine checks the choice before recording
+  anything (`checkMandateMethod`: a method the provider does not take is `422` at `/method`; `card` without the payer's
+  mobile number `422` at `/phone`). The contract gains `method` on the four checkout-starting requests (plan checkout,
+  approve-renewal with a new optional body, paid sign-up, Create an organisation) and `payment_methods` on the plan,
+  the card subscription and the sign-up step (additive only). The web asks **Pay by card** / **UPI AutoPay** where two
+  methods are possible (card greyed out without a mobile number in Billing details; the sign-up asks for the number
+  when card is chosen); the mock does the same checks.
+- **Security review:** no new data stored (the method only goes to the provider's order; the saved mandate's method
+  was already recorded); the validation runs on the server before any row or provider call; the mobile number follows
+  the 0.7.0 rules (billing details or the request).
+- **Tests:** unit (the order carries the chosen method; a restricted provider's method; old clients unchanged; the
+  validation); e2e `razorpay.e2e.test.ts` (13: card and UPI orders on the fake Razorpay, 422 without a phone, a
+  provider restricted to UPI AutoPay refuses card, the approval by UPI) and `payments.e2e.test.ts` (17: the fake
+  provider's UPI mandate), plans and sign-up e2e, direct and through PgBouncer; web unit and mock Playwright (the
+  choice in light and dark, no mobile number, a restricted provider, the approval, the sign-up with a mobile number).
+  The opt-in live check (`scripts/razorpay-live-test.mjs`) now also creates a recurring order with `method: card` and
+  one with `method: upi`.
+
+### B.96 PayU India: hosted checkout, standing instructions, our pre-debit notification - 2026-12-14 (unreleased, in 0.7.1)
 
 - **Scope:** ED-85 phase 2: the PayU adapter (`adapters/payu.ts`, `payu/`), the browser's way back from PayU's hosted
   page (`POST /v1/billing/checkout-return/{checkoutId}`, `303` to Settings > Plan and billing or
@@ -5009,10 +5064,12 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   `verify_payment` is asked first, so a re-run never debits twice. (5) web CSP `form-action 'self' https://*.payu.in`
   (only PayU's hosts). (6) gitleaks: the fake PayU's key and salt are generated at run time.
 - **RBI pre-debit notification:** PayU does NOT send it on its own; the merchant must call `pre_debit_SI` at least
-  48 hours before the debit (PayU then notifies the customer). Built: the scheduler's request (48 hours ahead) sends
-  it; the debit (`si_transaction`) is made by the hourly polling once 48 hours have passed (UPI outside NPCI's peak
-  hours). Consequence: with the default `BILLING_DEBIT_LEAD_HOURS=48` the debit falls on the renewal date; 72 is
-  advised with PayU (FOUNDER-TODO).
+  48 hours before the debit (PayU then notifies the customer). Built: the adapter declares `preDebitNoticeHours()` =
+  48 and the scheduler asks a PayU renewal `BILLING_DEBIT_LEAD_HOURS` + 48 = 96 hours ahead (`renewalSchedule`,
+  unit-tested with the injected clock); the request sends the notification, the hourly polling makes the debit
+  (`si_transaction`) once 48 hours have passed (UPI outside NPCI's peak hours), about 48 hours before the renewal
+  date. Card or UPI AutoPay (AUDIT B.95) applies to PayU too: `mandateMethods()` honours the console's setting and the
+  customer's choice goes into `enforce_paymethod`.
 - **Verified against PayU's test environment** (`apps/api/scripts/payu-live-test.mjs`, with PayU's public test
   merchant, 2026-12-14): 9 of 9: the SI checkout form's request hash accepted by test.payu.in (a redirect to its
   payment page), a flipped hash refused, the connection test, the reverse hash both ways, `verify_payment` of our

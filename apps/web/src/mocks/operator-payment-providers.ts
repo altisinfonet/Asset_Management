@@ -46,20 +46,21 @@ export const MOCK_PAYMENT_PROVIDERS = {
 const SECRETS: Record<Kind, string[]> = {
   razorpay: ['key_secret', 'webhook_secret'],
   stripe: ['secret_key', 'webhook_secret'],
-  cashfree: ['client_secret', 'webhook_secret'],
+  cashfree: ['secret_key'],
   payu: ['salt'],
   fake: [],
 };
 const KEY_ID_LABEL: Record<Kind, string | null> = {
   razorpay: 'Key id',
   stripe: 'Publishable key',
-  cashfree: 'Client id',
+  cashfree: 'App id',
   payu: 'Merchant key',
   fake: null,
 };
-const AVAILABLE: Kind[] = ['razorpay', 'fake', 'payu'];
+const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'fake'];
 const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]{6,40}$/;
+const CASHFREE_APP_ID = /^[A-Za-z0-9]{8,64}$/;
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const origin = () => globalThis.location?.origin ?? 'https://app.assettracker.example';
@@ -208,6 +209,13 @@ const last4 = (v: string) => v.slice(-4);
 
 type FieldError = { pointer: string; code: string; message: string };
 
+/** As the API: Razorpay's key id says the mode, a Cashfree TEST app id is test, else what the operator chose. */
+function modeOf(kind: Kind, keyId: string | null, chosen: unknown): 'test' | 'live' {
+  if (kind === 'razorpay' && keyId) return keyId.startsWith('rzp_live_') ? 'live' : 'test';
+  if (kind === 'cashfree' && keyId?.startsWith('TEST')) return 'test';
+  return chosen === 'live' ? 'live' : 'test';
+}
+
 function credentialErrors(
   kind: Kind,
   keyId: unknown,
@@ -218,6 +226,10 @@ function credentialErrors(
   if (kind === 'razorpay' && keyId !== undefined && keyId !== null) {
     if (typeof keyId !== 'string' || !RAZORPAY_KEY_ID.test(keyId))
       errors.push({ pointer: '/key_id', code: 'invalid', message: 'Not a razorpay key id.' });
+  }
+  if (kind === 'cashfree' && keyId !== undefined && keyId !== null) {
+    if (typeof keyId !== 'string' || !CASHFREE_APP_ID.test(keyId))
+      errors.push({ pointer: '/key_id', code: 'invalid', message: 'Not a cashfree app id.' });
   }
   if (!partial && KEY_ID_LABEL[kind] && !keyId)
     errors.push({ pointer: '/key_id', code: 'required', message: 'Key id is required.' });
@@ -287,7 +299,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
     }
     if (!AVAILABLE.includes(kind)) {
       return problem(422, 'provider-not-available', 'Payment provider not available yet', {
-        detail: `${kind} is not available yet (phase 2). Razorpay can be added now.`,
+        detail: `${kind} is not available yet (phase 2). Razorpay, Cashfree and PayU can be added now.`,
       });
     }
     const label = typeof body.label === 'string' ? body.label.trim() : '';
@@ -306,14 +318,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       id,
       kind,
       label,
-      mode:
-        kind === 'razorpay'
-          ? keyId?.startsWith('rzp_live_')
-            ? 'live'
-            : 'test'
-          : body.mode === 'live'
-            ? 'live'
-            : 'test',
+      mode: modeOf(kind, keyId, body.mode),
       status: 'disabled',
       key_id: keyId,
       secrets: SECRETS[kind].map((name) => ({
@@ -380,7 +385,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       if (keys) {
         if (typeof body.key_id === 'string') {
           current.key_id = body.key_id;
-          current.mode = body.key_id.startsWith('rzp_live_') ? 'live' : 'test';
+          current.mode = modeOf(current.kind, body.key_id, body.mode ?? current.mode);
         }
         const secrets = (body.secrets ?? {}) as Record<string, string>;
         current.secrets = current.secrets.map((x) =>

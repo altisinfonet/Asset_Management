@@ -300,12 +300,25 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       expect([stolen.status, stolen.body.code]).toEqual([400, 'payment-verification-failed']);
     });
 
-    it('a renewal: the pre-debit notification 48 hours ahead, the debit on the mandate after them, found by polling', async () => {
+    it('a renewal: asked 96 hours ahead (PayU makes us send the pre-debit notification), the debit 48 hours later, found by polling', async () => {
       const t = await freeOrg('payu-renew');
       const { back } = await onPlan(t, 'starter');
       const sub = await subscriptionOf(t.tenantId);
       const end: Date = sub.current_period_end;
-      const asked = new Date(end.getTime() - 47 * HOUR);
+      // BILLING_DEBIT_LEAD_HOURS (48) plus PayU's own 48-hour notice
+      const planned = (
+        await ownerSql(`select next_charge_at from identity.plan_subscription where id = $1`, [
+          sub.id,
+        ])
+      ).rows[0].next_charge_at as Date;
+      expect(end.getTime() - planned.getTime()).toBe(96 * HOUR);
+      await engine.runRenewals(new Date(end.getTime() - 97 * HOUR), { only: [sub.id] });
+      expect(
+        fake.requests.some(
+          (r) => r.command === 'pre_debit_SI' && JSON.parse(r.var1).authpayuid === back.mihpayid,
+        ),
+      ).toBe(false);
+      const asked = new Date(end.getTime() - 95 * HOUR);
       await engine.runRenewals(asked, { only: [sub.id] });
       const pre = fake.requests.filter(
         (r) => r.command === 'pre_debit_SI' && JSON.parse(r.var1).authpayuid === back.mihpayid,
@@ -400,6 +413,30 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         checkout_id: checkout.checkout_id,
       });
       expect(confirmed.status).toBe(200);
+    });
+
+    it("card or UPI AutoPay: the customer's choice goes into PayU's form; a card needs a mobile number", async () => {
+      const t = await freeOrg('payu-method');
+      expect((await t.admin.get('/v1/plan')).body.payment_methods).toEqual(['card', 'upi']);
+      const upi = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'upi' });
+      expect(upi.status, upi.raw).toBe(200);
+      expect(upi.body.checkout.form.fields.enforce_paymethod).toBe('upi');
+      expect(upi.body.checkout.form.fields.hash).toBe(
+        fake.requestHash(upi.body.checkout.form.fields),
+      );
+      const card = await t.admin.post('/v1/plan/checkout', {
+        plan: 'starter',
+        method: 'card',
+        phone: '+919000090000',
+      });
+      expect(card.body.checkout.form.fields.enforce_paymethod).toBe('creditcard|debitcard');
+      const noPhone = await (
+        await freeOrg('payu-method-nophone')
+      ).admin.post('/v1/plan/checkout', {
+        plan: 'starter',
+        method: 'card',
+      });
+      expect([noPhone.status, noPhone.body.errors?.[0]?.code]).toEqual([422, 'phone-required']);
     });
 
     it('a yearly Pro checkout (above INR 15,000) asks for no standing instruction', async () => {

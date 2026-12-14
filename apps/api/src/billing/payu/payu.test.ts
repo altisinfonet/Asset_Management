@@ -220,6 +220,33 @@ describe('PayuAdapter (fake PayU)', () => {
     return { started, back };
   }
 
+  it("card or UPI AutoPay: the customer's choice in the form, the operator's restriction, the notice lead", async () => {
+    const a = adapter();
+    expect(a.mandateMethods()).toEqual(['card', 'upi']);
+    expect(adapter({ method: 'upi' }).mandateMethods()).toEqual(['upi']);
+    expect(a.preDebitNoticeHours()).toBe(48);
+    const form = async (x: PayuAdapter, over: Record<string, unknown>) => {
+      const started = await checkoutOf(x, 412882, over);
+      if (started.kind !== 'browser') throw new Error('browser');
+      expect(started.checkout.form!.fields.hash).toBe(
+        fake.requestHash(started.checkout.form!.fields),
+      );
+      return started.checkout.form!.fields;
+    };
+    expect((await form(a, { method: 'card' })).enforce_paymethod).toBe('creditcard|debitcard');
+    expect((await form(a, { method: 'upi' })).enforce_paymethod).toBe('upi');
+    expect((await form(a, {})).enforce_paymethod).toBe('creditcard|debitcard|upi');
+    // no mobile number and no choice: UPI AutoPay (a card standing instruction needs one)
+    const noPhone = await form(a, {
+      payer: { name: 'Maria', email: 'maria@example.org', contact: null },
+    });
+    expect(noPhone.enforce_paymethod).toBe('upi');
+    expect(noPhone.phone).toBeUndefined();
+    expect((await form(adapter({ method: 'card' }), {})).enforce_paymethod).toBe(
+      'creditcard|debitcard',
+    );
+  });
+
   it('verifies the answer: the reverse hash, then verify_payment of OUR txnid and amount; the mandate saved', async () => {
     const a = adapter();
     const { started, back } = await paidCheckout(a);

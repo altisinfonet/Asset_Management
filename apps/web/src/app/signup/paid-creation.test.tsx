@@ -70,6 +70,8 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
       organisation_name: 'Hillside Primary',
       // ED-84: the new organisation starts on the browser's time zone
       time_zone: browserTimeZone(),
+      // 0.7.1: no mobile number yet, so UPI AutoPay is chosen first
+      method: 'upi',
     });
     expect(bodies[1]).toMatchObject({
       ...bodies[0],
@@ -79,6 +81,36 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
       razorpay_order_id: expect.stringMatching(/^order_EXAMPLEonly/),
       razorpay_signature: expect.any(String),
     });
+  });
+
+  it('0.7.1: Pay by card asks for the mobile number a card e-mandate needs; a restricted provider shows no choice', async () => {
+    razorpay();
+    const bodies = recordBodies('/v1/signup/checkout');
+    await secondFreeStep();
+    const choice = screen.getByTestId('payment-method-choice');
+    expect(within(choice).getByRole('radio', { name: /UPI AutoPay/ })).toBeChecked();
+    await userEvent.click(within(choice).getByRole('radio', { name: /Pay by card/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    // no number yet: asked for, nothing sent
+    expect(await screen.findByText(/Enter a mobile number to pay by card/)).toBeVisible();
+    expect(bodies).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText(/^Mobile number/), '+91 90000 90000');
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(bodies[0]).toMatchObject({ method: 'card', phone: '+919000090000' });
+  });
+
+  it('0.7.1: a provider restricted to UPI AutoPay shows no choice', async () => {
+    razorpay();
+    const stored = JSON.parse(window.localStorage.getItem('at-mock-plan')!);
+    stored.plan.paymentMethods = ['upi'];
+    window.localStorage.setItem('at-mock-plan', JSON.stringify(stored));
+    const bodies = recordBodies('/v1/signup/checkout');
+    await secondFreeStep();
+    expect(screen.queryByTestId('payment-method-choice')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(bodies[0]).not.toHaveProperty('method');
   });
 
   it('closing the payment page stays on the step with a note; nothing is created', async () => {

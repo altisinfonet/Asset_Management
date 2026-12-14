@@ -105,10 +105,31 @@ export const planMessages = {
     },
     changeNote:
       'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
+    // 0.7.1: a recurring payment carries one method, chosen before the payment page opens
+    method: {
+      legend: 'How do you want to pay?',
+      card: 'Pay by card',
+      cardHint: 'Your card details are saved for the renewals.',
+      upi: 'UPI AutoPay',
+      upiHint: 'You approve the renewals in your UPI app.',
+      phoneNeeded: 'To pay by card, add a mobile number in Billing details on this page.',
+      phone: 'Mobile number',
+      phoneHint:
+        'Your bank sends the notice before each renewal to this number. Include the country code, for example +91.',
+      phoneInvalid:
+        'Enter a mobile number to pay by card: digits, optionally with + and the country code.',
+    },
     checkout: {
       loadFailed:
-        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again.',
+        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again.',
       dismissed: 'The payment page was closed. Nothing was paid and your plan has not changed.',
+      cashfree: {
+        title: 'Complete the payment at Cashfree',
+        body: "Cashfree's payment page opened in a new tab. Pay {amount} there and approve the saved payment method for the renewals (card or UPI AutoPay), then come back here.",
+        reopen: 'Open the payment page again',
+        paid: 'I have paid',
+        cancel: 'Cancel',
+      },
       // ED-85 phase 2: back from PayU's payment page
       returnPending:
         'Your bank has not confirmed the payment yet. Your plan changes as soon as it does; you do not need to pay again.',
@@ -404,7 +425,8 @@ export const planMessages = {
   },
   operatorPlan: {
     column: 'Plan',
-    contractEnds: 'Contract ends {date}',
+    // under "Invoiced by us" in the operator's table, kept short (founder 2026-12-14: the table fits a laptop screen)
+    contractEnds: 'Ends {date}',
     lapsedBadge: 'Lapsed',
     title: 'Plan of {name}',
     description:

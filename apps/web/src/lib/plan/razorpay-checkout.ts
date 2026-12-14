@@ -1,6 +1,7 @@
 import type { components } from '@assettracker/api-client';
 import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
+import { cashfreeOpener } from './cashfree-checkout';
 import { goToHostedCheckout, type HostedCheckoutStash, type HostedResume } from './hosted-checkout';
 
 /**
@@ -175,13 +176,18 @@ export function setCheckoutOpener(next: CheckoutOpener | null): void {
   opener = next;
 }
 
-/** The real opener: PayU's hosted page (a form POST, the page leaves), or Razorpay Checkout. */
+/**
+ * The real opener: PayU's hosted page (a form POST, the page leaves), Cashfree's checkout (a new tab), or Razorpay
+ * Checkout.
+ */
 export const providerOpener: CheckoutOpener = (checkout, context) =>
   checkout.form
     ? goToHostedCheckout(checkout, context?.purpose ?? 'plan', context?.resume)
-    : razorpayOpener(checkout);
+    : checkout.provider === 'cashfree'
+      ? cashfreeOpener(checkout)
+      : razorpayOpener(checkout);
 
-/** Opens the checkout of a `ProviderCheckout`: the provider's, or the stand-in of the mock build. */
+/** Opens the checkout of a `ProviderCheckout`: the provider's own, or the mock build's stand-in. */
 export function openCheckout(
   checkout: ProviderCheckout,
   context: CheckoutContext = { purpose: 'plan' },

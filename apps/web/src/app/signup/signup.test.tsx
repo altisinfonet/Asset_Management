@@ -196,7 +196,12 @@ describe('VerifyScreen: Create your organisation (ED-78, 2026-12-09)', () => {
       screen.getByText('Joining organisations that invited you is never limited.'),
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: /approval/i })).toBeNull();
-    expect(screen.queryByText(/approve/i)).toBeNull();
+    // (the UPI AutoPay choice of 0.7.1 says renewals are approved in the UPI app: not an approval of the organisation)
+    expect(
+      screen.queryByText(/approve/i, {
+        ignore: 'script, style, [data-testid="payment-method-choice"] *',
+      }),
+    ).toBeNull();
     expect(
       screen.getByText(
         'Choosing a plan opens the payment page. The organisation is created once the payment goes through.',

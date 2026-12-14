@@ -32,6 +32,20 @@ export type PlanInvoice = S['PlanInvoice'];
 /** ED-85: the billing details printed on our GST tax invoices. */
 export type BillingDetails = S['BillingDetails'];
 export type BillingDetailsUpdate = S['BillingDetailsUpdate'];
+/** 0.7.1: how the first payment sets up the saved payment method (card e-mandate or UPI AutoPay). */
+export type PaymentMethod = NonNullable<S['PlanCheckout']['method']>;
+/** The customer's choice before the payment page opens, and the mobile number a card needs (sign-up). */
+export interface PaymentChoice {
+  method?: PaymentMethod;
+  phone?: string;
+}
+/** The request members of a choice (nothing for no choice). */
+function choiceBody(choice?: PaymentChoice): PaymentChoice {
+  return {
+    ...(choice?.method ? { method: choice.method } : {}),
+    ...(choice?.phone ? { phone: choice.phone } : {}),
+  };
+}
 /** `202` of a paid creation with Razorpay (ED-79): pay first, then send the same request again. */
 export type PaymentRequired = S['PaymentRequired'];
 
@@ -60,15 +74,16 @@ export const planApi = {
   /**
    * Starts paying for Starter or Pro. The fake provider (development and tests) changes the plan at once; a real
    * provider (Razorpay, chosen by the operator's routing, ED-85) answers the plan unchanged with `checkout`, to open
-   * its checkout with. `phone`: the payer's mobile number (Razorpay needs one for a card e-mandate).
+   * its checkout with. `choice`: card or UPI AutoPay (0.7.1, where `payment_methods` has both) and the payer's
+   * mobile number (a card e-mandate needs one; else the billing details' is used).
    */
   async checkout(
     plan: CardPlan,
     interval?: BillingInterval,
-    phone?: string,
+    choice?: PaymentChoice,
   ): Promise<OrganisationPlan> {
     const { data } = await http().POST('/v1/plan/checkout', {
-      body: { plan, ...(interval ? { interval } : {}), ...(phone ? { phone } : {}) },
+      body: { plan, ...(interval ? { interval } : {}), ...choiceBody(choice) },
     });
     return data as OrganisationPlan;
   },
@@ -79,10 +94,12 @@ export const planApi = {
   },
   /**
    * "Approve your renewal" and "Pay now" (ED-85): the plan with `checkout` for the renewal payment (confirm it like
-   * a checkout), or already renewed (the fake provider).
+   * a checkout), or already renewed (the fake provider). `method`: card or UPI AutoPay (0.7.1).
    */
-  async approveRenewal(): Promise<OrganisationPlan> {
-    const { data } = await http().POST('/v1/plan/subscription/approve-renewal');
+  async approveRenewal(method?: PaymentMethod): Promise<OrganisationPlan> {
+    const { data } = await http().POST('/v1/plan/subscription/approve-renewal', {
+      ...(method ? { body: { method } } : {}),
+    });
     return data as OrganisationPlan;
   },
   /** Cancels the card subscription at the end of the paid period. */
@@ -216,6 +233,7 @@ export const signupApi = {
     plan: CardPlan,
     organisationName?: string,
     payment?: CheckoutPayment,
+    choice?: PaymentChoice,
   ): Promise<LoginResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/signup/checkout', {
       body: {
@@ -223,6 +241,7 @@ export const signupApi = {
         plan,
         ...(organisationName ? { organisation_name: organisationName } : {}),
         ...creatorZone(),
+        ...choiceBody(choice),
         ...payment,
       },
       middleware: [withoutIdempotencyKey],
@@ -263,12 +282,14 @@ export const newOrganisationApi = {
     organisationName: string,
     plan?: CardPlan,
     payment?: CheckoutPayment,
+    choice?: PaymentChoice,
   ): Promise<SwitchedResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/auth/new-organisation', {
       body: {
         organisation_name: organisationName,
         ...(plan ? { plan } : {}),
         ...creatorZone(),
+        ...choiceBody(choice),
         ...payment,
       },
     });

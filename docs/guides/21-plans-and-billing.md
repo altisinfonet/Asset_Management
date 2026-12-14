@@ -5,7 +5,8 @@ This guide shows where to see your plan and what you use of it, what happens at 
 
 - Written for **version 0.7.0** (ED-85): plans since 0.6.1 (ED-77), files, the audit log and imports per plan since
   0.6.6 (ED-81), and from 0.7.0 our own subscriptions, renewals and GST invoices. Card plans are paid through the
-  payment provider your country uses (Razorpay in India); the provider only takes the payment. On a test stack
+  payment provider your country uses (Razorpay in India; Cashfree can take them too from 0.7.1); the provider only
+  takes the payment. On a test stack
   without a payment provider in the operator console, **Change plan** cannot take a payment.
 
 ## The plans
@@ -125,9 +126,10 @@ You cannot move to a plan that allows fewer active assets than you use: retire o
 
 ### Paying online
 
-Starter and Pro are paid online. The payment is taken by a payment company we work with (today **Razorpay** or
-**PayU**, Indian payment companies); you see one checkout and never choose. We never see or keep your card details:
-you type them into the payment company's own window or page. **Your subscription, its renewals and your invoices are ours** (since 0.7.0).
+Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay**, **Cashfree**
+or **PayU**, Indian payment companies); you see one checkout and never choose. We never see or keep your card details:
+you type them into the payment company's own window or page. **Your subscription, its renewals and your invoices are
+ours** (since 0.7.0).
 
 **Prices.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between **Monthly** and
 **Yearly**. Each plan shows its price in rupees **+ GST** (Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month
@@ -135,20 +137,26 @@ or ₹1,09,990 a year). GST (18 %) is added for organisations in India; outside 
 
 **Billing details first.** Open **Billing details** on the same page and enter your organisation's legal name, address,
 **state** (it decides the GST: in the same state as us the invoice shows CGST and SGST, in another state IGST), your
-**GSTIN** if you have one (it is checked), the email for invoices and a **mobile number** (needed to save a card for the
-renewals; without it you can pay by UPI only). **Save.** Invoices already issued keep the details they were issued with.
+**GSTIN** if you have one (it is checked), the email for invoices and a **mobile number** (needed to pay by card: your
+bank sends its notice before each renewal to it; without it you can pay by UPI AutoPay only). **Save.** Invoices already
+issued keep the details they were issued with.
 
 **Pay.**
 
-1. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
-2. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST (with **PayU**,
-   your browser goes to PayU's payment page instead and comes back afterwards). Choose a **card** (debit or credit)
-   or **UPI**. Besides paying, you **allow the renewals** to be charged to the same card (a card e-mandate or
-   standing instruction) or UPI account (UPI AutoPay): your bank or UPI app asks you to approve this once.
-3. When the payment goes through, the page checks it with our server and shows your new plan. If you close the window
+1. Under **How do you want to pay?** choose **Pay by card** (your card details are saved for the renewals: a card
+   e-mandate) or **UPI AutoPay** (you approve the renewals in your UPI app). **Pay by card** needs the mobile number in
+   **Billing details**; without one it is greyed out and the page says so. When we take payments one way only, the page
+   does not ask.
+2. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
+3. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
+   chose (a card, debit or credit, or your UPI app); with **PayU** your browser goes to PayU's payment page instead and
+   comes back afterwards. Besides paying, you **allow the renewals** to be charged the same way: your bank or UPI app
+   asks you to approve this once. To pay the other way, close the window (or go back from PayU's page), choose again
+   and press the button again.
+4. When the payment goes through, the page checks it with our server and shows your new plan. If you close the window
    before paying, nothing was paid and your plan has not changed. Back from PayU's page, **Settings > Plan and
-   billing** shows the new plan, or says "Your bank has not confirmed the payment yet" (the plan changes as soon as
-   it does; do not pay again) or "The payment did not go through" (nothing changed; try again).
+   billing** shows the new plan, or says "Your bank has not confirmed the payment yet" (the plan changes as soon as it
+   does; do not pay again) or "The payment did not go through" (nothing changed; try again).
 
 The plan starts at once. Your **GST tax invoice** is emailed and listed under **Invoices** (see below).
 
@@ -160,7 +168,8 @@ The plan starts at once. Your **GST tax invoice** is emailed and listed under **
   progress** until it is paid. You do nothing.
 - **Yearly plans** (and any renewal above ₹15,000): Indian card and UPI rules require **your own approval** of each such
   payment, so we never take it automatically. Seven days before the renewal date you get an email **Approve your
-  renewal**, and the page shows the same notice: press **Approve and pay**, then pay in the checkout as before.
+  renewal**, and the page shows the same notice: choose **Pay by card** or **UPI AutoPay** again, press **Approve and
+  pay**, then pay in the checkout as before.
 
 **A failed payment.** When a renewal cannot be charged (an expired card, too little money, a cancelled mandate):
 
@@ -213,12 +222,15 @@ never deleted or locked: only adding beyond the Free limits is refused.
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |
 | "Prices are not set yet, so this plan cannot be bought online yet." | No price is set in your currency yet: contact us. |
 | "The payment could not be verified, so nothing was changed." | Nothing changed on your plan. If money was taken, Razorpay refunds it or we sort it out: contact us. |
-| "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again." | A blocker or a company firewall stops Razorpay: allow `checkout.razorpay.com` and `api.razorpay.com`, or try another network. |
+| "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again." | A blocker or a company firewall stops the payment company: allow `checkout.razorpay.com` and `api.razorpay.com` (Razorpay) or `sdk.cashfree.com` and `api.cashfree.com` (Cashfree), or try another network. |
+| "Complete the payment at Cashfree" | Cashfree's payment page opened in a new tab: pay there and approve the saved card or UPI AutoPay, come back and press **I have paid**. No tab? Press **Open the payment page again** (allow pop-ups for this site). |
+| "Enter your mobile number: the payment provider needs it ..." | Cashfree needs a mobile number for the saved payment method: add it in **Billing details** and try again. |
 | The bank's or UPI app's window does not open | Allow pop-ups for this site and try again. |
 | A message that the payment service could not be reached | Try again in a few minutes. Nothing was changed. |
 | **Plan payment failed** | Press **Pay now** in the summary within the 7 days. |
 | **Approve your renewal** | A yearly renewal (above ₹15,000) needs your approval: **Approve and pay** before the renewal date. |
-| "The contact field is required for recurring links" | Enter a mobile number in **Billing details**, then pay again. |
+| "The contact field is required for recurring links", or **Pay by card** is greyed out | Enter a mobile number in **Billing details**, then pay again, or choose **UPI AutoPay**. |
+| The checkout shows only cards (or only UPI) | It shows the way you chose under **How do you want to pay?**: close it, choose the other way, and press the button again. |
 | A GSTIN is refused | Check it (15 characters) and that its first two digits match the state you chose. |
 | "Your plan includes 1 GB of files. Delete files or upgrade." | Delete files you no longer need, or move to a plan with more storage. Downloads keep working. |
 | "Over your plan's file storage since ..." (banner) or "Your organisation is over its file storage" (monthly email) | Delete files you no longer need, upgrade, or download everything from **Settings > Data export**. Nothing is deleted now. |

@@ -6,6 +6,11 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { planWarningLines, UsageMeter } from '@/components/plan/plan-banner';
+import {
+  defaultMethod,
+  needsMethodChoice,
+  PaymentMethodChoice,
+} from '@/components/plan/payment-method-choice';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { SectionHeader } from '@/components/registry/section-header';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
@@ -24,16 +29,41 @@ import {
   type CardPlan,
   type CardSubscription,
   type OrganisationPlan,
+  type PaymentMethod,
   type PlanInvoice,
   type PlanOffer,
 } from '@/lib/plan/api';
 import { hostedReturnOf, takeHostedStash } from '@/lib/plan/hosted-checkout';
 import { PLAN_KEY, usePlan } from '@/lib/plan/queries';
 import { CheckoutLoadError, openCheckout } from '@/lib/plan/razorpay-checkout';
-import { BillingDetailsCard } from './billing-details-card';
+import { BILLING_KEY, BillingDetailsCard } from './billing-details-card';
 import { routes } from '@/lib/routes';
 
 const CARD_PLANS: readonly string[] = ['starter', 'pro'];
+/** The real providers (our prices, intervals, the provider's checkout, invoices); not the fake one or none. */
+const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu'];
+
+/**
+ * Card or UPI AutoPay before the payment page (0.7.1): the choice where the provider allows both, and the method to
+ * send. A card e-mandate needs the payer's mobile number from the billing details: without one, UPI AutoPay only.
+ */
+function useMethodChoice(methods: readonly PaymentMethod[] | undefined) {
+  const choose = needsMethodChoice(methods);
+  const details = useQuery({
+    queryKey: BILLING_KEY,
+    queryFn: ({ signal }) => planApi.billingDetails(signal),
+    retry: false,
+    enabled: choose,
+  });
+  const phoneOnFile = Boolean(details.data?.phone);
+  const [chosen, setChosen] = useState<PaymentMethod | undefined>();
+  const method = !choose
+    ? undefined
+    : chosen === 'card' && !phoneOnFile
+      ? 'upi'
+      : (chosen ?? defaultMethod(methods, phoneOnFile));
+  return { choose, method, setMethod: setChosen, phoneOnFile };
+}
 
 /**
  * Settings > Plan and billing (M6-BILL-02, M6-BILL-05; ED-77): the plan in force, how it is paid, the
@@ -204,6 +234,16 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [payRequestId, setPayRequestId] = useState<string | undefined>();
+  const renewalMethod = useMethodChoice(sub?.approval_required ? sub.payment_methods : undefined);
+  const methodChoice = renewalMethod.choose ? (
+    <PaymentMethodChoice
+      className="mt-2"
+      value={renewalMethod.method}
+      onChange={renewalMethod.setMethod}
+      phone={{ kind: 'billing', onFile: renewalMethod.phoneOnFile }}
+      disabled={paying}
+    />
+  ) : null;
   // a failed payment is told once, here with its link to fix it; meter warnings sit in their meters
   const warnings = planWarningLines(plan, t, formatNumber, formatDate).filter(
     (w) => !METER_WARNINGS.includes(w.key) && !(failed && w.key === 'in_grace'),
@@ -216,9 +256,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const canCancel = sub ? sub.payment_state !== 'cancelled' && !sub.cancel_at_period_end : false;
   const invoiced = plan.managed_by_account_manager;
   // ED-85: our GST invoices, for a plan paid online
-  const showInvoices =
-    !invoiced &&
-    (sub !== null || plan.payment_provider === 'razorpay' || plan.payment_provider === 'payu');
+  const showInvoices = !invoiced && (sub !== null || ONLINE.includes(plan.payment_provider));
   const gst = (currency: string | undefined) =>
     currency === 'INR' ? (
       <span
@@ -235,7 +273,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
     setPayError(null);
     setPayRequestId(undefined);
     try {
-      const answer = await planApi.approveRenewal();
+      const answer = await planApi.approveRenewal(renewalMethod.method);
       let next = answer;
       if (answer.checkout) {
         const outcome = await openCheckout(answer.checkout, { purpose: 'renewal' });
@@ -397,6 +435,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                   })
                 : t('plan.subscription.approveTextNoDate')}
             </p>
+            {methodChoice}
             {/* below the sentence, not beside it: a phone keeps the sentence readable */}
             <Button
               variant="primary"
@@ -418,14 +457,17 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                 : t('plan.subscription.failedNoDate')}
             </p>
             {sub.approval_required ? (
-              <Button
-                variant="primary"
-                className="mt-2"
-                loading={paying}
-                onClick={() => void payRenewal()}
-              >
-                {t('plan.subscription.payNow')}
-              </Button>
+              <>
+                {methodChoice}
+                <Button
+                  variant="primary"
+                  className="mt-2"
+                  loading={paying}
+                  onClick={() => void payRenewal()}
+                >
+                  {t('plan.subscription.payNow')}
+                </Button>
+              </>
             ) : null}
           </Banner>
         </div>
@@ -756,11 +798,12 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // a real provider (Razorpay, PayU): our prices, intervals and the provider's checkout
-  const razorpay = plan.payment_provider === 'razorpay' || plan.payment_provider === 'payu';
+  const razorpay = ONLINE.includes(plan.payment_provider);
   const sub = plan.subscription;
   const offers = plan.offers;
   const bothIntervals = razorpay && offers.some((o) => pricedIntervals(o).length === 2);
   const [interval, setBillingInterval] = useState<BillingInterval>(sub?.interval ?? 'monthly');
+  const payment = useMethodChoice(plan.checkout_available ? plan.payment_methods : undefined);
 
   const choose = async (offer: PlanOffer, wanted?: BillingInterval) => {
     if (!CARD_PLANS.includes(offer.key)) return;
@@ -769,7 +812,11 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
     setLoadFailed(false);
     setDismissed(false);
     try {
-      const answer = await planApi.checkout(offer.key as CardPlan, wanted);
+      const answer = await planApi.checkout(
+        offer.key as CardPlan,
+        wanted,
+        payment.method ? { method: payment.method } : undefined,
+      );
       let next = answer;
       if (answer.checkout) {
         // Razorpay: the plan changes only once the API has verified the payment
@@ -848,6 +895,14 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
             ))}
           </div>
         </fieldset>
+      ) : null}
+      {payment.choose ? (
+        <PaymentMethodChoice
+          value={payment.method}
+          onChange={payment.setMethod}
+          phone={{ kind: 'billing', onFile: payment.phoneOnFile }}
+          disabled={busy !== null}
+        />
       ) : null}
       {dismissed ? (
         <Banner tone="info">

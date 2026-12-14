@@ -552,6 +552,24 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     ).not.toContain(intra.id);
   });
 
+  it('card or UPI AutoPay chosen before the checkout (0.7.1): the plan offers both; the mandate follows the choice', async () => {
+    const t = await freeOrg('pay-method');
+    const plan = (await t.admin.get('/v1/plan')).body;
+    expect(plan.payment_methods).toEqual(['card', 'upi']);
+    // a card needs a mobile number (none in the billing details, none sent): 422, nothing recorded
+    const noPhone = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'card' });
+    expect([noPhone.status, noPhone.body.errors?.[0]?.pointer]).toEqual([422, '/phone']);
+    expect(await subscriptionOf(t.tenantId)).toBeUndefined();
+    const bad = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'paypal' });
+    expect(bad.status).toBe(422);
+    const upi = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'upi' });
+    expect(upi.status, upi.raw).toBe(200);
+    expect(upi.body.subscription).toMatchObject({
+      payment_method: 'Test UPI AutoPay (fake)',
+      payment_methods: ['card', 'upi'],
+    });
+  });
+
   it('billing details: the state is required in India and a GSTIN is checked', async () => {
     const t = await freeOrg('pay-details');
     const empty = await t.admin.get('/v1/plan/billing-details');

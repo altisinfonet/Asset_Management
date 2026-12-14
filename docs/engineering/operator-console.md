@@ -173,12 +173,15 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
 **Payment providers** (in the console's menu) is where the payment companies that take our customers' payments are set
 up. Providers only receive payments: plans, prices, renewals and invoices are ours ([payments.md](payments.md)).
 
-- **Add provider**: choose the type (Razorpay, PayU; Stripe and Cashfree say "Coming soon"; Fake only on test
-  stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret; PayU: merchant key and salt,
-  and **Mode** test or live, since a PayU key does not say), optionally restrict the first payment to card or UPI,
-  then your **authenticator code** again. It is saved **disabled**. The page then shows the provider's **webhook
-  URL**: set it on the provider's dashboard (Razorpay with the webhook secret, [razorpay.md](razorpay.md); PayU under
-  Developer > Webhooks, [payments.md](payments.md) section 9). For PayU live, add a second provider in mode Live.
+- **Add provider**: choose the type (Razorpay; Cashfree and PayU since 0.7.1; Stripe says "Coming soon"; Fake only
+  on test stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret; Cashfree: **Account**
+  Test or Live, the **App id** and the **Secret key**, which also signs its webhooks; PayU: the **Merchant key**, the
+  **Salt** and **Mode** test or live, since a PayU key does not say), optionally restrict the first payment to card or
+  UPI, then your **authenticator code** again. It is saved **disabled**. The page then shows the provider's **webhook
+  URL**: set it on the provider's dashboard (Razorpay with the webhook secret, [razorpay.md](razorpay.md); Cashfree
+  under Developers > Webhooks > Subscriptions, version 2025-01-01, [payments.md section 9](payments.md#9-cashfree-071);
+  PayU under Developer > Webhooks, [payments.md section 10](payments.md#10-payu-india-071-ed-85-phase-2)). For PayU
+  live, add a second provider in mode Live.
 - The list shows each provider's mode (test or live), status, key id, the secrets as `•••• last4` (never more), the last
   connection test and what uses it (subscriptions, saved payment methods, pending payments). **Actions** (⋯): **Test
   connection**, **Enable** (only after a passing test), **Disable** (no new checkout; subscriptions already on it keep
@@ -276,9 +279,9 @@ session.
    24 hours or 7 days, **read-only** (the default) or **Allow changes**, with an optional note or ticket reference
    ([guide 24](../guides/24-let-support-look-in.md) is the page to send them). Never ask a customer for their password
    or their authenticator code, and never accept one.
-2. **Check the console.** On **Organisations** the **Support access** column shows a short badge "Read-only until
-   ..." or "Changes allowed until ..."; hover over it or Tab to it for the full end time and the customer's note. No
-   grant ("No support access"): there is no way in; ask the customer to grant it.
+2. **Check the console.** On **Organisations** the **Support access** column shows a short badge "Read-only" or
+   "Changes allowed" with "until ..." under it; hover over it or Tab to it for the full end time and the customer's
+   note. No grant ("None"): there is no way in; ask the customer to grant it.
 3. **Start the session.** Open the row's **Actions** menu (⋯) and choose **Start support session...** (the first item,
    only while a grant is in force and the organisation is active), type the **reason** (the ticket, or one sentence; the
    customer reads it) and the current **6-digit code** of your authenticator app (asked again on purpose). The browser

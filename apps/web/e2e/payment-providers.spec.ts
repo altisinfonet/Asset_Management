@@ -68,7 +68,7 @@ test('Add provider: the kind, the keys, the authenticator code; then the webhook
   await page.getByRole('button', { name: 'Add provider' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a payment provider' });
   await expect(dialog.getByRole('radio', { name: /Stripe/ })).toBeDisabled();
-  await expect(dialog.getByText('Coming soon')).toHaveCount(2);
+  await expect(dialog.getByText('Coming soon')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByLabel(/^Name in the console/).fill('Razorpay Bank B');
   await dialog.getByLabel(/^Key id/).fill('rzp_test_EXAMPLEonlyNew1');
@@ -125,6 +125,37 @@ test('Add provider: PayU with its merchant key, salt and mode (ED-85 phase 2)', 
   await done.getByRole('button', { name: 'Done' }).click();
   await expect(row(page, 'PayU India (test)').getByText('•••• abcd')).toBeVisible();
   await expect(page.getByText('EXAMPLEonlySalt0000000000000abcd')).toHaveCount(0);
+});
+
+test('Add provider: Cashfree with its account mode, app id and secret key (ED-85, 0.7.1)', async ({
+  page,
+}) => {
+  await openPage(page);
+  await page.getByRole('button', { name: 'Add provider' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a payment provider' });
+  const cashfree = dialog.getByRole('radio', { name: /Cashfree/ });
+  await expect(cashfree).toBeEnabled();
+  await cashfree.check();
+  await settled(page);
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel(/^Name in the console/).fill('Cashfree India');
+  await expect(dialog.getByText(/A sandbox app id starts with TEST/)).toBeVisible();
+  await expect(dialog.getByLabel(/^Webhook secret/)).toHaveCount(0);
+  await dialog.getByLabel(/^App id/).fill('TESTEXAMPLEonlyAppId');
+  await dialog.getByLabel(/^Secret key/).fill('EXAMPLEonly-cf-5678');
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
+  await dialog.getByRole('button', { name: 'Add provider' }).click();
+  const done = page.getByRole('dialog', { name: 'Cashfree India was added' });
+  await expect(done.getByTestId('provider-webhook-url')).toContainText('/v1/billing/webhooks/');
+  await expect(done.getByText(/webhook version 2025-01-01/)).toBeVisible();
+  await settled(page);
+  await done.getByRole('button', { name: 'Done' }).click();
+  const added = row(page, 'Cashfree India');
+  await expect(added.getByText('•••• 5678')).toBeVisible();
+  await expect(page.getByText('EXAMPLEonly-cf-5678')).toHaveCount(0);
 });
 
 test('Remove of a provider in use says what uses it and advises Disable', async ({ page }) => {

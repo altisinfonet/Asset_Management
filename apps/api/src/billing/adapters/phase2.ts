@@ -7,12 +7,12 @@ import type { ProviderKind } from './adapter.js';
  * tests (no network in CI). Until then the operator console lists them as "Coming soon" and adding one answers
  * `422 provider-not-available`.
  *
+ * Built: Cashfree (`cashfree.ts`, 0.7.1).
+ *
  * TODO(phase 2, Stripe): SetupIntent / PaymentIntent with `setup_future_usage: off_session` for the mandate (India:
  *   Stripe's e-mandate support for Indian cards), charges as off-session PaymentIntents, webhook `Stripe-Signature`
  *   (timestamped HMAC-SHA256), refunds; keys `pk_...` (public) and `sk_...` / `whsec_...` (secret).
- * TODO(phase 2, Cashfree): Subscriptions "auth" flow or the Payment Gateway's recurring token; `x-webhook-signature`
- *   (base64 HMAC-SHA256 of timestamp + body); app id (public) and secret key.
- * PayU: built (`payu.ts`, ED-85 phase 2).
+ * Cashfree and PayU: built (`cashfree.ts`, `payu.ts`).
  */
 
 /** The credential fields an operator enters per kind: the public key id's label and the secret fields. */
@@ -34,11 +34,13 @@ export const CREDENTIAL_FIELDS: Record<
     secrets: ['secret_key', 'webhook_secret'],
     built: false,
   },
+  // Cashfree signs its webhooks with the secret key (no separate webhook secret); the mode is the operator's choice
+  // (a sandbox app id starts with TEST)
   cashfree: {
     keyId: 'App id',
-    keyIdPattern: /^[A-Za-z0-9_-]{6,120}$/,
-    secrets: ['secret_key', 'webhook_secret'],
-    built: false,
+    keyIdPattern: /^[A-Za-z0-9]{8,64}$/,
+    secrets: ['secret_key'],
+    built: true,
   },
   // PayU India (built, `payu.ts`): the merchant key (public: it is posted with the hosted checkout) and the salt
   // (secret: every hash; also checks PayU's webhooks, which carry the same reverse hash). No client id or secret: the
@@ -51,9 +53,13 @@ export const CREDENTIAL_FIELDS: Record<
   },
 };
 
-/** The mode a Razorpay key id says (`rzp_test_` / `rzp_live_`); other kinds: what the operator chose. */
+/**
+ * The mode a Razorpay key id says (`rzp_test_` / `rzp_live_`); a Cashfree sandbox app id (`TEST...`) is test; other
+ * kinds and other Cashfree app ids: what the operator chose.
+ */
 export function modeOfKeyId(kind: ProviderKind, keyId: string | null): 'test' | 'live' | null {
   if (kind === 'razorpay' && keyId) return keyId.startsWith('rzp_live_') ? 'live' : 'test';
+  if (kind === 'cashfree' && keyId?.startsWith('TEST')) return 'test';
   if (kind === 'fake') return 'test';
   return null;
 }

@@ -111,13 +111,11 @@ export const supportMessages = {
     },
     operator: {
       // the Support access column: one short badge, the full sentence and the note in its tooltip
-      badge: {
-        read_only: 'Read-only until {time}',
-        allow_changes: 'Changes allowed until {time}',
-      },
+      badgeUntil: 'until {time}',
       grantedUntil: 'Support access granted until {time} ({level})',
       grantNote: 'Note: {note}',
-      noGrant: 'No support access',
+      // under the Support access header (founder 2026-12-14: the table fits a laptop screen)
+      noGrant: 'None',
       // the row's Actions menu (founder 2026-12-11: no button in the Support access column)
       startItem: 'Start support session...',
       dialogTitle: 'Start a support session in {name}',

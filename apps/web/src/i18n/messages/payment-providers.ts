@@ -28,6 +28,7 @@ export const paymentProvidersMessages = {
     secretNames: {
       key_secret: 'Key secret',
       webhook_secret: 'Webhook secret',
+      secret_key: 'Secret key',
       salt: 'Salt',
     },
     columns: {
@@ -97,8 +98,18 @@ export const paymentProvidersMessages = {
       comingSoon: 'Coming soon',
       fakeHint: 'Development and tests only: takes no money.',
       razorpayHint: 'Cards and UPI in India, with saved payment methods for renewals.',
+      cashfreeHint:
+        'Cards and UPI AutoPay in India through Cashfree Subscriptions; we raise every renewal charge ourselves.',
       payuHint:
         "Cards and UPI in India on PayU's payment page, with standing instructions for renewals.",
+      appId: 'App id',
+      appIdHint:
+        'From the Cashfree Merchant Dashboard, Developers, API Keys (Payment Gateway). A sandbox app id starts with TEST.',
+      appIdInvalid: 'A Cashfree app id is 8 to 64 letters and digits.',
+      mode: 'Account',
+      modeHint: "Test uses Cashfree's sandbox (no money moves); Live takes real payments.",
+      payuModeHint:
+        "Test uses PayU's test environment (test.payu.in, test keys); Live takes real money (secure.payu.in).",
       label: 'Name in the console',
       labelHint: 'For example "Razorpay India (live)".',
       keyId: 'Key id',
@@ -109,16 +120,13 @@ export const paymentProvidersMessages = {
       payuKeyIdHint:
         'From the PayU dashboard, Developer, API keys: the merchant key (letters and digits). The salt is the secret below.',
       payuKeyIdInvalid: 'A PayU merchant key has 4 to 20 letters and digits.',
-      mode: 'Mode',
-      modeHint:
-        "Test uses PayU's test environment (test.payu.in, test keys); Live takes real money (secure.payu.in).",
       keySecret: 'Key secret',
       webhookSecret: 'Webhook secret',
       secretHint: 'Stored encrypted. Only its last 4 characters are ever shown again.',
       secretShort: 'At least 8 characters.',
       method: 'First payment by',
       methodHint:
-        'Restrict the first payment to cards or to UPI, or allow what the account allows.',
+        'Restrict the first payment to cards or to UPI. With Card or UPI the customer chooses Pay by card or UPI AutoPay before paying.',
       labelRequired: 'Enter a name.',
       next: 'Next',
       back: 'Back',
@@ -126,6 +134,10 @@ export const paymentProvidersMessages = {
       doneTitle: '{name} was added',
       doneDescription:
         'It is disabled until you enable it. Set this webhook URL, with the webhook secret you entered, on the Razorpay dashboard (Account and Settings, Webhooks), then run Test connection and Enable.',
+      doneDescriptionCashfree:
+        'It is disabled until you enable it. Add this webhook URL on the Cashfree Merchant Dashboard (Developers, Webhooks, Subscriptions), then run Test connection and Enable.',
+      cashfreeWebhookNote:
+        'Choose webhook version 2025-01-01 and the subscription events (authorisation, payment success and failure, status changes, refunds). Cashfree signs them with the secret key you entered; there is no separate webhook secret.',
       payuDoneDescription:
         'It is disabled until you enable it. Set this webhook URL for successful and failed payments on the PayU dashboard (Developer, Webhooks; PayU signs them with the salt), then run Test connection and Enable.',
       webhookUrl: 'Webhook URL',

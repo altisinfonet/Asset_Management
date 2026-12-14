@@ -4,6 +4,7 @@ import { type AppConfig, paymentMode } from '../config/env.js';
 import { IdentityDb } from '../identity/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import type { PaymentProviderAdapter, ProviderKind } from './adapters/adapter.js';
+import { CashfreeAdapter } from './adapters/cashfree.js';
 import { FakeAdapter } from './adapters/fake.js';
 import { PayuAdapter } from './adapters/payu.js';
 import { RazorpayAdapter } from './adapters/razorpay.js';
@@ -155,7 +156,7 @@ export class ProviderRegistry {
 
   private allowedKind(kind: ProviderKind): boolean {
     if (kind === 'fake') return this.config.NODE_ENV !== 'production';
-    return kind === 'razorpay' || kind === 'payu';
+    return kind === 'razorpay' || kind === 'cashfree' || kind === 'payu';
   }
 
   private async resolve(row: ProviderRow): Promise<ResolvedProvider | null> {
@@ -187,6 +188,7 @@ export function buildAdapter(
   secrets: Record<string, string>,
   settings: Record<string, unknown>,
   config: AppConfig,
+  /** The provider account's mode (Cashfree: sandbox or production; PayU: test.payu.in or secure.payu.in). */
   mode: 'test' | 'live' = 'test',
 ): PaymentProviderAdapter | null {
   switch (kind) {
@@ -197,6 +199,19 @@ export function buildAdapter(
         keySecret: secrets.key_secret,
         webhookSecret: secrets.webhook_secret,
         baseUrl: config.RAZORPAY_API_BASE_URL,
+        timeoutMs: config.OUTBOUND_TIMEOUT_MS,
+        outboundAllowlist: config.OUTBOUND_PRIVATE_ALLOWLIST,
+        inrAutoDebitLimit: config.BILLING_AFA_LIMIT_MINOR,
+        method: settings.method === 'card' || settings.method === 'upi' ? settings.method : null,
+        ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
+      });
+    case 'cashfree':
+      if (!keyId || !secrets.secret_key) return null;
+      return new CashfreeAdapter({
+        appId: keyId,
+        secretKey: secrets.secret_key,
+        mode,
+        baseUrl: config.CASHFREE_API_BASE_URL,
         timeoutMs: config.OUTBOUND_TIMEOUT_MS,
         outboundAllowlist: config.OUTBOUND_PRIVATE_ALLOWLIST,
         inrAutoDebitLimit: config.BILLING_AFA_LIMIT_MINOR,
@@ -223,7 +238,7 @@ export function buildAdapter(
         ? null
         : new FakeAdapter(secrets.webhook_secret ?? null, config.BILLING_AFA_LIMIT_MINOR);
     default:
-      // TODO(phase 2): stripe, cashfree (adapters/phase2.ts)
+      // TODO(phase 2): stripe (adapters/phase2.ts)
       return null;
   }
 }

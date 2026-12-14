@@ -4,16 +4,18 @@ The payments engine of 0.7.0 (ED-85, plan decision 36). Payment providers **only
 for a refund); plans, prices, subscriptions, renewals, dunning, the grace and the invoices are ours. Code:
 `apps/api/src/billing/` (engine `engine.service.ts`, providers and routing `providers.service.ts`, adapters
 `adapters/`, catalogue `catalogue.ts`, GST `gst.ts`, invoices `invoices.ts`), operator side
-`apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md); PayU: section 9.
+`apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md); Cashfree (0.7.1):
+[section 9](#9-cashfree-071); PayU (0.7.1): [section 10](#10-payu-india-071-ed-85-phase-2) below.
 
 ## 1. Providers
 
 | Kind | State | Credentials (secrets encrypted) |
 | --- | --- | --- |
 | `razorpay` | built (recurring payments) | key id (public), `key_secret`, `webhook_secret` |
-| `payu` | built (standing instructions, hosted checkout; 0.7.1, section 9) | merchant key (public), `salt`; mode test or live chosen by the operator |
+| `cashfree` | built in 0.7.1 (Subscriptions, ON_DEMAND plan; [section 9](#9-cashfree-071)) | app id (public), `secret_key` (also signs the webhooks); the mode chosen (test = sandbox) |
+| `payu` | built in 0.7.1 (standing instructions, hosted checkout; [section 10](#10-payu-india-071-ed-85-phase-2)) | merchant key (public), `salt`; the mode chosen (test = test.payu.in) |
 | `fake` | development and tests only (refused in production) | `webhook_secret` |
-| `stripe`, `cashfree` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
+| `stripe` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
 
 The operator adds a provider in **Payment providers** (DISABLED), tests the connection, enables it. Adding or changing
 keys asks for the operator's authenticator code again. Secrets: EnvelopeSecretBox ciphertext in
@@ -23,6 +25,18 @@ subscriptions keep renewing on their mandates. **Remove**: only when no subscrip
 approval, past due, grace), mandate (pending, active, paused) or pending payment uses it (`409 provider-in-use` with the
 counts); the secrets are erased, the row kept for history. Each provider has its webhook URL
 `/v1/billing/webhooks/<id>`.
+
+**Card or UPI AutoPay (0.7.1).** A provider's recurring order may carry one payment method only (Razorpay: an order
+without `method` offers cards only), so the customer chooses in OUR page before the checkout exists. The adapter says
+which methods it takes (`mandateMethods()`: Razorpay both, or the one of its "First payment by" setting; the fake
+both; an adapter without it: none, its own checkout decides) and receives the choice as `CheckoutRequest.method`. The
+API answers them as `payment_methods` (`GET /v1/plan` for a new checkout through the routed provider,
+`subscription.payment_methods` for "Approve your renewal" through the subscription's provider, the sign-up step) and
+takes `method` on `POST /v1/plan/checkout`, `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout`
+and `POST /v1/auth/new-organisation`. The engine checks it before recording anything (`checkMandateMethod`): another
+method than the provider takes is `422` at `/method` (`method-unavailable`); `card` without the payer's mobile number
+(the request's `phone`, else the billing details') is `422` at `/phone` (`phone-required`). No method: the adapter's
+default, as in 0.7.0.
 
 Environment: no provider keys. `PAYMENT_PROVIDER=none` switches online checkout off; outside production unset (or
 `fake`) adds the built-in fake provider when no console provider routes. `cli billing:provider-import-env` (development)
@@ -70,7 +84,10 @@ The hourly job `billing.renewals` (`BillingEngine.runRenewals(now)`):
    period while open or paid).
    - Within the automatic-debit limit and with an active mandate: **charge the mandate**, requested
      `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date. The provider sends the pre-debit notification (RBI: at
-     least 24 hours before the debit) and debits after it; we also mail "Your plan renews on ...".
+     least 24 hours before the debit) and debits after it; we also mail "Your plan renews on ...". A provider that
+     makes US send its pre-debit notification and debits only after its own notice (`preDebitNoticeHours()`: PayU,
+     48 hours) is asked that much earlier (96 hours ahead), so its debit still lands 48 hours before the renewal
+     date (`renewalSchedule`).
    - **Above INR 15,000** (`BILLING_AFA_LIMIT_MINOR`; RBI requires the customer's additional authentication of each such
      debit) or without an active mandate: **no automatic debit**. `BILLING_APPROVAL_LEAD_DAYS` (7) before the renewal
      date: `pending_approval`, a mail "Approve your renewal"; the customer pays in Settings > Plan and billing
@@ -116,12 +133,107 @@ per provider (`identity.payment_event`, no payload); the payment found by the pr
 GST split, numbering under concurrency, renewals with an injected clock, approval, dunning, grace, lapse, cancel,
 change plan, refund and credit note, webhook de-duplication per provider, isolation) and
 `apps/api/test/billing/razorpay.e2e.test.ts` (Razorpay against `test/support/fake-razorpay.ts`),
+`apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`),
 `apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`); unit tests `engine.test.ts`,
-`razorpay/razorpay.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
+`razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.
 
-## 9. PayU India (0.7.1, ED-85 phase 2)
+## 9. Cashfree (0.7.1)
+
+Code: `apps/api/src/billing/adapters/cashfree.ts` (the adapter), `billing/cashfree/cashfree-api.ts` (the client),
+`billing/cashfree/signatures.ts` (the webhook signature); web `apps/web/src/lib/plan/cashfree-checkout.ts`.
+
+**The flow: Cashfree Subscriptions with an ON_DEMAND plan** (Payment Gateway API `/pg`, `x-api-version: 2025-01-01`;
+sandbox `https://sandbox.cashfree.com/pg`, production `https://api.cashfree.com/pg`, chosen by the provider's mode).
+Cashfree's recurring payments always go through its Subscriptions product: a mandate is a Cashfree "subscription" with a
+plan. Of its two plan types, **PERIODIC** makes Cashfree run the billing schedule (amount, interval, first charge time,
+its own retries), which would duplicate ours; **ON_DEMAND** has no interval and no `next_schedule_date`: Cashfree only
+holds the mandate up to `plan_max_amount` and **we raise every charge**. So the plan is ON_DEMAND, given inline in the
+create call (no plan objects of ours at Cashfree, no plan per price), and Cashfree owns nothing but the money.
+
+1. **First payment** (`POST /pg/subscriptions`): our subscription id `at_<our payment id, 32 hex>`, the customer (name,
+   email and a **mobile number**: Cashfree requires both; without a number the checkout answers `422 validation` on
+   `/phone` before Cashfree is asked), `plan_details` ON_DEMAND with `plan_max_amount` = the renewal amount,
+   `authorization_details` with `authorization_amount` = the first payment and `authorization_amount_refund: false`
+   (the authorisation IS the first period's payment) and `payment_methods` `card` and `upi` (the console's "First
+   payment by" narrows it; eNACH is left out: it authorises with 0 and takes days). Amounts at Cashfree are rupees, ours
+   paise. The browser loads `https://sdk.cashfree.com/js/v3/cashfree.js` and calls `subscriptionsCheckout` with the
+   `subscription_session_id` (`ProviderCheckout.session_id`, mode `ProviderCheckout.environment`). Cashfree's hosted
+   subscription checkout supports no modal or frame (its FAQ): it opens **in a new tab**, and our page shows a small
+   dialog ("Complete the payment at Cashfree": **I have paid**, **Cancel**, **Open the payment page again**). No
+   `return_url` is set: the static web export cannot take the POST Cashfree sends to it.
+2. **Verification**: Cashfree's subscription checkout hands the page **no signed answer** (cashfree.js only redirects;
+   the return URL's `signature` never reaches our page), so the server does what a signature would prove and more: it
+   fetches the subscription by OUR id (`GET /pg/subscriptions/{id}`) and its authorisation payment
+   (`GET /pg/subscriptions/{id}/payments/{payment_id}`) with the secret key, and requires `SUCCESS`, our amount and
+   currency, the subscription being ours, the amount not refunded. An unfinished payment is refused (`400
+   payment-verification-failed`, nothing changes) and can be confirmed again; the signed `SUBSCRIPTION_AUTH_STATUS`
+   webhook completes it when the page was closed. The mandate (the Cashfree subscription id is its token) is `active`,
+   or `pending` while the bank approves it (`BANK_APPROVAL_PENDING`; the `SUBSCRIPTION_STATUS_CHANGED` webhook activates
+   it).
+3. **Renewal** (`POST /pg/subscriptions/pay`, `payment_type: CHARGE`): our payment id `at_<32 hex>` (also the
+   `x-idempotency-key`), the amount, `payment_schedule_date` two days ahead in India's time (cards need T+2, UPI T+1;
+   our scheduler asks 48 hours before the renewal date). Cashfree sends the pre-debit notification and debits on that
+   day; the result comes by `SUBSCRIPTION_PAYMENT_SUCCESS` / `_FAILED` or by our hourly polling of the payment. A 4xx is
+   a failed attempt (dunning as usual); a lost answer stays pending and is polled, never charged twice.
+4. **Above INR 15,000** (and UPI AutoPay mandates are capped at INR 1,00,000 by NPCI): no automatic debit, the customer
+   approves the renewal in a new checkout, which creates a new Cashfree subscription; the old one is cancelled
+   (`POST /pg/subscriptions/{id}/manage`, `CANCEL`).
+5. **Refunds** `POST /pg/subscriptions/{id}/refunds` (speed `STANDARD`: UPI takes no other); **cancel** = manage `CANCEL`.
+
+Our references: a first payment's order is the Cashfree subscription id; a charge's order is
+`<subscription id>:<payment id>`; every provider payment id is `<subscription id>:<Cashfree payment_id>` (Cashfree
+addresses payments and refunds under their subscription).
+
+**Webhooks** at `/v1/billing/webhooks/<provider id>`: `x-webhook-signature` = base64 HMAC-SHA256 of
+`x-webhook-timestamp` + the raw body under the **secret key** (no separate webhook secret), compared in constant time;
+the timestamp (milliseconds) must be within **5 minutes** of our clock (a replay of an old delivery is refused). Events
+read: `SUBSCRIPTION_AUTH_STATUS`, `SUBSCRIPTION_PAYMENT_SUCCESS`, `_FAILED`, `_CANCELLED` (payment: its state is fetched),
+`SUBSCRIPTION_STATUS_CHANGED` (the mandate: active, paused, cancelled), `SUBSCRIPTION_REFUND_STATUS` (noted); payloads
+of versions 2025-01-01 and 2026-01-01 are read the same way. The event id is the SHA-256 of the body (a delivery
+repeated by Cashfree is the same event).
+
+**Connection test**: an authenticated read of a subscription that cannot exist (`404` = keys accepted, `401`/`403` =
+refused).
+
+**Set-up for the founder (Cashfree dashboard)**:
+
+1. Open a Cashfree Payments merchant account in the company's name, complete the KYC, and ask Cashfree to activate
+   **Subscriptions** (card standing instructions and UPI AutoPay) on it, in the sandbox first.
+2. Merchant Dashboard > **Payment Gateway > Developers > API Keys**: generate the **test** app id and secret key (a
+   sandbox app id starts with `TEST`).
+3. Operator console > **Payment providers > Add provider > Cashfree**: Account **Test**, the app id, the secret key, your
+   authenticator code. Copy the **webhook URL** it shows (`https://<api host>/v1/billing/webhooks/<provider id>`).
+4. Merchant Dashboard > **Developers > Webhooks > Subscriptions**: add that URL, version **2025-01-01**, with the
+   subscription events (authorisation status, payment success / failed / cancelled, status changed, refund status).
+   Cashfree signs with the secret key you entered; there is nothing else to copy.
+5. **Test connection**, then a routing rule (for example INR / IN to Cashfree, or another country) and **Enable**.
+6. Try it in **test mode**: a Starter checkout with a mobile number, Cashfree's sandbox simulator on the hosted page,
+   **I have paid**; the plan changes and the invoice is issued. Run the live check (below) once with the sandbox keys.
+7. Live: generate the production keys, add a second provider with Account **Live**, its webhook on the production
+   dashboard, test, route, enable (keys are typed into the console only, never into a chat or an email).
+
+**The opt-in live check**: `apps/api/scripts/cashfree-live-test.mjs` runs the api's own adapter against Cashfree's
+sandbox (connection, a subscription with an ON_DEMAND plan fetched back, an unpaid checkout refused, the webhook
+signature, cleanup). The keys come from environment variables only, a production app id is refused, nothing of them is
+printed; never part of CI:
+
+```bash
+pnpm --filter @assettracker/api build
+CASHFREE_LIVE_TEST=1 CASHFREE_APP_ID=TEST... CASHFREE_SECRET_KEY=... node apps/api/scripts/cashfree-live-test.mjs
+```
+
+**Not verified without sandbox keys** (built from Cashfree's API reference and recorded shapes): that Cashfree answers
+`404` to the connection test's read with good keys; the exact shape of the authorisation payment of a card mandate
+(`payment_method.card` with a masked number); that the authorisation amount of a kept (non-refunded) card or UPI
+mandate is collected as a payment; Cashfree's answer to cancelling a never-authorised subscription.
+
+**Limits**: the paid sign-up and Create organisation pages do not ask for a mobile number yet; with Cashfree routed for
+them the checkout answers `422` on `/phone` (in the app, a mobile number in **Billing details** is used). The approval
+of a renewal falls back to the number given at the first checkout.
+
+## 10. PayU India (0.7.1, ED-85 phase 2)
 
 Code: `adapters/payu.ts` (the adapter), `payu/payu-api.ts` (PayU's server API), `payu/hashes.ts` (the SHA-512
 hashes, pure), the browser's way back `POST /v1/billing/checkout-return/{checkoutId}`
@@ -140,8 +252,9 @@ PayU's page: `key`, `txnid` (ours, 25 characters at most, new on every checkout)
 `productinfo`, `firstname`, `email`, `phone`, `udf1` (our payment id), `udf2` (our subscription), `surl` = `furl` =
 `<API_PUBLIC_URL or WEB_BASE_URL>/v1/billing/checkout-return/<payment id>`, and for the renewals `api_version=7`,
 `si=1`, `si_details` (`billingAmount` = the renewal amount as the most one debit may take, `MONTHLY` or `YEARLY`,
-interval 1, start today, end in 10 years, India dates), `enforce_paymethod` (`creditcard|debitcard|upi`, or the
-console's card-only / UPI-only setting). The **hash is computed on the server**:
+interval 1, start today, end in 10 years, India dates), `enforce_paymethod` (the customer's choice in our page, 0.7.1: card = `creditcard|debitcard`, UPI AutoPay = `upi`,
+checked by the engine against `mandateMethods()` and, for a card, a mobile number; else the console's card-only /
+UPI-only setting; else `creditcard|debitcard|upi`, or `upi` without a mobile number). The **hash is computed on the server**:
 `sha512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||si_details|SALT)` (without
 `si_details` for a plain payment); the salt never reaches the browser. The API answers `ProviderCheckout.form`
 (`action`, `method`, `fields`); the page posts it, so the **browser leaves the app** for PayU's page (web CSP
@@ -165,16 +278,16 @@ a paid creation, sends the same call again with `checkout_id` (kept in the tab's
 **Renewal (RBI pre-debit notification).** PayU does NOT send the pre-debit notification on its own: the merchant must
 call **`pre_debit_SI`** ("unless the Pre-Debit notification API is implemented, the Recurring Payment Transaction API
 will not work"), at least **48 hours** before the debit (cards; UPI monthly and yearly), at most 30 days; PayU then
-notifies the customer (cards: an invoice; UPI: the UPI app). So `chargeMandate` (our scheduler, 48 hours ahead) sends
+notifies the customer (cards: an invoice; UPI: the UPI app). So the adapter declares `preDebitNoticeHours()` = 48 and the scheduler asks a PayU renewal 96 hours ahead
+(`BILLING_DEBIT_LEAD_HOURS` + 48); `chargeMandate` sends
 the pre-debit notification with the debit date and answers `pending` with the scheduled debit's reference
 (`si.<authpayuid>.<paise>.<time>.<method>` in `provider_payment_id`). The polling of pending payments
 (`fetchPayment`, hourly) makes the debit **`si_transaction`** once 48 hours have passed (a new unique txnid, which is
 also the card's `invoiceDisplayNumber` of the notification; UPI never at NPCI's peak hours 10:00-13:00 and
 17:00-21:30 India time), then reads `verify_payment`. Cards are usually captured at once; UPI resolves in minutes
 (webhook or the next poll). A txnid is never debited twice (PayU refuses a duplicate; the poll first asks
-`verify_payment`). **With PayU set `BILLING_DEBIT_LEAD_HOURS` to 72** (FOUNDER-TODO): with the default 48 the debit
-falls on the renewal date itself and an hourly run may start the grace before a UPI debit settles (a late payment
-clears it). Above INR 15,000: never debited automatically (`autoDebitLimit`), "Approve your renewal" as for Razorpay.
+`verify_payment`). The debit so lands about 48 hours before the renewal date (the hourly poll: up to an hour later),
+leaving the retries their time before the period ends. Above INR 15,000: never debited automatically (`autoDebitLimit`), "Approve your renewal" as for Razorpay.
 
 **Webhooks** (`POST /v1/billing/webhooks/<provider id>`): set it on the PayU dashboard (**Developer > Webhooks**, for
 successful and failed payments). PayU posts the payment's form fields with the **same reverse hash** as the browser's

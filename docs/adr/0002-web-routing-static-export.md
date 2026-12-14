@@ -85,7 +85,7 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 		Permissions-Policy `camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")`
 		Cross-Origin-Opener-Policy same-origin-allow-popups
 		# script-src with per-page build-time hashes is deferred (architecture section 9)
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self' https://*.payu.in"
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in"
 	}
 	@static path /_next/static/*
 	header @static Cache-Control "public, max-age=31536000, immutable"

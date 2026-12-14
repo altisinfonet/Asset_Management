@@ -33,11 +33,17 @@ describe('edge security headers (SR-11)', () => {
     expect(EDGE_CSP).toContain("frame-ancestors 'none'");
   });
 
-  it("let PayU's hosted checkout work (ED-85): the form POST to PayU, nothing else", () => {
-    expect(EDGE_CSP).toContain("form-action 'self' https://*.payu.in");
+  it("let PayU's hosted checkout work (ED-85): the form POST to PayU's hosts", () => {
+    expect(EDGE_CSP).toContain('https://*.payu.in');
     // no other site and no bare wildcard
     const formAction = EDGE_CSP.split('; ').find((d) => d.startsWith('form-action'));
-    expect(formAction).toBe("form-action 'self' https://*.payu.in");
+    expect(formAction).toBe(
+      "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in",
+    );
+  });
+
+  it("let Cashfree's subscription checkout open (ED-85): its form posts to Cashfree only", () => {
+    expect(EDGE_CSP).toContain('https://sandbox.cashfree.com https://api.cashfree.com');
   });
 
   describe('the static server', () => {

@@ -33,7 +33,7 @@ async function operatorSignIn(page: Page) {
 async function startSession(page: Page) {
   const acme = page.getByRole('row').filter({ hasText: 'acme-schools' });
   // one short badge in the Support access column; the session starts from the row's Actions menu
-  await expect(acme.getByTestId('operator-support-grant')).toContainText('Read-only until');
+  await expect(acme.getByTestId('operator-support-grant')).toContainText(/Read-only\s*until/);
   await acme.getByRole('button', { name: 'Actions for Acme Schools' }).click();
   await page.getByRole('menuitem', { name: 'Start support session...' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start a support session in Acme Schools' });
@@ -53,7 +53,7 @@ test('the Administrator grants and revokes support access; without a grant the c
 
   await operatorSignIn(page);
   await expect(
-    page.getByRole('row').filter({ hasText: 'acme-schools' }).getByText('No support access'),
+    page.getByRole('row').filter({ hasText: 'acme-schools' }).getByText('None', { exact: true }),
   ).toBeVisible();
 
   await grant(page);

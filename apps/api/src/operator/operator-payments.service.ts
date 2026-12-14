@@ -256,7 +256,7 @@ export class OperatorPaymentsService {
     if (!this.addable(body.kind)) {
       throw new ApiProblem({
         code: 'provider-not-available',
-        detail: `${body.kind} is not available yet (phase 2). Razorpay can be added now.`,
+        detail: `${body.kind} is not available yet (phase 2). Razorpay, Cashfree and PayU can be added now.`,
       });
     }
     this.validateCredentials(body.kind, body.key_id ?? null, body.secrets, false);

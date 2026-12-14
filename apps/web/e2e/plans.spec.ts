@@ -355,7 +355,15 @@ test.describe('Plan and billing with Razorpay', () => {
     await expect(page.getByTestId('plan-subscription-state')).toHaveText('Approval needed');
     await settled(page);
     expect(await violations(page)).toEqual([]);
+    // 0.7.1: the renewal is paid by card or UPI AutoPay, chosen first
+    await notice.getByText('UPI AutoPay', { exact: true }).click();
+    const shots = process.env.PAYMENT_METHOD_SHOTS;
+    if (shots) await notice.screenshot({ path: `${shots}/approve-renewal-choice-light.png` });
+    const sent = page.waitForRequest((r) =>
+      new URL(r.url()).pathname.endsWith('/subscription/approve-renewal'),
+    );
     await notice.getByRole('button', { name: 'Approve and pay' }).click();
+    expect((await sent).postDataJSON()).toEqual({ method: 'upi' });
     await expect(page.getByText('Thank you: your plan is renewed.').first()).toBeVisible();
     await expect(notice).toHaveCount(0);
     await expect(page.getByTestId('plan-subscription-state')).toHaveText('Paid');
@@ -391,6 +399,75 @@ test.describe('Plan and billing with Razorpay', () => {
     await expect(page.getByTestId('plan-billing').getByLabel(/^Mobile number/)).toHaveValue(
       '+919811112222',
     );
+  });
+
+  // 0.7.1: a recurring Razorpay order carries one method, so card or UPI AutoPay is chosen before the payment page
+  for (const scheme of ['light', 'dark'] as const) {
+    test(`card or UPI AutoPay before the payment page, then the plan paid by UPI AutoPay: ${scheme}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 } });
+      await gotoApp(page, '/settings/plan');
+      const choice = page.getByTestId('payment-method-choice');
+      await expect(choice.getByRole('radio', { name: /Pay by card/ })).toBeChecked();
+      await choice.getByText('UPI AutoPay', { exact: true }).click();
+      await expect(choice.getByRole('radio', { name: /UPI AutoPay/ })).toBeChecked();
+      await settled(page);
+      expect(await violations(page)).toEqual([]);
+      const shots = process.env.PAYMENT_METHOD_SHOTS;
+      if (shots) {
+        await choice.screenshot({ path: `${shots}/plan-choice-${scheme}.png` });
+        await page.screenshot({ path: `${shots}/plan-page-${scheme}.png`, fullPage: false });
+      }
+      const sent = page.waitForRequest(
+        (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/v1/plan/checkout',
+      );
+      await page.getByRole('button', { name: 'Upgrade to Starter' }).click();
+      expect((await sent).postDataJSON()).toMatchObject({ plan: 'starter', method: 'upi' });
+      await expect(page.getByTestId('plan-payment-method')).toHaveText(
+        'Paid with UPI AutoPay (success@razorpay)',
+      );
+    });
+  }
+
+  test('without a mobile number card is not offered; a provider restricted to UPI AutoPay asks nothing', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 },
+      billing: 'empty',
+    });
+    await gotoApp(page, '/settings/plan');
+    const choice = page.getByTestId('payment-method-choice');
+    await expect(choice.getByTestId('payment-method-phone-needed')).toHaveText(
+      'To pay by card, add a mobile number in Billing details on this page.',
+    );
+    await expect(choice.getByRole('radio', { name: /Pay by card/ })).toBeDisabled();
+    await expect(choice.getByRole('radio', { name: /UPI AutoPay/ })).toBeChecked();
+    // a mobile number saved in Billing details: card can be chosen
+    const card = page.getByTestId('plan-billing');
+    await card.getByLabel(/^Legal name/).fill('Oak Valley School Trust');
+    await card
+      .getByLabel(/^Address/)
+      .first()
+      .fill('12 Park Street');
+    await card.getByLabel(/^City/).fill('Kolkata');
+    await choose(page, /^State \(place of supply\)/, 'West Bengal (19)');
+    await card.getByLabel(/^Mobile number/).fill('+919811112222');
+    await card.getByRole('button', { name: 'Save billing details' }).click();
+    await expect(page.getByText('Billing details saved.').first()).toBeVisible();
+    await expect(choice.getByRole('radio', { name: /Pay by card/ })).toBeEnabled();
+    await expect(choice.getByTestId('payment-method-phone-needed')).toHaveCount(0);
+
+    await page.evaluate(() => {
+      const v = JSON.parse(window.localStorage.getItem('at-mock-plan')!);
+      v.plan.paymentMethods = ['upi'];
+      window.localStorage.setItem('at-mock-plan', JSON.stringify(v));
+    });
+    await page.reload();
+    await expect(page.getByTestId('plan-offers')).toBeVisible();
+    await expect(page.getByTestId('payment-method-choice')).toHaveCount(0);
   });
 
   test('closing the payment page changes nothing', async ({ page }) => {
@@ -620,6 +697,13 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await page.getByRole('button', { name: 'Change the name' }).click();
     await expect(page.getByLabel(/^Organisation name/)).toHaveValue('Hillside Primary');
     await page.getByRole('button', { name: 'Create organisation' }).click();
+    // 0.7.1: card or UPI AutoPay first; a card asks for the mobile number its e-mandate needs
+    const choice = page.getByTestId('payment-method-choice');
+    await expect(choice.getByRole('radio', { name: /UPI AutoPay/ })).toBeChecked();
+    await choice.getByText('Pay by card', { exact: true }).click();
+    await page.getByLabel(/^Mobile number/).fill('+919000090000');
+    const shots = process.env.PAYMENT_METHOD_SHOTS;
+    if (shots) await choice.screenshot({ path: `${shots}/signup-choice-light.png` });
     await page.getByRole('button', { name: 'Create on Starter' }).click();
     await expect(page.locator('main#main')).toBeVisible();
     await expect(page).not.toHaveURL(/signup/);

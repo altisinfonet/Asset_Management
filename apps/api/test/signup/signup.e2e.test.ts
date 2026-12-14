@@ -178,6 +178,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       organisation_name: null,
       approval_requested: false,
       checkout_available: true,
+      payment_methods: ['card', 'upi'],
       password_confirmed: false,
       invitations: [],
     });

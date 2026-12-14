@@ -45,7 +45,13 @@ organisation) records our subscription and its first payment, then:
    without one the order is limited to UPI AutoPay.
 2. `POST /v1/orders` with the amount (GST included), `INR`, `receipt` = our payment id, `customer_id`,
    `payment_capture: true` and the `token` object: `max_amount` = the renewal amount, `expire_at` = 10 years,
-   `frequency` = `monthly` or `yearly` (and `method` when the provider is restricted to card or UPI).
+   `frequency` = `monthly` or `yearly`, and `method` = `card` or `upi`. **A recurring order carries ONE method**:
+   without `method` Razorpay Checkout offers cards only for the recurring payment (found by the founder in test mode on
+   0.7.0; with `method: upi` UPI AutoPay shows). So since 0.7.1 the customer chooses **Pay by card** or **UPI
+   AutoPay** in our page BEFORE the order is created, and the checkout request carries it (`method`); a provider
+   restricted to one method ("First payment by" in the operator console) uses that one and the page asks nothing.
+   `card` needs the payer's mobile number (step 1): refused with `422` at `/phone` before anything is recorded. An older
+   client that sends no method gets 0.7.0's behaviour (no `method` with a mobile number, else `upi`).
 3. The page opens Razorpay Checkout with `key`, `order_id`, `customer_id`, `recurring: '1'`, the amount and the
    prefill. The customer pays and approves the mandate (card e-mandate or UPI AutoPay).
 4. The page sends `checkout_id`, `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature` to
@@ -147,7 +153,9 @@ give them a plan with the operator's Plan action or let them choose a plan again
 | What you see | Why, and what to do |
 | --- | --- |
 | "Online payment is not available yet" on the plan page | No enabled provider routes the organisation's currency and country (operator console: enable one, check the routing rules), or `PAYMENT_PROVIDER=none` |
-| Checkout answers `502 payment-provider-error` "The contact field is required for recurring links" | A card mandate without the payer's mobile number: enter it in Billing details (the checkout then offers card and UPI) |
+| Checkout answers `502 payment-provider-error` "The contact field is required for recurring links" | A card mandate without the payer's mobile number: enter it in Billing details (then **Pay by card** can be chosen) |
+| Razorpay Checkout offers only cards (or only UPI) | By design since 0.7.1: the order carries the method the customer chose (`method`); a recurring order cannot offer both. The customer closes it and chooses the other way |
+| Checkout answers `422` at `/method` (`method-unavailable`) | The provider is restricted to the other method ("First payment by"); the page only offers what `payment_methods` lists |
 | Checkout answers `502` otherwise | Razorpay unreachable or refused our call (wrong key, recurring payments not activated on the account). Test the connection; the error log says which |
 | "The payment could not be verified, so nothing was changed." | `400 payment-verification-failed`: the security log has the reason (`signature`, `unknown_payment`, `order_mismatch`, `amount_mismatch`, `status_...`). If money was taken, the webhook usually completes it; else refund it |
 | A renewal stays "in progress" | Razorpay has not debited yet (pre-debit notice, bank processing up to 36-72 hours for some banks). The scheduler polls every hour |

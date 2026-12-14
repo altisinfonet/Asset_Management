@@ -48,21 +48,60 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Added
 
+- **Cashfree** as a payment provider (ED-85 phase 2): the operator adds it in **Payment providers** (Account test or
+  live, the app id, the secret key, the authenticator code), tests it, routes checkouts to it and enables it. It goes
+  through Cashfree **Subscriptions with an ON_DEMAND plan**: Cashfree holds the saved card or UPI AutoPay mandate and
+  runs no schedule; the authorisation takes the first payment at once and our scheduler raises every renewal charge
+  (two days ahead; Cashfree sends the pre-debit notice). Above INR 15,000 the customer approves the renewal as before.
+  The payment is verified on the server by fetching it from Cashfree (its checkout gives the page no signed answer);
+  webhooks are checked by their signature (the secret key) and timestamp (5 minutes).
+- The checkout page opens Cashfree's hosted page in a new tab (`cashfree.js` from sdk.cashfree.com) with a small
+  "Complete the payment at Cashfree" dialog (**I have paid**, **Cancel**, **Open the payment page again**).
+- `apps/api/scripts/cashfree-live-test.mjs`: an opt-in check against Cashfree's sandbox (keys from environment
+  variables only).
 - **PayU** as a payment provider (ED-85 phase 2): in the operator console's **Payment providers**, Add provider >
   PayU with the merchant key, the salt (encrypted) and the mode (test or live). Customers routed to PayU go to
   **PayU's payment page** and come back to Settings > Plan and billing (a paid sign-up or a new organisation to its
   own return page); the payment is checked with PayU before anything changes. The first payment also sets up a card
-  standing instruction or UPI AutoPay; renewals: our pre-debit notification through PayU 48 hours ahead, then the
-  debit; above INR 15,000 the customer approves as before. Webhooks, refunds and the cancel of a mandate through
+  standing instruction or UPI AutoPay; renewals: our pre-debit notification through PayU, then the debit about 48 hours
+  before the renewal date (the scheduler asks a PayU renewal earlier by PayU's 48-hour notice); above INR 15,000
+  the customer approves as before. Webhooks, refunds and the cancel of a mandate through
   PayU. An opt-in live check against PayU's test environment (`apps/api/scripts/payu-live-test.mjs`).
 - API: `POST /v1/billing/checkout-return/{checkoutId}` (public: PayU's page posts the browser back; `303` to the web
   app); `ProviderCheckout.form` (the hosted checkout's page and fields); the provider webhook also takes PayU's form
-  posts (361 operations).
+  posts (361 operations in all).
+
+### Changed
+
+- The edge's `form-action` allows `https://sandbox.cashfree.com` and `https://api.cashfree.com` (cashfree.js posts its
+  checkout form there) and `https://*.payu.in` (PayU's hosted checkout form; CloudFront and Caddy copies).
+- Renewals: a provider that needs its own pre-debit notice before the debit (PayU, 48 hours) is asked that much
+  earlier, so its debit still lands about two days before the renewal date.
+- A checkout through Cashfree without a mobile number answers `422 validation` on `/phone` (Cashfree requires one);
+  approving a renewal uses the number of the first checkout when the billing details hold none.
+- "The payment page could not be loaded" names `sdk.cashfree.com` as well.
+- Operator console, **Organisations**: the status badge sits at the right edge of the name cell, so the badges line
+  up whatever the name's length; Support access shows the level as the badge with "until ..." under it, and **None**
+  when there is no grant; a contract's end under the plan reads "Ends ...". The table fits a 1280-pixel screen
+  without scrolling sideways (founder 2026-12-14).
+
+### Fixed
+
+- **UPI AutoPay could not be chosen** when Razorpay takes the first payment by "Card or UPI" (found by the founder in
+  Razorpay test mode on 0.7.0): a recurring order without a method makes Razorpay Checkout offer cards only, and one
+  order cannot offer both. Now the customer chooses **Pay by card** (the card is saved for the renewals; needs the
+  mobile number in Billing details) or **UPI AutoPay** (renewals approved in the UPI app) before the payment page, in
+  Settings > Plan and billing, **Approve your renewal** / **Pay now** and the paid sign-up and Create an
+  organisation (which ask for the mobile number when card is chosen), and the order is created with that method. A
+  provider restricted to one method asks nothing, as before. API (additive): `method` on the checkout-starting
+  operations, `payment_methods` on the plan, the card subscription and the sign-up step; a method the provider does not
+  take or a card without a mobile number is `422` before anything is recorded (AUDIT B.95).
 
 ### Upgrade notes
 
-- No migration. With PayU set `BILLING_DEBIT_LEAD_HOURS=72` (the debit then lands a day before the renewal date). The
-  web edge's Content-Security-Policy now has `form-action 'self' https://*.payu.in` (CloudFront and Caddy copies).
+- No migration.
+
+---
 
 ## 0.7.0 - 2026-12-14 - Several payment providers, our own renewals and GST invoices
 

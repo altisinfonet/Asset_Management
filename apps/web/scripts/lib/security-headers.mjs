@@ -21,6 +21,12 @@
  * Razorpay: `script-src https://checkout.razorpay.com`, `frame-src https://api.razorpay.com` and
  * `connect-src https://lumberjack.razorpay.com` (Razorpay's telemetry), besides the app's own sources.
  *
+ * Cashfree (ED-85, 0.7.1): the page loads https://sdk.cashfree.com/js/v3/cashfree.js, whose
+ * `subscriptionsCheckout` POSTs a form to Cashfree's hosted subscription checkout (target `_blank`:
+ * https://sandbox.cashfree.com/pg/view/sessions/checkout/subs for a test account, https://api.cashfree.com/... live).
+ * So `form-action` allows those two hosts besides 'self'. When SR-16 adds a script policy, it must allow
+ * `script-src https://sdk.cashfree.com`.
+ *
  * PayU (ED-85 phase 2): its hosted checkout is a FORM POST from the plan page (and paid sign-up) to
  * https://secure.payu.in/_payment (test mode https://test.payu.in/_payment), so `form-action` allows PayU's hosts
  * (`https://*.payu.in`: browsers also check the redirects of a form submission, and PayU's page may move on to
@@ -31,7 +37,7 @@ export const EDGE_CSP = [
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "object-src 'none'",
-  "form-action 'self' https://*.payu.in",
+  "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in",
 ].join('; ');
 
 /** @type {Readonly<Record<string, string>>} */

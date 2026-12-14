@@ -125,15 +125,20 @@ describe.skipIf(!dbEnabled)('import throughput (M2-OPS-01)', () => {
     })();
     const stepMs: number[] = [];
     let done = (await t.admin.get(`/v1/imports/${id}`)).body;
-    while (done.state === 'committing') {
-      const s0 = performance.now();
-      await runStepOnce(ih, t.tenantId, id);
-      stepMs.push(Math.round(performance.now() - s0));
-      done = (await t.admin.get(`/v1/imports/${id}`)).body;
+    try {
+      while (done.state === 'committing') {
+        const s0 = performance.now();
+        await runStepOnce(ih, t.tenantId, id);
+        stepMs.push(Math.round(performance.now() - s0));
+        done = (await t.admin.get(`/v1/imports/${id}`)).body;
+      }
+    } finally {
+      // a failed step must stop the sampler too: left running, it called the app after afterAll had closed it
+      // ("Fastify has already been closed", the nightly of 2026-12-12 and 2026-12-13)
+      out.commit_step_ms = stepMs;
+      committing = false;
+      await sampler;
     }
-    out.commit_step_ms = stepMs;
-    committing = false;
-    await sampler;
     const p95 = (a: number[]) =>
       [...a].sort((x, y) => x - y)[Math.max(0, Math.ceil(a.length * 0.95) - 1)]!;
     out.list_p95_ms_idle = Math.round(p95(idle));

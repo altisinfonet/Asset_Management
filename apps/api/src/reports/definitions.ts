@@ -947,6 +947,9 @@ const depreciation: ReportDefinition<DepreciationFilters> = {
   defaultSort: 'asset_tag',
   select: depreciationSelect,
   totalColumns: ['assets', 'purchase_cost', 'depreciated', 'current_value'],
+  // the totals read the rows of `select` (same WHERE; its category join never drops an asset: category_id is not null
+  // with a foreign key), so their `assets` add up to the report's row count
+  countColumn: 'assets',
   totals: (f) => Prisma.sql`
     select a.currency, count(*) as assets, sum(a.purchase_cost_minor) as purchase_cost,
            sum(a.purchase_cost_minor - a.dep_value_minor) as depreciated,

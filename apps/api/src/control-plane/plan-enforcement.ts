@@ -304,6 +304,22 @@ export class PlanEnforcement {
     throw planLimitProblem('assets', limit, current, e, adding);
   }
 
+  /**
+   * How many of `adding` new active assets one transaction may create without each counting the organisation's
+   * active assets again (the importer's batch of up to IMPORT_BATCH_ROWS rows): all of them when the plan has no asset
+   * limit, or when all of them leave the organisation more than NEAR_LIMIT below it (where `assertAssetCapacity`
+   * passes without the lock); otherwise none, and near the limit every asset checks itself, under the lock, as before.
+   * Counting per asset made an import quadratic: one count of the organisation's assets (about 150 ms at 50,000) per
+   * row, so a 1,000-row step outlived its transaction (AUDIT B.92).
+   */
+  async clearedAssetCapacity(trx: Tx, tenantId: string, adding: number): Promise<number> {
+    if (adding <= 0) return 0;
+    const e = await this.source.entitlementsFor(tenantId, trx);
+    if (e.limits.assets === null) return adding;
+    const current = await countActiveAssets(trx);
+    return current + adding <= e.limits.assets - NEAR_LIMIT ? adding : 0;
+  }
+
   async assertUserCapacity(trx: Tx, tenantId: string, adding = 1): Promise<void> {
     const e = await this.source.entitlementsFor(tenantId, trx);
     const limit = e.limits.users;

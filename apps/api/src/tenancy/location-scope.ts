@@ -42,6 +42,22 @@ export function locationScopeSql(column: Prisma.Sql): Prisma.Sql {
 }
 
 /**
+ * SQL predicate "the asset `assetId` is inside the scope" for a row that only REFERS to an asset (an assignment, a
+ * repair, a licence seat), `true` when not scoped: the same rows as joining the asset and testing its `location_id`
+ * with {@link locationScopeSql}, without the join. The scope's assets are read through `asset_scope_location_idx`
+ * (tenant, location, id: archived assets included) as one hashed semi-join; a join to the asset table read the
+ * whole table once per statement under the reports' hash joins (the scoped Reports overview, AUDIT B.92).
+ */
+export function assetIdInScopeSql(assetId: Prisma.Sql): Prisma.Sql {
+  const roots = currentLocationScope();
+  if (roots === null) return Prisma.sql`true`;
+  if (roots.length === 0) return Prisma.sql`false`;
+  return Prisma.sql`(${assetId} in (select sa.id from app.asset sa
+      where sa.location_id = any(array(select sl.id from app.location sl
+                                         where sl.ancestor_ids && ${uuidArray(roots)}))))`;
+}
+
+/**
  * Ids of every location (archived ones included) inside the scope, or null when not scoped. Read
  * fresh on every call (never cached), so a location created earlier in the same transaction counts.
  */

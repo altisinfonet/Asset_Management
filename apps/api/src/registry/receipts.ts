@@ -162,6 +162,8 @@ export class AssetReceiptsService extends RegistryBase {
       await this.assets.createInTx(trx, auth, base, undefined, '', { dryRun: true });
       // M6-BILL-02 (ED-77): every unit must fit the plan, or none is received
       await this.assets.assertAssetCapacity(trx, auth, body.serials.length);
+      // checked once for all the units: they do not count the organisation's assets again one by one
+      const capacity = { cleared: body.serials.length };
 
       const id = uuidv7();
       const receipt = await trx.asset_receipt.create({
@@ -182,7 +184,7 @@ export class AssetReceiptsService extends RegistryBase {
           { ...base, serial },
           { receipt_id: id },
           '',
-          { receiptId: id, audit: false },
+          { receiptId: id, audit: false, capacity },
         );
         created.push({ id: asset.id, asset_tag: asset.asset_tag, serial });
       }

@@ -5,6 +5,8 @@ import {
   type ChargeResult,
   type CheckoutRequest,
   type CheckoutStart,
+  MANDATE_METHODS,
+  type MandateMethod,
   type PaymentProviderAdapter,
   type ProviderPayment,
   type RefundResult,
@@ -74,6 +76,11 @@ export class FakeAdapter implements PaymentProviderAdapter {
       : { ok: false, error: 'The fake provider refused the keys (test setting).' };
   }
 
+  /** Both, like Razorpay without a restriction: the page asks card or UPI AutoPay. */
+  mandateMethods(): readonly MandateMethod[] {
+    return MANDATE_METHODS;
+  }
+
   async createCheckout(req: CheckoutRequest): Promise<CheckoutStart> {
     const providerPaymentId = `fakepay_${randomUUID().replace(/-/g, '')}`;
     const providerOrderId = `fakeorder_${randomUUID().replace(/-/g, '')}`;
@@ -81,8 +88,8 @@ export class FakeAdapter implements PaymentProviderAdapter {
       ? {
           customerId: req.customerId ?? `fakecust_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
           tokenId: `faketoken_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
-          method: 'card' as const,
-          label: 'Test card ending 4242',
+          method: req.method === 'upi' ? ('upi' as const) : ('card' as const),
+          label: req.method === 'upi' ? 'Test UPI AutoPay (fake)' : 'Test card ending 4242',
           status: 'active' as const,
         }
       : null;

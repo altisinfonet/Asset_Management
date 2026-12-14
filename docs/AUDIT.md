@@ -5020,6 +5020,31 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 - **Not verified (no sandbox keys yet):** Cashfree's real answers (payments.md section 9 lists them); the live check is
   ready for the keys.
 
+### B.95 Card or UPI AutoPay chosen before the checkout - 2026-12-14 (unreleased, in 0.7.1)
+
+- **Finding (founder, Razorpay test mode on 0.7.0):** with the provider's "First payment by: Card or UPI" (setting
+  `method` null) the recurring order was created without `method` and Razorpay Checkout offered **cards only**; with
+  "UPI only" (`method: upi`) UPI AutoPay showed. A recurring order carries one method, so it must be chosen before the
+  order exists.
+- **Fix:** the adapter interface gains `CheckoutRequest.method` and the optional `mandateMethods()` (generic, so the
+  Cashfree and PayU adapters can implement it; Razorpay and the fake do). The engine checks the choice before recording
+  anything (`checkMandateMethod`: a method the provider does not take is `422` at `/method`; `card` without the payer's
+  mobile number `422` at `/phone`). The contract gains `method` on the four checkout-starting requests (plan checkout,
+  approve-renewal with a new optional body, paid sign-up, Create an organisation) and `payment_methods` on the plan,
+  the card subscription and the sign-up step (additive only). The web asks **Pay by card** / **UPI AutoPay** where two
+  methods are possible (card greyed out without a mobile number in Billing details; the sign-up asks for the number
+  when card is chosen); the mock does the same checks.
+- **Security review:** no new data stored (the method only goes to the provider's order; the saved mandate's method
+  was already recorded); the validation runs on the server before any row or provider call; the mobile number follows
+  the 0.7.0 rules (billing details or the request).
+- **Tests:** unit (the order carries the chosen method; a restricted provider's method; old clients unchanged; the
+  validation); e2e `razorpay.e2e.test.ts` (13: card and UPI orders on the fake Razorpay, 422 without a phone, a
+  provider restricted to UPI AutoPay refuses card, the approval by UPI) and `payments.e2e.test.ts` (17: the fake
+  provider's UPI mandate), plans and sign-up e2e, direct and through PgBouncer; web unit and mock Playwright (the
+  choice in light and dark, no mobile number, a restricted provider, the approval, the sign-up with a mobile number).
+  The opt-in live check (`scripts/razorpay-live-test.mjs`) now also creates a recurring order with `method: card` and
+  one with `method: upi`.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

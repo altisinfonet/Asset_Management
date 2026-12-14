@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## 0.7.1 (unreleased) - Cashfree
+## 0.7.1 (unreleased) - Cashfree; card or UPI AutoPay chosen before the checkout
 
 ED-85 phase 2. 360 operations (none added).
 
@@ -20,6 +20,18 @@ ED-85 phase 2. 360 operations (none added).
   `provider_response: { subscription_id }`. The operator's `cashfree` kind is now `available` (app id, `secret_key`,
   `mode` as chosen; a `TEST...` app id is test). A Cashfree checkout without a payer's mobile number answers `422
   validation` with the pointer `/phone`. `provider-not-available` now names Stripe and PayU only.
+
+**Card or UPI AutoPay chosen before the checkout.** A recurring Razorpay order carries one payment method (without one, Razorpay Checkout offers cards only), so the
+method is chosen before the checkout is created. 360 operations.
+
+- **Added, compatible:** `method` (`card` or `upi`, optional) on `PlanCheckout` (`POST /v1/plan/checkout`),
+  `SignupCheckout`, `NewOrganisationCreate`, and an optional request body `RenewalApproval` `{ method }` on
+  `POST /v1/plan/subscription/approve-renewal` (which gains a `422`). `payment_methods` (the methods a client may send;
+  two: ask the customer, one: no choice, none: no choice to make) on `OrganisationPlan`, `CardSubscription` and
+  `CreateOrganisationStep`.
+- **Behaviour:** a `method` the provider does not take is `422 validation` at `/method` (field code
+  `method-unavailable`); `card` without the payer's mobile number (`phone`, or the billing details') is `422` at
+  `/phone` (`phone-required`). Nothing is recorded then. Without `method` nothing changes from 0.7.0.
 
 ## 0.7.0 - 2026-12-14 - Payments: several providers, our renewals and GST invoices
 

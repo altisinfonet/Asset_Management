@@ -222,6 +222,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
       managed_by_account_manager: false,
       checkout_available: true,
       checkout_placeholder: true,
+      payment_methods: ['card', 'upi'],
       limits: { assets: 250, users: null, licenses: 25 },
       usage: { active_assets: 0, users: 1, licenses: 0 },
       warnings: [],

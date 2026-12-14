@@ -24,7 +24,7 @@ import { uuidv7 } from '../ids/uuidv7.js';
 import { problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
-import type { CheckoutResponse, ProviderKind } from './adapters/adapter.js';
+import type { CheckoutResponse, MandateMethod, ProviderKind } from './adapters/adapter.js';
 import {
   type BillingInterval,
   currencyFor,
@@ -32,7 +32,7 @@ import {
   type PlanPrices,
   pricesIn,
 } from './catalogue.js';
-import { BillingEngine, checkoutUnavailable } from './engine.service.js';
+import { BillingEngine, checkoutUnavailable, mandateMethodsOf } from './engine.service.js';
 import type { InvoiceRow } from './invoices.js';
 type Warning =
   | 'assets_near_limit'
@@ -191,12 +191,16 @@ export class PlanService {
   /** The provider a checkout of this organisation goes through today (or its subscription's), and its currency. */
   private async payingWith(
     tenantId: string,
-  ): Promise<{ kind: ProviderKind | 'none'; prices: PlanPrices }> {
+  ): Promise<{ kind: ProviderKind | 'none'; prices: PlanPrices; methods: MandateMethod[] }> {
     const profile = await this.engine.profile(tenantId);
     const country = profile?.country ?? this.config.BILLING_DEFAULT_COUNTRY;
     const currency = currencyFor(country);
     const route = await this.engine.registry.route(currency, country).catch(() => null);
-    return { kind: route?.kind ?? 'none', prices: pricesIn(currency) };
+    return {
+      kind: route?.kind ?? 'none',
+      prices: pricesIn(currency),
+      methods: mandateMethodsOf(route?.adapter),
+    };
   }
 
   async get(auth: AuthContext) {
@@ -228,7 +232,11 @@ export class PlanService {
     });
     const admin = isOrganisationAdmin(auth);
     const [paying, subscription] = await Promise.all([
-      this.payingWith(auth.tenantId).catch(() => ({ kind: 'none' as const, prices: NO_PRICES })),
+      this.payingWith(auth.tenantId).catch(() => ({
+        kind: 'none' as const,
+        prices: NO_PRICES,
+        methods: [] as MandateMethod[],
+      })),
       admin ? this.engine.view(auth.tenantId) : Promise.resolve(null),
     ]);
     const limit = softAssetLimit(e, soft);
@@ -258,9 +266,18 @@ export class PlanService {
     );
     // the counts, the contract and the subscription are for the organisation's administrators; everybody gets the
     // plan, the limits, the warnings and the modules (the banner, the locked menu items)
+    // 0.7.1: card or UPI AutoPay, chosen before the checkout where the provider allows both
+    const methods = dto.checkout_available ? paying.methods : [];
     return admin
-      ? { ...dto, subscription, soft_limit: softLimit }
-      : { ...dto, usage: null, contract: null, subscription: null, soft_limit: softLimit };
+      ? { ...dto, payment_methods: methods, subscription, soft_limit: softLimit }
+      : {
+          ...dto,
+          payment_methods: methods,
+          usage: null,
+          contract: null,
+          subscription: null,
+          soft_limit: softLimit,
+        };
   }
 
   dto(
@@ -325,6 +342,7 @@ export class PlanService {
     plan: CardPlanKey,
     interval: BillingInterval = 'monthly',
     phone?: string,
+    method?: MandateMethod,
   ) {
     if (!(await this.engine.available())) throw checkoutUnavailable();
     const current = await this.source.entitlementsFor(auth.tenantId);
@@ -372,6 +390,7 @@ export class PlanService {
       createdBy: auth.user.email,
       replaces: live ? card!.id : null,
       actorId: auth.principalId,
+      method: method ?? null,
     });
     this.source.invalidate(auth.tenantId);
     this.rateLimit.forget(auth.tenantId);
@@ -399,7 +418,7 @@ export class PlanService {
   }
 
   /** "Approve your renewal" / "Pay now": a checkout for the renewal waiting for the customer (ED-85). */
-  async approveRenewal(auth: AuthContext) {
+  async approveRenewal(auth: AuthContext, method?: MandateMethod) {
     const started = await this.engine.approveRenewal(
       auth.tenantId,
       {
@@ -408,6 +427,7 @@ export class PlanService {
         contact: (await this.engine.profile(auth.tenantId))?.phone ?? null,
       },
       auth.principalId,
+      method ?? null,
     );
     this.source.invalidate(auth.tenantId);
     if (started.status === 'pending')

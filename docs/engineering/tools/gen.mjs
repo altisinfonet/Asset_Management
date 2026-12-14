@@ -6139,6 +6139,37 @@ S_.Me.required.push('mfa_policy');
   doc.info.description += '\n\n## Payments (ED-85)\nThe payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator\'s routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer\'s approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.';
 }
 // [M6-PAYMENTS] END
+// [PAYMENT-METHOD] BEGIN Card or UPI AutoPay, chosen before the checkout (0.7.1, ED-85 fix): a recurring Razorpay order
+// carries ONE method (an order without one offers cards only in Razorpay Checkout), so where the operator allows both
+// the customer chooses in our page first and the checkout-starting operations take `method`; the plan, the
+// subscription and the sign-up step say which methods are possible (`payment_methods`). Additive only.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PAYMENT-METHOD] no operation ${id}`);
+  };
+  const METHOD = en(['card', 'upi'], { description: 'How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer\'s mobile number: `phone`, or the billing details\' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer\'s UPI app). One of `payment_methods`; left out: the provider\'s default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`.' });
+  const METHODS = (what) => arr(en(['card', 'upi']), { uniqueItems: true, maxItems: 2, examples: [['card', 'upi']], description: `The methods the customer may choose for ${what} (0.7.1): send one as \`method\`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods.` });
+  S_.PlanCheckout.properties.method = METHOD;
+  for (const name of ['SignupCheckout', 'NewOrganisationCreate']) S_[name].properties.method = METHOD;
+  S_.OrganisationPlan.properties.payment_methods = METHODS('a new checkout (`POST /v1/plan/checkout`), through the provider the operator\'s routing chooses today');
+  S_.OrganisationPlan.required.push('payment_methods');
+  S_.CardSubscription.properties.payment_methods = METHODS('"Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`), through this subscription\'s provider; `[]` once it ended');
+  S_.CardSubscription.required.push('payment_methods');
+  S_.CreateOrganisationStep.properties.payment_methods = METHODS('a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`)');
+  S_.CreateOrganisationStep.required.push('payment_methods');
+  S_.RenewalApproval = obj({ method: METHOD }, [], { additionalProperties: false, description: 'Optional: how the renewal payment sets up the saved payment method again (0.7.1).' });
+  const approve = opById('approveOrganisationRenewal');
+  approve.requestBody = jsonBody(S('RenewalApproval'), false, { method: 'upi' });
+  approve.responses['422'] = specificProblem('422', ['validation'], 'A `method` the subscription\'s provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`).');
+  const METHOD_TEXT = ' **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer\'s choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer\'s mobile number.';
+  for (const id of ['checkoutOrganisationPlan', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) opById(id).description += METHOD_TEXT;
+  for (const id of ['checkoutSignup', 'createNewOrganisation']) {
+    const r = opById(id).responses['422'];
+    if (r && r.description) r.description = r.description.replace(/ Codes:/, ' Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes:');
+  }
+}
+// [PAYMENT-METHOD] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

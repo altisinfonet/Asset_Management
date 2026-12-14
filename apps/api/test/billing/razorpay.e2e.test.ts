@@ -226,6 +226,73 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       ).toBe(false);
     });
 
+    it('card or UPI AutoPay is chosen before the order (0.7.1): the order carries the method; a restricted provider refuses the other', async () => {
+      const t = await freeOrg('rzp-method');
+      // "Card or UPI" (no restriction): both offered
+      expect((await t.admin.get('/v1/plan')).body.payment_methods).toEqual(['card', 'upi']);
+      const card = await t.admin.post('/v1/plan/checkout', {
+        plan: 'starter',
+        method: 'card',
+        phone: '+919000090000',
+      });
+      expect(card.status, card.raw).toBe(200);
+      expect(fake.orders.get(card.body.checkout.order_id)).toMatchObject({ method: 'card' });
+      const upi = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'upi' });
+      expect(upi.status, upi.raw).toBe(200);
+      expect(fake.orders.get(upi.body.checkout.order_id)).toMatchObject({ method: 'upi' });
+      // a card e-mandate needs a mobile number: nothing is recorded without one
+      const before = fake.orders.size;
+      const noPhone = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'card' });
+      expect([noPhone.status, noPhone.body.code]).toEqual([422, 'validation']);
+      expect(noPhone.body.errors).toEqual([
+        expect.objectContaining({ pointer: '/phone', code: 'phone-required' }),
+      ]);
+      expect(fake.orders.size).toBe(before);
+      // paid by UPI AutoPay: the saved payment method is the UPI mandate
+      const paid = fake.pay(upi.body.checkout.order_id);
+      const confirmed = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: upi.body.checkout.checkout_id,
+        ...paid,
+      });
+      expect(confirmed.status, confirmed.raw).toBe(200);
+      expect((await subscriptionOf(t.tenantId)).method).toBe('upi');
+      expect(confirmed.body.subscription.payment_methods).toEqual(['card', 'upi']);
+
+      // the operator restricts the first payment to UPI AutoPay: one method, the other refused
+      const { op } = await signedInOperator(app, 'razorpay-method');
+      const restrict = async (method: 'card' | 'upi' | null) => {
+        const res = await op.patch(`/v1/operator/payment-providers/${providerId}`, {
+          settings: { method },
+        });
+        expect(res.status, res.raw).toBe(200);
+      };
+      await restrict('upi');
+      try {
+        const u = await freeOrg('rzp-method-upi');
+        expect((await u.admin.get('/v1/plan')).body.payment_methods).toEqual(['upi']);
+        const other = await u.admin.post('/v1/plan/checkout', {
+          plan: 'pro',
+          method: 'card',
+          phone: '+919000090000',
+        });
+        expect([other.status, other.body.code]).toEqual([422, 'validation']);
+        expect(other.body.errors).toEqual([
+          expect.objectContaining({ pointer: '/method', code: 'method-unavailable' }),
+        ]);
+        const ok = await u.admin.post('/v1/plan/checkout', { plan: 'pro', method: 'upi' });
+        expect(ok.status, ok.raw).toBe(200);
+        expect(fake.orders.get(ok.body.checkout.order_id)).toMatchObject({ method: 'upi' });
+        // an older client without a method: the provider's one method
+        const old = await u.admin.post('/v1/plan/checkout', {
+          plan: 'pro',
+          phone: '+919000090000',
+        });
+        expect(fake.orders.get(old.body.checkout.order_id)).toMatchObject({ method: 'upi' });
+      } finally {
+        await restrict(null);
+      }
+    });
+
     it("confirm: a bad signature and another organisation's checkout are refused; a good one activates once", async () => {
       const t = await freeOrg('rzp-confirm');
       const checkout = await startCheckout(t, 'starter');
@@ -367,9 +434,21 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         ),
       ).toBe(false);
       expect((await subscriptionOf(t.tenantId)).status).toBe('pending_approval');
-      const approve = await t.admin.post('/v1/plan/subscription/approve-renewal');
+      // the subscription says which methods the approval may use (0.7.1); a card needs a mobile number
+      expect((await t.admin.get('/v1/plan')).body.subscription.payment_methods).toEqual([
+        'card',
+        'upi',
+      ]);
+      const noPhone = await t.admin.post('/v1/plan/subscription/approve-renewal', {
+        method: 'card',
+      });
+      expect([noPhone.status, noPhone.body.errors?.[0]?.pointer]).toEqual([422, '/phone']);
+      const approve = await t.admin.post('/v1/plan/subscription/approve-renewal', {
+        method: 'upi',
+      });
       expect(approve.status, approve.raw).toBe(200);
       const checkout = approve.body.checkout;
+      expect(fake.orders.get(checkout.order_id)).toMatchObject({ method: 'upi' });
       expect(checkout).toMatchObject({
         provider: 'razorpay',
         amount: 4_128_820,

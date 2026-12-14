@@ -27,8 +27,16 @@ export const planCheckoutSchema = z
       .trim()
       .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
       .optional(),
+    /** Card (card e-mandate) or UPI AutoPay for the first payment (0.7.1): one of `payment_methods`. */
+    method: z.enum(['card', 'upi']).optional(),
   })
   .strict();
+
+/** "Approve your renewal" (0.7.1): an optional body with the method chosen. */
+export const approveRenewalSchema = z
+  .object({ method: z.enum(['card', 'upi']).optional() })
+  .strict()
+  .optional();
 
 /**
  * Razorpay Checkout's values after a successful payment (ED-79, ED-85; verified on the server). `razorpay_order_id`
@@ -156,7 +164,13 @@ export class BillingController {
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(planCheckoutSchema)) body: z.infer<typeof planCheckoutSchema>,
   ) {
-    return this.plans.checkout(auth, body.plan, body.interval ?? 'monthly', body.phone);
+    return this.plans.checkout(
+      auth,
+      body.plan,
+      body.interval ?? 'monthly',
+      body.phone,
+      body.method,
+    );
   }
 
   @Post('checkout/confirm')
@@ -179,8 +193,11 @@ export class BillingController {
   @Post('subscription/approve-renewal')
   @RequirePermission('organisation:manage')
   @HttpCode(200)
-  approveRenewal(@CurrentAuth() auth: AuthContext) {
-    return this.plans.approveRenewal(auth);
+  approveRenewal(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(approveRenewalSchema)) body: z.infer<typeof approveRenewalSchema>,
+  ) {
+    return this.plans.approveRenewal(auth, body?.method);
   }
 
   @Get('invoices')

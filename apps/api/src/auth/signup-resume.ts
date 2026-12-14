@@ -8,6 +8,8 @@ export interface CreateOrganisationStepDto {
   /** Deprecated since 0.6.7 (no approval of a second Free organisation any more): always `false`. */
   approval_requested: false;
   checkout_available: boolean;
+  /** 0.7.1: card or UPI AutoPay, chosen before a paid plan's checkout; [] when there is no choice. */
+  payment_methods: Array<'card' | 'upi'>;
   finish_by: string | null;
   /** The holder of the link confirmed (or set) the sign-up's password; always true in the app and after signing in. */
   password_confirmed: boolean;

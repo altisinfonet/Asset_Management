@@ -77,9 +77,11 @@ function Body({ reload }: { reload: () => void }) {
   const actions: CreateOrganisationActions = {
     create: async (name) =>
       finish((await newOrganisationApi.create(name)) as SwitchedResponse, name),
-    checkout: async (name, plan) => {
+    checkout: async (name, plan, choice) => {
       // Razorpay (ED-79): pay first, then the same call creates it; a closed payment page changes nothing
-      const done = await payAndRepeat((payment) => newOrganisationApi.create(name, plan, payment));
+      const done = await payAndRepeat((payment) =>
+        newOrganisationApi.create(name, plan, payment, choice),
+      );
       if (done === 'dismissed') return done;
       finish(done, name);
       return undefined;

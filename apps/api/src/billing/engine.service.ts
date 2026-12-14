@@ -20,7 +20,9 @@ import {
 import { Prisma, TenancyService } from '../tenancy/index.js';
 import {
   type CheckoutResponse,
+  type MandateMethod,
   type MandateResult,
+  type PaymentProviderAdapter,
   type ProviderKind,
   providerProblem,
   VerificationError,
@@ -179,6 +181,57 @@ export function pricesNotSet(): ApiProblem {
   return checkoutUnavailable('Prices are not set yet, so this plan cannot be bought online yet.');
 }
 
+/** The methods a customer may choose for the first payment of a mandate through this adapter ([]: no choice). */
+export function mandateMethodsOf(
+  adapter: PaymentProviderAdapter | null | undefined,
+): MandateMethod[] {
+  return adapter?.mandateMethods ? [...adapter.mandateMethods()] : [];
+}
+
+/**
+ * The method a customer chose for the first payment of a mandate (0.7.1), checked before anything is recorded: one
+ * the provider allows (a provider restricted to one method refuses the other), and a card e-mandate only with the
+ * payer's mobile number (the bank's pre-debit notifications; Razorpay refuses a card mandate without one). Absent:
+ * the adapter's own default. `422 validation` at `/method` or `/phone`. Pure, for the unit tests.
+ */
+export function checkMandateMethod(
+  adapter: PaymentProviderAdapter,
+  method: MandateMethod | null | undefined,
+  contact: string | null | undefined,
+): void {
+  if (!method) return;
+  const allowed = mandateMethodsOf(adapter);
+  if (!allowed.includes(method)) {
+    const name = (m: MandateMethod) => (m === 'card' ? 'card' : 'UPI AutoPay');
+    throw problem.validation(
+      [
+        {
+          pointer: '/method',
+          code: 'method-unavailable',
+          message:
+            allowed.length > 0
+              ? `This payment provider takes the first payment by ${allowed.map(name).join(' or ')} only: choose ${allowed.join(' or ')}, or leave method out.`
+              : "This payment provider's own checkout offers the methods: leave method out.",
+        },
+      ],
+      'This payment method is not offered for this payment.',
+    );
+  }
+  if (method === 'card' && !contact) {
+    throw problem.validation(
+      [
+        {
+          pointer: '/phone',
+          code: 'phone-required',
+          message:
+            "Paying by card sets up a card e-mandate, which needs the payer's mobile number: add one (Billing details, or phone) or choose UPI AutoPay.",
+        },
+      ],
+      'A mobile number is needed to pay by card.',
+    );
+  }
+}
+
 /**
  * When a renewal is asked for (ED-85): a charge on the mandate `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date
  * (the provider's pre-debit notification goes out at least 24 hours before the debit, RBI); a renewal above the
@@ -231,6 +284,13 @@ export class BillingEngine {
 
   available(): Promise<boolean> {
     return this.registry.available();
+  }
+
+  /** The methods of a new checkout without billing details (a sign-up): the cell's default country routes. */
+  async newCheckoutMethods(): Promise<MandateMethod[]> {
+    const country = this.config.BILLING_DEFAULT_COUNTRY;
+    const route = await this.registry.route(currencyFor(country), country).catch(() => null);
+    return mandateMethodsOf(route?.adapter);
   }
 
   // ---------------------------------------------------------------------------------------------- rows
@@ -407,6 +467,8 @@ export class BillingEngine {
     createdBy: string;
     replaces?: string | null;
     actorId?: string;
+    /** Card or UPI AutoPay, chosen in our page (0.7.1); absent: the provider's default. */
+    method?: MandateMethod | null;
   }): Promise<CheckoutOutcome> {
     if (!(await this.available())) throw checkoutUnavailable();
     const profile = input.owner.kind === 'tenant' ? await this.profile(input.owner.tenantId) : null;
@@ -418,6 +480,7 @@ export class BillingEngine {
     if (!price) throw pricesNotSet();
     const provider = await this.registry.route(currency, routeCountry);
     if (!provider) throw checkoutUnavailable();
+    checkMandateMethod(provider.adapter, input.method, input.payer.contact);
     const amounts = this.amounts(price.amount, { country, stateCode: profile?.state_code ?? null });
     const subId = uuidv7();
     const reference = subscriptionReference(subId);
@@ -465,6 +528,7 @@ export class BillingEngine {
         },
         customerId: null,
         notes,
+        method: input.method ?? null,
       });
     } catch (err) {
       await this.identity.tx(async (itx) => {
@@ -1381,6 +1445,7 @@ export class BillingEngine {
     tenantId: string,
     payer: { name: string | null; email: string | null; contact?: string | null },
     actorId: string,
+    method: MandateMethod | null = null,
   ): Promise<CheckoutOutcome> {
     const sub = await this.current(tenantId);
     if (
@@ -1392,6 +1457,7 @@ export class BillingEngine {
     }
     const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
     if (!provider) throw checkoutUnavailable();
+    checkMandateMethod(provider.adapter, method, payer.contact);
     let pay = await this.payment(
       Prisma.sql`subscription_id = ${sub.id}::uuid and period_start = ${sub.current_period_end} and status in ('created','pending','requires_approval','paid')`,
     );
@@ -1427,6 +1493,7 @@ export class BillingEngine {
         },
         customerId: mandate?.provider_customer_id ?? null,
         notes: { subscription: sub.reference, payment: pay.id, approval: 'renewal' },
+        method,
       });
     } catch (err) {
       throw providerProblem(err);
@@ -1520,6 +1587,10 @@ export class BillingEngine {
               ? 'pending'
               : 'paid';
     const renews = !ended && !sub.cancel_at_period_end;
+    // "Approve your renewal" pays through the subscription's own provider: its methods (0.7.1)
+    const provider = ended
+      ? null
+      : await this.registry.byId(sub.provider_id, sub.provider_kind).catch(() => null);
     return {
       provider: sub.provider_kind,
       subscription_id: sub.reference,
@@ -1540,6 +1611,7 @@ export class BillingEngine {
       currency: sub.currency,
       payment_method:
         mandate && mandate.status === 'active' ? (mandate.label ?? mandate.method) : null,
+      payment_methods: mandateMethodsOf(provider?.adapter),
     };
   }
 }

@@ -8,6 +8,8 @@ import {
   type CheckoutRequest,
   type CheckoutResponse,
   type CheckoutStart,
+  MANDATE_METHODS,
+  type MandateMethod,
   type MandateResult,
   type PaymentProviderAdapter,
   type ProviderPayment,
@@ -91,6 +93,11 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     }
   }
 
+  /** One method when the operator restricted the first payment, else both (the customer chooses before the order). */
+  mandateMethods(): readonly MandateMethod[] {
+    return this.opts.method ? [this.opts.method] : MANDATE_METHODS;
+  }
+
   async createCheckout(req: CheckoutRequest): Promise<CheckoutStart> {
     let customerId = req.customerId;
     if (!customerId && req.mandate) {
@@ -107,9 +114,13 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       currency: req.currency,
       receipt: req.paymentId,
       customerId,
-      // a card e-mandate needs the customer's mobile number (Razorpay: "The contact field is required for recurring
-      // links"): without one, UPI AutoPay only
-      method: req.mandate ? (this.opts.method ?? (req.payer.contact ? null : 'upi')) : null,
+      // A recurring order carries ONE method: without `method` Razorpay Checkout offers cards only, so the customer
+      // chooses card or UPI AutoPay in our page first (`req.method`, checked by the engine against mandateMethods()).
+      // A card e-mandate needs the customer's mobile number (Razorpay: "The contact field is required for recurring
+      // links"): without one and without a choice, UPI AutoPay only.
+      method: req.mandate
+        ? (req.method ?? this.opts.method ?? (req.payer.contact ? null : 'upi'))
+        : null,
       token: req.mandate
         ? {
             max_amount: req.mandate.maxAmount,

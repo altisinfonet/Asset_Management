@@ -105,6 +105,20 @@ export const planMessages = {
     },
     changeNote:
       'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
+    // 0.7.1: a recurring payment carries one method, chosen before the payment page opens
+    method: {
+      legend: 'How do you want to pay?',
+      card: 'Pay by card',
+      cardHint: 'Your card details are saved for the renewals.',
+      upi: 'UPI AutoPay',
+      upiHint: 'You approve the renewals in your UPI app.',
+      phoneNeeded: 'To pay by card, add a mobile number in Billing details on this page.',
+      phone: 'Mobile number',
+      phoneHint:
+        'Your bank sends the notice before each renewal to this number. Include the country code, for example +91.',
+      phoneInvalid:
+        'Enter a mobile number to pay by card: digits, optionally with + and the country code.',
+    },
     checkout: {
       loadFailed:
         'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again.',

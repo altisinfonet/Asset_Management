@@ -117,7 +117,7 @@ export const paymentProvidersMessages = {
       secretShort: 'At least 8 characters.',
       method: 'First payment by',
       methodHint:
-        'Restrict the first payment to cards or to UPI, or allow what the account allows.',
+        'Restrict the first payment to cards or to UPI. With Card or UPI the customer chooses Pay by card or UPI AutoPay before paying.',
       labelRequired: 'Enter a name.',
       next: 'Next',
       back: 'Back',

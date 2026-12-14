@@ -2202,6 +2202,109 @@ model billing_event {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_invoice {
+  id                    String            @id @db.Uuid
+  kind                  String
+  number                String            @unique
+  financial_year        String
+  sequence              Int
+  tenant_id             String?           @db.Uuid
+  signup_id             String?           @db.Uuid
+  subscription_id       String?           @db.Uuid
+  payment_id            String            @db.Uuid
+  original_invoice_id   String?           @db.Uuid
+  issued_on             DateTime          @db.Date
+  supplier              Json
+  customer              Json
+  place_of_supply       String
+  supply_type           String
+  sac                   String
+  description           String
+  period_start          DateTime?         @db.Date
+  period_end            DateTime?         @db.Date
+  currency              String
+  amount_taxable        BigInt
+  cgst                  BigInt            @default(0)
+  sgst                  BigInt            @default(0)
+  igst                  BigInt            @default(0)
+  amount_total          BigInt
+  tax_rate_bp           Int
+  pdf_key               String?
+  emailed_at            DateTime?         @db.Timestamptz(6)
+  created_at            DateTime          @default(now()) @db.Timestamptz(6)
+  billing_invoice       billing_invoice?  @relation("billing_invoiceTobilling_invoice", fields: [original_invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_billing_invoice billing_invoice[] @relation("billing_invoiceTobilling_invoice")
+
+  @@unique([kind, financial_year, sequence])
+  @@index([payment_id], map: "billing_invoice_payment_idx")
+  @@index([signup_id], map: "billing_invoice_signup_idx", where: raw("(signup_id IS NOT NULL)"))
+  @@index([tenant_id, issued_on(sort: Desc)], map: "billing_invoice_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_payment {
+  id                  String            @id @db.Uuid
+  subscription_id     String            @db.Uuid
+  tenant_id           String?           @db.Uuid
+  provider_id         String?           @db.Uuid
+  provider_kind       String
+  kind                String
+  attempt             Int               @default(1)
+  period_start        DateTime?         @db.Timestamptz(6)
+  period_end          DateTime?         @db.Timestamptz(6)
+  currency            String
+  amount_taxable      BigInt
+  amount_tax          BigInt
+  amount_total        BigInt
+  status              String            @default("created")
+  provider_order_id   String?
+  provider_payment_id String?
+  charge_at           DateTime?         @db.Timestamptz(6)
+  requested_at        DateTime?         @db.Timestamptz(6)
+  checked_at          DateTime?         @db.Timestamptz(6)
+  paid_at             DateTime?         @db.Timestamptz(6)
+  failed_at           DateTime?         @db.Timestamptz(6)
+  failure_reason      String?
+  refunded_amount     BigInt            @default(0)
+  refund_id           String?
+  refunded_at         DateTime?         @db.Timestamptz(6)
+  created_at          DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  payment_provider    payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  plan_subscription   plan_subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([provider_id, provider_order_id], map: "billing_payment_order_idx", where: raw("(provider_order_id IS NOT NULL)"))
+  @@unique([subscription_id, period_start], map: "billing_payment_period_open_idx", where: raw("((status = ANY (ARRAY['created'::text, 'pending'::text, 'requires_approval'::text, 'paid'::text])) AND (period_start IS NOT NULL))"))
+  @@unique([provider_id, provider_payment_id], map: "billing_payment_provider_payment_idx", where: raw("(provider_payment_id IS NOT NULL)"))
+  @@index([requested_at], map: "billing_payment_pending_idx", where: raw("(status = 'pending'::text)"))
+  @@index([subscription_id, created_at(sort: Desc)], map: "billing_payment_subscription_idx")
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_profile {
+  tenant_id        String           @id @db.Uuid
+  legal_name       String
+  address_line1    String
+  address_line2    String?
+  city             String
+  postal_code      String?
+  state_code       String?
+  country          String           @default("IN")
+  gstin            String?
+  email            String?
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  updated_by       String
+  tenant_directory tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model billing_subscription {
   id                         String                 @id @db.Uuid
   provider                   String
@@ -2294,6 +2397,16 @@ model invitation_token {
   invitation_id String     @db.Uuid
   expires_at    DateTime   @db.Timestamptz(6)
   invitation    invitation @relation(fields: [tenant_id, invitation_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model invoice_series {
+  series      String   @id
+  next_number Int
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
 
   @@schema("identity")
 }
@@ -2494,6 +2607,150 @@ model password_reset_token {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payment_event {
+  provider_id      String           @db.Uuid
+  event_id         String
+  event            String
+  payment_id       String?          @db.Uuid
+  tenant_id        String?          @db.Uuid
+  outcome          String
+  received_at      DateTime         @default(now()) @db.Timestamptz(6)
+  payment_provider payment_provider @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([provider_id, event_id])
+  @@index([received_at(sort: Desc)], map: "payment_event_received_idx")
+  @@index([tenant_id], map: "payment_event_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payment_mandate {
+  id                   String            @id @db.Uuid
+  provider_id          String?           @db.Uuid
+  provider_kind        String
+  subscription_id      String            @db.Uuid
+  tenant_id            String?           @db.Uuid
+  provider_customer_id String?
+  provider_token_id    String?
+  method               String            @default("unknown")
+  label                String?
+  max_amount           BigInt
+  currency             String
+  status               String            @default("pending")
+  confirmed_at         DateTime?         @db.Timestamptz(6)
+  cancelled_at         DateTime?         @db.Timestamptz(6)
+  created_at           DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime          @default(now()) @db.Timestamptz(6)
+  payment_provider     payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  plan_subscription    plan_subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([provider_id, provider_token_id], map: "payment_mandate_token_idx", where: raw("(provider_token_id IS NOT NULL)"))
+  @@index([provider_id, status], map: "payment_mandate_provider_idx")
+  @@index([subscription_id], map: "payment_mandate_subscription_idx")
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payment_provider {
+  id                String              @id @db.Uuid
+  kind              String
+  label             String
+  mode              String
+  status            String              @default("disabled")
+  key_id            String?
+  secret_ciphertext Bytes?
+  secret_hints      Json                @default("{}")
+  settings          Json                @default("{}")
+  last_tested_at    DateTime?           @db.Timestamptz(6)
+  last_test_ok      Boolean?
+  last_test_error   String?
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  created_by        String
+  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
+  updated_by        String
+  removed_at        DateTime?           @db.Timestamptz(6)
+  removed_by        String?
+  billing_payment   billing_payment[]
+  payment_event     payment_event[]
+  payment_mandate   payment_mandate[]
+  payment_route     payment_route[]
+  plan_subscription plan_subscription[]
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model payment_route {
+  id               String           @id @db.Uuid
+  position         Int              @unique
+  provider_id      String           @db.Uuid
+  currency         String?
+  country          String?
+  updated_at       DateTime         @default(now()) @db.Timestamptz(6)
+  updated_by       String
+  payment_provider payment_provider @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plan_subscription {
+  id                      String              @id @db.Uuid
+  reference               String              @unique
+  tenant_id               String?             @db.Uuid
+  signup_id               String?             @db.Uuid
+  created_by              String
+  customer_name           String?
+  customer_email          String?
+  plan_key                String
+  billing_interval        String
+  currency                String
+  price                   BigInt
+  provider_id             String?             @db.Uuid
+  provider_kind           String
+  mandate_id              String?             @db.Uuid
+  status                  String              @default("incomplete")
+  current_period_start    DateTime?           @db.Timestamptz(6)
+  current_period_end      DateTime?           @db.Timestamptz(6)
+  cancel_at_period_end    Boolean             @default(false)
+  cancel_requested_at     DateTime?           @db.Timestamptz(6)
+  next_charge_at          DateTime?           @db.Timestamptz(6)
+  renewal_attempts        Int                 @default(0)
+  grace_ends_at           DateTime?           @db.Timestamptz(6)
+  payment_failed_at       DateTime?           @db.Timestamptz(6)
+  ended_at                DateTime?           @db.Timestamptz(6)
+  replaces_id             String?             @db.Uuid
+  activated_at            DateTime?           @db.Timestamptz(6)
+  abandoned_at            DateTime?           @db.Timestamptz(6)
+  refund_status           String?
+  refund_id               String?
+  refund_note             String?
+  resolved_at             DateTime?           @db.Timestamptz(6)
+  resolved_by             String?
+  created_at              DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime            @default(now()) @db.Timestamptz(6)
+  billing_payment         billing_payment[]
+  payment_mandate         payment_mandate[]
+  payment_provider        payment_provider?   @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  plan_subscription       plan_subscription?  @relation("plan_subscriptionToplan_subscription", fields: [replaces_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_plan_subscription plan_subscription[] @relation("plan_subscriptionToplan_subscription")
+
+  @@index([next_charge_at], map: "plan_subscription_due_idx", where: raw("(next_charge_at IS NOT NULL)"))
+  @@index([grace_ends_at], map: "plan_subscription_grace_idx", where: raw("(status = 'grace'::text)"))
+  @@index([current_period_end], map: "plan_subscription_period_idx", where: raw("(status = ANY (ARRAY['active'::text, 'pending_approval'::text, 'past_due'::text]))"))
+  @@index([provider_id, status], map: "plan_subscription_provider_idx")
+  @@index([signup_id], map: "plan_subscription_signup_idx", where: raw("(signup_id IS NOT NULL)"))
+  @@index([tenant_id, created_at(sort: Desc)], map: "plan_subscription_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
+  @@index([activated_at], map: "plan_subscription_unfinished_idx", where: raw("((tenant_id IS NULL) AND (activated_at IS NOT NULL))"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model security_event {
   id         String   @id @db.Uuid
   at         DateTime @default(now()) @db.Timestamptz(6)
@@ -2680,6 +2937,7 @@ model tenant_directory {
   cell                   String                   @default("us-1")
   created_at             DateTime                 @default(now()) @db.Timestamptz(6)
   account_deletion       account_deletion[]
+  billing_profile        billing_profile?
   billing_subscription   billing_subscription[]
   support_grant_lookup   support_grant_lookup[]
   support_request_lookup support_request_lookup[]

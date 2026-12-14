@@ -23,6 +23,18 @@ approval, past due, grace), mandate (pending, active, paused) or pending payment
 counts); the secrets are erased, the row kept for history. Each provider has its webhook URL
 `/v1/billing/webhooks/<id>`.
 
+**Card or UPI AutoPay (0.7.1).** A provider's recurring order may carry one payment method only (Razorpay: an order
+without `method` offers cards only), so the customer chooses in OUR page before the checkout exists. The adapter says
+which methods it takes (`mandateMethods()`: Razorpay both, or the one of its "First payment by" setting; the fake
+both; an adapter without it: none, its own checkout decides) and receives the choice as `CheckoutRequest.method`. The
+API answers them as `payment_methods` (`GET /v1/plan` for a new checkout through the routed provider,
+`subscription.payment_methods` for "Approve your renewal" through the subscription's provider, the sign-up step) and
+takes `method` on `POST /v1/plan/checkout`, `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout`
+and `POST /v1/auth/new-organisation`. The engine checks it before recording anything (`checkMandateMethod`): another
+method than the provider takes is `422` at `/method` (`method-unavailable`); `card` without the payer's mobile number
+(the request's `phone`, else the billing details') is `422` at `/phone` (`phone-required`). No method: the adapter's
+default, as in 0.7.0.
+
 Environment: no provider keys. `PAYMENT_PROVIDER=none` switches online checkout off; outside production unset (or
 `fake`) adds the built-in fake provider when no console provider routes. `cli billing:provider-import-env` (development)
 copies `RAZORPAY_*` into a console provider.

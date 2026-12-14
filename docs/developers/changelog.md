@@ -10,6 +10,20 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.7.1) - Card or UPI AutoPay chosen before the checkout
+
+A recurring Razorpay order carries one payment method (without one, Razorpay Checkout offers cards only), so the
+method is chosen before the checkout is created. 360 operations.
+
+- **Added, compatible:** `method` (`card` or `upi`, optional) on `PlanCheckout` (`POST /v1/plan/checkout`),
+  `SignupCheckout`, `NewOrganisationCreate`, and an optional request body `RenewalApproval` `{ method }` on
+  `POST /v1/plan/subscription/approve-renewal` (which gains a `422`). `payment_methods` (the methods a client may send;
+  two: ask the customer, one: no choice, none: no choice to make) on `OrganisationPlan`, `CardSubscription` and
+  `CreateOrganisationStep`.
+- **Behaviour:** a `method` the provider does not take is `422 validation` at `/method` (field code
+  `method-unavailable`); `card` without the payer's mobile number (`phone`, or the billing details') is `422` at
+  `/phone` (`phone-required`). Nothing is recorded then. Without `method` nothing changes from 0.7.0.
+
 ## 0.7.0 - 2026-12-14 - Payments: several providers, our renewals and GST invoices
 
 ED-85. 360 operations.

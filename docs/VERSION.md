@@ -44,6 +44,20 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.7.1)
+
+### Fixed
+
+- **UPI AutoPay could not be chosen** when Razorpay takes the first payment by "Card or UPI" (found by the founder in
+  Razorpay test mode on 0.7.0): a recurring order without a method makes Razorpay Checkout offer cards only, and one
+  order cannot offer both. Now the customer chooses **Pay by card** (the card is saved for the renewals; needs the
+  mobile number in Billing details) or **UPI AutoPay** (renewals approved in the UPI app) before the payment page, in
+  Settings > Plan and billing, **Approve your renewal** / **Pay now** and the paid sign-up and Create an
+  organisation (which ask for the mobile number when card is chosen), and the order is created with that method. A
+  provider restricted to one method asks nothing, as before. API (additive): `method` on the checkout-starting
+  operations, `payment_methods` on the plan, the card subscription and the sign-up step; a method the provider does not
+  take or a card without a mobile number is `422` before anything is recorded (AUDIT B.94).
+
 ## 0.7.0 - 2026-12-14 - Several payment providers, our own renewals and GST invoices
 
 Founder decision 2026-12-14 (plan decision 36, ED-85): payment providers only receive payments; plans, prices,

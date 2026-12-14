@@ -80,6 +80,51 @@ describe('Operator console: Payment providers (ED-85)', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('adds a PayU account: the merchant key, the salt (a password field), test or live; then its webhook URL', async () => {
+    renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: /PayU/ }));
+    expect(
+      within(dialog).getByText(
+        "Cards and UPI in India on PayU's payment page, with standing instructions for renewals.",
+      ),
+    ).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Name in the console/),
+      'PayU India (test)',
+    );
+    await userEvent.type(within(dialog).getByLabelText(/^Merchant key/), 'not a key!');
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Salt/),
+      'EXAMPLEonlySalt0000000000000abcd',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(
+      within(dialog).getByText('A PayU merchant key has 4 to 20 letters and digits.'),
+    ).toBeVisible();
+    expect(within(dialog).getByLabelText(/^Salt/)).toHaveAttribute('type', 'password');
+    expect(within(dialog).getByText(/test\.payu\.in/)).toBeVisible();
+    await userEvent.clear(within(dialog).getByLabelText(/^Merchant key/));
+    await userEvent.type(within(dialog).getByLabelText(/^Merchant key/), 'EXAMPL');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(
+      await within(dialog).findByLabelText(/^Authenticator code/),
+      MOCK_OPERATOR.code,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add provider' }));
+    const done = await screen.findByRole('dialog', { name: 'PayU India (test) was added' });
+    expect(within(done).getByText(/on the PayU dashboard \(Developer, Webhooks/)).toBeVisible();
+    expect(within(done).getByTestId('provider-webhook-url')).toHaveTextContent(
+      /\/v1\/billing\/webhooks\/[0-9a-f-]{36}$/,
+    );
+    const added = row('PayU India (test)');
+    expect(within(added).getByText('•••• abcd')).toBeVisible();
+    expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonlySalt');
+  });
+
   it('adds a Razorpay provider in three steps, the authenticator code last; then shows the webhook URL', async () => {
     renderScreen();
     await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
@@ -89,8 +134,9 @@ describe('Operator console: Payment providers (ED-85)', () => {
     expect(within(dialog).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /Stripe/ })).toBeDisabled();
     expect(within(dialog).getByRole('radio', { name: /Cashfree/ })).toBeEnabled();
-    expect(within(dialog).getByRole('radio', { name: /PayU/ })).toBeDisabled();
-    expect(within(dialog).getAllByText('Coming soon')).toHaveLength(2);
+    // PayU is built (ED-85 phase 2)
+    expect(within(dialog).getByRole('radio', { name: /PayU/ })).toBeEnabled();
+    expect(within(dialog).getAllByText('Coming soon')).toHaveLength(1);
     await expectNoA11yViolations(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
 

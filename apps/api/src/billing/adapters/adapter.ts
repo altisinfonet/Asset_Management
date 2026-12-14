@@ -7,8 +7,9 @@ import { ApiProblem } from '../../platform/index.js';
  *
  * Built: `razorpay` (recurring payments: a customer, an order with a token for the mandate, Razorpay Checkout,
  * subsequent payments on the token; NOT Razorpay Subscriptions), `cashfree` (Subscriptions with an ON_DEMAND plan: the
- * authorisation takes the first payment, we raise every renewal charge; `cashfree.ts`) and `fake` (development,
- * tests, the mock). Phase 2: `stripe`, `payu` slot in by implementing this interface (see `phase2.ts`).
+ * authorisation takes the first payment, we raise every renewal charge; `cashfree.ts`), `payu` (standing instructions:
+ * hosted checkout by a form POST, our pre-debit notification and the debit on the mandate; `payu.ts`) and `fake`
+ * (development, tests, the mock). Phase 2: `stripe` slots in by implementing this interface (see `phase2.ts`).
  */
 
 export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
@@ -20,7 +21,7 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
   'fake',
 ];
 /** The kinds an operator can add today; `fake` only outside production. */
-export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'cashfree', 'fake'];
+export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'cashfree', 'payu', 'fake'];
 
 /** The credentials of a provider account: the public part is stored as is, the secrets encrypted. */
 export interface ProviderCredentials {
@@ -82,6 +83,11 @@ export interface BrowserCheckout {
   orderId: string | null;
   customerId: string | null;
   recurring: boolean;
+  /**
+   * A hosted checkout the browser reaches by a form POST (PayU): the provider's page and every field to post, the
+   * hash computed on the server (the secret never reaches the browser). Absent for a script checkout (Razorpay).
+   */
+  form?: { action: string; method: 'POST'; fields: Record<string, string> };
   /** Cashfree: the `subscription_session_id` its hosted checkout (cashfree.js `subscriptionsCheckout`) opens. */
   sessionId?: string | null;
   /** Cashfree: the cashfree.js `mode` of the provider account (`sandbox` for a test account). */
@@ -172,6 +178,13 @@ export interface PaymentProviderAdapter {
    * created (`CheckoutRequest.method`). Absent or empty: the provider's own checkout offers what it allows (no choice).
    */
   mandateMethods?(): readonly MandateMethod[];
+  /**
+   * Hours between our charge request and the actual debit that the provider needs for a pre-debit notification it
+   * makes US send first (PayU: `pre_debit_SI` at least 48 hours before `si_transaction`), or null/absent: the provider
+   * debits within the usual lead (Razorpay and Cashfree notify on their own). The scheduler asks such a provider that
+   * much earlier, so its debit still lands `BILLING_DEBIT_LEAD_HOURS` before the renewal date.
+   */
+  preDebitNoticeHours?(): number | null;
   createCheckout(req: CheckoutRequest): Promise<CheckoutStart>;
   /**
    * The browser's answer, checked on the server: the provider's signature over OUR order id, then the payment

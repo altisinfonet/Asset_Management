@@ -130,6 +130,12 @@ export const planMessages = {
         paid: 'I have paid',
         cancel: 'Cancel',
       },
+      // ED-85 phase 2: back from PayU's payment page
+      returnPending:
+        'Your bank has not confirmed the payment yet. Your plan changes as soon as it does; you do not need to pay again.',
+      returnFailed:
+        'The payment did not go through, so your plan has not changed. You can try again.',
+      returnUnconfirmed: 'The payment could not be confirmed.',
     },
     subscription: {
       title: 'Card subscription',
@@ -357,6 +363,18 @@ export const planMessages = {
       notArrived: 'Nothing arrived? Check your spam folder, or send it again.',
       resend: 'Send again',
       resent: 'We sent the link again.',
+    },
+    // ED-85 phase 2: back from PayU's payment page during a paid sign-up or a new organisation
+    paymentReturn: {
+      title: 'Finishing your payment',
+      working: 'Confirming your payment and creating your organisation',
+      pending:
+        'Your bank has not confirmed the payment yet. Open the link in your sign-up email again in a few minutes to finish; you do not need to pay again.',
+      failed: 'The payment did not go through, so nothing was created. You can try again.',
+      again: 'Try again',
+      lost: 'We could not find the sign-up this payment belongs to. Open the link in your sign-up email again to finish; if the payment went through, you will not be asked to pay twice.',
+      createFailed:
+        'The payment went through, but the organisation could not be created yet. Try again in a moment, or contact us.',
     },
     verify: {
       title: 'Confirming your email',

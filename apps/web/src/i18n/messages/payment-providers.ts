@@ -14,7 +14,7 @@ export const paymentProvidersMessages = {
     loadFailed: 'We could not load the payment providers.',
     emptyTitle: 'No payment provider yet',
     emptyDescription:
-      'Add a Razorpay account to take card and UPI payments. Until one is enabled, customers cannot pay online.',
+      'Add a Razorpay or PayU account to take card and UPI payments. Until one is enabled, customers cannot pay online.',
     kinds: {
       razorpay: 'Razorpay',
       stripe: 'Stripe',
@@ -29,6 +29,7 @@ export const paymentProvidersMessages = {
       key_secret: 'Key secret',
       webhook_secret: 'Webhook secret',
       secret_key: 'Secret key',
+      salt: 'Salt',
     },
     columns: {
       provider: 'Provider',
@@ -99,18 +100,26 @@ export const paymentProvidersMessages = {
       razorpayHint: 'Cards and UPI in India, with saved payment methods for renewals.',
       cashfreeHint:
         'Cards and UPI AutoPay in India through Cashfree Subscriptions; we raise every renewal charge ourselves.',
+      payuHint:
+        "Cards and UPI in India on PayU's payment page, with standing instructions for renewals.",
       appId: 'App id',
       appIdHint:
         'From the Cashfree Merchant Dashboard, Developers, API Keys (Payment Gateway). A sandbox app id starts with TEST.',
       appIdInvalid: 'A Cashfree app id is 8 to 64 letters and digits.',
       mode: 'Account',
       modeHint: "Test uses Cashfree's sandbox (no money moves); Live takes real payments.",
+      payuModeHint:
+        "Test uses PayU's test environment (test.payu.in, test keys); Live takes real money (secure.payu.in).",
       label: 'Name in the console',
       labelHint: 'For example "Razorpay India (live)".',
       keyId: 'Key id',
       keyIdHint:
         'From the Razorpay dashboard, Account and Settings, API keys: rzp_test_... or rzp_live_...',
       keyIdInvalid: 'A Razorpay key id starts with rzp_test_ or rzp_live_.',
+      payuKeyId: 'Merchant key',
+      payuKeyIdHint:
+        'From the PayU dashboard, Developer, API keys: the merchant key (letters and digits). The salt is the secret below.',
+      payuKeyIdInvalid: 'A PayU merchant key has 4 to 20 letters and digits.',
       keySecret: 'Key secret',
       webhookSecret: 'Webhook secret',
       secretHint: 'Stored encrypted. Only its last 4 characters are ever shown again.',
@@ -129,6 +138,8 @@ export const paymentProvidersMessages = {
         'It is disabled until you enable it. Add this webhook URL on the Cashfree Merchant Dashboard (Developers, Webhooks, Subscriptions), then run Test connection and Enable.',
       cashfreeWebhookNote:
         'Choose webhook version 2025-01-01 and the subscription events (authorisation, payment success and failure, status changes, refunds). Cashfree signs them with the secret key you entered; there is no separate webhook secret.',
+      payuDoneDescription:
+        'It is disabled until you enable it. Set this webhook URL for successful and failed payments on the PayU dashboard (Developer, Webhooks; PayU signs them with the salt), then run Test connection and Enable.',
       webhookUrl: 'Webhook URL',
       copy: 'Copy',
       copied: 'Copied',
@@ -141,6 +152,7 @@ export const paymentProvidersMessages = {
         'Fill in only what changes; an empty secret keeps the one saved. New keys clear the last connection test.',
       keySecretKeep: 'Key secret (leave empty to keep •••• {last4})',
       webhookSecretKeep: 'Webhook secret (leave empty to keep •••• {last4})',
+      saltKeep: 'Salt (leave empty to keep •••• {last4})',
       nothingChanged: 'Change the key id or enter a new secret.',
       next: 'Next',
       save: 'Change keys',

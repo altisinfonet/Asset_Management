@@ -189,6 +189,58 @@ test.describe('Plan and billing', () => {
 });
 
 /**
+ * PayU (ED-85 phase 2) in the mock build: a hosted checkout. The mock's stand-in for PayU's page records the answer
+ * and goes where the API's `303` sends the browser (Settings > Plan and billing with `checkout` and `result`); the
+ * page confirms through the API. Nothing is loaded from payu.in (checked).
+ */
+test.describe('Plan and billing with PayU', () => {
+  function noPayuRequests(page: Page): string[] {
+    const seen: string[] = [];
+    page.on('request', (request) => {
+      if (/payu\.in$/.test(new URL(request.url()).hostname)) seen.push(request.url());
+    });
+    return seen;
+  }
+
+  test("Upgrade leaves for PayU's page and comes back to Plan and billing on the new plan", async ({
+    page,
+  }) => {
+    const external = noPayuRequests(page);
+    await mockPlan(page, { plan: { key: 'free', provider: 'payu', assetsInUse: 10 } });
+    await gotoApp(page, '/settings/plan');
+    const starter = page.getByTestId('plan-offer-starter');
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹3,499 a month');
+    await starter.getByRole('button', { name: 'Upgrade to Starter' }).click();
+    // back from "PayU": the address carries the checkout, the page confirms it, then cleans the address
+    await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
+    await expect(page.getByText('You are now on the Starter plan.').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/settings\/plan\/?$/);
+    await expect(page.getByTestId('plan-subscription-state')).toHaveText('Paid');
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    expect(external).toEqual([]);
+  });
+
+  test('a payment PayU did not take: back on Plan and billing, nothing changed, try again', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => window.localStorage.setItem('at-mock-payu', 'failed'));
+    await mockPlan(page, { plan: { key: 'free', provider: 'payu', assetsInUse: 10 } });
+    await gotoApp(page, '/settings/plan');
+    await page
+      .getByTestId('plan-offer-pro')
+      .getByRole('button', { name: 'Upgrade to Pro' })
+      .click();
+    await expect(page.getByTestId('plan-hosted-return')).toHaveText(
+      'The payment did not go through, so your plan has not changed. You can try again.',
+    );
+    await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+  });
+});
+
+/**
  * Razorpay (ED-79, ED-85) in the mock build: the checkout is the mock's stand-in, so nothing is loaded from
  * razorpay.com (checked). The prices are our catalogue (plan decision 34), before GST.
  */

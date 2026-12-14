@@ -97,6 +97,20 @@ describe('renewal timing (ED-85, RBI e-mandates)', () => {
     // no limit (an international card): charged automatically
     expect(renewalSchedule(end, 12_978_820, null, config).needsApproval).toBe(false);
   });
+  it('a provider that makes us send its pre-debit notice first (PayU, 48 hours) is asked that much earlier', () => {
+    // asked 96 hours ahead: the notice now, the debit 48 hours later, still 48 hours before the renewal date
+    const payu = renewalSchedule(end, 412_882, 1_500_000, config, 48);
+    expect(payu).toEqual({ needsApproval: false, at: new Date('2027-04-27T00:00:00Z') });
+    expect(end.getTime() - (payu.at.getTime() + 48 * 3_600_000)).toBe(48 * 3_600_000);
+    // no notice of its own (Razorpay, Cashfree): as before
+    expect(renewalSchedule(end, 412_882, 1_500_000, config, null).at).toEqual(
+      new Date('2027-04-29T00:00:00Z'),
+    );
+    // an approval is not a debit: 7 days, whatever the notice
+    expect(renewalSchedule(end, 12_978_820, 1_500_000, config, 48).at).toEqual(
+      new Date('2027-04-24T00:00:00Z'),
+    );
+  });
   it('retries after a failed charge', () => {
     expect(retryHours({ BILLING_RETRY_HOURS: '48,72' })).toEqual([48, 72]);
   });

@@ -10,16 +10,16 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## 0.7.1 (unreleased) - Cashfree; card or UPI AutoPay chosen before the checkout
+## 0.7.1 (unreleased) - Cashfree, PayU; card or UPI AutoPay chosen before the checkout
 
-ED-85 phase 2. 360 operations (none added).
+ED-85 phase 2. 361 operations (PayU adds one).
 
 - **Changed, compatible:** `ProviderCheckout` gains the optional `session_id` and `environment` (`sandbox`,
   `production`), present only when `provider` is `cashfree` (open Cashfree's hosted subscription checkout with
   cashfree.js `subscriptionsCheckout`); confirm a Cashfree payment with `checkout_id` and
   `provider_response: { subscription_id }`. The operator's `cashfree` kind is now `available` (app id, `secret_key`,
   `mode` as chosen; a `TEST...` app id is test). A Cashfree checkout without a payer's mobile number answers `422
-  validation` with the pointer `/phone`. `provider-not-available` now names Stripe and PayU only.
+  validation` with the pointer `/phone`. `provider-not-available` now names Stripe only.
 
 **Card or UPI AutoPay chosen before the checkout.** A recurring Razorpay order carries one payment method (without one, Razorpay Checkout offers cards only), so the
 method is chosen before the checkout is created. 360 operations.
@@ -32,6 +32,18 @@ method is chosen before the checkout is created. 360 operations.
 - **Behaviour:** a `method` the provider does not take is `422 validation` at `/method` (field code
   `method-unavailable`); `card` without the payer's mobile number (`phone`, or the billing details') is `422` at
   `/phone` (`phone-required`). Nothing is recorded then. Without `method` nothing changes from 0.7.0.
+
+**PayU.** A hosted checkout reached by a form POST.
+
+- **Added:** `POST /v1/billing/checkout-return/{checkoutId}` (`returnFromHostedCheckout`): public, called by the
+  customer's browser from PayU's hosted page (form-encoded); always `303` to the web app with `checkout` and
+  `result`. `ProviderCheckout.form` (`action`, `method`, `fields`, or `null`): a hosted checkout the page submits as a
+  form (PayU); `provider` and `payment_provider` may now be `payu`.
+- **Changed, compatible:** `POST /v1/billing/webhooks/{providerId}` also takes `application/x-www-form-urlencoded`
+  (PayU's payment webhook, verified by its reverse hash).
+- Integrations that open the checkout themselves: when `form` is present, post its `fields` to its `action` instead
+  of opening Razorpay Checkout; afterwards confirm with `checkout_id` alone (`POST /v1/plan/checkout/confirm`, or the
+  same sign-up or new-organisation call with `checkout_id` and an empty `provider_response`).
 
 ## 0.7.0 - 2026-12-14 - Payments: several providers, our renewals and GST invoices
 

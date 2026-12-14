@@ -360,6 +360,12 @@ const envSchema = z
     /** Razorpay's API (tests and the fake Razorpay server only; https://api.razorpay.com in every real use). */
     RAZORPAY_API_BASE_URL: z.url().default('https://api.razorpay.com'),
     /**
+     * Tests and the fake PayU server only (ED-85 phase 2): one base for PayU's hosted checkout (`<base>/_payment`) and
+     * server API (`<base>/merchant/postservice.php?form=2`). Unset in every real use: the provider's mode decides
+     * (test: test.payu.in; live: secure.payu.in and info.payu.in).
+     */
+    PAYU_BASE_URL: z.url().optional(),
+    /**
      * Cashfree's Payment Gateway API (tests and the fake Cashfree server only). Unset in every real use: a provider in
      * test mode calls https://sandbox.cashfree.com/pg, one in live mode https://api.cashfree.com/pg.
      */

@@ -126,9 +126,10 @@ You cannot move to a plan that allows fewer active assets than you use: retire o
 
 ### Paying online
 
-Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay** or **Cashfree**,
-Indian payment companies); you see one checkout and never choose. We never see or keep your card details: you type them into the
-payment company's own window. **Your subscription, its renewals and your invoices are ours** (since 0.7.0).
+Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay**, **Cashfree**
+or **PayU**, Indian payment companies); you see one checkout and never choose. We never see or keep your card details:
+you type them into the payment company's own window or page. **Your subscription, its renewals and your invoices are
+ours** (since 0.7.0).
 
 **Prices.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between **Monthly** and
 **Yearly**. Each plan shows its price in rupees **+ GST** (Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month
@@ -148,11 +149,14 @@ issued keep the details they were issued with.
    does not ask.
 2. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
 3. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
-   chose (a card, debit or credit, or your UPI app). Besides paying, you **allow the renewals** to be charged the same
-   way: your bank or UPI app asks you to approve this once. To pay the other way, close the window, choose again and
-   press the button again.
+   chose (a card, debit or credit, or your UPI app); with **PayU** your browser goes to PayU's payment page instead and
+   comes back afterwards. Besides paying, you **allow the renewals** to be charged the same way: your bank or UPI app
+   asks you to approve this once. To pay the other way, close the window (or go back from PayU's page), choose again
+   and press the button again.
 4. When the payment goes through, the page checks it with our server and shows your new plan. If you close the window
-   before paying, nothing was paid and your plan has not changed.
+   before paying, nothing was paid and your plan has not changed. Back from PayU's page, **Settings > Plan and
+   billing** shows the new plan, or says "Your bank has not confirmed the payment yet" (the plan changes as soon as it
+   does; do not pay again) or "The payment did not go through" (nothing changed; try again).
 
 The plan starts at once. Your **GST tax invoice** is emailed and listed under **Invoices** (see below).
 
@@ -197,7 +201,8 @@ refused as usual: retire or archive assets, or move to a bigger plan. Free and p
 
 **Creating an organisation on a paid plan.** When you sign up, or use **Create an organisation**, and choose
 **Create on Starter** or **Create on Pro**, the checkout opens first; the organisation is created as soon as the
-payment is confirmed. If the window closes after you paid, try again within 7 days: the payment you made is used and
+payment is confirmed (with PayU your browser goes to PayU's page and comes back to **Finishing your payment**, which
+creates the organisation and opens it; use the same browser tab). If the window closes after you paid, try again within 7 days: the payment you made is used and
 you are not charged twice. If no organisation is created within 7 days, we cancel the subscription and refund the
 payment in full, and you get an email and a credit note (your bank shows the refund within 5-7 working days).
 

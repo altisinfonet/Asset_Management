@@ -1,7 +1,9 @@
-import { Controller, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Controller, Header, HttpCode, Inject, Param, Post, Redirect, Req } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { NoIdempotencyKey, Public } from '../auth/index.js';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
 import { IdentityDb } from '../identity/index.js';
 import { problem, ZodValidationPipe } from '../platform/index.js';
 import { BillingEngine } from './engine.service.js';
@@ -14,6 +16,7 @@ export const WEBHOOK_PATH_PATTERN =
   /^\/v1\/billing\/(?:webhooks\/[0-9a-fA-F-]{36}|razorpay\/webhook)$/;
 
 const providerParam = z.object({ providerId: z.uuid() }).strict();
+const checkoutParam = z.object({ checkoutId: z.uuid() }).strict();
 
 /**
  * The payment providers' webhooks (tag Billing, ED-85): `POST /v1/billing/webhooks/{providerId}`, one URL per
@@ -27,7 +30,40 @@ export class PaymentWebhookController {
   constructor(
     private readonly engine: BillingEngine,
     private readonly identity: IdentityDb,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /**
+   * A hosted checkout's return (PayU, ED-85 phase 2): the provider's page posts the customer's browser here (surl and
+   * furl) with its answer as a form. Public (a cross-site form POST carries no session cookie, no CSRF token, no
+   * Idempotency-Key): the provider's hash over OUR order id and amount is the credential, and the payment is then
+   * asked of the provider itself before anything changes. Always `303` to the web app: Settings > Plan and billing
+   * for an organisation, the sign-up's payment return otherwise, with `checkout` (our payment id) and `result`
+   * (`paid`, `pending`, `failed`); the page confirms through the API with the session. Never shows the answer.
+   */
+  @Post('checkout-return/:checkoutId')
+  @Public()
+  @NoIdempotencyKey()
+  @HttpCode(303)
+  @Redirect(undefined, 303)
+  @Header('Cache-Control', 'no-store')
+  async checkoutReturn(
+    @Param(new ZodValidationPipe(checkoutParam, 'params')) params: { checkoutId: string },
+    @Req() req: FastifyRequest,
+  ) {
+    const body = req.body;
+    const fields: Record<string, string> = {};
+    if (body && typeof body === 'object') {
+      for (const [k, v] of Object.entries(body as Record<string, unknown>).slice(0, 120)) {
+        if (/^[A-Za-z0-9_]{1,60}$/.test(k) && typeof v === 'string') fields[k] = v.slice(0, 2000);
+      }
+    }
+    const { result, owner } = await this.engine.checkoutReturn(params.checkoutId, fields);
+    const web = this.config.WEB_BASE_URL.replace(/\/+$/, '');
+    const page = owner === 'signup' ? '/signup/payment-return/' : '/settings/plan/';
+    const query = new URLSearchParams({ checkout: params.checkoutId, result }).toString();
+    return { url: `${web}${page}?${query}`, statusCode: 303 };
+  }
 
   @Post('webhooks/:providerId')
   @Public()

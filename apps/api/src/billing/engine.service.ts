@@ -120,6 +120,8 @@ export interface ProviderCheckoutDto {
   order_id: string | null;
   customer_id: string | null;
   recurring: boolean;
+  /** A hosted checkout reached by a form POST (PayU): the page posts these fields there; null for a script checkout. */
+  form: { action: string; method: 'POST'; fields: Record<string, string> } | null;
   /** Cashfree only: the checkout session cashfree.js opens, and its `mode`. */
   session_id?: string;
   environment?: 'sandbox' | 'production';
@@ -234,20 +236,23 @@ export function checkMandateMethod(
 
 /**
  * When a renewal is asked for (ED-85): a charge on the mandate `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date
- * (the provider's pre-debit notification goes out at least 24 hours before the debit, RBI); a renewal above the
- * provider's limit of automatic debits (INR 15,000) is approved by the customer instead, and the approval is asked for
- * `BILLING_APPROVAL_LEAD_DAYS` (7) before the renewal date. Pure, for the unit tests.
+ * (the provider's pre-debit notification goes out at least 24 hours before the debit, RBI), plus the provider's own
+ * pre-debit notice where it makes us send one before it debits (`noticeHours`; PayU 48: asked 96 hours ahead, debited
+ * 48 hours ahead); a renewal above the provider's limit of automatic debits (INR 15,000) is approved by the customer
+ * instead, and the approval is asked for `BILLING_APPROVAL_LEAD_DAYS` (7) before the renewal date. Pure, for the unit
+ * tests.
  */
 export function renewalSchedule(
   periodEnd: Date,
   amount: number,
   limit: number | null,
   config: Pick<AppConfig, 'BILLING_DEBIT_LEAD_HOURS' | 'BILLING_APPROVAL_LEAD_DAYS'>,
+  noticeHours: number | null = null,
 ): { needsApproval: boolean; at: Date } {
   const needsApproval = limit !== null && amount > limit;
   const lead = needsApproval
     ? config.BILLING_APPROVAL_LEAD_DAYS * DAY_MS
-    : config.BILLING_DEBIT_LEAD_HOURS * 3_600_000;
+    : (config.BILLING_DEBIT_LEAD_HOURS + Math.max(0, noticeHours ?? 0)) * 3_600_000;
   return { needsApproval, at: new Date(periodEnd.getTime() - lead) };
 }
 
@@ -566,6 +571,7 @@ export class BillingEngine {
         order_id: started.checkout.orderId,
         customer_id: started.checkout.customerId,
         recurring: started.checkout.recurring,
+        form: started.checkout.form ?? null,
         ...sessionOf(started.checkout),
         amount: amounts.total,
         currency,
@@ -632,6 +638,59 @@ export class BillingEngine {
     return (await this.subscription(sub.id))!;
   }
 
+  /**
+   * A hosted checkout's return (PayU, ED-85 phase 2): the provider posts the customer's browser back to
+   * `POST /v1/billing/checkout-return/{checkoutId}` (no session: a cross-site form POST carries no cookie). The
+   * provider's answer is verified like a confirmation (its hash over OUR order id and amount, then the payment asked of
+   * the provider itself) and a verified payment is marked paid here; the browser is then sent to the page that
+   * confirms it through the API with the session (`result`: `paid`, `pending` or `failed`). Nothing in the answer is
+   * trusted on its own; a refused answer changes nothing.
+   */
+  async checkoutReturn(
+    checkoutId: string,
+    response: CheckoutResponse,
+  ): Promise<{ result: 'paid' | 'pending' | 'failed'; owner: 'tenant' | 'signup' | null }> {
+    const pay = await this.payment(Prisma.sql`id = ${checkoutId}::uuid`);
+    if (!pay || !pay.provider_order_id) return { result: 'failed', owner: null };
+    const sub = await this.subscription(pay.subscription_id);
+    const owner = sub?.tenant_id ? 'tenant' : 'signup';
+    if (pay.status === 'paid') return { result: 'paid', owner };
+    if (pay.status !== 'created') return { result: 'failed', owner };
+    const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
+    if (!provider) return { result: 'failed', owner };
+    try {
+      const result = await provider.adapter.verifyCheckout(
+        {
+          providerOrderId: pay.provider_order_id,
+          amount: n(pay.amount_total),
+          currency: pay.currency,
+        },
+        response,
+      );
+      await this.markPaid(
+        pay,
+        {
+          providerPaymentId: result.providerPaymentId!,
+          providerOrderId: pay.provider_order_id,
+          mandate: result.mandate,
+        },
+        { cause: 'checkout' },
+      );
+      return { result: 'paid', owner };
+    } catch (err) {
+      if (err instanceof VerificationError) {
+        if (err.reason === 'status_pending') return { result: 'pending', owner };
+        if (err.reason !== 'status_failure') {
+          this.logger.warn(`checkout return of ${pay.id} refused: ${err.reason}`);
+        }
+        return { result: 'failed', owner };
+      }
+      // the provider could not be asked: its webhook (or the page's own confirmation) completes the payment
+      this.logger.warn(`checkout return of ${pay.id}: the provider could not be asked`);
+      return { result: 'pending', owner };
+    }
+  }
+
   // ---------------------------------------------------------------------------------- paid / failed
 
   /**
@@ -694,7 +753,13 @@ export class BillingEngine {
         }
       }
       const renewalTotal = n(pay.amount_total);
-      const schedule = renewalSchedule(end, renewalTotal, limit, this.config);
+      const schedule = renewalSchedule(
+        end,
+        renewalTotal,
+        limit,
+        this.config,
+        provider?.adapter.preDebitNoticeHours?.() ?? null,
+      );
       const wasLate =
         sub.status === 'grace' || sub.status === 'past_due' || sub.status === 'pending_approval';
       await itx.$executeRaw`
@@ -1526,6 +1591,7 @@ export class BillingEngine {
         order_id: started.checkout.orderId,
         customer_id: started.checkout.customerId,
         recurring: started.checkout.recurring,
+        form: started.checkout.form ?? null,
         ...sessionOf(started.checkout),
         amount: n(pay.amount_total),
         currency: pay.currency,

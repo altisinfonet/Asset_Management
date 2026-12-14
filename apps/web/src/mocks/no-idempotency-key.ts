@@ -16,6 +16,8 @@ export const NO_IDEMPOTENCY_KEY_ROUTES = [
   'POST /v1/billing/razorpay/webhook',
   // ED-85: one webhook URL per payment provider, called by the provider only
   'POST /v1/billing/webhooks/:providerId',
+  // ED-85 phase 2: the browser's way back from PayU's hosted page (a form POST from PayU, never the web client)
+  'POST /v1/billing/checkout-return/:checkoutId',
   'POST /v1/integrations/snipeit/test',
   'POST /v1/webhooks',
   'POST /v1/webhooks/:id/rotate-secret',

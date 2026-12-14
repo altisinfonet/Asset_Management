@@ -48,6 +48,8 @@ export {
   CashfreeError,
 } from './cashfree/cashfree-api.js';
 export { webhookSignature as cashfreeWebhookSignature } from './cashfree/signatures.js';
+export { PayuAdapter } from './adapters/payu.js';
+export { PayuApi, PayuError } from './payu/payu-api.js';
 export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';
 export {
   buildAdapter,

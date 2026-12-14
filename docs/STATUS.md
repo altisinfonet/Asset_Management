@@ -1106,9 +1106,13 @@ external pen test wait on the founder.
   enable, disable, remove) and routing rules, Razorpay reworked to recurring payments (no Razorpay Subscriptions), a
   fake provider for tests. Verified against Razorpay test mode (10 of 10).
 - **Next (phase 2, 0.7.x):** ~~Cashfree~~ **built** (unreleased 0.7.1: Subscriptions with an ON_DEMAND plan, we raise
-  every charge; checked against recorded fixtures and a fake Cashfree, not yet against the sandbox: FOUNDER-TODO); the
-  Stripe and PayU adapters; moving saved payment methods off a disabled provider; an operator Refund action with its
-  credit note.
+  every charge; checked against recorded fixtures and a fake Cashfree, not yet against the sandbox: FOUNDER-TODO);
+  ~~PayU~~ **built** (unreleased 0.7.1, AUDIT B.96: hosted checkout by a form POST with the hash made on the server,
+  the browser's return verified with PayU (`verify_payment`), standing instructions on cards and UPI AutoPay, our
+  pre-debit notification then the debit 48 h before the renewal date, webhooks, refunds, revoke; checked against
+  PayU's test environment with its public test merchant (9 of 9), the founder's own test account and a payment by hand
+  still to do); the Stripe adapter; moving saved payment methods off a disabled provider; an operator Refund action
+  with its credit note.
 
 ## 4. Waiting on the founder 👤
 

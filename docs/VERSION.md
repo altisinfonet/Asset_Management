@@ -59,11 +59,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   "Complete the payment at Cashfree" dialog (**I have paid**, **Cancel**, **Open the payment page again**).
 - `apps/api/scripts/cashfree-live-test.mjs`: an opt-in check against Cashfree's sandbox (keys from environment
   variables only).
+- **PayU** as a payment provider (ED-85 phase 2): in the operator console's **Payment providers**, Add provider >
+  PayU with the merchant key, the salt (encrypted) and the mode (test or live). Customers routed to PayU go to
+  **PayU's payment page** and come back to Settings > Plan and billing (a paid sign-up or a new organisation to its
+  own return page); the payment is checked with PayU before anything changes. The first payment also sets up a card
+  standing instruction or UPI AutoPay; renewals: our pre-debit notification through PayU, then the debit about 48 hours
+  before the renewal date (the scheduler asks a PayU renewal earlier by PayU's 48-hour notice); above INR 15,000
+  the customer approves as before. Webhooks, refunds and the cancel of a mandate through
+  PayU. An opt-in live check against PayU's test environment (`apps/api/scripts/payu-live-test.mjs`).
+- API: `POST /v1/billing/checkout-return/{checkoutId}` (public: PayU's page posts the browser back; `303` to the web
+  app); `ProviderCheckout.form` (the hosted checkout's page and fields); the provider webhook also takes PayU's form
+  posts (361 operations in all).
 
 ### Changed
 
 - The edge's `form-action` allows `https://sandbox.cashfree.com` and `https://api.cashfree.com` (cashfree.js posts its
-  checkout form there).
+  checkout form there) and `https://*.payu.in` (PayU's hosted checkout form; CloudFront and Caddy copies).
+- Renewals: a provider that needs its own pre-debit notice before the debit (PayU, 48 hours) is asked that much
+  earlier, so its debit still lands about two days before the renewal date.
 - A checkout through Cashfree without a mobile number answers `422 validation` on `/phone` (Cashfree requires one);
   approving a renewal uses the number of the first checkout when the billing details hold none.
 - "The payment page could not be loaded" names `sdk.cashfree.com` as well.
@@ -83,6 +96,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   provider restricted to one method asks nothing, as before. API (additive): `method` on the checkout-starting
   operations, `payment_methods` on the plan, the card subscription and the sign-up step; a method the provider does not
   take or a card without a mobile number is `422` before anything is recorded (AUDIT B.95).
+
+### Upgrade notes
+
+- No migration.
 
 ---
 

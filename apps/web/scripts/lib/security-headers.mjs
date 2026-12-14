@@ -26,12 +26,18 @@
  * https://sandbox.cashfree.com/pg/view/sessions/checkout/subs for a test account, https://api.cashfree.com/... live).
  * So `form-action` allows those two hosts besides 'self'. When SR-16 adds a script policy, it must allow
  * `script-src https://sdk.cashfree.com`.
+ *
+ * PayU (ED-85 phase 2): its hosted checkout is a FORM POST from the plan page (and paid sign-up) to
+ * https://secure.payu.in/_payment (test mode https://test.payu.in/_payment), so `form-action` allows PayU's hosts
+ * (`https://*.payu.in`: browsers also check the redirects of a form submission, and PayU's page may move on to
+ * another of its hosts).
+ * PayU then posts the browser back to our API (`/v1/billing/checkout-return/...`, same origin).
  */
 export const EDGE_CSP = [
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "object-src 'none'",
-  "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com",
+  "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in",
 ].join('; ');
 
 /** @type {Readonly<Record<string, string>>} */

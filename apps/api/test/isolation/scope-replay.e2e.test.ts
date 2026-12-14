@@ -1236,6 +1236,8 @@ describe.skipIf(!dbEnabled)(
         "public, Razorpay's webhook (ED-79, deprecated in ED-85): no tenant credential, the signature is the credential (test/billing/razorpay)",
       'post /v1/billing/webhooks/:providerId':
         "public, a payment provider's webhook (ED-85): no tenant credential, the signature is the credential (test/billing/payments)",
+      'post /v1/billing/checkout-return/:checkoutId':
+        "public, the browser's way back from PayU's hosted page (ED-85 phase 2): no tenant credential, PayU's hash and verify_payment are the credential (test/billing/payu)",
       'get /healthz': 'probe: no tenant data',
       'get /readyz': 'probe: no tenant data',
       'get /v1/health': 'probe: no tenant data',

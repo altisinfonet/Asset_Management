@@ -5045,6 +5045,44 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   The opt-in live check (`scripts/razorpay-live-test.mjs`) now also creates a recurring order with `method: card` and
   one with `method: upi`.
 
+### B.96 PayU India: hosted checkout, standing instructions, our pre-debit notification - 2026-12-14 (unreleased, in 0.7.1)
+
+- **Scope:** ED-85 phase 2: the PayU adapter (`adapters/payu.ts`, `payu/`), the browser's way back from PayU's hosted
+  page (`POST /v1/billing/checkout-return/{checkoutId}`, `303` to Settings > Plan and billing or
+  `/signup/payment-return/`), `ProviderCheckout.form`, PayU's form webhooks, the operator console's PayU (merchant
+  key, salt, mode), the web's hosted checkout (`lib/plan/hosted-checkout.ts`, a `sessionStorage` note of what to send
+  again for a paid creation). No migration. Flow chosen: PayU's own hosted checkout with `si_details` (cards and UPI
+  AutoPay on PayU's page, the first payment taken at once) rather than PayU's newer Subscriptions REST API, because
+  plans, invoices and renewal dates stay ours (ED-85) and the postservice API needs only the key and the salt.
+- **Security review:** (1) the salt never leaves the server: every request hash is computed by the API; tests check
+  the checkout answer and the console's answers carry no salt. (2) the way back is public (a cross-site form POST has
+  no cookie): the reverse SHA-512 hash (constant time) over OUR txnid and amount, then `verify_payment` asked of PayU
+  (success, our amount, the same payment id) before anything changes; a "paid" in the web address proves nothing (the
+  page's confirmation is refused unless the payment is already paid); the redirect target is fixed to
+  `WEB_BASE_URL` (no open redirect). (3) payment webhooks verified by the same reverse hash, mandate webhooks by
+  theirs; refund notifications carry no hash and are only noted. (4) a renewal debit is keyed by its unique txnid and
+  `verify_payment` is asked first, so a re-run never debits twice. (5) web CSP `form-action 'self' https://*.payu.in`
+  (only PayU's hosts). (6) gitleaks: the fake PayU's key and salt are generated at run time.
+- **RBI pre-debit notification:** PayU does NOT send it on its own; the merchant must call `pre_debit_SI` at least
+  48 hours before the debit (PayU then notifies the customer). Built: the adapter declares `preDebitNoticeHours()` =
+  48 and the scheduler asks a PayU renewal `BILLING_DEBIT_LEAD_HOURS` + 48 = 96 hours ahead (`renewalSchedule`,
+  unit-tested with the injected clock); the request sends the notification, the hourly polling makes the debit
+  (`si_transaction`) once 48 hours have passed (UPI outside NPCI's peak hours), about 48 hours before the renewal
+  date. Card or UPI AutoPay (AUDIT B.95) applies to PayU too: `mandateMethods()` honours the console's setting and the
+  customer's choice goes into `enforce_paymethod`.
+- **Verified against PayU's test environment** (`apps/api/scripts/payu-live-test.mjs`, with PayU's public test
+  merchant, 2026-12-14): 9 of 9: the SI checkout form's request hash accepted by test.payu.in (a redirect to its
+  payment page), a flipped hash refused, the connection test, the reverse hash both ways, `verify_payment` of our
+  txnid, and `pre_debit_SI`, `cancel_refund_transaction`, `mandate_revoke` hashes accepted (PayU's own refusals for
+  unknown ids). Not verified without the founder's account and a payment by hand: the answer posted back after a real
+  payment, a real mandate and debit, the webhooks.
+- **Tests:** unit `payu/payu.test.ts` (13: hashes, checkout form, verify good/bad hash/amount/txnid/pending/failure,
+  renewal pre-debit then debit captured/failed/in progress/refused, UPI peak hours, webhooks, refund, cancel,
+  connection test) against `test/support/fake-payu.ts` (recorded answer shapes, its own hashes); e2e
+  `test/billing/payu.e2e.test.ts` (10), direct and through PgBouncer; web unit (hosted checkout, Plan and billing's
+  way back, the paid creation's return page, operator Add provider) and mock e2e (Plan and billing with PayU, Add
+  provider PayU).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

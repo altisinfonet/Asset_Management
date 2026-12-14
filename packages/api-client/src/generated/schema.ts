@@ -1431,6 +1431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/checkout-return/{checkoutId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return from a hosted checkout (PayU)
+         * @description **Public, reached by the customer's browser from the provider's hosted checkout** (PayU's `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider's answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up's payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider's webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).
+         */
+        post: operations["returnFromHostedCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/razorpay/webhook": {
         parameters: {
             query?: never;
@@ -1463,7 +1483,7 @@ export interface paths {
         put?: never;
         /**
          * Payment provider webhook
-         * @description **Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.
+         * @description **Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted.
          */
         post: operations["receivePaymentWebhook"];
         delete?: never;
@@ -3995,7 +4015,7 @@ export interface paths {
         };
         /**
          * Payment providers
-         * @description The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider's dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay now; Stripe, Cashfree, PayU in phase 2).
+         * @description The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider's dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay, Cashfree and PayU now; Stripe in phase 2).
          */
         get: operations["listOperatorPaymentProviders"];
         put?: never;
@@ -11959,7 +11979,7 @@ export interface components {
             /** @description The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise). */
             offers: components["schemas"]["PlanOffer"][];
             /**
-             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `payu`.
+             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree`, `payu` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`.
              * @enum {string}
              */
             payment_provider: "none" | "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -12378,7 +12398,7 @@ export interface components {
         /** @description What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`; or Cashfree's hosted subscription checkout, `cashfree.js` from sdk.cashfree.com, with `session_id` and `environment`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; Cashfree: `provider_response` with `subscription_id`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived). */
         ProviderCheckout: {
             /**
-             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; Cashfree's hosted subscription checkout (cashfree.js) with `session_id` and `environment`. Clients must accept values they do not know.
+             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`.
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -12468,6 +12488,29 @@ export interface components {
             amount: number;
             /** @example INR */
             currency: string;
+            /** @description A hosted checkout reached by a form POST (PayU): the page submits a form with `fields` to `action` (the browser leaves the app); PayU sends the browser back through `POST /v1/billing/checkout-return/{checkoutId}`, which lands on Settings > Plan and billing (or the sign-up) with `checkout` and `result`. `null` (or absent) for a script checkout (Razorpay Checkout). */
+            form?: {
+                /**
+                 * Format: uri
+                 * @description The provider's hosted checkout page the browser posts the form to (PayU: `https://secure.payu.in/_payment`, test mode `https://test.payu.in/_payment`).
+                 * @example https://secure.payu.in/_payment
+                 */
+                action: string;
+                /** @enum {string} */
+                method: "POST";
+                /**
+                 * @description Every field to post, exactly as answered (PayU: `key`, `txnid`, `amount`, `productinfo`, `firstname`, `email`, `phone`, `udf1`, `udf2`, `surl`, `furl`, `hash`, and for the saved payment method `api_version`, `si`, `si_details`, `enforce_paymethod`). The hash is computed on the server; the secret never reaches the browser.
+                 * @example {
+                 *       "key": "EXAMPL",
+                 *       "txnid": "atEXAMPLEonly0001",
+                 *       "amount": "4128.82",
+                 *       "hash": "..."
+                 *     }
+                 */
+                fields: {
+                    [key: string]: string;
+                };
+            } | null;
         };
         /** @description The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment. */
         CardSubscription: {
@@ -12527,7 +12570,7 @@ export interface components {
             renewal_in_progress: boolean;
             /**
              * Format: date
-             * @description When the renewal is asked for: 2 days before `renews_on` for a charge on the saved payment method, 7 days before for an approval.
+             * @description When the renewal is asked for: 2 days before `renews_on` for a charge on the saved payment method (4 days with PayU, which debits only 48 hours after the pre-debit notification we send: the debit still lands 2 days before), 7 days before for an approval.
              */
             next_charge_on: string | null;
             /**
@@ -12689,7 +12732,7 @@ export interface components {
         /** @description Read-only: the organisation's subscription of the payments engine (ED-85) and the provider it uses. */
         OperatorPlanSubscription: {
             /**
-             * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -13398,7 +13441,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -13457,7 +13500,7 @@ export interface components {
             data: components["schemas"]["PaymentProvider"][];
             kinds: {
                 /**
-                 * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+                 * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
                  * @enum {string}
                  */
                 kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -13469,7 +13512,7 @@ export interface components {
         };
         PaymentProviderCreate: {
             /**
-             * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -21414,7 +21457,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       }
                      *     }
                      */
@@ -22402,6 +22455,67 @@ export interface operations {
             };
         };
     };
+    returnFromHostedCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Our payment (`checkout.checkout_id`): part of the `surl` and `furl` the server gave the provider. */
+                checkoutId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "mihpayid": "40311111111",
+                 *       "status": "success",
+                 *       "txnid": "atEXAMPLEonly0001",
+                 *       "amount": "4128.82",
+                 *       "key": "EXAMPL",
+                 *       "hash": "..."
+                 *     }
+                 */
+                "application/x-www-form-urlencoded": {
+                    [key: string]: string;
+                };
+            };
+        };
+        responses: {
+            /** @description To the web app's page that confirms the payment (`Location`), with `checkout` and `result`. */
+            303: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description The web app: `/settings/plan/?checkout=...&result=paid|pending|failed` or `/signup/payment-return/?...`. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a form, or the checkout id is not a uuid. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     receiveRazorpayWebhook: {
         parameters: {
             query?: never;
@@ -22558,6 +22672,19 @@ export interface operations {
                  *     }
                  */
                 "application/json": components["schemas"]["RazorpayWebhookEvent"];
+                /**
+                 * @example {
+                 *       "mihpayid": "40311111111",
+                 *       "status": "success",
+                 *       "txnid": "atEXAMPLEonly0001",
+                 *       "amount": "4128.82",
+                 *       "key": "EXAMPL",
+                 *       "hash": "..."
+                 *     }
+                 */
+                "application/x-www-form-urlencoded": {
+                    [key: string]: string;
+                };
             };
         };
         responses: {
@@ -39271,7 +39398,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -39611,7 +39748,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -39887,7 +40034,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -40267,7 +40424,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -40548,7 +40715,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -43426,7 +43603,17 @@ export interface operations {
                      *         "session_id": "subs_session_EXAMPLEonly",
                      *         "environment": "sandbox",
                      *         "amount": 412882,
-                     *         "currency": "INR"
+                     *         "currency": "INR",
+                     *         "form": {
+                     *           "action": "https://secure.payu.in/_payment",
+                     *           "method": "POST",
+                     *           "fields": {
+                     *             "key": "EXAMPL",
+                     *             "txnid": "atEXAMPLEonly0001",
+                     *             "amount": "4128.82",
+                     *             "hash": "..."
+                     *           }
+                     *         }
                      *       }
                      *     }
                      */

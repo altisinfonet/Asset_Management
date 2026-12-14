@@ -47,7 +47,7 @@ const SECRETS: Record<Kind, string[]> = {
   razorpay: ['key_secret', 'webhook_secret'],
   stripe: ['secret_key', 'webhook_secret'],
   cashfree: ['secret_key'],
-  payu: ['merchant_salt'],
+  payu: ['salt'],
   fake: [],
 };
 const KEY_ID_LABEL: Record<Kind, string | null> = {
@@ -57,7 +57,7 @@ const KEY_ID_LABEL: Record<Kind, string | null> = {
   payu: 'Merchant key',
   fake: null,
 };
-const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'fake'];
+const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'fake'];
 const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]{6,40}$/;
 const CASHFREE_APP_ID = /^[A-Za-z0-9]{8,64}$/;
@@ -299,7 +299,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
     }
     if (!AVAILABLE.includes(kind)) {
       return problem(422, 'provider-not-available', 'Payment provider not available yet', {
-        detail: `${kind} is not available yet (phase 2). Razorpay and Cashfree can be added now.`,
+        detail: `${kind} is not available yet (phase 2). Razorpay, Cashfree and PayU can be added now.`,
       });
     }
     const label = typeof body.label === 'string' ? body.label.trim() : '';

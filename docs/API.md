@@ -224,7 +224,7 @@ Generated from the root `x-problem-codes` of the contract: **80 codes**. Branch 
 | 413       | `payload-too-large`              | The request body exceeds the size limit. For attachments: the file is larger than the organisation's upload cap (see `GET /v1/settings/files`) or than the size declared when the upload was started.                                                                                                                                                                                                                                                                                                                           |
 | 415       | `unsupported-media-type`         | The Content-Type is not supported. For attachments: the file type is not on the allow-list (images, PDF, Office documents, CSV; never SVG or HTML), or its content does not match the declared type or extension.                                                                                                                                                                                                                                                                                                               |
 | 422       | `idempotency-key-reuse`          | The Idempotency-Key was already used with a different request body.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 422       | `provider-not-available`         | This kind of payment provider is not built yet (Stripe and PayU come in phase 2, ED-85), or the fake provider in production.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 422       | `provider-not-available`         | This kind of payment provider is not built yet (Stripe comes in phase 2, ED-85), or the fake provider in production.                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 422       | `validation`                     | Validation failed; see errors[] (JSON pointer + message + field code).                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 426       | `app-update-required`            | The request's `X-App-Version` is older than the oldest app version this server serves (`min_app_version` in the problem and in `GET /v1/capabilities`). Nothing was done: update the app, then send the request again.                                                                                                                                                                                                                                                                                                          |
 | 428       | `precondition-required`          | `If-Match` is required for this operation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -413,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **360 operations on 261 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **361 operations on 262 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -1020,10 +1020,11 @@ Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, 
 
 The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.
 
-| Method | Path                                | Permission | Requires | Purpose                  |
-| ------ | ----------------------------------- | ---------- | -------- | ------------------------ |
-| POST   | `/v1/billing/razorpay/webhook`      | public     | -        | Razorpay webhook         |
-| POST   | `/v1/billing/webhooks/{providerId}` | public     | -        | Payment provider webhook |
+| Method | Path                                       | Permission | Requires | Purpose                              |
+| ------ | ------------------------------------------ | ---------- | -------- | ------------------------------------ |
+| POST   | `/v1/billing/checkout-return/{checkoutId}` | public     | -        | Return from a hosted checkout (PayU) |
+| POST   | `/v1/billing/razorpay/webhook`             | public     | -        | Razorpay webhook                     |
+| POST   | `/v1/billing/webhooks/{providerId}`        | public     | -        | Payment provider webhook             |
 
 ### Support
 

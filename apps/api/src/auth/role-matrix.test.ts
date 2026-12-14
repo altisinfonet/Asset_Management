@@ -89,6 +89,8 @@ describe('contract coverage', () => {
         'receiveRazorpayWebhook',
         // ED-85: a payment provider's webhook (its signature over the raw body is the credential)
         'receivePaymentWebhook',
+        // ED-85 phase 2: the browser's way back from PayU's hosted page (PayU's hash, then verify_payment, decide)
+        'returnFromHostedCheckout',
         // ED-80: the mailed links of "Delete my account" (the single-use token is the credential)
         'confirmAccountDeletion',
         'cancelAccountDeletion',

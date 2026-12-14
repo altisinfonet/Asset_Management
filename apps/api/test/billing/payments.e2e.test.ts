@@ -264,7 +264,15 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       available: true,
       secrets: ['key_secret', 'webhook_secret'],
     });
-    expect(list.body.kinds.find((k: { kind: string }) => k.kind === 'payu').available).toBe(false);
+    expect(list.body.kinds.find((k: { kind: string }) => k.kind === 'stripe').available).toBe(
+      false,
+    );
+    // PayU is built (ED-85 phase 2): the merchant key and the salt
+    expect(list.body.kinds.find((k: { kind: string }) => k.kind === 'payu')).toMatchObject({
+      available: true,
+      key_id_label: 'Merchant key',
+      secrets: ['salt'],
+    });
 
     // enable needs a passing test
     const early = await op.post(`/v1/operator/payment-providers/${added.body.id}/enable`);

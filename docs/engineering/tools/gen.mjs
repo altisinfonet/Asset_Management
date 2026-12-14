@@ -195,7 +195,7 @@ const PROBLEM_CODES = {
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
-  'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe and PayU come in phase 2, ED-85), or the fake provider in production.'],
+  'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe comes in phase 2, ED-85), or the fake provider in production.'],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
   'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
@@ -5839,7 +5839,7 @@ S_.Me.required.push('mfa_policy');
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
   const KINDS = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
-  const KIND = en(KINDS, { description: 'The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).' });
+  const KIND = en(KINDS, { description: 'The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).' });
   const PROVIDER_502 = { codes: ['payment-provider-error'], text: 'The payment provider could not be reached or refused the request. Nothing was changed; try again.' };
   const SUB_STATUS = ['incomplete', 'active', 'pending_approval', 'past_due', 'grace', 'cancelled', 'lapsed', 'replaced', 'abandoned'];
   const NULL_METHOD = { type: ['string', 'null'], enum: ['card', 'upi', null] };
@@ -5879,7 +5879,7 @@ S_.Me.required.push('mfa_policy');
     current_period_start: ndt({ description: 'The start of the period paid for.' }),
     approval_required: bool({ description: 'The renewal (or a failed one) waits for the customer: `POST /v1/plan/subscription/approve-renewal` opens a checkout for it.' }),
     renewal_in_progress: bool({ description: 'A renewal charge was asked of the saved payment method and its result is not in yet (the bank or UPI app notified the payer at least 24 hours before the debit).' }),
-    next_charge_on: ndate({ description: 'When the renewal is asked for: 2 days before `renews_on` for a charge on the saved payment method, 7 days before for an approval.' }),
+    next_charge_on: ndate({ description: 'When the renewal is asked for: 2 days before `renews_on` for a charge on the saved payment method (4 days with PayU, which debits only 48 hours after the pre-debit notification we send: the debit still lands 2 days before), 7 days before for an approval.' }),
     grace_ends_on: ndate({ description: 'In the grace: the last day the plan works before the Free limits apply.' }),
     renewal_amount: { type: ['integer', 'null'], minimum: 1, examples: [412882], description: 'The open renewal\'s amount in minor units, GST included where it applies.' },
     currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
@@ -5887,7 +5887,7 @@ S_.Me.required.push('mfa_policy');
   });
   cs.required.push('current_period_start', 'approval_required', 'renewal_in_progress', 'next_charge_on', 'grace_ends_on', 'renewal_amount', 'currency', 'payment_method');
   cs.description = 'The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment.';
-  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today (the operator\'s routing), or the one of its subscription: `razorpay`, `cashfree` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `payu`.' });
+  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today (the operator\'s routing), or the one of its subscription: `razorpay`, `cashfree`, `payu` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`.' });
   S_.OrganisationPlan.properties.checkout.description = 'Only in the answer of `POST /v1/plan/checkout` and `POST /v1/plan/subscription/approve-renewal` when the customer pays at the provider: open its checkout; the plan is not changed yet.';
 
   // ---- confirming: the provider's answer (widened, compatible: fewer required members)
@@ -6018,6 +6018,43 @@ S_.Me.required.push('mfa_policy');
   legacy.description = 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard\'s webhook at the provider\'s own URL (shown in the console).';
   doc.tags.find((t) => t.name === 'Billing').description = 'The payment providers\' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.';
 
+  // ---- [M6-PAYMENTS-PAYU] PayU India (ED-85, payments phase 2): a hosted checkout reached by a form POST (the hash
+  // computed on the server; the salt never reaches the browser), the customer's browser posted back to the API
+  // (surl/furl), PayU's webhooks as forms. Additive: a new member of ProviderCheckout, a new form body of the webhook,
+  // a new public operation.
+  pc.properties.form = {
+    type: ['object', 'null'],
+    additionalProperties: false,
+    required: ['action', 'method', 'fields'],
+    properties: {
+      action: str({ format: 'uri', examples: ['https://secure.payu.in/_payment'], description: 'The provider\'s hosted checkout page the browser posts the form to (PayU: `https://secure.payu.in/_payment`, test mode `https://test.payu.in/_payment`).' }),
+      method: en(['POST']),
+      fields: { type: 'object', additionalProperties: str({ maxLength: 2000 }), maxProperties: 40, description: 'Every field to post, exactly as answered (PayU: `key`, `txnid`, `amount`, `productinfo`, `firstname`, `email`, `phone`, `udf1`, `udf2`, `surl`, `furl`, `hash`, and for the saved payment method `api_version`, `si`, `si_details`, `enforce_paymethod`). The hash is computed on the server; the secret never reaches the browser.', examples: [{ key: 'EXAMPL', txnid: 'atEXAMPLEonly0001', amount: '4128.82', hash: '...' }] },
+    },
+    description: 'A hosted checkout reached by a form POST (PayU): the page submits a form with `fields` to `action` (the browser leaves the app); PayU sends the browser back through `POST /v1/billing/checkout-return/{checkoutId}`, which lands on Settings > Plan and billing (or the sign-up) with `checkout` and `result`. `null` (or absent) for a script checkout (Razorpay Checkout).',
+  };
+  pc.properties.provider.description = 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`.';
+
+  // the webhook also takes PayU's form (its fields and reverse hash, no signature header)
+  const payuHook = doc.paths['/v1/billing/webhooks/{providerId}'].post;
+  payuHook.requestBody.content['application/x-www-form-urlencoded'] = {
+    schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }), description: 'PayU: the payment\'s fields as PayU posts them (`mihpayid`, `status`, `txnid`, `amount`, `key`, `udf1`..., `hash`); the reverse hash `sha512(SALT|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)` is checked in constant time before anything is read.' },
+    example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' },
+  };
+  payuHook.description += ' PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted.';
+
+  addOp('/v1/billing/checkout-return/{checkoutId}', 'post', {
+    tag: 'Billing', id: 'returnFromHostedCheckout', summary: 'Return from a hosted checkout (PayU)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    params: [
+      { name: 'checkoutId', in: 'path', required: true, description: 'Our payment (`checkout.checkout_id`): part of the `surl` and `furl` the server gave the provider.', schema: uuid() },
+    ],
+    description: '**Public, reached by the customer\'s browser from the provider\'s hosted checkout** (PayU\'s `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider\'s answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up\'s payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider\'s webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again).',
+    body: { required: false, content: { 'application/x-www-form-urlencoded': { schema: { type: 'object', additionalProperties: str({ maxLength: 2000 }) }, example: { mihpayid: '40311111111', status: 'success', txnid: 'atEXAMPLEonly0001', amount: '4128.82', key: 'EXAMPL', hash: '...' } } } },
+    problems: { 400: { codes: ['bad-request'], text: 'Not a form, or the checkout id is not a uuid.' } },
+    success: { 303: { description: 'To the web app\'s page that confirms the payment (`Location`), with `checkout` and `result`.', headers: { 'X-Request-Id': H('RequestId'), Location: { description: 'The web app: `/settings/plan/?checkout=...&result=paid|pending|failed` or `/signup/payment-return/?...`.', schema: str({ format: 'uri' }) } } } },
+  });
+  delete doc.paths['/v1/billing/checkout-return/{checkoutId}'].post.responses['422'];
+
   // ---- the operator's view of an organisation's subscription
   const ops = S_.OperatorPlanSubscription;
   ops.properties.provider = KIND;
@@ -6080,7 +6117,7 @@ S_.Me.required.push('mfa_policy');
   const pp404 = { codes: ['not-found'], text: 'No such provider (or removed), or the operator console is off.' };
   addOp('/v1/operator/payment-providers', 'get', {
     tag: 'Operator', id: 'listOperatorPaymentProviders', summary: 'Payment providers', hasId: false, extensions: OPERATOR,
-    description: 'The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider\'s dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay now; Stripe, Cashfree, PayU in phase 2).',
+    description: 'The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider\'s dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay, Cashfree and PayU now; Stripe in phase 2).',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The providers.', S('PaymentProviderList'), { replay: false }) },
   });
@@ -6430,7 +6467,7 @@ S_.Me.required.push('mfa_policy');
     'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
     'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
-    'provider-not-available': 'Add a Razorpay or Cashfree provider; Stripe and PayU follow in phase 2.',
+    'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider; Stripe follows in phase 2.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     'signup-password-required': 'Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.',
     'signup-unfinished': 'Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone.',

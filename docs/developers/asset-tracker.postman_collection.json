@@ -11464,6 +11464,62 @@
           "response": []
         },
         {
+          "id": "e2a2f6d7-0dee-428f-a61b-ee038944f13c",
+          "name": "The billing details for invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/billing-details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "billing-details"
+              ]
+            },
+            "description": "The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).\n\nRequires permission `organisation:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "9b58959f-4b09-4a05-aea0-a05faa2c11f3",
+          "name": "Set the billing details for invoices",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/billing-details",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "billing-details"
+              ]
+            },
+            "description": "Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).\n\nRequires permission `organisation:manage`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"legal_name\": \"Riverside School Trust\",\n  \"address_line1\": \"12 Park Street\",\n  \"city\": \"Kolkata\",\n  \"postal_code\": \"700016\",\n  \"state_code\": \"19\",\n  \"country\": \"IN\",\n  \"gstin\": null,\n  \"email\": \"accounts@example.org\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "id": "0790d592-5129-44eb-a5aa-8cabe2c9cd68",
           "name": "Move to a paid plan by card",
           "request": {
@@ -11485,7 +11541,7 @@
                 "checkout"
               ]
             },
-            "description": "Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`, plan decision 33, ED-79): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay's three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay's signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` (\"Prices are not set yet\"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`).",
+            "description": "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"plan\": \"starter\"\n}",
@@ -11500,7 +11556,7 @@
         },
         {
           "id": "3a835b60-5f40-4419-abcd-1184f67ac0dc",
-          "name": "Confirm a Razorpay payment and change the plan",
+          "name": "Confirm a payment and change the plan",
           "request": {
             "method": "POST",
             "header": [
@@ -11521,10 +11577,10 @@
                 "confirm"
               ]
             },
-            "description": "After Razorpay Checkout's success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation's id is refused like a bad signature), that `razorpay_signature` is Razorpay's HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`operator.organisation.plan_checkout`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.\n\nRequires permission `organisation:manage`.",
+            "description": "After the provider's checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay's order id) is one it created for THIS organisation (another organisation's is refused like a bad signature), that the provider's signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"razorpay_payment_id\": \"pay_EXAMPLEonly0001\",\n  \"razorpay_subscription_id\": \"sub_EXAMPLEonly0001\",\n  \"razorpay_signature\": \"5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e\"\n}",
+              "raw": "{\n  \"checkout_id\": \"0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f\",\n  \"razorpay_payment_id\": \"pay_EXAMPLEonly0001\",\n  \"razorpay_order_id\": \"order_EXAMPLEonly0001\",\n  \"razorpay_signature\": \"5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -11536,7 +11592,7 @@
         },
         {
           "id": "6c115461-06d3-478d-a4e3-a694a46f38e8",
-          "name": "The card plan's invoices (receipts)",
+          "name": "The GST invoices and credit notes",
           "request": {
             "method": "GET",
             "header": [],
@@ -11551,7 +11607,59 @@
                 "invoices"
               ]
             },
-            "description": "The invoices Razorpay made for the organisation's subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay's hosted invoice page. Empty without Razorpay. GST invoices are Razorpay's (the product never makes invoices, ED-77).\n\nRequires permission `organisation:manage`."
+            "description": "OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`."
+          },
+          "response": []
+        },
+        {
+          "id": "81243559-4aa0-4d25-a8e9-e80376fa7181",
+          "name": "Download an invoice (PDF)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/invoices/:id/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "invoices",
+                ":id",
+                "pdf"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "The GST tax invoice or credit note as a PDF (A4), as stored when it was issued (rendered again from the issued details when the file is missing).\n\nRequires permission `organisation:manage`."
+          },
+          "response": []
+        },
+        {
+          "id": "af5a4a27-7d93-4c5a-a242-7eb2223b609a",
+          "name": "Approve and pay the renewal",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/plan/subscription/approve-renewal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "plan",
+                "subscription",
+                "approve-renewal"
+              ]
+            },
+            "description": "\"Approve your renewal\" and \"Pay now\" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is \"Pay now\". The fake provider pays at once.\n\nRequires permission `organisation:manage`."
           },
           "response": []
         },
@@ -11573,7 +11681,7 @@
                 "cancel"
               ]
             },
-            "description": "Cancels the organisation's Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again before the end starts a new subscription.\n\nRequires permission `organisation:manage`."
+            "description": "Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription."
           },
           "response": []
         },
@@ -12512,6 +12620,378 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Screen cracked.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "5f0ddbf1-1af6-46bf-a917-0c0f8a62bdd2",
+          "name": "Payment providers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers"
+              ]
+            },
+            "description": "The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider's dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay now; Stripe, Cashfree, PayU in phase 2).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "865e53fe-d97f-4d3e-ad97-c4edea36b092",
+          "name": "Add a payment provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers"
+              ]
+            },
+            "description": "Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"razorpay\",\n  \"label\": \"Razorpay India (test)\",\n  \"key_id\": \"rzp_test_EXAMPLEonlyKeyId\",\n  \"secrets\": {\n    \"key_secret\": \"EXAMPLE-only-secret\",\n    \"webhook_secret\": \"EXAMPLE-only-webhook\"\n  },\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "d5625591-5088-4a3f-ad06-e13a1074acba",
+          "name": "A payment provider",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "One provider account (secrets by their last 4 characters only).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "8eed0e6e-8d28-4605-a496-e0eda1e59275",
+          "name": "Change a payment provider",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Changes the label or settings; new keys (`key_id`, `secrets`: only the fields sent are replaced) need the authenticator code again and clear the last connection test. Audited (`operator.billing.provider_updated` or `operator.billing.provider_keys_changed`, last 4 characters before and after).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"secrets\": {\n    \"webhook_secret\": \"EXAMPLE-only-webhook2\"\n  },\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "21d059c3-5ce3-42c7-a378-a4ca2c6bd25f",
+          "name": "Remove a payment provider",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Removes a provider that nothing uses (its secrets are erased; its payments keep their history). While a subscription, a saved payment method or a pending payment uses it: `409 provider-in-use` with the counts: disable it instead. Its routing rules go too. Audited (`operator.billing.provider_removed`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "250a59f3-4f99-4357-a640-223356fa94a3",
+          "name": "Disable a payment provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers/:id/disable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers",
+                ":id",
+                "disable"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "No new checkout goes through it; subscriptions already on it keep renewing on their saved payment methods. Audited (`operator.billing.provider_disabled`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "22325acd-1e97-4e39-accf-6ff1ba9c671a",
+          "name": "Enable a payment provider",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers/:id/enable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers",
+                ":id",
+                "enable"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "New checkouts may go through it (the routing rules decide). Only after a passing connection test (`409` otherwise). Audited (`operator.billing.provider_enabled`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "ed56f97e-56a4-45af-a04c-449b67428074",
+          "name": "Test the connection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-providers/:id/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-providers",
+                ":id",
+                "test"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "743ba5ca-174c-4b78-a7ae-a0be9921eb4f",
+          "name": "Payment routing rules",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-routing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-routing"
+              ]
+            },
+            "description": "The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "41671793-6751-40bd-a40e-718a0fd324f9",
+          "name": "Set the payment routing rules",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/payment-routing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "payment-routing"
+              ]
+            },
+            "description": "Replaces the routing rules, in the order given (a disabled provider is skipped when routing). Audited (`operator.billing.routing_updated`, before and after).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rules\": [\n    {\n      \"provider_id\": \"0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f\",\n      \"currency\": \"INR\",\n      \"country\": null\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -14615,7 +15095,7 @@
     },
     {
       "name": "Billing",
-      "description": "The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by clients.",
+      "description": "The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.",
       "item": [
         {
           "id": "7cfffce1-806e-4f81-ad46-11597a0984a3",
@@ -14652,10 +15132,68 @@
                 "webhook"
               ]
             },
-            "description": "**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (`identity.billing_event`, no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation's plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay.",
+            "description": "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard's webhook at the provider's own URL (shown in the console).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"entity\": \"event\",\n  \"account_id\": \"acc_EXAMPLEonly0001\",\n  \"event\": \"subscription.charged\",\n  \"contains\": [\n    \"subscription\",\n    \"payment\"\n  ],\n  \"payload\": {\n    \"subscription\": {\n      \"entity\": {\n        \"id\": \"sub_EXAMPLEonly0001\",\n        \"status\": \"active\"\n      }\n    }\n  },\n  \"created_at\": 1765359000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "b08a5a6d-cbaf-4592-ab14-611a84b6eff1",
+          "name": "Payment provider webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Razorpay-Signature",
+                "value": "",
+                "description": "Razorpay: hex HMAC-SHA256 of the raw body under the provider's webhook secret, checked in constant time before anything is read.",
+                "disabled": true
+              },
+              {
+                "key": "X-Razorpay-Event-Id",
+                "value": "",
+                "description": "Razorpay's event id: each is acted on once per provider (a replay answers `200` with `outcome: duplicate`).",
+                "disabled": true
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/billing/webhooks/:providerId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "billing",
+                "webhooks",
+                ":providerId"
+              ],
+              "variable": [
+                {
+                  "key": "providerId",
+                  "value": "",
+                  "description": "The provider account (the operator console shows the URL)."
+                }
+              ]
+            },
+            "description": "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"entity\": \"event\",\n  \"account_id\": \"acc_EXAMPLEonly0001\",\n  \"event\": \"payment.captured\",\n  \"contains\": [\n    \"payment\"\n  ],\n  \"payload\": {\n    \"payment\": {\n      \"entity\": {\n        \"id\": \"pay_EXAMPLEonly0001\",\n        \"order_id\": \"order_EXAMPLEonly0001\",\n        \"status\": \"captured\"\n      }\n    }\n  },\n  \"created_at\": 1765359000\n}",
               "options": {
                 "raw": {
                   "language": "json"

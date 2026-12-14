@@ -57,6 +57,9 @@ info:
     ## Support sessions (ED-82)
     With an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Asset Tracker team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (`auth.method: support` in `GET /v1/auth/me`, cookie `__Host-at_support`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself (`403 support-not-allowed`); a read-only session is refused every change (`403 support-read-only`). Every request it makes is in the organisation's audit log as the operator, marked as support (`actor_type: support`, action `support.request`), and in the operator audit log; the Administrators are notified when a session starts.
 
+    ## Payments (ED-85)
+    The payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator's routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer's approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -152,7 +155,7 @@ tags:
   - name: Sign-up
     description: "Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person."
   - name: Billing
-    description: The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by clients.
+    description: "The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients."
   - name: Support
     description: "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Asset Tracker team look into your data is Settings > Support access (tag Organisation, ED-82)."
 paths:
@@ -8241,7 +8244,7 @@ paths:
                 status: payment_required
                 checkout:
                   provider: razorpay
-                  key_id: rzp_EXAMPLEonlyKeyId
+                  key_id: rzp_test_EXAMPLEonlyKeyId
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
@@ -8250,10 +8253,18 @@ paths:
                   prefill:
                     name: Maria Lopez
                     email: maria.lopez@example.org
+                    contact: "+919000090000"
                   notes:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
         "400":
           description: "Malformed body, or the payment could not be verified (`payment-verification-failed`). Codes: `bad-request`, `payment-verification-failed`."
           headers:
@@ -9256,7 +9267,7 @@ paths:
         - Billing
       operationId: receiveRazorpayWebhook
       summary: Razorpay webhook
-      description: "**Public, called by Razorpay only** (ED-79): no session, API key, CSRF token or Idempotency-Key; the signature is the credential. A bad or missing signature is `400 payment-verification-failed` (security log). The event id is recorded once (`identity.billing_event`, no payload kept). For a subscription this server created, the subscription is FETCHED from Razorpay and its current state applied to the organisation's plan, so late, repeated and out-of-order events are harmless: `active` (activated, charged, recovered after a failed payment) = the plan paid by card; `pending` or `halted` (a renewal payment failed) = the plan keeps working through the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Administrators are notified (`plan.payment_failed`); `cancelled`, `completed`, `expired` = the plan works until the end of the period paid for, then the grace, then Free. Every change is audited in the organisation and operator audit logs. Unknown subscriptions and other events are acknowledged and ignored. Razorpay could not be reached: `502`, nothing recorded, Razorpay delivers again. `404` when this server does not use Razorpay."
+      description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard's webhook at the provider's own URL (shown in the console)."
       security: []
       parameters:
         - name: X-Razorpay-Signature
@@ -9367,6 +9378,7 @@ paths:
                 request_id: 01JABCDEF0123456789
           x-problem-codes:
             - payment-provider-error
+      deprecated: true
       x-codeSamples:
         - lang: Shell
           label: curl
@@ -9374,6 +9386,137 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/billing/razorpay/webhook" \
               -H "Content-Type: application/json" \
               -d '{"entity":"event","account_id":"acc_EXAMPLEonly0001","event":"subscription.charged","contains":["subscription","payment"],"payload":{"subscription":{"entity":{"id":"sub_EXAMPLEonly0001","status":"active"}}},"created_at":1765359000}'
+  /v1/billing/webhooks/{providerId}:
+    post:
+      tags:
+        - Billing
+      operationId: receivePaymentWebhook
+      summary: Payment provider webhook
+      description: "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`."
+      security: []
+      parameters:
+        - name: providerId
+          in: path
+          required: true
+          description: The provider account (the operator console shows the URL).
+          schema:
+            type: string
+            format: uuid
+        - name: X-Razorpay-Signature
+          in: header
+          required: false
+          description: "Razorpay: hex HMAC-SHA256 of the raw body under the provider's webhook secret, checked in constant time before anything is read."
+          schema:
+            type: string
+            pattern: ^[0-9a-fA-F]{64}$
+        - name: X-Razorpay-Event-Id
+          in: header
+          required: false
+          description: "Razorpay's event id: each is acted on once per provider (a replay answers `200` with `outcome: duplicate`)."
+          schema:
+            type: string
+            maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RazorpayWebhookEvent"
+            example:
+              entity: event
+              account_id: acc_EXAMPLEonly0001
+              event: payment.captured
+              contains:
+                - payment
+              payload:
+                payment:
+                  entity:
+                    id: pay_EXAMPLEonly0001
+                    order_id: order_EXAMPLEonly0001
+                    status: captured
+              created_at: 1765359000
+      responses:
+        "200":
+          description: Received (acted on, or acknowledged and ignored).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RazorpayWebhookReceived"
+              example:
+                received: true
+                outcome: activated
+        "400":
+          description: "No or a bad signature (`payment-verification-failed`), or not JSON. Codes: `bad-request`, `payment-verification-failed`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+            - payment-verification-failed
+        "404":
+          description: "No such payment provider (or it was removed). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: "The payment provider could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/payment-provider-error
+                title: payment provider error
+                status: 502
+                code: payment-provider-error
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - payment-provider-error
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/billing/webhooks/0193c1a0-2fe4-7c82-8de4-7761c0540c39" \
+              -H "Content-Type: application/json" \
+              -d '{"entity":"event","account_id":"acc_EXAMPLEonly0001","event":"payment.captured","contains":["payment"],"payload":{"payment":{"entity":{"id":"pay_EXAMPLEonly0001","order_id":"order_EXAMPLEonly0001","status":"captured"}}},"created_at":1765359000}'
   /v1/capabilities:
     get:
       tags:
@@ -22591,6 +22734,14 @@ paths:
               - operator.support.session_started
               - operator.support.session_ended
               - operator.support.request
+              - operator.billing.provider_added
+              - operator.billing.provider_updated
+              - operator.billing.provider_keys_changed
+              - operator.billing.provider_tested
+              - operator.billing.provider_enabled
+              - operator.billing.provider_disabled
+              - operator.billing.provider_removed
+              - operator.billing.routing_updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -22769,6 +22920,14 @@ paths:
               - operator.support.session_started
               - operator.support.session_ended
               - operator.support.request
+              - operator.billing.provider_added
+              - operator.billing.provider_updated
+              - operator.billing.provider_keys_changed
+              - operator.billing.provider_tested
+              - operator.billing.provider_enabled
+              - operator.billing.provider_disabled
+              - operator.billing.provider_removed
+              - operator.billing.routing_updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23780,7 +23939,7 @@ paths:
                 subscription:
                   provider: razorpay
                   subscription_id: sub_EXAMPLEonly0001
-                  status: created
+                  status: incomplete
                   plan: starter
                   interval: monthly
                   verified_at: "2026-12-08T09:30:00Z"
@@ -23788,6 +23947,11 @@ paths:
                   cancel_at_period_end: true
                   payment_failed_at: "2026-12-08T09:30:00Z"
                   created_at: "2026-12-08T09:30:00Z"
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  provider_label: Razorpay India (live)
+                  next_charge_at: "2026-12-08T09:30:00Z"
+                  grace_ends_at: "2026-12-08T09:30:00Z"
+                  payment_method: Visa ending 1111
                 storage_limit_bytes: 1048576
                 audit_retention_months: 36
                 usage:
@@ -23924,7 +24088,7 @@ paths:
                 subscription:
                   provider: razorpay
                   subscription_id: sub_EXAMPLEonly0001
-                  status: created
+                  status: incomplete
                   plan: starter
                   interval: monthly
                   verified_at: "2026-12-08T09:30:00Z"
@@ -23932,6 +24096,11 @@ paths:
                   cancel_at_period_end: true
                   payment_failed_at: "2026-12-08T09:30:00Z"
                   created_at: "2026-12-08T09:30:00Z"
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  provider_label: Razorpay India (live)
+                  next_charge_at: "2026-12-08T09:30:00Z"
+                  grace_ends_at: "2026-12-08T09:30:00Z"
+                  payment_method: Visa ending 1111
                 storage_limit_bytes: 1048576
                 audit_retention_months: 36
                 usage:
@@ -24629,6 +24798,1226 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"reason":"Screen cracked."}'
+  /v1/operator/payment-providers:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorPaymentProviders
+      summary: Payment providers
+      description: "The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider's dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay now; Stripe, Cashfree, PayU in phase 2)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The providers.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProviderList"
+              example:
+                data:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay India (live)
+                    mode: test
+                    status: enabled
+                    key_id: rzp_live_EXAMPLEonlyKeyId
+                    secrets:
+                      - name: key_secret
+                        set: true
+                        last4: x9Qa
+                    settings:
+                      method: card
+                    webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                    last_test:
+                      at: "2026-12-08T09:30:00Z"
+                      ok: true
+                      error: null
+                    usage:
+                      subscriptions: 1
+                      mandates: 1
+                      pending_payments: 1
+                    created_at: "2026-12-08T09:30:00Z"
+                    created_by: Example created by
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: Example updated by
+                kinds:
+                  - kind: razorpay
+                    available: true
+                    key_id_label: Example key id label
+                    secrets:
+                      - shown-once-example-only
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/payment-providers" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+    post:
+      tags:
+        - Operator
+      operationId: addOperatorPaymentProvider
+      summary: Add a payment provider
+      description: "Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentProviderCreate"
+            example:
+              kind: razorpay
+              label: Razorpay India (test)
+              key_id: rzp_test_EXAMPLEonlyKeyId
+              secrets:
+                key_secret: EXAMPLE-only-secret
+                webhook_secret: EXAMPLE-only-webhook
+              code: "123456"
+      responses:
+        "201":
+          description: The provider.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                kind: razorpay
+                label: Razorpay India (live)
+                mode: test
+                status: enabled
+                key_id: rzp_live_EXAMPLEonlyKeyId
+                secrets:
+                  - name: key_secret
+                    set: true
+                    last4: x9Qa
+                settings:
+                  method: card
+                webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                last_test:
+                  at: "2026-12-08T09:30:00Z"
+                  ok: true
+                  error: null
+                usage:
+                  subscriptions: 1
+                  mandates: 1
+                  pending_payments: 1
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: Example created by
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "422":
+          description: "A missing or malformed key, a wrong authenticator code, or a kind not built yet. Codes: `validation`, `mfa-invalid-code`, `provider-not-available`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+            - provider-not-available
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/payment-providers" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"kind":"razorpay","label":"Razorpay India (test)","key_id":"rzp_test_EXAMPLEonlyKeyId","secrets":{"key_secret":"EXAMPLE-only-secret","webhook_secret":"EXAMPLE-only-webhook"},"code":"123456"}'
+  /v1/operator/payment-providers/{id}:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorPaymentProvider
+      summary: A payment provider
+      description: One provider account (secrets by their last 4 characters only).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The provider.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                kind: razorpay
+                label: Razorpay India (live)
+                mode: test
+                status: enabled
+                key_id: rzp_live_EXAMPLEonlyKeyId
+                secrets:
+                  - name: key_secret
+                    set: true
+                    last4: x9Qa
+                settings:
+                  method: card
+                webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                last_test:
+                  at: "2026-12-08T09:30:00Z"
+                  ok: true
+                  error: null
+                usage:
+                  subscriptions: 1
+                  mandates: 1
+                  pending_payments: 1
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: Example created by
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No such provider (or removed), or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/payment-providers/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+    patch:
+      tags:
+        - Operator
+      operationId: updateOperatorPaymentProvider
+      summary: Change a payment provider
+      description: "Changes the label or settings; new keys (`key_id`, `secrets`: only the fields sent are replaced) need the authenticator code again and clear the last connection test. Audited (`operator.billing.provider_updated` or `operator.billing.provider_keys_changed`, last 4 characters before and after)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentProviderUpdate"
+            example:
+              secrets:
+                webhook_secret: EXAMPLE-only-webhook2
+              code: "123456"
+      responses:
+        "200":
+          description: The provider.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                kind: razorpay
+                label: Razorpay India (live)
+                mode: test
+                status: enabled
+                key_id: rzp_live_EXAMPLEonlyKeyId
+                secrets:
+                  - name: key_secret
+                    set: true
+                    last4: x9Qa
+                settings:
+                  method: card
+                webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                last_test:
+                  at: "2026-12-08T09:30:00Z"
+                  ok: true
+                  error: null
+                usage:
+                  subscriptions: 1
+                  mandates: 1
+                  pending_payments: 1
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: Example created by
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "No such provider (or removed), or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "A malformed key, or a wrong or missing authenticator code for new keys. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PATCH "$AT_BASE_URL/v1/operator/payment-providers/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"secrets":{"webhook_secret":"EXAMPLE-only-webhook2"},"code":"123456"}'
+    delete:
+      tags:
+        - Operator
+      operationId: removeOperatorPaymentProvider
+      summary: Remove a payment provider
+      description: "Removes a provider that nothing uses (its secrets are erased; its payments keep their history). While a subscription, a saved payment method or a pending payment uses it: `409 provider-in-use` with the counts: disable it instead. Its routing rules go too. Audited (`operator.billing.provider_removed`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "No such provider (or removed), or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "Still in use (`subscriptions`, `mandates`, `pending_payments`). Codes: `provider-in-use`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/provider-in-use
+                title: provider in use
+                status: 409
+                code: provider-in-use
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - provider-in-use
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X DELETE "$AT_BASE_URL/v1/operator/payment-providers/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+  /v1/operator/payment-providers/{id}/disable:
+    post:
+      tags:
+        - Operator
+      operationId: disableOperatorPaymentProvider
+      summary: Disable a payment provider
+      description: No new checkout goes through it; subscriptions already on it keep renewing on their saved payment methods. Audited (`operator.billing.provider_disabled`).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The provider.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                kind: razorpay
+                label: Razorpay India (live)
+                mode: test
+                status: enabled
+                key_id: rzp_live_EXAMPLEonlyKeyId
+                secrets:
+                  - name: key_secret
+                    set: true
+                    last4: x9Qa
+                settings:
+                  method: card
+                webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                last_test:
+                  at: "2026-12-08T09:30:00Z"
+                  ok: true
+                  error: null
+                usage:
+                  subscriptions: 1
+                  mandates: 1
+                  pending_payments: 1
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: Example created by
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "No such provider (or removed), or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/payment-providers/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/disable" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+  /v1/operator/payment-providers/{id}/enable:
+    post:
+      tags:
+        - Operator
+      operationId: enableOperatorPaymentProvider
+      summary: Enable a payment provider
+      description: New checkouts may go through it (the routing rules decide). Only after a passing connection test (`409` otherwise). Audited (`operator.billing.provider_enabled`).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The provider.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                kind: razorpay
+                label: Razorpay India (live)
+                mode: test
+                status: enabled
+                key_id: rzp_live_EXAMPLEonlyKeyId
+                secrets:
+                  - name: key_secret
+                    set: true
+                    last4: x9Qa
+                settings:
+                  method: card
+                webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                last_test:
+                  at: "2026-12-08T09:30:00Z"
+                  ok: true
+                  error: null
+                usage:
+                  subscriptions: 1
+                  mandates: 1
+                  pending_payments: 1
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: Example created by
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "No such provider (or removed), or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The last connection test did not pass (or none since the keys changed). Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/payment-providers/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/enable" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+  /v1/operator/payment-providers/{id}/test:
+    post:
+      tags:
+        - Operator
+      operationId: testOperatorPaymentProvider
+      summary: Test the connection
+      description: Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The provider.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                kind: razorpay
+                label: Razorpay India (live)
+                mode: test
+                status: enabled
+                key_id: rzp_live_EXAMPLEonlyKeyId
+                secrets:
+                  - name: key_secret
+                    set: true
+                    last4: x9Qa
+                settings:
+                  method: card
+                webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                last_test:
+                  at: "2026-12-08T09:30:00Z"
+                  ok: true
+                  error: null
+                usage:
+                  subscriptions: 1
+                  mandates: 1
+                  pending_payments: 1
+                created_at: "2026-12-08T09:30:00Z"
+                created_by: Example created by
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "No such provider (or removed), or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/payment-providers/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/test" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+  /v1/operator/payment-routing:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorPaymentRouting
+      summary: Payment routing rules
+      description: "The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The rules.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRouting"
+              example:
+                rules:
+                  - position: 1
+                    provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                    provider_label: Example provider label
+                    provider_status: enabled
+                    currency: INR
+                    country: IN
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/payment-routing" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+    put:
+      tags:
+        - Operator
+      operationId: setOperatorPaymentRouting
+      summary: Set the payment routing rules
+      description: Replaces the routing rules, in the order given (a disabled provider is skipped when routing). Audited (`operator.billing.routing_updated`, before and after).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRoutingUpdate"
+            example:
+              rules:
+                - provider_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                  currency: INR
+                  country: null
+      responses:
+        "200":
+          description: The rules.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentRouting"
+              example:
+                rules:
+                  - position: 1
+                    provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                    provider_label: Example provider label
+                    provider_status: enabled
+                    currency: INR
+                    country: IN
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Example updated by
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "422":
+          description: "An unknown provider, or a malformed currency or country. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/payment-routing" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"rules":[{"provider_id":"0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f","currency":"INR","country":null}]}'
   /v1/operator/support-grants:
     get:
       tags:
@@ -25073,7 +26462,7 @@ paths:
                 refund: auto
                 data:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
-                    subscription_id: sub_EXAMPLEonly0001
+                    subscription_id: sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
                     source: signup
@@ -25162,7 +26551,7 @@ paths:
                 refund: auto
                 data:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
-                    subscription_id: sub_EXAMPLEonly0001
+                    subscription_id: sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
                     source: signup
@@ -26322,7 +27711,7 @@ paths:
                 subscription:
                   provider: razorpay
                   subscription_id: sub_EXAMPLEonly0001
-                  status: created
+                  status: incomplete
                   plan: starter
                   interval: monthly
                   payment_state: paid
@@ -26330,13 +27719,21 @@ paths:
                   renews_on: "2026-12-08"
                   cancel_at_period_end: true
                   update_payment_url: https://rzp.io/i/EXAMPLEonly
+                  current_period_start: "2026-12-08T09:30:00Z"
+                  approval_required: true
+                  renewal_in_progress: true
+                  next_charge_on: "2026-12-08"
+                  grace_ends_on: "2027-06-30"
+                  renewal_amount: 412882
+                  currency: INR
+                  payment_method: Visa ending 1111
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
                   ends_at: "2026-12-08T09:30:00Z"
                 checkout:
                   provider: razorpay
-                  key_id: rzp_EXAMPLEonlyKeyId
+                  key_id: rzp_test_EXAMPLEonlyKeyId
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
@@ -26345,10 +27742,18 @@ paths:
                   prefill:
                     name: Maria Lopez
                     email: maria.lopez@example.org
+                    contact: "+919000090000"
                   notes:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
                 quotas:
                   storage_bytes: 1073741824
                   audit_retention_months: 1
@@ -26376,13 +27781,156 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/plan" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/plan/billing-details:
+    get:
+      tags:
+        - Organisation
+      operationId: getOrganisationBillingDetails
+      summary: The billing details for invoices
+      description: |-
+        The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      responses:
+        "200":
+          description: The billing details.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingDetails"
+              example:
+                legal_name: Riverside School Trust
+                address_line1: 12 Park Street
+                address_line2: Example address line2
+                city: Kolkata
+                postal_code: "700016"
+                state_code: "19"
+                country: IN
+                gstin: 19AAACR5055K1Z5
+                email: accounts@example.org
+                phone: "+919000090000"
+                updated_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/plan/billing-details" \
+              -H "Authorization: Bearer $AT_API_KEY"
+    put:
+      tags:
+        - Organisation
+      operationId: setOrganisationBillingDetails
+      summary: Set the billing details for invoices
+      description: |-
+        Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillingDetailsUpdate"
+            example:
+              legal_name: Riverside School Trust
+              address_line1: 12 Park Street
+              city: Kolkata
+              postal_code: "700016"
+              state_code: "19"
+              country: IN
+              gstin: null
+              email: accounts@example.org
+      responses:
+        "200":
+          description: The billing details, saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BillingDetails"
+              example:
+                legal_name: Riverside School Trust
+                address_line1: 12 Park Street
+                address_line2: Example address line2
+                city: Kolkata
+                postal_code: "700016"
+                state_code: "19"
+                country: IN
+                gstin: 19AAACR5055K1Z5
+                email: accounts@example.org
+                phone: "+919000090000"
+                updated_at: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: "A member is missing or invalid (the state in India, a GSTIN whose check character or state does not match). Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/plan/billing-details" \
+              -H "Authorization: Bearer $AT_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{"legal_name":"Riverside School Trust","address_line1":"12 Park Street","city":"Kolkata","postal_code":"700016","state_code":"19","country":"IN","gstin":null,"email":"accounts@example.org"}'
   /v1/plan/checkout:
     post:
       tags:
         - Organisation
       operationId: checkoutOrganisationPlan
       summary: Move to a paid plan by card
-      description: "Starts paying for Starter or Pro (`interval` monthly or yearly). **Razorpay** (`payment_provider: razorpay`, plan decision 33, ED-79): creates a Razorpay subscription for this organisation and answers the plan, unchanged, with `checkout`: open Razorpay Checkout with it, then send Razorpay's three values to `POST /v1/plan/checkout/confirm`; the plan changes only once the payment is verified there (or Razorpay's signed webhook arrives). A plan and interval without a price (`prices` `null`) answers `403 checkout-unavailable` (\"Prices are not set yet\"). **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid: the old one is cancelled at once, with no proration (the unused days of the old period are not refunded). **The fake provider** (development and tests only; refused when `NODE_ENV=production`) changes the plan at once without any payment. Without a provider it answers `403 checkout-unavailable`, and so does an invoiced plan (its account manager changes it). Moving to a plan whose asset limit is below the active assets in use is `409`. Audited in the organisation audit log (`plan.changed`) and counted in the sign-up funnel (`checkout_completed`)."
+      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -26488,7 +28036,7 @@ paths:
                 subscription:
                   provider: razorpay
                   subscription_id: sub_EXAMPLEonly0001
-                  status: created
+                  status: incomplete
                   plan: starter
                   interval: monthly
                   payment_state: paid
@@ -26496,13 +28044,21 @@ paths:
                   renews_on: "2026-12-08"
                   cancel_at_period_end: true
                   update_payment_url: https://rzp.io/i/EXAMPLEonly
+                  current_period_start: "2026-12-08T09:30:00Z"
+                  approval_required: true
+                  renewal_in_progress: true
+                  next_charge_on: "2026-12-08"
+                  grace_ends_on: "2027-06-30"
+                  renewal_amount: 412882
+                  currency: INR
+                  payment_method: Visa ending 1111
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
                   ends_at: "2026-12-08T09:30:00Z"
                 checkout:
                   provider: razorpay
-                  key_id: rzp_EXAMPLEonlyKeyId
+                  key_id: rzp_test_EXAMPLEonlyKeyId
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
@@ -26511,10 +28067,18 @@ paths:
                   prefill:
                     name: Maria Lopez
                     email: maria.lopez@example.org
+                    contact: "+919000090000"
                   notes:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
                 quotas:
                   storage_bytes: 1073741824
                   audit_retention_months: 1
@@ -26606,11 +28170,8 @@ paths:
       tags:
         - Organisation
       operationId: confirmOrganisationPlanCheckout
-      summary: Confirm a Razorpay payment and change the plan
-      description: |-
-        After Razorpay Checkout's success handler: the server checks that the subscription is the one it created for THIS organisation (another organisation's id is refused like a bad signature), that `razorpay_signature` is Razorpay's HMAC-SHA256 of `razorpay_payment_id|subscription_id` under the key secret (constant time), and that Razorpay reports the subscription `authenticated` or `active` on the configured plan; then the plan changes (Starter or Pro, paid by `card`), audited in the organisation audit log (`plan.changed`) and the operator audit log (`operator.organisation.plan_checkout`). A replaced subscription (Change plan) is cancelled at Razorpay. Sending the same values again changes nothing. Every refusal is written to the security log.
-
-        Requires permission `organisation:manage`.
+      summary: Confirm a payment and change the plan
+      description: "After the provider's checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay's order id) is one it created for THIS organisation (another organisation's is refused like a bad signature), that the provider's signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -26621,8 +28182,9 @@ paths:
             schema:
               $ref: "#/components/schemas/PlanCheckoutConfirm"
             example:
+              checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
               razorpay_payment_id: pay_EXAMPLEonly0001
-              razorpay_subscription_id: sub_EXAMPLEonly0001
+              razorpay_order_id: order_EXAMPLEonly0001
               razorpay_signature: 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
       responses:
         "200":
@@ -26718,7 +28280,7 @@ paths:
                 subscription:
                   provider: razorpay
                   subscription_id: sub_EXAMPLEonly0001
-                  status: created
+                  status: incomplete
                   plan: starter
                   interval: monthly
                   payment_state: paid
@@ -26726,13 +28288,21 @@ paths:
                   renews_on: "2026-12-08"
                   cancel_at_period_end: true
                   update_payment_url: https://rzp.io/i/EXAMPLEonly
+                  current_period_start: "2026-12-08T09:30:00Z"
+                  approval_required: true
+                  renewal_in_progress: true
+                  next_charge_on: "2026-12-08"
+                  grace_ends_on: "2027-06-30"
+                  renewal_amount: 412882
+                  currency: INR
+                  payment_method: Visa ending 1111
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
                   ends_at: "2026-12-08T09:30:00Z"
                 checkout:
                   provider: razorpay
-                  key_id: rzp_EXAMPLEonlyKeyId
+                  key_id: rzp_test_EXAMPLEonlyKeyId
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
@@ -26741,10 +28311,18 @@ paths:
                   prefill:
                     name: Maria Lopez
                     email: maria.lopez@example.org
+                    contact: "+919000090000"
                   notes:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
                 quotas:
                   storage_bytes: 1073741824
                   audit_retention_months: 1
@@ -26779,7 +28357,7 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
-          description: "No `organisation:manage`, or this server does not use Razorpay (`checkout-unavailable`). Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          description: "No `organisation:manage`, or no online checkout on this server. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26829,17 +28407,14 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/plan/checkout/confirm" \
               -H "Authorization: Bearer $AT_API_KEY" \
               -H "Content-Type: application/json" \
-              -d '{"razorpay_payment_id":"pay_EXAMPLEonly0001","razorpay_subscription_id":"sub_EXAMPLEonly0001","razorpay_signature":"5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e"}'
+              -d '{"checkout_id":"0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f","razorpay_payment_id":"pay_EXAMPLEonly0001","razorpay_order_id":"order_EXAMPLEonly0001","razorpay_signature":"5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e"}'
   /v1/plan/invoices:
     get:
       tags:
         - Organisation
       operationId: listOrganisationInvoices
-      summary: The card plan's invoices (receipts)
-      description: |-
-        The invoices Razorpay made for the organisation's subscriptions (newest first, the last 10 subscriptions), each with a link to Razorpay's hosted invoice page. Empty without Razorpay. GST invoices are Razorpay's (the product never makes invoices, ED-77).
-
-        Requires permission `organisation:manage`.
+      summary: The GST invoices and credit notes
+      description: "OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`."
       x-permission: organisation:manage
       responses:
         "200":
@@ -26859,7 +28434,7 @@ paths:
                 $ref: "#/components/schemas/PlanInvoiceList"
               example:
                 data:
-                  - id: inv_EXAMPLEonly0001
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     subscription_id: sub_EXAMPLEonly0001
                     status: paid
                     amount: 100
@@ -26869,7 +28444,19 @@ paths:
                     paid_at: "2026-12-08T09:30:00Z"
                     period_start: "2026-12-08"
                     period_end: "2027-06-30"
-                    url: https://rzp.io/i/EXAMPLEonly
+                    url: /v1/plan/invoices/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f/pdf
+                    number: AT/2627/00001
+                    kind: invoice
+                    amount_taxable: 349900
+                    cgst: 31491
+                    sgst: 31491
+                    igst: 0
+                    tax_rate_percent: 18
+                    place_of_supply: West Bengal (19)
+                    supply_type: intra_state
+                    description: Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13)
+                    issued_on: "2026-12-08"
+                    original_invoice_id: 0193c1a0-aaf0-73fc-8017-79f5f323c31b
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -26878,8 +28465,280 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/plan/invoices" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/plan/invoices/{id}/pdf:
+    get:
+      tags:
+        - Organisation
+      operationId: downloadOrganisationInvoice
+      summary: Download an invoice (PDF)
+      description: |-
+        The GST tax invoice or credit note as a PDF (A4), as stored when it was issued (rendered again from the issued details when the file is missing).
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: The PDF.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Content-Disposition:
+              description: attachment; filename="AT-2627-00001.pdf"
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "No invoice of this organisation with this id. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/plan/invoices/0193c1a0-6bd7-74f8-8ba1-a6a9c391d649/pdf" \
+              -H "Authorization: Bearer $AT_API_KEY"
+  /v1/plan/subscription/approve-renewal:
+    post:
+      tags:
+        - Organisation
+      operationId: approveOrganisationRenewal
+      summary: Approve and pay the renewal
+      description: |-
+        "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "200":
+          description: The plan, with `checkout` when the customer pays at the provider; changed when paid at once (fake).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganisationPlan"
+              example:
+                plan:
+                  key: free
+                  name: Free
+                payment: card
+                managed_by_account_manager: true
+                checkout_available: true
+                checkout_placeholder: true
+                limits:
+                  assets: 1
+                  users: 1
+                  licenses: 1
+                  storage_bytes: 1073741824
+                usage:
+                  active_assets: 1
+                  users: 1
+                  licenses: 1
+                  storage_bytes: 52428800
+                warnings:
+                  - assets_near_limit
+                modules:
+                  registry: true
+                  custody: true
+                  stocktake: true
+                  maintenance: true
+                  imports: true
+                  reports: true
+                  api_access: true
+                  integrations: true
+                  audit_log: true
+                features:
+                  location_scoping: true
+                  saml: true
+                addons:
+                  - saml
+                api_requests_per_minute: 3
+                contract:
+                  start: "2026-12-08"
+                  end: "2027-06-30"
+                  grace_ends_on: "2027-06-30"
+                includes:
+                  - Oak Valley School include
+                offers:
+                  - key: free
+                    name: Starter
+                    price: Example price
+                    limits:
+                      assets: 1
+                      users: 1
+                      licenses: 1
+                      storage_bytes: 1073741824
+                    includes:
+                      - Example include
+                    features:
+                      location_scoping: true
+                      saml: true
+                    addons_allowed:
+                      - saml
+                    api_requests_per_minute: 3
+                    by_agreement: true
+                    checkout: true
+                    prices:
+                      monthly:
+                        amount: 100
+                        currency: INR
+                      yearly:
+                        amount: 100
+                        currency: INR
+                    quotas:
+                      storage_bytes: 1073741824
+                      audit_retention_months: 1
+                      concurrent_imports: 1
+                      concurrent_exports: 3
+                      import_rows: 5000
+                payment_provider: none
+                subscription:
+                  provider: razorpay
+                  subscription_id: sub_EXAMPLEonly0001
+                  status: incomplete
+                  plan: starter
+                  interval: monthly
+                  payment_state: paid
+                  current_period_end: "2027-06-30"
+                  renews_on: "2026-12-08"
+                  cancel_at_period_end: true
+                  update_payment_url: https://rzp.io/i/EXAMPLEonly
+                  current_period_start: "2026-12-08T09:30:00Z"
+                  approval_required: true
+                  renewal_in_progress: true
+                  next_charge_on: "2026-12-08"
+                  grace_ends_on: "2027-06-30"
+                  renewal_amount: 412882
+                  currency: INR
+                  payment_method: Visa ending 1111
+                soft_limit:
+                  assets_ceiling: 600
+                  over_since: "2026-12-08T09:30:00Z"
+                  ends_at: "2026-12-08T09:30:00Z"
+                checkout:
+                  provider: razorpay
+                  key_id: rzp_test_EXAMPLEonlyKeyId
+                  subscription_id: sub_EXAMPLEonly0001
+                  plan: starter
+                  interval: monthly
+                  name: Asset Tracker
+                  description: Starter plan, monthly
+                  prefill:
+                    name: Maria Lopez
+                    email: maria.lopez@example.org
+                    contact: "+919000090000"
+                  notes:
+                    checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+                    plan: starter
+                    interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
+                quotas:
+                  storage_bytes: 1073741824
+                  audit_retention_months: 1
+                  concurrent_imports: 1
+                  concurrent_exports: 3
+                  import_rows: 5000
+                audit_retention:
+                  max_months: 1
+                  in_force_months: 36
+                  pending:
+                    months: 1
+                    purge_from: "2027-01-09"
+                storage_over_since: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "No `organisation:manage`, or the subscription's provider is no longer usable. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`, `tenant-inactive`, `checkout-unavailable`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+            - tenant-inactive
+            - checkout-unavailable
+        "409":
+          description: "No renewal waits for approval, or a charge of it is already in progress. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "502":
-          description: "Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`."
+          description: "The payment provider could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26899,7 +28758,7 @@ paths:
         - lang: Shell
           label: curl
           source: |-
-            curl -X GET "$AT_BASE_URL/v1/plan/invoices" \
+            curl -X POST "$AT_BASE_URL/v1/plan/subscription/approve-renewal" \
               -H "Authorization: Bearer $AT_API_KEY"
   /v1/plan/subscription/cancel:
     post:
@@ -26907,10 +28766,7 @@ paths:
         - Organisation
       operationId: cancelOrganisationSubscription
       summary: Cancel the card subscription at the end of the period
-      description: |-
-        Cancels the organisation's Razorpay subscription at the end of the period paid for (Razorpay `cancel_at_cycle_end`): nothing more is charged, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again before the end starts a new subscription.
-
-        Requires permission `organisation:manage`.
+      description: "Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -27008,7 +28864,7 @@ paths:
                 subscription:
                   provider: razorpay
                   subscription_id: sub_EXAMPLEonly0001
-                  status: created
+                  status: incomplete
                   plan: starter
                   interval: monthly
                   payment_state: paid
@@ -27016,13 +28872,21 @@ paths:
                   renews_on: "2026-12-08"
                   cancel_at_period_end: true
                   update_payment_url: https://rzp.io/i/EXAMPLEonly
+                  current_period_start: "2026-12-08T09:30:00Z"
+                  approval_required: true
+                  renewal_in_progress: true
+                  next_charge_on: "2026-12-08"
+                  grace_ends_on: "2027-06-30"
+                  renewal_amount: 412882
+                  currency: INR
+                  payment_method: Visa ending 1111
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
                   ends_at: "2026-12-08T09:30:00Z"
                 checkout:
                   provider: razorpay
-                  key_id: rzp_EXAMPLEonlyKeyId
+                  key_id: rzp_test_EXAMPLEonlyKeyId
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
@@ -27031,10 +28895,18 @@ paths:
                   prefill:
                     name: Maria Lopez
                     email: maria.lopez@example.org
+                    contact: "+919000090000"
                   notes:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
                 quotas:
                   storage_bytes: 1073741824
                   audit_retention_months: 1
@@ -27071,7 +28943,7 @@ paths:
             - mfa-enrolment-required
             - tenant-inactive
         "404":
-          description: "This server does not use Razorpay. Codes: `not-found`."
+          description: "Kept for compatibility; not answered any more. Codes: `not-found`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -27108,23 +28980,6 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-        "502":
-          description: "Razorpay could not be reached or refused the request. Nothing was changed; try again. Codes: `payment-provider-error`."
-          headers:
-            X-Request-Id:
-              $ref: "#/components/headers/RequestId"
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-              example:
-                type: https://api.assettracker.test/problems/payment-provider-error
-                title: payment provider error
-                status: 502
-                code: payment-provider-error
-                request_id: 01JABCDEF0123456789
-          x-problem-codes:
-            - payment-provider-error
       x-codeSamples:
         - lang: Shell
           label: curl
@@ -30294,7 +32149,7 @@ paths:
                 status: payment_required
                 checkout:
                   provider: razorpay
-                  key_id: rzp_EXAMPLEonlyKeyId
+                  key_id: rzp_test_EXAMPLEonlyKeyId
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
@@ -30303,10 +32158,18 @@ paths:
                   prefill:
                     name: Maria Lopez
                     email: maria.lopez@example.org
+                    contact: "+919000090000"
                   notes:
                     checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     plan: starter
                     interval: monthly
+                  provider_id: 0193c1a0-e49a-7854-8ecc-d2508f13bdb0
+                  checkout_id: 0193c1a0-36be-7f65-895c-9ca940fa022f
+                  order_id: order_EXAMPLEonly0001
+                  customer_id: cust_EXAMPLEonly0001
+                  recurring: true
+                  amount: 412882
+                  currency: INR
         "400":
           description: "Malformed body, or the payment could not be verified (`payment-verification-failed`). Codes: `bad-request`, `payment-verification-failed`."
           headers:
@@ -36701,6 +38564,8 @@ components:
         - checkout-unavailable
         - payment-verification-failed
         - payment-provider-error
+        - provider-in-use
+        - provider-not-available
         - signup-disabled
         - signup-password-required
         - signup-unfinished
@@ -47968,6 +49833,14 @@ components:
             - operator.support.session_started
             - operator.support.session_ended
             - operator.support.request
+            - operator.billing.provider_added
+            - operator.billing.provider_updated
+            - operator.billing.provider_keys_changed
+            - operator.billing.provider_tested
+            - operator.billing.provider_enabled
+            - operator.billing.provider_disabled
+            - operator.billing.provider_removed
+            - operator.billing.routing_updated
         outcome:
           type: string
           enum:
@@ -49911,9 +51784,12 @@ components:
           type: string
           enum:
             - none
-            - fake
             - razorpay
-          description: "The payment provider of this server: `razorpay` (card plans through Razorpay Checkout), `fake` (development and tests: no payment), `none`."
+            - stripe
+            - cashfree
+            - payu
+            - fake
+          description: "The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `cashfree`, `payu`."
         subscription:
           oneOf:
             - $ref: "#/components/schemas/CardSubscription"
@@ -49926,7 +51802,7 @@ components:
           description: "`null` unless a paid card plan is over its active-asset limit (the soft limit runs, ED-79)."
         checkout:
           $ref: "#/components/schemas/ProviderCheckout"
-          description: "Only in the answer of `POST /v1/plan/checkout` with Razorpay: open Razorpay Checkout with it; the plan is not changed yet."
+          description: "Only in the answer of `POST /v1/plan/checkout` and `POST /v1/plan/subscription/approve-renewal` when the customer pays at the provider: open its checkout; the plan is not changed yet."
         quotas:
           $ref: "#/components/schemas/PlanQuotas"
         audit_retention:
@@ -49974,6 +51850,12 @@ components:
             - monthly
             - yearly
           description: How often the plan is paid. Default `monthly`.
+        phone:
+          type: string
+          pattern: ^\+?[0-9]{8,15}$
+          examples:
+            - "+919000090000"
+          description: The payer's mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.
       required:
         - plan
       additionalProperties: false
@@ -50061,7 +51943,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/OperatorPlanSubscription"
             - type: "null"
-          description: The organisation's newest Razorpay subscription; `null` when it never paid by card through Razorpay.
+          description: The organisation's newest paid subscription and its provider; `null` when it never paid online.
         storage_limit_bytes:
           type:
             - integer
@@ -50473,13 +52355,37 @@ components:
           pattern: ^sub_[A-Za-z0-9]{1,40}$
           examples:
             - sub_EXAMPLEonly0001
-          description: "`razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`)."
+          description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): accepted and ignored."
+          deprecated: true
         razorpay_signature:
           type: string
           pattern: ^[0-9a-fA-F]{64}$
           examples:
             - 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
           description: "`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such)."
+        phone:
+          type: string
+          pattern: ^\+?[0-9]{8,15}$
+          examples:
+            - "+919000090000"
+          description: The payer's mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.
+        checkout_id:
+          type: string
+          format: uuid
+          description: The `checkout.checkout_id` of the `202` answer, sent back with the provider's answer.
+        razorpay_order_id:
+          type: string
+          pattern: ^order_[A-Za-z0-9]{1,40}$
+          examples:
+            - order_EXAMPLEonly0001
+          description: Razorpay Checkout's `razorpay_order_id` (the `order_id` of the `checkout`).
+        provider_response:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          maxProperties: 20
+          description: Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`.
       required:
         - token
         - plan
@@ -50588,13 +52494,37 @@ components:
           pattern: ^sub_[A-Za-z0-9]{1,40}$
           examples:
             - sub_EXAMPLEonly0001
-          description: "`razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`)."
+          description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): accepted and ignored."
+          deprecated: true
         razorpay_signature:
           type: string
           pattern: ^[0-9a-fA-F]{64}$
           examples:
             - 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
           description: "`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such)."
+        phone:
+          type: string
+          pattern: ^\+?[0-9]{8,15}$
+          examples:
+            - "+919000090000"
+          description: The payer's mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.
+        checkout_id:
+          type: string
+          format: uuid
+          description: The `checkout.checkout_id` of the `202` answer, sent back with the provider's answer.
+        razorpay_order_id:
+          type: string
+          pattern: ^order_[A-Za-z0-9]{1,40}$
+          examples:
+            - order_EXAMPLEonly0001
+          description: Razorpay Checkout's `razorpay_order_id` (the `order_id` of the `checkout`).
+        provider_response:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          maxProperties: 20
+          description: Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`.
       required:
         - organisation_name
       additionalProperties: false
@@ -50648,18 +52578,23 @@ components:
           type: string
           enum:
             - razorpay
+            - stripe
+            - cashfree
+            - payu
+            - fake
+          description: "The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`."
         key_id:
           type: string
-          pattern: ^rzp_[A-Za-z0-9_]{6,60}$
           examples:
-            - rzp_EXAMPLEonlyKeyId
-          description: Razorpay's PUBLIC key id (the `key` option of Razorpay Checkout). The key secret never leaves the server.
+            - rzp_test_EXAMPLEonlyKeyId
+          description: "The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout). The secrets never leave the server."
         subscription_id:
           type: string
           pattern: ^sub_[A-Za-z0-9]{1,40}$
           examples:
             - sub_EXAMPLEonly0001
-          description: "`razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`)."
+          description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): our subscription's reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`."
+          deprecated: true
         plan:
           type: string
           enum:
@@ -50695,6 +52630,14 @@ components:
                 - "null"
               examples:
                 - maria.lopez@example.org
+            contact:
+              type:
+                - string
+                - "null"
+              pattern: ^\+?[0-9]{8,15}$
+              examples:
+                - "+919000090000"
+              description: The payer's mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.
           required:
             - name
             - email
@@ -50708,6 +52651,44 @@ components:
             - checkout_id: 0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
               plan: starter
               interval: monthly
+        provider_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The provider account (operator console) that takes this payment; `null` for the built-in test provider.
+        checkout_id:
+          type: string
+          format: uuid
+          description: "Our id of this payment: send it back with the provider's answer to the confirming operation."
+        order_id:
+          type:
+            - string
+            - "null"
+          examples:
+            - order_EXAMPLEonly0001
+          description: The provider's order of this payment (Razorpay Checkout's `order_id`).
+        customer_id:
+          type:
+            - string
+            - "null"
+          examples:
+            - cust_EXAMPLEonly0001
+          description: The provider's customer the mandate is saved for (Razorpay Checkout's `customer_id`).
+        recurring:
+          type: boolean
+          description: "`true`: the payment also sets up the saved payment method (card e-mandate or UPI AutoPay) our renewals charge (Razorpay Checkout's `recurring`)."
+        amount:
+          type: integer
+          minimum: 1
+          examples:
+            - 412882
+          description: What is charged now, in minor units (paise), GST included for customers in India.
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
       required:
         - provider
         - key_id
@@ -50718,7 +52699,14 @@ components:
         - description
         - prefill
         - notes
-      description: What the page needs to open Razorpay Checkout (checkout.js from checkout.razorpay.com) for a subscription. After a successful payment the page sends Razorpay's three values to the confirming operation; the plan changes only once the server verified them (or a signed webhook arrived).
+        - provider_id
+        - checkout_id
+        - order_id
+        - customer_id
+        - recurring
+        - amount
+        - currency
+      description: "What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived)."
     CardSubscription:
       type: object
       properties:
@@ -50726,25 +52714,30 @@ components:
           type: string
           enum:
             - razorpay
+            - stripe
+            - cashfree
+            - payu
+            - fake
+          description: The provider that takes this subscription's payments.
         subscription_id:
           type: string
           pattern: ^sub_[A-Za-z0-9]{1,40}$
           examples:
             - sub_EXAMPLEonly0001
-          description: "`razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`)."
+          description: Our subscription's reference (`sub_` + 32 hex digits; ED-85).
         status:
           type: string
           enum:
-            - created
-            - authenticated
+            - incomplete
             - active
-            - pending
-            - halted
+            - pending_approval
+            - past_due
+            - grace
             - cancelled
-            - completed
-            - expired
-            - paused
-          description: Razorpay's status of the subscription.
+            - lapsed
+            - replaced
+            - abandoned
+          description: "OUR subscription's status (ED-85): `active` (paid through `current_period_end`); `pending_approval` (the renewal needs the customer's approval: above the INR 15,000 limit of automatic debits, or no saved payment method); `past_due` (a renewal charge failed; it is tried again); `grace` (the period ended unpaid: the plan keeps working until `grace_ends_on`); `cancelled` (ended at the period end); `lapsed` (the grace ran out: Free limits); `replaced` (Change plan); `incomplete`, `abandoned`. Clients must accept values they do not know."
         plan:
           type: string
           enum:
@@ -50762,7 +52755,8 @@ components:
             - paid
             - payment_failed
             - cancelled
-          description: "`paid`; `payment_failed`: a renewal payment failed, the plan works until the grace ends (`contract.grace_ends_on`), update the payment method at `update_payment_url`; `cancelled`: the subscription ended."
+            - approval_required
+          description: "`paid`; `approval_required`: approve and pay the renewal (`POST /v1/plan/subscription/approve-renewal`) before `renews_on`; `payment_failed`: a renewal charge failed, the plan works until the grace ends (`grace_ends_on`), pay now with the same operation; `cancelled`: the subscription ended."
         current_period_end:
           type:
             - string
@@ -50784,7 +52778,52 @@ components:
             - "null"
           examples:
             - https://rzp.io/i/EXAMPLEonly
-          description: Razorpay's page to authorise a new payment method after a failed payment; `null` otherwise.
+          description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): always `null`. Use `approval_required` and `POST /v1/plan/subscription/approve-renewal`."
+          deprecated: true
+        current_period_start:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: The start of the period paid for.
+        approval_required:
+          type: boolean
+          description: "The renewal (or a failed one) waits for the customer: `POST /v1/plan/subscription/approve-renewal` opens a checkout for it."
+        renewal_in_progress:
+          type: boolean
+          description: A renewal charge was asked of the saved payment method and its result is not in yet (the bank or UPI app notified the payer at least 24 hours before the debit).
+        next_charge_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "When the renewal is asked for: 2 days before `renews_on` for a charge on the saved payment method, 7 days before for an approval."
+        grace_ends_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "In the grace: the last day the plan works before the Free limits apply."
+        renewal_amount:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          examples:
+            - 412882
+          description: The open renewal's amount in minor units, GST included where it applies.
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+        payment_method:
+          type:
+            - string
+            - "null"
+          examples:
+            - Visa ending 1111
+          description: The saved payment method our renewals charge (card or UPI AutoPay), or `null`.
       required:
         - provider
         - subscription_id
@@ -50796,7 +52835,15 @@ components:
         - renews_on
         - cancel_at_period_end
         - update_payment_url
-      description: The card subscription behind a plan paid through Razorpay (Administrators only).
+        - current_period_start
+        - approval_required
+        - renewal_in_progress
+        - next_charge_on
+        - grace_ends_on
+        - renewal_amount
+        - currency
+        - payment_method
+      description: "The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment."
     PlanSoftLimit:
       type: object
       properties:
@@ -50822,36 +52869,51 @@ components:
     PlanCheckoutConfirm:
       type: object
       properties:
+        checkout_id:
+          type: string
+          format: uuid
+          description: "`checkout.checkout_id`: our payment. Required unless `razorpay_order_id` is sent."
         razorpay_payment_id:
           type: string
           pattern: ^pay_[A-Za-z0-9]{1,40}$
           examples:
             - pay_EXAMPLEonly0001
           description: "`razorpay_payment_id` from Razorpay Checkout's success handler."
-        razorpay_subscription_id:
+        razorpay_order_id:
           type: string
-          pattern: ^sub_[A-Za-z0-9]{1,40}$
+          pattern: ^order_[A-Za-z0-9]{1,40}$
           examples:
-            - sub_EXAMPLEonly0001
-          description: "`razorpay_subscription_id` from Razorpay Checkout's success handler (the `subscription_id` of the `checkout`)."
+            - order_EXAMPLEonly0001
+          description: Razorpay Checkout's `razorpay_order_id` (the `order_id` of the `checkout`).
         razorpay_signature:
           type: string
           pattern: ^[0-9a-fA-F]{64}$
           examples:
             - 5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e
-          description: "`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `payment_id|subscription_id`, checked on the server (never trusted as such)."
-      required:
-        - razorpay_payment_id
-        - razorpay_subscription_id
-        - razorpay_signature
+          description: "`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `order_id|payment_id` under the key secret, checked on the server against OUR order id."
+        razorpay_subscription_id:
+          type: string
+          pattern: ^sub_[A-Za-z0-9]{1,40}$
+          examples:
+            - sub_EXAMPLEonly0001
+          description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored."
+          deprecated: true
+        provider_response:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          maxProperties: 20
+          description: Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`.
       additionalProperties: false
+      description: "The provider's answer after paying: `checkout_id` (or `razorpay_order_id`) with Razorpay's `razorpay_payment_id` and `razorpay_signature`, or with `provider_response`."
     PlanInvoice:
       type: object
       properties:
         id:
           type: string
-          examples:
-            - inv_EXAMPLEonly0001
+          format: uuid
+          description: The invoice.
         subscription_id:
           type:
             - string
@@ -50864,7 +52926,7 @@ components:
           type: string
           examples:
             - paid
-          description: Razorpay's invoice status (`paid`, `issued`, `partially_paid`, `cancelled`, `expired`...).
+          description: "`paid` (an invoice) or `credited` (a credit note)."
         amount:
           type: integer
           minimum: 0
@@ -50903,12 +52965,68 @@ components:
             - "null"
           format: date
         url:
+          type: string
+          examples:
+            - /v1/plan/invoices/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f/pdf
+          description: The PDF (`GET /v1/plan/invoices/{id}/pdf`), relative to the API.
+        number:
+          type: string
+          examples:
+            - AT/2627/00001
+          description: The invoice or credit-note number (unique and consecutive per financial year, April to March).
+        kind:
+          type: string
+          enum:
+            - invoice
+            - credit_note
+        amount_taxable:
+          type: integer
+          minimum: 0
+          examples:
+            - 349900
+        cgst:
+          type: integer
+          minimum: 0
+          examples:
+            - 31491
+        sgst:
+          type: integer
+          minimum: 0
+          examples:
+            - 31491
+        igst:
+          type: integer
+          minimum: 0
+          examples:
+            - 0
+        tax_rate_percent:
+          type: number
+          minimum: 0
+          examples:
+            - 18
+        place_of_supply:
+          type: string
+          examples:
+            - West Bengal (19)
+        supply_type:
+          type: string
+          enum:
+            - intra_state
+            - inter_state
+            - export
+        description:
+          type: string
+          examples:
+            - Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13)
+        issued_on:
+          type: string
+          format: date
+        original_invoice_id:
           type:
             - string
             - "null"
-          examples:
-            - https://rzp.io/i/EXAMPLEonly
-          description: Razorpay's hosted invoice (receipt) page.
+          format: uuid
+          description: "A credit note: the invoice it credits."
       required:
         - id
         - subscription_id
@@ -50921,6 +53039,19 @@ components:
         - period_start
         - period_end
         - url
+        - number
+        - kind
+        - amount_taxable
+        - cgst
+        - sgst
+        - igst
+        - tax_rate_percent
+        - place_of_supply
+        - supply_type
+        - description
+        - issued_on
+        - original_invoice_id
+      description: One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year (ED-85).
     PlanInvoiceList:
       type: object
       properties:
@@ -50942,7 +53073,7 @@ components:
       required:
         - status
         - checkout
-      description: "Pay at Razorpay first: open Razorpay Checkout with `checkout`, then send the same request again with Razorpay's `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`. Nothing was created yet."
+      description: "Pay at the payment provider first: open its checkout with `checkout`, then send the same request again with the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; or `checkout_id` with `provider_response`). Nothing was created yet."
     OperatorPlanSubscription:
       type: object
       properties:
@@ -50950,6 +53081,11 @@ components:
           type: string
           enum:
             - razorpay
+            - stripe
+            - cashfree
+            - payu
+            - fake
+          description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
         subscription_id:
           type: string
           pattern: ^sub_[A-Za-z0-9]{1,40}$
@@ -50959,16 +53095,15 @@ components:
         status:
           type: string
           enum:
-            - created
-            - authenticated
+            - incomplete
             - active
-            - pending
-            - halted
+            - pending_approval
+            - past_due
+            - grace
             - cancelled
-            - completed
-            - expired
-            - paused
-          description: Razorpay's status of the subscription.
+            - lapsed
+            - replaced
+            - abandoned
         plan:
           type: string
           enum:
@@ -51001,6 +53136,34 @@ components:
         created_at:
           type: string
           format: date-time
+        provider_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "The provider account (`null`: the built-in test provider)."
+        provider_label:
+          type: string
+          examples:
+            - Razorpay India (live)
+          description: The provider's name in the console.
+        next_charge_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the next renewal is asked for (a charge, or an approval).
+        grace_ends_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        payment_method:
+          type:
+            - string
+            - "null"
+          examples:
+            - Visa ending 1111
       required:
         - provider
         - subscription_id
@@ -51012,7 +53175,12 @@ components:
         - cancel_at_period_end
         - payment_failed_at
         - created_at
-      description: "Read-only: the organisation's newest Razorpay subscription (ED-79). Change or refund it on the Razorpay dashboard."
+        - provider_id
+        - provider_label
+        - next_charge_at
+        - grace_ends_at
+        - payment_method
+      description: "Read-only: the organisation's subscription of the payments engine (ED-85) and the provider it uses."
     RazorpayWebhookEvent:
       type: object
       properties:
@@ -51028,7 +53196,7 @@ components:
           type: string
           examples:
             - subscription.charged
-          description: "Acted on: `subscription.authenticated`, `.activated`, `.charged`, `.pending`, `.halted`, `.cancelled`, `.completed`, `.paused`, `.resumed`, `.updated`, `payment.failed`. Others are acknowledged and ignored."
+          description: "Acted on: `payment.captured`, `payment.authorized`, `payment.failed`, `order.paid` (a payment), `token.confirmed`, `token.rejected`, `token.paused`, `token.cancelled` (the saved payment method), `refund.*` (noted). Others are acknowledged and ignored."
         contains:
           type: array
           items:
@@ -51064,7 +53232,7 @@ components:
           type: string
           examples:
             - activated
-          description: "What was done: `activated`, `grace`, `unchanged`, `duplicate` (an event id already received), `unknown_subscription`, `ignored`, ..."
+          description: "What was done: `paid`, `failed`, `pending`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `mandate_<status>`, `refund_noted`, `ignored`, ..."
       required:
         - received
         - outcome
@@ -51375,7 +53543,8 @@ components:
         subscription_id:
           type: string
           examples:
-            - sub_EXAMPLEonly0001
+            - sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f
+          description: Our subscription's reference.
         plan:
           type: string
           enum:
@@ -51456,7 +53625,7 @@ components:
         - refund_note
         - resolved_at
         - resolved_by
-      description: A Razorpay subscription paid for a sign-up whose organisation does not exist. No payer email.
+      description: A subscription paid for a sign-up whose organisation does not exist. No payer email.
     OperatorUnfinishedSignupList:
       type: object
       properties:
@@ -52117,6 +54286,535 @@ components:
       required:
         - data
         - page
+    BillingDetails:
+      type: object
+      properties:
+        legal_name:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          examples:
+            - Riverside School Trust
+          description: The customer's legal name on the invoices.
+        address_line1:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+          examples:
+            - 12 Park Street
+        address_line2:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        city:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+          examples:
+            - Kolkata
+        postal_code:
+          type:
+            - string
+            - "null"
+          maxLength: 20
+          examples:
+            - "700016"
+        state_code:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{2}$
+          examples:
+            - "19"
+          description: "GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST."
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          examples:
+            - IN
+          description: ISO country; outside India the service is an export (no GST).
+        gstin:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{2}[A-Z0-9]{13}$
+          examples:
+            - 19AAACR5055K1Z5
+          description: The customer's GSTIN (optional; its first two digits are the state code).
+        email:
+          type:
+            - string
+            - "null"
+          format: email
+          examples:
+            - accounts@example.org
+          description: Where invoices and billing mails go (else the person who paid).
+        phone:
+          type:
+            - string
+            - "null"
+          pattern: ^\+?[0-9]{8,15}$
+          examples:
+            - "+919000090000"
+          description: The payer's mobile number for the saved payment method (Razorpay needs one for a card e-mandate).
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      required:
+        - legal_name
+        - address_line1
+        - address_line2
+        - city
+        - postal_code
+        - state_code
+        - country
+        - gstin
+        - email
+        - phone
+        - updated_at
+      description: The organisation's billing details for its GST tax invoices (ED-85). Every member but `country` is `null` until they are entered.
+    BillingDetailsUpdate:
+      type: object
+      properties:
+        legal_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address_line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address_line2:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        postal_code:
+          type:
+            - string
+            - "null"
+          maxLength: 20
+        state_code:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{2}$
+          description: Required when `country` is `IN`.
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          default: IN
+        gstin:
+          type:
+            - string
+            - "null"
+          maxLength: 15
+          description: "Checked: 15 characters, the check character, the state code of `state_code`."
+        email:
+          type:
+            - string
+            - "null"
+          format: email
+          maxLength: 320
+        phone:
+          type:
+            - string
+            - "null"
+          pattern: ^\+?[0-9]{8,15}$
+          examples:
+            - "+919000090000"
+          description: The payer's mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.
+      required:
+        - legal_name
+        - address_line1
+        - city
+      additionalProperties: false
+    PaymentProviderSecret:
+      type: object
+      properties:
+        name:
+          type: string
+          examples:
+            - key_secret
+          description: The secret field (`key_secret`, `webhook_secret`, ...).
+        set:
+          type: boolean
+        last4:
+          type:
+            - string
+            - "null"
+          examples:
+            - x9Qa
+          description: The last 4 characters, the only part ever shown again.
+      required:
+        - name
+        - set
+        - last4
+    PaymentProvider:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - razorpay
+            - stripe
+            - cashfree
+            - payu
+            - fake
+          description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+        label:
+          type: string
+          examples:
+            - Razorpay India (live)
+        mode:
+          type: string
+          enum:
+            - test
+            - live
+          description: From the key id for Razorpay (`rzp_test_` / `rzp_live_`).
+        status:
+          type: string
+          enum:
+            - enabled
+            - disabled
+          description: "`disabled`: no new checkout goes through it; subscriptions already on it keep renewing."
+        key_id:
+          type:
+            - string
+            - "null"
+          examples:
+            - rzp_live_EXAMPLEonlyKeyId
+          description: "The public key id (shown in full: it is public)."
+        secrets:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentProviderSecret"
+        settings:
+          type: object
+          properties:
+            method:
+              type:
+                - string
+                - "null"
+              enum:
+                - card
+                - upi
+                - null
+              description: "Restrict the first payment to card or UPI (null: what the account allows)."
+          required:
+            - method
+        webhook_url:
+          type: string
+          format: uri
+          examples:
+            - https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+          description: Set this URL and the webhook secret on the provider's dashboard.
+        last_test:
+          oneOf:
+            - type: object
+              properties:
+                at:
+                  type: string
+                  format: date-time
+                ok:
+                  type: boolean
+                error:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - at
+                - ok
+                - error
+            - type: "null"
+          description: "The last connection test (`null`: never, or the keys changed since)."
+        usage:
+          type: object
+          properties:
+            subscriptions:
+              type: integer
+              minimum: 0
+            mandates:
+              type: integer
+              minimum: 0
+            pending_payments:
+              type: integer
+              minimum: 0
+          required:
+            - subscriptions
+            - mandates
+            - pending_payments
+          description: What uses it now (a removal is refused while any is above 0).
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+      required:
+        - id
+        - kind
+        - label
+        - mode
+        - status
+        - key_id
+        - secrets
+        - settings
+        - webhook_url
+        - last_test
+        - usage
+        - created_at
+        - created_by
+        - updated_at
+        - updated_by
+      description: A payment provider account (ED-85). Its secrets are encrypted and never answered.
+    PaymentProviderList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentProvider"
+        kinds:
+          type: array
+          items:
+            type: object
+            properties:
+              kind:
+                type: string
+                enum:
+                  - razorpay
+                  - stripe
+                  - cashfree
+                  - payu
+                  - fake
+                description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+              available:
+                type: boolean
+                description: "`false`: coming in phase 2 (or `fake` in production)."
+              key_id_label:
+                type:
+                  - string
+                  - "null"
+              secrets:
+                type: array
+                items:
+                  type: string
+            required:
+              - kind
+              - available
+              - key_id_label
+              - secrets
+      required:
+        - data
+        - kinds
+    PaymentProviderCreate:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - razorpay
+            - stripe
+            - cashfree
+            - payu
+            - fake
+          description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        mode:
+          type: string
+          enum:
+            - test
+            - live
+        key_id:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        secrets:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 8
+            maxLength: 500
+          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again."
+          examples:
+            - key_secret: EXAMPLE-only-secret
+              webhook_secret: EXAMPLE-only-webhook
+        settings:
+          type: object
+          properties:
+            method:
+              type:
+                - string
+                - "null"
+              enum:
+                - card
+                - upi
+                - null
+          additionalProperties: false
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: The operator's authenticator code, asked again for keys.
+      required:
+        - kind
+        - label
+        - secrets
+        - code
+      additionalProperties: false
+    PaymentProviderUpdate:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        mode:
+          type: string
+          enum:
+            - test
+            - live
+        key_id:
+          type: string
+          maxLength: 200
+        secrets:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 8
+            maxLength: 500
+          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again."
+          examples:
+            - key_secret: EXAMPLE-only-secret
+              webhook_secret: EXAMPLE-only-webhook
+        settings:
+          type: object
+          properties:
+            method:
+              type:
+                - string
+                - "null"
+              enum:
+                - card
+                - upi
+                - null
+          additionalProperties: false
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: Required when `key_id` or `secrets` change.
+      additionalProperties: false
+    PaymentRoutingRule:
+      type: object
+      properties:
+        position:
+          type: integer
+          minimum: 1
+        provider_id:
+          type: string
+          format: uuid
+        provider_label:
+          type: string
+        provider_status:
+          type: string
+          enum:
+            - enabled
+            - disabled
+        currency:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+        country:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{2}$
+          examples:
+            - IN
+      required:
+        - position
+        - provider_id
+        - provider_label
+        - provider_status
+        - currency
+        - country
+    PaymentRouting:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentRoutingRule"
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updated_by:
+          type:
+            - string
+            - "null"
+      required:
+        - rules
+        - updated_at
+        - updated_by
+      description: "The routing rules in order: a new checkout goes through the first ENABLED provider whose currency and country match (`null` = any). No rule: the oldest enabled provider."
+    PaymentRoutingUpdate:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              provider_id:
+                type: string
+                format: uuid
+              currency:
+                type:
+                  - string
+                  - "null"
+                pattern: ^[A-Z]{3}$
+              country:
+                type:
+                  - string
+                  - "null"
+                pattern: ^[A-Z]{2}$
+            required:
+              - provider_id
+            additionalProperties: false
+          maxItems: 50
+      required:
+        - rules
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:
@@ -52243,7 +54941,17 @@ x-problem-codes:
     status:
       - 502
     description: The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.
-    fix: Try again in a minute. If it keeps failing, Razorpay may be down (status.razorpay.com) or the server's Razorpay keys or plan ids are wrong (an operator checks them).
+    fix: "Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection)."
+  provider-in-use:
+    status:
+      - 409
+    description: "The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue."
+    fix: "Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it."
+  provider-not-available:
+    status:
+      - 422
+    description: This kind of payment provider is not built yet (Stripe, Cashfree and PayU come in phase 2, ED-85), or the fake provider in production.
+    fix: Add a Razorpay provider; Stripe, Cashfree and PayU follow in phase 2.
   signup-disabled:
     status:
       - 403

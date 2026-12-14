@@ -193,6 +193,9 @@ const PROBLEM_CODES = {
   // [M6-RAZORPAY] ED-79: Razorpay payments
   'payment-verification-failed': [[400], 'A payment (Razorpay Checkout\'s `razorpay_signature`) or a webhook (`X-Razorpay-Signature`) could not be verified: the subscription is not one this server created for the caller, the HMAC-SHA256 signature does not match, or Razorpay does not report it paid on the configured plan. Nothing was changed; the attempt is in the security log.'],
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
+  // [M6-PAYMENTS] ED-85: payment providers managed by the operator
+  'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
+  'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe, Cashfree and PayU come in phase 2, ED-85), or the fake provider in production.'],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
   'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
@@ -5723,6 +5726,8 @@ S_.Me.required.push('mfa_policy');
     'operator.organisation.plan_checkout', 'operator.organisation.plan_payment',
     'operator.billing.unfinished_signup_swept', 'operator.billing.unfinished_signup_resolved',
     'operator.support.session_started', 'operator.support.session_ended', 'operator.support.request',
+    'operator.billing.provider_added', 'operator.billing.provider_updated', 'operator.billing.provider_keys_changed', 'operator.billing.provider_tested',
+    'operator.billing.provider_enabled', 'operator.billing.provider_disabled', 'operator.billing.provider_removed', 'operator.billing.routing_updated',
   ];
   const auditAction = S_.OperatorAuditEvent.properties.action;
   auditAction.enum = ACTIONS;
@@ -5821,6 +5826,317 @@ S_.Me.required.push('mfa_policy');
   });
 }
 // [OPS-SUPPORT-REQUESTS] END
+// [M6-PAYMENTS] BEGIN Several payment providers that only receive payments (founder decision 2026-12-14, plan decision
+// 36, ED-85): the operator manages the providers (keys encrypted, the authenticator code again for keys) and the routing
+// rules; OUR subscriptions, renewals on a saved payment method (RBI e-mandates), "Approve your renewal" above the
+// automatic-debit limit, our GST invoices and credit notes, the customer's billing details; a webhook URL per provider.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[M6-PAYMENTS] no operation ${id}`);
+  };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const KINDS = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+  const KIND = en(KINDS, { description: 'The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money).' });
+  const PROVIDER_502 = { codes: ['payment-provider-error'], text: 'The payment provider could not be reached or refused the request. Nothing was changed; try again.' };
+  const SUB_STATUS = ['incomplete', 'active', 'pending_approval', 'past_due', 'grace', 'cancelled', 'lapsed', 'replaced', 'abandoned'];
+  const NULL_METHOD = { type: ['string', 'null'], enum: ['card', 'upi', null] };
+
+  // ---- the public checkout, widened (additive: new fields, new enum values; ED-76)
+  const pc = S_.ProviderCheckout;
+  pc.properties.provider = en(KINDS, { description: 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`.' });
+  pc.properties.key_id = str({ examples: ['rzp_test_EXAMPLEonlyKeyId'], description: 'The provider\'s PUBLIC key (Razorpay: the `key` option of Razorpay Checkout). The secrets never leave the server.' });
+  pc.properties.subscription_id = { ...pc.properties.subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): our subscription\'s reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`.' };
+  Object.assign(pc.properties, {
+    provider_id: nuuid('The provider account (operator console) that takes this payment; `null` for the built-in test provider.'),
+    checkout_id: uuid('Our id of this payment: send it back with the provider\'s answer to the confirming operation.'),
+    order_id: nstr({ examples: ['order_EXAMPLEonly0001'], description: 'The provider\'s order of this payment (Razorpay Checkout\'s `order_id`).' }),
+    customer_id: nstr({ examples: ['cust_EXAMPLEonly0001'], description: 'The provider\'s customer the mandate is saved for (Razorpay Checkout\'s `customer_id`).' }),
+    recurring: bool({ description: '`true`: the payment also sets up the saved payment method (card e-mandate or UPI AutoPay) our renewals charge (Razorpay Checkout\'s `recurring`).' }),
+    amount: int({ minimum: 1, examples: [412882], description: 'What is charged now, in minor units (paise), GST included for customers in India.' }),
+    currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
+  });
+  pc.required.push('provider_id', 'checkout_id', 'order_id', 'customer_id', 'recurring', 'amount', 'currency');
+  pc.description = 'What the page needs to open the payment provider\'s checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`). After a successful payment the page sends the provider\'s answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider\'s signed webhook arrived).';
+  const PHONE = str({ pattern: '^\\+?[0-9]{8,15}$', examples: ['+919000090000'], description: 'The payer\'s mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.' });
+  pc.properties.prefill = obj({ name: nstr({ examples: ['Maria Lopez'] }), email: nstr({ examples: ['maria.lopez@example.org'] }), contact: { ...PHONE, type: ['string', 'null'] } }, ['name', 'email']);
+  S_.PlanCheckout.properties.phone = PHONE;
+  for (const name of ['SignupCheckout', 'NewOrganisationCreate']) S_[name].properties.phone = PHONE;
+  S_.PaymentRequired.description = 'Pay at the payment provider first: open its checkout with `checkout`, then send the same request again with the provider\'s answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; or `checkout_id` with `provider_response`). Nothing was created yet.';
+
+  // ---- the card subscription of GET /v1/plan, widened
+  const cs = S_.CardSubscription;
+  cs.properties.provider = en(KINDS, { description: 'The provider that takes this subscription\'s payments.' });
+  cs.properties.subscription_id = { ...cs.properties.subscription_id, description: 'Our subscription\'s reference (`sub_` + 32 hex digits; ED-85).' };
+  cs.properties.status = en(SUB_STATUS, { description: 'OUR subscription\'s status (ED-85): `active` (paid through `current_period_end`); `pending_approval` (the renewal needs the customer\'s approval: above the INR 15,000 limit of automatic debits, or no saved payment method); `past_due` (a renewal charge failed; it is tried again); `grace` (the period ended unpaid: the plan keeps working until `grace_ends_on`); `cancelled` (ended at the period end); `lapsed` (the grace ran out: Free limits); `replaced` (Change plan); `incomplete`, `abandoned`. Clients must accept values they do not know.' });
+  cs.properties.payment_state = en(['paid', 'payment_failed', 'cancelled', 'approval_required'], { description: '`paid`; `approval_required`: approve and pay the renewal (`POST /v1/plan/subscription/approve-renewal`) before `renews_on`; `payment_failed`: a renewal charge failed, the plan works until the grace ends (`grace_ends_on`), pay now with the same operation; `cancelled`: the subscription ended.' });
+  cs.properties.update_payment_url = { ...cs.properties.update_payment_url, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): always `null`. Use `approval_required` and `POST /v1/plan/subscription/approve-renewal`.' };
+  Object.assign(cs.properties, {
+    current_period_start: ndt({ description: 'The start of the period paid for.' }),
+    approval_required: bool({ description: 'The renewal (or a failed one) waits for the customer: `POST /v1/plan/subscription/approve-renewal` opens a checkout for it.' }),
+    renewal_in_progress: bool({ description: 'A renewal charge was asked of the saved payment method and its result is not in yet (the bank or UPI app notified the payer at least 24 hours before the debit).' }),
+    next_charge_on: ndate({ description: 'When the renewal is asked for: 2 days before `renews_on` for a charge on the saved payment method, 7 days before for an approval.' }),
+    grace_ends_on: ndate({ description: 'In the grace: the last day the plan works before the Free limits apply.' }),
+    renewal_amount: { type: ['integer', 'null'], minimum: 1, examples: [412882], description: 'The open renewal\'s amount in minor units, GST included where it applies.' },
+    currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
+    payment_method: nstr({ examples: ['Visa ending 1111'], description: 'The saved payment method our renewals charge (card or UPI AutoPay), or `null`.' }),
+  });
+  cs.required.push('current_period_start', 'approval_required', 'renewal_in_progress', 'next_charge_on', 'grace_ends_on', 'renewal_amount', 'currency', 'payment_method');
+  cs.description = 'The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment.';
+  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today (the operator\'s routing), or the one of its subscription: `razorpay`, `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `cashfree`, `payu`.' });
+  S_.OrganisationPlan.properties.checkout.description = 'Only in the answer of `POST /v1/plan/checkout` and `POST /v1/plan/subscription/approve-renewal` when the customer pays at the provider: open its checkout; the plan is not changed yet.';
+
+  // ---- confirming: the provider's answer (widened, compatible: fewer required members)
+  const oldConfirm = S_.PlanCheckoutConfirm.properties;
+  S_.PlanCheckoutConfirm = obj({
+    checkout_id: uuid('`checkout.checkout_id`: our payment. Required unless `razorpay_order_id` is sent.'),
+    razorpay_payment_id: oldConfirm.razorpay_payment_id,
+    razorpay_order_id: str({ pattern: '^order_[A-Za-z0-9]{1,40}$', examples: ['order_EXAMPLEonly0001'], description: 'Razorpay Checkout\'s `razorpay_order_id` (the `order_id` of the `checkout`).' }),
+    razorpay_signature: { ...oldConfirm.razorpay_signature, description: '`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `order_id|payment_id` under the key secret, checked on the server against OUR order id.' },
+    razorpay_subscription_id: { ...oldConfirm.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored.' },
+    provider_response: { type: 'object', additionalProperties: str({ maxLength: 500 }), maxProperties: 20, description: 'Another provider\'s checkout answer as it handed it over (phase 2), with `checkout_id`.' },
+  }, [], { additionalProperties: false, description: 'The provider\'s answer after paying: `checkout_id` (or `razorpay_order_id`) with Razorpay\'s `razorpay_payment_id` and `razorpay_signature`, or with `provider_response`.' });
+  for (const name of ['SignupCheckout', 'NewOrganisationCreate']) {
+    const p = S_[name].properties;
+    p.razorpay_subscription_id = { ...p.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): accepted and ignored.' };
+    Object.assign(p, {
+      checkout_id: uuid('The `checkout.checkout_id` of the `202` answer, sent back with the provider\'s answer.'),
+      razorpay_order_id: S_.PlanCheckoutConfirm.properties.razorpay_order_id,
+      provider_response: S_.PlanCheckoutConfirm.properties.provider_response,
+    });
+  }
+  const confirm = opById('confirmOrganisationPlanCheckout');
+  confirm.summary = 'Confirm a payment and change the plan';
+  confirm.description = 'After the provider\'s checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay\'s order id) is one it created for THIS organisation (another organisation\'s is refused like a bad signature), that the provider\'s signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way.';
+  confirm.requestBody = jsonBody(S('PlanCheckoutConfirm'), true, { checkout_id: '0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f', razorpay_payment_id: 'pay_EXAMPLEonly0001', razorpay_order_id: 'order_EXAMPLEonly0001', razorpay_signature: '5f1c0a3e9b7d2c4a6e8f0b1d3c5e7a9f2b4d6c8e0a1f3b5d7c9e2a4f6b8d0c1e' });
+  confirm.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], 'No `organisation:manage`, or no online checkout on this server.');
+  const checkout = opById('checkoutOrganisationPlan');
+  checkout.description = 'Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier\'s state, IGST in another). The provider is chosen by the operator\'s routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider\'s checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`.';
+  const cancel = opById('cancelOrganisationSubscription');
+  cancel.description = 'Cancels the organisation\'s subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription.';
+  cancel.responses['404'] = specificProblem('404', ['not-found'], 'Kept for compatibility; not answered any more.');
+  delete cancel.responses['502'];
+
+  addOp('/v1/plan/subscription/approve-renewal', 'post', {
+    tag: 'Organisation', id: 'approveOrganisationRenewal', summary: 'Approve and pay the renewal', perm: 'organisation:manage', hasId: false, idem: 'none',
+    description: '"Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.',
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'checkout-unavailable'], text: 'No `organisation:manage`, or the subscription\'s provider is no longer usable.' }, 409: { codes: ['conflict'], text: 'No renewal waits for approval, or a charge of it is already in progress.' }, 502: PROVIDER_502 },
+    success: { 200: okResp(200, 'The plan, with `checkout` when the customer pays at the provider; changed when paid at once (fake).', S('OrganisationPlan'), { replay: false }) },
+  });
+
+  // ---- billing details and our invoices
+  S_.BillingDetails = obj({
+    legal_name: nstr({ maxLength: 200, examples: ['Riverside School Trust'], description: 'The customer\'s legal name on the invoices.' }),
+    address_line1: nstr({ maxLength: 200, examples: ['12 Park Street'] }),
+    address_line2: nstr({ maxLength: 200 }),
+    city: nstr({ maxLength: 100, examples: ['Kolkata'] }),
+    postal_code: nstr({ maxLength: 20, examples: ['700016'] }),
+    state_code: nstr({ pattern: '^[0-9]{2}$', examples: ['19'], description: 'GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST.' }),
+    country: str({ pattern: '^[A-Z]{2}$', examples: ['IN'], description: 'ISO country; outside India the service is an export (no GST).' }),
+    gstin: nstr({ pattern: '^[0-9]{2}[A-Z0-9]{13}$', examples: ['19AAACR5055K1Z5'], description: 'The customer\'s GSTIN (optional; its first two digits are the state code).' }),
+    email: nstr({ format: 'email', examples: ['accounts@example.org'], description: 'Where invoices and billing mails go (else the person who paid).' }),
+    phone: { ...PHONE, type: ['string', 'null'], description: 'The payer\'s mobile number for the saved payment method (Razorpay needs one for a card e-mandate).' },
+    updated_at: ndt(),
+  }, ['legal_name', 'address_line1', 'address_line2', 'city', 'postal_code', 'state_code', 'country', 'gstin', 'email', 'phone', 'updated_at'], { description: 'The organisation\'s billing details for its GST tax invoices (ED-85). Every member but `country` is `null` until they are entered.' });
+  S_.BillingDetailsUpdate = obj({
+    legal_name: str({ minLength: 1, maxLength: 200 }),
+    address_line1: str({ minLength: 1, maxLength: 200 }),
+    address_line2: nstr({ maxLength: 200 }),
+    city: str({ minLength: 1, maxLength: 100 }),
+    postal_code: nstr({ maxLength: 20 }),
+    state_code: nstr({ pattern: '^[0-9]{2}$', description: 'Required when `country` is `IN`.' }),
+    country: str({ pattern: '^[A-Z]{2}$', default: 'IN' }),
+    gstin: nstr({ maxLength: 15, description: 'Checked: 15 characters, the check character, the state code of `state_code`.' }),
+    email: nstr({ format: 'email', maxLength: 320 }),
+    phone: { ...PHONE, type: ['string', 'null'] },
+  }, ['legal_name', 'address_line1', 'city'], { additionalProperties: false });
+  addOp('/v1/plan/billing-details', 'get', {
+    tag: 'Organisation', id: 'getOrganisationBillingDetails', summary: 'The billing details for invoices', perm: 'organisation:manage', hasId: false,
+    description: 'The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation\'s GST tax invoices (ED-85).',
+    success: { 200: okResp(200, 'The billing details.', S('BillingDetails'), { replay: false }) },
+  });
+  addOp('/v1/plan/billing-details', 'put', {
+    tag: 'Organisation', id: 'setOrganisationBillingDetails', summary: 'Set the billing details for invoices', perm: 'organisation:manage', hasId: false, idem: 'none', conflict: false,
+    description: 'Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).',
+    body: jsonBody(S('BillingDetailsUpdate'), true, { legal_name: 'Riverside School Trust', address_line1: '12 Park Street', city: 'Kolkata', postal_code: '700016', state_code: '19', country: 'IN', gstin: null, email: 'accounts@example.org' }),
+    problems: { 422: { codes: ['validation'], text: 'A member is missing or invalid (the state in India, a GSTIN whose check character or state does not match).' } },
+    success: { 200: okResp(200, 'The billing details, saved.', S('BillingDetails'), { replay: false }) },
+  });
+  const inv = S_.PlanInvoice;
+  inv.description = 'One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year (ED-85).';
+  inv.properties.id = uuid('The invoice.');
+  inv.properties.status = str({ examples: ['paid'], description: '`paid` (an invoice) or `credited` (a credit note).' });
+  inv.properties.url = str({ examples: ['/v1/plan/invoices/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f/pdf'], description: 'The PDF (`GET /v1/plan/invoices/{id}/pdf`), relative to the API.' });
+  Object.assign(inv.properties, {
+    number: str({ examples: ['AT/2627/00001'], description: 'The invoice or credit-note number (unique and consecutive per financial year, April to March).' }),
+    kind: en(['invoice', 'credit_note']),
+    amount_taxable: int({ minimum: 0, examples: [349900] }),
+    cgst: int({ minimum: 0, examples: [31491] }),
+    sgst: int({ minimum: 0, examples: [31491] }),
+    igst: int({ minimum: 0, examples: [0] }),
+    tax_rate_percent: { type: 'number', minimum: 0, examples: [18] },
+    place_of_supply: str({ examples: ['West Bengal (19)'] }),
+    supply_type: en(['intra_state', 'inter_state', 'export']),
+    description: str({ examples: ['Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13)'] }),
+    issued_on: date(),
+    original_invoice_id: nuuid('A credit note: the invoice it credits.'),
+  });
+  inv.required.push('number', 'kind', 'amount_taxable', 'cgst', 'sgst', 'igst', 'tax_rate_percent', 'place_of_supply', 'supply_type', 'description', 'issued_on', 'original_invoice_id');
+  const invoices = opById('listOrganisationInvoices');
+  invoices.summary = 'The GST invoices and credit notes';
+  invoices.description = 'OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`.';
+  delete invoices.responses['502'];
+  addOp('/v1/plan/invoices/{id}/pdf', 'get', {
+    tag: 'Organisation', id: 'downloadOrganisationInvoice', summary: 'Download an invoice (PDF)', perm: 'organisation:manage', params: [ID],
+    description: 'The GST tax invoice or credit note as a PDF (A4), as stored when it was issued (rendered again from the issued details when the file is missing).',
+    problems: { 404: { codes: ['not-found'], text: 'No invoice of this organisation with this id.' } },
+    success: { 200: { description: 'The PDF.', headers: { 'X-Request-Id': H('RequestId'), 'Content-Disposition': { description: 'attachment; filename="AT-2627-00001.pdf"', schema: str() } }, content: { 'application/pdf': { schema: str({ format: 'binary' }) } } } },
+  });
+
+  // ---- webhooks: one URL per provider
+  addOp('/v1/billing/webhooks/{providerId}', 'post', {
+    tag: 'Billing', id: 'receivePaymentWebhook', summary: 'Payment provider webhook', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: true,
+    params: [
+      { name: 'providerId', in: 'path', required: true, description: 'The provider account (the operator console shows the URL).', schema: uuid() },
+      { name: 'X-Razorpay-Signature', in: 'header', required: false, description: 'Razorpay: hex HMAC-SHA256 of the raw body under the provider\'s webhook secret, checked in constant time before anything is read.', schema: str({ pattern: '^[0-9a-fA-F]{64}$' }) },
+      { name: 'X-Razorpay-Event-Id', in: 'header', required: false, description: 'Razorpay\'s event id: each is acted on once per provider (a replay answers `200` with `outcome: duplicate`).', schema: str({ maxLength: 100 }) },
+    ],
+    description: '**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider\'s signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription\'s period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`.',
+    body: jsonBody(S('RazorpayWebhookEvent'), true, { entity: 'event', account_id: 'acc_EXAMPLEonly0001', event: 'payment.captured', contains: ['payment'], payload: { payment: { entity: { id: 'pay_EXAMPLEonly0001', order_id: 'order_EXAMPLEonly0001', status: 'captured' } } }, created_at: 1765359000 }),
+    problems: { 400: { codes: ['bad-request', 'payment-verification-failed'], text: 'No or a bad signature (`payment-verification-failed`), or not JSON.' }, 404: { codes: ['not-found'], text: 'No such payment provider (or it was removed).' }, 502: PROVIDER_502 },
+    success: { 200: okResp(200, 'Received (acted on, or acknowledged and ignored).', S('RazorpayWebhookReceived'), { replay: false }) },
+  });
+  delete doc.paths['/v1/billing/webhooks/{providerId}'].post.responses['422'];
+  S_.RazorpayWebhookEvent.properties.event.description = 'Acted on: `payment.captured`, `payment.authorized`, `payment.failed`, `order.paid` (a payment), `token.confirmed`, `token.rejected`, `token.paused`, `token.cancelled` (the saved payment method), `refund.*` (noted). Others are acknowledged and ignored.';
+  S_.RazorpayWebhookReceived.properties.outcome.description = 'What was done: `paid`, `failed`, `pending`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `mandate_<status>`, `refund_noted`, `ignored`, ...';
+  const legacy = opById('receiveRazorpayWebhook');
+  legacy.deprecated = true;
+  legacy.description = 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard\'s webhook at the provider\'s own URL (shown in the console).';
+  doc.tags.find((t) => t.name === 'Billing').description = 'The payment providers\' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.';
+
+  // ---- the operator's view of an organisation's subscription
+  const ops = S_.OperatorPlanSubscription;
+  ops.properties.provider = KIND;
+  ops.properties.status = en(SUB_STATUS);
+  Object.assign(ops.properties, {
+    provider_id: nuuid('The provider account (`null`: the built-in test provider).'),
+    provider_label: str({ examples: ['Razorpay India (live)'], description: 'The provider\'s name in the console.' }),
+    next_charge_at: ndt({ description: 'When the next renewal is asked for (a charge, or an approval).' }),
+    grace_ends_at: ndt(),
+    payment_method: nstr({ examples: ['Visa ending 1111'] }),
+  });
+  ops.required.push('provider_id', 'provider_label', 'next_charge_at', 'grace_ends_at', 'payment_method');
+  ops.description = 'Read-only: the organisation\'s subscription of the payments engine (ED-85) and the provider it uses.';
+  S_.OperatorPlanDetail.properties.subscription.description = 'The organisation\'s newest paid subscription and its provider; `null` when it never paid online.';
+  S_.OperatorUnfinishedSignup.properties.subscription_id = str({ examples: ['sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f'], description: 'Our subscription\'s reference.' });
+  S_.OperatorUnfinishedSignup.description = 'A subscription paid for a sign-up whose organisation does not exist. No payer email.';
+
+  // ---- the operator console: providers and routing
+  S_.PaymentProviderSecret = obj({
+    name: str({ examples: ['key_secret'], description: 'The secret field (`key_secret`, `webhook_secret`, ...).' }),
+    set: bool(),
+    last4: nstr({ examples: ['x9Qa'], description: 'The last 4 characters, the only part ever shown again.' }),
+  }, ['name', 'set', 'last4']);
+  S_.PaymentProvider = obj({
+    id: uuid(),
+    kind: KIND,
+    label: str({ examples: ['Razorpay India (live)'] }),
+    mode: en(['test', 'live'], { description: 'From the key id for Razorpay (`rzp_test_` / `rzp_live_`).' }),
+    status: en(['enabled', 'disabled'], { description: '`disabled`: no new checkout goes through it; subscriptions already on it keep renewing.' }),
+    key_id: nstr({ examples: ['rzp_live_EXAMPLEonlyKeyId'], description: 'The public key id (shown in full: it is public).' }),
+    secrets: arr(S('PaymentProviderSecret')),
+    settings: obj({ method: { ...NULL_METHOD, description: 'Restrict the first payment to card or UPI (null: what the account allows).' } }, ['method']),
+    webhook_url: str({ format: 'uri', examples: ['https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f'], description: 'Set this URL and the webhook secret on the provider\'s dashboard.' }),
+    last_test: { oneOf: [obj({ at: dt(), ok: bool(), error: nstr() }, ['at', 'ok', 'error']), { type: 'null' }], description: 'The last connection test (`null`: never, or the keys changed since).' },
+    usage: obj({ subscriptions: int({ minimum: 0 }), mandates: int({ minimum: 0 }), pending_payments: int({ minimum: 0 }) }, ['subscriptions', 'mandates', 'pending_payments'], { description: 'What uses it now (a removal is refused while any is above 0).' }),
+    created_at: dt(), created_by: str(), updated_at: dt(), updated_by: str(),
+  }, ['id', 'kind', 'label', 'mode', 'status', 'key_id', 'secrets', 'settings', 'webhook_url', 'last_test', 'usage', 'created_at', 'created_by', 'updated_at', 'updated_by'], { description: 'A payment provider account (ED-85). Its secrets are encrypted and never answered.' });
+  S_.PaymentProviderList = obj({
+    data: arr(S('PaymentProvider')),
+    kinds: arr(obj({ kind: KIND, available: bool({ description: '`false`: coming in phase 2 (or `fake` in production).' }), key_id_label: nstr(), secrets: arr(str()) }, ['kind', 'available', 'key_id_label', 'secrets'])),
+  }, ['data', 'kinds']);
+  const SECRETS = { type: 'object', additionalProperties: str({ minLength: 8, maxLength: 500 }), description: 'The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again.', examples: [{ key_secret: 'EXAMPLE-only-secret', webhook_secret: 'EXAMPLE-only-webhook' }] };
+  const CODE = str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for keys.' });
+  S_.PaymentProviderCreate = obj({
+    kind: KIND, label: str({ minLength: 1, maxLength: 80 }), mode: en(['test', 'live']), key_id: nstr({ maxLength: 200 }), secrets: SECRETS,
+    settings: obj({ method: NULL_METHOD }, [], { additionalProperties: false }), code: CODE,
+  }, ['kind', 'label', 'secrets', 'code'], { additionalProperties: false });
+  S_.PaymentProviderUpdate = obj({
+    label: str({ minLength: 1, maxLength: 80 }), mode: en(['test', 'live']), key_id: str({ maxLength: 200 }), secrets: SECRETS,
+    settings: obj({ method: NULL_METHOD }, [], { additionalProperties: false }), code: { ...CODE, description: 'Required when `key_id` or `secrets` change.' },
+  }, [], { additionalProperties: false });
+  S_.PaymentRoutingRule = obj({
+    position: int({ minimum: 1 }), provider_id: uuid(), provider_label: str(), provider_status: en(['enabled', 'disabled']),
+    currency: nstr({ pattern: '^[A-Z]{3}$', examples: ['INR'] }), country: nstr({ pattern: '^[A-Z]{2}$', examples: ['IN'] }),
+  }, ['position', 'provider_id', 'provider_label', 'provider_status', 'currency', 'country']);
+  S_.PaymentRouting = obj({ rules: arr(S('PaymentRoutingRule')), updated_at: ndt(), updated_by: nstr() }, ['rules', 'updated_at', 'updated_by'], { description: 'The routing rules in order: a new checkout goes through the first ENABLED provider whose currency and country match (`null` = any). No rule: the oldest enabled provider.' });
+  S_.PaymentRoutingUpdate = obj({
+    rules: arr(obj({ provider_id: uuid(), currency: nstr({ pattern: '^[A-Z]{3}$' }), country: nstr({ pattern: '^[A-Z]{2}$' }) }, ['provider_id'], { additionalProperties: false }), { maxItems: 50 }),
+  }, ['rules'], { additionalProperties: false });
+  const pp404 = { codes: ['not-found'], text: 'No such provider (or removed), or the operator console is off.' };
+  addOp('/v1/operator/payment-providers', 'get', {
+    tag: 'Operator', id: 'listOperatorPaymentProviders', summary: 'Payment providers', hasId: false, extensions: OPERATOR,
+    description: 'The payment provider accounts (ED-85): kind, label, mode, status, the public key id, the secrets by their last 4 characters only, the webhook URL to set on the provider\'s dashboard, the last connection test, and what uses each. `kinds`: what can be added (Razorpay now; Stripe, Cashfree, PayU in phase 2).',
+    problems: { 401: OP_401 },
+    success: { 200: okResp(200, 'The providers.', S('PaymentProviderList'), { replay: false }) },
+  });
+  addOp('/v1/operator/payment-providers', 'post', {
+    tag: 'Operator', id: 'addOperatorPaymentProvider', summary: 'Add a payment provider', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Adds a provider account, DISABLED (test it, then enable it). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only).',
+    body: jsonBody(S('PaymentProviderCreate'), true, { kind: 'razorpay', label: 'Razorpay India (test)', key_id: 'rzp_test_EXAMPLEonlyKeyId', secrets: { key_secret: 'EXAMPLE-only-secret', webhook_secret: 'EXAMPLE-only-webhook' }, code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation', 'mfa-invalid-code', 'provider-not-available'], text: 'A missing or malformed key, a wrong authenticator code, or a kind not built yet.' }, 429: { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' } },
+    success: { 201: okResp(201, 'The provider.', S('PaymentProvider'), { replay: false }) },
+  });
+  addOp('/v1/operator/payment-providers/{id}', 'get', {
+    tag: 'Operator', id: 'getOperatorPaymentProvider', summary: 'A payment provider', params: [ID], extensions: OPERATOR,
+    description: 'One provider account (secrets by their last 4 characters only).',
+    problems: { 401: OP_401, 404: pp404 },
+    success: { 200: okResp(200, 'The provider.', S('PaymentProvider'), { replay: false }) },
+  });
+  addOp('/v1/operator/payment-providers/{id}', 'patch', {
+    tag: 'Operator', id: 'updateOperatorPaymentProvider', summary: 'Change a payment provider', params: [ID], idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Changes the label or settings; new keys (`key_id`, `secrets`: only the fields sent are replaced) need the authenticator code again and clear the last connection test. Audited (`operator.billing.provider_updated` or `operator.billing.provider_keys_changed`, last 4 characters before and after).',
+    body: jsonBody(S('PaymentProviderUpdate'), true, { secrets: { webhook_secret: 'EXAMPLE-only-webhook2' }, code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: pp404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed key, or a wrong or missing authenticator code for new keys.' }, 429: { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' } },
+    success: { 200: okResp(200, 'The provider.', S('PaymentProvider'), { replay: false }) },
+  });
+  addOp('/v1/operator/payment-providers/{id}', 'delete', {
+    tag: 'Operator', id: 'removeOperatorPaymentProvider', summary: 'Remove a payment provider', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: 'Removes a provider that nothing uses (its secrets are erased; its payments keep their history). While a subscription, a saved payment method or a pending payment uses it: `409 provider-in-use` with the counts: disable it instead. Its routing rules go too. Audited (`operator.billing.provider_removed`).',
+    problems: { 401: OP_401, 403: OP_403, 404: pp404, 409: { codes: ['provider-in-use'], text: 'Still in use (`subscriptions`, `mandates`, `pending_payments`).' } },
+    success: { 204: { description: 'Removed.', headers: { 'X-Request-Id': H('RequestId') } } },
+  });
+  for (const [action, summary, text] of [
+    ['test', 'Test the connection', 'Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused).'],
+    ['enable', 'Enable a payment provider', 'New checkouts may go through it (the routing rules decide). Only after a passing connection test (`409` otherwise). Audited (`operator.billing.provider_enabled`).'],
+    ['disable', 'Disable a payment provider', 'No new checkout goes through it; subscriptions already on it keep renewing on their saved payment methods. Audited (`operator.billing.provider_disabled`).'],
+  ]) {
+    addOp(`/v1/operator/payment-providers/{id}/${action}`, 'post', {
+      tag: 'Operator', id: `${action}OperatorPaymentProvider`, summary, params: [ID], idem: 'none', conflict: action === 'enable', extensions: OPERATOR,
+      description: text,
+      problems: { 401: OP_401, 403: OP_403, 404: pp404, ...(action === 'enable' ? { 409: { codes: ['conflict'], text: 'The last connection test did not pass (or none since the keys changed).' } } : {}) },
+      success: { 200: okResp(200, 'The provider.', S('PaymentProvider'), { replay: false }) },
+    });
+  }
+  addOp('/v1/operator/payment-routing', 'get', {
+    tag: 'Operator', id: 'getOperatorPaymentRouting', summary: 'Payment routing rules', hasId: false, extensions: OPERATOR,
+    description: 'The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country.',
+    problems: { 401: OP_401 },
+    success: { 200: okResp(200, 'The rules.', S('PaymentRouting'), { replay: false }) },
+  });
+  addOp('/v1/operator/payment-routing', 'put', {
+    tag: 'Operator', id: 'setOperatorPaymentRouting', summary: 'Set the payment routing rules', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Replaces the routing rules, in the order given (a disabled provider is skipped when routing). Audited (`operator.billing.routing_updated`, before and after).',
+    body: jsonBody(S('PaymentRoutingUpdate'), true, { rules: [{ provider_id: '0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f', currency: 'INR', country: null }] }),
+    problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation'], text: 'An unknown provider, or a malformed currency or country.' } },
+    success: { 200: okResp(200, 'The rules.', S('PaymentRouting'), { replay: false }) },
+  });
+
+  doc.info.description += '\n\n## Payments (ED-85)\nThe payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator\'s routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer\'s approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.';
+}
+// [M6-PAYMENTS] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
@@ -6079,7 +6395,9 @@ S_.Me.required.push('mfa_policy');
     'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment (and the plan\'s price) is available on this server.',
     // [M6-RAZORPAY] ED-79
     'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
-    'payment-provider-error': 'Try again in a minute. If it keeps failing, Razorpay may be down (status.razorpay.com) or the server\'s Razorpay keys or plan ids are wrong (an operator checks them).',
+    'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
+    'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
+    'provider-not-available': 'Add a Razorpay provider; Stripe, Cashfree and PayU follow in phase 2.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     'signup-password-required': 'Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.',
     'signup-unfinished': 'Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone.',

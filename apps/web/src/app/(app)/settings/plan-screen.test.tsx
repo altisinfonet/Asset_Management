@@ -197,7 +197,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
 
 /**
  * Razorpay (ED-79, plan decision 33) through the mock API and the mock's stand-in checkout. Every price is
- * MOCK DATA (1.00 INR and the like): no real price is decided (F-23).
+ * The prices are our catalogue (plan decision 34, ED-85), before GST.
  */
 describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
   beforeEach(() => {
@@ -214,15 +214,20 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     const price = (key: string) =>
       within(screen.getByTestId(`plan-offer-${key}`)).getByTestId('plan-offer-price');
     // whole rupees without ".00" (founder 2026-12-10)
-    expect(price('starter')).toHaveTextContent(/^₹1 a month$/);
-    expect(price('pro')).toHaveTextContent(/^₹2 a month$/);
+    expect(price('starter')).toHaveTextContent(/^₹3,499 a month$/);
+    expect(price('pro')).toHaveTextContent(/^₹10,999 a month$/);
+    // ED-85: our prices are before GST
+    expect(within(screen.getByTestId('plan-offer-starter')).getByText('+ GST')).toBeVisible();
+    expect(screen.getByTestId('plan-gst-note')).toHaveTextContent(
+      'Prices are before GST; 18 % GST is added for organisations in India.',
+    );
     expect(price('free')).toHaveTextContent('Free');
     expect(price('enterprise')).toHaveTextContent('Price on request');
     await userEvent.click(screen.getByRole('radio', { name: 'Yearly' }));
-    expect(price('starter')).toHaveTextContent(/^₹10 a year$/);
+    expect(price('starter')).toHaveTextContent(/^₹34,990 a year$/);
     expect(
       within(screen.getByTestId('plan-offer-starter')).getByTestId('plan-offer-monthly'),
-    ).toHaveTextContent('That is ₹0.83 a month');
+    ).toHaveTextContent('That is ₹2,915.83 a month');
     await expectNoA11yViolations(container);
   });
 
@@ -249,9 +254,13 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(await screen.findByRole('heading', { name: 'Starter plan' })).toBeVisible();
     expect(await screen.findByText('You are now on the Starter plan.')).toBeVisible();
     const sub = screen.getByTestId('plan-subscription');
-    expect(within(sub).getByTestId('plan-subscription-price')).toHaveTextContent('₹1 a month');
+    expect(within(sub).getByTestId('plan-subscription-price')).toHaveTextContent('₹3,499 a month');
     expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Paid');
-    expect(within(sub).getByText(/^Renews on /)).toBeVisible();
+    // ED-85: the renewal with its amount (GST included) and the saved payment method
+    expect(within(sub).getByText(/^Renews on .+ \(₹4,128\.82 incl\. GST\)$/)).toBeVisible();
+    expect(within(sub).getByTestId('plan-payment-method')).toHaveTextContent(
+      'Paid with Visa ending 1111',
+    );
     expect(screen.getByTestId('plan-change-note')).toHaveTextContent(
       'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
     );
@@ -296,7 +305,7 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     const { container } = renderApp(<PlanScreen />);
     const sub = await screen.findByTestId('plan-subscription');
     const summary = screen.getByTestId('plan-current');
-    expect(within(sub).getByTestId('plan-subscription-price')).toHaveTextContent('₹2 a month');
+    expect(within(sub).getByTestId('plan-subscription-price')).toHaveTextContent('₹10,999 a month');
     expect(within(sub).getByText(/^Renews on /)).toBeVisible();
     // the current plan has no buy button; Starter is a new subscription
     expect(screen.getByRole('button', { name: 'Move to Starter' })).toBeEnabled();
@@ -312,7 +321,7 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(within(summary).queryByRole('button', { name: 'Cancel subscription' })).toBeNull();
   });
 
-  it('a failed payment: the danger banner with the grace date and the link to update the payment method', async () => {
+  it('a failed payment: the danger banner with the grace date and Pay now, which pays through the checkout', async () => {
     setMockPlan({
       key: 'pro',
       provider: 'razorpay',
@@ -325,14 +334,76 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(failed).toHaveTextContent(
       /The last payment failed\. The plan keeps working until .+; then the Free limits apply\./,
     );
-    const link = within(failed).getByRole('link', { name: /Update the payment method/ });
-    expect(link).toHaveAttribute('href', 'https://rzp.io/rzp/EXAMPLEonly');
-    expect(link).toHaveAttribute('target', '_blank');
-    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // ED-85: no link to the provider any more (update_payment_url is deprecated)
+    expect(within(failed).queryByRole('link')).toBeNull();
     expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Payment failed');
     // told once: the grace warning line does not repeat it
     expect(screen.queryByText(/The last payment for your plan failed/)).toBeNull();
     await expectNoA11yViolations(container);
+    await userEvent.click(within(failed).getByRole('button', { name: 'Pay now' }));
+    expect(await screen.findByText('Thank you: your plan is renewed.')).toBeVisible();
+    expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Paid');
+    expect(screen.queryByTestId('plan-payment-failed')).toBeNull();
+  });
+
+  it('"Approve your renewal": the highlighted notice, then the checkout pays the renewal', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      interval: 'yearly',
+      assetsInUse: 30,
+      subscription: 'approval_required',
+    });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const notice = await screen.findByTestId('plan-approve-renewal');
+    expect(notice).toHaveTextContent('Approve your renewal');
+    expect(notice).toHaveTextContent(
+      /Your renewal of ₹41,288\.20 on .+ needs your approval: payments above ₹15,000, such as a yearly plan, are never taken automatically\./,
+    );
+    expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Approval needed');
+    await expectNoA11yViolations(container);
+    await userEvent.click(within(notice).getByRole('button', { name: 'Approve and pay' }));
+    expect(await screen.findByText('Thank you: your plan is renewed.')).toBeVisible();
+    expect(screen.queryByTestId('plan-approve-renewal')).toBeNull();
+    expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Paid');
+    expect(screen.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
+  });
+
+  it('closing the checkout of a renewal approval says nothing was paid', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      interval: 'yearly',
+      assetsInUse: 30,
+      subscription: 'approval_required',
+    });
+    window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'dismiss');
+    seedSession();
+    renderApp(<PlanScreen />);
+    const notice = await screen.findByTestId('plan-approve-renewal');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Approve and pay' }));
+    expect(
+      await screen.findByText(
+        'The payment page was closed. Nothing was paid and your plan has not changed.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByTestId('plan-approve-renewal')).toBeVisible();
+  });
+
+  it('a renewal in progress says the bank or UPI app notifies first', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      assetsInUse: 30,
+      subscription: 'renewing',
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-renewal-in-progress')).toHaveTextContent(
+      'Renewal in progress (your bank or UPI app notifies you before the debit)',
+    );
+    expect(screen.queryByTestId('plan-approve-renewal')).toBeNull();
   });
 
   it('an ended subscription: Cancelled, Ends on, no cancel button', async () => {
@@ -353,7 +424,7 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     ).toBeVisible();
   });
 
-  it('invoices load only when asked: rows with the amount and a View link; empty and error states', async () => {
+  it('invoices load only when asked: our GST invoices and a credit note with their PDFs; empty and error states', async () => {
     setMockPlan({ key: 'pro', provider: 'razorpay', assetsInUse: 300 });
     seedSession();
     const first = renderApp(<PlanScreen />);
@@ -365,13 +436,22 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     const section = await screen.findByTestId('plan-invoices');
     const rows = await within(section).findAllByTestId('plan-invoice');
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('₹2');
-    expect(rows[0]).not.toHaveTextContent('₹2.00');
+    // the newest invoice: number, taxable, CGST and SGST, total
+    expect(rows[0]).toHaveTextContent('AT/2627/00002');
+    expect(rows[0]).toHaveTextContent('₹10,999');
+    expect(rows[0]).not.toHaveTextContent('₹10,999.00');
+    expect(rows[0]).toHaveTextContent('CGST ₹989.91');
+    expect(rows[0]).toHaveTextContent('SGST ₹989.91');
+    expect(rows[0]).toHaveTextContent('₹12,978.82');
+    expect(rows[0]).toHaveTextContent(/Asset Tracker Pro plan, monthly \(.+ to .+\)/);
+    // a credit note is marked and shown as money going back
+    expect(rows[1]).toHaveTextContent('CN/2627/00001');
+    expect(within(rows[1]!).getByText('Credit note')).toBeVisible();
+    expect(rows[1]).toHaveTextContent('-₹12,978.82');
     expect(within(summary).getByRole('button', { name: 'Hide invoices' })).toBeVisible();
-    expect(rows[0]).toHaveTextContent('Paid');
-    const view = within(rows[0]!).getByRole('link', { name: /^View the invoice of / });
-    expect(view).toHaveAttribute('target', '_blank');
-    expect(view).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(
+      within(rows[0]!).getByRole('button', { name: 'Download AT/2627/00002 as a PDF' }),
+    ).toBeVisible();
     first.unmount();
 
     setMockPlan({ key: 'pro', provider: 'razorpay', assetsInUse: 300 }, { invoices: 'none' });
@@ -386,7 +466,32 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     renderApp(<PlanScreen />);
     await userEvent.click(await screen.findByRole('button', { name: 'Show invoices' }));
     expect(await screen.findByText('We could not load the invoices.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Try again' })[0]).toBeVisible();
+  });
+
+  it('PDF downloads the invoice with the session cookie and saves it under its number', async () => {
+    setMockPlan({ key: 'starter', provider: 'razorpay', assetsInUse: 30 });
+    seedSession();
+    const created = vi.fn(() => 'blob:mock-invoice');
+    const revoked = vi.fn();
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked });
+    const saved: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    try {
+      renderApp(<PlanScreen />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Show invoices' }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Download AT/2627/00002 as a PDF' }),
+      );
+      await vi.waitFor(() => expect(saved).toEqual(['AT-2627-00002.pdf']));
+      expect(created).toHaveBeenCalledTimes(1);
+    } finally {
+      click.mockRestore();
+    }
   });
 
   it('over the limit while the soft limit runs: the warning names the ceiling and the date', async () => {
@@ -459,5 +564,66 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
       '/settings/data-export',
     );
     await expectNoA11yViolations(container);
+  });
+
+  it('billing details: the saved ones, India first with the GST states, server checks on their fields', async () => {
+    setMockPlan({ key: 'starter', provider: 'razorpay', assetsInUse: 30 });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const card = await screen.findByTestId('plan-billing');
+    const legal = await within(card).findByRole('textbox', { name: /^Legal name/ });
+    expect(legal).toHaveValue('Oak Valley School Trust');
+    expect(within(card).getByRole('textbox', { name: /^GSTIN/ })).toHaveValue('19AAACR5055K1Z4');
+    expect(within(card).getByRole('combobox', { name: /^Country/ })).toHaveTextContent('India');
+    expect(
+      within(card).getByRole('combobox', { name: /^State \(place of supply\)/ }),
+    ).toHaveTextContent('West Bengal (19)');
+    await expectNoA11yViolations(container);
+
+    // a GSTIN of another state is refused here, before it is sent
+    const gstin = within(card).getByRole('textbox', { name: /^GSTIN/ });
+    await userEvent.clear(gstin);
+    await userEvent.type(gstin, '27aaacr5055k1z7');
+    expect(gstin).toHaveValue('27AAACR5055K1Z7');
+    await userEvent.click(within(card).getByRole('button', { name: 'Save billing details' }));
+    expect(
+      await within(card).findByText(
+        'The GSTIN starts with another state code than the state chosen.',
+      ),
+    ).toBeVisible();
+
+    // the server's own check (the check character) is shown on the field
+    await userEvent.clear(gstin);
+    await userEvent.type(gstin, '19AAACR5055K1Z5');
+    await userEvent.click(within(card).getByRole('button', { name: 'Save billing details' }));
+    expect(
+      await within(card).findByText(
+        'Not a valid GSTIN (15 characters with the right check character).',
+      ),
+    ).toBeVisible();
+
+    // without a GSTIN, a new mobile number: saved
+    await userEvent.clear(gstin);
+    const phone = within(card).getByRole('textbox', { name: /^Mobile number/ });
+    await userEvent.clear(phone);
+    await userEvent.type(phone, '+919811112222');
+    await userEvent.click(within(card).getByRole('button', { name: 'Save billing details' }));
+    expect(await screen.findByText('Billing details saved.')).toBeVisible();
+    const stored = JSON.parse(window.localStorage.getItem('at-mock-plan') ?? '{}') as {
+      billing?: { phone: string | null; gstin: string | null };
+    };
+    expect(stored.billing).toMatchObject({ phone: '+919811112222', gstin: null });
+  });
+
+  it('billing details: required fields and the state in India are asked for', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 }, { billing: 'empty' });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const card = await screen.findByTestId('plan-billing');
+    await within(card).findByRole('textbox', { name: /^Legal name/ });
+    await userEvent.click(within(card).getByRole('button', { name: 'Save billing details' }));
+    expect(await within(card).findAllByText('Required.')).toHaveLength(3);
+    expect(within(card).getByText('Choose the state (the place of supply).')).toBeVisible();
+    expect(within(card).getByRole('textbox', { name: /^Legal name/ })).toHaveFocus();
   });
 });

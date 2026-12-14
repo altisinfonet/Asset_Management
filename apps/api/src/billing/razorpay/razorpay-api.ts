@@ -1,72 +1,52 @@
 import { OutboundError, type OutboundPolicy, outboundRequest } from '../../outbound/index.js';
-import { ApiProblem } from '../../platform/index.js';
+import { ProviderError } from '../adapters/adapter.js';
 
 /**
- * The parts of Razorpay's REST API (v1, https://razorpay.com/docs/api/) that card plans use (ED-79): plans,
- * subscriptions (create, fetch, cancel) and invoices. Every call goes through the outbound client of ED-71
- * (`outboundRequest` under the SSRF policy: api.razorpay.com is an ordinary public host, nothing is allow-listed for it),
- * with HTTP Basic authentication by the key id and key secret, a time limit, and a size limit on the answer.
+ * The parts of Razorpay's REST API (v1, https://razorpay.com/docs/api/) that recurring payments use (ED-85; NOT
+ * Razorpay Subscriptions or Plans any more): customers, orders (with a `token` object for the mandate of the first
+ * payment), payments (fetch, recurring), customers' tokens (fetch, cancel), refunds. Every call goes through the
+ * outbound client of ED-71 (`outboundRequest` under the SSRF policy: api.razorpay.com is an ordinary public host),
+ * with HTTP Basic authentication by the key id and key secret, a time limit and a size limit on the answer.
  *
- * Retries: only reads (GET) are retried, twice, after a network failure, a time-out or a 5xx/429 (they change nothing).
- * A create or a cancel is never retried blindly: Razorpay takes no idempotency key on these, so a second POST after a
- * lost answer could make a second subscription; the caller sees `502 payment-provider-error` and the person tries again
- * (an unused subscription in state `created` charges nothing and expires).
+ * Retries: only reads (GET) are retried, twice, after a network failure, a time-out or a 5xx/429. A create, a charge
+ * or a refund is never retried blindly (Razorpay takes no idempotency key on them): the caller sees a provider error
+ * and our own records decide what happens next (the scheduler polls the order instead of charging again).
  *
  * Errors never carry the key secret, the Authorization header or Razorpay's raw answer: a 4xx gives Razorpay's own
- * `error.description` (a sentence about the request, e.g. "The id provided does not exist"), a 5xx or a network failure
- * a fixed sentence.
+ * `error.description`, a 5xx or a network failure a fixed sentence.
  */
 
-export type RazorpayPeriod = 'monthly' | 'yearly';
-
-export interface RazorpayPlan {
+export interface RazorpayCustomer {
   id: string;
-  period: string;
-  interval: number;
-  item: { name?: string; amount: number; currency: string };
-  notes?: Record<string, string> | unknown[];
+  name?: string | null;
+  email?: string | null;
 }
 
-export type RazorpaySubscriptionStatus =
-  | 'created'
-  | 'authenticated'
-  | 'active'
-  | 'pending'
-  | 'halted'
-  | 'cancelled'
-  | 'completed'
-  | 'expired'
-  | 'paused';
-
-export interface RazorpaySubscription {
+export interface RazorpayOrder {
   id: string;
-  plan_id: string;
-  status: RazorpaySubscriptionStatus;
-  current_start: number | null;
-  current_end: number | null;
-  ended_at?: number | null;
-  charge_at?: number | null;
-  total_count?: number;
-  paid_count?: number;
-  short_url?: string | null;
-  notes?: Record<string, string> | unknown[];
-  created_at?: number;
-}
-
-export interface RazorpayInvoice {
-  id: string;
-  status: string;
   amount: number;
-  amount_paid?: number;
   currency: string;
-  date?: number | null;
-  issued_at?: number | null;
-  paid_at?: number | null;
-  billing_start?: number | null;
-  billing_end?: number | null;
-  short_url?: string | null;
-  subscription_id?: string | null;
-  payment_id?: string | null;
+  status: 'created' | 'attempted' | 'paid' | string;
+  receipt?: string | null;
+  customer_id?: string | null;
+  notes?: Record<string, string> | unknown[];
+}
+
+export interface RazorpayPayment {
+  id: string;
+  order_id?: string | null;
+  amount: number;
+  currency: string;
+  status: 'created' | 'authorized' | 'captured' | 'refunded' | 'failed' | string;
+  method?: string | null;
+  customer_id?: string | null;
+  token_id?: string | null;
+  recurring?: boolean | null;
+  error_code?: string | null;
+  error_description?: string | null;
+  card?: { last4?: string | null; network?: string | null } | null;
+  vpa?: string | null;
+  notes?: Record<string, string> | unknown[];
 }
 
 export interface RazorpayRefund {
@@ -75,6 +55,12 @@ export interface RazorpayRefund {
   amount: number;
   currency?: string;
   status?: string;
+}
+
+export interface RazorpayToken {
+  id: string;
+  method?: string | null;
+  recurring_details?: { status?: string | null; failure_reason?: string | null } | null;
 }
 
 export interface RazorpayApiOptions {
@@ -90,25 +76,9 @@ export interface RazorpayApiOptions {
 }
 
 /** Razorpay failed: `status` is Razorpay's HTTP status (0 = no answer); `providerMessage` its own description. */
-export class RazorpayError extends Error {
-  constructor(
-    readonly status: number,
-    readonly providerMessage: string,
-  ) {
-    super(`Razorpay ${status || 'unreachable'}: ${providerMessage}`);
-  }
-}
+export class RazorpayError extends ProviderError {}
 
 const MAX_BYTES = 1_000_000;
-
-/** `502 payment-provider-error` for a failure of Razorpay (never with a secret or the raw answer). */
-export function providerProblem(err: unknown): ApiProblem {
-  const detail =
-    err instanceof RazorpayError && err.status >= 400 && err.status < 500
-      ? `The payment provider refused the request: ${err.providerMessage}`
-      : 'The payment provider could not be reached. Try again in a minute.';
-  return new ApiProblem({ code: 'payment-provider-error', detail });
-}
 
 export class RazorpayApi {
   private readonly auth: string;
@@ -119,89 +89,127 @@ export class RazorpayApi {
     this.base = opts.baseUrl.replace(/\/+$/, '');
   }
 
-  createPlan(input: {
-    period: RazorpayPeriod;
-    amount: number;
-    currency: 'INR';
+  /** A customer for the mandate (`fail_existing: 0`: Razorpay answers the existing one of the same email/contact). */
+  createCustomer(input: {
     name: string;
-    description: string;
+    email: string | null;
+    contact?: string | null;
     notes: Record<string, string>;
-  }): Promise<RazorpayPlan> {
-    return this.call<RazorpayPlan>('POST', '/v1/plans', {
-      period: input.period,
-      interval: 1,
-      item: {
-        name: input.name,
-        amount: input.amount,
-        currency: input.currency,
-        description: input.description,
-      },
+  }): Promise<RazorpayCustomer> {
+    return this.call<RazorpayCustomer>('POST', '/v1/customers', {
+      name: input.name.slice(0, 50),
+      ...(input.email ? { email: input.email } : {}),
+      ...(input.contact ? { contact: input.contact } : {}),
+      fail_existing: '0',
       notes: input.notes,
     });
-  }
-
-  fetchPlan(id: string): Promise<RazorpayPlan> {
-    return this.call<RazorpayPlan>('GET', `/v1/plans/${encodeURIComponent(id)}`);
-  }
-
-  createSubscription(input: {
-    planId: string;
-    totalCount: number;
-    notes: Record<string, string>;
-    startAt?: number;
-  }): Promise<RazorpaySubscription> {
-    return this.call<RazorpaySubscription>('POST', '/v1/subscriptions', {
-      plan_id: input.planId,
-      total_count: input.totalCount,
-      quantity: 1,
-      // Razorpay mails its own receipts and payment-failure notices to the customer
-      customer_notify: 1,
-      ...(input.startAt ? { start_at: input.startAt } : {}),
-      notes: input.notes,
-    });
-  }
-
-  fetchSubscription(id: string): Promise<RazorpaySubscription> {
-    return this.call<RazorpaySubscription>('GET', `/v1/subscriptions/${encodeURIComponent(id)}`);
-  }
-
-  cancelSubscription(id: string, atCycleEnd: boolean): Promise<RazorpaySubscription> {
-    return this.call<RazorpaySubscription>(
-      'POST',
-      `/v1/subscriptions/${encodeURIComponent(id)}/cancel`,
-      { cancel_at_cycle_end: atCycleEnd ? 1 : 0 },
-    );
   }
 
   /**
-   * A full refund of a payment (ED-81: a paid but unfinished sign-up). Never retried blindly (a POST): a second call
-   * after a lost answer is refused by Razorpay as "fully refunded already", which the caller reads as a task for the
-   * operators.
+   * An order. With `token` (the first payment): Razorpay Checkout with `recurring` registers a mandate (card
+   * e-mandate or UPI AutoPay) for up to `max_amount` a charge. Without (a renewal): the order a recurring payment
+   * charges. `payment_capture: true` captures at once (no separate capture call).
    */
-  refundPayment(paymentId: string, notes: Record<string, string>): Promise<RazorpayRefund> {
-    return this.call<RazorpayRefund>(
-      'POST',
-      `/v1/payments/${encodeURIComponent(paymentId)}/refund`,
-      {
-        speed: 'normal',
-        notes,
-      },
-    );
+  createOrder(input: {
+    amount: number;
+    currency: string;
+    receipt: string;
+    customerId?: string | null;
+    method?: 'card' | 'upi' | null;
+    token?: { max_amount: number; expire_at: number; frequency: 'monthly' | 'yearly' } | null;
+    notes: Record<string, string>;
+  }): Promise<RazorpayOrder> {
+    return this.call<RazorpayOrder>('POST', '/v1/orders', {
+      amount: input.amount,
+      currency: input.currency,
+      receipt: input.receipt.slice(0, 40),
+      payment_capture: true,
+      ...(input.customerId ? { customer_id: input.customerId } : {}),
+      ...(input.method ? { method: input.method } : {}),
+      ...(input.token ? { token: input.token } : {}),
+      notes: input.notes,
+    });
   }
 
-  fetchInvoice(id: string): Promise<RazorpayInvoice> {
-    return this.call<RazorpayInvoice>('GET', `/v1/invoices/${encodeURIComponent(id)}`);
+  fetchOrder(id: string): Promise<RazorpayOrder> {
+    return this.call<RazorpayOrder>('GET', `/v1/orders/${encodeURIComponent(id)}`);
   }
 
-  async listInvoices(subscriptionId: string): Promise<RazorpayInvoice[]> {
-    const page = await this.call<{ items?: RazorpayInvoice[] }>(
+  async fetchOrderPayments(orderId: string): Promise<RazorpayPayment[]> {
+    const page = await this.call<{ items?: RazorpayPayment[] }>(
       'GET',
-      `/v1/invoices?subscription_id=${encodeURIComponent(subscriptionId)}&count=50`,
+      `/v1/orders/${encodeURIComponent(orderId)}/payments`,
     );
     return Array.isArray(page.items) ? page.items : [];
   }
 
-  private async call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  fetchPayment(id: string): Promise<RazorpayPayment> {
+    return this.call<RazorpayPayment>('GET', `/v1/payments/${encodeURIComponent(id)}`);
+  }
+
+  /** A subsequent payment on a confirmed token (`POST /v1/payments/create/recurring`). */
+  createRecurringPayment(input: {
+    email: string;
+    contact: string | null;
+    amount: number;
+    currency: string;
+    orderId: string;
+    customerId: string;
+    tokenId: string;
+    description: string;
+    notes: Record<string, string>;
+  }): Promise<{ razorpay_payment_id?: string; razorpay_order_id?: string }> {
+    return this.call('POST', '/v1/payments/create/recurring', {
+      email: input.email,
+      ...(input.contact ? { contact: input.contact } : {}),
+      amount: input.amount,
+      currency: input.currency,
+      order_id: input.orderId,
+      customer_id: input.customerId,
+      token: input.tokenId,
+      recurring: true,
+      description: input.description.slice(0, 250),
+      notes: input.notes,
+    });
+  }
+
+  fetchToken(customerId: string, tokenId: string): Promise<RazorpayToken> {
+    return this.call<RazorpayToken>(
+      'GET',
+      `/v1/customers/${encodeURIComponent(customerId)}/tokens/${encodeURIComponent(tokenId)}`,
+    );
+  }
+
+  /** Cancels a mandate: UPI tokens by the cancel call, card tokens by deleting the token (Razorpay's FAQ). */
+  async cancelToken(customerId: string, tokenId: string, method: string | null): Promise<void> {
+    const path = `/v1/customers/${encodeURIComponent(customerId)}/tokens/${encodeURIComponent(tokenId)}`;
+    if (method === 'upi') await this.call('PUT', `${path}/cancel`, {});
+    else await this.call('DELETE', path);
+  }
+
+  /** A refund (full or partial). Never retried blindly: a second call after a lost answer is refused by Razorpay. */
+  refundPayment(
+    paymentId: string,
+    amount: number,
+    notes: Record<string, string>,
+  ): Promise<RazorpayRefund> {
+    return this.call<RazorpayRefund>(
+      'POST',
+      `/v1/payments/${encodeURIComponent(paymentId)}/refund`,
+      { amount, speed: 'normal', notes },
+    );
+  }
+
+  /** A harmless authenticated read: the newest order (the connection test). */
+  async ping(): Promise<void> {
+    await this.call('GET', '/v1/orders?count=1');
+  }
+
+  private async call<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
     const retries = method === 'GET' ? (this.opts.readRetries ?? 2) : 0;
     let delay = this.opts.retryDelayMs ?? 300;
     for (let attempt = 0; ; attempt++) {
@@ -217,7 +225,11 @@ export class RazorpayApi {
     }
   }
 
-  private async once<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async once<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
     const payload = body === undefined ? undefined : JSON.stringify(body);
     let res;
     try {

@@ -1,38 +1,64 @@
-export { BillingModule } from './billing.module.js';
+export { BillingModule, RENEWALS_JOB } from './billing.module.js';
 export {
   BILLING_INTERVALS,
-  checkoutUnavailable,
-  createPaymentProvider,
-  FakePaymentProvider,
-  NO_PRICES,
-  NoPaymentProvider,
-  PAYMENT_PROVIDER,
-  pricesNotSet,
   type BillingInterval,
-  type CheckoutInput,
-  type CheckoutResult,
-  type PaymentProvider,
+  NO_PRICES,
   type PlanPrice,
   type PlanPrices,
-  type ProviderCheckout,
-} from './payment-provider.js';
+  PRICE_CATALOGUE,
+  addInterval,
+  currencyFor,
+  priceOf,
+  pricesIn,
+} from './catalogue.js';
 export {
-  CardBillingService,
+  BillingEngine,
+  checkoutUnavailable,
+  type CheckoutOutcome,
   type CheckoutOwner,
-  type CheckoutPayment,
-  writeRazorpayPlan,
-} from './card-billing.service.js';
+  pricesNotSet,
+  type ProviderCheckoutDto as ProviderCheckout,
+  renewalSchedule,
+  retryHours,
+  subscriptionReference,
+  type SubscriptionRow,
+  writeEnginePlan,
+} from './engine.service.js';
 export {
-  RazorpayPaymentProvider,
-  configuredPlanId,
-  planMatches,
-  planOfProviderPlan,
-} from './razorpay/razorpay-provider.js';
+  BUILT_KINDS,
+  lastFour,
+  type PaymentProviderAdapter,
+  PROVIDER_KINDS,
+  ProviderError,
+  providerProblem,
+  type ProviderKind,
+  VerificationError,
+} from './adapters/adapter.js';
+export { FakeAdapter, fakeProviderControl, settleFakePayment } from './adapters/fake.js';
+export { RazorpayAdapter } from './adapters/razorpay.js';
+export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';
+export {
+  buildAdapter,
+  openSecrets,
+  ProviderRegistry,
+  providerSecretContext,
+  sealSecrets,
+} from './providers.service.js';
+export { InvoiceService, renderInvoicePdf } from './invoices.js';
+export {
+  documentNumber,
+  financialYear,
+  GST_STATE_CODES,
+  GST_STATES,
+  gstinValid,
+  money,
+  splitTax,
+  supplyOf,
+  taxOn,
+} from './gst.js';
 export { RazorpayApi, RazorpayError } from './razorpay/razorpay-api.js';
-export { hmacHex, verifyCheckoutSignature, verifyWebhookSignature } from './razorpay/signatures.js';
-export { decideSubscription } from './razorpay/subscription-state.js';
-export { parsePlanAmounts, syncRazorpayPlans } from './razorpay/sync-plans.js';
-export { RAZORPAY_WEBHOOK_PATH } from './razorpay-webhook.controller.js';
+export { hmacHex, verifyOrderSignature, verifyWebhookSignature } from './razorpay/signatures.js';
+export { RAZORPAY_WEBHOOK_PATH, WEBHOOK_PATH_PATTERN } from './razorpay-webhook.controller.js';
 export {
   planWarnings,
   PlanService,

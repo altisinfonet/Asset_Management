@@ -441,7 +441,7 @@ function listOrganisations(params: URLSearchParams): Response {
   });
 }
 
-function audit(
+export function audit(
   action: string,
   outcome: 'succeeded' | 'failed',
   organisation: MockOperatorOrganisation | null,
@@ -562,7 +562,7 @@ function groupSupportRequests(events: OperatorAuditEvent[]): OperatorAuditEvent[
   return out;
 }
 
-function guard(request: Request, mutation = false): Response | null {
+export function guard(request: Request, mutation = false): Response | null {
   const current = operatorState().session;
   if (!current) return problem(401, 'unauthorized', 'Authentication required');
   if (mutation && request.headers.get('x-csrf-token') !== current.csrf) {

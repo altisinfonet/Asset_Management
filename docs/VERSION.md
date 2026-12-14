@@ -44,6 +44,47 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.7.0) - Several payment providers, our own renewals and GST invoices
+
+Founder decision 2026-12-14 (plan decision 36, ED-85): payment providers only receive payments; plans, prices,
+subscriptions, renewals and invoices are ours. A bigger change than a 0.6.x step: proposed as **0.7.0**.
+
+### Added
+
+- **Operator console > Payment providers**: add a provider (Razorpay now; Stripe, Cashfree and PayU "Coming soon"; a
+  fake one on test stacks) with its keys and your authenticator code again; the keys are encrypted and shown only by
+  their last 4 characters; test the connection, enable, disable, change keys, remove (refused while in use, with the
+  counts), copy the provider's webhook URL; **routing rules** (per currency and country; the customer sees one
+  checkout). Every change in the operator audit log. The Plan dialog shows which provider an organisation pays through.
+- **Our subscriptions and renewals**: the first payment also sets up a saved payment method (card e-mandate or UPI
+  AutoPay); the hourly scheduler asks for each renewal 48 hours ahead (the bank or UPI app notifies the payer at least
+  24 hours before the debit, RBI); renewals above INR 15,000 (yearly plans) are approved by the customer ("Approve your
+  renewal", 7 days ahead); failed charges are tried again, then 7 days of grace, then the Free limits.
+- **GST tax invoices** for every payment (CGST + SGST in the supplier's state, IGST in another, none outside India),
+  numbered consecutively per financial year (`AT/2627/00001`), PDF in Settings > Plan and billing > Invoices and by
+  email; **credit notes** for refunds; **Billing details** (legal name, address, GST state, GSTIN, invoice email,
+  mobile number).
+- API: `POST /v1/plan/subscription/approve-renewal`, `GET`/`PUT /v1/plan/billing-details`,
+  `GET /v1/plan/invoices/{id}/pdf`, `POST /v1/billing/webhooks/{providerId}`, ten operator operations (360 in all);
+  problem codes `provider-in-use`, `provider-not-available`.
+
+### Changed
+
+- **Razorpay through recurring payments**: orders with a mandate token and subsequent recurring payments; Razorpay
+  Subscriptions and Plans are no longer used. Prices come from our catalogue (plan decision 34). Refunds of unfinished
+  paid sign-ups go through the provider that took the payment, with a credit note.
+- The `RAZORPAY_*` keys are no longer read by the api (development: `cli billing:provider-import-env`);
+  `RAZORPAY_PLAN_*` and `cli billing:razorpay-sync-plans` are removed. `PAYMENT_PROVIDER` is only a switch.
+- Deprecated (removal not before 2027-06-14): `ProviderCheckout.subscription_id`, `CardSubscription.update_payment_url`,
+  the `razorpay_subscription_id` request members, `POST /v1/billing/razorpay/webhook`.
+
+### Upgrade notes
+
+- Migrations 0780, 0790 (expand-only). Then add the Razorpay provider in the operator console (or
+  `cli billing:provider-import-env` on a development stack), set its webhook URL on the Razorpay dashboard, test and
+  enable it. Set `BILLING_SUPPLIER_*` before issuing invoices in production. Cancel the 0.6.x test-mode Razorpay
+  subscriptions on the test dashboard (no live ones exist).
+
 ## 0.6.9 - 2026-12-14 - Time zones, faster imports and reports
 
 ### Added

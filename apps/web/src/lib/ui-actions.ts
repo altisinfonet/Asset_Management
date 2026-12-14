@@ -33,6 +33,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/loaners/api.ts'],
   },
   {
+    operationId: 'addOperatorPaymentProvider',
+    method: 'POST',
+    path: '/v1/operator/payment-providers',
+    usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
     operationId: 'addUserRoleAssignment',
     method: 'POST',
     path: '/v1/users/{id}/role-assignments',
@@ -49,6 +55,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/imports/{id}/apply-template',
     usedIn: ['lib/imports/api.ts'],
+  },
+  {
+    operationId: 'approveOrganisationRenewal',
+    method: 'POST',
+    path: '/v1/plan/subscription/approve-renewal',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'archiveAccessory',
@@ -561,6 +573,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/auth/auth-api.ts'],
   },
   {
+    operationId: 'disableOperatorPaymentProvider',
+    method: 'POST',
+    path: '/v1/operator/payment-providers/{id}/disable',
+    usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
     operationId: 'dismissOnboarding',
     method: 'POST',
     path: '/v1/onboarding/dismiss',
@@ -589,6 +607,18 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/imports/presets/{key}/template',
     usedIn: ['lib/imports/api.ts'],
+  },
+  {
+    operationId: 'downloadOrganisationInvoice',
+    method: 'GET',
+    path: '/v1/plan/invoices/{id}/pdf',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
+    operationId: 'enableOperatorPaymentProvider',
+    method: 'POST',
+    path: '/v1/operator/payment-providers/{id}/enable',
+    usedIn: ['lib/operator/payment-providers.ts'],
   },
   {
     operationId: 'endOperatorSupportSession',
@@ -877,6 +907,18 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/operator/organisations/{id}/plan',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'getOperatorPaymentRouting',
+    method: 'GET',
+    path: '/v1/operator/payment-routing',
+    usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
+    operationId: 'getOrganisationBillingDetails',
+    method: 'GET',
+    path: '/v1/plan/billing-details',
+    usedIn: ['lib/plan/api.ts'],
   },
   {
     operationId: 'getOrganisationPlan',
@@ -1227,6 +1269,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'listOperatorPaymentProviders',
+    method: 'GET',
+    path: '/v1/operator/payment-providers',
+    usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
     operationId: 'listOperators',
     method: 'GET',
     path: '/v1/operator/operators',
@@ -1509,6 +1557,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/loaners/api.ts'],
   },
   {
+    operationId: 'removeOperatorPaymentProvider',
+    method: 'DELETE',
+    path: '/v1/operator/payment-providers/{id}',
+    usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
     operationId: 'removeUserRoleAssignment',
     method: 'DELETE',
     path: '/v1/users/{id}/role-assignments/{assignment_id}',
@@ -1677,6 +1731,18 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'setOperatorPaymentRouting',
+    method: 'PUT',
+    path: '/v1/operator/payment-routing',
+    usedIn: ['lib/operator/payment-providers.ts'],
+  },
+  {
+    operationId: 'setOrganisationBillingDetails',
+    method: 'PUT',
+    path: '/v1/plan/billing-details',
+    usedIn: ['lib/plan/api.ts'],
+  },
+  {
     operationId: 'setSignupPassword',
     method: 'POST',
     path: '/v1/signup/password/new',
@@ -1741,6 +1807,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/integrations/connections/{id}/test',
     usedIn: ['lib/snipeit/api.ts'],
+  },
+  {
+    operationId: 'testOperatorPaymentProvider',
+    method: 'POST',
+    path: '/v1/operator/payment-providers/{id}/test',
+    usedIn: ['lib/operator/payment-providers.ts'],
   },
   {
     operationId: 'testSnipeItConnection',
@@ -1867,6 +1939,12 @@ export const UI_ACTIONS = [
     method: 'PUT',
     path: '/v1/notification-rules/{type}',
     usedIn: ['lib/notifications/api.ts'],
+  },
+  {
+    operationId: 'updateOperatorPaymentProvider',
+    method: 'PATCH',
+    path: '/v1/operator/payment-providers/{id}',
+    usedIn: ['lib/operator/payment-providers.ts'],
   },
   {
     operationId: 'updatePerson',

@@ -25,7 +25,7 @@ export interface OutboundResponse {
 }
 
 export interface OutboundRequest {
-  method?: 'GET' | 'HEAD' | 'POST';
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'DELETE';
   headers?: Record<string, string>;
   /** The request body (POST; webhooks, M5-HOOK-02). */
   body?: string | Buffer;

@@ -186,6 +186,13 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   // M6-BILL-01 (ED-79, migration 0560): an organisation's Razorpay subscription and the webhook events (read only)
   'identity.billing_subscription': ['SELECT'],
   'identity.billing_event': ['SELECT'],
+  // M6-BILL-01 (ED-85, migration 0780): the operator manages the payment providers and the routing rules, and reads
+  // which provider each organisation's subscription, mandate and payments use (and the counts that refuse a removal)
+  'identity.payment_provider': ['SELECT', 'INSERT', 'UPDATE'],
+  'identity.payment_route': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.plan_subscription': ['SELECT'],
+  'identity.payment_mandate': ['SELECT'],
+  'identity.billing_payment': ['SELECT'],
   // M6-TOPS-04 (ED-82, migration 0620): the support console reads the active grants and starts and ends sessions
   'identity.support_grant_lookup': ['SELECT'],
   'identity.support_session_lookup': ['SELECT', 'INSERT', 'UPDATE'],
@@ -200,6 +207,10 @@ const OPERATOR_PRIVILEGES: RolePrivileges = {
     },
     // M6-BILL-03 (ED-81, migration 0600): an operator marks a paid but unfinished sign-up's refund as done
     'identity.billing_subscription': {
+      UPDATE: ['refund_status', 'resolved_at', 'resolved_by'],
+    },
+    // ED-85 (migration 0780): the same for the subscriptions of the payments engine
+    'identity.plan_subscription': {
       UPDATE: ['refund_status', 'resolved_at', 'resolved_by'],
     },
   },
@@ -247,6 +258,18 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     'identity.billing_subscription': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.billing_event': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.operator_audit': ['INSERT'],
+    // M6-BILL-01/03/05 (ED-85, migration 0780): checkout, confirmation, webhooks, the renewal scheduler and the
+    // billing details: the providers and routes are read (to route and decrypt), never written; the subscriptions,
+    // mandates, payments, webhook events, billing profiles, invoice series and invoices are written
+    'identity.payment_provider': ['SELECT'],
+    'identity.payment_route': ['SELECT'],
+    'identity.plan_subscription': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.payment_mandate': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.billing_payment': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.payment_event': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.billing_profile': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.invoice_series': ['SELECT', 'INSERT', 'UPDATE'],
+    'identity.billing_invoice': ['SELECT', 'INSERT', 'UPDATE'],
     // M6-MOBL-02 (ED-80, migration 0580): "Delete my account" and an Administrator's deletion of an account: the
     // request, its confirmation and cancel links (the erasure itself is the retention role's)
     'identity.account_deletion': SIUD,
@@ -463,6 +486,13 @@ export const RETENTION_IDENTITY_TABLES = [
   // M6-BILL-01 (ED-79): the organisation's Razorpay subscriptions and webhook events
   'billing_subscription',
   'billing_event',
+  // M6-BILL-01 (ED-85): the payments engine's subscriptions, mandates, payments, webhook events and billing details
+  // (the invoices and credit notes are kept: statutory retention, no grant)
+  'billing_payment',
+  'payment_mandate',
+  'plan_subscription',
+  'payment_event',
+  'billing_profile',
   // M6-MOBL-02 (ED-80): the organisation's account deletions (the scheduler erases the due ones and deletes the row)
   'account_deletion',
   // M6-TOPS-04 (ED-82): its support sessions and grants (the sessions point at the grants)

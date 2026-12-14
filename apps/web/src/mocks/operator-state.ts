@@ -349,6 +349,12 @@ function seed(): OperatorMockState {
           cancel_at_period_end: false,
           payment_failed_at: null,
           created_at: daysAgo(30),
+          // ED-85: paid through the live Razorpay provider of the console (MOCK_PAYMENT_PROVIDERS)
+          provider_id: '0190a6b2-0000-7000-8000-00000000fa01',
+          provider_label: 'Razorpay India (live)',
+          next_charge_at: new Date(Date.now() + 12 * 86_400_000).toISOString(),
+          grace_ends_at: null,
+          payment_method: 'Visa ending 1111',
         },
       },
       [MOCK_ORGANISATIONS.hooli]: invoiced('enterprise', dayIn(-120)),

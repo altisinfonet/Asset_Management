@@ -189,8 +189,8 @@ test.describe('Plan and billing', () => {
 });
 
 /**
- * Razorpay (ED-79, plan decision 33) in the mock build: the checkout is the mock's stand-in, so nothing is
- * loaded from razorpay.com (checked). Every price is MOCK DATA (1.00 INR and the like): none is decided (F-23).
+ * Razorpay (ED-79, ED-85) in the mock build: the checkout is the mock's stand-in, so nothing is loaded from
+ * razorpay.com (checked). The prices are our catalogue (plan decision 34), before GST.
  */
 test.describe('Plan and billing with Razorpay', () => {
   /** Fails the test when the page asks razorpay.com for anything. */
@@ -209,10 +209,11 @@ test.describe('Plan and billing with Razorpay', () => {
     await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 } });
     await gotoApp(page, '/settings/plan');
     const starter = page.getByTestId('plan-offer-starter');
-    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹1 a month');
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹3,499 a month');
+    await expect(starter.getByText('+ GST')).toBeVisible();
     await expect(page.getByText(/Placeholder checkout/)).toHaveCount(0);
     await page.getByText('Yearly', { exact: true }).click();
-    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹10 a year');
+    await expect(starter.getByTestId('plan-offer-price')).toHaveText('₹34,990 a year');
     await page.getByText('Monthly', { exact: true }).click();
     await settled(page);
     expect(await violations(page)).toEqual([]);
@@ -223,19 +224,26 @@ test.describe('Plan and billing with Razorpay', () => {
     await expect(page.getByText('You are now on the Starter plan.').first()).toBeVisible();
     const summary = page.getByTestId('plan-current');
     const sub = page.getByTestId('plan-subscription');
-    await expect(sub.getByTestId('plan-subscription-price')).toHaveText('₹1 a month');
+    await expect(sub.getByTestId('plan-subscription-price')).toHaveText('₹3,499 a month');
     await expect(page.getByTestId('plan-subscription-state')).toHaveText('Paid');
-    await expect(sub.getByText(/^Renews on /)).toBeVisible();
+    await expect(sub.getByText(/^Renews on .+ \(₹4,128\.82 incl\. GST\)$/)).toBeVisible();
+    await expect(sub.getByTestId('plan-payment-method')).toHaveText('Paid with Visa ending 1111');
     await expect(page.getByTestId('plan-change-note')).toBeVisible();
 
     // the invoices open inside the summary card (founder 2026-12-10)
     await summary.getByRole('button', { name: 'Show invoices' }).click();
     const invoices = page.getByTestId('plan-invoices');
     await expect(invoices.getByTestId('plan-invoice')).toHaveCount(3);
-    await expect(invoices.getByTestId('plan-invoice').first()).toContainText('₹1');
-    await expect(
-      invoices.getByRole('link', { name: /^View the invoice of / }).first(),
-    ).toHaveAttribute('target', '_blank');
+    const newest = invoices.getByTestId('plan-invoice').first();
+    await expect(newest).toContainText('AT/2627/00002');
+    await expect(newest).toContainText('CGST ₹314.91');
+    await expect(newest).toContainText('SGST ₹314.91');
+    await expect(newest).toContainText('₹4,128.82');
+    await expect(invoices.getByTestId('plan-invoice').nth(1)).toContainText('Credit note');
+    // ED-85: the PDF is fetched with the session cookie and saved under its number
+    const download = page.waitForEvent('download');
+    await newest.getByRole('button', { name: 'Download AT/2627/00002 as a PDF' }).click();
+    expect((await download).suggestedFilename()).toBe('AT-2627-00002.pdf');
 
     // the plan survives a reload (the mock keeps it), and Cancel subscription asks first
     await page.reload();
@@ -246,7 +254,7 @@ test.describe('Plan and billing with Razorpay', () => {
     expect(external).toEqual([]);
   });
 
-  test('a failed payment: the banner on every page, and on the plan page the way to fix it', async ({
+  test('a failed payment: the banner on every page, and on the plan page Pay now', async ({
     page,
   }) => {
     const external = noRazorpayRequests(page);
@@ -264,14 +272,73 @@ test.describe('Plan and billing with Razorpay', () => {
     await expect(failed).toContainText(
       /The last payment failed\. The plan keeps working until .+; then the Free limits apply\./,
     );
-    const update = failed.getByRole('link', { name: /Update the payment method/ });
-    await expect(update).toHaveAttribute('href', 'https://rzp.io/rzp/EXAMPLEonly');
-    await expect(update).toHaveAttribute('target', '_blank');
-    await expect(update).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(page.getByTestId('plan-subscription-state')).toHaveText('Payment failed');
     await settled(page);
     expect(await violations(page)).toEqual([]);
+    // ED-85: Pay now opens the checkout for the renewal; paid, the plan is renewed
+    await failed.getByRole('button', { name: 'Pay now' }).click();
+    await expect(page.getByText('Thank you: your plan is renewed.').first()).toBeVisible();
+    await expect(page.getByTestId('plan-subscription-state')).toHaveText('Paid');
+    await expect(page.getByTestId('plan-payment-failed')).toHaveCount(0);
     expect(external).toEqual([]);
+  });
+
+  test('"Approve your renewal" above the automatic-debit limit: the notice, then the checkout pays it', async ({
+    page,
+  }) => {
+    const external = noRazorpayRequests(page);
+    await mockPlan(page, {
+      plan: {
+        key: 'starter',
+        provider: 'razorpay',
+        interval: 'yearly',
+        assetsInUse: 30,
+        subscription: 'approval_required',
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    const notice = page.getByTestId('plan-approve-renewal');
+    await expect(notice).toContainText('Approve your renewal');
+    await expect(notice).toContainText(/Your renewal of ₹41,288\.20 on .+ needs your approval/);
+    await expect(page.getByTestId('plan-subscription-state')).toHaveText('Approval needed');
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await notice.getByRole('button', { name: 'Approve and pay' }).click();
+    await expect(page.getByText('Thank you: your plan is renewed.').first()).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    await expect(page.getByTestId('plan-subscription-state')).toHaveText('Paid');
+    expect(external).toEqual([]);
+  });
+
+  test('billing details: India and its GST states, a server check on its field, then saved', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'starter', provider: 'razorpay', assetsInUse: 30 } });
+    await gotoApp(page, '/settings/plan');
+    const card = page.getByTestId('plan-billing');
+    await expect(card.getByLabel(/^Legal name/)).toHaveValue('Oak Valley School Trust');
+    await expect(card.getByRole('combobox', { name: /^Country/ })).toContainText('India');
+    await expect(card.getByRole('combobox', { name: /^State \(place of supply\)/ })).toContainText(
+      'West Bengal (19)',
+    );
+    await card.getByLabel(/^GSTIN/).fill('19AAACR5055K1Z5');
+    await card.getByRole('button', { name: 'Save billing details' }).click();
+    await expect(
+      card.getByText('Not a valid GSTIN (15 characters with the right check character).'),
+    ).toBeVisible();
+    await settled(page);
+    // the focused field scrolled the form under the sticky header; axe counts what it covers as too small
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await violations(page)).toEqual([]);
+    await card.getByLabel(/^GSTIN/).fill('');
+    await card.getByLabel(/^Mobile number/).fill('+919811112222');
+    await card.getByRole('button', { name: 'Save billing details' }).click();
+    await expect(page.getByText('Billing details saved.').first()).toBeVisible();
+    // kept across a reload
+    await page.reload();
+    await expect(page.getByTestId('plan-billing').getByLabel(/^Mobile number/)).toHaveValue(
+      '+919811112222',
+    );
   });
 
   test('closing the payment page changes nothing', async ({ page }) => {
@@ -318,7 +385,7 @@ test.describe('plan limits', () => {
     await settled(page);
     // one content width: the summary, the usage and the Change plan grid line up
     const widths = await Promise.all(
-      ['plan-current', 'plan-usage', 'plan-offers'].map(async (id) => {
+      ['plan-current', 'plan-usage', 'plan-billing', 'plan-offers'].map(async (id) => {
         const box = await page.getByTestId(id).boundingBox();
         return [Math.round(box!.x), Math.round(box!.width)];
       }),
@@ -622,6 +689,10 @@ test.describe('operator console', () => {
     await page.getByRole('button', { name: 'Actions for Acme Schools' }).click();
     await page.getByRole('menuitem', { name: 'Plan...' }).click();
     const acme = page.getByRole('dialog', { name: 'Plan of Acme Schools' });
+    // ED-85: the subscription says which provider it is paid through
+    await expect(acme.getByTestId('operator-plan-subscription')).toContainText(
+      'Paid through Razorpay India (live) (Razorpay)',
+    );
     await expect(acme.getByTestId('plan-usage')).toContainText('Files: 7.4 GB of 50 GB.');
     await acme.getByLabel(/^Storage for files/).fill('75');
     await acme.getByRole('button', { name: 'Save plan' }).click();

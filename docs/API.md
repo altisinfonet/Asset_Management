@@ -151,7 +151,7 @@ The catalogue of codes (generated from the contract):
 
 <!-- problem-codes:start -->
 
-Generated from the root `x-problem-codes` of the contract: **78 codes**. Branch on `code`, not on the title; the set grows over time.
+Generated from the root `x-problem-codes` of the contract: **80 codes**. Branch on `code`, not on the title; the set grows over time.
 
 | Status    | Code                             | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | --------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -211,6 +211,7 @@ Generated from the root `x-problem-codes` of the contract: **78 codes**. Branch 
 | 409       | `no-free-seat`                   | Every seat of the licence is in use (or the licence is over-assigned): unassign a seat or raise the number of seats first.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 409       | `no-loaner-available`            | The loaner pool has no available member.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 409       | `person-already-linked`          | The person is already linked to a login account (the same or another one). Unlink it first.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 409       | `provider-in-use`                | The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.                                                                                                                                                                                                                                          |
 | 409       | `stock-on-hand`                  | A consumable or accessory cannot be archived while stock is on hand: record a correction (consumable) or set `qty_total` (accessory) to 0 first. `qty_on_hand` says how much is left.                                                                                                                                                                                                                                                                                                                                           |
 | 409       | `stocktake-closed`               | The stocktake is completed or cancelled: it takes no more scans, marks or changes.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | 409       | `undo-asset-changed`             | The asset changed after the action (another custody action, an edit, a move...), so it can no longer be undone.                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -223,6 +224,7 @@ Generated from the root `x-problem-codes` of the contract: **78 codes**. Branch 
 | 413       | `payload-too-large`              | The request body exceeds the size limit. For attachments: the file is larger than the organisation's upload cap (see `GET /v1/settings/files`) or than the size declared when the upload was started.                                                                                                                                                                                                                                                                                                                           |
 | 415       | `unsupported-media-type`         | The Content-Type is not supported. For attachments: the file type is not on the allow-list (images, PDF, Office documents, CSV; never SVG or HTML), or its content does not match the declared type or extension.                                                                                                                                                                                                                                                                                                               |
 | 422       | `idempotency-key-reuse`          | The Idempotency-Key was already used with a different request body.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 422       | `provider-not-available`         | This kind of payment provider is not built yet (Stripe, Cashfree and PayU come in phase 2, ED-85), or the fake provider in production.                                                                                                                                                                                                                                                                                                                                                                                          |
 | 422       | `validation`                     | Validation failed; see errors[] (JSON pointer + message + field code).                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | 426       | `app-update-required`            | The request's `X-App-Version` is older than the oldest app version this server serves (`min_app_version` in the problem and in `GET /v1/capabilities`). Nothing was done: update the app, then send the request again.                                                                                                                                                                                                                                                                                                          |
 | 428       | `precondition-required`          | `If-Match` is required for this operation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -411,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **345 operations on 251 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **360 operations on 261 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -871,9 +873,13 @@ The organisation's own name and currency, and its first-run set-up guide with th
 | POST   | `/v1/onboarding/start`                               | `organisation:manage` | -        | Open the set-up guide                                       |
 | PUT    | `/v1/onboarding/steps/{step}`                        | `organisation:manage` | -        | Mark a set-up step done, skipped or pending                 |
 | GET    | `/v1/plan`                                           | signed in             | -        | The organisation's plan, usage and limits                   |
+| GET    | `/v1/plan/billing-details`                           | `organisation:manage` | -        | The billing details for invoices                            |
+| PUT    | `/v1/plan/billing-details`                           | `organisation:manage` | -        | Set the billing details for invoices                        |
 | POST   | `/v1/plan/checkout`                                  | `organisation:manage` | -        | Move to a paid plan by card                                 |
-| POST   | `/v1/plan/checkout/confirm`                          | `organisation:manage` | -        | Confirm a Razorpay payment and change the plan              |
-| GET    | `/v1/plan/invoices`                                  | `organisation:manage` | -        | The card plan's invoices (receipts)                         |
+| POST   | `/v1/plan/checkout/confirm`                          | `organisation:manage` | -        | Confirm a payment and change the plan                       |
+| GET    | `/v1/plan/invoices`                                  | `organisation:manage` | -        | The GST invoices and credit notes                           |
+| GET    | `/v1/plan/invoices/{id}/pdf`                         | `organisation:manage` | -        | Download an invoice (PDF)                                   |
+| POST   | `/v1/plan/subscription/approve-renewal`              | `organisation:manage` | -        | Approve and pay the renewal                                 |
 | POST   | `/v1/plan/subscription/cancel`                       | `organisation:manage` | -        | Cancel the card subscription at the end of the period       |
 | GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's name, currency and time zone         |
 | PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's name, currency and time zone      |
@@ -903,6 +909,16 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | POST   | `/v1/operator/organisations/{id}/resend-invitation` | operator session (ED-58) | -        | Resend the first owner's invitation                |
 | POST   | `/v1/operator/organisations/{id}/support-sessions`  | operator session (ED-58) | -        | Start a support session                            |
 | POST   | `/v1/operator/organisations/{id}/suspend`           | operator session (ED-58) | -        | Suspend an organisation                            |
+| GET    | `/v1/operator/payment-providers`                    | operator session (ED-58) | -        | Payment providers                                  |
+| POST   | `/v1/operator/payment-providers`                    | operator session (ED-58) | -        | Add a payment provider                             |
+| GET    | `/v1/operator/payment-providers/{id}`               | operator session (ED-58) | -        | A payment provider                                 |
+| PATCH  | `/v1/operator/payment-providers/{id}`               | operator session (ED-58) | -        | Change a payment provider                          |
+| DELETE | `/v1/operator/payment-providers/{id}`               | operator session (ED-58) | -        | Remove a payment provider                          |
+| POST   | `/v1/operator/payment-providers/{id}/disable`       | operator session (ED-58) | -        | Disable a payment provider                         |
+| POST   | `/v1/operator/payment-providers/{id}/enable`        | operator session (ED-58) | -        | Enable a payment provider                          |
+| POST   | `/v1/operator/payment-providers/{id}/test`          | operator session (ED-58) | -        | Test the connection                                |
+| GET    | `/v1/operator/payment-routing`                      | operator session (ED-58) | -        | Payment routing rules                              |
+| PUT    | `/v1/operator/payment-routing`                      | operator session (ED-58) | -        | Set the payment routing rules                      |
 | GET    | `/v1/operator/support-grants`                       | operator session (ED-58) | -        | Organisations that granted support access          |
 | GET    | `/v1/operator/support-requests`                     | operator session (ED-58) | -        | Contact support messages of every organisation     |
 | GET    | `/v1/operator/support-sessions`                     | operator session (ED-58) | -        | Recent support sessions                            |
@@ -1002,11 +1018,12 @@ Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, 
 
 ### Billing
 
-The payment provider's webhook (Razorpay, ED-79). Called by Razorpay, never by clients.
+The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients.
 
-| Method | Path                           | Permission | Requires | Purpose          |
-| ------ | ------------------------------ | ---------- | -------- | ---------------- |
-| POST   | `/v1/billing/razorpay/webhook` | public     | -        | Razorpay webhook |
+| Method | Path                                | Permission | Requires | Purpose                  |
+| ------ | ----------------------------------- | ---------- | -------- | ------------------------ |
+| POST   | `/v1/billing/razorpay/webhook`      | public     | -        | Razorpay webhook         |
+| POST   | `/v1/billing/webhooks/{providerId}` | public     | -        | Payment provider webhook |
 
 ### Support
 

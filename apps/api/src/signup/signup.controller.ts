@@ -46,12 +46,27 @@ export const signupPasswordSchema = z.strictObject({
   password: z.string().min(1).max(1024),
 });
 export const signupJoinSchema = z.strictObject({ token, invitation_id: invitationId });
-/** Razorpay Checkout's three values after a successful payment (ED-79): all three or none. */
+/**
+ * The provider's answer after a successful payment (ED-79, ED-85): Razorpay Checkout's `razorpay_payment_id`,
+ * `razorpay_order_id` and `razorpay_signature` (`razorpay_subscription_id` of 0.6.x is deprecated and ignored), or
+ * `checkout_id` with another provider's `provider_response`. A payment id comes with its signature.
+ */
 const payment = {
   interval: z.enum(['monthly', 'yearly']).optional(),
+  /** The payer's mobile number (ED-85: Razorpay needs one for a card e-mandate; else UPI AutoPay only). */
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
+    .optional(),
+  checkout_id: z.uuid().optional(),
   razorpay_payment_id: z
     .string()
     .regex(/^pay_[A-Za-z0-9]{1,40}$/)
+    .optional(),
+  razorpay_order_id: z
+    .string()
+    .regex(/^order_[A-Za-z0-9]{1,40}$/)
     .optional(),
   razorpay_subscription_id: z
     .string()
@@ -61,21 +76,38 @@ const payment = {
     .string()
     .regex(/^[0-9a-fA-F]{64}$/)
     .optional(),
+  provider_response: z
+    .record(z.string().regex(/^[a-z0-9_]{1,60}$/), z.string().max(500))
+    .refine((r) => Object.keys(r).length <= 20, 'At most 20 values.')
+    .optional(),
 };
-const allOrNone = (v: {
-  razorpay_payment_id?: string;
-  razorpay_subscription_id?: string;
-  razorpay_signature?: string;
-}) => {
-  const n = [v.razorpay_payment_id, v.razorpay_subscription_id, v.razorpay_signature].filter(
-    (x) => x !== undefined,
-  ).length;
-  return n === 0 || n === 3;
-};
+const allOrNone = (v: { razorpay_payment_id?: string; razorpay_signature?: string }) =>
+  (v.razorpay_payment_id === undefined) === (v.razorpay_signature === undefined);
 const ALL_OR_NONE = {
-  message: 'Send razorpay_payment_id, razorpay_subscription_id and razorpay_signature together.',
+  message: 'Send razorpay_payment_id and razorpay_signature (with razorpay_order_id) together.',
   path: ['razorpay_signature'],
 };
+/** The provider's answer of a paid creation, as the service takes it. */
+function answerOf(body: {
+  checkout_id?: string | undefined;
+  razorpay_payment_id?: string | undefined;
+  razorpay_order_id?: string | undefined;
+  razorpay_signature?: string | undefined;
+  provider_response?: Record<string, string> | undefined;
+}): (Record<string, string> & { checkout_id?: string }) | null {
+  if (body.razorpay_payment_id && body.razorpay_signature) {
+    return {
+      razorpay_payment_id: body.razorpay_payment_id,
+      razorpay_signature: body.razorpay_signature,
+      ...(body.razorpay_order_id ? { razorpay_order_id: body.razorpay_order_id } : {}),
+      ...(body.checkout_id ? { checkout_id: body.checkout_id } : {}),
+    };
+  }
+  if (body.checkout_id && body.provider_response) {
+    return { ...body.provider_response, checkout_id: body.checkout_id };
+  }
+  return null;
+}
 export const signupCheckoutSchema = z
   .strictObject({
     token,
@@ -94,7 +126,7 @@ export const newOrganisationSchema = z
   })
   .refine(allOrNone, ALL_OR_NONE);
 
-/** `202`: pay at Razorpay first (ED-79). */
+/** `202`: pay at the payment provider first (ED-79, ED-85). */
 function paymentRequired(reply: FastifyReply, checkout: ProviderCheckout) {
   void reply.status(202);
   return { status: 'payment_required' as const, checkout };
@@ -230,16 +262,9 @@ export class SignupController {
       client,
       {
         ...(body.interval ? { interval: body.interval } : {}),
+        ...(body.phone ? { phone: body.phone } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
-        ...(body.razorpay_payment_id && body.razorpay_subscription_id && body.razorpay_signature
-          ? {
-              payment: {
-                razorpay_payment_id: body.razorpay_payment_id,
-                razorpay_subscription_id: body.razorpay_subscription_id,
-                razorpay_signature: body.razorpay_signature,
-              },
-            }
-          : {}),
+        ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },
     );
     if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);

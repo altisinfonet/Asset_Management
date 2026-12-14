@@ -116,10 +116,9 @@ full data export (**Settings > Export all data**) has no plan limit.
 1. In **Settings > Plan and billing**, **Change plan** shows one card for each plan: Free, Starter, Pro and Enterprise.
    Each card lists what the plan includes with a check mark: the active assets, software licences, users, limiting a
    person to a site, SAML single sign-on (included, or as an add-on; marked **(coming soon)** until it is built) and the
-   API requests a minute. Under the name is the price; until prices are decided it says **Price coming soon** (Free
-   says **Free**, Enterprise **Price on request**).
+   API requests a minute. Under the name is the price + GST (Free says **Free**, Enterprise **Price on request**).
 2. Your plan has the **Your plan** badge and no button. A bigger plan has **Upgrade to Starter** (or **Upgrade to Pro**).
-   On the real service Razorpay Checkout opens (see [Paying with Razorpay](#paying-with-razorpay)). On a test stack
+   On the real service the checkout opens (see [Paying online](#paying-online)). On a test stack
    without Razorpay the plan changes at once (the placeholder notice says no payment is taken).
 3. A smaller plan has **Move to Starter**. If you use more than that plan allows, the card says so (for example "You have
    1,200 active assets; Starter allows 500.") and the button is off: retire or archive assets first.
@@ -127,56 +126,64 @@ full data export (**Settings > Export all data**) has no plan limit.
 
 You cannot move to a plan that allows fewer active assets than you use: retire or archive assets first.
 
-### Paying with Razorpay
+### Paying online
 
-Starter and Pro are paid by **subscription** through Razorpay, an Indian payment company. We never see or keep your
-card details: you type them into Razorpay's own window.
+Starter and Pro are paid online. The payment is taken by a payment company we work with (today **Razorpay**, an Indian
+payment company); you see one checkout and never choose. We never see or keep your card details: you type them into the
+payment company's own window. **Your subscription, its renewals and your invoices are ours** (since 0.7.0).
 
-**Choose monthly or yearly.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between
-**Monthly** and **Yearly**, and each plan shows its price for it in rupees ("₹3,499 a month" or "₹34,990 a year", with
-the monthly equivalent of a yearly price in small print) once prices are set. A plan without a price says **Prices are
-not set yet**.
+**Prices.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between **Monthly** and
+**Yearly**. Each plan shows its price in rupees **+ GST** (Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month
+or ₹1,09,990 a year). GST (18 %) is added for organisations in India; outside India no GST is charged.
+
+**Billing details first.** Open **Billing details** on the same page and enter your organisation's legal name, address,
+**state** (it decides the GST: in the same state as us the invoice shows CGST and SGST, in another state IGST), your
+**GSTIN** if you have one (it is checked), the email for invoices and a **mobile number** (needed to save a card for the
+renewals; without it you can pay by UPI only). **Save.** Invoices already issued keep the details they were issued with.
 
 **Pay.**
 
-1. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the interval you want.
-2. Razorpay Checkout opens over the page. It shows **Asset Tracker** and the plan (for example "Starter plan,
-   monthly") and has your name and email filled in. Choose how to pay: a **card** (debit or credit), **UPI** (UPI
-   AutoPay through your UPI app) or **net banking**, or another method Razorpay offers you. Your bank may ask for a
-   one-time password, or your UPI app for approval, in a separate window.
-3. When Razorpay says the payment went through, the page checks it with our server and shows your new plan. If you
-   close Razorpay's window before paying, the page says "The payment page was closed. Nothing was paid and your plan
-   has not changed."
+1. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
+2. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST. Choose a **card**
+   (debit or credit) or **UPI**. Besides paying, you **allow the renewals** to be charged to the same card (a card
+   e-mandate) or UPI account (UPI AutoPay): your bank or UPI app asks you to approve this once.
+3. When the payment goes through, the page checks it with our server and shows your new plan. If you close the window
+   before paying, nothing was paid and your plan has not changed.
 
-The plan starts at once: the new limits apply as soon as the page says so. The invoice is listed under **Show
-invoices** (see below).
+The plan starts at once. Your **GST tax invoice** is emailed and listed under **Invoices** (see below).
 
-**Renewals.** Razorpay charges the same card, UPI mandate or account every month (or every year) on the renewal
-date. The summary at the top of the page shows **Paid** and the date the plan **renews on**. You do nothing.
+**Renewals.** The summary shows **Renews on** with the date, the amount including GST and the saved payment method
+(for example "Paid with Visa ending 1111"):
+
+- **Monthly plans** (and any renewal up to ₹15,000): two days before the renewal date we ask for the payment. Your bank
+  or UPI app tells you at least 24 hours before it takes the money, and so do we by email. The summary says **Renewal in
+  progress** until it is paid. You do nothing.
+- **Yearly plans** (and any renewal above ₹15,000): Indian card and UPI rules require **your own approval** of each such
+  payment, so we never take it automatically. Seven days before the renewal date you get an email **Approve your
+  renewal**, and the page shows the same notice: press **Approve and pay**, then pay in the checkout as before.
 
 **A failed payment.** When a renewal cannot be charged (an expired card, too little money, a cancelled mandate):
 
-- every Administrator gets a notification and an email, **Plan payment failed**;
-- your plan keeps working for **7 days** (the grace) while Razorpay tries again;
-- the summary says the payment failed and shows **Update the payment method**: it opens Razorpay's page
-  where you pay with another card or method;
+- you get an email, and every Administrator a notification **Plan payment failed**;
+- we try again after two days and three days;
+- at the renewal date, your plan keeps working for **7 days** (the grace); the summary says so, with **Pay now**;
 - once paid, everything is as before. If nothing is paid by the end of the grace, the Free limits apply (see
   [When you get close to the limit](#when-you-get-close-to-the-limit)) until you pay or choose a plan again. Your data is
   never deleted or locked.
 
-**Cancel.** **Cancel subscription** in the summary stops the renewals. Your plan keeps working until the end
-of the period you already paid for (the page says **Ends on** with the date), then for the grace, then the Free limits
-apply. Nothing already paid is refunded.
+**Cancel.** **Cancel subscription** in the summary stops the renewals. Your plan keeps working until the end of the
+period you already paid for (the page says **Ends on** with the date), then for the grace, then the Free limits apply.
+Nothing already paid is refunded.
 
 **Change plan.** To move between Starter and Pro, or between monthly and yearly, choose the other plan in **Change
-plan** and pay for it in Razorpay Checkout. When it is paid, it replaces your current subscription, which is cancelled
-at once. **The unused days of your current period are not refunded or credited**; the page says so before you pay.
-Moving to a plan that allows fewer active assets than you use is not possible: retire or archive assets first. To
-go back to **Free**, cancel the subscription.
+plan** and pay for it. When it is paid, it replaces your current subscription at once. **The unused days of your current
+period are not refunded or credited**; the page says so before you pay. Moving to a plan that allows fewer active assets
+than you use is not possible: retire or archive assets first. To go back to **Free**, cancel the subscription.
 
-**Invoices and receipts.** **Show invoices** in the summary opens the list of every invoice of your subscription with
-its date, amount and status (**Paid**, **Issued**, ...). **View** opens Razorpay's invoice page in a new tab, where you can
-download or print it. Questions about a charge or a refund: contact us.
+**Invoices.** **Show invoices** in the summary lists every GST tax invoice (one per payment) and credit note (a refund)
+with its number (for example AT/2627/00001), date, taxable amount, CGST and SGST or IGST, and total. **PDF** downloads
+it. Invoice numbers run consecutively per financial year (April to March). Questions about a charge or a refund:
+contact us.
 
 **The soft limit.** On Starter and Pro paid by card, going over your active-asset limit does not stop you at once.
 You can keep adding for **30 days** from the day you went over, up to **20 % more** (Starter 600, Pro 3,000). During that
@@ -184,10 +191,10 @@ time the page and the banner say you are over the limit and until when. After th
 refused as usual: retire or archive assets, or move to a bigger plan. Free and plans invoiced by us have no soft limit.
 
 **Creating an organisation on a paid plan.** When you sign up, or use **Create an organisation**, and choose
-**Create on Starter** or **Create on Pro**, Razorpay Checkout opens first; the organisation is created as soon as the
+**Create on Starter** or **Create on Pro**, the checkout opens first; the organisation is created as soon as the
 payment is confirmed. If the window closes after you paid, try again within 7 days: the payment you made is used and
 you are not charged twice. If no organisation is created within 7 days, we cancel the subscription and refund the
-payment in full through Razorpay, and you get an email (your bank shows the refund within 5-7 working days).
+payment in full, and you get an email and a credit note (your bank shows the refund within 5-7 working days).
 
 ### A plan managed by your account manager
 
@@ -203,12 +210,15 @@ never deleted or locked: only adding beyond the Free limits is refused.
 | "Your plan allows 250 active assets. Retire assets or upgrade." | Retire or archive assets you no longer use, or change plan. |
 | "This is not included in your plan." | The feature needs a bigger plan (for example limiting a person to a site needs Starter). |
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |
-| "Prices are not set yet, so this plan cannot be bought online yet." | Prices are not decided yet: contact us. |
+| "Prices are not set yet, so this plan cannot be bought online yet." | No price is set in your currency yet: contact us. |
 | "The payment could not be verified, so nothing was changed." | Nothing changed on your plan. If money was taken, Razorpay refunds it or we sort it out: contact us. |
 | "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again." | A blocker or a company firewall stops Razorpay: allow `checkout.razorpay.com` and `api.razorpay.com`, or try another network. |
 | The bank's or UPI app's window does not open | Allow pop-ups for this site and try again. |
 | A message that the payment service could not be reached | Try again in a few minutes. Nothing was changed. |
-| **Plan payment failed** | Press **Update the payment method** in the summary within the 7 days. |
+| **Plan payment failed** | Press **Pay now** in the summary within the 7 days. |
+| **Approve your renewal** | A yearly renewal (above ₹15,000) needs your approval: **Approve and pay** before the renewal date. |
+| "The contact field is required for recurring links" | Enter a mobile number in **Billing details**, then pay again. |
+| A GSTIN is refused | Check it (15 characters) and that its first two digits match the state you chose. |
 | "Your plan includes 1 GB of files. Delete files or upgrade." | Delete files you no longer need, or move to a plan with more storage. Downloads keep working. |
 | "Over your plan's file storage since ..." (banner) or "Your organisation is over its file storage" (monthly email) | Delete files you no longer need, upgrade, or download everything from **Settings > Data export**. Nothing is deleted now. |
 | "Your audit log will be kept for 1 month from ..." (notification) | The plan keeps the log for less time from that date: upgrade before it, or export the audit log. |

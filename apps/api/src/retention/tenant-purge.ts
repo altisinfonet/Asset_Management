@@ -31,6 +31,13 @@ export const IDENTITY_TENANT_TABLES = [
   // M6-BILL-01 (ED-79): its Razorpay subscriptions and the webhook events of them (before the directory row)
   'billing_subscription',
   'billing_event',
+  // M6-BILL-01 (ED-85): the payments engine's rows (payments and mandates point at the subscriptions; the billing
+  // details at the directory row). Invoices and credit notes stay (statutory retention; their own copy of the details)
+  'billing_payment',
+  'payment_mandate',
+  'plan_subscription',
+  'payment_event',
+  'billing_profile',
   // M6-MOBL-02 (ED-80): its account deletions (they point at the directory row and the organisation's logins)
   'account_deletion',
   // M6-TOPS-04 (ED-82): its support sessions and grants (they point at the directory row)

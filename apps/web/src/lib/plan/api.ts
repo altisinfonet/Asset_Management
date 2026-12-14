@@ -1,5 +1,5 @@
 import { browserTimeZone } from '@/lib/time-zone';
-import type { components } from '@assettracker/api-client';
+import { ApiError, type components } from '@assettracker/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { LoginResponse } from '@/lib/auth/types';
 import { setCsrfToken } from '@/lib/auth/http';
@@ -29,6 +29,9 @@ export type SwitchedResponse = S['SwitchOrganisationResponse'];
 export type BillingInterval = NonNullable<S['PlanCheckout']['interval']>;
 export type CardSubscription = S['CardSubscription'];
 export type PlanInvoice = S['PlanInvoice'];
+/** ED-85: the billing details printed on our GST tax invoices. */
+export type BillingDetails = S['BillingDetails'];
+export type BillingDetailsUpdate = S['BillingDetailsUpdate'];
 /** `202` of a paid creation with Razorpay (ED-79): pay first, then send the same request again. */
 export type PaymentRequired = S['PaymentRequired'];
 
@@ -55,18 +58,31 @@ export const planApi = {
     return data as OrganisationPlan;
   },
   /**
-   * Starts paying for Starter or Pro. The fake provider (development and tests) changes the plan at once;
-   * Razorpay answers the plan unchanged with `checkout`, to open Razorpay Checkout with (ED-79).
+   * Starts paying for Starter or Pro. The fake provider (development and tests) changes the plan at once; a real
+   * provider (Razorpay, chosen by the operator's routing, ED-85) answers the plan unchanged with `checkout`, to open
+   * its checkout with. `phone`: the payer's mobile number (Razorpay needs one for a card e-mandate).
    */
-  async checkout(plan: CardPlan, interval?: BillingInterval): Promise<OrganisationPlan> {
+  async checkout(
+    plan: CardPlan,
+    interval?: BillingInterval,
+    phone?: string,
+  ): Promise<OrganisationPlan> {
     const { data } = await http().POST('/v1/plan/checkout', {
-      body: { plan, ...(interval ? { interval } : {}) },
+      body: { plan, ...(interval ? { interval } : {}), ...(phone ? { phone } : {}) },
     });
     return data as OrganisationPlan;
   },
-  /** Razorpay's three values after a payment: the API verifies them and changes the plan. */
+  /** The provider's answer after a payment: the API verifies it and changes the plan (or renews it). */
   async confirm(payment: CheckoutPayment): Promise<OrganisationPlan> {
     const { data } = await http().POST('/v1/plan/checkout/confirm', { body: payment });
+    return data as OrganisationPlan;
+  },
+  /**
+   * "Approve your renewal" and "Pay now" (ED-85): the plan with `checkout` for the renewal payment (confirm it like
+   * a checkout), or already renewed (the fake provider).
+   */
+  async approveRenewal(): Promise<OrganisationPlan> {
+    const { data } = await http().POST('/v1/plan/subscription/approve-renewal');
     return data as OrganisationPlan;
   },
   /** Cancels the card subscription at the end of the paid period. */
@@ -74,12 +90,55 @@ export const planApi = {
     const { data } = await http().POST('/v1/plan/subscription/cancel');
     return data as OrganisationPlan;
   },
-  /** Razorpay's invoices of the organisation (empty without Razorpay). */
+  /** Our GST tax invoices and credit notes, newest first (ED-85). */
   async invoices(signal?: AbortSignal): Promise<PlanInvoice[]> {
     const { data } = await http().GET('/v1/plan/invoices', { signal });
     return (data as S['PlanInvoiceList']).data;
   },
+  /** The PDF of an invoice or credit note, saved by the browser. */
+  async downloadInvoice(invoice: Pick<PlanInvoice, 'id' | 'number'>): Promise<void> {
+    await download(
+      `/v1/plan/invoices/${encodeURIComponent(invoice.id)}/pdf`,
+      `${invoice.number.replace(/[^A-Za-z0-9-]/g, '-')}.pdf`,
+    );
+  },
+  /** The billing details of the invoices (ED-85). */
+  async billingDetails(signal?: AbortSignal): Promise<BillingDetails> {
+    const { data } = await http().GET('/v1/plan/billing-details', { signal });
+    return data as BillingDetails;
+  },
+  async setBillingDetails(body: BillingDetailsUpdate): Promise<BillingDetails> {
+    const { data } = await http().PUT('/v1/plan/billing-details', { body });
+    return data as BillingDetails;
+  },
 };
+
+/** A PDF download outside the typed client (it expects JSON); a failure throws an `ApiError` like the typed calls. */
+async function download(path: string, fallbackName: string): Promise<void> {
+  const response = await fetch(new URL(path, window.location.origin), {
+    credentials: 'same-origin',
+    headers: { accept: 'application/pdf' },
+  });
+  if (!response.ok) {
+    let body: unknown = {};
+    try {
+      body = await response.json();
+    } catch {
+      // not a problem document
+    }
+    throw new ApiError(`GET ${path} failed with ${response.status}`, response.status, body);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
 /**
  * The public sign-up calls. They carry no session, so no `Idempotency-Key` either: a sign-up is not

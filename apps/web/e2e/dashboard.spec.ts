@@ -73,7 +73,13 @@ test.describe('dashboard', () => {
       const widget = page.getByTestId(`widget-${id}`);
       await widget.scrollIntoViewIfNeeded();
       await expect(widget).toHaveAttribute('aria-busy', 'false');
-      await expect(widget.getByRole('listitem').first()).toBeVisible();
+      // the mock's activity is the last 30 days of its seeded history: on a later day it is the empty state
+      await expect(
+        widget
+          .getByRole('listitem')
+          .first()
+          .or(widget.getByText('Nothing happened in the last 30 days.')),
+      ).toBeVisible();
     }
     await expect(page.getByTestId('widget-expiring-licenses')).toBeVisible();
     // one overdue list only: the "Overdue check-outs" panel reads /v1/dashboard/overdue (2026-12-08)

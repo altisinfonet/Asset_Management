@@ -1,0 +1,1555 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { SecurityLogService } from '../auth/index.js';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
+import {
+  type CardPlanKey,
+  ENTITLEMENT_SOURCE,
+  type EntitlementSource,
+  PLANS,
+} from '../control-plane/index.js';
+import { IdentityDb, type IdentityTx } from '../identity/index.js';
+import { uuidv7 } from '../ids/uuidv7.js';
+import { ApiProblem, problem } from '../platform/index.js';
+import {
+  AUDIT_WRITER,
+  type AuditWriter,
+  OUTBOX_PUBLISHER,
+  type OutboxPublisher,
+} from '../ports/index.js';
+import { Prisma, TenancyService } from '../tenancy/index.js';
+import {
+  type CheckoutResponse,
+  type MandateResult,
+  type ProviderKind,
+  providerProblem,
+  VerificationError,
+} from './adapters/adapter.js';
+import { addInterval, type BillingInterval, currencyFor, priceOf } from './catalogue.js';
+import { ControlPlaneMailer } from './control-plane-mailer.js';
+import { money, supplyOf, taxOn } from './gst.js';
+import { InvoiceService } from './invoices.js';
+import { ProviderRegistry } from './providers.service.js';
+
+/** Who a checkout belongs to: an organisation (the plan page), a sign-up, or a signed-in person's new organisation. */
+export type CheckoutOwner =
+  | { kind: 'tenant'; tenantId: string }
+  | { kind: 'signup'; signupId: string }
+  | { kind: 'in_app'; email: string; signupId: string };
+
+export type SubscriptionStatus =
+  | 'incomplete'
+  | 'active'
+  | 'pending_approval'
+  | 'past_due'
+  | 'grace'
+  | 'cancelled'
+  | 'lapsed'
+  | 'replaced'
+  | 'abandoned';
+
+export interface SubscriptionRow {
+  id: string;
+  reference: string;
+  tenant_id: string | null;
+  signup_id: string | null;
+  created_by: string;
+  customer_name: string | null;
+  customer_email: string | null;
+  customer_phone: string | null;
+  plan_key: CardPlanKey;
+  billing_interval: BillingInterval;
+  currency: string;
+  price: bigint | number;
+  provider_id: string | null;
+  provider_kind: ProviderKind;
+  mandate_id: string | null;
+  status: SubscriptionStatus;
+  current_period_start: Date | null;
+  current_period_end: Date | null;
+  cancel_at_period_end: boolean;
+  next_charge_at: Date | null;
+  renewal_attempts: number;
+  grace_ends_at: Date | null;
+  payment_failed_at: Date | null;
+  replaces_id: string | null;
+  activated_at: Date | null;
+  abandoned_at: Date | null;
+  created_at: Date;
+}
+
+export interface PaymentRow {
+  id: string;
+  subscription_id: string;
+  tenant_id: string | null;
+  provider_id: string | null;
+  provider_kind: ProviderKind;
+  kind: 'first' | 'renewal';
+  attempt: number;
+  period_start: Date | null;
+  period_end: Date | null;
+  currency: string;
+  amount_taxable: bigint | number;
+  amount_tax: bigint | number;
+  amount_total: bigint | number;
+  status: 'created' | 'pending' | 'requires_approval' | 'paid' | 'failed' | 'cancelled';
+  provider_order_id: string | null;
+  provider_payment_id: string | null;
+  requested_at: Date | null;
+  paid_at: Date | null;
+}
+
+export interface MandateRow {
+  id: string;
+  provider_customer_id: string | null;
+  provider_token_id: string | null;
+  method: string;
+  label: string | null;
+  max_amount: bigint | number;
+  status: string;
+}
+
+/** The public checkout (`ProviderCheckout` of the contract): what the page opens; nothing has changed yet. */
+export interface ProviderCheckoutDto {
+  provider: ProviderKind;
+  provider_id: string | null;
+  checkout_id: string;
+  key_id: string | null;
+  order_id: string | null;
+  customer_id: string | null;
+  recurring: boolean;
+  amount: number;
+  currency: string;
+  /** Our subscription's reference (`sub_...`); kept for 0.6.x clients (deprecated). */
+  subscription_id: string;
+  plan: CardPlanKey;
+  interval: BillingInterval;
+  name: string;
+  description: string;
+  prefill: { name: string | null; email: string | null; contact?: string | null };
+  notes: Record<string, string>;
+}
+
+export type CheckoutOutcome =
+  | { status: 'paid'; subscription: SubscriptionRow }
+  | { status: 'pending'; checkout: ProviderCheckoutDto };
+
+const SUB_COLUMNS =
+  Prisma.raw(`id::text as id, reference, tenant_id::text as tenant_id, signup_id::text as signup_id,
+  created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval, currency, price, provider_id::text as provider_id,
+  provider_kind, mandate_id::text as mandate_id, status, current_period_start, current_period_end, cancel_at_period_end,
+  next_charge_at, renewal_attempts, grace_ends_at, payment_failed_at, replaces_id::text as replaces_id, activated_at,
+  abandoned_at, created_at`);
+const PAY_COLUMNS =
+  Prisma.raw(`id::text as id, subscription_id::text as subscription_id, tenant_id::text as tenant_id,
+  provider_id::text as provider_id, provider_kind, kind, attempt, period_start, period_end, currency, amount_taxable,
+  amount_tax, amount_total, status, provider_order_id, provider_payment_id, requested_at, paid_at`);
+
+const LIVE = ['active', 'pending_approval', 'past_due', 'grace'] as const;
+const n = (v: bigint | number) => Number(v);
+const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+const DAY_MS = 86_400_000;
+export const CHECKOUT_NAME = 'Asset Tracker';
+
+/** `sub_` + the uuid's 32 hex digits: our subscription's public reference. */
+export const subscriptionReference = (id: string) => `sub_${id.replace(/-/g, '')}`;
+
+export function checkoutUnavailable(
+  detail = 'Online payment is not available yet. Contact us to change your plan.',
+): ApiProblem {
+  return new ApiProblem({ code: 'checkout-unavailable', detail });
+}
+
+/** No price is set for this plan and interval in the customer's currency. */
+export function pricesNotSet(): ApiProblem {
+  return checkoutUnavailable('Prices are not set yet, so this plan cannot be bought online yet.');
+}
+
+/**
+ * When a renewal is asked for (ED-85): a charge on the mandate `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date
+ * (the provider's pre-debit notification goes out at least 24 hours before the debit, RBI); a renewal above the
+ * provider's limit of automatic debits (INR 15,000) is approved by the customer instead, and the approval is asked for
+ * `BILLING_APPROVAL_LEAD_DAYS` (7) before the renewal date. Pure, for the unit tests.
+ */
+export function renewalSchedule(
+  periodEnd: Date,
+  amount: number,
+  limit: number | null,
+  config: Pick<AppConfig, 'BILLING_DEBIT_LEAD_HOURS' | 'BILLING_APPROVAL_LEAD_DAYS'>,
+): { needsApproval: boolean; at: Date } {
+  const needsApproval = limit !== null && amount > limit;
+  const lead = needsApproval
+    ? config.BILLING_APPROVAL_LEAD_DAYS * DAY_MS
+    : config.BILLING_DEBIT_LEAD_HOURS * 3_600_000;
+  return { needsApproval, at: new Date(periodEnd.getTime() - lead) };
+}
+
+/** The hours before each new attempt after a failed renewal charge (`BILLING_RETRY_HOURS`). */
+export function retryHours(config: Pick<AppConfig, 'BILLING_RETRY_HOURS'>): number[] {
+  return config.BILLING_RETRY_HOURS.split(',')
+    .map(Number)
+    .filter((h) => h > 0);
+}
+
+/**
+ * The payments engine (ED-85, plan decision 36): OUR subscriptions, renewals, grace and invoices; the providers only
+ * receive payments. Everything runs on the sign-in pool (`app_identity`), which already writes the plan row
+ * (`identity.tenant_plan`, the one entitlement source of ED-77); the organisation's own audit entries follow in its
+ * tenant transaction. A payment is accepted only from the provider's signed checkout answer (verified against OUR
+ * order and amount) or from the provider itself (a signed webhook or our polling, the state always fetched).
+ */
+@Injectable()
+export class BillingEngine {
+  private readonly logger = new Logger(BillingEngine.name);
+
+  constructor(
+    private readonly identity: IdentityDb,
+    private readonly tenancy: TenancyService,
+    private readonly securityLog: SecurityLogService,
+    readonly registry: ProviderRegistry,
+    readonly invoices: InvoiceService,
+    private readonly mailer: ControlPlaneMailer,
+    @Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource,
+    @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
+    @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  available(): Promise<boolean> {
+    return this.registry.available();
+  }
+
+  // ---------------------------------------------------------------------------------------------- rows
+
+  async subscription(id: string): Promise<SubscriptionRow | null> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<
+          SubscriptionRow[]
+        >`select ${SUB_COLUMNS} from identity.plan_subscription where id = ${id}::uuid`,
+    );
+    return rows[0] ?? null;
+  }
+
+  /** The subscription the organisation's plan row points at (its card plan), if any. */
+  async current(tenantId: string): Promise<SubscriptionRow | null> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription s
+           where s.tenant_id = ${tenantId}::uuid
+             and s.reference = (select provider_ref from identity.tenant_plan p
+                                 where p.tenant_id = ${tenantId}::uuid and p.payment = 'card')`,
+    );
+    return rows[0] ?? null;
+  }
+
+  private async mandate(id: string | null): Promise<MandateRow | null> {
+    if (!id) return null;
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<MandateRow[]>`
+          select id::text as id, provider_customer_id, provider_token_id, method, label, max_amount, status
+            from identity.payment_mandate where id = ${id}::uuid`,
+    );
+    return rows[0] ?? null;
+  }
+
+  private async payment(where: Prisma.Sql): Promise<PaymentRow | null> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<
+          PaymentRow[]
+        >`select ${PAY_COLUMNS} from identity.billing_payment where ${where} limit 1`,
+    );
+    return rows[0] ?? null;
+  }
+
+  /** A sign-up's (or an in-app creation's) paid subscription whose organisation was never created: used, not charged again. */
+  async unclaimed(
+    owner: Exclude<CheckoutOwner, { kind: 'tenant' }>,
+  ): Promise<SubscriptionRow | null> {
+    const rows = await this.identity.tx((itx) =>
+      owner.kind === 'signup'
+        ? itx.$queryRaw<SubscriptionRow[]>`
+            select ${SUB_COLUMNS} from identity.plan_subscription
+             where signup_id = ${owner.signupId}::uuid and tenant_id is null and created_by = 'signup'
+               and activated_at is not null and abandoned_at is null
+             order by created_at desc limit 1`
+        : itx.$queryRaw<SubscriptionRow[]>`
+            select ${SUB_COLUMNS} from identity.plan_subscription
+             where tenant_id is null and created_by = ${`in_app:${owner.email}`} and activated_at is not null
+               and abandoned_at is null
+             order by created_at desc limit 1`,
+    );
+    return rows[0] ?? null;
+  }
+
+  private ownedBy(row: SubscriptionRow, owner: CheckoutOwner): boolean {
+    switch (owner.kind) {
+      case 'tenant':
+        return row.tenant_id === owner.tenantId;
+      case 'signup':
+        return (
+          row.tenant_id === null && row.signup_id === owner.signupId && row.created_by === 'signup'
+        );
+      case 'in_app':
+        return row.tenant_id === null && row.created_by === `in_app:${owner.email}`;
+    }
+  }
+
+  private refused(reason: string): ApiProblem {
+    void this.securityLog.record({
+      eventType: 'other',
+      detail: { kind: 'payment_verification_failed', reason },
+    });
+    return new ApiProblem({
+      code: 'payment-verification-failed',
+      detail:
+        'The payment could not be verified, so nothing was changed. If money was taken, it is refunded or we will sort it out: contact us.',
+    });
+  }
+
+  /** The organisation's billing details (country and state decide the currency and the place of supply). */
+  async profile(tenantId: string) {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<
+          Array<{
+            legal_name: string;
+            address_line1: string;
+            address_line2: string | null;
+            city: string;
+            postal_code: string | null;
+            state_code: string | null;
+            country: string;
+            gstin: string | null;
+            email: string | null;
+            phone: string | null;
+            updated_at: Date;
+          }>
+        >`
+          select legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, phone,
+                 updated_at
+            from identity.billing_profile where tenant_id = ${tenantId}::uuid`,
+    );
+    return rows[0] ?? null;
+  }
+
+  async saveProfile(
+    tenantId: string,
+    body: {
+      legal_name: string;
+      address_line1: string;
+      address_line2?: string | null | undefined;
+      city: string;
+      postal_code?: string | null | undefined;
+      state_code?: string | null | undefined;
+      country: string;
+      gstin?: string | null | undefined;
+      email?: string | null | undefined;
+      phone?: string | null | undefined;
+    },
+    by: string,
+  ): Promise<void> {
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          insert into identity.billing_profile
+            (tenant_id, legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, phone,
+             updated_at, updated_by)
+          values (${tenantId}::uuid, ${body.legal_name}, ${body.address_line1}, ${body.address_line2 ?? null},
+                  ${body.city}, ${body.postal_code ?? null}, ${body.state_code ?? null}, ${body.country},
+                  ${body.gstin ?? null}, ${body.email ?? null}, ${body.phone ?? null}, now(), ${by})
+          on conflict (tenant_id) do update
+            set legal_name = excluded.legal_name, address_line1 = excluded.address_line1,
+                address_line2 = excluded.address_line2, city = excluded.city, postal_code = excluded.postal_code,
+                state_code = excluded.state_code, country = excluded.country, gstin = excluded.gstin,
+                email = excluded.email, phone = excluded.phone, updated_at = now(), updated_by = excluded.updated_by`,
+    );
+  }
+
+  /** The amounts of a payment in `currency` for a customer (taxable = the catalogue's price; GST on top in India). */
+  private amounts(price: number, customer: { country: string | null; stateCode: string | null }) {
+    const supply = supplyOf(customer, this.config.BILLING_SUPPLIER_STATE_CODE ?? null);
+    const tax = taxOn(price, this.config.BILLING_GST_RATE_BP, supply.supplyType);
+    return { taxable: price, tax, total: price + tax };
+  }
+
+  // ------------------------------------------------------------------------------------------ checkout
+
+  /**
+   * Starts paying for a plan (the plan page, sign-up, "Create an organisation", Change plan): our subscription
+   * (`incomplete`) and its first payment are recorded, the provider chosen by the operator's routing, and the
+   * provider's checkout created with a mandate for the renewals. The fake provider pays at once (development and
+   * tests); a real provider answers what the browser opens.
+   */
+  async startCheckout(input: {
+    owner: CheckoutOwner;
+    plan: CardPlanKey;
+    interval: BillingInterval;
+    payer: { name: string | null; email: string | null; contact?: string | null };
+    customerName: string | null;
+    createdBy: string;
+    replaces?: string | null;
+    actorId?: string;
+  }): Promise<CheckoutOutcome> {
+    if (!(await this.available())) throw checkoutUnavailable();
+    const profile = input.owner.kind === 'tenant' ? await this.profile(input.owner.tenantId) : null;
+    const country = profile?.country ?? null;
+    // without billing details: the cell's country (BILLING_DEFAULT_COUNTRY) routes, and no address decides the GST
+    const routeCountry = country ?? this.config.BILLING_DEFAULT_COUNTRY;
+    const currency = currencyFor(routeCountry);
+    const price = priceOf(currency, input.plan, input.interval);
+    if (!price) throw pricesNotSet();
+    const provider = await this.registry.route(currency, routeCountry);
+    if (!provider) throw checkoutUnavailable();
+    const amounts = this.amounts(price.amount, { country, stateCode: profile?.state_code ?? null });
+    const subId = uuidv7();
+    const reference = subscriptionReference(subId);
+    const payId = uuidv7();
+    const tenantId = input.owner.kind === 'tenant' ? input.owner.tenantId : null;
+    const signupId = input.owner.kind === 'tenant' ? null : input.owner.signupId;
+    await this.identity.tx(async (itx) => {
+      await itx.$executeRaw`
+        insert into identity.plan_subscription
+          (id, reference, tenant_id, signup_id, created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval,
+           currency, price, provider_id, provider_kind, status, replaces_id)
+        values (${subId}::uuid, ${reference}, ${tenantId}::uuid, ${signupId}::uuid, ${input.createdBy.slice(0, 320)},
+                ${input.customerName?.slice(0, 200) ?? null}, ${input.payer.email}, ${input.payer.contact ?? null}, ${input.plan}, ${input.interval},
+                ${currency}, ${price.amount}, ${provider.id}::uuid, ${provider.kind}, 'incomplete',
+                ${input.replaces ?? null}::uuid)`;
+      await itx.$executeRaw`
+        insert into identity.billing_payment
+          (id, subscription_id, tenant_id, provider_id, provider_kind, kind, currency, amount_taxable, amount_tax,
+           amount_total, status)
+        values (${payId}::uuid, ${subId}::uuid, ${tenantId}::uuid, ${provider.id}::uuid, ${provider.kind}, 'first',
+                ${currency}, ${amounts.taxable}, ${amounts.tax}, ${amounts.total}, 'created')`;
+    });
+    const description = `${PLANS[input.plan].name} plan, ${input.interval}`;
+    const notes = {
+      subscription: reference,
+      payment: payId,
+      plan: input.plan,
+      interval: input.interval,
+      ...(tenantId ? { tenant_id: tenantId } : {}),
+      ...(signupId ? { signup_id: signupId } : {}),
+    };
+    let started;
+    try {
+      started = await provider.adapter.createCheckout({
+        paymentId: payId,
+        subscriptionRef: reference,
+        amount: amounts.total,
+        currency,
+        description,
+        payer: input.payer,
+        mandate: {
+          maxAmount: amounts.total,
+          frequency: input.interval,
+          expireAt: Math.floor(addInterval(new Date(), 'yearly', 10).getTime() / 1000),
+        },
+        customerId: null,
+        notes,
+      });
+    } catch (err) {
+      await this.identity.tx(async (itx) => {
+        await itx.$executeRaw`update identity.billing_payment set status = 'cancelled', updated_at = now() where id = ${payId}::uuid`;
+        await itx.$executeRaw`update identity.plan_subscription set status = 'abandoned', updated_at = now() where id = ${subId}::uuid`;
+      });
+      throw providerProblem(err);
+    }
+    const pay = (await this.payment(Prisma.sql`id = ${payId}::uuid`))!;
+    if (started.kind === 'paid') {
+      await this.markPaid(
+        pay,
+        {
+          providerPaymentId: started.providerPaymentId,
+          providerOrderId: started.providerOrderId,
+          mandate: started.mandate,
+        },
+        { cause: 'checkout', ...(input.actorId ? { actorId: input.actorId } : {}) },
+      );
+      return { status: 'paid', subscription: (await this.subscription(subId))! };
+    }
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.billing_payment set provider_order_id = ${started.providerOrderId}, updated_at = now()
+           where id = ${payId}::uuid`,
+    );
+    return {
+      status: 'pending',
+      checkout: {
+        provider: provider.kind,
+        provider_id: provider.id,
+        checkout_id: payId,
+        key_id: started.checkout.keyId,
+        order_id: started.checkout.orderId,
+        customer_id: started.checkout.customerId,
+        recurring: started.checkout.recurring,
+        amount: amounts.total,
+        currency,
+        subscription_id: reference,
+        plan: input.plan,
+        interval: input.interval,
+        name: CHECKOUT_NAME,
+        description,
+        prefill: {
+          name: input.payer.name,
+          email: input.payer.email,
+          contact: input.payer.contact ?? null,
+        },
+        notes,
+      },
+    };
+  }
+
+  /**
+   * The browser's answer after paying at the provider: the payment must be one this server created for exactly this
+   * owner (looked up by our checkout id or the provider's order id in OUR table: another organisation's is refused like
+   * a bad signature), the provider's signature must match OUR order id, and the provider must report it paid with our
+   * amount. Then the subscription is active, the plan row and the invoice written. Repeating it changes nothing.
+   */
+  async confirm(
+    owner: CheckoutOwner,
+    response: CheckoutResponse & { checkout_id?: string },
+    actorId?: string,
+  ): Promise<SubscriptionRow> {
+    const pay = response.checkout_id
+      ? await this.payment(Prisma.sql`id = ${response.checkout_id}::uuid`)
+      : response.razorpay_order_id
+        ? await this.payment(Prisma.sql`provider_order_id = ${response.razorpay_order_id}`)
+        : null;
+    if (!pay || !pay.provider_order_id) throw this.refused('unknown_payment');
+    const sub = await this.subscription(pay.subscription_id);
+    if (!sub || !this.ownedBy(sub, owner)) throw this.refused('unknown_payment');
+    if (pay.status === 'paid') return sub;
+    const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
+    if (!provider) throw this.refused('provider_removed');
+    let result;
+    try {
+      result = await provider.adapter.verifyCheckout(
+        {
+          providerOrderId: pay.provider_order_id,
+          amount: n(pay.amount_total),
+          currency: pay.currency,
+        },
+        response,
+      );
+    } catch (err) {
+      if (err instanceof VerificationError) throw this.refused(err.reason);
+      throw providerProblem(err);
+    }
+    await this.markPaid(
+      pay,
+      {
+        providerPaymentId: result.providerPaymentId!,
+        providerOrderId: pay.provider_order_id,
+        mandate: result.mandate,
+      },
+      { cause: 'checkout', ...(actorId ? { actorId } : {}) },
+    );
+    return (await this.subscription(sub.id))!;
+  }
+
+  // ---------------------------------------------------------------------------------- paid / failed
+
+  /**
+   * A payment is paid (checkout, webhook, polling, the fake): idempotent per payment. In ONE transaction on the
+   * sign-in pool: the payment, the mandate, the subscription's new period and renewal schedule, the plan row (the
+   * entitlement source), the operator audit entry and the invoice (its number taken in this transaction: no gap).
+   * Then the organisation's audit entry, the replaced subscription's mandate cancelled at its provider, the PDF and
+   * the mail.
+   */
+  async markPaid(
+    pay: PaymentRow,
+    result: {
+      providerPaymentId: string;
+      providerOrderId: string | null;
+      mandate: MandateResult | null;
+    },
+    ctx: { cause: 'checkout' | 'webhook' | 'renewal' | 'poll'; actorId?: string; now?: Date },
+  ): Promise<boolean> {
+    const now = ctx.now ?? new Date();
+    const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
+    const limit = provider?.adapter.autoDebitLimit(pay.currency) ?? null;
+    const out = await this.identity.tx(async (itx) => {
+      const subs = await itx.$queryRaw<SubscriptionRow[]>`
+        select ${SUB_COLUMNS} from identity.plan_subscription where id = ${pay.subscription_id}::uuid for update`;
+      const sub = subs[0]!;
+      const fresh = await itx.$queryRaw<PaymentRow[]>`
+        select ${PAY_COLUMNS} from identity.billing_payment where id = ${pay.id}::uuid for update`;
+      if (!fresh[0] || fresh[0].status === 'paid') return null;
+      await itx.$executeRaw`
+        update identity.billing_payment
+           set status = 'paid', provider_payment_id = ${result.providerPaymentId},
+               provider_order_id = coalesce(${result.providerOrderId}, provider_order_id), paid_at = ${now},
+               failure_reason = null, updated_at = now()
+         where id = ${pay.id}::uuid`;
+      const start =
+        pay.kind === 'first' ? now : (pay.period_start ?? sub.current_period_end ?? now);
+      const end =
+        pay.kind === 'first'
+          ? addInterval(now, sub.billing_interval)
+          : (pay.period_end ?? addInterval(start, sub.billing_interval));
+      let mandateId = sub.mandate_id;
+      let oldMandate: string | null = null;
+      if (result.mandate && result.mandate.tokenId) {
+        const mid = uuidv7();
+        await itx.$executeRaw`
+          insert into identity.payment_mandate
+            (id, provider_id, provider_kind, subscription_id, tenant_id, provider_customer_id, provider_token_id, method,
+             label, max_amount, currency, status, confirmed_at)
+          values (${mid}::uuid, ${pay.provider_id}::uuid, ${pay.provider_kind}, ${sub.id}::uuid, ${sub.tenant_id}::uuid,
+                  ${result.mandate.customerId}, ${result.mandate.tokenId}, ${result.mandate.method}, ${result.mandate.label},
+                  ${n(pay.amount_total)}, ${pay.currency}, ${result.mandate.status},
+                  ${result.mandate.status === 'active' ? now : null})
+          on conflict (provider_id, provider_token_id) where provider_token_id is not null do nothing`;
+        const found = await itx.$queryRaw<Array<{ id: string }>>`
+          select id::text as id from identity.payment_mandate
+           where subscription_id = ${sub.id}::uuid and provider_token_id = ${result.mandate.tokenId}`;
+        if (found[0] && found[0].id !== sub.mandate_id) {
+          oldMandate = sub.mandate_id;
+          mandateId = found[0].id;
+        }
+      }
+      const renewalTotal = n(pay.amount_total);
+      const schedule = renewalSchedule(end, renewalTotal, limit, this.config);
+      const wasLate =
+        sub.status === 'grace' || sub.status === 'past_due' || sub.status === 'pending_approval';
+      await itx.$executeRaw`
+        update identity.plan_subscription
+           set status = 'active', current_period_start = ${start}, current_period_end = ${end},
+               activated_at = coalesce(activated_at, ${now}), mandate_id = ${mandateId}::uuid,
+               next_charge_at = ${sub.cancel_at_period_end ? null : schedule.at}, renewal_attempts = 0,
+               grace_ends_at = null, payment_failed_at = null, updated_at = now()
+         where id = ${sub.id}::uuid`;
+      if (oldMandate) {
+        await itx.$executeRaw`
+          update identity.payment_mandate set status = 'cancelled', cancelled_at = ${now}, updated_at = now()
+           where id = ${oldMandate}::uuid and status <> 'cancelled'`;
+      }
+      let replaced: SubscriptionRow | null = null;
+      if (pay.kind === 'first' && sub.replaces_id) {
+        const old = await itx.$queryRaw<SubscriptionRow[]>`
+          update identity.plan_subscription
+             set status = 'replaced', ended_at = ${now}, next_charge_at = null, updated_at = now()
+           where id = ${sub.replaces_id}::uuid and status in ('active','pending_approval','past_due','grace','cancelled')
+          returning ${SUB_COLUMNS}`;
+        replaced = old[0] ?? null;
+        await itx.$executeRaw`
+          update identity.billing_payment set status = 'cancelled', updated_at = now()
+           where subscription_id = ${sub.replaces_id}::uuid and status in ('created','requires_approval')`;
+      }
+      let before: { plan: string; payment: string } | null = null;
+      if (sub.tenant_id) {
+        const plans = await itx.$queryRaw<Array<{ plan_key: string; payment: string }>>`
+          select plan_key, payment from identity.tenant_plan where tenant_id = ${sub.tenant_id}::uuid for update`;
+        before = plans[0]
+          ? { plan: plans[0].plan_key, payment: plans[0].payment }
+          : { plan: 'free', payment: 'none' };
+        await writeEnginePlan(
+          itx,
+          sub.tenant_id,
+          sub.plan_key,
+          sub.reference,
+          sub.provider_kind,
+          `${pay.provider_kind}:${ctx.cause}`,
+          now,
+        );
+        const change = pay.kind === 'first' ? 'activated' : wasLate ? 'recovered' : 'renewed';
+        await itx.$executeRaw`
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+          values (${uuidv7()}::uuid,
+                  ${pay.kind === 'first' ? 'operator.organisation.plan_checkout' : 'operator.organisation.plan_payment'},
+                  'succeeded', null, ${pay.provider_kind}, ${sub.tenant_id}::uuid, null,
+                  ${JSON.stringify({
+                    provider: pay.provider_kind,
+                    provider_id: pay.provider_id,
+                    subscription_id: sub.reference,
+                    payment_id: pay.id,
+                    cause: ctx.cause,
+                    change,
+                    amount: n(pay.amount_total),
+                    currency: pay.currency,
+                    period_end: end.toISOString(),
+                    before,
+                    after: { plan: sub.plan_key, payment: 'card' },
+                  })}::jsonb)`;
+        if (pay.kind === 'first') {
+          await itx.$executeRaw`
+            insert into identity.signup_funnel (id, event, signup_id, tenant_id)
+            values (${uuidv7()}::uuid, 'checkout_completed', null, ${sub.tenant_id}::uuid)`;
+        }
+      }
+      const invoiceId = await this.invoices.issueInTx(itx, {
+        paymentId: pay.id,
+        tenantId: sub.tenant_id,
+        signupId: sub.signup_id,
+        subscriptionId: sub.id,
+        plan: sub.plan_key,
+        interval: sub.billing_interval,
+        periodStart: start,
+        periodEnd: end,
+        currency: pay.currency,
+        amountTaxable: n(pay.amount_taxable),
+        amountTax: n(pay.amount_tax),
+        fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
+        issuedAt: now,
+      });
+      return { sub, before, end, invoiceId, replaced, oldMandate, wasLate };
+    });
+    if (!out) return false;
+    const { sub } = out;
+    if (sub.tenant_id) {
+      this.source.invalidate(sub.tenant_id);
+      await this.auditTenant(sub.tenant_id, ctx.actorId, {
+        action: pay.kind === 'first' || out.wasLate ? 'plan.changed' : 'plan.renewed',
+        before: out.before,
+        after: { plan: sub.plan_key, payment: 'card' },
+        meta: {
+          provider: pay.provider_kind,
+          subscription_id: sub.reference,
+          cause: ctx.cause,
+          period_end: out.end.toISOString(),
+          ...(out.wasLate ? { recovered: true } : {}),
+        },
+      });
+    }
+    if (out.replaced) await this.stopMandate(out.replaced.mandate_id, out.replaced);
+    if (out.oldMandate) await this.stopMandate(out.oldMandate, sub);
+    await this.invoices.finish(out.invoiceId);
+    return true;
+  }
+
+  /** A renewal charge failed: the next attempt is scheduled (while the grace lasts) and the payer told once. */
+  async markFailed(pay: PaymentRow, reason: string, now = new Date()): Promise<boolean> {
+    const out = await this.identity.tx(async (itx) => {
+      const fresh = await itx.$queryRaw<PaymentRow[]>`
+        select ${PAY_COLUMNS} from identity.billing_payment where id = ${pay.id}::uuid for update`;
+      if (!fresh[0] || fresh[0].status === 'paid' || fresh[0].status === 'failed') return null;
+      await itx.$executeRaw`
+        update identity.billing_payment
+           set status = 'failed', failed_at = ${now}, failure_reason = ${reason.slice(0, 300)}, updated_at = now()
+         where id = ${pay.id}::uuid`;
+      if (pay.kind === 'first') return { first: true as const };
+      const subs = await itx.$queryRaw<SubscriptionRow[]>`
+        select ${SUB_COLUMNS} from identity.plan_subscription where id = ${pay.subscription_id}::uuid for update`;
+      const sub = subs[0]!;
+      if (!(LIVE as readonly string[]).includes(sub.status)) return null;
+      const attempts = sub.renewal_attempts + 1;
+      const delays = retryHours(this.config);
+      const graceEnd =
+        sub.grace_ends_at ??
+        new Date(
+          (sub.current_period_end ?? now).getTime() +
+            this.config.BILLING_PAYMENT_GRACE_DAYS * DAY_MS,
+        );
+      const nextAt =
+        attempts <= delays.length
+          ? new Date(now.getTime() + delays[attempts - 1]! * 3_600_000)
+          : null;
+      const next = nextAt && nextAt < graceEnd ? nextAt : null;
+      const firstFailure = sub.payment_failed_at === null;
+      const status = sub.status === 'grace' ? 'grace' : 'past_due';
+      await itx.$executeRaw`
+        update identity.plan_subscription
+           set status = ${status}, renewal_attempts = ${attempts},
+               payment_failed_at = coalesce(payment_failed_at, ${now}), next_charge_at = ${next}, updated_at = now()
+         where id = ${sub.id}::uuid`;
+      if (sub.tenant_id) {
+        await itx.$executeRaw`
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+          values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'failed', null, ${pay.provider_kind},
+                  ${sub.tenant_id}::uuid, null,
+                  ${JSON.stringify({ provider: pay.provider_kind, subscription_id: sub.reference, payment_id: pay.id, change: 'charge_failed', attempt: attempts, next_attempt_at: next?.toISOString() ?? null })}::jsonb)`;
+      }
+      return { first: false as const, sub, firstFailure, next, graceEnd };
+    });
+    if (!out || out.first) return out !== null;
+    const { sub } = out;
+    if (sub.tenant_id && out.firstFailure) {
+      await this.auditTenant(sub.tenant_id, undefined, {
+        action: 'plan.payment_failed',
+        before: null,
+        after: null,
+        meta: {
+          provider: pay.provider_kind,
+          subscription_id: sub.reference,
+          reason: reason.slice(0, 200),
+        },
+        notify: { plan: PLANS[sub.plan_key].name, graceEndsOn: isoDay(out.graceEnd) },
+      });
+    }
+    await this.mailPayer(sub, {
+      title: `The payment of your ${PLANS[sub.plan_key].name} plan failed`,
+      body: `We could not charge ${money(n(pay.amount_total), pay.currency)} to your saved payment method (${reason.slice(0, 150)}). ${out.next ? `We will try again on ${isoDay(out.next)}.` : 'We will not try again automatically.'} You can pay now in Settings > Plan and billing. The plan keeps working until ${isoDay(out.graceEnd)}; after that the Free limits apply.`,
+      ctaLabel: 'Pay now',
+    });
+    return true;
+  }
+
+  private async auditTenant(
+    tenantId: string,
+    actorId: string | undefined,
+    entry: {
+      action: string;
+      before: unknown;
+      after: unknown;
+      meta: Record<string, unknown>;
+      notify?: { plan: string; graceEndsOn: string | null };
+    },
+  ): Promise<void> {
+    try {
+      await this.tenancy.withTenantTx(
+        { tenantId, ...(actorId ? { actorId } : {}) },
+        async (trx) => {
+          await this.audit.write(trx, {
+            action: entry.action,
+            entityType: 'tenant',
+            entityId: tenantId,
+            before: entry.before as Record<string, unknown> | null,
+            after: entry.after as Record<string, unknown> | null,
+            meta: entry.meta,
+          });
+          if (entry.notify) {
+            await this.outbox.publish(trx, {
+              type: 'plan.payment_failed',
+              aggregateType: 'tenant',
+              aggregateId: tenantId,
+              payload: entry.notify,
+            });
+          }
+        },
+      );
+    } catch (err) {
+      // the control-plane rows are written; the organisation's entry is best effort (a purged organisation)
+      this.logger.error(`audit of a billing change failed: ${String(err)}`);
+    }
+  }
+
+  /** The payer's billing email: the billing details' invoice email, else whoever started the checkout. */
+  private async mailPayer(
+    sub: SubscriptionRow,
+    mail: { title: string; body: string; ctaLabel?: string },
+  ): Promise<void> {
+    const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
+    const to = profile?.email ?? sub.customer_email;
+    if (!to) return;
+    await this.mailer.send(to, {
+      title: mail.title,
+      body: mail.body,
+      url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/settings/plan`,
+      ctaLabel: mail.ctaLabel ?? 'Open Plan and billing',
+    });
+  }
+
+  /** Cancels a mandate at its provider (best effort; a failure is logged for the operators). */
+  private async stopMandate(mandateId: string | null, sub: SubscriptionRow): Promise<void> {
+    const m = await this.mandate(mandateId);
+    if (!m) return;
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.payment_mandate set status = 'cancelled', cancelled_at = coalesce(cancelled_at, now()),
+                 updated_at = now() where id = ${m.id}::uuid`,
+    );
+    try {
+      const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+      await provider?.adapter.cancelMandate({
+        customerId: m.provider_customer_id,
+        tokenId: m.provider_token_id,
+        method: m.method,
+      });
+    } catch (err) {
+      this.logger.error(
+        `mandate of ${sub.reference} could not be cancelled at the provider: cancel it on its dashboard (${String(err)})`,
+      );
+    }
+  }
+
+  /** After a sign-up's or an in-app creation's organisation exists: the paid subscription and its rows are its. */
+  async attach(itx: IdentityTx, subId: string, tenantId: string): Promise<void> {
+    await itx.$executeRaw`
+      update identity.plan_subscription set tenant_id = ${tenantId}::uuid, updated_at = now()
+       where id = ${subId}::uuid and tenant_id is null`;
+    await itx.$executeRaw`update identity.billing_payment set tenant_id = ${tenantId}::uuid where subscription_id = ${subId}::uuid`;
+    await itx.$executeRaw`update identity.payment_mandate set tenant_id = ${tenantId}::uuid where subscription_id = ${subId}::uuid`;
+    await itx.$executeRaw`update identity.billing_invoice set tenant_id = ${tenantId}::uuid where subscription_id = ${subId}::uuid and tenant_id is null`;
+    await itx.$executeRaw`
+      insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+      select ${uuidv7()}::uuid, 'operator.organisation.plan_checkout', 'succeeded', null, s.provider_kind,
+             ${tenantId}::uuid, null,
+             jsonb_build_object('provider', s.provider_kind, 'subscription_id', s.reference, 'cause', 'signup',
+                                'change', 'activated', 'after', jsonb_build_object('plan', s.plan_key, 'payment', 'card'))
+        from identity.plan_subscription s where s.id = ${subId}::uuid`;
+  }
+
+  // --------------------------------------------------------------------------------------- webhooks
+
+  /**
+   * `POST /v1/billing/webhooks/{providerId}` (public): the provider's signature over the raw body is checked first
+   * (constant time; a bad one is `400` and goes to the security log); an event id already received FOR THIS PROVIDER
+   * answers `200` and changes nothing; the payment it names is looked up in OUR table and its state FETCHED from the
+   * provider (late, repeated and out-of-order events are harmless). Provider unreachable: `502`, nothing recorded.
+   */
+  async webhook(
+    providerId: string,
+    rawBody: string | undefined,
+    headers: Record<string, string | string[] | undefined>,
+  ): Promise<{ status: string }> {
+    const kinds = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ kind: ProviderKind }>>`
+          select kind from identity.payment_provider where id = ${providerId}::uuid and removed_at is null`,
+    );
+    const provider = kinds[0] ? await this.registry.byId(providerId, kinds[0].kind) : null;
+    if (!provider) throw problem.notFound('No payment provider with this id.');
+    let fact;
+    try {
+      if (rawBody === undefined) throw new VerificationError('no_body');
+      fact = provider.adapter.parseWebhook(rawBody, headers);
+    } catch (err) {
+      if (err instanceof VerificationError) throw this.refused(err.reason);
+      throw err;
+    }
+    const seen = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ outcome: string }>>`
+          select outcome from identity.payment_event where provider_id = ${providerId}::uuid and event_id = ${fact.eventId}`,
+    );
+    if (seen.length > 0) return { status: 'duplicate' };
+    let outcome = 'ignored';
+    let payId: string | null = null;
+    let tenantId: string | null = null;
+    if (fact.kind === 'payment' && (fact.providerPaymentId || fact.providerOrderId)) {
+      const pay =
+        (fact.providerPaymentId
+          ? await this.payment(
+              Prisma.sql`provider_id = ${providerId}::uuid and provider_payment_id = ${fact.providerPaymentId}`,
+            )
+          : null) ??
+        (fact.providerOrderId
+          ? await this.payment(
+              Prisma.sql`provider_id = ${providerId}::uuid and provider_order_id = ${fact.providerOrderId}`,
+            )
+          : null);
+      if (!pay) outcome = 'unknown_payment';
+      else {
+        payId = pay.id;
+        tenantId = pay.tenant_id;
+        let state;
+        try {
+          state = await provider.adapter.fetchPayment({
+            providerOrderId: pay.provider_order_id ?? fact.providerOrderId,
+            providerPaymentId: fact.providerPaymentId ?? pay.provider_payment_id,
+          });
+        } catch (err) {
+          throw providerProblem(err);
+        }
+        outcome = await this.applyState(pay, state, 'webhook');
+      }
+    } else if (fact.kind === 'mandate' && fact.tokenId && fact.mandateStatus) {
+      const updated = await this.identity.tx(
+        (itx) =>
+          itx.$queryRaw<Array<{ tenant_id: string | null }>>`
+            update identity.payment_mandate
+               set status = ${fact.mandateStatus}, updated_at = now(),
+                   confirmed_at = case when ${fact.mandateStatus === 'active'} then coalesce(confirmed_at, now()) else confirmed_at end,
+                   cancelled_at = case when ${fact.mandateStatus === 'cancelled'} then coalesce(cancelled_at, now()) else cancelled_at end
+             where provider_id = ${providerId}::uuid and provider_token_id = ${fact.tokenId}
+            returning tenant_id::text as tenant_id`,
+      );
+      outcome = updated.length > 0 ? `mandate_${fact.mandateStatus}` : 'unknown_mandate';
+      tenantId = updated[0]?.tenant_id ?? null;
+    } else if (fact.kind === 'refund') {
+      outcome = 'refund_noted';
+    }
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          insert into identity.payment_event (provider_id, event_id, event, payment_id, tenant_id, outcome)
+          values (${providerId}::uuid, ${fact.eventId}, ${fact.event}, ${payId}::uuid, ${tenantId}::uuid, ${outcome.slice(0, 60)})
+          on conflict (provider_id, event_id) do nothing`,
+    );
+    return { status: outcome };
+  }
+
+  /** Applies a payment's state as the provider reports it (webhook, polling). */
+  private async applyState(
+    pay: PaymentRow,
+    state: {
+      status: 'pending' | 'paid' | 'failed';
+      providerPaymentId: string | null;
+      failureReason: string | null;
+      amount: number | null;
+      mandate: MandateResult | null;
+    },
+    cause: 'webhook' | 'poll',
+    now = new Date(),
+  ): Promise<string> {
+    if (state.status === 'paid') {
+      if (state.amount !== null && state.amount !== n(pay.amount_total)) return 'amount_mismatch';
+      if (pay.kind === 'first' && pay.status === 'created') {
+        // a first payment is confirmed by the browser's signed answer; the webhook completes it when the page closed
+        const done = await this.markPaid(
+          pay,
+          {
+            providerPaymentId: state.providerPaymentId!,
+            providerOrderId: pay.provider_order_id,
+            mandate: state.mandate,
+          },
+          { cause, now },
+        );
+        return done ? 'paid' : 'unchanged';
+      }
+      if (pay.status === 'paid') return 'unchanged';
+      const done = await this.markPaid(
+        pay,
+        {
+          providerPaymentId: state.providerPaymentId!,
+          providerOrderId: pay.provider_order_id,
+          mandate: null,
+        },
+        { cause, now },
+      );
+      return done ? 'paid' : 'unchanged';
+    }
+    if (state.status === 'failed') {
+      if (pay.status !== 'pending') return 'unchanged';
+      const done = await this.markFailed(pay, state.failureReason ?? 'The payment failed.', now);
+      return done ? 'failed' : 'unchanged';
+    }
+    return 'pending';
+  }
+
+  // ------------------------------------------------------------------------------------- renewals
+
+  /**
+   * The hourly renewal job (ED-85): charges due renewals, polls the pending ones, ends periods (cancelled, grace) and
+   * graces (lapsed). Idempotent per subscription and period: a renewal payment is unique per subscription and period
+   * start while open or paid, and a due subscription is CLAIMED (its `next_charge_at` cleared in the same statement
+   * that selects it), so a second scheduler or a re-run does nothing twice. `now` is injected by the tests.
+   */
+  async runRenewals(
+    now: Date = new Date(),
+    opts: { only?: string[] } = {},
+  ): Promise<{
+    charged: number;
+    approvals: number;
+    polled: number;
+    ended: number;
+    lapsed: number;
+  }> {
+    const stats = { charged: 0, approvals: 0, polled: 0, ended: 0, lapsed: 0 };
+    // the tests run on a shared database: they scope a run to their own subscriptions
+    const scope = opts.only ? Prisma.sql` and id = any(${opts.only}::uuid[])` : Prisma.empty;
+    const payScope = opts.only
+      ? Prisma.sql` and subscription_id = any(${opts.only}::uuid[])`
+      : Prisma.empty;
+    // 1. due renewals
+    for (let i = 0; i < 200; i++) {
+      const claimed = await this.identity.tx(
+        (itx) =>
+          itx.$queryRaw<SubscriptionRow[]>`
+            update identity.plan_subscription set next_charge_at = null, updated_at = now()
+             where id = (select id from identity.plan_subscription
+                          where next_charge_at <= ${now} and status in ('active','pending_approval','past_due','grace')
+                            and cancel_at_period_end = false ${scope}
+                          order by next_charge_at limit 1 for update skip locked)
+            returning ${SUB_COLUMNS}`,
+      );
+      const sub = claimed[0];
+      if (!sub) break;
+      const r = await this.renew(sub, now).catch((err) => {
+        this.logger.error(`renewal of ${sub.reference} failed: ${String(err)}`);
+        return 'error' as const;
+      });
+      if (r === 'charged') stats.charged++;
+      if (r === 'approval') stats.approvals++;
+    }
+    // 2. pending debits: ask the provider (a webhook may have been missed)
+    const pending = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<PaymentRow[]>`
+          select ${PAY_COLUMNS} from identity.billing_payment
+           where status = 'pending' and requested_at < ${new Date(now.getTime() - 3_600_000)}
+             and (checked_at is null or checked_at < ${new Date(now.getTime() - 3_600_000)}) ${payScope}
+           order by requested_at limit 100`,
+    );
+    for (const pay of pending) {
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`update identity.billing_payment set checked_at = ${now} where id = ${pay.id}::uuid`,
+      );
+      const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
+      if (!provider) continue;
+      try {
+        const state = await provider.adapter.fetchPayment({
+          providerOrderId: pay.provider_order_id,
+          providerPaymentId: pay.provider_payment_id,
+        });
+        await this.applyState(pay, state, 'poll', now);
+        stats.polled++;
+      } catch (err) {
+        this.logger.warn(`polling payment ${pay.id} failed: ${String(err)}`);
+      }
+    }
+    // 3. periods that ended without a renewal: cancelled at the period end, or the grace starts
+    const ended = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription
+           where status in ('active','pending_approval','past_due') and current_period_end <= ${now} ${scope}
+           order by current_period_end limit 200`,
+    );
+    for (const sub of ended) {
+      if (await this.endPeriod(sub, now)) stats.ended++;
+    }
+    // 4. graces that ran out: lapsed (the plan row's own rule already applies the Free limits)
+    const lapsed = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          update identity.plan_subscription
+             set status = 'lapsed', ended_at = ${now}, next_charge_at = null, updated_at = now()
+           where status = 'grace' and grace_ends_at <= ${now} ${scope}
+          returning ${SUB_COLUMNS}`,
+    );
+    for (const sub of lapsed) {
+      stats.lapsed++;
+      await this.identity.tx(
+        (itx) => itx.$executeRaw`
+          update identity.billing_payment set status = 'cancelled', updated_at = now()
+           where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`,
+      );
+      await this.mailPayer(sub, {
+        title: `Your ${PLANS[sub.plan_key].name} plan has ended`,
+        body: `The renewal of your ${PLANS[sub.plan_key].name} plan was not paid, so the organisation is on the Free limits now. Nothing was deleted. Choose a plan again in Settings > Plan and billing at any time.`,
+        ctaLabel: 'Choose a plan',
+      });
+    }
+    if (!opts.only) await this.invoices.catchUp().catch(() => 0);
+    return stats;
+  }
+
+  /** The renewal payment of the next period: charged on the mandate, or an approval asked of the customer. */
+  private async renew(sub: SubscriptionRow, now: Date): Promise<'charged' | 'approval' | 'none'> {
+    if (!sub.current_period_end) return 'none';
+    const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+    // the catalogue's price of today (a price change applies from the next renewal, ED-85 question 2)
+    const price = priceOf(sub.currency, sub.plan_key, sub.billing_interval)?.amount ?? n(sub.price);
+    const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
+    const amounts = this.amounts(price, {
+      country: profile?.country ?? null,
+      stateCode: profile?.state_code ?? null,
+    });
+    const periodStart = sub.current_period_end;
+    const periodEnd = addInterval(periodStart, sub.billing_interval);
+    const mandate = await this.mandate(sub.mandate_id);
+    const limit = provider?.adapter.autoDebitLimit(sub.currency) ?? null;
+    const needsApproval =
+      !provider ||
+      !mandate ||
+      mandate.status !== 'active' ||
+      (limit !== null && amounts.total > limit) ||
+      amounts.total > n(mandate.max_amount);
+    // the open (or paid) payment of the period, else a new attempt
+    const pay = await this.identity.tx(async (itx) => {
+      const open = await itx.$queryRaw<PaymentRow[]>`
+        select ${PAY_COLUMNS} from identity.billing_payment
+         where subscription_id = ${sub.id}::uuid and period_start = ${periodStart}
+           and status in ('created','pending','requires_approval','paid') limit 1`;
+      if (open[0]) return { row: open[0], created: false };
+      const attempts = await itx.$queryRaw<Array<{ n: number }>>`
+        select count(*)::int as n from identity.billing_payment
+         where subscription_id = ${sub.id}::uuid and period_start = ${periodStart}`;
+      const id = uuidv7();
+      const rows = await itx.$queryRaw<PaymentRow[]>`
+        insert into identity.billing_payment
+          (id, subscription_id, tenant_id, provider_id, provider_kind, kind, attempt, period_start, period_end, currency,
+           amount_taxable, amount_tax, amount_total, status, charge_at)
+        values (${id}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${sub.provider_id}::uuid, ${sub.provider_kind},
+                'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${periodStart}, ${periodEnd}, ${sub.currency},
+                ${amounts.taxable}, ${amounts.tax}, ${amounts.total},
+                ${needsApproval ? 'requires_approval' : 'created'}, ${periodStart})
+        on conflict do nothing
+        returning ${PAY_COLUMNS}`;
+      return rows[0] ? { row: rows[0], created: true } : null;
+    });
+    if (!pay) return 'none';
+    if (pay.row.status === 'paid' || pay.row.status === 'pending') return 'none';
+    if (pay.row.status === 'requires_approval' || needsApproval) {
+      await this.identity.tx(async (itx) => {
+        await itx.$executeRaw`
+          update identity.billing_payment set status = 'requires_approval', updated_at = now()
+           where id = ${pay.row.id}::uuid and status in ('created','requires_approval')`;
+        await itx.$executeRaw`
+          update identity.plan_subscription set status = case when status = 'active' then 'pending_approval' else status end,
+                 updated_at = now()
+           where id = ${sub.id}::uuid`;
+      });
+      if (pay.created) {
+        await this.mailPayer(sub, {
+          title: 'Approve your renewal',
+          body: `Your ${PLANS[sub.plan_key].name} plan renews on ${isoDay(periodStart)} for ${money(amounts.total, sub.currency)} (GST included where it applies). ${limit !== null && amounts.total > limit ? 'Indian card and UPI rules need your own approval for an automatic payment above INR 15,000, so we do not charge your saved payment method.' : 'Your saved payment method cannot be charged.'} Approve and pay the renewal in Settings > Plan and billing before ${isoDay(periodStart)} to keep the plan without a break.`,
+          ctaLabel: 'Approve your renewal',
+        });
+      }
+      return 'approval';
+    }
+    // pre-debit information (ours; the provider sends the binding pre-debit notification itself)
+    let result;
+    try {
+      result = await provider!.adapter.chargeMandate({
+        paymentId: pay.row.id,
+        subscriptionRef: sub.reference,
+        amount: amounts.total,
+        currency: sub.currency,
+        description: `${PLANS[sub.plan_key].name} plan renewal`,
+        payer: {
+          name: sub.customer_name,
+          email: profile?.email ?? sub.customer_email,
+          contact: profile?.phone ?? sub.customer_phone,
+        },
+        customerId: mandate!.provider_customer_id,
+        tokenId: mandate!.provider_token_id,
+        notes: { subscription: sub.reference, payment: pay.row.id },
+      });
+    } catch (err) {
+      result = {
+        status: 'failed' as const,
+        providerOrderId: null,
+        reason: err instanceof Error ? err.message.slice(0, 200) : 'error',
+      };
+    }
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.billing_payment
+             set status = case when status = 'created' then 'pending' else status end, requested_at = ${now},
+                 provider_order_id = coalesce(${result.providerOrderId}, provider_order_id),
+                 provider_payment_id = coalesce(${'providerPaymentId' in result ? result.providerPaymentId : null}, provider_payment_id),
+                 updated_at = now()
+           where id = ${pay.row.id}::uuid`,
+    );
+    const fresh = (await this.payment(Prisma.sql`id = ${pay.row.id}::uuid`))!;
+    if (result.status === 'paid') {
+      await this.markPaid(
+        fresh,
+        {
+          providerPaymentId: result.providerPaymentId,
+          providerOrderId: result.providerOrderId,
+          mandate: null,
+        },
+        { cause: 'renewal', now },
+      );
+    } else if (result.status === 'failed') {
+      await this.markFailed(fresh, result.reason, now);
+    } else {
+      await this.mailPayer(sub, {
+        title: `Your ${PLANS[sub.plan_key].name} plan renews on ${isoDay(periodStart)}`,
+        body: `We have asked for ${money(amounts.total, sub.currency)} to be charged to your saved payment method (${mandate!.label ?? 'card or UPI'}) for the period from ${isoDay(periodStart)}. Your bank or UPI app sends a notice at least 24 hours before the debit. To stop it, cancel the subscription in Settings > Plan and billing.`,
+      });
+    }
+    return 'charged';
+  }
+
+  /** A period ended without its renewal paid: the cancellation takes effect, or the grace starts. */
+  private async endPeriod(sub: SubscriptionRow, now: Date): Promise<boolean> {
+    const graceDays = this.config.BILLING_PAYMENT_GRACE_DAYS;
+    const end = sub.current_period_end!;
+    const cancelled = sub.cancel_at_period_end;
+    const graceEnds = new Date(end.getTime() + graceDays * DAY_MS);
+    const changed = await this.identity.tx(async (itx) => {
+      const rows = await itx.$queryRaw<Array<{ id: string }>>`
+        update identity.plan_subscription
+           set status = ${cancelled ? 'cancelled' : 'grace'},
+               grace_ends_at = ${cancelled ? null : graceEnds}, ended_at = ${cancelled ? now : null},
+               next_charge_at = case when ${cancelled} then null else next_charge_at end,
+               payment_failed_at = case when ${cancelled} then payment_failed_at else coalesce(payment_failed_at, ${now}) end,
+               updated_at = now()
+         where id = ${sub.id}::uuid and status in ('active','pending_approval','past_due') and current_period_end <= ${now}
+        returning id::text as id`;
+      if (rows.length === 0) return false;
+      if (cancelled) {
+        await itx.$executeRaw`
+          update identity.billing_payment set status = 'cancelled', updated_at = now()
+           where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`;
+      }
+      if (sub.tenant_id) {
+        // ED-77's lapse rule (worked out on every read): the plan works until the end day plus the grace, then Free
+        await itx.$executeRaw`
+          update identity.tenant_plan
+             set contract_end = greatest(${isoDay(end)}::date, coalesce(contract_start, ${isoDay(end)}::date)),
+                 grace_days = ${graceDays}, updated_at = now(), updated_by = ${`${sub.provider_kind}:scheduler`}
+           where tenant_id = ${sub.tenant_id}::uuid and provider_ref = ${sub.reference}`;
+        await itx.$executeRaw`
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+          values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, 'scheduler',
+                  ${sub.tenant_id}::uuid, null,
+                  ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: cancelled ? 'cancelled' : 'grace', period_end: end.toISOString(), grace_ends_on: isoDay(graceEnds) })}::jsonb)`;
+      }
+      return true;
+    });
+    if (!changed) return false;
+    if (sub.tenant_id) {
+      this.source.invalidate(sub.tenant_id);
+      await this.auditTenant(sub.tenant_id, undefined, {
+        action: cancelled ? 'plan.subscription_ended' : 'plan.payment_failed',
+        before: { plan: sub.plan_key, payment: 'card' },
+        after: { plan: sub.plan_key, payment: 'card' },
+        meta: {
+          provider: sub.provider_kind,
+          subscription_id: sub.reference,
+          grace_ends_on: isoDay(graceEnds),
+        },
+        ...(!cancelled && sub.payment_failed_at === null
+          ? { notify: { plan: PLANS[sub.plan_key].name, graceEndsOn: isoDay(graceEnds) } }
+          : {}),
+      });
+    }
+    if (cancelled) await this.stopMandate(sub.mandate_id, sub);
+    else {
+      await this.mailPayer(sub, {
+        title: `Your ${PLANS[sub.plan_key].name} plan is in its grace period`,
+        body: `The renewal due on ${isoDay(end)} is not paid yet. The plan keeps working until ${isoDay(graceEnds)}; after that the Free limits apply (nothing is deleted). Pay now in Settings > Plan and billing.`,
+        ctaLabel: 'Pay now',
+      });
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------------------- the customer's actions
+
+  /** Cancel at the end of the period: nothing more is charged; the plan stays until then, then the grace, then Free. */
+  async cancel(tenantId: string, actorId: string): Promise<void> {
+    const sub = await this.current(tenantId);
+    if (!sub || !(['active', 'pending_approval', 'past_due'] as string[]).includes(sub.status)) {
+      throw problem.conflict('There is no card subscription to cancel.');
+    }
+    if (sub.cancel_at_period_end) {
+      throw problem.conflict('The subscription is already cancelled at the end of the period.');
+    }
+    await this.identity.tx(async (itx) => {
+      await itx.$executeRaw`
+        update identity.plan_subscription
+           set cancel_at_period_end = true, cancel_requested_at = now(), next_charge_at = null, updated_at = now()
+         where id = ${sub.id}::uuid`;
+      await itx.$executeRaw`
+        update identity.billing_payment set status = 'cancelled', updated_at = now()
+         where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`;
+      await itx.$executeRaw`
+        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+        values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${sub.provider_kind},
+                ${tenantId}::uuid, null,
+                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true })}::jsonb)`;
+    });
+    await this.auditTenant(tenantId, actorId, {
+      action: 'plan.subscription_cancelled',
+      before: { cancel_at_period_end: false },
+      after: { cancel_at_period_end: true },
+      meta: {
+        provider: sub.provider_kind,
+        subscription_id: sub.reference,
+        period_end: isoDay(sub.current_period_end),
+      },
+    });
+  }
+
+  /**
+   * "Approve your renewal" (and "Pay now" after a failed charge): a checkout for the open renewal payment of the next
+   * period, with the customer's own authentication (and a new mandate for the following renewals). The fake provider
+   * pays at once.
+   */
+  async approveRenewal(
+    tenantId: string,
+    payer: { name: string | null; email: string | null; contact?: string | null },
+    actorId: string,
+  ): Promise<CheckoutOutcome> {
+    const sub = await this.current(tenantId);
+    if (
+      !sub ||
+      !(['pending_approval', 'past_due', 'grace'] as string[]).includes(sub.status) ||
+      !sub.current_period_end
+    ) {
+      throw problem.conflict('There is no renewal waiting for your approval.');
+    }
+    const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+    if (!provider) throw checkoutUnavailable();
+    let pay = await this.payment(
+      Prisma.sql`subscription_id = ${sub.id}::uuid and period_start = ${sub.current_period_end} and status in ('created','pending','requires_approval','paid')`,
+    );
+    if (pay?.status === 'paid') return { status: 'paid', subscription: sub };
+    if (pay?.status === 'pending') {
+      throw problem.conflict(
+        'A payment of this renewal is already in progress. Wait for its result.',
+      );
+    }
+    if (!pay) {
+      // after a failed charge: a new attempt for the period
+      await this.renewNow(sub);
+      pay = await this.payment(
+        Prisma.sql`subscription_id = ${sub.id}::uuid and period_start = ${sub.current_period_end} and status in ('created','requires_approval')`,
+      );
+      if (!pay) throw problem.conflict('There is no renewal waiting for your approval.');
+    }
+    const mandate = await this.mandate(sub.mandate_id);
+    let started;
+    try {
+      started = await provider.adapter.createCheckout({
+        paymentId: pay.id,
+        subscriptionRef: sub.reference,
+        amount: n(pay.amount_total),
+        currency: pay.currency,
+        description: `${PLANS[sub.plan_key].name} plan renewal`,
+        payer,
+        mandate: {
+          maxAmount: n(pay.amount_total),
+          frequency: sub.billing_interval,
+          expireAt: Math.floor(addInterval(new Date(), 'yearly', 10).getTime() / 1000),
+        },
+        customerId: mandate?.provider_customer_id ?? null,
+        notes: { subscription: sub.reference, payment: pay.id, approval: 'renewal' },
+      });
+    } catch (err) {
+      throw providerProblem(err);
+    }
+    if (started.kind === 'paid') {
+      await this.markPaid(
+        pay,
+        {
+          providerPaymentId: started.providerPaymentId,
+          providerOrderId: started.providerOrderId,
+          mandate: started.mandate,
+        },
+        { cause: 'checkout', actorId },
+      );
+      return { status: 'paid', subscription: (await this.subscription(sub.id))! };
+    }
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.billing_payment set provider_order_id = ${started.providerOrderId}, status = 'created', updated_at = now()
+           where id = ${pay.id}::uuid`,
+    );
+    return {
+      status: 'pending',
+      checkout: {
+        provider: provider.kind,
+        provider_id: provider.id,
+        checkout_id: pay.id,
+        key_id: started.checkout.keyId,
+        order_id: started.checkout.orderId,
+        customer_id: started.checkout.customerId,
+        recurring: started.checkout.recurring,
+        amount: n(pay.amount_total),
+        currency: pay.currency,
+        subscription_id: sub.reference,
+        plan: sub.plan_key,
+        interval: sub.billing_interval,
+        name: CHECKOUT_NAME,
+        description: `${PLANS[sub.plan_key].name} plan renewal`,
+        prefill: payer,
+        notes: { subscription: sub.reference, payment: pay.id },
+      },
+    };
+  }
+
+  /** A new renewal attempt of the current period as an approval (after the automatic attempts failed). */
+  private async renewNow(sub: SubscriptionRow): Promise<void> {
+    const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
+    const price = priceOf(sub.currency, sub.plan_key, sub.billing_interval)?.amount ?? n(sub.price);
+    const amounts = this.amounts(price, {
+      country: profile?.country ?? null,
+      stateCode: profile?.state_code ?? null,
+    });
+    const start = sub.current_period_end!;
+    await this.identity.tx(async (itx) => {
+      const attempts = await itx.$queryRaw<Array<{ n: number }>>`
+        select count(*)::int as n from identity.billing_payment where subscription_id = ${sub.id}::uuid and period_start = ${start}`;
+      await itx.$executeRaw`
+        insert into identity.billing_payment
+          (id, subscription_id, tenant_id, provider_id, provider_kind, kind, attempt, period_start, period_end, currency,
+           amount_taxable, amount_tax, amount_total, status, charge_at)
+        values (${uuidv7()}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${sub.provider_id}::uuid, ${sub.provider_kind},
+                'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${start}, ${addInterval(start, sub.billing_interval)}, ${sub.currency},
+                ${amounts.taxable}, ${amounts.tax}, ${amounts.total}, 'requires_approval', ${start})
+        on conflict do nothing`;
+    });
+  }
+
+  // --------------------------------------------------------------------------------- the plan page
+
+  /** The card subscription block of `GET /v1/plan` (Administrators), or null when the plan is not paid by card. */
+  async view(tenantId: string) {
+    const sub = await this.current(tenantId);
+    if (!sub) return null;
+    const mandate = await this.mandate(sub.mandate_id);
+    const open = sub.current_period_end
+      ? await this.payment(
+          Prisma.sql`subscription_id = ${sub.id}::uuid and period_start = ${sub.current_period_end} and status in ('created','pending','requires_approval')`,
+        )
+      : null;
+    const ended = ['cancelled', 'lapsed', 'replaced', 'abandoned'].includes(sub.status);
+    const paymentState: 'paid' | 'payment_failed' | 'cancelled' | 'approval_required' | 'pending' =
+      ended
+        ? 'cancelled'
+        : sub.status === 'pending_approval' || open?.status === 'requires_approval'
+          ? 'approval_required'
+          : sub.status === 'past_due' || sub.status === 'grace'
+            ? 'payment_failed'
+            : open?.status === 'pending'
+              ? 'pending'
+              : 'paid';
+    const renews = !ended && !sub.cancel_at_period_end;
+    return {
+      provider: sub.provider_kind,
+      subscription_id: sub.reference,
+      status: sub.status,
+      plan: sub.plan_key,
+      interval: sub.billing_interval,
+      payment_state: paymentState === 'pending' ? ('paid' as const) : paymentState,
+      current_period_start: sub.current_period_start?.toISOString() ?? null,
+      current_period_end: isoDay(sub.current_period_end),
+      renews_on: renews ? isoDay(sub.current_period_end) : null,
+      cancel_at_period_end: sub.cancel_at_period_end,
+      update_payment_url: null,
+      approval_required: paymentState === 'approval_required' || paymentState === 'payment_failed',
+      renewal_in_progress: open?.status === 'pending',
+      next_charge_on: renews && sub.next_charge_at ? isoDay(sub.next_charge_at) : null,
+      grace_ends_on: isoDay(sub.grace_ends_at),
+      renewal_amount: open ? n(open.amount_total) : null,
+      currency: sub.currency,
+      payment_method:
+        mandate && mandate.status === 'active' ? (mandate.label ?? mandate.method) : null,
+    };
+  }
+}
+
+/** The plan row of a card plan paid through the engine (activation, renewal, recovery); on the sign-in pool. */
+export async function writeEnginePlan(
+  itx: IdentityTx,
+  tenantId: string,
+  plan: CardPlanKey,
+  reference: string,
+  provider: ProviderKind,
+  by: string,
+  now: Date = new Date(),
+): Promise<void> {
+  const today = now.toISOString().slice(0, 10);
+  await itx.$executeRaw`
+    insert into identity.tenant_plan
+      (tenant_id, plan_key, payment, asset_limit, user_limit, addons, contract_start, contract_end, grace_days,
+       provider, provider_ref, reminders_sent, lapse_recorded_at, updated_at, updated_by)
+    values (${tenantId}::uuid, ${plan}, 'card', null, null, '{}', ${today}::date, null, null, ${provider}, ${reference},
+            '{}', null, now(), ${by.slice(0, 320)})
+    on conflict (tenant_id) do update
+      set plan_key = excluded.plan_key, payment = 'card',
+          asset_limit = case when identity.tenant_plan.provider_ref = excluded.provider_ref then identity.tenant_plan.asset_limit else null end,
+          user_limit = case when identity.tenant_plan.provider_ref = excluded.provider_ref then identity.tenant_plan.user_limit else null end,
+          addons = case when identity.tenant_plan.provider_ref = excluded.provider_ref then identity.tenant_plan.addons else '{}' end,
+          contract_start = case when identity.tenant_plan.provider_ref = excluded.provider_ref then identity.tenant_plan.contract_start else excluded.contract_start end,
+          contract_end = null, grace_days = null, provider = excluded.provider, provider_ref = excluded.provider_ref,
+          reminders_sent = '{}', lapse_recorded_at = null, updated_at = now(), updated_by = excluded.updated_by`;
+}

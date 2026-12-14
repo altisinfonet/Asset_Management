@@ -4962,6 +4962,34 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   statement, expand, no transaction); schema lint and role audit OK; Prettier clean; gitleaks on a clean export: no
   leaks.
 
+
+### B.93 Several payment providers, our own subscriptions, renewals and GST invoices - 2026-12-14 (unreleased, in 0.7.0)
+
+- **Scope:** founder decision 2026-12-14 (plan decision 36, ED-85): providers managed by the operator (keys encrypted,
+  authenticator code again, routing rules), providers only receive payments, our subscriptions renewed on a saved
+  payment method within RBI's e-mandate rules, our GST invoices and credit notes, Razorpay reworked from Subscriptions
+  to recurring payments. Migrations 0780, 0790.
+- **Security review:** (1) provider secrets: EnvelopeSecretBox ciphertext bound to the provider id, never answered,
+  logged or audited (only the last 4 characters); tests read the table and every answer for the secrets. (2) adding
+  or changing keys needs the operator's authenticator code again; wrong codes are throttled like failed sign-ins.
+  (3) a payment is accepted only from the provider's signature over OUR order id plus the payment fetched from the
+  provider (our amount, captured), or from a signed webhook whose payment is fetched again; another organisation's
+  checkout id is refused like a bad signature (route replay). (4) webhook events de-duplicated per provider; no
+  payload stored. (5) the runtime role reads but never writes providers and routes; the operator role reads no tenant
+  table; the retention role never deletes invoices. (6) gitleaks: test secrets are generated at run time.
+- **Correctness:** invoice numbers are taken in the payment's transaction (row lock on the series): no gap, no
+  duplicate under 8 concurrent payments (e2e); GST split checked intra-state, inter-state and export; renewal timing
+  with an injected clock (48 h ahead, 7 days ahead for approvals, retries, grace, lapse), idempotent per period.
+- **Found while building:** Razorpay refuses a card e-mandate order without the customer's contact number ("The
+  contact field is required for recurring links"; the opt-in live check against test mode, 2026-12-14): a mobile
+  number in the billing details and the checkouts (migration 0790); without it UPI AutoPay only. The live check: 10 of
+  10. A dashboard widget test depended on the calendar (the mock's 30-day activity): made date-proof.
+- **Tests:** e2e `test/billing/payments.e2e.test.ts` (16) and `test/billing/razorpay.e2e.test.ts` (12), direct and
+  through PgBouncer; unit tests of the Razorpay adapter on recorded fixtures, GST, numbering and timing; isolation
+  harness registrations; web unit and mock e2e (operator Payment providers, Plan and billing).
+- **Open (founder):** ED-85 questions 1-8 (supplier details and SAC, LUT for exports, signed PDF, price changes, an
+  operator refund action).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

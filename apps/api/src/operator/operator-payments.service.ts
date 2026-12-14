@@ -1,0 +1,570 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { authProblem, type ClientInfo } from '../auth/index.js';
+import {
+  buildAdapter,
+  BUILT_KINDS,
+  CREDENTIAL_FIELDS,
+  lastFour,
+  modeOfKeyId,
+  openSecrets,
+  PROVIDER_KINDS,
+  type ProviderKind,
+  sealSecrets,
+} from '../billing/index.js';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
+import { uuidv7 } from '../ids/uuidv7.js';
+import { ApiProblem, problem } from '../platform/index.js';
+import { SECRET_BOX, type SecretBox } from '../ports/index.js';
+import { Prisma, type Tx } from '../tenancy/index.js';
+import { OperatorAuditService } from './operator-audit.service.js';
+import { OperatorAuthService } from './operator-auth.service.js';
+import type { OperatorContext } from './operator-context.js';
+import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
+import type {
+  PaymentProviderCreateBody,
+  PaymentProviderUpdateBody,
+  PaymentRoutingBody,
+} from './operator.schemas.js';
+
+export interface Row {
+  id: string;
+  kind: ProviderKind;
+  label: string;
+  mode: 'test' | 'live';
+  status: 'enabled' | 'disabled';
+  key_id: string | null;
+  secret_ciphertext: Uint8Array | null;
+  secret_hints: Record<string, string>;
+  settings: Record<string, unknown>;
+  last_tested_at: Date | null;
+  last_test_ok: boolean | null;
+  last_test_error: string | null;
+  created_at: Date;
+  created_by: string;
+  updated_at: Date;
+  updated_by: string;
+}
+
+export interface Usage {
+  subscriptions: number;
+  mandates: number;
+  pending_payments: number;
+}
+
+const COLUMNS =
+  Prisma.raw(`id::text as id, kind, label, mode, status, key_id, secret_ciphertext, secret_hints, settings,
+  last_tested_at, last_test_ok, last_test_error, created_at, created_by, updated_at, updated_by`);
+
+/**
+ * The operator console's payment providers and routing rules (ED-85, plan decision 36), on the operator role's pool.
+ * Keys are encrypted with the secret box (context `payment-provider:<id>`) and never answered again: only their last
+ * 4 characters. Adding a provider or changing its keys asks for the operator's authenticator code again (as a support
+ * session does, ED-82; wrong codes count like failed sign-ins). Every change is in the operator audit log (with the
+ * last 4 characters, never a key). A provider still used by a subscription, a mandate or a pending payment cannot be
+ * removed (`409 provider-in-use` with the counts): disable it instead (no new checkout; existing mandates keep
+ * renewing).
+ */
+@Injectable()
+export class OperatorPaymentsService {
+  constructor(
+    @Inject(OPERATOR_DB) private readonly db: OperatorDb,
+    @Inject(SECRET_BOX) private readonly box: SecretBox,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly auth: OperatorAuthService,
+    private readonly audit: OperatorAuditService,
+  ) {}
+
+  private webhookUrl(id: string): string {
+    const base = (this.config.API_PUBLIC_URL ?? this.config.WEB_BASE_URL).replace(/\/+$/, '');
+    return `${base}/v1/billing/webhooks/${id}`;
+  }
+
+  /** The kinds an operator may add here (fake only outside production). */
+  private addable(kind: ProviderKind): boolean {
+    if (kind === 'fake') return this.config.NODE_ENV !== 'production';
+    return BUILT_KINDS.includes(kind);
+  }
+
+  private async usage(trx: Tx, id: string): Promise<Usage> {
+    const [u] = await trx.$queryRaw<Usage[]>`
+      select
+        (select count(*)::int from identity.plan_subscription
+          where provider_id = ${id}::uuid and status in ('incomplete','active','pending_approval','past_due','grace')) as subscriptions,
+        (select count(*)::int from identity.payment_mandate
+          where provider_id = ${id}::uuid and status in ('pending','active','paused')) as mandates,
+        (select count(*)::int from identity.billing_payment
+          where provider_id = ${id}::uuid and status in ('created','pending','requires_approval')) as pending_payments`;
+    return u ?? { subscriptions: 0, mandates: 0, pending_payments: 0 };
+  }
+
+  private dto(r: Row, usage: Usage) {
+    const fields = CREDENTIAL_FIELDS[r.kind];
+    return {
+      id: r.id,
+      kind: r.kind,
+      label: r.label,
+      mode: r.mode,
+      status: r.status,
+      key_id: r.key_id,
+      secrets: fields.secrets.map((name) => ({
+        name,
+        set: Boolean(r.secret_hints[name]),
+        last4: r.secret_hints[name] ?? null,
+      })),
+      settings: {
+        method:
+          r.settings.method === 'card' || r.settings.method === 'upi' ? r.settings.method : null,
+      },
+      webhook_url: this.webhookUrl(r.id),
+      last_test: r.last_tested_at
+        ? {
+            at: r.last_tested_at.toISOString(),
+            ok: r.last_test_ok === true,
+            error: r.last_test_error,
+          }
+        : null,
+      usage,
+      created_at: r.created_at.toISOString(),
+      created_by: r.created_by,
+      updated_at: r.updated_at.toISOString(),
+      updated_by: r.updated_by,
+    };
+  }
+
+  private async row(trx: Tx, id: string, lock = false): Promise<Row> {
+    const rows = lock
+      ? await trx.$queryRaw<Row[]>`
+          select ${COLUMNS} from identity.payment_provider where id = ${id}::uuid and removed_at is null for update`
+      : await trx.$queryRaw<Row[]>`
+          select ${COLUMNS} from identity.payment_provider where id = ${id}::uuid and removed_at is null`;
+    if (!rows[0]) throw problem.notFound('No payment provider with this id.');
+    return rows[0];
+  }
+
+  /** `GET /v1/operator/payment-providers`: the providers (keys only by their last 4 characters) and the kinds. */
+  async list() {
+    return operatorTx(this.db, async (trx) => {
+      const rows = await trx.$queryRaw<Row[]>`
+        select ${COLUMNS} from identity.payment_provider where removed_at is null order by created_at`;
+      const data = [];
+      for (const r of rows) data.push(this.dto(r, await this.usage(trx, r.id)));
+      return {
+        data,
+        kinds: PROVIDER_KINDS.map((kind) => ({
+          kind,
+          available: this.addable(kind),
+          key_id_label: CREDENTIAL_FIELDS[kind].keyId,
+          secrets: [...CREDENTIAL_FIELDS[kind].secrets],
+        })),
+      };
+    });
+  }
+
+  async get(id: string) {
+    return operatorTx(this.db, async (trx) =>
+      this.dto(await this.row(trx, id), await this.usage(trx, id)),
+    );
+  }
+
+  /** Wrong authenticator codes of these actions count like failed sign-ins (per operator, in the throttle window). */
+  private async assertCode(
+    operator: OperatorContext,
+    code: string | undefined,
+    action: 'operator.billing.provider_added' | 'operator.billing.provider_keys_changed',
+    client: ClientInfo,
+    subject: string | null,
+  ): Promise<void> {
+    const windowMinutes = this.config.AUTH_THROTTLE_WINDOW_MINUTES;
+    const [row] = await operatorTx(
+      this.db,
+      (trx) =>
+        trx.$queryRaw<Array<{ n: number }>>`
+          select count(*)::int as n from identity.operator_audit
+           where action in ('operator.billing.provider_added', 'operator.billing.provider_keys_changed')
+             and outcome = 'failed' and operator_id = ${operator.operatorId}::uuid and detail ->> 'reason' = 'code'
+             and at > now() - make_interval(mins => ${windowMinutes}::int)`,
+    );
+    if ((row?.n ?? 0) >= this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT) {
+      throw authProblem.accountLocked(windowMinutes * 60);
+    }
+    if (!code || !(await this.auth.verifyCodeAgain(operator.operatorId, code))) {
+      await this.audit.record({
+        action,
+        outcome: 'failed',
+        operatorId: operator.operatorId,
+        subject: subject ?? operator.email,
+        tenantId: null,
+        client: { ip: client.ip, userAgent: client.userAgent },
+        detail: { reason: 'code' },
+      });
+      throw authProblem.mfaInvalidCode(422);
+    }
+  }
+
+  private validateCredentials(
+    kind: ProviderKind,
+    keyId: string | null | undefined,
+    secrets: Record<string, string> | undefined,
+    partial: boolean,
+  ): void {
+    const fields = CREDENTIAL_FIELDS[kind];
+    const errors: Array<{ pointer: string; code: string; message: string }> = [];
+    if (
+      fields.keyIdPattern &&
+      keyId !== undefined &&
+      keyId !== null &&
+      !fields.keyIdPattern.test(keyId)
+    ) {
+      errors.push({
+        pointer: '/key_id',
+        code: 'invalid',
+        message: `Not a ${kind} ${fields.keyId?.toLowerCase() ?? 'key id'}.`,
+      });
+    }
+    if (!partial && fields.keyIdPattern && !keyId) {
+      errors.push({
+        pointer: '/key_id',
+        code: 'required',
+        message: `${fields.keyId ?? 'Key id'} is required.`,
+      });
+    }
+    for (const name of Object.keys(secrets ?? {})) {
+      if (!fields.secrets.includes(name)) {
+        errors.push({
+          pointer: `/secrets/${name}`,
+          code: 'unknown',
+          message: `${kind} has no ${name}.`,
+        });
+      }
+    }
+    if (!partial) {
+      for (const name of fields.secrets) {
+        if (!secrets?.[name])
+          errors.push({
+            pointer: `/secrets/${name}`,
+            code: 'required',
+            message: `${name} is required.`,
+          });
+      }
+    }
+    if (errors.length > 0) throw problem.validation(errors);
+  }
+
+  /** `POST /v1/operator/payment-providers`: added DISABLED; test it, then enable it. */
+  async add(body: PaymentProviderCreateBody, operator: OperatorContext, client: ClientInfo) {
+    if (!this.addable(body.kind)) {
+      throw new ApiProblem({
+        code: 'provider-not-available',
+        detail: `${body.kind} is not available yet (phase 2). Razorpay can be added now.`,
+      });
+    }
+    this.validateCredentials(body.kind, body.key_id ?? null, body.secrets, false);
+    await this.assertCode(
+      operator,
+      body.code,
+      'operator.billing.provider_added',
+      client,
+      body.label,
+    );
+    const id = uuidv7();
+    const sealed = await sealSecrets(this.box, id, body.secrets);
+    const hints = Object.fromEntries(
+      Object.entries(body.secrets).map(([k, v]) => [k, lastFour(v)]),
+    );
+    const mode = modeOfKeyId(body.kind, body.key_id ?? null) ?? body.mode ?? 'test';
+    await operatorTx(this.db, async (trx) => {
+      await trx.$executeRaw`
+        insert into identity.payment_provider
+          (id, kind, label, mode, status, key_id, secret_ciphertext, secret_hints, settings, created_by, updated_by)
+        values (${id}::uuid, ${body.kind}, ${body.label}, ${mode}, 'disabled', ${body.key_id ?? null},
+                ${Buffer.from(sealed)}, ${JSON.stringify(hints)}::jsonb, ${JSON.stringify(body.settings ?? {})}::jsonb,
+                ${operator.email}, ${operator.email})`;
+      await this.audit.record(
+        {
+          action: 'operator.billing.provider_added',
+          operatorId: operator.operatorId,
+          subject: body.label,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: {
+            provider_id: id,
+            kind: body.kind,
+            mode,
+            key_id: body.key_id ?? null,
+            secrets_last4: hints,
+          },
+        },
+        trx,
+      );
+    });
+    return this.get(id);
+  }
+
+  /** `PATCH /v1/operator/payment-providers/{id}`: the label and settings; new keys need the authenticator code. */
+  async update(
+    id: string,
+    body: PaymentProviderUpdateBody,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    const current = await operatorTx(this.db, (trx) => this.row(trx, id));
+    const keysChange =
+      body.key_id !== undefined || (body.secrets && Object.keys(body.secrets).length > 0);
+    if (keysChange) {
+      this.validateCredentials(current.kind, body.key_id ?? current.key_id, body.secrets, true);
+      await this.assertCode(
+        operator,
+        body.code,
+        'operator.billing.provider_keys_changed',
+        client,
+        current.label,
+      );
+    }
+    let sealed: Uint8Array | null = null;
+    let hints = current.secret_hints;
+    if (body.secrets && Object.keys(body.secrets).length > 0) {
+      const old = current.secret_ciphertext
+        ? await openSecrets(this.box, id, current.secret_ciphertext)
+        : {};
+      const merged = { ...old, ...body.secrets };
+      sealed = await sealSecrets(this.box, id, merged);
+      hints = {
+        ...hints,
+        ...Object.fromEntries(Object.entries(body.secrets).map(([k, v]) => [k, lastFour(v)])),
+      };
+    }
+    const keyId = body.key_id ?? current.key_id;
+    const mode = modeOfKeyId(current.kind, keyId) ?? body.mode ?? current.mode;
+    await operatorTx(this.db, async (trx) => {
+      await this.row(trx, id, true);
+      await trx.$executeRaw`
+        update identity.payment_provider
+           set label = ${body.label ?? current.label}, mode = ${mode}, key_id = ${keyId},
+               secret_ciphertext = coalesce(${sealed ? Buffer.from(sealed) : null}::bytea, secret_ciphertext),
+               secret_hints = ${JSON.stringify(hints)}::jsonb,
+               settings = ${JSON.stringify(body.settings ?? current.settings)}::jsonb,
+               last_test_ok = case when ${keysChange} then null else last_test_ok end,
+               last_tested_at = case when ${keysChange} then null else last_tested_at end,
+               last_test_error = case when ${keysChange} then null else last_test_error end,
+               updated_at = now(), updated_by = ${operator.email}
+         where id = ${id}::uuid`;
+      await this.audit.record(
+        {
+          action: keysChange
+            ? 'operator.billing.provider_keys_changed'
+            : 'operator.billing.provider_updated',
+          operatorId: operator.operatorId,
+          subject: body.label ?? current.label,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: {
+            provider_id: id,
+            kind: current.kind,
+            before: {
+              label: current.label,
+              key_id: current.key_id,
+              secrets_last4: current.secret_hints,
+            },
+            after: { label: body.label ?? current.label, key_id: keyId, secrets_last4: hints },
+          },
+        },
+        trx,
+      );
+    });
+    return this.get(id);
+  }
+
+  /** `POST /v1/operator/payment-providers/{id}/test`: a harmless authenticated call to the provider. */
+  async test(id: string, operator: OperatorContext, client: ClientInfo) {
+    const current = await operatorTx(this.db, (trx) => this.row(trx, id));
+    const secrets = current.secret_ciphertext
+      ? await openSecrets(this.box, id, current.secret_ciphertext)
+      : {};
+    const adapter = buildAdapter(
+      current.kind,
+      current.key_id,
+      secrets,
+      current.settings,
+      this.config,
+    );
+    const result = adapter
+      ? await adapter.testConnection()
+      : { ok: false as const, error: 'This provider cannot be used yet.' };
+    await operatorTx(this.db, async (trx) => {
+      await trx.$executeRaw`
+        update identity.payment_provider
+           set last_tested_at = now(), last_test_ok = ${result.ok},
+               last_test_error = ${result.ok ? null : result.error.slice(0, 300)}
+         where id = ${id}::uuid`;
+      await this.audit.record(
+        {
+          action: 'operator.billing.provider_tested',
+          outcome: result.ok ? 'succeeded' : 'failed',
+          operatorId: operator.operatorId,
+          subject: current.label,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: {
+            provider_id: id,
+            kind: current.kind,
+            ok: result.ok,
+            ...(result.ok ? {} : { error: result.error }),
+          },
+        },
+        trx,
+      );
+    });
+    return this.get(id);
+  }
+
+  /** Enable (only after a passing connection test) or disable (no new checkouts; renewals continue). */
+  async setStatus(
+    id: string,
+    status: 'enabled' | 'disabled',
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    await operatorTx(this.db, async (trx) => {
+      const current = await this.row(trx, id, true);
+      if (status === 'enabled' && current.last_test_ok !== true) {
+        throw problem.conflict(
+          'Test the connection first: only a provider whose last test passed can be enabled.',
+        );
+      }
+      if (current.status === status) return;
+      await trx.$executeRaw`
+        update identity.payment_provider set status = ${status}, updated_at = now(), updated_by = ${operator.email}
+         where id = ${id}::uuid`;
+      await this.audit.record(
+        {
+          action:
+            status === 'enabled'
+              ? 'operator.billing.provider_enabled'
+              : 'operator.billing.provider_disabled',
+          operatorId: operator.operatorId,
+          subject: current.label,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: { provider_id: id, kind: current.kind },
+        },
+        trx,
+      );
+    });
+    return this.get(id);
+  }
+
+  /** `DELETE /v1/operator/payment-providers/{id}`: only when nothing uses it (else `409 provider-in-use`). */
+  async remove(id: string, operator: OperatorContext, client: ClientInfo): Promise<void> {
+    await operatorTx(this.db, async (trx) => {
+      const current = await this.row(trx, id, true);
+      const usage = await this.usage(trx, id);
+      if (usage.subscriptions + usage.mandates + usage.pending_payments > 0) {
+        throw new ApiProblem({
+          code: 'provider-in-use',
+          detail: `${current.label} is still used by ${usage.subscriptions} subscription(s), ${usage.mandates} saved payment method(s) and ${usage.pending_payments} pending payment(s). Disable it instead: it then takes no new checkout, and the renewals already on it continue.`,
+          extensions: { ...usage },
+        });
+      }
+      await trx.$executeRaw`delete from identity.payment_route where provider_id = ${id}::uuid`;
+      await trx.$executeRaw`
+        update identity.payment_provider
+           set status = 'disabled', secret_ciphertext = null, removed_at = now(), removed_by = ${operator.email},
+               updated_at = now(), updated_by = ${operator.email}
+         where id = ${id}::uuid`;
+      await this.audit.record(
+        {
+          action: 'operator.billing.provider_removed',
+          operatorId: operator.operatorId,
+          subject: current.label,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: { provider_id: id, kind: current.kind, key_id: current.key_id },
+        },
+        trx,
+      );
+    });
+  }
+
+  /** `GET /v1/operator/payment-routing`: the rules in order. */
+  async routing() {
+    return operatorTx(this.db, async (trx) => {
+      const rules = await trx.$queryRaw<
+        Array<{
+          position: number;
+          provider_id: string;
+          currency: string | null;
+          country: string | null;
+          label: string;
+          status: string;
+        }>
+      >`
+        select r.position, r.provider_id::text as provider_id, r.currency, r.country, p.label, p.status
+          from identity.payment_route r join identity.payment_provider p on p.id = r.provider_id
+         order by r.position`;
+      const [updated] = await trx.$queryRaw<Array<{ at: Date | null; by: string | null }>>`
+        select max(updated_at) as at, (array_agg(updated_by order by updated_at desc))[1] as by from identity.payment_route`;
+      return {
+        rules: rules.map((r) => ({
+          position: r.position,
+          provider_id: r.provider_id,
+          provider_label: r.label,
+          provider_status: r.status as 'enabled' | 'disabled',
+          currency: r.currency,
+          country: r.country,
+        })),
+        updated_at: updated?.at?.toISOString() ?? null,
+        updated_by: updated?.by ?? null,
+      };
+    });
+  }
+
+  /** `PUT /v1/operator/payment-routing`: replaces the rules (ordered; the first match takes a new checkout). */
+  async setRouting(body: PaymentRoutingBody, operator: OperatorContext, client: ClientInfo) {
+    await operatorTx(this.db, async (trx) => {
+      const ids = [...new Set(body.rules.map((r) => r.provider_id))];
+      if (ids.length > 0) {
+        const found = await trx.$queryRaw<Array<{ id: string }>>`
+          select id::text as id from identity.payment_provider
+           where id = any(${ids}::uuid[]) and removed_at is null`;
+        const known = new Set(found.map((f) => f.id));
+        const errors = body.rules
+          .map((r, i) =>
+            known.has(r.provider_id)
+              ? null
+              : {
+                  pointer: `/rules/${i}/provider_id`,
+                  code: 'unknown',
+                  message: 'No such payment provider.',
+                },
+          )
+          .filter((e): e is { pointer: string; code: string; message: string } => e !== null);
+        if (errors.length > 0) throw problem.validation(errors);
+      }
+      const before = await trx.$queryRaw<
+        Array<{ provider_id: string; currency: string | null; country: string | null }>
+      >`
+        select provider_id::text as provider_id, currency, country from identity.payment_route order by position`;
+      await trx.$executeRaw`delete from identity.payment_route`;
+      let position = 1;
+      for (const r of body.rules) {
+        await trx.$executeRaw`
+          insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
+          values (${uuidv7()}::uuid, ${position++}, ${r.provider_id}::uuid, ${r.currency ?? null}, ${r.country ?? null},
+                  ${operator.email})`;
+      }
+      await this.audit.record(
+        {
+          action: 'operator.billing.routing_updated',
+          operatorId: operator.operatorId,
+          subject: operator.email,
+          tenantId: null,
+          client: { ip: client.ip, userAgent: client.userAgent },
+          detail: { before, after: body.rules },
+        },
+        trx,
+      );
+    });
+    return this.routing();
+  }
+}

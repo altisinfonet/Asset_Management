@@ -3,11 +3,14 @@ import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
 
 /**
- * Razorpay Checkout in the browser (ED-79, plan decision 33). The API creates the Razorpay subscription and
- * answers a `ProviderCheckout` (the public key id, the subscription id, the texts); this module loads Razorpay's
- * `checkout.js` on demand (one script tag, once), opens the checkout with it and resolves with Razorpay's three
- * `razorpay_*` values once the payment went through, or `dismissed` when the person closed it. The page then
- * sends the three values to the API, which verifies the signature: nothing here is trusted on its own.
+ * Razorpay Checkout in the browser (ED-79, ED-85). The API records our subscription and its first payment and
+ * answers a `ProviderCheckout`: the public key id, Razorpay's `order_id` and `customer_id`, `recurring` (the payment
+ * also saves the card e-mandate or UPI AutoPay our renewals charge), our `checkout_id` and the texts. This module
+ * loads Razorpay's `checkout.js` on demand (one script tag, once), opens the checkout with it and resolves with
+ * `checkout_id` and Razorpay's `razorpay_payment_id`, `razorpay_order_id` and `razorpay_signature` once the payment
+ * went through, or `dismissed` when the person closed it. The page then sends them to the API, which verifies the
+ * signature against its own order: nothing here is trusted on its own. A checkout of 0.6.x (a Razorpay
+ * subscription, no `order_id`) still opens the old way.
  *
  * No key is written in the code: the key id comes from the API's answer. The mock build and the tests never
  * reach razorpay.com: they install a stand-in opener with `setCheckoutOpener` (src/mocks/razorpay.ts).
@@ -33,16 +36,25 @@ export class CheckoutLoadError extends Error {
 
 interface RazorpayResponse {
   razorpay_payment_id: string;
-  razorpay_subscription_id: string;
+  razorpay_order_id?: string;
+  razorpay_subscription_id?: string;
   razorpay_signature: string;
 }
 
 interface RazorpayOptions {
   key: string;
-  subscription_id: string;
+  /** ED-85: an order (with `customer_id` and `recurring` for the saved payment method). */
+  order_id?: string;
+  customer_id?: string;
+  /** Razorpay's recurring payments take the string "1". */
+  recurring?: '1';
+  amount?: number;
+  currency?: string;
+  /** 0.6.x: a Razorpay subscription. */
+  subscription_id?: string;
   name: string;
   description: string;
-  prefill: { name?: string; email?: string };
+  prefill: { name?: string; email?: string; contact?: string };
   notes: Record<string, string>;
   theme: { color: string };
   handler: (response: RazorpayResponse) => void;
@@ -83,30 +95,58 @@ export function loadRazorpayCheckout(doc: Document = document): Promise<Razorpay
   return loading;
 }
 
+/** Razorpay Checkout's options for what the API answered (an order since ED-85; a subscription before). */
+export function razorpayOptions(
+  checkout: ProviderCheckout,
+): Omit<RazorpayOptions, 'handler' | 'modal'> {
+  const order = checkout.order_id
+    ? {
+        order_id: checkout.order_id,
+        ...(checkout.customer_id ? { customer_id: checkout.customer_id } : {}),
+        ...(checkout.recurring ? { recurring: '1' as const } : {}),
+        amount: checkout.amount,
+        currency: checkout.currency,
+      }
+    : { subscription_id: checkout.subscription_id };
+  return {
+    key: checkout.key_id,
+    ...order,
+    name: checkout.name,
+    description: checkout.description,
+    prefill: {
+      ...(checkout.prefill.name ? { name: checkout.prefill.name } : {}),
+      ...(checkout.prefill.email ? { email: checkout.prefill.email } : {}),
+      ...(checkout.prefill.contact ? { contact: checkout.prefill.contact } : {}),
+    },
+    notes: checkout.notes,
+    theme: { color: tokens.color.light.primary.solid },
+  };
+}
+
+/** What the API is sent back after a payment: our checkout id with Razorpay's values. */
+export function paymentOf(checkout: ProviderCheckout, response: RazorpayResponse): CheckoutPayment {
+  if (checkout.order_id) {
+    return {
+      ...(checkout.checkout_id ? { checkout_id: checkout.checkout_id } : {}),
+      razorpay_payment_id: response.razorpay_payment_id,
+      razorpay_order_id: response.razorpay_order_id ?? checkout.order_id,
+      razorpay_signature: response.razorpay_signature,
+    };
+  }
+  return {
+    razorpay_payment_id: response.razorpay_payment_id,
+    razorpay_subscription_id: response.razorpay_subscription_id ?? checkout.subscription_id,
+    razorpay_signature: response.razorpay_signature,
+  };
+}
+
 /** Opens Razorpay's own checkout with what the API answered. */
 export const razorpayOpener: CheckoutOpener = async (checkout) => {
   const Razorpay = await loadRazorpayCheckout();
   return new Promise<CheckoutOutcome>((resolve) => {
     const instance = new Razorpay({
-      key: checkout.key_id,
-      subscription_id: checkout.subscription_id,
-      name: checkout.name,
-      description: checkout.description,
-      prefill: {
-        ...(checkout.prefill.name ? { name: checkout.prefill.name } : {}),
-        ...(checkout.prefill.email ? { email: checkout.prefill.email } : {}),
-      },
-      notes: checkout.notes,
-      theme: { color: tokens.color.light.primary.solid },
-      handler: (response) =>
-        resolve({
-          status: 'paid',
-          payment: {
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_subscription_id: response.razorpay_subscription_id,
-            razorpay_signature: response.razorpay_signature,
-          },
-        }),
+      ...razorpayOptions(checkout),
+      handler: (response) => resolve({ status: 'paid', payment: paymentOf(checkout, response) }),
       // closing the checkout (also after a failed attempt) changes nothing
       modal: { ondismiss: () => resolve({ status: 'dismissed' }) },
     });
@@ -127,9 +167,9 @@ export function openCheckout(checkout: ProviderCheckout): Promise<CheckoutOutcom
 }
 
 /**
- * A paid creation (ED-79): `POST /v1/signup/checkout` or `POST /v1/auth/new-organisation` on Starter or Pro.
+ * A paid creation (ED-79, ED-85): `POST /v1/signup/checkout` or `POST /v1/auth/new-organisation` on Starter or Pro.
  * With Razorpay the first call answers `202 payment_required` and creates nothing; the checkout opens, and the
- * SAME call is sent again with Razorpay's three values (`201` as before). `dismissed`: nothing was created.
+ * SAME call is sent again with `checkout_id` and Razorpay's values (`201` as before). `dismissed`: nothing was created.
  * Without Razorpay (the fake provider) the first answer is already the `201`.
  */
 export async function payAndRepeat<T>(

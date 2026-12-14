@@ -1,18 +1,14 @@
 import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BillingEngine } from '../../src/billing/index.js';
 import type { MailTransport, OutgoingMail } from '../../src/mail/index.js';
 import { MAIL_TRANSPORT } from '../../src/platform/index.js';
 import { SignupService } from '../../src/signup/index.js';
 import type { TenancyService } from '../../src/tenancy/index.js';
 import { contractViolations, observe } from '../support/contract-observer.js';
 import { mode } from '../support/db.js';
-import {
-  FAKE_WEBHOOK_SECRET,
-  FakeRazorpay,
-  razorpaySettings,
-  signCheckout,
-} from '../support/fake-razorpay.js';
+import { FakeRazorpay, razorpaySettings, signOrder } from '../support/fake-razorpay.js';
 import {
   Client,
   createTenant,
@@ -20,604 +16,524 @@ import {
   env,
   newTenancy,
   ownerSql,
-  ownerTenantSql,
   startApp,
   type TenantFixture,
-  testPorts,
   uniq,
 } from '../auth/support.js';
-import { insertAssets } from '../registry/support.js';
-import { type OperatorClient, signedInOperator } from './support.js';
+import { operatorCode, signedInOperator } from './support.js';
+
+const HOUR = 3_600_000;
+const DAY = 86_400_000;
+/** This suite's routing country (its rule never matches the other suites' checkouts). */
+const COUNTRY = 'XR';
 
 /**
- * M6-BILL-01, M6-BILL-03 (plan decision 33, ED-79): card plans through Razorpay, against a FAKE Razorpay (recorded
- * response shapes, never the real one) and the real database (direct and through PgBouncer). Proves:
- *  - a checkout creates a subscription for the organisation and answers what Razorpay Checkout needs (the public key
- *    id only); the plan changes only after the server verified Razorpay's signature over OUR subscription id and
- *    fetched the subscription (paid, on the configured plan); another organisation's subscription, a bad signature,
- *    a plan id that does not match: refused and logged, nothing changes;
- *  - the webhook: signature over the raw body (constant time), event ids recorded once (replay and duplicates
- *    harmless), the state fetched from Razorpay so out-of-order events do no harm; a failed renewal keeps the plan for
- *    the grace and notifies the Administrators; recovery; a cancellation at the period end; a lapse to Free;
- *  - Change plan (replace and cancel the old one), the invoices, prices not set yet, the soft asset limit of paid card
- *    plans, the sign-up's and the app's paid creation (pay first: 202), the operator's read-only view, and the audit
- *    entries in both logs.
+ * Razorpay through RECURRING PAYMENTS (ED-85; no Razorpay Subscriptions or Plans), against a FAKE Razorpay (recorded
+ * response shapes, never the real one) and the real database (direct and through PgBouncer): the provider added in
+ * the operator console (keys encrypted) and its connection test; the checkout (a customer, an order with a mandate
+ * token, Razorpay Checkout's values); the confirmation verified on the server (the signature over OUR order id, the
+ * payment fetched: our amount, captured); the renewal as a recurring payment on the token, completed by the signed
+ * webhook or by polling; a failed renewal; a yearly renewal approved by the customer (never auto-debited above
+ * INR 15,000); the webhook's signature and per-provider replay safety; the sign-up's and the app's paid creation (pay
+ * first: 202); Razorpay unreachable; no secret ever answered.
  */
-describe.skipIf(!dbEnabled || !env.operatorUrl)(`Razorpay payments (ED-79; ${mode})`, () => {
-  let app: NestFastifyApplication;
-  let tenancy: TenancyService;
-  let op: OperatorClient;
-  let fake: FakeRazorpay;
-  let signups: SignupService;
-  const plans = { starterMonthly: '', starterYearly: '', proMonthly: '' };
-  const sent: OutgoingMail[] = [];
+describe.skipIf(!dbEnabled || !env.operatorUrl)(
+  `Razorpay recurring payments (ED-85; ${mode})`,
+  () => {
+    let app: NestFastifyApplication;
+    let tenancy: TenancyService;
+    let fake: FakeRazorpay;
+    let engine: BillingEngine;
+    let signups: SignupService;
+    let providerId = '';
+    const sent: OutgoingMail[] = [];
 
-  beforeAll(async () => {
-    fake = await new FakeRazorpay().start();
-    // test-only amounts (prices are a founder decision, F-23)
-    plans.starterMonthly = fake.addPlan('monthly', 100);
-    plans.starterYearly = fake.addPlan('yearly', 1000);
-    plans.proMonthly = fake.addPlan('monthly', 200);
-    // pro yearly: no Razorpay plan configured ("Prices are not set yet")
-    ({ app } = await startApp({
-      OPERATOR_DATABASE_URL: env.operatorUrl!,
-      ...razorpaySettings(fake, plans),
-      BILLING_PAYMENT_GRACE_DAYS: '7',
-    }));
-    tenancy = newTenancy();
-    signups = app.get(SignupService);
-    const transport = app.get<MailTransport>(MAIL_TRANSPORT);
-    vi.spyOn(transport, 'deliver').mockImplementation(async (mail: OutgoingMail) => {
-      sent.push(mail);
-      return { messageId: `m-${sent.length}` };
-    });
-    ({ op } = await signedInOperator(app, 'razorpay'));
-  });
-
-  afterAll(async () => {
-    await app?.close();
-    await tenancy?.onModuleDestroy();
-    await fake?.stop();
-    expect(contractViolations()).toEqual([]);
-  });
-
-  // ------------------------------------------------------------------------------------- helpers
-
-  async function freeOrg(label: string): Promise<TenantFixture> {
-    return createTenant(app, tenancy, label, { plan: 'free' });
-  }
-
-  /** Starts a checkout and pays it at the fake Razorpay: Razorpay Checkout's three handler values. */
-  async function startAndPay(t: TenantFixture, plan: 'starter' | 'pro', interval = 'monthly') {
-    const started = await t.admin.post('/v1/plan/checkout', { plan, interval });
-    expect(started.status, started.raw).toBe(200);
-    expect(started.body.checkout.subscription_id).toMatch(/^sub_/);
-    return { started, paid: fake.pay(started.body.checkout.subscription_id) };
-  }
-
-  async function onPlan(t: TenantFixture, plan: 'starter' | 'pro') {
-    const { paid } = await startAndPay(t, plan);
-    const confirmed = await t.admin.post('/v1/plan/checkout/confirm', paid);
-    expect(confirmed.status, confirmed.raw).toBe(200);
-    expect(confirmed.body.plan.key).toBe(plan);
-    return paid.razorpay_subscription_id;
-  }
-
-  async function webhook(body: string, headers: Record<string, string>) {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/v1/billing/razorpay/webhook',
-      payload: body,
-      headers: { ...headers, 'x-forwarded-for': '203.0.113.50' },
-    });
-    observe('POST', '/v1/billing/razorpay/webhook', res.statusCode);
-    return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : undefined };
-  }
-
-  const send = (event: string, sub: string, opts: Parameters<FakeRazorpay['webhook']>[2] = {}) => {
-    const w = fake.webhook(event, sub, opts);
-    return webhook(w.body, w.headers);
-  };
-
-  const planRow = async (tenantId: string) =>
-    (
-      await ownerSql(
-        `select plan_key, payment, provider, provider_ref, contract_end::text as contract_end, grace_days
-           from identity.tenant_plan where tenant_id = $1`,
-        [tenantId],
-      )
-    ).rows[0];
-
-  /** The organisation's audit entries of its plan (the capturing audit writer: written in the tenant transaction). */
-  const auditActions = async (tenantId: string) =>
-    testPorts.audit.entries
-      .filter((e) => e.tenantId === tenantId && e.action.startsWith('plan.'))
-      .map((e) => ({
-        action: e.action,
-        actor_type: e.actorId ? 'user' : 'system',
-        meta: (e.meta ?? {}) as Record<string, unknown>,
+    beforeAll(async () => {
+      fake = await new FakeRazorpay().start();
+      ({ app } = await startApp({
+        OPERATOR_DATABASE_URL: env.operatorUrl!,
+        ...razorpaySettings(fake),
+        BILLING_DEFAULT_COUNTRY: COUNTRY,
+        BILLING_SUPPLIER_STATE_CODE: '19',
+        ENTITLEMENTS_CACHE_SECONDS: '0',
       }));
-
-  const operatorActions = async (tenantId: string) =>
-    (
+      tenancy = newTenancy();
+      engine = app.get(BillingEngine);
+      signups = app.get(SignupService);
+      const transport = app.get<MailTransport>(MAIL_TRANSPORT);
+      vi.spyOn(transport, 'deliver').mockImplementation(async (mail: OutgoingMail) => {
+        sent.push(mail);
+        return { messageId: `m-${sent.length}` };
+      });
+      // the operator adds Razorpay in the console, tests it, routes this suite's country to it, enables it
+      const { op, creds } = await signedInOperator(app, 'razorpay');
+      const added = await op.post('/v1/operator/payment-providers', {
+        kind: 'razorpay',
+        label: `Razorpay test ${uniq()}`,
+        key_id: fake.keyId,
+        secrets: { key_secret: fake.keySecret, webhook_secret: fake.webhookSecret },
+        code: operatorCode(creds, 0),
+      });
+      if (added.status !== 201) throw new Error(`provider not added: ${added.raw}`);
+      providerId = added.body.id;
+      const tested = await op.post(`/v1/operator/payment-providers/${providerId}/test`);
+      if (!tested.body.last_test?.ok) throw new Error(`connection test failed: ${tested.raw}`);
       await ownerSql(
-        `select action, subject, detail from identity.operator_audit where tenant_id = $1 order by at, id`,
-        [tenantId],
-      )
-    ).rows as Array<{ action: string; subject: string; detail: Record<string, unknown> }>;
-
-  // ------------------------------------------------------------------------------------ checkout
-
-  it('the plan page shows Razorpay and the prices of the configured plans; a plan without one cannot be bought', async () => {
-    const t = await freeOrg('rzp-prices');
-    const plan = await t.admin.get('/v1/plan');
-    expect(plan.status).toBe(200);
-    expect(plan.body).toMatchObject({
-      payment_provider: 'razorpay',
-      checkout_available: true,
-      checkout_placeholder: false,
-      subscription: null,
-      soft_limit: null,
+        `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
+       values (gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, null, $2, 'test')`,
+        [providerId, COUNTRY],
+      );
+      const enabled = await op.post(`/v1/operator/payment-providers/${providerId}/enable`);
+      if (enabled.status !== 200) throw new Error(`not enabled: ${enabled.raw}`);
     });
-    const starter = plan.body.offers.find((o: { key: string }) => o.key === 'starter');
-    const pro = plan.body.offers.find((o: { key: string }) => o.key === 'pro');
-    expect(starter.prices).toEqual({
-      monthly: { amount: 100, currency: 'INR' },
-      yearly: { amount: 1000, currency: 'INR' },
-    });
-    expect(pro.prices).toEqual({ monthly: { amount: 200, currency: 'INR' }, yearly: null });
-    expect(plan.body.offers.find((o: { key: string }) => o.key === 'free').prices).toBeNull();
-    const refused = await t.admin.post('/v1/plan/checkout', { plan: 'pro', interval: 'yearly' });
-    expect([refused.status, refused.body.code]).toEqual([403, 'checkout-unavailable']);
-    expect(refused.body.detail).toMatch(/Prices are not set yet/);
-    expect(fake.requests.some((r) => r.method === 'POST' && r.path === '/v1/subscriptions')).toBe(
-      fake.requests.some((r) => r.method === 'POST' && r.path === '/v1/subscriptions'),
-    );
-  });
 
-  it('a checkout answers what Razorpay Checkout needs and changes nothing until the payment is verified', async () => {
-    const t = await freeOrg('rzp-checkout');
-    const before = fake.subscriptions.size;
-    const res = await t.admin.post('/v1/plan/checkout', { plan: 'starter' });
-    expect(res.status, res.raw).toBe(200);
-    expect(fake.subscriptions.size).toBe(before + 1);
-    const c = res.body.checkout;
-    expect(c).toMatchObject({
-      provider: 'razorpay',
-      key_id: 'rzp_FAKEkeyForTests01',
-      plan: 'starter',
-      interval: 'monthly',
-      name: 'Asset Tracker',
-      prefill: { email: t.adminEmail },
-      notes: { tenant_id: t.tenantId, plan: 'starter', interval: 'monthly' },
+    afterAll(async () => {
+      // the provider leaves with the suite (the next run, and the other suites' routing, never see it)
+      if (providerId) {
+        await ownerSql(`delete from identity.payment_route where provider_id = $1`, [providerId]);
+        await ownerSql(
+          `update identity.payment_provider set status = 'disabled', secret_ciphertext = null, removed_at = now()
+          where id = $1`,
+          [providerId],
+        );
+      }
+      vi.restoreAllMocks();
+      await app?.close();
+      await tenancy?.onModuleDestroy();
+      await fake?.stop();
+      expect(contractViolations()).toEqual([]);
     });
-    // never the key secret, anywhere in the answer
-    expect(res.raw).not.toContain('fake-key-secret');
-    expect(res.body.plan.key).toBe('free');
-    const sub = fake.subscriptions.get(c.subscription_id)!;
-    expect([sub.plan_id, sub.total_count, (sub.notes as Record<string, string>).tenant_id]).toEqual(
-      [plans.starterMonthly, 120, t.tenantId],
-    );
-    expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('free');
-  });
 
-  it("confirm: a bad signature, another organisation's subscription, a mismatched plan are refused and logged", async () => {
-    const a = await freeOrg('rzp-a');
-    const b = await freeOrg('rzp-b');
-    const { paid } = await startAndPay(a, 'starter');
-    const bad = await a.admin.post('/v1/plan/checkout/confirm', {
-      ...paid,
-      razorpay_signature: signCheckout(paid.razorpay_payment_id, 'sub_SOMEBODYELSE1'),
-    });
-    expect([bad.status, bad.body.code]).toEqual([400, 'payment-verification-failed']);
-    expect(bad.raw).not.toContain(paid.razorpay_subscription_id.slice(4));
-    // b sends a's valid payment: a's subscription is not b's
-    const stolen = await b.admin.post('/v1/plan/checkout/confirm', paid);
-    expect([stolen.status, stolen.body.code]).toEqual([400, 'payment-verification-failed']);
-    expect((await b.admin.get('/v1/plan')).body.plan.key).toBe('free');
-    expect((await a.admin.get('/v1/plan')).body.plan.key).toBe('free');
-    // a subscription moved to another plan at Razorpay (not the configured one): refused
-    fake.setStatus(paid.razorpay_subscription_id, 'active', { plan_id: plans.proMonthly });
-    const moved = await a.admin.post('/v1/plan/checkout/confirm', paid);
-    expect([moved.status, moved.body.code]).toEqual([400, 'payment-verification-failed']);
-    fake.setStatus(paid.razorpay_subscription_id, 'active', { plan_id: plans.starterMonthly });
-    // malformed values never reach the check
-    const malformed = await a.admin.post('/v1/plan/checkout/confirm', {
-      ...paid,
-      razorpay_signature: 'x',
-    });
-    expect(malformed.status).toBe(422);
-    // the security log is written after the answer: wait for the three refusals to land
-    await expect
-      .poll(
-        async () =>
-          (
-            await ownerSql(
-              `select count(*)::int as n from identity.security_event
-                where event_type = 'other' and detail->>'kind' = 'payment_verification_failed' and at > now() - interval '1 minute'`,
-            )
-          ).rows[0].n,
-        { timeout: 5_000 },
-      )
-      .toBeGreaterThanOrEqual(3);
-    // the right organisation with the right values: paid
-    const ok = await a.admin.post('/v1/plan/checkout/confirm', paid);
-    expect([ok.status, ok.body.plan.key, ok.body.payment]).toEqual([200, 'starter', 'card']);
-  });
+    // ------------------------------------------------------------------------------------- helpers
 
-  it('confirm activates the plan, audits it in both logs, and a second confirm changes nothing', async () => {
-    const t = await freeOrg('rzp-confirm');
-    const { paid } = await startAndPay(t, 'starter');
-    const res = await t.admin.post('/v1/plan/checkout/confirm', paid);
-    expect(res.status, res.raw).toBe(200);
-    expect(res.body).toMatchObject({
-      plan: { key: 'starter' },
-      payment: 'card',
-      subscription: {
+    const freeOrg = (label: string): Promise<TenantFixture> =>
+      createTenant(app, tenancy, label, { plan: 'free' });
+
+    async function startCheckout(t: TenantFixture, plan: 'starter' | 'pro', interval = 'monthly') {
+      const started = await t.admin.post('/v1/plan/checkout', {
+        plan,
+        interval,
+        phone: '+919000090000',
+      });
+      expect(started.status, started.raw).toBe(200);
+      return started.body.checkout;
+    }
+
+    async function onPlan(t: TenantFixture, plan: 'starter' | 'pro', interval = 'monthly') {
+      const checkout = await startCheckout(t, plan, interval);
+      const paid = fake.pay(checkout.order_id);
+      const confirmed = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+      });
+      expect(confirmed.status, confirmed.raw).toBe(200);
+      expect(confirmed.body.plan.key).toBe(plan);
+      return { checkout, paid, plan: confirmed.body };
+    }
+
+    async function webhook(
+      body: string,
+      headers: Record<string, string>,
+      url = `/v1/billing/webhooks/${providerId}`,
+    ) {
+      const res = await app.inject({
+        method: 'POST',
+        url,
+        payload: body,
+        headers: { ...headers, 'x-forwarded-for': '203.0.113.50' },
+      });
+      observe('POST', url, res.statusCode);
+      return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : undefined };
+    }
+
+    const subscriptionOf = async (tenantId: string) =>
+      (
+        await ownerSql(
+          `select s.id::text as id, s.reference, s.status, s.current_period_start, s.current_period_end, s.next_charge_at,
+                s.renewal_attempts, m.provider_token_id as token, m.provider_customer_id as customer, m.method,
+                m.max_amount::int as max_amount
+           from identity.plan_subscription s
+           join identity.tenant_plan p on p.provider_ref = s.reference and p.tenant_id = s.tenant_id
+           left join identity.payment_mandate m on m.id = s.mandate_id
+          where s.tenant_id = $1`,
+          [tenantId],
+        )
+      ).rows[0];
+
+    // ------------------------------------------------------------------------------------ the tests
+
+    it('the connection test refuses wrong keys', async () => {
+      const { op, creds } = await signedInOperator(app, 'razorpay-bad');
+      const bad = await op.post('/v1/operator/payment-providers', {
+        kind: 'razorpay',
+        label: 'Wrong keys',
+        key_id: fake.keyId,
+        secrets: { key_secret: 'not-the-key-secret-x', webhook_secret: fake.webhookSecret },
+        code: operatorCode(creds, 0),
+      });
+      expect(bad.status, bad.raw).toBe(201);
+      expect(bad.body.mode).toBe('test');
+      const tested = await op.post(`/v1/operator/payment-providers/${bad.body.id}/test`);
+      expect(tested.body.last_test).toMatchObject({
+        ok: false,
+        error: 'Razorpay refused the key id or key secret.',
+      });
+      expect((await op.post(`/v1/operator/payment-providers/${bad.body.id}/enable`)).status).toBe(
+        409,
+      );
+      const malformed = await op.post('/v1/operator/payment-providers', {
+        kind: 'razorpay',
+        label: 'Malformed',
+        key_id: 'not-a-key-id',
+        secrets: { key_secret: fake.keySecret, webhook_secret: fake.webhookSecret },
+        code: operatorCode(creds, 1),
+      });
+      expect(malformed.status).toBe(422);
+      expect((await op.del(`/v1/operator/payment-providers/${bad.body.id}`)).status).toBe(204);
+    });
+
+    it('a checkout answers what Razorpay Checkout needs (an order with a mandate) and changes nothing yet', async () => {
+      const t = await freeOrg('rzp-checkout');
+      const checkout = await startCheckout(t, 'starter');
+      expect(checkout).toMatchObject({
         provider: 'razorpay',
-        subscription_id: paid.razorpay_subscription_id,
-        status: 'active',
+        provider_id: providerId,
+        key_id: fake.keyId,
+        recurring: true,
+        amount: 412_882,
+        currency: 'INR',
         plan: 'starter',
         interval: 'monthly',
-        payment_state: 'paid',
-        cancel_at_period_end: false,
-        update_payment_url: null,
-      },
+        name: 'Asset Tracker',
+      });
+      expect(checkout.order_id).toMatch(/^order_/);
+      expect(checkout.customer_id).toMatch(/^cust_/);
+      expect(checkout.subscription_id).toMatch(/^sub_[0-9a-f]{32}$/);
+      const order = fake.orders.get(checkout.order_id)!;
+      expect(order).toMatchObject({
+        amount: 412_882,
+        currency: 'INR',
+        customer_id: checkout.customer_id,
+        payment_capture: true,
+      });
+      expect(order.token).toMatchObject({ max_amount: 412_882, frequency: 'monthly' });
+      expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('free');
+      // no Razorpay Subscriptions or Plans are used any more
+      expect(
+        fake.requests.some(
+          (r) => r.path.startsWith('/v1/subscriptions') || r.path.startsWith('/v1/plans'),
+        ),
+      ).toBe(false);
     });
-    expect(res.body.subscription.renews_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(await planRow(t.tenantId)).toMatchObject({
-      plan_key: 'starter',
-      payment: 'card',
-      provider: 'razorpay',
-      provider_ref: paid.razorpay_subscription_id,
-      contract_end: null,
-    });
-    const again = await t.admin.post('/v1/plan/checkout/confirm', paid);
-    expect(again.status).toBe(200);
-    const audit = await auditActions(t.tenantId);
-    expect(audit.filter((a) => a.action === 'plan.changed')).toHaveLength(1);
-    expect(audit.find((a) => a.action === 'plan.changed')).toMatchObject({
-      actor_type: 'user',
-      meta: {
+
+    it("confirm: a bad signature and another organisation's checkout are refused; a good one activates once", async () => {
+      const t = await freeOrg('rzp-confirm');
+      const checkout = await startCheckout(t, 'starter');
+      const paid = fake.pay(checkout.order_id);
+      const forged = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+        razorpay_signature: signOrder(
+          checkout.order_id,
+          paid.razorpay_payment_id,
+          'another-secret-value',
+        ),
+      });
+      expect([forged.status, forged.body.code]).toEqual([400, 'payment-verification-failed']);
+      const other = await freeOrg('rzp-confirm-other');
+      const stolen = await other.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+      });
+      expect([stolen.status, stolen.body.code]).toEqual([400, 'payment-verification-failed']);
+      // the order id alone finds it too (Razorpay's three values, as 0.6.x pages sent them plus the order)
+      const ok = await t.admin.post('/v1/plan/checkout/confirm', paid);
+      expect(ok.status, ok.raw).toBe(200);
+      expect(ok.body.plan.key).toBe('starter');
+      expect(ok.body.subscription).toMatchObject({
         provider: 'razorpay',
-        cause: 'checkout',
-        subscription_id: paid.razorpay_subscription_id,
-      },
+        status: 'active',
+        payment_method: 'Visa ending 1111',
+      });
+      const sub = await subscriptionOf(t.tenantId);
+      expect(sub).toMatchObject({
+        status: 'active',
+        customer: checkout.customer_id,
+        method: 'card',
+        max_amount: 412_882,
+      });
+      expect(sub.token).toMatch(/^token_/);
+      const again = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+      });
+      expect(again.status).toBe(200);
+      const invoices = await ownerSql(
+        `select count(*)::int as n from identity.billing_invoice where tenant_id = $1`,
+        [t.tenantId],
+      );
+      expect(invoices.rows[0].n).toBe(1);
+      const audit = await ownerSql(
+        `select action from identity.operator_audit where tenant_id = $1 and action = 'operator.organisation.plan_checkout'`,
+        [t.tenantId],
+      );
+      expect(audit.rows).toHaveLength(1);
     });
-    const ops = await operatorActions(t.tenantId);
-    expect(ops.filter((o) => o.action === 'operator.organisation.plan_checkout')).toHaveLength(1);
-    // no secret or signature in either log
-    expect(JSON.stringify([audit, ops])).not.toContain(paid.razorpay_signature);
-    // the operator console shows the subscription, read-only
-    const detail = await op.get(`/v1/operator/organisations/${t.tenantId}/plan`);
-    expect(detail.body.subscription).toMatchObject({
-      provider: 'razorpay',
-      subscription_id: paid.razorpay_subscription_id,
-      status: 'active',
-      plan: 'starter',
-    });
-  });
 
-  // ------------------------------------------------------------------------------------ webhook
+    it('a renewal is a recurring payment on the token, asked 48 hours ahead; the signed webhook completes it once', async () => {
+      const t = await freeOrg('rzp-renew');
+      await onPlan(t, 'starter');
+      const sub = await subscriptionOf(t.tenantId);
+      const end: Date = sub.current_period_end;
+      await engine.runRenewals(new Date(end.getTime() - 47 * HOUR), { only: [sub.id] });
+      const recurring = fake.requests.filter(
+        (r) => r.path === '/v1/payments/create/recurring' && r.body?.token === sub.token,
+      );
+      expect(recurring).toHaveLength(1);
+      expect(recurring[0]!.body).toMatchObject({
+        amount: 412_882,
+        currency: 'INR',
+        customer_id: sub.customer,
+        recurring: true,
+      });
+      const pay = await ownerSql(
+        `select provider_payment_id from identity.billing_payment where subscription_id = $1 and status = 'pending'`,
+        [sub.id],
+      );
+      const paymentId = pay.rows[0].provider_payment_id as string;
+      // not paid yet: the plan page says a renewal is in progress
+      expect((await t.admin.get('/v1/plan')).body.subscription.renewal_in_progress).toBe(true);
+      // Razorpay debits after the pre-debit notification and posts payment.captured
+      const captured = fake.settle(paymentId, 'captured');
+      const event = fake.webhook('payment.captured', { payment: captured });
+      expect(
+        (await webhook(event.body, { ...event.headers, 'x-razorpay-signature': '0'.repeat(64) }))
+          .status,
+      ).toBe(400);
+      const res = await webhook(event.body, event.headers);
+      expect(res.body).toEqual({ received: true, outcome: 'paid' });
+      expect((await webhook(event.body, event.headers)).body.outcome).toBe('duplicate');
+      const renewed = await subscriptionOf(t.tenantId);
+      expect(renewed.current_period_start.getTime()).toBe(end.getTime());
+      // a second scheduler run asks nothing more
+      await engine.runRenewals(new Date(end.getTime() - 46 * HOUR), { only: [sub.id] });
+      expect(
+        fake.requests.filter(
+          (r) => r.path === '/v1/payments/create/recurring' && r.body?.token === sub.token,
+        ),
+      ).toHaveLength(1);
+    });
 
-  it('the webhook refuses a bad signature and acts on each event id once', async () => {
-    const t = await freeOrg('rzp-hook');
-    const { started } = await startAndPay(t, 'pro');
-    const sub = started.body.checkout.subscription_id;
-    const forged = fake.webhook('subscription.activated', sub, { secret: 'not-the-secret' });
-    const refused = await webhook(forged.body, forged.headers);
-    expect([refused.status, refused.body.code]).toEqual([400, 'payment-verification-failed']);
-    const unsigned = fake.webhook('subscription.activated', sub);
-    const noSig = await webhook(unsigned.body, { 'content-type': 'application/json' });
-    expect(noSig.status).toBe(400);
-    // the signature is over the exact bytes: one more space is a different body
-    const tampered = await webhook(`${unsigned.body} `, unsigned.headers);
-    expect(tampered.status).toBe(400);
-    expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('free');
-    // signed: the plan is Pro without any call from the browser
-    const eventId = `evt_${uniq()}`;
-    const first = await send('subscription.activated', sub, { eventId });
-    expect([first.status, first.body]).toEqual([200, { received: true, outcome: 'activated' }]);
-    expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('pro');
-    const replay = await send('subscription.activated', sub, { eventId });
-    expect([replay.status, replay.body.outcome]).toEqual([200, 'duplicate']);
-    const charged = await send('subscription.charged', sub);
-    expect(charged.body.outcome).toBe('unchanged');
-    const audit = await auditActions(t.tenantId);
-    expect(audit.filter((a) => a.action === 'plan.changed')).toHaveLength(1);
-    expect(audit.find((a) => a.action === 'plan.changed')).toMatchObject({
-      actor_type: 'system',
-      meta: { cause: 'webhook', event: 'subscription.activated' },
+    it('a renewal settled without a webhook is found by polling; a failed one is tried again', async () => {
+      const t = await freeOrg('rzp-poll');
+      await onPlan(t, 'pro');
+      const sub = await subscriptionOf(t.tenantId);
+      const end: Date = sub.current_period_end;
+      await engine.runRenewals(new Date(end.getTime() - 47 * HOUR), { only: [sub.id] });
+      const pay = await ownerSql(
+        `select provider_payment_id from identity.billing_payment where subscription_id = $1 and status = 'pending'`,
+        [sub.id],
+      );
+      fake.settle(pay.rows[0].provider_payment_id, 'failed');
+      // an hour later the scheduler asks Razorpay: failed, past due, the next attempt 48 hours on
+      const r = await engine.runRenewals(new Date(end.getTime() - 45 * HOUR), { only: [sub.id] });
+      expect(r.polled).toBe(1);
+      const s = await subscriptionOf(t.tenantId);
+      expect(s).toMatchObject({ status: 'past_due', renewal_attempts: 1 });
+      // Razorpay refuses the next attempt outright (4xx): failed again, at once
+      fake.failRecurring = { status: 400, description: 'The token is not active' };
+      await engine.runRenewals(new Date(s.next_charge_at.getTime() + 60_000), { only: [sub.id] });
+      fake.failRecurring = null;
+      expect((await subscriptionOf(t.tenantId)).renewal_attempts).toBe(2);
+      const failed = await ownerSql(
+        `select failure_reason from identity.billing_payment where subscription_id = $1 and status = 'failed' order by created_at`,
+        [sub.id],
+      );
+      expect(failed.rows.map((x) => x.failure_reason)).toEqual([
+        'Payment failed due to insufficient balance',
+        'The token is not active',
+      ]);
     });
-    const events = await ownerSql(
-      `select event, outcome, tenant_id::text as tenant_id from identity.billing_event where subscription_id = $1 order by received_at`,
-      [sub],
-    );
-    expect(events.rows.map((r) => [r.event, r.outcome])).toEqual([
-      ['subscription.activated', 'activated'],
-      ['subscription.charged', 'unchanged'],
-    ]);
-    // a subscription that is not ours (another integration on the same Razorpay account): acknowledged, ignored
-    const foreign = await webhook(
-      ...((w) => [w.body, w.headers] as const)(
-        fake.webhook('subscription.charged', 'sub_NOTOURS000001'),
-      ),
-    );
-    expect([foreign.status, foreign.body.outcome]).toEqual([200, 'unknown_subscription']);
-  });
 
-  it('a failed renewal keeps the plan for the grace, notifies the Administrators, and recovers when paid', async () => {
-    const t = await freeOrg('rzp-dunning');
-    const sub = await onPlan(t, 'starter');
-    fake.setStatus(sub, 'pending');
-    const failed = await send('subscription.pending', sub);
-    expect([failed.status, failed.body.outcome]).toEqual([200, 'grace']);
-    const today = new Date().toISOString().slice(0, 10);
-    expect(await planRow(t.tenantId)).toMatchObject({ contract_end: today, grace_days: 7 });
-    const plan = await t.admin.get('/v1/plan');
-    expect(plan.body.plan.key).toBe('starter');
-    expect(plan.body.subscription).toMatchObject({
-      payment_state: 'payment_failed',
-      update_payment_url: expect.stringMatching(/^https:\/\/rzp\.io\//),
+    it('a yearly renewal above INR 15,000 is never auto-debited: the customer approves it in Razorpay Checkout', async () => {
+      const t = await freeOrg('rzp-yearly');
+      await onPlan(t, 'starter', 'yearly');
+      const sub = await subscriptionOf(t.tenantId);
+      const end: Date = sub.current_period_end;
+      await engine.runRenewals(new Date(end.getTime() - 7 * DAY + HOUR), { only: [sub.id] });
+      expect(
+        fake.requests.some(
+          (r) => r.path === '/v1/payments/create/recurring' && r.body?.token === sub.token,
+        ),
+      ).toBe(false);
+      expect((await subscriptionOf(t.tenantId)).status).toBe('pending_approval');
+      const approve = await t.admin.post('/v1/plan/subscription/approve-renewal');
+      expect(approve.status, approve.raw).toBe(200);
+      const checkout = approve.body.checkout;
+      expect(checkout).toMatchObject({
+        provider: 'razorpay',
+        amount: 4_128_820,
+        recurring: true,
+        customer_id: sub.customer,
+      });
+      const paid = fake.pay(checkout.order_id);
+      const confirmed = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+      });
+      expect(confirmed.status, confirmed.raw).toBe(200);
+      const after = await subscriptionOf(t.tenantId);
+      expect(after.status).toBe('active');
+      expect(after.current_period_start.getTime()).toBe(end.getTime());
+      // the new approval renewed the mandate: the old token is cancelled at Razorpay
+      expect(after.token).not.toBe(sub.token);
+      expect(
+        (fake.tokens.get(sub.token)!.recurring_details as Record<string, unknown>).status,
+      ).toBe('cancelled');
     });
-    const graceEnds = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
-    expect(plan.body.contract.grace_ends_on).toBe(graceEnds);
-    // the Administrators' notification, once (a second failure event does not repeat it)
-    const again = await send('payment.failed', sub, {
-      payment: { id: 'pay_FAILED000001', status: 'failed' },
-    });
-    expect(again.body.outcome).toBe('in_grace');
-    const events = testPorts.outbox.events.filter(
-      (e) => e.type === 'plan.payment_failed' && e.aggregateId === t.tenantId,
-    );
-    expect(events).toHaveLength(1);
-    expect(events[0]!.payload).toMatchObject({ plan: 'Starter', graceEndsOn: graceEnds });
-    expect((await auditActions(t.tenantId)).map((a) => a.action)).toContain('plan.payment_failed');
-    // an OLD activation delivered late: the state applied is Razorpay's current one (still pending)
-    const late = await send('subscription.activated', sub, {
-      createdAt: Math.floor(Date.now() / 1000) - 86_400,
-    });
-    expect(late.body.outcome).toBe('in_grace');
-    expect((await planRow(t.tenantId)).contract_end).toBe(today);
-    // the card was updated in Razorpay and charged: recovered
-    fake.setStatus(sub, 'active');
-    const recovered = await send('subscription.charged', sub);
-    expect(recovered.body.outcome).toBe('activated');
-    expect(await planRow(t.tenantId)).toMatchObject({
-      plan_key: 'starter',
-      contract_end: null,
-      grace_days: null,
-    });
-    expect((await t.admin.get('/v1/plan')).body.subscription.payment_state).toBe('paid');
-    const ops = (await operatorActions(t.tenantId)).filter(
-      (o) => o.action === 'operator.organisation.plan_payment',
-    );
-    expect(ops.map((o) => o.detail.change)).toEqual(['grace', 'recovered']);
-  });
 
-  it('halted and past the grace: the Free limits apply; the contract job records the lapse once', async () => {
-    const t = await freeOrg('rzp-halted');
-    const sub = await onPlan(t, 'pro');
-    fake.setStatus(sub, 'halted');
-    expect((await send('subscription.halted', sub)).body.outcome).toBe('grace');
-    // eight days later (the end date moved back instead of the clock)
-    await ownerSql(
-      `update identity.tenant_plan set contract_start = current_date - 40, contract_end = current_date - 9
-        where tenant_id = $1`,
-      [t.tenantId],
-    );
-    const lapsed = await t.admin.get('/v1/plan');
-    expect([lapsed.body.plan.key, lapsed.body.warnings]).toEqual(['free', ['lapsed']]);
-  });
+    it('Razorpay unreachable: 502 and the checkout leaves nothing behind', async () => {
+      const t = await freeOrg('rzp-down');
+      fake.failNext = { status: 503, count: 1 };
+      const res = await t.admin.post('/v1/plan/checkout', { plan: 'starter' });
+      fake.failNext = null;
+      expect([res.status, res.body.code]).toEqual([502, 'payment-provider-error']);
+      const subs = await ownerSql(
+        `select status from identity.plan_subscription where tenant_id = $1`,
+        [t.tenantId],
+      );
+      expect(subs.rows.map((r) => r.status)).toEqual(['abandoned']);
+    });
 
-  it('Cancel subscription: at the end of the period, then the grace and Free', async () => {
-    const t = await freeOrg('rzp-cancel');
-    const sub = await onPlan(t, 'starter');
-    const res = await t.admin.post('/v1/plan/subscription/cancel');
-    expect(res.status, res.raw).toBe(200);
-    expect(res.body.subscription).toMatchObject({ cancel_at_period_end: true, renews_on: null });
-    expect(res.body.plan.key).toBe('starter');
-    const call = fake.requests.findLast((r) => r.path === `/v1/subscriptions/${sub}/cancel`);
-    expect(call?.body).toEqual({ cancel_at_cycle_end: 1 });
-    const twice = await t.admin.post('/v1/plan/subscription/cancel');
-    expect([twice.status, twice.body.code]).toEqual([409, 'conflict']);
-    expect((await auditActions(t.tenantId)).map((a) => a.action)).toContain(
-      'plan.subscription_cancelled',
-    );
-    // the end of the period: Razorpay cancels and tells us
-    fake.setStatus(sub, 'cancelled', { current_end: Math.floor(Date.now() / 1000) - 60 });
-    expect((await send('subscription.cancelled', sub)).body.outcome).toBe('grace');
-    const plan = await t.admin.get('/v1/plan');
-    expect(plan.body.subscription.payment_state).toBe('cancelled');
-    expect((await planRow(t.tenantId)).contract_end).toBe(new Date().toISOString().slice(0, 10));
-    // nothing to cancel any more
-    const none = await t.admin.post('/v1/plan/subscription/cancel');
-    expect(none.status).toBe(409);
-  });
+    it('the deprecated webhook URL of 0.6.x still checks the signature (a bad one is 400)', async () => {
+      const res = await webhook(
+        '{"event":"payment.captured","payload":{}}',
+        { 'content-type': 'application/json', 'x-razorpay-signature': '0'.repeat(64) },
+        '/v1/billing/razorpay/webhook',
+      );
+      expect([res.status, res.body.code]).toEqual([400, 'payment-verification-failed']);
+    });
 
-  it('Change plan: a new subscription replaces the current one once paid, and the old one is cancelled', async () => {
-    const t = await freeOrg('rzp-change');
-    const oldSub = await onPlan(t, 'starter');
-    const same = await t.admin.post('/v1/plan/checkout', { plan: 'starter' });
-    expect([same.status, same.body.code]).toEqual([409, 'conflict']);
-    const { paid } = await startAndPay(t, 'pro');
-    // until the new payment is verified the plan stays
-    expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('starter');
-    const res = await t.admin.post('/v1/plan/checkout/confirm', paid);
-    expect([res.status, res.body.plan.key, res.body.subscription.subscription_id]).toEqual([
-      200,
-      'pro',
-      paid.razorpay_subscription_id,
-    ]);
-    expect(fake.subscriptions.get(oldSub)!.status).toBe('cancelled');
-    // a late event of the replaced subscription changes nothing
-    const late = await send('subscription.cancelled', oldSub);
-    expect(late.body.outcome).toBe('not_current');
-    expect((await planRow(t.tenantId)).plan_key).toBe('pro');
-    // the invoices of both subscriptions, with Razorpay's hosted pages
-    const invoices = await t.admin.get('/v1/plan/invoices');
-    expect(invoices.status).toBe(200);
-    const paidOnes = invoices.body.data.filter((i: { status: string }) => i.status === 'paid');
-    expect(paidOnes).toHaveLength(2);
-    expect(paidOnes[0]).toMatchObject({
-      currency: 'INR',
-      url: expect.stringMatching(/^https:\/\//),
-    });
-  });
+    // ----------------------------------------------------------------- paid creation: pay first
 
-  it('Razorpay unreachable: 502, nothing recorded, and the webhook is delivered again', async () => {
-    const t = await freeOrg('rzp-down');
-    const { started } = await startAndPay(t, 'starter');
-    const sub = started.body.checkout.subscription_id;
-    fake.failNext = { status: 503, count: 3 };
-    const eventId = `evt_${uniq()}`;
-    const down = await send('subscription.activated', sub, { eventId });
-    expect([down.status, down.body.code]).toEqual([502, 'payment-provider-error']);
-    const again = await send('subscription.activated', sub, { eventId });
-    expect([again.status, again.body.outcome]).toEqual([200, 'activated']);
-    // a read is retried: one 5xx in between is absorbed
-    fake.failNext = { status: 500, count: 1 };
-    const retried = await send('subscription.charged', sub);
-    expect([retried.status, retried.body.outcome]).toEqual([200, 'unchanged']);
-    expect(fake.failNext).toBeNull();
-  });
-
-  // --------------------------------------------------------------------------------- soft limit
-
-  it('the soft limit of a paid card plan: over the limit for 30 days up to 20 % more, then refused', async () => {
-    const t = await freeOrg('rzp-soft');
-    await onPlan(t, 'starter');
-    const cats = await t.admin.get('/v1/categories?limit=200');
-    const category = cats.body.data.find((c: { kind: string }) => c.kind === 'asset').id;
-    const statuses = await t.admin.get('/v1/status-labels?limit=200');
-    const def = statuses.body.data.find((s: { is_default: boolean }) => s.is_default).id;
-    await insertAssets(t.tenantId, category, def, 500, {
-      tagPrefix: `S${Date.now().toString(36)}-`,
-    });
-    const over = await t.admin.post('/v1/assets', {
-      category_id: category,
-      name: 'Over the limit',
-    });
-    expect(over.status, over.raw).toBe(201);
-    const plan = await t.admin.get('/v1/plan');
-    expect(plan.body.warnings).toContain('assets_over_limit');
-    expect(plan.body.soft_limit).toMatchObject({ assets_ceiling: 600 });
-    expect(
-      Date.parse(plan.body.soft_limit.ends_at) - Date.parse(plan.body.soft_limit.over_since),
-    ).toBe(30 * 86_400_000);
-    // 31 days later (the assets made older instead of the clock): refused like a hard limit
-    await ownerTenantSql(
-      t.tenantId,
-      `update app.asset set created_at = created_at - interval '31 days'`,
-    );
-    const refused = await t.admin.post('/v1/assets', { category_id: category, name: 'Too late' });
-    expect([refused.status, refused.body.code]).toEqual([403, 'plan-limit-reached']);
-    // a Free organisation keeps the hard limit
-    const free = await freeOrg('rzp-soft-free');
-    const freeCats = await free.admin.get('/v1/categories?limit=200');
-    const freeStatuses = await free.admin.get('/v1/status-labels?limit=200');
-    await insertAssets(
-      free.tenantId,
-      freeCats.body.data.find((c: { kind: string }) => c.kind === 'asset').id,
-      freeStatuses.body.data.find((s: { is_default: boolean }) => s.is_default).id,
-      250,
-      { tagPrefix: `G${Date.now().toString(36)}-` },
-    );
-    const hard = await free.admin.post('/v1/assets', {
-      category_id: freeCats.body.data.find((c: { kind: string }) => c.kind === 'asset').id,
-    });
-    expect(hard.status).toBe(403);
-  });
-
-  // ----------------------------------------------------------------- paid creation: pay first
-
-  it('sign-up on a paid plan: 202 with the checkout, then created on the plan that was paid', async () => {
-    const email = `rzp-signup-${uniq()}@signup.example`;
-    const res = await new Client(app).post('/v1/signup', {
-      display_name: 'Ana Silva',
-      email,
-      password: 'Sign-up test passphrase 2026',
-      form_token: await signups.formToken(Date.now() - 10_000),
-      website: '',
-    });
-    expect(res.status).toBe(202);
-    const mail = sent.filter((m) => m.to === email).at(-1)!;
-    const token = decodeURIComponent(
-      /\/signup\/verify\?token=([A-Za-z0-9_%-]+)/.exec(mail.text)![1]!,
-    );
-    await new Client(app).post('/v1/signup/verify', { token });
-    await new Client(app).post('/v1/signup/password', {
-      token,
-      password: 'Sign-up test passphrase 2026',
-    });
-    const browser = new Client(app);
-    const first = await browser.post('/v1/signup/checkout', {
-      token,
-      plan: 'starter',
-      organisation_name: `Paid ${uniq()}`,
-    });
-    expect([first.status, first.body.status], first.raw).toEqual([202, 'payment_required']);
-    expect(first.body.checkout).toMatchObject({ plan: 'starter', prefill: { email } });
-    expect(first.body.checkout.notes.signup_id).toBeTruthy();
-    // a payment of ANOTHER sign-up is refused
-    const otherSub = (await startAndPay(await freeOrg('rzp-other'), 'starter')).paid;
-    const stolen = await browser.post('/v1/signup/checkout', {
-      token,
-      plan: 'starter',
-      ...otherSub,
-    });
-    expect([stolen.status, stolen.body.code]).toEqual([400, 'payment-verification-failed']);
-    const paid = fake.pay(first.body.checkout.subscription_id);
-    const created = await browser.post('/v1/signup/checkout', { token, plan: 'starter', ...paid });
-    expect(created.status, created.raw).toBe(201);
-    const tenantId = created.body.user?.tenant_id ?? created.body.tenant?.id;
-    const row = await ownerSql(
-      `select p.plan_key, p.payment, p.provider, p.provider_ref, s.tenant_id::text as sub_tenant
-         from identity.tenant_plan p join identity.billing_subscription s on s.subscription_id = p.provider_ref
+    it('sign-up on a paid plan: 202 with the checkout, then created on the plan that was paid', async () => {
+      const email = `rzp-signup-${uniq()}@signup.example`;
+      const res = await new Client(app).post('/v1/signup', {
+        display_name: 'Ana Silva',
+        email,
+        password: 'Sign-up test passphrase 2026',
+        form_token: await signups.formToken(Date.now() - 10_000),
+        website: '',
+      });
+      expect(res.status).toBe(202);
+      const mail = sent.filter((m) => m.to === email).at(-1)!;
+      const token = decodeURIComponent(
+        /\/signup\/verify\?token=([A-Za-z0-9_%-]+)/.exec(mail.text)![1]!,
+      );
+      await new Client(app).post('/v1/signup/verify', { token });
+      await new Client(app).post('/v1/signup/password', {
+        token,
+        password: 'Sign-up test passphrase 2026',
+      });
+      const browser = new Client(app);
+      const first = await browser.post('/v1/signup/checkout', {
+        token,
+        plan: 'starter',
+        organisation_name: `Paid ${uniq()}`,
+      });
+      expect([first.status, first.body.status], first.raw).toEqual([202, 'payment_required']);
+      expect(first.body.checkout).toMatchObject({
+        plan: 'starter',
+        provider: 'razorpay',
+        prefill: { email },
+      });
+      expect(first.body.checkout.notes.signup_id).toBeTruthy();
+      // a payment of ANOTHER checkout is refused
+      const otherCheckout = await startCheckout(await freeOrg('rzp-other'), 'starter');
+      const otherPaid = fake.pay(otherCheckout.order_id);
+      const stolen = await browser.post('/v1/signup/checkout', {
+        token,
+        plan: 'starter',
+        checkout_id: otherCheckout.checkout_id,
+        ...otherPaid,
+      });
+      expect([stolen.status, stolen.body.code]).toEqual([400, 'payment-verification-failed']);
+      const paid = fake.pay(first.body.checkout.order_id);
+      const created = await browser.post('/v1/signup/checkout', {
+        token,
+        plan: 'starter',
+        checkout_id: first.body.checkout.checkout_id,
+        ...paid,
+      });
+      expect(created.status, created.raw).toBe(201);
+      const row = await ownerSql(
+        `select p.plan_key, p.payment, p.provider, s.tenant_id::text = p.tenant_id::text as attached,
+              (select count(*)::int from identity.billing_invoice i where i.subscription_id = s.id and i.tenant_id = p.tenant_id) as invoices
+         from identity.tenant_plan p join identity.plan_subscription s on s.reference = p.provider_ref
         where p.signup_email = $1`,
-      [email],
-    );
-    expect(row.rows[0]).toMatchObject({
-      plan_key: 'starter',
-      payment: 'card',
-      provider: 'razorpay',
-      provider_ref: paid.razorpay_subscription_id,
+        [email],
+      );
+      expect(row.rows[0]).toEqual({
+        plan_key: 'starter',
+        payment: 'card',
+        provider: 'razorpay',
+        attached: true,
+        invoices: 1,
+      });
     });
-    if (tenantId) expect(row.rows[0].sub_tenant).toBe(tenantId);
-  });
 
-  it('Create an organisation in the app on a paid plan: pay first, then created and switched', async () => {
-    const t = await freeOrg('rzp-inapp');
-    const name = `Second ${uniq()}`;
-    const first = await t.admin.post('/v1/auth/new-organisation', {
-      organisation_name: name,
-      plan: 'pro',
+    it('Create an organisation in the app on a paid plan: pay first, then created and switched', async () => {
+      const t = await freeOrg('rzp-inapp');
+      const name = `Second ${uniq()}`;
+      const first = await t.admin.post('/v1/auth/new-organisation', {
+        organisation_name: name,
+        plan: 'pro',
+      });
+      expect([first.status, first.body.status], first.raw).toEqual([202, 'payment_required']);
+      const paid = fake.pay(first.body.checkout.order_id);
+      const created = await t.admin.post('/v1/auth/new-organisation', {
+        organisation_name: name,
+        plan: 'pro',
+        checkout_id: first.body.checkout.checkout_id,
+        ...paid,
+      });
+      expect(created.status, created.raw).toBe(201);
+      const row = await ownerSql(
+        `select p.plan_key, p.provider from identity.tenant_plan p
+         join identity.plan_subscription s on s.reference = p.provider_ref and s.tenant_id = p.tenant_id
+        where s.reference = $1`,
+        [first.body.checkout.subscription_id],
+      );
+      expect(row.rows[0]).toEqual({ plan_key: 'pro', provider: 'razorpay' });
     });
-    expect([first.status, first.body.status], first.raw).toEqual([202, 'payment_required']);
-    const paid = fake.pay(first.body.checkout.subscription_id);
-    const created = await t.admin.post('/v1/auth/new-organisation', {
-      organisation_name: name,
-      plan: 'pro',
-      ...paid,
-    });
-    expect(created.status, created.raw).toBe(201);
-    const row = await ownerSql(
-      `select p.plan_key, p.provider from identity.tenant_plan p
-         join identity.billing_subscription s on s.subscription_id = p.provider_ref
-        where s.subscription_id = $1 and s.tenant_id = p.tenant_id`,
-      [paid.razorpay_subscription_id],
-    );
-    expect(row.rows[0]).toEqual({ plan_key: 'pro', provider: 'razorpay' });
-  });
 
-  it('the webhook secret never reaches an answer or the event log', async () => {
-    const t = await freeOrg('rzp-secret');
-    const sub = await onPlan(t, 'starter');
-    const res = await send('subscription.charged', sub);
-    expect(JSON.stringify(res.body)).not.toContain(FAKE_WEBHOOK_SECRET);
-    const rows = await ownerSql(`select * from identity.billing_event where subscription_id = $1`, [
-      sub,
-    ]);
-    expect(JSON.stringify(rows.rows)).not.toContain(FAKE_WEBHOOK_SECRET);
-  });
-});
+    it('the key secret and the webhook secret never reach an answer or the database in clear', async () => {
+      const { op } = await signedInOperator(app, 'razorpay-read');
+      const list = await op.get('/v1/operator/payment-providers');
+      expect(list.raw).not.toContain(fake.keySecret);
+      expect(list.raw).not.toContain(fake.webhookSecret);
+      const mine = list.body.data.find((p: { id: string }) => p.id === providerId);
+      expect(mine.secrets).toEqual([
+        { name: 'key_secret', set: true, last4: fake.keySecret.slice(-4) },
+        { name: 'webhook_secret', set: true, last4: fake.webhookSecret.slice(-4) },
+      ]);
+      const stored = await ownerSql(
+        `select encode(secret_ciphertext, 'escape') as c from identity.payment_provider where id = $1`,
+        [providerId],
+      );
+      expect(stored.rows[0].c).not.toContain(fake.keySecret);
+      const audit = await ownerSql(
+        `select detail::text as d from identity.operator_audit where detail->>'provider_id' = $1`,
+        [providerId],
+      );
+      for (const r of audit.rows) {
+        expect(r.d).not.toContain(fake.keySecret);
+        expect(r.d).not.toContain(fake.webhookSecret);
+      }
+      const events = await ownerSql(`select * from identity.payment_event where provider_id = $1`, [
+        providerId,
+      ]);
+      expect(JSON.stringify(events.rows)).not.toContain(fake.webhookSecret);
+    });
+  },
+);

@@ -331,16 +331,17 @@ const envSchema = z
      */
     SIGNUP_ENABLED: z.stringbool().optional(),
     /**
-     * The payment provider behind card plans. `razorpay` (plan decision 33, ED-79): Razorpay subscriptions, Checkout
-     * and signed webhooks; `fake`: a built-in placeholder that activates a paid plan without any payment (development
-     * and tests only: refused when NODE_ENV=production); `none`: no online checkout. Unset: `fake` in development and
-     * tests, `none` in production.
+     * Card plans (ED-85, plan decision 36): the payment providers are managed by the operator in the console (keys
+     * encrypted in the database, never in the environment). This setting is only a switch: `none` turns online
+     * checkout off; `fake` (and unset outside production) adds a built-in placeholder provider used when no provider
+     * of the console routes (development and tests only: refused when NODE_ENV=production); `razorpay` is the value of
+     * 0.6.x and now means the same as unset (the console's providers; the RAZORPAY_* keys are no longer read by the
+     * api, see `cli billing:provider-import-env`).
      */
     PAYMENT_PROVIDER: z.enum(['none', 'fake', 'razorpay']).optional(),
     /**
-     * Razorpay (ED-79). The key id is public (Razorpay Checkout in the browser gets it); the key secret and the
-     * webhook secret are secrets: `RAZORPAY_KEY_SECRET` / `RAZORPAY_WEBHOOK_SECRET` or their `_FILE` forms (Docker
-     * secrets), read through `readSecret`, never logged. Required when PAYMENT_PROVIDER=razorpay.
+     * Development and tests only (ED-85): `cli billing:provider-import-env` copies these into a provider of the
+     * console (encrypted), and `apps/api/scripts/razorpay-live-test.mjs` reads them. The api itself never reads them.
      */
     RAZORPAY_KEY_ID: z
       .string()
@@ -350,32 +351,81 @@ const envSchema = z
     RAZORPAY_KEY_SECRET_FILE: z.string().min(1).optional(),
     RAZORPAY_WEBHOOK_SECRET: z.string().min(8).max(200).optional(),
     RAZORPAY_WEBHOOK_SECRET_FILE: z.string().min(1).optional(),
+    /**
+     * The API's public address as the payment providers call it (ED-85): the operator console shows each provider's
+     * webhook URL as `<this>/v1/billing/webhooks/<provider id>`. Unset: WEB_BASE_URL (the web and the API share an
+     * origin behind the edge).
+     */
+    API_PUBLIC_URL: z.url().optional(),
     /** Razorpay's API (tests and the fake Razorpay server only; https://api.razorpay.com in every real use). */
     RAZORPAY_API_BASE_URL: z.url().default('https://api.razorpay.com'),
     /**
-     * The Razorpay plan of each card plan and interval (`plan_...`, made by `cli billing:razorpay-sync-plans` from the
-     * prices the founder sets, F-23). Unset = that plan and interval has no price yet and cannot be bought.
+     * Renewals (ED-85): a renewal charge on a saved payment method is requested this many hours before the renewal
+     * date. India's e-mandate rules need a pre-debit notification at least 24 hours before the debit, and Razorpay
+     * debits a card mandate about 36 hours after the request: 48 leaves a margin.
      */
-    RAZORPAY_PLAN_STARTER_MONTHLY: z
-      .string()
-      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
-      .optional(),
-    RAZORPAY_PLAN_STARTER_YEARLY: z
-      .string()
-      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
-      .optional(),
-    RAZORPAY_PLAN_PRO_MONTHLY: z
-      .string()
-      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
-      .optional(),
-    RAZORPAY_PLAN_PRO_YEARLY: z
-      .string()
-      .regex(/^plan_[A-Za-z0-9]{6,40}$/)
-      .optional(),
+    BILLING_DEBIT_LEAD_HOURS: z.coerce.number().int().min(25).max(240).default(48),
     /**
+     * A renewal above the limit of automatic debits (RBI: INR 15,000, `BILLING_AFA_LIMIT_MINOR`) needs the customer's
+     * own authentication: "Approve your renewal" is mailed this many days before the renewal date.
+     */
+    BILLING_APPROVAL_LEAD_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+    /**
+     * The customer's country for routing and currency while it has no billing details (a sign-up, an organisation that
+     * never entered them): the Cloud cell's country (ED-85). ISO 3166-1 alpha-2.
+     */
+    BILLING_DEFAULT_COUNTRY: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .default('IN'),
+    /** The largest renewal charged without the customer (minor units of INR; RBI e-mandate limit, INR 15,000). */
+    BILLING_AFA_LIMIT_MINOR: z.coerce.number().int().min(0).default(1_500_000),
+    /** Hours after a failed renewal charge before each new attempt (comma list; the attempts stop with the grace). */
+    BILLING_RETRY_HOURS: z
+      .string()
+      .regex(/^\d{1,3}(,\d{1,3})*$/)
+      .default('48,72'),
+    /**
+     * Our GST tax invoices (ED-85): the supplier's legal name, address, GSTIN and GST state code (two digits: the place
+     * of supply decides CGST + SGST or IGST). Placeholders until the founder gives them (FOUNDER-TODO).
+     */
+    BILLING_SUPPLIER_LEGAL_NAME: z
+      .string()
+      .min(1)
+      .max(200)
+      .default('Supplier legal name not set (BILLING_SUPPLIER_LEGAL_NAME)'),
+    BILLING_SUPPLIER_ADDRESS: z
+      .string()
+      .min(1)
+      .max(400)
+      .default('Supplier address not set (BILLING_SUPPLIER_ADDRESS)'),
+    BILLING_SUPPLIER_GSTIN: z
+      .string()
+      .regex(/^[0-9]{2}[A-Z0-9]{13}$/, 'must be a 15-character GSTIN')
+      .optional(),
+    BILLING_SUPPLIER_STATE_CODE: z
+      .string()
+      .regex(/^[0-9]{2}$/)
+      .optional(),
+    /** The SAC of the service on the invoices (998314: IT infrastructure and network management, hosting). */
+    BILLING_SAC_CODE: z
+      .string()
+      .regex(/^[0-9]{4,8}$/)
+      .default('998314'),
+    /** GST rate in basis points (1800 = 18 %). */
+    BILLING_GST_RATE_BP: z.coerce.number().int().min(0).max(10000).default(1800),
+    /** Invoice and credit-note number prefixes (`AT/2627/00001`; GST allows 16 characters). */
+    BILLING_INVOICE_PREFIX: z
+      .string()
+      .regex(/^[A-Z0-9]{1,4}$/)
+      .default('AT'),
+    BILLING_CREDIT_NOTE_PREFIX: z
+      .string()
+      .regex(/^[A-Z0-9]{1,4}$/)
+      .default('CN') /**
      * Days a card plan keeps working after a renewal payment failed (or the subscription was halted, cancelled or
      * completed) before the Free limits apply (ED-79; the organisation's Administrators are told at once).
-     */
+     */,
     BILLING_PAYMENT_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(7),
     /**
      * "Delete my account" (M6-MOBL-02, ED-80): days between a deleted account being switched off and its personal
@@ -463,34 +513,6 @@ const envSchema = z
           'false is for local development only and is refused when NODE_ENV=production (serve the app over HTTPS)',
       });
     }
-    if (env.PAYMENT_PROVIDER === 'razorpay') {
-      if (!env.RAZORPAY_KEY_ID)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['RAZORPAY_KEY_ID'],
-          message: 'required when PAYMENT_PROVIDER=razorpay',
-        });
-      if (!env.RAZORPAY_KEY_SECRET && !env.RAZORPAY_KEY_SECRET_FILE)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['RAZORPAY_KEY_SECRET'],
-          message:
-            'RAZORPAY_KEY_SECRET or RAZORPAY_KEY_SECRET_FILE is required when PAYMENT_PROVIDER=razorpay',
-        });
-      if (!env.RAZORPAY_WEBHOOK_SECRET && !env.RAZORPAY_WEBHOOK_SECRET_FILE)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['RAZORPAY_WEBHOOK_SECRET'],
-          message:
-            'RAZORPAY_WEBHOOK_SECRET or RAZORPAY_WEBHOOK_SECRET_FILE is required when PAYMENT_PROVIDER=razorpay',
-        });
-      if (env.NODE_ENV === 'production' && !env.RAZORPAY_API_BASE_URL.startsWith('https://'))
-        ctx.addIssue({
-          code: 'custom',
-          path: ['RAZORPAY_API_BASE_URL'],
-          message: 'must be an https:// URL when NODE_ENV=production',
-        });
-    }
     if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake') {
       ctx.addIssue({
         code: 'custom',
@@ -545,16 +567,18 @@ export function signupEnabled(config: Pick<AppConfig, 'SIGNUP_ENABLED' | 'NODE_E
 }
 
 /**
- * The payment provider in use (ED-77, ED-79): `razorpay` when set, else `PAYMENT_PROVIDER`, else `fake` outside
- * production and `none` in it.
+ * How online checkout works on this server (ED-85): `none` = switched off; `console` = only the providers the
+ * operator added in the console; `console+fake` = those, and the built-in fake provider when none of them routes
+ * (development and tests: `PAYMENT_PROVIDER=fake`, or unset outside production).
  */
-export function paymentProviderName(
+export function paymentMode(
   config: Pick<AppConfig, 'PAYMENT_PROVIDER' | 'NODE_ENV'>,
-): 'none' | 'fake' | 'razorpay' {
-  if (config.PAYMENT_PROVIDER === 'razorpay') return 'razorpay';
+): 'none' | 'console' | 'console+fake' {
+  if (config.PAYMENT_PROVIDER === 'none') return 'none';
   // `fake` is refused at start-up in production (envSchema); never assume it there.
-  if (config.NODE_ENV === 'production') return 'none';
-  return config.PAYMENT_PROVIDER ?? 'fake';
+  if (config.NODE_ENV === 'production') return 'console';
+  if (config.PAYMENT_PROVIDER === 'razorpay') return 'console';
+  return 'console+fake';
 }
 
 /** The reminder days of PLAN_REMINDER_DAYS, largest first, without duplicates. */

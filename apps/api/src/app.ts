@@ -6,7 +6,7 @@ import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fa
 import { Logger } from 'nestjs-pino';
 import { AppModule, type AppModuleOptions } from './app.module.js';
 import { clientInfo, SupportSessionService } from './auth/index.js';
-import { RAZORPAY_WEBHOOK_PATH } from './billing/razorpay-webhook.controller.js';
+import { WEBHOOK_PATH_PATTERN } from './billing/razorpay-webhook.controller.js';
 import type { AppConfig } from './config/env.js';
 import { toFastifyTrustProxy } from './config/trust-proxy.js';
 import { registerHttpObservability } from './observability/index.js';
@@ -54,17 +54,17 @@ function registerFileBodyParser(fastify: FastifyInstance): void {
   });
 }
 
-/** The largest webhook body kept raw (Razorpay's events are a few KB). */
+/** The largest webhook body kept raw (the providers' events are a few KB). */
 const WEBHOOK_MAX_BYTES = 256 * 1024;
 
 /**
- * Razorpay's webhook (ED-79) is signed over its exact bytes, so the raw body of THAT path is read once before parsing
+ * The payment providers' webhooks (ED-79, ED-85) are signed over their exact bytes, so the raw body of THOSE paths is read once before parsing
  * and kept next to the parsed one (`request.rawBody`); the same bytes then go to the normal JSON parser (its limits
  * and prototype-poisoning checks unchanged). No other route keeps a copy.
  */
 function registerRawWebhookBody(fastify: FastifyInstance): void {
   fastify.addHook('preParsing', async (request, _reply, payload) => {
-    if (request.method !== 'POST' || request.url.split('?')[0] !== RAZORPAY_WEBHOOK_PATH) {
+    if (request.method !== 'POST' || !WEBHOOK_PATH_PATTERN.test(request.url.split('?')[0] ?? '')) {
       return payload;
     }
     const chunks: Buffer[] = [];

@@ -145,12 +145,8 @@ The lawyer and the pictures take the longest.
       amends plan decision 33): Razorpay, Stripe, Cashfree and PayU; the operator adds, enables, disables and removes
       them, enters their keys there and sets which one is used (for example per currency). Providers **only receive
       payments**: plans, prices, renewals, grace, invoices and GST are ours. Renewals charge the saved card or UPI
-      AutoPay mandate (RBI e-mandate rules: pre-debit notice, approval above Rs 15,000). Being built (0.7.0).
-- [ ] **For our GST invoices** (0.7.0): the company's **legal name, registered address, GSTIN and state** (for
-      CGST+SGST or IGST), and your accountant's confirmation of the **SAC code** (proposed 998314) and the 18 % rate.
-- [ ] **Provider accounts** in the company's name for each provider you want: **Stripe**, **Cashfree**, **PayU**
-      (Razorpay below). Each needs its KYC and **recurring payments / e-mandates** switched on; the keys are entered
-      later in the operator console, never sent in a chat or an email.
+      AutoPay mandate (RBI e-mandate rules: pre-debit notice, approval above Rs 15,000). Built for 0.7.0 (ED-85); your
+      items are under "Payments of 0.7.0" below.
 - [ ] **Razorpay business account** in the company's name: complete its verification (KYC: company documents, PAN,
       GSTIN, bank account) and ask for **recurring payments (card e-mandates and UPI AutoPay)** (and **international
       cards** if customers abroad should pay by card; ED-79 question 7). Razorpay Subscriptions are no longer needed.
@@ -163,13 +159,31 @@ The lawyer and the pictures take the longest.
       unfinished sign-ups are now cancelled and refunded automatically after 7 days, ED-81 question 7.)
 - [x] ~~**GST settings in Razorpay**~~: no longer needed from 0.7.0, our own GST invoices replace Razorpay's (see
       "For our GST invoices" above).
-- [ ] **Live mode** (after the KYC, the GST settings and the prices): generate the **live keys** and set up the **live
-      webhook** (`https://<api host>/v1/billing/razorpay/webhook`, the events and a secret; I give you the exact steps,
-      [engineering/razorpay.md](engineering/razorpay.md)); the key secret and the webhook secret go into the Cloud's
-      secret store, never a chat or an email.
+- [ ] **Live mode** (after the KYC, the company details and the prices): generate the **live keys** and add them in
+      the operator console (**Payment providers > Add provider**, live mode); it shows the provider's own webhook URL
+      (`https://<api host>/v1/billing/webhooks/<provider id>`) to set on the Razorpay dashboard with a secret
+      ([engineering/razorpay.md](engineering/razorpay.md)). Keys are typed into the console only, never a chat or an
+      email.
 - [x] **Provisional prices** (decision 34, 2026-12-10): Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a
       month or ₹1,09,990 a year (before GST). The test-mode plans exist; I create the live ones when the live keys
       arrive.
+
+### Payments of 0.7.0 (ED-85, plan decision 36)
+
+- [ ] **Company details for the GST invoices**: the legal name, the registered address, the **GSTIN** and the **state**
+      (it decides CGST + SGST or IGST). They go into `BILLING_SUPPLIER_LEGAL_NAME`, `BILLING_SUPPLIER_ADDRESS`,
+      `BILLING_SUPPLIER_GSTIN`, `BILLING_SUPPLIER_STATE_CODE` before live mode.
+- [ ] **Ask your accountant**: the SAC (we use **998314**) and 18 % GST; whether to file a **Letter of Undertaking**
+      for customers abroad (exports without IGST); whether the PDF needs a digital signature; the invoice number
+      prefix (`AT/2627/00001`).
+- [ ] **Razorpay**: ask Razorpay to activate **recurring payments** (card e-mandate and UPI AutoPay) on the account;
+      then in the operator console **Payment providers > Add provider** with the test keys (and later the live keys),
+      set the webhook URL it shows on the Razorpay dashboard, **Test connection**, **Enable** (razorpay.md section 2).
+- [ ] **Cancel the 0.6.x test subscriptions** on the Razorpay test dashboard (Subscriptions; they are no longer used).
+- [ ] **Stripe, Cashfree, PayU** (phase 2): open an account in the company's name for each one you want, with its KYC
+      and **recurring payments / e-mandates** switched on; the keys are added in the console later, never sent in a
+      chat or an email.
+- [ ] Answer ED-85's questions 1-8 (built as recommended meanwhile).
 
 ## 5. Later (M5-M6, the Cloud launch)
 

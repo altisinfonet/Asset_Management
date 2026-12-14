@@ -40,6 +40,7 @@ import { accountDeletionHandlers } from './account-deletion-handlers';
 import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
 import { operatorSupportRequestHandlers } from './operator-support-requests';
+import { operatorPaymentProviderHandlers } from './operator-payment-providers';
 import { pendingSignupLogin, planHandlers } from './plan-handlers';
 import {
   currentOrganisationKey,
@@ -370,6 +371,8 @@ export const handlers: HttpHandler[] = [
   ...helpHandlers,
   ...operatorHandlers,
   ...operatorSupportRequestHandlers,
+  // ED-85: the payment providers and the routing rules of the operator console
+  ...operatorPaymentProviderHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,
   // M5-LIC: software licences and the expiry alert settings

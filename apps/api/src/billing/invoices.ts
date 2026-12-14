@@ -1,0 +1,459 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import PDFDocument from 'pdfkit';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
+import { PLANS, type CardPlanKey } from '../control-plane/index.js';
+import { IdentityDb, type IdentityTx } from '../identity/index.js';
+import { uuidv7 } from '../ids/uuidv7.js';
+import { problem } from '../platform/index.js';
+import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
+import { Prisma } from '../tenancy/index.js';
+import { ControlPlaneMailer } from './control-plane-mailer.js';
+import {
+  documentNumber,
+  financialYear,
+  GST_STATES,
+  indianDay,
+  money,
+  splitTax,
+  supplyOf,
+  type SupplyType,
+} from './gst.js';
+
+/** The supplier's details as printed (a snapshot is kept on every invoice). */
+export interface SupplierDetails {
+  legal_name: string;
+  address: string;
+  gstin: string | null;
+  state_code: string | null;
+}
+
+/** The customer's details as printed (from the billing details, else the name and email of the checkout). */
+export interface CustomerDetails {
+  legal_name: string;
+  address_line1: string | null;
+  address_line2: string | null;
+  city: string | null;
+  postal_code: string | null;
+  state_code: string | null;
+  country: string;
+  gstin: string | null;
+  email: string | null;
+}
+
+export interface InvoiceRow {
+  id: string;
+  kind: 'invoice' | 'credit_note';
+  number: string;
+  financial_year: string;
+  sequence: number;
+  tenant_id: string | null;
+  signup_id: string | null;
+  subscription_id: string | null;
+  payment_id: string;
+  original_invoice_id: string | null;
+  issued_on: Date;
+  supplier: SupplierDetails;
+  customer: CustomerDetails;
+  place_of_supply: string;
+  supply_type: SupplyType;
+  sac: string;
+  description: string;
+  period_start: Date | null;
+  period_end: Date | null;
+  currency: string;
+  amount_taxable: bigint | number;
+  cgst: bigint | number;
+  sgst: bigint | number;
+  igst: bigint | number;
+  amount_total: bigint | number;
+  tax_rate_bp: number;
+  pdf_key: string | null;
+  emailed_at: Date | null;
+  created_at: Date;
+}
+
+export const INVOICE_COLUMNS = `id::text as id, kind, number, financial_year, sequence, tenant_id::text as tenant_id,
+  signup_id::text as signup_id, subscription_id::text as subscription_id, payment_id::text as payment_id,
+  original_invoice_id::text as original_invoice_id, issued_on, supplier, customer, place_of_supply, supply_type, sac,
+  description, period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, pdf_key,
+  emailed_at, created_at`;
+
+const n = (v: bigint | number) => Number(v);
+
+/**
+ * The store's owner of OUR billing documents: a reserved id in the 	enants/<id>/<year>/<uuid> key scheme (M2-SEC-02)
+ * that is no organisation, so the purge of an organisation never removes its invoices (statutory retention).
+ */
+export const BILLING_DOCUMENTS_OWNER = '00000000-0000-4000-8000-00000000b111';
+const PrismaRaw = (sql: string) => Prisma.raw(sql);
+
+/** What an invoice is for: a paid payment of a subscription. */
+export interface InvoiceInput {
+  paymentId: string;
+  tenantId: string | null;
+  signupId: string | null;
+  subscriptionId: string;
+  plan: CardPlanKey;
+  interval: 'monthly' | 'yearly';
+  periodStart: Date | null;
+  periodEnd: Date | null;
+  currency: string;
+  amountTaxable: number;
+  amountTax: number;
+  fallbackCustomer: { name: string | null; email: string | null };
+  issuedAt: Date;
+}
+
+/**
+ * Our GST tax invoices and credit notes (ED-85). One invoice per successful payment, numbered in a consecutive series
+ * per financial year: the number is taken from `identity.invoice_series` INSIDE the transaction that records the
+ * payment (the series row stays locked until it commits; a rolled-back transaction gives the number back), so the
+ * series has no gap and no duplicate under concurrency. The PDF (pdfkit, standard fonts) is rendered after the commit,
+ * stored under `tenants/<BILLING_DOCUMENTS_OWNER>/<year>/<id>.pdf` (no organisation's prefix) and mailed; a failed render or mail is retried by the
+ * renewal job (`pdf_key` / `emailed_at` still empty) and the download renders it again when missing.
+ */
+@Injectable()
+export class InvoiceService {
+  private readonly logger = new Logger(InvoiceService.name);
+
+  constructor(
+    private readonly identity: IdentityDb,
+    @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly mailer: ControlPlaneMailer,
+  ) {}
+
+  supplier(): SupplierDetails {
+    return {
+      legal_name: this.config.BILLING_SUPPLIER_LEGAL_NAME,
+      address: this.config.BILLING_SUPPLIER_ADDRESS,
+      gstin: this.config.BILLING_SUPPLIER_GSTIN ?? null,
+      state_code: this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
+    };
+  }
+
+  /** The next number of a series, taken in the caller's transaction (no gaps: the row is locked until commit). */
+  private async nextNumber(
+    itx: IdentityTx,
+    kind: 'invoice' | 'credit_note',
+    fy: string,
+  ): Promise<number> {
+    const rows = await itx.$queryRaw<Array<{ n: number }>>`
+      insert into identity.invoice_series (series, next_number) values (${`${kind}:${fy}`}, 2)
+      on conflict (series) do update set next_number = identity.invoice_series.next_number + 1, updated_at = now()
+      returning next_number - 1 as n`;
+    return Number(rows[0]!.n);
+  }
+
+  private async customerOf(
+    itx: IdentityTx,
+    tenantId: string | null,
+    fallback: { name: string | null; email: string | null },
+  ): Promise<CustomerDetails> {
+    if (tenantId) {
+      const rows = await itx.$queryRaw<
+        Array<Omit<CustomerDetails, 'email'> & { email: string | null }>
+      >`
+        select legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email
+          from identity.billing_profile where tenant_id = ${tenantId}::uuid`;
+      const p = rows[0];
+      if (p) return { ...p, email: p.email ?? fallback.email };
+    }
+    return {
+      legal_name: fallback.name ?? fallback.email ?? 'Customer',
+      address_line1: null,
+      address_line2: null,
+      city: null,
+      postal_code: null,
+      state_code: null,
+      country: 'IN',
+      gstin: null,
+      email: fallback.email,
+    };
+  }
+
+  /** Issues the invoice of a paid payment, in the caller's transaction; idempotent per payment. */
+  async issueInTx(itx: IdentityTx, input: InvoiceInput): Promise<string> {
+    const existing = await itx.$queryRaw<Array<{ id: string }>>`
+      select id::text as id from identity.billing_invoice
+       where payment_id = ${input.paymentId}::uuid and kind = 'invoice'`;
+    if (existing[0]) return existing[0].id;
+    const supplier = this.supplier();
+    const customer = await this.customerOf(itx, input.tenantId, input.fallbackCustomer);
+    const supply = supplyOf(
+      { country: customer.country, stateCode: customer.state_code },
+      supplier.state_code,
+    );
+    // tax charged on an export (the details changed after the checkout) is still tax: IGST
+    const effective =
+      supply.supplyType === 'export' && input.amountTax > 0
+        ? { ...supply, supplyType: 'inter_state' as const }
+        : supply;
+    const split = splitTax(input.amountTax, this.config.BILLING_GST_RATE_BP, effective);
+    const fy = financialYear(input.issuedAt);
+    const seq = await this.nextNumber(itx, 'invoice', fy);
+    const id = uuidv7();
+    const plan = PLANS[input.plan].name;
+    const period =
+      input.periodStart && input.periodEnd
+        ? ` (${indianDay(input.periodStart)} to ${indianDay(new Date(input.periodEnd.getTime() - 1))})`
+        : '';
+    await itx.$executeRaw`
+      insert into identity.billing_invoice
+        (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id, issued_on,
+         supplier, customer, place_of_supply, supply_type, sac, description, period_start, period_end, currency,
+         amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp)
+      values (${id}::uuid, 'invoice', ${documentNumber(this.config.BILLING_INVOICE_PREFIX, fy, seq)}, ${fy}, ${seq},
+              ${input.tenantId}::uuid, ${input.signupId}::uuid, ${input.subscriptionId}::uuid, ${input.paymentId}::uuid,
+              ${indianDay(input.issuedAt)}::date, ${JSON.stringify(supplier)}::jsonb, ${JSON.stringify(customer)}::jsonb,
+              ${split.placeOfSupply}, ${split.supplyType}, ${this.config.BILLING_SAC_CODE},
+              ${`Asset Tracker ${plan} plan, ${input.interval}${period}`.slice(0, 300)},
+              ${input.periodStart ? indianDay(input.periodStart) : null}::date,
+              ${input.periodEnd ? indianDay(new Date(input.periodEnd.getTime() - 1)) : null}::date,
+              ${input.currency}, ${input.amountTaxable}, ${split.cgst}, ${split.sgst}, ${split.igst},
+              ${input.amountTaxable + split.cgst + split.sgst + split.igst}, ${split.rateBp})`;
+    return id;
+  }
+
+  /** A credit note for a refund of `amount` (minor units) of an invoice, in the caller's transaction. */
+  async creditNoteInTx(
+    itx: IdentityTx,
+    invoiceId: string,
+    amount: number,
+    reason: string,
+    issuedAt: Date,
+  ): Promise<string> {
+    const rows = await itx.$queryRaw<InvoiceRow[]>`
+      select ${PrismaRaw(INVOICE_COLUMNS)} from identity.billing_invoice where id = ${invoiceId}::uuid`;
+    const inv = rows[0];
+    if (!inv) throw new Error(`no invoice ${invoiceId}`);
+    const total = n(inv.amount_total);
+    const share = Math.min(1, amount / total);
+    const part = (v: bigint | number) => Math.round(n(v) * share);
+    let cgst = part(inv.cgst);
+    let sgst = part(inv.sgst);
+    let igst = part(inv.igst);
+    const taxable = amount - cgst - sgst - igst;
+    if (taxable < 0) {
+      cgst = 0;
+      sgst = 0;
+      igst = 0;
+    }
+    const fy = financialYear(issuedAt);
+    const seq = await this.nextNumber(itx, 'credit_note', fy);
+    const id = uuidv7();
+    await itx.$executeRaw`
+      insert into identity.billing_invoice
+        (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id,
+         original_invoice_id, issued_on, supplier, customer, place_of_supply, supply_type, sac, description,
+         period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp)
+      values (${id}::uuid, 'credit_note', ${documentNumber(this.config.BILLING_CREDIT_NOTE_PREFIX, fy, seq)}, ${fy},
+              ${seq}, ${inv.tenant_id}::uuid, ${inv.signup_id}::uuid, ${inv.subscription_id}::uuid,
+              ${inv.payment_id}::uuid, ${inv.id}::uuid, ${indianDay(issuedAt)}::date,
+              ${JSON.stringify(inv.supplier)}::jsonb, ${JSON.stringify(inv.customer)}::jsonb, ${inv.place_of_supply},
+              ${inv.supply_type}, ${inv.sac}, ${`Credit note for invoice ${inv.number}: ${reason}`.slice(0, 300)},
+              ${inv.period_start}::date, ${inv.period_end}::date, ${inv.currency},
+              ${Math.max(0, taxable)}, ${cgst}, ${sgst}, ${igst}, ${Math.max(0, taxable) + cgst + sgst + igst},
+              ${inv.tax_rate_bp})`;
+    return id;
+  }
+
+  async byId(id: string): Promise<InvoiceRow | null> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<InvoiceRow[]>`
+          select ${PrismaRaw(INVOICE_COLUMNS)} from identity.billing_invoice where id = ${id}::uuid`,
+    );
+    return rows[0] ?? null;
+  }
+
+  /** The organisation's invoices and credit notes, newest first. */
+  async list(tenantId: string): Promise<InvoiceRow[]> {
+    return this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<InvoiceRow[]>`
+          select ${PrismaRaw(INVOICE_COLUMNS)} from identity.billing_invoice
+           where tenant_id = ${tenantId}::uuid
+           order by issued_on desc, created_at desc limit 200`,
+    );
+  }
+
+  /** The PDF of one of the organisation's invoices: the stored file, else rendered (and stored) again. */
+  async pdfFor(tenantId: string, id: string): Promise<{ number: string; body: Buffer }> {
+    const inv = await this.byId(id);
+    if (!inv || inv.tenant_id !== tenantId) throw problem.notFound('No invoice with this id.');
+    if (inv.pdf_key) {
+      try {
+        const stream = await this.storage.read(inv.pdf_key);
+        const chunks: Buffer[] = [];
+        for await (const c of stream) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
+        return { number: inv.number, body: Buffer.concat(chunks) };
+      } catch {
+        // missing in the store: rendered again below
+      }
+    }
+    return { number: inv.number, body: await this.store(inv) };
+  }
+
+  private async store(inv: InvoiceRow): Promise<Buffer> {
+    const pdf = await renderInvoicePdf(inv);
+    const key = `tenants/${BILLING_DOCUMENTS_OWNER}/${inv.issued_on.toISOString().slice(0, 4)}/${inv.id}.pdf`;
+    await this.storage.write(key, pdf, { contentType: 'application/pdf' });
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`update identity.billing_invoice set pdf_key = ${key} where id = ${inv.id}::uuid`,
+    );
+    return pdf;
+  }
+
+  /**
+   * After the commit: renders and stores the PDF and mails the customer ("Invoice AT/2627/00001"). Best effort; a
+   * failure is logged and picked up again by {@link catchUp}.
+   */
+  async finish(id: string): Promise<void> {
+    const inv = await this.byId(id);
+    if (!inv) return;
+    try {
+      if (!inv.pdf_key) await this.store(inv);
+    } catch (err) {
+      this.logger.error(`invoice ${inv.number}: PDF not stored (${String(err)})`);
+      return;
+    }
+    if (inv.emailed_at || !inv.customer.email) return;
+    const credit = inv.kind === 'credit_note';
+    const sent = await this.mailer.send(inv.customer.email, {
+      title: credit ? `Credit note ${inv.number}` : `Invoice ${inv.number}`,
+      body: credit
+        ? `We issued credit note ${inv.number} of ${money(n(inv.amount_total), inv.currency)} for a refund. The refund reaches your account in 5-7 working days. Your invoices and credit notes are in Settings > Plan and billing > Invoices.`
+        : `Thank you for your payment of ${money(n(inv.amount_total), inv.currency)} for ${inv.description}. Your GST tax invoice ${inv.number} is in Settings > Plan and billing > Invoices (PDF).`,
+      url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/settings/plan`,
+      ctaLabel: 'Open invoices',
+    });
+    if (sent) {
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`update identity.billing_invoice set emailed_at = now() where id = ${inv.id}::uuid`,
+      );
+    }
+  }
+
+  /** Invoices whose PDF or mail failed earlier (the renewal job). */
+  async catchUp(limit = 20): Promise<number> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ id: string }>>`
+          select id::text as id from identity.billing_invoice
+           where pdf_key is null and created_at < now() - interval '5 minutes'
+           order by created_at limit ${limit}`,
+    );
+    for (const r of rows) await this.finish(r.id);
+    return rows.length;
+  }
+}
+
+/** The GST tax invoice (or credit note) as a one-page A4 PDF. Pure apart from pdfkit; standard fonts (WinAnsi). */
+export async function renderInvoicePdf(inv: InvoiceRow): Promise<Buffer> {
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 50,
+    compress: true,
+    info: {
+      Title: `${inv.kind === 'credit_note' ? 'Credit note' : 'Tax invoice'} ${inv.number}`,
+      Producer: 'Asset Tracker',
+      Creator: 'Asset Tracker',
+    },
+  });
+  const chunks: Buffer[] = [];
+  doc.on('data', (c: Buffer) => chunks.push(c));
+  const finished = new Promise<void>((resolve, reject) => {
+    doc.on('end', resolve);
+    doc.on('error', reject);
+  });
+  const credit = inv.kind === 'credit_note';
+  const ascii = (s: string | null | undefined) => (s ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(16)
+    .text(credit ? 'CREDIT NOTE' : 'TAX INVOICE', { align: 'right' });
+  doc.font('Helvetica').fontSize(9).text('Original for recipient', { align: 'right' });
+  doc.moveDown();
+  doc.font('Helvetica-Bold').fontSize(11).text(ascii(inv.supplier.legal_name));
+  doc.font('Helvetica').fontSize(9).text(ascii(inv.supplier.address));
+  doc.text(`GSTIN: ${inv.supplier.gstin ?? 'not set'}`);
+  if (inv.supplier.state_code) {
+    doc.text(`State: ${GST_STATES[inv.supplier.state_code] ?? ''} (${inv.supplier.state_code})`);
+  }
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text(`${credit ? 'Credit note' : 'Invoice'} number: ${inv.number}`);
+  doc.font('Helvetica').text(`Date of issue: ${day(inv.issued_on)}`);
+  doc.text(`Place of supply: ${ascii(inv.place_of_supply)}`);
+  doc.text('Reverse charge: No');
+  doc.moveDown();
+  doc.font('Helvetica-Bold').text('Bill to');
+  const c = inv.customer;
+  doc.font('Helvetica').text(ascii(c.legal_name));
+  for (const line of [
+    c.address_line1,
+    c.address_line2,
+    [c.city, c.postal_code].filter(Boolean).join(' '),
+  ]) {
+    if (line) doc.text(ascii(line));
+  }
+  if (c.state_code) doc.text(`State: ${GST_STATES[c.state_code] ?? ''} (${c.state_code})`);
+  if (c.country && c.country !== 'IN') doc.text(`Country: ${c.country}`);
+  doc.text(`GSTIN: ${c.gstin ?? 'Unregistered'}`);
+  doc.moveDown();
+  const rows: Array<[string, string]> = [
+    [`${ascii(inv.description)}  (SAC ${inv.sac})`, money(n(inv.amount_taxable), inv.currency)],
+  ];
+  const rate = inv.tax_rate_bp / 100;
+  if (inv.supply_type === 'intra_state') {
+    rows.push([`CGST @ ${rate / 2}%`, money(n(inv.cgst), inv.currency)]);
+    rows.push([`SGST @ ${rate / 2}%`, money(n(inv.sgst), inv.currency)]);
+  } else if (inv.supply_type === 'inter_state') {
+    rows.push([`IGST @ ${rate}%`, money(n(inv.igst), inv.currency)]);
+  } else {
+    rows.push([
+      'IGST @ 0% (export of services under LUT, without payment of IGST)',
+      money(0, inv.currency),
+    ]);
+  }
+  const x = 50;
+  const w = doc.page.width - 100;
+  for (const [label, value] of rows) {
+    const y = doc.y;
+    doc.font('Helvetica').text(label, x, y, { width: w - 130 });
+    doc.text(value, x + w - 130, y, { width: 130, align: 'right' });
+    doc.moveDown(0.4);
+  }
+  const y = doc.y + 4;
+  doc
+    .moveTo(x, y)
+    .lineTo(x + w, y)
+    .stroke();
+  doc.moveDown(0.6);
+  const ty = doc.y;
+  doc.font('Helvetica-Bold').text(credit ? 'Total credited' : 'Total', x, ty, { width: w - 130 });
+  doc.text(money(n(inv.amount_total), inv.currency), x + w - 130, ty, {
+    width: 130,
+    align: 'right',
+  });
+  doc.moveDown(2);
+  doc.font('Helvetica').fontSize(8);
+  doc.text(
+    credit
+      ? 'Issued for a refund of the payment of the original invoice.'
+      : 'Paid online. This is a computer-generated invoice.',
+    x,
+    doc.y,
+    { width: w },
+  );
+  doc.moveDown(2);
+  doc.text(`For ${ascii(inv.supplier.legal_name)}`, { width: w, align: 'right' });
+  doc.text('Authorised signatory', { width: w, align: 'right' });
+  doc.end();
+  await finished;
+  return Buffer.concat(chunks);
+}

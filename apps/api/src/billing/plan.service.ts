@@ -15,7 +15,6 @@ import {
   softLimitEndsAt,
   WARNING_SHARE,
 } from '../control-plane/index.js';
-import { IdentityDb } from '../identity/index.js';
 import {
   type AuditRetentionView,
   auditRetentionView,
@@ -25,17 +24,16 @@ import { uuidv7 } from '../ids/uuidv7.js';
 import { problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
-import { CardBillingService, type CheckoutPayment } from './card-billing.service.js';
+import type { CheckoutResponse, ProviderKind } from './adapters/adapter.js';
 import {
   type BillingInterval,
-  checkoutUnavailable,
+  currencyFor,
   NO_PRICES,
-  PAYMENT_PROVIDER,
-  type PaymentProvider,
   type PlanPrices,
-  pricesNotSet,
-} from './payment-provider.js';
-
+  pricesIn,
+} from './catalogue.js';
+import { BillingEngine, checkoutUnavailable } from './engine.service.js';
+import type { InvoiceRow } from './invoices.js';
 type Warning =
   | 'assets_near_limit'
   | 'assets_at_limit'
@@ -106,7 +104,7 @@ function isOrganisationAdmin(auth: AuthContext): boolean {
   );
 }
 
-/** The plans of the "Upgrade" choice, in order, with the card plans' prices from the payment provider. */
+/** The plans of the "Upgrade" choice, in order, with the card plans' prices from OUR catalogue (ED-85). */
 function offers(prices: PlanPrices) {
   return (['free', 'starter', 'pro', 'enterprise'] as const).map((key) => {
     const p = PLANS[key];
@@ -138,27 +136,67 @@ function quotasDto(q: Entitlements['quotas']) {
   };
 }
 
+const n = (v: bigint | number) => Number(v);
+
+/** An invoice or credit note as `GET /v1/plan/invoices` shows it (ED-85: ours, with GST). */
+export function invoiceDto(inv: InvoiceRow, subscriptionRef: string | null) {
+  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+  return {
+    id: inv.id,
+    number: inv.number,
+    kind: inv.kind,
+    subscription_id: subscriptionRef,
+    status: inv.kind === 'credit_note' ? 'credited' : 'paid',
+    amount: n(inv.amount_total),
+    amount_paid: inv.kind === 'credit_note' ? null : n(inv.amount_total),
+    amount_taxable: n(inv.amount_taxable),
+    cgst: n(inv.cgst),
+    sgst: n(inv.sgst),
+    igst: n(inv.igst),
+    tax_rate_percent: inv.tax_rate_bp / 100,
+    currency: inv.currency,
+    place_of_supply: inv.place_of_supply,
+    supply_type: inv.supply_type,
+    description: inv.description,
+    issued_at: inv.created_at.toISOString(),
+    issued_on: day(inv.issued_on),
+    paid_at: inv.kind === 'credit_note' ? null : inv.created_at.toISOString(),
+    period_start: day(inv.period_start),
+    period_end: day(inv.period_end),
+    original_invoice_id: inv.original_invoice_id,
+    url: `/v1/plan/invoices/${inv.id}/pdf`,
+  };
+}
+
 /**
- * The organisation's own view of its plan (M6-BILL-02, ED-77): `GET /v1/plan` (usage, limits, warnings, modules) and
- * the placeholder card checkout `POST /v1/plan/checkout` (M6-BILL-01 seam: the fake provider in development and
- * tests). A checkout writes the plan row on the sign-in pool (`app_identity` may insert and update
- * `identity.tenant_plan`), last, inside the tenant transaction that audits it (ED-61 order).
+ * The organisation's own view of its plan (M6-BILL-02, ED-77, ED-85): `GET /v1/plan` (usage, limits, warnings,
+ * modules, the card subscription), the checkout, its confirmation, cancel, "Approve your renewal", the billing details
+ * and the invoices. The payments themselves are the engine's ({@link BillingEngine}).
  */
 @Injectable()
 export class PlanService {
   constructor(
     private readonly tenancy: TenancyService,
-    private readonly identity: IdentityDb,
     private readonly rateLimit: RateLimitService,
     @Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource,
-    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
-    @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    private readonly cards: CardBillingService,
+    @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
+    private readonly engine: BillingEngine,
   ) {}
 
   private tx<T>(auth: AuthContext, fn: (trx: Tx) => Promise<T>): Promise<T> {
     return this.tenancy.withTenantTx({ tenantId: auth.tenantId, actorId: auth.principalId }, fn);
+  }
+
+  /** The provider a checkout of this organisation goes through today (or its subscription's), and its currency. */
+  private async payingWith(
+    tenantId: string,
+  ): Promise<{ kind: ProviderKind | 'none'; prices: PlanPrices }> {
+    const profile = await this.engine.profile(tenantId);
+    const country = profile?.country ?? this.config.BILLING_DEFAULT_COUNTRY;
+    const currency = currencyFor(country);
+    const route = await this.engine.registry.route(currency, country).catch(() => null);
+    return { kind: route?.kind ?? 'none', prices: pricesIn(currency) };
   }
 
   async get(auth: AuthContext) {
@@ -189,9 +227,9 @@ export class PlanService {
       return { e, usage, overSince, retention, storageSince };
     });
     const admin = isOrganisationAdmin(auth);
-    const [prices, subscription] = await Promise.all([
-      this.provider.prices().catch(() => NO_PRICES),
-      admin ? this.cards.view(auth.tenantId) : Promise.resolve(null),
+    const [paying, subscription] = await Promise.all([
+      this.payingWith(auth.tenantId).catch(() => ({ kind: 'none' as const, prices: NO_PRICES })),
+      admin ? this.engine.view(auth.tenantId) : Promise.resolve(null),
     ]);
     const limit = softAssetLimit(e, soft);
     const softEnds = limit && overSince ? softLimitEndsAt(overSince, limit.days) : null;
@@ -212,7 +250,8 @@ export class PlanService {
       e,
       usage,
       await this.rateLimit.limitFor(auth.tenantId),
-      prices,
+      { available: paying.kind !== 'none', kind: subscription?.provider ?? paying.kind },
+      paying.prices,
       softRunning,
       retention,
       storageSince,
@@ -228,6 +267,10 @@ export class PlanService {
     e: Entitlements,
     usage: PlanUsage,
     apiRate: number | null,
+    provider: { available: boolean; kind: ProviderKind | 'none' } = {
+      available: false,
+      kind: 'none',
+    },
     prices: PlanPrices = NO_PRICES,
     softLimitRunning = false,
     retention: AuditRetentionView | null = null,
@@ -238,9 +281,9 @@ export class PlanService {
       plan: { key: e.plan.key, name: e.plan.name },
       payment: e.payment,
       managed_by_account_manager: invoiced,
-      checkout_available: this.provider.available && !invoiced,
-      checkout_placeholder: this.provider.placeholder,
-      payment_provider: this.provider.name,
+      checkout_available: provider.available && !invoiced,
+      checkout_placeholder: provider.kind === 'fake',
+      payment_provider: provider.kind,
       limits: { ...e.limits, storage_bytes: e.quotas.storageBytes },
       quotas: quotasDto(e.quotas),
       audit_retention: retention ?? {
@@ -271,119 +314,161 @@ export class PlanService {
   }
 
   /**
-   * Card checkout (ED-77, ED-79). The fake provider: Starter or Pro at once. Razorpay: a subscription is created for
-   * the organisation and the answer carries what Razorpay Checkout needs (`checkout`); the plan changes only when the
-   * payment is verified (`confirm`, or a signed webhook). Change plan (Starter <-> Pro, or the interval) is a new
-   * subscription that replaces the current one once paid (no proration, ED-79). Refused without a provider, for an
-   * invoiced plan, without a price (F-23), and for a plan smaller than the active assets in use.
+   * Card checkout (ED-77, ED-85): our subscription and its first payment, through the provider the operator's routing
+   * chooses (the customer never chooses). The fake provider pays at once; a real one answers `checkout` and the plan
+   * changes when the payment is verified (`confirm`, or the provider's signed webhook). Change plan (Starter <-> Pro,
+   * or the interval) is a new subscription that replaces the current one once paid (no proration, ED-79). Refused
+   * without a provider, for an invoiced plan, without a price, and for a plan smaller than the active assets in use.
    */
-  async checkout(auth: AuthContext, plan: CardPlanKey, interval: BillingInterval = 'monthly') {
-    if (!this.provider.available) throw checkoutUnavailable();
+  async checkout(
+    auth: AuthContext,
+    plan: CardPlanKey,
+    interval: BillingInterval = 'monthly',
+    phone?: string,
+  ) {
+    if (!(await this.engine.available())) throw checkoutUnavailable();
     const current = await this.source.entitlementsFor(auth.tenantId);
     if (current.payment === 'invoiced') {
       throw checkoutUnavailable(
         'Your plan is managed by your account manager. Ask them to change it.',
       );
     }
-    const card = this.cards.razorpay ? await this.cards.currentRow(auth.tenantId) : null;
-    const sameRazorpay =
-      card !== null &&
-      card.plan_key === plan &&
-      card.billing_interval === interval &&
-      !['cancelled', 'completed', 'expired', 'pending', 'halted'].includes(card.status);
+    const card = await this.engine.current(auth.tenantId);
+    const live =
+      card !== null && ['active', 'pending_approval', 'past_due', 'grace'].includes(card.status);
+    const sameCard =
+      live &&
+      card!.plan_key === plan &&
+      card!.billing_interval === interval &&
+      card!.status === 'active';
     if (
       current.configuredPlan.key === plan &&
       !current.lapsed &&
-      (!this.cards.razorpay || sameRazorpay || current.payment !== 'card')
+      (sameCard || current.payment !== 'card')
     ) {
       throw problem.conflict(`The organisation is already on the ${PLANS[plan].name} plan.`);
     }
     const target = PLANS[plan];
-    await this.tx(auth, async (trx) => {
+    const orgName = await this.tx(auth, async (trx) => {
       const usage = await planUsage(trx);
       if (target.limits.assets !== null && usage.active_assets > target.limits.assets) {
         throw problem.conflict(
           `The ${target.name} plan allows ${target.limits.assets.toLocaleString('en-GB')} active assets and ${usage.active_assets.toLocaleString('en-GB')} are in use. Retire assets first or choose a bigger plan.`,
         );
       }
+      const [t] = await trx.$queryRaw<Array<{ name: string }>>`select name from app.tenant limit 1`;
+      return t?.name ?? null;
     });
-    const started = await this.cards.start({
+    const started = await this.engine.startCheckout({
+      owner: { kind: 'tenant', tenantId: auth.tenantId },
       plan,
       interval,
-      tenantId: auth.tenantId,
-      email: auth.user.email,
-      name: auth.user.displayName,
+      payer: {
+        name: auth.user.displayName,
+        email: auth.user.email,
+        contact: phone ?? (await this.engine.profile(auth.tenantId))?.phone ?? null,
+      },
+      customerName: orgName,
       createdBy: auth.user.email,
-      ...(card && card.tenant_id ? { replaces: card.id } : {}),
-    });
-    if (started.status === 'pending') {
-      return { ...(await this.get(auth)), checkout: started.checkout };
-    }
-    await this.tx(auth, async (trx) => {
-      await this.audit.write(trx, {
-        action: 'plan.changed',
-        entityType: 'tenant',
-        entityId: auth.tenantId,
-        before: { plan: current.configuredPlan.key, payment: current.payment },
-        after: { plan, payment: 'card' },
-        meta: { provider: started.provider, placeholder: this.provider.placeholder },
-      });
-      // ED-61 order: the sign-in pool's write last, after every tenant check and the audit row.
-      await this.identity.tx(async (itx) => {
-        await writeCardPlan(itx, auth.tenantId, plan, started.reference, 'checkout');
-        await recordFunnel(itx, 'checkout_completed', { tenantId: auth.tenantId });
-      });
-    });
-    this.source.invalidate(auth.tenantId);
-    this.rateLimit.forget(auth.tenantId);
-    return this.get(auth);
-  }
-
-  /**
-   * Razorpay Checkout's success, sent by the page (ED-79): verified on the server (the subscription is this
-   * organisation's, the signature is Razorpay's, Razorpay reports it paid on the configured plan) before the plan
-   * changes. Audited in both logs as the person who paid; counted in the funnel.
-   */
-  async confirm(auth: AuthContext, payment: CheckoutPayment) {
-    if (!this.cards.razorpay)
-      throw checkoutUnavailable('There is no checkout to confirm on this server.');
-    const { row, sub } = await this.cards.verifyCheckout(
-      { kind: 'tenant', tenantId: auth.tenantId },
-      payment,
-    );
-    const applied = await this.cards.apply(row, sub, {
-      cause: 'checkout',
+      replaces: live ? card!.id : null,
       actorId: auth.principalId,
     });
-    if (applied?.decision.kind === 'activate' && !applied.decision.recovered) {
-      await this.identity.tx((itx) =>
-        recordFunnel(itx, 'checkout_completed', { tenantId: auth.tenantId }),
-      );
-    }
+    this.source.invalidate(auth.tenantId);
+    this.rateLimit.forget(auth.tenantId);
+    if (started.status === 'pending')
+      return { ...(await this.get(auth)), checkout: started.checkout };
+    return this.get(auth);
+  }
+
+  /** The provider's checkout answer, verified on the server before the plan changes (ED-85). */
+  async confirm(auth: AuthContext, response: CheckoutResponse & { checkout_id?: string }) {
+    await this.engine.confirm(
+      { kind: 'tenant', tenantId: auth.tenantId },
+      response,
+      auth.principalId,
+    );
     this.source.invalidate(auth.tenantId);
     this.rateLimit.forget(auth.tenantId);
     return this.get(auth);
   }
 
-  /** Cancel subscription at the end of the paid period (Razorpay); audited. */
+  /** Cancel at the end of the paid period; audited. */
   async cancelSubscription(auth: AuthContext) {
-    await this.cards.cancel(auth.tenantId, auth.principalId);
+    await this.engine.cancel(auth.tenantId, auth.principalId);
     return this.get(auth);
   }
 
-  /** The Razorpay invoices (receipts) of the organisation. */
-  invoices(auth: AuthContext) {
-    return this.cards.invoices(auth.tenantId);
+  /** "Approve your renewal" / "Pay now": a checkout for the renewal waiting for the customer (ED-85). */
+  async approveRenewal(auth: AuthContext) {
+    const started = await this.engine.approveRenewal(
+      auth.tenantId,
+      {
+        name: auth.user.displayName,
+        email: auth.user.email,
+        contact: (await this.engine.profile(auth.tenantId))?.phone ?? null,
+      },
+      auth.principalId,
+    );
+    this.source.invalidate(auth.tenantId);
+    if (started.status === 'pending')
+      return { ...(await this.get(auth)), checkout: started.checkout };
+    return this.get(auth);
   }
 
-  /** Whether a price is set for the plan and interval (Razorpay); the fake provider needs none. */
-  async assertPriced(plan: CardPlanKey, interval: BillingInterval): Promise<void> {
-    if (this.provider.name !== 'razorpay') return;
-    const prices = await this.provider.prices();
-    if (!prices[plan][interval]) throw pricesNotSet();
+  /** Our GST invoices and credit notes of the organisation (ED-85). */
+  async invoices(auth: AuthContext) {
+    const rows = await this.engine.invoices.list(auth.tenantId);
+    const refs = new Map<string, string>();
+    for (const r of rows) {
+      if (r.subscription_id && !refs.has(r.subscription_id)) {
+        refs.set(r.subscription_id, `sub_${r.subscription_id.replace(/-/g, '')}`);
+      }
+    }
+    return {
+      data: rows.map((r) => invoiceDto(r, r.subscription_id ? refs.get(r.subscription_id)! : null)),
+    };
+  }
+
+  invoicePdf(auth: AuthContext, id: string) {
+    return this.engine.invoices.pdfFor(auth.tenantId, id);
+  }
+
+  async billingDetails(auth: AuthContext) {
+    const p = await this.engine.profile(auth.tenantId);
+    return {
+      legal_name: p?.legal_name ?? null,
+      address_line1: p?.address_line1 ?? null,
+      address_line2: p?.address_line2 ?? null,
+      city: p?.city ?? null,
+      postal_code: p?.postal_code ?? null,
+      state_code: p?.state_code ?? null,
+      country: p?.country ?? 'IN',
+      gstin: p?.gstin ?? null,
+      email: p?.email ?? null,
+      phone: p?.phone ?? null,
+      updated_at: p?.updated_at.toISOString() ?? null,
+    };
+  }
+
+  async saveBillingDetails(auth: AuthContext, body: Parameters<BillingEngine['saveProfile']>[1]) {
+    await this.engine.saveProfile(auth.tenantId, body, auth.user.email);
+    await this.tx(auth, (trx) =>
+      this.audit.write(trx, {
+        action: 'plan.billing_details_updated',
+        entityType: 'tenant',
+        entityId: auth.tenantId,
+        before: null,
+        after: {
+          country: body.country,
+          state_code: body.state_code ?? null,
+          gstin: body.gstin ? 'set' : null,
+        },
+        meta: {},
+      }),
+    );
+    return this.billingDetails(auth);
   }
 }
-
 export type FunnelEvent =
   'signup_started' | 'email_verified' | 'organisation_created' | 'checkout_completed';
 
@@ -409,7 +494,7 @@ export async function writeCardPlan(
   reference: string,
   by: string,
   signupEmail?: string,
-  provider: 'fake' | 'razorpay' = 'fake',
+  provider: ProviderKind = 'fake',
 ): Promise<void> {
   const today = new Date(new Date().toISOString().slice(0, 10));
   const values = {

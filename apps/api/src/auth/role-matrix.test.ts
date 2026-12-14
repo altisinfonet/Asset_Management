@@ -85,8 +85,10 @@ describe('contract coverage', () => {
         'createSignupOrganisation',
         'joinSignupInvitation',
         'checkoutSignup',
-        // ED-79: Razorpay's webhook (the signature over the raw body is the credential)
+        // ED-79: Razorpay's webhook (the signature over the raw body is the credential; deprecated in ED-85)
         'receiveRazorpayWebhook',
+        // ED-85: a payment provider's webhook (its signature over the raw body is the credential)
+        'receivePaymentWebhook',
         // ED-80: the mailed links of "Delete my account" (the single-use token is the credential)
         'confirmAccountDeletion',
         'cancelAccountDeletion',
@@ -155,6 +157,17 @@ describe('role x operation matrix', () => {
         'listOperators',
         // M6-TOPS-06 follow-up (ED-83): the Contact support messages of every organisation
         'listOperatorSupportRequests',
+        // ED-85: the payment providers and the routing rules
+        'listOperatorPaymentProviders',
+        'addOperatorPaymentProvider',
+        'getOperatorPaymentProvider',
+        'updateOperatorPaymentProvider',
+        'removeOperatorPaymentProvider',
+        'testOperatorPaymentProvider',
+        'enableOperatorPaymentProvider',
+        'disableOperatorPaymentProvider',
+        'getOperatorPaymentRouting',
+        'setOperatorPaymentRouting',
       ].sort(),
     );
     for (const op of operatorOps) {

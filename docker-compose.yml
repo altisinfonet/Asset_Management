@@ -64,17 +64,17 @@ x-api-env: &api-env
   PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
   PLAN_GRACE_DAYS: ${PLAN_GRACE_DAYS:-14}
   PLAN_REMINDER_DAYS: ${PLAN_REMINDER_DAYS:-30,7}
-  # ED-79: Razorpay (PAYMENT_PROVIDER=razorpay; docs/engineering/razorpay.md). Empty here: set them in .env (never
-  # committed); in production give the two secrets as files (RAZORPAY_KEY_SECRET_FILE, RAZORPAY_WEBHOOK_SECRET_FILE).
-  # The RAZORPAY_PLAN_* ids come from `cli billing:razorpay-sync-plans`; empty = that plan has no price yet.
-  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
-  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
-  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  # ED-85: payment providers and their keys are managed in the operator console (never here). Renewals, the
+  # automatic-debit limit and our GST invoices (docs/engineering/payments.md); the supplier's details are placeholders
+  # until set in .env.
   RAZORPAY_API_BASE_URL: ${RAZORPAY_API_BASE_URL:-https://api.razorpay.com}
-  RAZORPAY_PLAN_STARTER_MONTHLY: ${RAZORPAY_PLAN_STARTER_MONTHLY:-}
-  RAZORPAY_PLAN_STARTER_YEARLY: ${RAZORPAY_PLAN_STARTER_YEARLY:-}
-  RAZORPAY_PLAN_PRO_MONTHLY: ${RAZORPAY_PLAN_PRO_MONTHLY:-}
-  RAZORPAY_PLAN_PRO_YEARLY: ${RAZORPAY_PLAN_PRO_YEARLY:-}
+  API_PUBLIC_URL: ${API_PUBLIC_URL:-}
+  BILLING_DEBIT_LEAD_HOURS: ${BILLING_DEBIT_LEAD_HOURS:-48}
+  BILLING_APPROVAL_LEAD_DAYS: ${BILLING_APPROVAL_LEAD_DAYS:-7}
+  BILLING_RETRY_HOURS: ${BILLING_RETRY_HOURS:-48,72}
+  BILLING_SUPPLIER_LEGAL_NAME: ${BILLING_SUPPLIER_LEGAL_NAME:-Supplier legal name not set (BILLING_SUPPLIER_LEGAL_NAME)}
+  BILLING_SUPPLIER_ADDRESS: ${BILLING_SUPPLIER_ADDRESS:-Supplier address not set (BILLING_SUPPLIER_ADDRESS)}
+  BILLING_SAC_CODE: ${BILLING_SAC_CODE:-998314}
   # A card plan's grace after a failed renewal; the soft asset limit of paid card plans (days, per cent; 0 days = hard).
   BILLING_PAYMENT_GRACE_DAYS: ${BILLING_PAYMENT_GRACE_DAYS:-7}
   ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-7}

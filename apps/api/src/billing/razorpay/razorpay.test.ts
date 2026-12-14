@@ -1,46 +1,119 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { loadConfig, paymentProviderName } from '../../config/env.js';
-import { softAssetLimit } from '../../control-plane/index.js';
-import { planMatches } from './razorpay-provider.js';
-import { signatureMatches, verifyCheckoutSignature, verifyWebhookSignature } from './signatures.js';
-import { decideSubscription, type PlanRowState } from './subscription-state.js';
-import { parsePlanAmounts } from './sync-plans.js';
+import { RazorpayAdapter } from '../adapters/razorpay.js';
+import { VerificationError } from '../adapters/adapter.js';
+import { RazorpayError, type RazorpayApi } from './razorpay-api.js';
+import { signatureMatches, verifyOrderSignature, verifyWebhookSignature } from './signatures.js';
 
-const SECRET = 'unit-test-secret-only';
-const hmac = (data: string, secret = SECRET) =>
+// secrets are made at run time (never a realistic-looking key in the repository)
+const KEY_SECRET = randomBytes(18).toString('hex');
+const WEBHOOK_SECRET = randomBytes(18).toString('hex');
+const KEY_ID = `rzp_test_${randomBytes(7).toString('hex')}`;
+const hmac = (data: string, secret = KEY_SECRET) =>
   createHmac('sha256', secret).update(data).digest('hex');
-const NOW = new Date('2027-03-10T12:00:00Z');
-const day = (s: string) => new Date(`${s}T00:00:00Z`);
-const row = { subscription_id: 'sub_A', tenant_id: 't1', plan_key: 'starter' as const };
-const owned = (over: Partial<PlanRowState> = {}): PlanRowState => ({
-  plan_key: 'starter',
-  payment: 'card',
-  provider: 'razorpay',
-  provider_ref: 'sub_A',
-  contract_end: null,
-  grace_days: null,
-  ...over,
-});
-const decide = (o: Partial<Parameters<typeof decideSubscription>[0]>) =>
-  decideSubscription({
-    row,
-    status: 'active',
-    verified: true,
-    currentEnd: null,
-    plan: owned(),
-    newerVerified: false,
-    now: NOW,
-    ...o,
+
+/**
+ * Recorded shapes of Razorpay's answers (razorpay.com/docs/api: customers, orders, payments, recurring payments,
+ * tokens, refunds; ids shortened), as the adapter reads them. No network: the API is a stand-in that answers these.
+ */
+const FIXTURES = {
+  customer: {
+    id: 'cust_Fix0001',
+    entity: 'customer',
+    name: 'Maria Lopez',
+    email: 'maria@example.org',
+  },
+  order: (amount: number, id = 'order_Fix0001') => ({
+    id,
+    entity: 'order',
+    amount,
+    amount_paid: 0,
+    amount_due: amount,
+    currency: 'INR',
+    receipt: 'r',
+    status: 'created',
+    attempts: 0,
+    notes: {},
+    created_at: 1765359000,
+  }),
+  capturedPayment: (amount: number, order = 'order_Fix0001') => ({
+    id: 'pay_Fix0001',
+    entity: 'payment',
+    amount,
+    currency: 'INR',
+    status: 'captured',
+    order_id: order,
+    method: 'card',
+    customer_id: 'cust_Fix0001',
+    token_id: 'token_Fix0001',
+    recurring: true,
+    card: { last4: '1111', network: 'Visa' },
+    error_code: null,
+    error_description: null,
+  }),
+  failedPayment: (amount: number) => ({
+    id: 'pay_Fix0002',
+    entity: 'payment',
+    amount,
+    currency: 'INR',
+    status: 'failed',
+    order_id: 'order_Fix0002',
+    method: 'card',
+    error_code: 'BAD_REQUEST_ERROR',
+    error_description: 'Payment failed due to insufficient balance',
+  }),
+  refund: {
+    id: 'rfnd_Fix0001',
+    entity: 'refund',
+    payment_id: 'pay_Fix0001',
+    amount: 412882,
+    status: 'processed',
+  },
+};
+
+function stubApi(over: Partial<Record<keyof RazorpayApi, (...a: never[]) => unknown>> = {}) {
+  const calls: Array<{ name: string; args: unknown[] }> = [];
+  const rec =
+    (name: string, fn: (...a: unknown[]) => unknown) =>
+    async (...args: unknown[]) => {
+      calls.push({ name, args });
+      return fn(...args);
+    };
+  const api = {
+    createCustomer: rec('createCustomer', () => FIXTURES.customer),
+    createOrder: rec('createOrder', (i) => FIXTURES.order((i as { amount: number }).amount)),
+    fetchPayment: rec('fetchPayment', () => FIXTURES.capturedPayment(412882)),
+    fetchOrderPayments: rec('fetchOrderPayments', () => [FIXTURES.capturedPayment(412882)]),
+    createRecurringPayment: rec('createRecurringPayment', () => ({
+      razorpay_payment_id: 'pay_Fix0003',
+      razorpay_order_id: 'order_Fix0001',
+    })),
+    refundPayment: rec('refundPayment', () => FIXTURES.refund),
+    cancelToken: rec('cancelToken', () => undefined),
+    ping: rec('ping', () => undefined),
+    ...Object.fromEntries(Object.entries(over).map(([k, fn]) => [k, rec(k, fn as never)])),
+  };
+  return { api: api as unknown as RazorpayApi, calls };
+}
+
+const adapter = (api: RazorpayApi) =>
+  new RazorpayAdapter({
+    keyId: KEY_ID,
+    keySecret: KEY_SECRET,
+    webhookSecret: WEBHOOK_SECRET,
+    baseUrl: 'https://api.razorpay.com',
+    timeoutMs: 1000,
+    inrAutoDebitLimit: 1_500_000,
+    api,
   });
 
-describe('Razorpay signatures (ED-79)', () => {
-  it('checks a checkout signature over payment_id|subscription_id, in constant time', () => {
-    const sig = hmac('pay_1|sub_A');
-    expect(verifyCheckoutSignature(SECRET, 'pay_1', 'sub_A', sig)).toBe(true);
-    expect(verifyCheckoutSignature(SECRET, 'pay_1', 'sub_B', sig)).toBe(false);
-    expect(verifyCheckoutSignature('another', 'pay_1', 'sub_A', sig)).toBe(false);
-    expect(verifyCheckoutSignature(SECRET, 'pay_1', 'sub_A', sig.toUpperCase())).toBe(true);
+describe('Razorpay signatures (ED-79, ED-85)', () => {
+  it('checks a checkout signature over order_id|payment_id with OUR order id, in constant time', () => {
+    const sig = hmac('order_A|pay_1');
+    expect(verifyOrderSignature(KEY_SECRET, 'order_A', 'pay_1', sig)).toBe(true);
+    expect(verifyOrderSignature(KEY_SECRET, 'order_B', 'pay_1', sig)).toBe(false);
+    expect(verifyOrderSignature('another-secret', 'order_A', 'pay_1', sig)).toBe(false);
+    expect(verifyOrderSignature(KEY_SECRET, 'order_A', 'pay_1', sig.toUpperCase())).toBe(true);
   });
   it('refuses malformed signatures without throwing', () => {
     for (const bad of [undefined, null, 42, '', 'abc', 'z'.repeat(64), ['a'], `${hmac('x')}00`]) {
@@ -48,158 +121,239 @@ describe('Razorpay signatures (ED-79)', () => {
     }
   });
   it('checks a webhook signature over the exact raw body', () => {
-    const body = '{"event":"subscription.charged"}';
-    expect(verifyWebhookSignature(SECRET, body, hmac(body))).toBe(true);
-    expect(verifyWebhookSignature(SECRET, `${body} `, hmac(body))).toBe(false);
-    expect(verifyWebhookSignature(SECRET, Buffer.from(body), hmac(body))).toBe(true);
-  });
-});
-
-describe('a subscription state applied to the plan row (ED-79)', () => {
-  it('activates a paid subscription, and a newer one takes over the row', () => {
-    expect(decide({ plan: null })).toEqual({ kind: 'activate', recovered: false });
-    expect(decide({ plan: owned({ provider_ref: 'sub_OLD' }) })).toEqual({
-      kind: 'activate',
-      recovered: false,
-    });
-    expect(decide({ plan: owned() })).toEqual({ kind: 'none', reason: 'unchanged' });
-    expect(decide({ status: 'authenticated', verified: true, plan: null }).kind).toBe('activate');
-    expect(decide({ status: 'authenticated', verified: false, plan: null }).kind).toBe('none');
-  });
-  it('an older subscription never takes the row back; an invoiced plan is never touched', () => {
-    expect(decide({ plan: owned({ provider_ref: 'sub_NEW' }), newerVerified: true })).toEqual({
-      kind: 'none',
-      reason: 'superseded',
-    });
-    expect(
-      decide({ plan: owned({ payment: 'invoiced', provider: null, provider_ref: null }) }),
-    ).toEqual({
-      kind: 'none',
-      reason: 'invoiced_plan',
-    });
-    expect(decide({ row: { ...row, tenant_id: null } })).toEqual({
-      kind: 'none',
-      reason: 'no_organisation_yet',
-    });
-  });
-  it('a failed renewal starts the grace once; a recovery clears it', () => {
-    expect(decide({ status: 'pending' })).toEqual({
-      kind: 'grace',
-      contractEnd: day('2027-03-10'),
-      paymentFailed: true,
-      firstFailure: true,
-    });
-    const inGrace = owned({ contract_end: day('2027-03-08') });
-    expect(decide({ status: 'halted', plan: inGrace })).toEqual({
-      kind: 'none',
-      reason: 'in_grace',
-    });
-    expect(decide({ status: 'active', plan: inGrace })).toEqual({
-      kind: 'activate',
-      recovered: true,
-    });
-    expect(decide({ status: 'pending', plan: owned({ provider_ref: 'sub_OTHER' }) })).toEqual({
-      kind: 'none',
-      reason: 'not_current',
-    });
-  });
-  it('an ended subscription works to the end of the period paid for', () => {
-    expect(
-      decide({ status: 'cancelled', currentEnd: new Date('2027-03-20T05:00:00Z') }),
-    ).toMatchObject({
-      kind: 'grace',
-      contractEnd: day('2027-03-20'),
-      paymentFailed: false,
-    });
-    expect(
-      decide({ status: 'completed', currentEnd: new Date('2027-03-01T00:00:00Z') }),
-    ).toMatchObject({
-      contractEnd: day('2027-03-10'),
-    });
-    expect(
-      decide({ status: 'cancelled', plan: owned({ contract_end: day('2027-03-09') }) }),
-    ).toEqual({ kind: 'none', reason: 'in_grace' });
-  });
-});
-
-describe('plans, amounts and settings (ED-79)', () => {
-  const plan = (o: Record<string, unknown> = {}) => ({
-    id: 'plan_X',
-    period: 'monthly',
-    interval: 1,
-    item: { amount: 100, currency: 'INR' },
-    ...o,
-  });
-  it('sells a Razorpay plan only when it is what its setting says', () => {
-    expect(planMatches(plan(), 'monthly')).toBe(true);
-    expect(planMatches(plan(), 'yearly')).toBe(false);
-    expect(planMatches(plan({ interval: 3 }), 'monthly')).toBe(false);
-    expect(planMatches(plan({ item: { amount: 100, currency: 'USD' } }), 'monthly')).toBe(false);
-    expect(planMatches(plan({ item: { amount: 0, currency: 'INR' } }), 'monthly')).toBe(false);
-  });
-  it('the sync CLI refuses to run without explicit whole-paise amounts', () => {
-    expect(() => parsePlanAmounts({})).toThrow(/no amounts given/);
-    expect(() => parsePlanAmounts({ 'starter-monthly': '499.00' })).toThrow(
-      /whole number of paise/,
+    const body = '{"event":"payment.captured"}';
+    expect(verifyWebhookSignature(WEBHOOK_SECRET, body, hmac(body, WEBHOOK_SECRET))).toBe(true);
+    expect(verifyWebhookSignature(WEBHOOK_SECRET, `${body} `, hmac(body, WEBHOOK_SECRET))).toBe(
+      false,
     );
-    expect(() => parsePlanAmounts({ 'pro-yearly': '-5' })).toThrow(/paise/);
-    expect(parsePlanAmounts({ 'starter-monthly': '100', 'pro-yearly': '200' })).toEqual([
-      { plan: 'starter', interval: 'monthly', amount: 100 },
-      { plan: 'pro', interval: 'yearly', amount: 200 },
-    ]);
-  });
-  it('razorpay needs its keys and webhook secret; it may run in production', () => {
-    const base = {
-      NODE_ENV: 'production',
-      DATABASE_URL: 'postgres://u@h/d',
-      IDENTITY_DATABASE_URL: 'postgres://u@h/d',
-      SESSION_COOKIE_SECURE: 'true',
-    };
-    expect(() => loadConfig({ ...base, PAYMENT_PROVIDER: 'razorpay' })).toThrow(/RAZORPAY_KEY_ID/);
-    const ok = loadConfig({
-      ...base,
-      PAYMENT_PROVIDER: 'razorpay',
-      RAZORPAY_KEY_ID: 'rzp_UNITtestKey01',
-      RAZORPAY_KEY_SECRET: 'unit-secret-only',
-      RAZORPAY_WEBHOOK_SECRET: 'unit-webhook-only',
-    });
-    expect(paymentProviderName(ok)).toBe('razorpay');
-    expect(() =>
-      loadConfig({
-        ...base,
-        PAYMENT_PROVIDER: 'razorpay',
-        RAZORPAY_KEY_ID: 'rzp_UNITtestKey01',
-        RAZORPAY_KEY_SECRET: 'unit-secret-only',
-        RAZORPAY_WEBHOOK_SECRET: 'unit-webhook-only',
-        RAZORPAY_API_BASE_URL: 'http://api.razorpay.com',
-      }),
-    ).toThrow(/RAZORPAY_API_BASE_URL/);
   });
 });
 
-describe('the soft asset limit of paid card plans (ED-79)', () => {
-  const e = (o: Record<string, unknown> = {}) =>
-    ({
-      payment: 'card',
-      plan: { key: 'starter', name: 'Starter' },
-      inGrace: false,
-      lapsed: false,
-      limits: { assets: 500, users: null, licenses: null },
-      ...o,
-    }) as Parameters<typeof softAssetLimit>[0];
-  const settings = { days: 30, percent: 20 };
-  it('applies to Starter and Pro paid by card, 20 % above the limit', () => {
-    expect(softAssetLimit(e(), settings)).toEqual({ ceiling: 600, days: 30 });
-    expect(
-      softAssetLimit(e({ plan: { key: 'pro', name: 'Pro' }, limits: { assets: 2500 } }), settings)
-        ?.ceiling,
-    ).toBe(3000);
+describe('the Razorpay adapter: recurring payments, recorded fixtures (ED-85)', () => {
+  it('a first payment: a customer, an order with the mandate token, the checkout for the browser', async () => {
+    const { api, calls } = stubApi();
+    const started = await adapter(api).createCheckout({
+      paymentId: '0193c1a0-0000-7000-8000-00000000000a',
+      subscriptionRef: 'sub_x',
+      amount: 412882,
+      currency: 'INR',
+      description: 'Starter plan, monthly',
+      payer: { name: 'Maria Lopez', email: 'maria@example.org' },
+      mandate: { maxAmount: 412882, frequency: 'monthly', expireAt: 2_000_000_000 },
+      customerId: null,
+      notes: { subscription: 'sub_x' },
+    });
+    expect(started).toEqual({
+      kind: 'browser',
+      providerOrderId: 'order_Fix0001',
+      customerId: 'cust_Fix0001',
+      checkout: {
+        keyId: KEY_ID,
+        orderId: 'order_Fix0001',
+        customerId: 'cust_Fix0001',
+        recurring: true,
+      },
+    });
+    const order = calls.find((c) => c.name === 'createOrder')!.args[0] as Record<string, unknown>;
+    expect(order).toMatchObject({
+      amount: 412882,
+      currency: 'INR',
+      customerId: 'cust_Fix0001',
+      token: { max_amount: 412882, expire_at: 2_000_000_000, frequency: 'monthly' },
+    });
   });
-  it('never on Free, invoiced, in grace, lapsed, or when switched off', () => {
-    expect(softAssetLimit(e({ plan: { key: 'free', name: 'Free' } }), settings)).toBeNull();
-    expect(softAssetLimit(e({ payment: 'invoiced' }), settings)).toBeNull();
-    expect(softAssetLimit(e({ inGrace: true }), settings)).toBeNull();
-    expect(softAssetLimit(e({ lapsed: true }), settings)).toBeNull();
-    expect(softAssetLimit(e(), { days: 0, percent: 20 })).toBeNull();
+
+  it('verifies the browser answer: our order, the signature, then the payment fetched (amount, status, token)', async () => {
+    const { api } = stubApi();
+    const a = adapter(api);
+    const expected = { providerOrderId: 'order_Fix0001', amount: 412882, currency: 'INR' };
+    const paid = await a.verifyCheckout(expected, {
+      razorpay_payment_id: 'pay_Fix0001',
+      razorpay_order_id: 'order_Fix0001',
+      razorpay_signature: hmac('order_Fix0001|pay_Fix0001'),
+    });
+    expect(paid).toMatchObject({
+      status: 'paid',
+      providerPaymentId: 'pay_Fix0001',
+      mandate: {
+        customerId: 'cust_Fix0001',
+        tokenId: 'token_Fix0001',
+        method: 'card',
+        label: 'Visa ending 1111',
+      },
+    });
+    // a signature over another order, another amount, another order id: refused
+    await expect(
+      a.verifyCheckout(expected, {
+        razorpay_payment_id: 'pay_Fix0001',
+        razorpay_signature: hmac('order_Other|pay_Fix0001'),
+      }),
+    ).rejects.toBeInstanceOf(VerificationError);
+    await expect(
+      a.verifyCheckout(
+        { ...expected, amount: 100 },
+        {
+          razorpay_payment_id: 'pay_Fix0001',
+          razorpay_signature: hmac('order_Fix0001|pay_Fix0001'),
+        },
+      ),
+    ).rejects.toThrow(/amount_mismatch/);
+    await expect(
+      a.verifyCheckout(expected, {
+        razorpay_payment_id: 'pay_Fix0001',
+        razorpay_order_id: 'order_Other',
+        razorpay_signature: hmac('order_Fix0001|pay_Fix0001'),
+      }),
+    ).rejects.toThrow(/order_mismatch/);
+  });
+
+  it('a renewal: an order, then a recurring payment on the token; pending until Razorpay debits', async () => {
+    const { api, calls } = stubApi();
+    const r = await adapter(api).chargeMandate({
+      paymentId: 'p',
+      subscriptionRef: 'sub_x',
+      amount: 412882,
+      currency: 'INR',
+      description: 'Starter plan renewal',
+      payer: { name: null, email: 'maria@example.org' },
+      customerId: 'cust_Fix0001',
+      tokenId: 'token_Fix0001',
+      notes: {},
+    });
+    expect(r).toEqual({
+      status: 'pending',
+      providerOrderId: 'order_Fix0001',
+      providerPaymentId: 'pay_Fix0003',
+    });
+    expect(calls.map((c) => c.name)).toEqual(['createOrder', 'createRecurringPayment']);
+    const recurring = calls[1]!.args[0] as Record<string, unknown>;
+    expect(recurring).toMatchObject({
+      customerId: 'cust_Fix0001',
+      tokenId: 'token_Fix0001',
+      amount: 412882,
+    });
+  });
+
+  it('a renewal Razorpay refuses (4xx) has failed; one whose answer was lost is polled, never charged again', async () => {
+    const refused = stubApi({
+      createRecurringPayment: () => {
+        throw new RazorpayError(400, 'The token is not active');
+      },
+    });
+    const base = {
+      paymentId: 'p',
+      subscriptionRef: 's',
+      amount: 1,
+      currency: 'INR',
+      description: 'd',
+      payer: { name: null, email: null },
+      customerId: 'cust_Fix0001',
+      tokenId: 'token_Fix0001',
+      notes: {},
+    };
+    expect(await adapter(refused.api).chargeMandate(base)).toEqual({
+      status: 'failed',
+      providerOrderId: 'order_Fix0001',
+      reason: 'The token is not active',
+    });
+    const lost = stubApi({
+      createRecurringPayment: () => {
+        throw new RazorpayError(0, 'timeout');
+      },
+    });
+    expect(await adapter(lost.api).chargeMandate(base)).toEqual({
+      status: 'pending',
+      providerOrderId: 'order_Fix0001',
+      providerPaymentId: null,
+    });
+    expect(await adapter(lost.api).chargeMandate({ ...base, tokenId: null })).toMatchObject({
+      status: 'failed',
+    });
+  });
+
+  it("reads a payment by order (the poll) and maps failed payments with Razorpay's reason", async () => {
+    const { api } = stubApi({ fetchOrderPayments: () => [FIXTURES.failedPayment(100)] });
+    expect(
+      await adapter(api).fetchPayment({
+        providerOrderId: 'order_Fix0002',
+        providerPaymentId: null,
+      }),
+    ).toMatchObject({
+      status: 'failed',
+      failureReason: 'Payment failed due to insufficient balance',
+    });
+    const none = stubApi({ fetchOrderPayments: () => [] });
+    expect(
+      await adapter(none.api).fetchPayment({ providerOrderId: 'order_X', providerPaymentId: null }),
+    ).toMatchObject({
+      status: 'pending',
+    });
+  });
+
+  it('webhooks: signature first, event id per header, payment, token and refund events reduced', () => {
+    const a = adapter(stubApi().api);
+    const body = JSON.stringify({
+      entity: 'event',
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: { id: 'pay_Fix0001', order_id: 'order_Fix0001', token_id: 'token_Fix0001' },
+        },
+      },
+    });
+    const fact = a.parseWebhook(body, {
+      'x-razorpay-signature': hmac(body, WEBHOOK_SECRET),
+      'x-razorpay-event-id': 'evt_Fix0001',
+    });
+    expect(fact).toMatchObject({
+      eventId: 'evt_Fix0001',
+      kind: 'payment',
+      providerPaymentId: 'pay_Fix0001',
+      providerOrderId: 'order_Fix0001',
+    });
+    expect(() => a.parseWebhook(body, { 'x-razorpay-signature': hmac(body) })).toThrow(
+      VerificationError,
+    );
+    const token = JSON.stringify({
+      event: 'token.cancelled',
+      payload: { token: { entity: { id: 'token_Fix0001' } } },
+    });
+    expect(
+      a.parseWebhook(token, { 'x-razorpay-signature': hmac(token, WEBHOOK_SECRET) }),
+    ).toMatchObject({
+      kind: 'mandate',
+      tokenId: 'token_Fix0001',
+      mandateStatus: 'cancelled',
+    });
+    const other = JSON.stringify({ event: 'invoice.paid', payload: {} });
+    const f = a.parseWebhook(other, { 'x-razorpay-signature': hmac(other, WEBHOOK_SECRET) });
+    expect(f.kind).toBe('ignored');
+    expect(f.eventId).toMatch(/^sha256:[0-9a-f]{64}$/);
+  });
+
+  it('refunds and cancels mandates (UPI by the cancel call, cards by deleting the token); tests the keys', async () => {
+    const { api, calls } = stubApi();
+    const a = adapter(api);
+    expect(await a.refund('pay_Fix0001', 412882, {})).toEqual({
+      refundId: 'rfnd_Fix0001',
+      status: 'processed',
+    });
+    await a.cancelMandate({ customerId: 'cust_Fix0001', tokenId: 'token_Fix0001', method: 'upi' });
+    expect(calls.at(-1)).toEqual({
+      name: 'cancelToken',
+      args: ['cust_Fix0001', 'token_Fix0001', 'upi'],
+    });
+    expect(await a.testConnection()).toEqual({ ok: true });
+    const bad = stubApi({
+      ping: () => {
+        throw new RazorpayError(401, 'Authentication failed');
+      },
+    });
+    expect(await adapter(bad.api).testConnection()).toEqual({
+      ok: false,
+      error: 'Razorpay refused the key id or key secret.',
+    });
+    expect(a.autoDebitLimit('INR')).toBe(1_500_000);
+    expect(a.autoDebitLimit('USD')).toBeNull();
   });
 });

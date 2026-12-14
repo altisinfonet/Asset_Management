@@ -416,6 +416,22 @@ export const QUEUES = {
     dedupeSeconds: 6 * 60 * MINUTE,
   },
   /**
+   * M6-BILL-03 (ED-85): every hour, our renewals: due renewal charges on saved payment methods (requested
+   * `BILLING_DEBIT_LEAD_HOURS` before the renewal date for the pre-debit notification), approvals asked for above the
+   * automatic-debit limit, pending debits polled, periods ended (cancelled, grace) and graces lapsed. Idempotent per
+   * subscription and period. On the sign-in pool, in the scheduler role.
+   */
+  'billing.renewals': {
+    name: 'billing.renewals',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 2,
+    retryDelay: 120,
+    expireInSeconds: 30 * MINUTE,
+    dedupeSeconds: 50 * MINUTE,
+  },
+  /**
    * M6-TOPS-04 (ED-82): every 5 minutes per organisation, the support grants and sessions whose time ran out are
    * recorded as expired (an audit entry each). Access already ended at that time (checked on every request).
    */

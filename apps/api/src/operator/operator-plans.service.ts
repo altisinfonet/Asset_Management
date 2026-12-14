@@ -59,26 +59,35 @@ const PLAN_SELECT = {
 
 const isoDate = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
-/** The newest Razorpay subscription of an organisation (ED-79), as the console shows it (read-only). */
+/** The organisation's subscription of the payments engine (ED-85), as the console shows it (read-only). */
 interface SubscriptionView {
-  subscription_id: string;
+  reference: string;
   status: string;
   plan_key: string;
   billing_interval: string;
-  verified_at: Date | null;
-  current_end: Date | null;
+  provider_kind: string;
+  provider_id: string | null;
+  provider_label: string | null;
+  activated_at: Date | null;
+  current_period_end: Date | null;
+  next_charge_at: Date | null;
   cancel_at_period_end: boolean;
   payment_failed_at: Date | null;
+  grace_ends_at: Date | null;
+  mandate_label: string | null;
   created_at: Date;
 }
 
 async function newestSubscription(trx: Tx, tenantId: string): Promise<SubscriptionView | null> {
   const rows = await trx.$queryRaw<SubscriptionView[]>`
-    select subscription_id, status, plan_key, billing_interval, verified_at, current_end, cancel_at_period_end,
-           payment_failed_at, created_at
-      from identity.billing_subscription
-     where tenant_id = ${tenantId}::uuid
-     order by (verified_at is not null) desc, created_at desc
+    select s.reference, s.status, s.plan_key, s.billing_interval, s.provider_kind, s.provider_id::text as provider_id,
+           p.label as provider_label, s.activated_at, s.current_period_end, s.next_charge_at, s.cancel_at_period_end,
+           s.payment_failed_at, s.grace_ends_at, m.label as mandate_label, s.created_at
+      from identity.plan_subscription s
+      left join identity.payment_provider p on p.id = s.provider_id
+      left join identity.payment_mandate m on m.id = s.mandate_id
+     where s.tenant_id = ${tenantId}::uuid and s.status not in ('incomplete','abandoned')
+     order by (s.activated_at is not null) desc, s.created_at desc
      limit 1`;
   return rows[0] ?? null;
 }
@@ -86,15 +95,21 @@ async function newestSubscription(trx: Tx, tenantId: string): Promise<Subscripti
 function subscriptionDto(s: SubscriptionView | null) {
   if (!s) return null;
   return {
-    provider: 'razorpay' as const,
-    subscription_id: s.subscription_id,
+    provider: s.provider_kind,
+    provider_id: s.provider_id,
+    provider_label:
+      s.provider_label ?? (s.provider_kind === 'fake' ? 'Built-in test provider' : s.provider_kind),
+    subscription_id: s.reference,
     status: s.status,
     plan: s.plan_key,
     interval: s.billing_interval,
-    verified_at: s.verified_at?.toISOString() ?? null,
-    current_period_end: s.current_end?.toISOString() ?? null,
+    verified_at: s.activated_at?.toISOString() ?? null,
+    current_period_end: s.current_period_end?.toISOString() ?? null,
+    next_charge_at: s.next_charge_at?.toISOString() ?? null,
     cancel_at_period_end: s.cancel_at_period_end,
     payment_failed_at: s.payment_failed_at?.toISOString() ?? null,
+    grace_ends_at: s.grace_ends_at?.toISOString() ?? null,
+    payment_method: s.mandate_label,
     created_at: s.created_at.toISOString(),
   };
 }
@@ -383,12 +398,12 @@ export class OperatorPlansService {
             resolved_by: string | null;
           }>
         >`
-        select id::text as id, subscription_id, plan_key, billing_interval,
-               case when signup_id is not null then 'signup' else 'in_app' end as source, verified_at, abandoned_at,
-               status, refund_status, refund_id, refund_note, resolved_at, resolved_by
-          from identity.billing_subscription
-         where tenant_id is null and verified_at is not null
-         order by (refund_status = 'manual' and resolved_at is null) desc nulls last, verified_at desc
+        select id::text as id, reference as subscription_id, plan_key, billing_interval,
+               case when created_by = 'signup' then 'signup' else 'in_app' end as source, activated_at as verified_at,
+               abandoned_at, status, refund_status, refund_id, refund_note, resolved_at, resolved_by
+          from identity.plan_subscription
+         where tenant_id is null and activated_at is not null
+         order by (refund_status = 'manual' and resolved_at is null) desc nulls last, activated_at desc
          limit 200`,
     );
     const days = this.config.BILLING_UNFINISHED_SIGNUP_DAYS;
@@ -431,7 +446,7 @@ export class OperatorPlansService {
       const rows = await trx.$queryRaw<
         Array<{ subscription_id: string; refund_status: string | null; resolved_at: Date | null }>
       >`
-        select subscription_id, refund_status, resolved_at from identity.billing_subscription
+        select reference as subscription_id, refund_status, resolved_at from identity.plan_subscription
          where id = ${id}::uuid and tenant_id is null and abandoned_at is not null for update`;
       const row = rows[0];
       if (!row) throw problem.notFound('No swept sign-up with this id.');
@@ -439,7 +454,7 @@ export class OperatorPlansService {
         throw problem.conflict('This sign-up has no refund left to do.');
       }
       await trx.$executeRaw`
-        update identity.billing_subscription
+        update identity.plan_subscription
            set resolved_at = now(), resolved_by = ${operator.email}
          where id = ${id}::uuid and resolved_at is null`;
       await this.audit.record(

@@ -2,6 +2,7 @@ import type { components } from '@assettracker/api-client';
 import { NetworkError } from './auth-client';
 import { isValidDay, today } from './custody';
 import { OFFLINE_TEXT, problemOf } from './problem';
+import { dayToOrganisationInstant } from './time-zone';
 
 /**
  * The repair log on the phone (M3-FLOW-05, wireframe MOB-08; ED-49): the web's **Log a repair** and
@@ -60,7 +61,8 @@ export function formatMoney(money: Money | null | undefined): string {
 
 /** A calendar day as the instant the API stores (noon UTC, so it stays that day everywhere). */
 export function dayToInstant(day: string): string {
-  return `${day}T12:00:00.000Z`;
+  // ED-84: noon of that day in the organisation's zone (noon UTC before the session loaded it)
+  return dayToOrganisationInstant(day);
 }
 
 export const isOpen = (r: Pick<Repair, 'status'>): boolean =>

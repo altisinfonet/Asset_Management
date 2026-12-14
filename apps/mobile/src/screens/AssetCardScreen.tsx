@@ -35,6 +35,7 @@ import {
 import { OutboxBanner } from '@/ui/OutboxBanner';
 import { useTheme } from '@/ui/theme';
 import { LicencesSection } from './LicencesSection';
+import { instantDay } from '@/lib/time-zone';
 
 type Problem = Exclude<ScanOutcome, { kind: 'asset' }>;
 
@@ -502,8 +503,8 @@ export function AssetCardScreen({
               </View>
               <Text muted variant="caption">
                 {[
-                  `Reported ${formatDay((r.reported_at ?? '').slice(0, 10))}`,
-                  r.completed_at ? `done ${formatDay(r.completed_at.slice(0, 10))}` : null,
+                  `Reported ${formatDay(instantDay(r.reported_at))}`,
+                  r.completed_at ? `done ${formatDay(instantDay(r.completed_at))}` : null,
                   r.cost ? formatMoney(r.cost) : null,
                 ]
                   .filter(Boolean)
@@ -546,14 +547,14 @@ export function AssetCardScreen({
           </Text>
           {photos.checkout ? (
             <PhotoRow
-              title={`Last check-out, ${formatDay(photos.checkout.at.slice(0, 10))}${photos.checkout.who ? ` to ${photos.checkout.who}` : ''}`}
+              title={`Last check-out, ${formatDay(instantDay(photos.checkout.at))}${photos.checkout.who ? ` to ${photos.checkout.who}` : ''}`}
               urls={photos.checkout.urls}
               testID="card-checkout-photos"
             />
           ) : null}
           {photos.checkin ? (
             <PhotoRow
-              title={`Last check-in, ${formatDay(photos.checkin.at.slice(0, 10))}`}
+              title={`Last check-in, ${formatDay(instantDay(photos.checkin.at))}`}
               urls={photos.checkin.urls}
               testID="card-checkin-photos"
             />

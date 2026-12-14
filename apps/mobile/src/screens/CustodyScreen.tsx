@@ -67,6 +67,7 @@ import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
 import type { Repair } from '@/lib/repairs';
 import { openRepairOf } from '@/lib/repairs-api';
 import { resolveCode } from '@/lib/scan';
+import { instantDay } from '@/lib/time-zone';
 import { Chip, Segmented } from '@/ui/controls';
 import {
   Avatar,
@@ -698,7 +699,7 @@ export function CustodyScreen({
                 // AT-014 (ED-67 amendment): an open repair warns, it never blocks the check-out
                 <Banner tone="warning" title="Open repair" testID="custody-open-repair">
                   {`This asset has an open repair (logged ${
-                    openRepair.reported_at ? formatDay(openRepair.reported_at.slice(0, 10)) : '-'
+                    openRepair.reported_at ? formatDay(instantDay(openRepair.reported_at)) : '-'
                   }: ${openRepair.title}). Check it out anyway?`}
                 </Banner>
               ) : null}

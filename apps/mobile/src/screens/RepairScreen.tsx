@@ -36,6 +36,7 @@ import { Banner, Button, Screen, Text, TextField } from '@/ui/kit';
 import { PhotoField } from '@/ui/PhotoField';
 import { useTheme } from '@/ui/theme';
 import { usePhotos } from '@/ui/usePhotos';
+import { instantDay } from '@/lib/time-zone';
 
 /**
  * MOB-08, the repair log on the phone (M3-FLOW-05; ED-49), the web's **Log a repair** and **Close
@@ -367,7 +368,7 @@ export function RepairScreen({
                 variant="caption"
                 muted
                 testID="repair-what"
-              >{`${repair.repair.title} · reported ${formatDay((repair.repair.reported_at ?? '').slice(0, 10))}${repair.repair.cost ? ` · quoted ${formatMoney(repair.repair.cost)}` : ''}`}</Text>
+              >{`${repair.repair.title} · reported ${formatDay(instantDay(repair.repair.reported_at))}${repair.repair.cost ? ` · quoted ${formatMoney(repair.repair.cost)}` : ''}`}</Text>
             ) : null}
           </>
         }

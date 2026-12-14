@@ -1,4 +1,9 @@
-import { type components, createTypedClient, type TypedClient } from '@assettracker/api-client';
+import {
+  ApiError,
+  type components,
+  createTypedClient,
+  type TypedClient,
+} from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import {
@@ -17,13 +22,16 @@ import { clearHandoffs } from './asset-card';
 import {
   AuthClient,
   AuthError,
+  NetworkError,
   type Organisation,
   type SignOutReason,
   type SwitchResult,
 } from './auth-client';
 import { type AppServer, appServer, configuredServerUrl } from './config';
 import { forgetSummaries } from './home-summary';
+import { setTimeZones } from './time-zone';
 import { forgetLabels } from './label-names';
+import { problemOf } from './problem';
 import { scanTimings } from './scan-timings';
 import { createPkcePair } from './pkce';
 import {
@@ -95,6 +103,11 @@ interface SessionValue {
     slug: string,
     mfa?: { method: 'totp' | 'recovery_code'; code: string },
   ): Promise<SwitchResult>;
+  /**
+   * ED-84: the person's own time zone (`PATCH /v1/auth/me`; null = the organisation's). The new `Me` is shown at
+   * once, so every time on the phone follows it. Throws an `Error` with a sentence to show.
+   */
+  setTimeZone(zone: string | null): Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -133,7 +146,12 @@ export function SessionProvider({
   const tokens = useMemo(() => new TokenStore(store), [store]);
   const server = useMemo(() => appServer(serverUrl ?? configuredServerUrl()), [serverUrl]);
   const [phase, setPhase] = useState<Phase>('loading');
-  const [me, setMe] = useState<Me | null>(null);
+  const [me, setMeState] = useState<Me | null>(null);
+  // ED-84: the zones the helpers of ./time-zone read are set at the same moment as `me`
+  const setMe = useCallback((next: Me | null) => {
+    setTimeZones(next);
+    setMeState(next);
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const [workspaceInactive, setWorkspaceInactive] = useState(false);
   const [auth, setAuth] = useState<AuthClient | null>(null);
@@ -301,6 +319,22 @@ export function SessionProvider({
         if (status !== 401) setPhase('signed-in');
       }
       return result;
+    },
+    async setTimeZone(zone) {
+      if (!auth) throw new Error('Not signed in.');
+      const typed = api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
+      let data: Me | undefined;
+      try {
+        ({ data } = await typed.PATCH('/v1/auth/me', { body: { timezone: zone } }));
+      } catch (err) {
+        if (err instanceof NetworkError || !(err instanceof ApiError)) {
+          throw new Error(
+            'No connection to the server. Changing the time zone needs a connection.',
+          );
+        }
+        throw new Error(problemOf(err)?.detail ?? 'Saving the time zone failed. Try again.');
+      }
+      if (data) setMe(data);
     },
   };
 

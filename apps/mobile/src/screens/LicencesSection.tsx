@@ -29,6 +29,7 @@ import type { OutboxValue } from '@/lib/outbox-context';
 import { Badge, Banner, Button, Card, Icon, type IconName, Text } from '@/ui/kit';
 import { type Tone, useTheme } from '@/ui/theme';
 import { AddLicenceSheet, type PickOutcome } from './AddLicenceSheet';
+import { instantDay } from '@/lib/time-zone';
 
 /** The smallest tap target of the section (dp). */
 export const TARGET = 48;
@@ -339,7 +340,7 @@ function SeatRow({
 }) {
   const t = useTheme();
   const badge = held.license ? expiryBadge(expiryState(held.license)) : null;
-  const since = `since ${formatDay(held.seat.assigned_at.slice(0, 10))}`;
+  const since = `since ${formatDay(instantDay(held.seat.assigned_at))}`;
   const label = [held.seat.license_name, held.publisher, badge?.label, since]
     .filter(Boolean)
     .join(', ');

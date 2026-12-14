@@ -56,11 +56,15 @@ export async function gotoApp(page: Page, url: string): Promise<void> {
 }
 
 /**
- * The visible `role="alert"` messages. Next.js keeps an empty alert element for route
- * announcements, which would make a plain `getByRole('alert')` ambiguous.
+ * The visible `role="alert"` messages. Next.js keeps an alert element for route announcements
+ * (`#__next-route-announcer__`, empty until a client navigation announces the new title, e.g.
+ * "Sign in · Asset Tracker"), which would make a plain `getByRole('alert')` ambiguous: it is left out.
  */
 export function alerts(page: Page): Locator {
-  return page.getByRole('alert').filter({ hasText: /\S/ });
+  return page
+    .getByRole('alert')
+    .filter({ hasText: /\S/ })
+    .and(page.locator(':not(#__next-route-announcer__)'));
 }
 
 /** Id of seeded asset number `n` in the mock registry (`AT-00124` is `assetId(124)`). */

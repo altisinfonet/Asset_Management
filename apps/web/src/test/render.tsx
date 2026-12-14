@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { WorkflowProviders } from '@/components/app-shell/workflow-providers';
+import { SessionI18n } from '@/components/providers';
 import { ToastProvider } from '@/components/ui/toast';
 import { I18nProvider } from '@/i18n';
 import { AuthProvider } from '@/lib/auth/auth-context';
@@ -42,7 +43,9 @@ export function renderApp(ui: ReactElement, options: { workflows?: boolean } = {
       <ToastProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            {options.workflows ? <WorkflowProviders>{ui}</WorkflowProviders> : ui}
+            <SessionI18n>
+              {options.workflows ? <WorkflowProviders>{ui}</WorkflowProviders> : ui}
+            </SessionI18n>
           </AuthProvider>
         </QueryClientProvider>
       </ToastProvider>

@@ -56,7 +56,7 @@ const isMoney = (value: unknown): value is Money =>
   typeof value === 'object' && value !== null && 'amount_minor' in value && 'currency' in value;
 
 /**
- * Formats one report value by its column type (money in its own currency, dates as UTC days); a column that holds a
+ * Formats one report value by its column type (money in its own currency, dates as calendar days, never shifted); a column that holds a
  * code (`checkout`, `person`, `3_to_5`) shows the words the API gives for it in `labels`.
  */
 export function useReportFormat() {

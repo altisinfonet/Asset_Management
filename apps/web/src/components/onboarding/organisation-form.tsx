@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { TimeZoneSelect } from '@/components/time-zone-select';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -20,8 +21,9 @@ export type OrganisationFormFields = 'name' | 'currency' | 'both';
 
 /**
  * The organisation's name and/or currency (`GET/PUT /v1/settings/organisation`, `If-Match`). Used by
- * the first two steps of the set-up guide and by Settings > Organisation. After a save the signed-in
- * person's `me` is read again, so the new name shows everywhere at once.
+ * the first two steps of the set-up guide and by Settings > Organisation. The time zone (ED-84) goes
+ * with the name: the guide's organisation step and Settings > Organisation. After a save the signed-in
+ * person's `me` is read again, so the new name and day show everywhere at once.
  */
 export function OrganisationForm({
   fields,
@@ -42,7 +44,8 @@ export function OrganisationForm({
   const loaded = settings.data;
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('USD');
-  const [errors, setErrors] = useState<{ name?: string; currency?: string }>({});
+  const [timeZone, setTimeZone] = useState('');
+  const [errors, setErrors] = useState<{ name?: string; currency?: string; timeZone?: string }>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -51,6 +54,7 @@ export function OrganisationForm({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the form starts from what the server has
     setName(loaded.value.name);
     setCurrency(loaded.value.base_currency);
+    setTimeZone(loaded.value.time_zone);
   }, [loaded]);
 
   const options = useMemo(() => {
@@ -71,6 +75,7 @@ export function OrganisationForm({
 
   const showName = fields !== 'currency';
   const showCurrency = fields !== 'name';
+  const showTimeZone = fields !== 'currency';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -88,6 +93,7 @@ export function OrganisationForm({
         {
           name: showName ? trimmed : loaded.value.name,
           base_currency: showCurrency ? currency : loaded.value.base_currency,
+          ...(showTimeZone && timeZone ? { time_zone: timeZone } : {}),
         },
         loaded.etag,
       );
@@ -101,10 +107,11 @@ export function OrganisationForm({
         setFormError({ ...ui, detail: t('organisationEdit.changedElsewhere') });
         return;
       }
-      const byField: { name?: string; currency?: string } = {};
+      const byField: { name?: string; currency?: string; timeZone?: string } = {};
       for (const fe of ui.fieldErrors) {
         if (fe.pointer === '/name') byField.name = fe.message;
         if (fe.pointer === '/base_currency') byField.currency = fe.message;
+        if (fe.pointer === '/time_zone') byField.timeZone = fe.message;
       }
       setErrors(byField);
       setFormError(
@@ -158,6 +165,27 @@ export function OrganisationForm({
               onValueChange={setCurrency}
               className="max-w-md"
             />
+          )}
+        </Field>
+      ) : null}
+      {showTimeZone ? (
+        <Field
+          label={t('timeZone.label')}
+          required
+          hint={t('timeZone.organisationHint')}
+          error={errors.timeZone}
+        >
+          {(control) => (
+            <div data-testid="org-time-zone">
+              <TimeZoneSelect
+                id={control.id}
+                aria-describedby={control['aria-describedby']}
+                aria-required={control['aria-required']}
+                value={timeZone}
+                invalid={!!errors.timeZone}
+                onChange={setTimeZone}
+              />
+            </div>
           )}
         </Field>
       ) : null}

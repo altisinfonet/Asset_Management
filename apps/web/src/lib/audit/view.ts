@@ -1,8 +1,10 @@
+import { startOfDayInZone } from '@assettracker/schemas';
+import { organisationTimeZone } from '@/lib/time-zone';
 import type { AuditActorType, AuditLogQuery } from './api';
 
 /**
  * The audit log screen's filters, kept in its address (like the asset list and the reports, ED-69)
- * so a reload or a copied link opens the same view. Dates are UTC days (`from` inclusive, `to`
+ * so a reload or a copied link opens the same view. Dates are the organisation's days (ED-84; `from` inclusive, `to`
  * inclusive: the query asks for everything before the next day).
  */
 export interface AuditViewState {
@@ -95,8 +97,10 @@ export function auditQueryFromView(state: AuditViewState): AuditLogQuery {
   if (state.entityType) query.entity_type = state.entityType;
   if (state.entityId) query.entity_id = state.entityId;
   if (state.action) query.action = state.action;
-  if (state.from) query.from = `${state.from}T00:00:00.000Z`;
-  if (state.to) query.to = `${nextDay(state.to)}T00:00:00.000Z`;
+  // ED-84: a day starts at midnight in the organisation's zone (UTC while it is not known)
+  const zone = organisationTimeZone() ?? 'UTC';
+  if (state.from) query.from = startOfDayInZone(zone, state.from).toISOString();
+  if (state.to) query.to = startOfDayInZone(zone, nextDay(state.to)).toISOString();
   return query;
 }
 

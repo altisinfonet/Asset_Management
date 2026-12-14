@@ -1,3 +1,4 @@
+import { browserTimeZone } from '@/lib/time-zone';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
@@ -67,6 +68,8 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
       token: MOCK_SIGNUP_TOKENS.second,
       plan: 'pro',
       organisation_name: 'Hillside Primary',
+      // ED-84: the new organisation starts on the browser's time zone
+      time_zone: browserTimeZone(),
     });
     expect(bodies[1]).toMatchObject({
       ...bodies[0],

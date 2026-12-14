@@ -1,12 +1,14 @@
 import type { components } from '@assettracker/api-client';
+import { dayInZone } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { hasPermission } from '@/lib/auth/permissions';
 import { problem, requireSession } from './http';
+import { currentOrganisationTimeZone } from './onboarding-handlers';
 import { nowIso } from './registry-handlers';
 
 /**
  * Mock of `GET /v1/reports/overview` (founder request 2026-12-08), mirroring apps/api/src/reports/overview.ts: the
- * same period rules (UTC days, default 30 days, `to` not after today, at most 731 days and 400 buckets, auto interval
+ * same period rules (the organisation's days, ED-84; default 30 days, `to` not after today, at most 731 days and 400 buckets, auto interval
  * day / week / month), the same cards and series behind the same permissions. The numbers are a deterministic
  * pattern per series and day (quieter at weekends, smaller for a site-limited user) rather than a replay of the mock
  * records, which hold too little history to draw a year. Mock-only; never part of the production bundle.
@@ -90,7 +92,8 @@ export function overviewResponse(
   url: URL,
   user: { permissions: readonly string[]; locationScope: readonly string[] | null },
 ): Response {
-  const today = nowIso().slice(0, 10);
+  const zone = currentOrganisationTimeZone();
+  const today = dayInZone(zone, new Date(nowIso()));
   const q = url.searchParams;
   for (const name of ['from', 'to'] as const) {
     const v = q.get(name);
@@ -101,7 +104,7 @@ export function overviewResponse(
     return bad('interval', 'must be day, week or month');
   }
   const to = q.get('to') ?? today;
-  if (to > today) return bad('to', 'must not be after today (UTC)');
+  if (to > today) return bad('to', `must not be after today (${today} in ${zone})`);
   const from = q.get('from') ?? add(to, -29);
   if (from > to) return bad('from', 'must not be after "to"');
   const days = Math.round((ms(to) - ms(from)) / DAY) + 1;
@@ -155,7 +158,7 @@ export function overviewResponse(
     previous_to: add(from, -1),
     days,
     interval,
-    time_zone: 'UTC',
+    time_zone: zone,
     as_of: nowIso(),
     buckets: buckets.map((b) => ({ start: b.start, end: b.end })),
     cards,

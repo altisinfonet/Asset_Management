@@ -26,7 +26,7 @@ import { useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/cn';
-import { createKeyKeeper, dateAfter, isoDate } from '@/lib/custody/helpers';
+import { createKeyKeeper, dateAfter, today as todayOfOrganisation } from '@/lib/custody/helpers';
 import { uiErrorText } from '@/lib/error-text';
 import { loanersApi, type ProblemBody } from '@/lib/loaners/api';
 import {
@@ -146,7 +146,7 @@ export function DeskScreen() {
   const latest = latestDueDate(pool);
   // until the effect below has filled the field, the pool's own default is the date
   const dueValue = due || defaultDueDate(pool);
-  const today = isoDate(new Date());
+  const today = todayOfOrganisation();
 
   // The due date follows the pool until the person picks one themselves.
   useEffect(() => {

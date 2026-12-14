@@ -1,3 +1,4 @@
+import { organisationToday } from '@/lib/time-zone';
 import type { components } from '@assettracker/api-client';
 import { getApi } from '@/lib/api';
 import { routes } from '@/lib/routes';
@@ -5,7 +6,7 @@ import { routes } from '@/lib/routes';
 /**
  * The Reports overview (founder request 2026-12-08, ED-72 amendment): `GET /v1/reports/overview` and the page's
  * state. The period lives in the address like a list's filters (AT-019): `range` is a preset (`7d`, `30d`, `90d`,
- * `12m`) or `custom` with `from` and `to`; the default (30 days) leaves the address bare. Days are UTC days, the
+ * `12m`) or `custom` with `from` and `to`; the default (30 days) leaves the address bare. Days are the organisation's days (ED-84), the
  * same days the server counts in.
  */
 type S = components['schemas'];
@@ -33,8 +34,8 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ms = (date: string) => Date.parse(`${date}T00:00:00Z`);
 export const addDays = (date: string, days: number) =>
   new Date(ms(date) + days * DAY).toISOString().slice(0, 10);
-/** Today as a UTC day (what the server calls today). */
-export const todayUtc = (now: Date = new Date()) => now.toISOString().slice(0, 10);
+/** Today as the organisation's day (what the server calls today, ED-84). */
+export const todayUtc = (now: Date = new Date()) => organisationToday(now, 'utc');
 const realDate = (v: string | null | undefined): v is string =>
   !!v && ISO.test(v) && !Number.isNaN(ms(v)) && new Date(ms(v)).toISOString().slice(0, 10) === v;
 

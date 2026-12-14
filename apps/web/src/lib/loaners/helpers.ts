@@ -1,5 +1,6 @@
 import type { UiError } from '@/lib/api';
 import { dateAfter } from '@/lib/custody/helpers';
+import { organisationToday } from '@/lib/time-zone';
 import type { LoanerPool, LoanerPoolMember, ProblemBody } from './api';
 
 /**
@@ -49,9 +50,9 @@ export function latestDueDate(
   return max ? dateAfter({ days: max }, now) : null;
 }
 
-/** Today's date in UTC, the day the server compares due dates with. */
+/** Today in the organisation's time zone, the day the server compares due dates with (ED-84). */
 export function todayUtc(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return organisationToday(now, 'utc');
 }
 
 /** Whole days from `from` to `to` (both `YYYY-MM-DD`), negative when `to` is earlier. */

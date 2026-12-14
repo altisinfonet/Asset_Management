@@ -48,7 +48,7 @@ test.describe('reports overview', () => {
       'At the end of the period, compared with its first day.',
     );
     await expect(page.getByTestId('overview-cards-about')).toContainText(
-      'Days are counted in UTC.',
+      'Days are counted in Asia/Kolkata, the time zone of the organisation.',
     );
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('overview-cards-about')).toHaveCount(0);

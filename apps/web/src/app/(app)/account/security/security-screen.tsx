@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { PersonalTimeZone } from '@/components/account/personal-time-zone';
 import { AccessDenied } from '@/components/auth/access-denied';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
@@ -125,6 +126,7 @@ export function SecurityScreen() {
       <PageHeader title={t('security.title')} description={t('security.description')} />
 
       <div className="flex max-w-3xl flex-col gap-6">
+        <PersonalTimeZone />
         <section
           aria-labelledby="security-mfa"
           className="rounded-lg border border-border bg-surface p-4"

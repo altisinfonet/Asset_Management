@@ -56,6 +56,8 @@ export interface MockState {
    * request of a session answer `403 tenant-inactive` (the session is kept). Set by the e2e tests.
    */
   suspended?: boolean;
+  /** ED-84: the personal time zone of an account (`PATCH /v1/auth/me`), by email; missing or null = the organisation's. */
+  timezones?: Record<string, string | null>;
   /** ED-80: accounts that deleted themselves ("Delete my account"): they cannot sign in any more. */
   deletedAccounts?: string[];
 }

@@ -6,7 +6,10 @@ export type TranslationValues = Record<string, string | number>;
 export interface I18nConfig {
   /** BCP 47 locale used for formatting and plural rules. */
   locale: string;
-  /** IANA time zone for date formatting; the browser zone when omitted. */
+  /**
+   * IANA time zone for times (ED-84: the person's effective zone, set from the session); the browser zone when
+   * omitted. A date without a time (`YYYY-MM-DD`) is a calendar day and is never shifted by it.
+   */
   timeZone?: string;
   /** ISO 4217 currency used by `formatCurrency` when none is given. */
   currency: string;
@@ -19,6 +22,8 @@ export interface Translator extends I18nConfig {
   formatDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
   formatDateTime: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
 }
+
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 export const defaultI18nConfig: I18nConfig = { locale: 'en', currency: 'USD' };
 
@@ -61,6 +66,8 @@ export function createTranslator(
   };
 
   const toDate = (v: Date | string | number) => (v instanceof Date ? v : new Date(v));
+  /** `YYYY-MM-DD`: a calendar day, shown as it is (UTC midnight read in UTC). */
+  const dayOnly = (v: Date | string | number) => typeof v === 'string' && DAY_ONLY.test(v);
 
   return {
     ...cfg,
@@ -69,11 +76,17 @@ export function createTranslator(
     formatCurrency: (value, currency = cfg.currency) =>
       new Intl.NumberFormat(cfg.locale, { style: 'currency', currency }).format(value),
     formatDate: (value, options) =>
-      new Intl.DateTimeFormat(cfg.locale, {
-        dateStyle: 'medium',
-        timeZone: cfg.timeZone,
-        ...options,
-      }).format(toDate(value)),
+      dayOnly(value)
+        ? new Intl.DateTimeFormat(cfg.locale, {
+            dateStyle: 'medium',
+            ...options,
+            timeZone: 'UTC',
+          }).format(new Date(`${String(value)}T00:00:00Z`))
+        : new Intl.DateTimeFormat(cfg.locale, {
+            dateStyle: 'medium',
+            timeZone: cfg.timeZone,
+            ...options,
+          }).format(toDate(value)),
     formatDateTime: (value, options) =>
       new Intl.DateTimeFormat(cfg.locale, {
         dateStyle: 'medium',

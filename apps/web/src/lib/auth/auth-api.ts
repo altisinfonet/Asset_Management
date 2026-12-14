@@ -43,6 +43,14 @@ export const authApi = {
     return me;
   },
 
+  /** ED-84: the person's own time zone (`null` = the organisation's); answers the new `Me`. */
+  async updateMe(body: { timezone: string | null }): Promise<Me> {
+    const { data } = await http().PATCH('/v1/auth/me', { body });
+    const me = data as Me;
+    if (me.csrf_token) setCsrfToken(me.csrf_token);
+    return me;
+  },
+
   async login(request: LoginRequest): Promise<LoginResponse> {
     const { data } = await http().POST('/v1/auth/login', { body: request });
     const response = data as LoginResponse;

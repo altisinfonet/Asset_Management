@@ -307,7 +307,7 @@ function SummaryCards({ data }: { data: ReportOverview }) {
         </h2>
         <InfoTip label={t('reports.overview.cards.about')} data-testid="overview-cards-about">
           <ul className="flex flex-col gap-2">
-            <li>{t('reports.overview.cards.aboutUtc')}</li>
+            <li>{t('reports.overview.cards.aboutZone', { zone: data.time_zone })}</li>
             {hasPoint ? (
               <li>
                 {endsToday

@@ -1,4 +1,5 @@
 import type { Asset, AssignmentSummary, CheckinRequest } from '@/lib/registry/types';
+import { organisationToday } from '@/lib/time-zone';
 
 /**
  * Pure helpers of the custody flows (M2-LIFE-07): which actions an asset offers, due dates, the
@@ -36,22 +37,24 @@ export function isoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** Today in the organisation's time zone (ED-84); the browser's day while it is not known. */
 export function today(now: Date = new Date()): string {
-  return isoDate(now);
+  return organisationToday(now, 'local');
 }
 
-/** The date `days` after `now`, or `months` calendar months after it. */
+/** The date `days` after the organisation's today, or `months` calendar months after it. */
 export function dateAfter(
   offset: { days?: number; months?: number },
   now: Date = new Date(),
 ): string {
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (offset.months) date.setMonth(date.getMonth() + offset.months);
-  if (offset.days) date.setDate(date.getDate() + offset.days);
-  return isoDate(date);
+  const [y, m, d] = today(now).split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (offset.months) date.setUTCMonth(date.getUTCMonth() + offset.months);
+  if (offset.days) date.setUTCDate(date.getUTCDate() + offset.days);
+  return date.toISOString().slice(0, 10);
 }
 
-/** The server decides what is overdue (`overdue` is computed against today's UTC date); never derive it here. */
+/** The server decides what is overdue (against the organisation's today, ED-84); never derive it here. */
 export function isOverdue(
   assignment: Pick<AssignmentSummary, 'overdue'> | null | undefined,
 ): boolean {

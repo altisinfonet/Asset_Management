@@ -1,3 +1,4 @@
+import { DEFAULT_TIME_ZONE, effectiveTimeZone, normaliseTimeZone } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type {
   AcceptInvitationRequest,
@@ -93,12 +94,18 @@ function assignmentsOf(user: MockUser): User['role_assignments'] {
       ];
 }
 
+/** ED-84: the account's own time zone (`PATCH /v1/auth/me`); null = the organisation's. */
+function personalZone(email: string): string | null {
+  return loadState().timezones?.[email.toLowerCase()] ?? null;
+}
+
 function toUser(user: MockUser): User {
   return {
     id: user.id,
     email: user.email,
     display_name: user.display_name,
     status: 'active',
+    timezone: personalZone(user.email),
     role_assignments: assignmentsOf(user),
     mfa_enabled: user.mfa,
   };
@@ -114,14 +121,18 @@ function buildMe(account: MockUser): Me {
   // M4-TOPS-03: a name or currency changed through Settings > Organisation or the set-up guide
   const key = currentOrganisationKey();
   const override = key ? organisationOverride(key) : undefined;
+  const organisationZone = override?.time_zone ?? DEFAULT_TIME_ZONE;
   return {
     user: toUser(user),
+    // ED-84: the zone the app shows times in (the person's own, else the organisation's)
+    effective_time_zone: effectiveTimeZone(personalZone(user.email), organisationZone),
     tenant: {
       id: organisation?.id ?? '0190a6b2-0000-7000-8000-0000000000aa',
       // the organisation's slug (the real API reads it from the tenant directory; ED-44)
       slug: organisation?.slug ?? 'acme',
       name: override?.name ?? organisation?.name ?? user.tenantName,
       base_currency: override?.base_currency ?? 'USD',
+      time_zone: organisationZone,
       branding: { logo_url: null, accent_color: null },
     },
     permissions: user.permissions,
@@ -493,6 +504,43 @@ export const handlers: HttpHandler[] = [
     const me = buildMe(guard.user);
     // ED-82: a support session answers the support principal
     return HttpResponse.json(supportMe(me) ?? me);
+  }),
+
+  // ED-84: the person's own preferences (the time zone); answers the new Me
+  http.patch('/v1/auth/me', async ({ request }) => {
+    const guard = requireSession(request, { mutation: true });
+    if (!guard.ok) return guard.response;
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body !== 'object') return problem(400, 'bad-request', 'Malformed JSON');
+    const unknown = Object.keys(body).filter((k) => k !== 'timezone');
+    if (unknown.length > 0) {
+      return problem(422, 'validation', 'Validation failed', {
+        errors: unknown.map((k) => ({ pointer: `/${k}`, message: 'Unrecognized key' })),
+      });
+    }
+    if (body.timezone !== undefined) {
+      const zone =
+        body.timezone === null
+          ? null
+          : typeof body.timezone === 'string'
+            ? normaliseTimeZone(body.timezone)
+            : null;
+      if (body.timezone !== null && !zone) {
+        return problem(422, 'validation', 'Validation failed', {
+          errors: [
+            {
+              pointer: '/timezone',
+              message:
+                'This is not a time zone we know: use an IANA name such as Asia/Kolkata or Europe/London.',
+            },
+          ],
+        });
+      }
+      updateState((state) => {
+        state.timezones = { ...state.timezones, [guard.user.email.toLowerCase()]: zone };
+      });
+    }
+    return HttpResponse.json(buildMe(guard.user));
   }),
 
   http.post('/v1/auth/logout', ({ request }) => {

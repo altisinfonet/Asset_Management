@@ -107,8 +107,15 @@ export const planMessages = {
       'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
     checkout: {
       loadFailed:
-        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, and try again.',
+        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again.',
       dismissed: 'The payment page was closed. Nothing was paid and your plan has not changed.',
+      cashfree: {
+        title: 'Complete the payment at Cashfree',
+        body: "Cashfree's payment page opened in a new tab. Pay {amount} there and approve the saved payment method for the renewals (card or UPI AutoPay), then come back here.",
+        reopen: 'Open the payment page again',
+        paid: 'I have paid',
+        cancel: 'Cancel',
+      },
     },
     subscription: {
       title: 'Card subscription',

@@ -20,12 +20,18 @@
  * (`same-origin` severed it and the payment never completed). When SR-16 adds a script policy, it must allow
  * Razorpay: `script-src https://checkout.razorpay.com`, `frame-src https://api.razorpay.com` and
  * `connect-src https://lumberjack.razorpay.com` (Razorpay's telemetry), besides the app's own sources.
+ *
+ * Cashfree (ED-85, 0.7.1): the page loads https://sdk.cashfree.com/js/v3/cashfree.js, whose
+ * `subscriptionsCheckout` POSTs a form to Cashfree's hosted subscription checkout (target `_blank`:
+ * https://sandbox.cashfree.com/pg/view/sessions/checkout/subs for a test account, https://api.cashfree.com/... live).
+ * So `form-action` allows those two hosts besides 'self'. When SR-16 adds a script policy, it must allow
+ * `script-src https://sdk.cashfree.com`.
  */
 export const EDGE_CSP = [
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "object-src 'none'",
-  "form-action 'self'",
+  "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com",
 ].join('; ');
 
 /** @type {Readonly<Record<string, string>>} */

@@ -88,9 +88,9 @@ describe('Operator console: Payment providers (ED-85)', () => {
     // step 1: the kinds; the ones not built yet are coming soon
     expect(within(dialog).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /Stripe/ })).toBeDisabled();
-    expect(within(dialog).getByRole('radio', { name: /Cashfree/ })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: /Cashfree/ })).toBeEnabled();
     expect(within(dialog).getByRole('radio', { name: /PayU/ })).toBeDisabled();
-    expect(within(dialog).getAllByText('Coming soon')).toHaveLength(3);
+    expect(within(dialog).getAllByText('Coming soon')).toHaveLength(2);
     await expectNoA11yViolations(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
 
@@ -136,6 +136,57 @@ describe('Operator console: Payment providers (ED-85)', () => {
     expect(within(added).getByText('•••• 1234')).toBeVisible();
     await userEvent.click(within(done).getByRole('button', { name: 'Test connection' }));
     expect(await screen.findByText('Connection to Razorpay Bank B works.')).toBeVisible();
+  });
+
+  it('adds a Cashfree provider: the account mode, the app id and the secret key; then the webhook URL', async () => {
+    renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
+    const cashfree = within(dialog).getByRole('radio', { name: /Cashfree/ });
+    expect(
+      within(dialog).getByText(/Cards and UPI AutoPay in India through Cashfree/),
+    ).toBeVisible();
+    await userEvent.click(cashfree);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    // step 2: Cashfree's own fields (no webhook secret: Cashfree signs with the secret key)
+    await userEvent.type(within(dialog).getByLabelText(/^Name in the console/), 'Cashfree India');
+    expect(within(dialog).getByText(/A sandbox app id starts with TEST/)).toBeVisible();
+    expect(within(dialog).getByText('Account')).toBeVisible();
+    expect(within(dialog).queryByLabelText(/^Webhook secret/)).toBeNull();
+    await userEvent.type(within(dialog).getByLabelText(/^App id/), 'not an id');
+    await userEvent.type(within(dialog).getByLabelText(/^Secret key/), 'short');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(
+      within(dialog).getByText('A Cashfree app id is 8 to 64 letters and digits.'),
+    ).toBeVisible();
+    expect(within(dialog).getByLabelText(/^Secret key/)).toHaveAttribute('type', 'password');
+    await userEvent.clear(within(dialog).getByLabelText(/^App id/));
+    await userEvent.type(within(dialog).getByLabelText(/^App id/), 'TESTEXAMPLEonlyAppId');
+    await userEvent.clear(within(dialog).getByLabelText(/^Secret key/));
+    await userEvent.type(within(dialog).getByLabelText(/^Secret key/), 'EXAMPLEonly-cf-5678');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    await userEvent.type(
+      await within(dialog).findByLabelText(/^Authenticator code/),
+      MOCK_OPERATOR.code,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add provider' }));
+
+    const done = await screen.findByRole('dialog', { name: 'Cashfree India was added' });
+    expect(
+      within(done).getByText(/Merchant Dashboard \(Developers, Webhooks, Subscriptions\)/),
+    ).toBeVisible();
+    expect(within(done).getByText(/webhook version 2025-01-01/)).toBeVisible();
+    expect(within(done).getByTestId('provider-webhook-url')).toHaveTextContent(
+      /\/v1\/billing\/webhooks\/[0-9a-f-]{36}$/,
+    );
+    expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonly-cf-5678');
+    const added = row('Cashfree India');
+    expect(within(added).getByText('•••• 5678')).toBeVisible();
+    expect(within(added).getByText('TESTEXAMPLEonlyAppId')).toBeVisible();
+    await expectNoA11yViolations(done);
   });
 
   it('Remove of a provider in use says what uses it and offers Disable instead', async () => {

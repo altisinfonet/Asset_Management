@@ -118,6 +118,9 @@ export interface ProviderCheckoutDto {
   order_id: string | null;
   customer_id: string | null;
   recurring: boolean;
+  /** Cashfree only: the checkout session cashfree.js opens, and its `mode`. */
+  session_id?: string;
+  environment?: 'sandbox' | 'production';
   amount: number;
   currency: string;
   /** Our subscription's reference (`sub_...`); kept for 0.6.x clients (deprecated). */
@@ -128,6 +131,17 @@ export interface ProviderCheckoutDto {
   description: string;
   prefill: { name: string | null; email: string | null; contact?: string | null };
   notes: Record<string, string>;
+}
+
+/** The provider's own checkout session (Cashfree), only when it has one. */
+function sessionOf(checkout: {
+  sessionId?: string | null;
+  environment?: 'sandbox' | 'production' | null;
+}): Pick<ProviderCheckoutDto, 'session_id' | 'environment'> {
+  return {
+    ...(checkout.sessionId ? { session_id: checkout.sessionId } : {}),
+    ...(checkout.environment ? { environment: checkout.environment } : {}),
+  };
 }
 
 export type CheckoutOutcome =
@@ -488,6 +502,7 @@ export class BillingEngine {
         order_id: started.checkout.orderId,
         customer_id: started.checkout.customerId,
         recurring: started.checkout.recurring,
+        ...sessionOf(started.checkout),
         amount: amounts.total,
         currency,
         subscription_id: reference,
@@ -1403,7 +1418,8 @@ export class BillingEngine {
         amount: n(pay.amount_total),
         currency: pay.currency,
         description: `${PLANS[sub.plan_key].name} plan renewal`,
-        payer,
+        // the number given at the first checkout when the billing details hold none (Cashfree requires one)
+        payer: { ...payer, contact: payer.contact ?? sub.customer_phone },
         mandate: {
           maxAmount: n(pay.amount_total),
           frequency: sub.billing_interval,
@@ -1443,6 +1459,7 @@ export class BillingEngine {
         order_id: started.checkout.orderId,
         customer_id: started.checkout.customerId,
         recurring: started.checkout.recurring,
+        ...sessionOf(started.checkout),
         amount: n(pay.amount_total),
         currency: pay.currency,
         subscription_id: sub.reference,

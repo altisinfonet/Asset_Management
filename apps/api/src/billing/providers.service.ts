@@ -4,6 +4,7 @@ import { type AppConfig, paymentMode } from '../config/env.js';
 import { IdentityDb } from '../identity/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import type { PaymentProviderAdapter, ProviderKind } from './adapters/adapter.js';
+import { CashfreeAdapter } from './adapters/cashfree.js';
 import { FakeAdapter } from './adapters/fake.js';
 import { RazorpayAdapter } from './adapters/razorpay.js';
 
@@ -154,6 +155,7 @@ export class ProviderRegistry {
 
   private allowedKind(kind: ProviderKind): boolean {
     if (kind === 'fake') return this.config.NODE_ENV !== 'production';
+    if (kind === 'cashfree') return true;
     return kind === 'razorpay';
   }
 
@@ -165,7 +167,14 @@ export class ProviderRegistry {
       return { id: row.id, kind: row.kind, label: row.label, adapter: cached.adapter };
     }
     const secrets = await openSecrets(this.box, row.id, row.secret_ciphertext);
-    const adapter = buildAdapter(row.kind, row.key_id, secrets, row.settings, this.config);
+    const adapter = buildAdapter(
+      row.kind,
+      row.key_id,
+      secrets,
+      row.settings,
+      this.config,
+      row.mode,
+    );
     if (!adapter) return null;
     this.adapters.set(row.id, { version, adapter });
     return { id: row.id, kind: row.kind, label: row.label, adapter };
@@ -179,6 +188,8 @@ export function buildAdapter(
   secrets: Record<string, string>,
   settings: Record<string, unknown>,
   config: AppConfig,
+  /** The provider account's mode (Cashfree: sandbox or production). */
+  mode: 'test' | 'live' = 'test',
 ): PaymentProviderAdapter | null {
   switch (kind) {
     case 'razorpay':
@@ -194,12 +205,25 @@ export function buildAdapter(
         method: settings.method === 'card' || settings.method === 'upi' ? settings.method : null,
         ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
       });
+    case 'cashfree':
+      if (!keyId || !secrets.secret_key) return null;
+      return new CashfreeAdapter({
+        appId: keyId,
+        secretKey: secrets.secret_key,
+        mode,
+        baseUrl: config.CASHFREE_API_BASE_URL,
+        timeoutMs: config.OUTBOUND_TIMEOUT_MS,
+        outboundAllowlist: config.OUTBOUND_PRIVATE_ALLOWLIST,
+        inrAutoDebitLimit: config.BILLING_AFA_LIMIT_MINOR,
+        method: settings.method === 'card' || settings.method === 'upi' ? settings.method : null,
+        ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
+      });
     case 'fake':
       return config.NODE_ENV === 'production'
         ? null
         : new FakeAdapter(secrets.webhook_secret ?? null, config.BILLING_AFA_LIMIT_MINOR);
     default:
-      // TODO(phase 2): stripe, cashfree, payu (adapters/phase2.ts)
+      // TODO(phase 2): stripe, payu (adapters/phase2.ts)
       return null;
   }
 }

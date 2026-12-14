@@ -36,6 +36,14 @@ export {
 } from './adapters/adapter.js';
 export { FakeAdapter, fakeProviderControl, settleFakePayment } from './adapters/fake.js';
 export { RazorpayAdapter } from './adapters/razorpay.js';
+export { CashfreeAdapter, cashfreePhone } from './adapters/cashfree.js';
+export {
+  CASHFREE_API_VERSION,
+  CASHFREE_BASE_URLS,
+  CashfreeApi,
+  CashfreeError,
+} from './cashfree/cashfree-api.js';
+export { webhookSignature as cashfreeWebhookSignature } from './cashfree/signatures.js';
 export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';
 export {
   buildAdapter,

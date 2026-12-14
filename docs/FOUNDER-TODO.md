@@ -180,9 +180,17 @@ The lawyer and the pictures take the longest.
       then in the operator console **Payment providers > Add provider** with the test keys (and later the live keys),
       set the webhook URL it shows on the Razorpay dashboard, **Test connection**, **Enable** (razorpay.md section 2).
 - [ ] **Cancel the 0.6.x test subscriptions** on the Razorpay test dashboard (Subscriptions; they are no longer used).
-- [ ] **Stripe, Cashfree, PayU** (phase 2): open an account in the company's name for each one you want, with its KYC
-      and **recurring payments / e-mandates** switched on; the keys are added in the console later, never sent in a
-      chat or an email.
+- [ ] **Cashfree** (built, unreleased 0.7.1): open a Cashfree Payments merchant account in the company's name, finish
+      its KYC and ask Cashfree to activate **Subscriptions** (card standing instructions and **UPI AutoPay**), sandbox
+      first. Then generate the **sandbox** app id and secret key (Payment Gateway > Developers > API Keys) and type them
+      into the operator console only (**Payment providers > Add provider > Cashfree**, Account Test), set the webhook
+      URL it shows on the Cashfree dashboard (Developers > Webhooks > Subscriptions, version 2025-01-01), Test
+      connection, and run the live check once ([payments.md section 9](engineering/payments.md#9-cashfree-071)).
+      Keys never in a chat or an email. Decide whether Cashfree should take any checkouts (a routing rule) or stay a
+      standby; note that paid sign-ups through Cashfree need the sign-up page to ask for a mobile number (not built yet).
+- [ ] **Stripe, PayU** (phase 2): open an account in the company's name for each one you want, with its KYC and
+      **recurring payments / e-mandates** switched on; the keys are added in the console later, never sent in a chat or
+      an email.
 - [ ] Answer ED-85's questions 1-8 (built as recommended meanwhile).
 
 ## 5. Later (M5-M6, the Cloud launch)

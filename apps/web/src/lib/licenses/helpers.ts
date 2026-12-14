@@ -1,3 +1,4 @@
+import { organisationToday } from '@/lib/time-zone';
 import type { License } from './api';
 
 /** A licence whose expiry is this close (days) is shown as "expiring soon". */
@@ -7,8 +8,8 @@ export type ExpiryState = 'none' | 'ok' | 'soon' | 'expired';
 
 const DAY = 86_400_000;
 
-/** Today as `YYYY-MM-DD` in UTC (the API's day for expiry). */
-export const todayUtc = (now: Date = new Date()): string => now.toISOString().slice(0, 10);
+/** Today as `YYYY-MM-DD` in the organisation's time zone (the API's day for expiry, ED-84). */
+export const todayUtc = (now: Date = new Date()): string => organisationToday(now, 'utc');
 
 /** Whole days from `today` to `date` (both `YYYY-MM-DD`); negative when it is past. */
 export function daysUntil(date: string, today: string = todayUtc()): number {

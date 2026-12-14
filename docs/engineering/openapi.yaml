@@ -5993,7 +5993,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -6172,7 +6172,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -6346,7 +6346,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -6362,11 +6362,13 @@ paths:
                   plan: pro
                   base_currency: EUR
                   cell: eu-1
+                  time_zone: Asia/Kolkata
                   branding:
                     logo_url: https://files.example.org/logo.png
                     accent_color: "#0F766E"
                   slug: oak-valley
                 default_company_id: 0193c1a0-a75a-75c1-8941-7daa58581aa5
+                effective_time_zone: Asia/Kolkata
                 permissions:
                   - asset:read
                 role_assignments:
@@ -6452,6 +6454,159 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/auth/me" \
               -H "Authorization: Bearer $AT_API_KEY"
+    patch:
+      tags:
+        - Auth
+      operationId: updateMe
+      summary: Change your own preferences (time zone)
+      description: "[ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`)."
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeUpdate"
+            example:
+              timezone: Europe/London
+      responses:
+        "200":
+          description: The principal, with the new preferences.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+              example:
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/London
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                tenant:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Maria Lopez
+                  plan: pro
+                  base_currency: EUR
+                  cell: eu-1
+                  time_zone: Asia/Kolkata
+                  branding:
+                    logo_url: https://files.example.org/logo.png
+                    accent_color: "#0F766E"
+                  slug: oak-valley
+                default_company_id: 0193c1a0-a75a-75c1-8941-7daa58581aa5
+                effective_time_zone: Asia/Kolkata
+                permissions:
+                  - asset:read
+                role_assignments:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                    scope_type: tenant
+                    company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                    location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                auth:
+                  method: session
+                  mfa_verified: true
+                  api_key_id: 0193c1a0-b44c-703b-892e-449e202b3c13
+                  scopes:
+                    - asset:read
+                mfa_enrolment_required: true
+                session:
+                  idle_expires_at: "2026-12-08T09:30:00Z"
+                  absolute_expires_at: "2026-12-08T09:30:00Z"
+                csrf_token: csrf_example_only_9f2c4e
+                mfa_policy:
+                  required: true
+                  scope: off
+                location_scope:
+                  locations:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      name: Example
+                      path: /v1/assets
+                support:
+                  session_id: 0193c1a0-4dbd-7914-8fc8-61d9deca6d4d
+                  operator_name: Example operator name
+                  operator_email: ops@assettracker.example
+                  organisation_name: Oak Valley School
+                  level: read_only
+                  reason: Screen cracked.
+                  expires_at: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a browser session or the phone app (an API key, a support session), or a bad CSRF token. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "422":
+          description: "Not a time zone of the list (`/timezone`). Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PATCH "$AT_BASE_URL/v1/auth/me" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"timezone":"Europe/London"}'
   /v1/auth/me/deletion:
     get:
       tags:
@@ -7189,7 +7344,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -7663,7 +7818,7 @@ paths:
                     display_name: Maria Lopez
                     status: invited
                     locale: en-GB
-                    timezone: Europe/Amsterdam
+                    timezone: Europe/London
                     role_assignments:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -7839,7 +7994,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -8057,7 +8212,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -8253,7 +8408,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -8967,7 +9122,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -27937,7 +28092,7 @@ paths:
                 previous_to: "2026-12-08"
                 days: 14
                 interval: day
-                time_zone: UTC
+                time_zone: Asia/Kolkata
                 as_of: "2026-12-08T09:30:00Z"
                 buckets:
                   - start: "2026-12-08"
@@ -29468,9 +29623,9 @@ paths:
       tags:
         - Organisation
       operationId: getOrganisationSettings
-      summary: Get the organisation's name and currency
+      summary: Get the organisation's name, currency and time zone
       description: |-
-        The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
+        The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
 
         Requires permission `organisation:manage`.
       x-permission: organisation:manage
@@ -29495,6 +29650,7 @@ paths:
               example:
                 name: Oak Valley School
                 base_currency: USD
+                time_zone: Asia/Kolkata
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -29513,9 +29669,9 @@ paths:
       tags:
         - Organisation
       operationId: putOrganisationSettings
-      summary: Change the organisation's name and currency
+      summary: Change the organisation's name, currency and time zone
       description: |-
-        Replaces both. `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
+        Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
 
         Requires permission `organisation:manage`.
       x-permission: organisation:manage
@@ -29532,6 +29688,7 @@ paths:
             example:
               name: Acme Schools
               base_currency: INR
+              time_zone: Asia/Kolkata
       responses:
         "200":
           description: The new settings.
@@ -29555,6 +29712,7 @@ paths:
               example:
                 name: Oak Valley School
                 base_currency: USD
+                time_zone: Asia/Kolkata
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -29579,7 +29737,7 @@ paths:
               -H "Authorization: Bearer $AT_API_KEY" \
               -H 'If-Match: W/"7"' \
               -H "Content-Type: application/json" \
-              -d '{"name":"Acme Schools","base_currency":"INR"}'
+              -d '{"name":"Acme Schools","base_currency":"INR","time_zone":"Asia/Kolkata"}'
   /v1/settings/support-access:
     get:
       tags:
@@ -30095,7 +30253,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -30336,7 +30494,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -30535,7 +30693,7 @@ paths:
                   display_name: Maria Lopez
                   status: invited
                   locale: en-GB
-                  timezone: Europe/Amsterdam
+                  timezone: Europe/London
                   role_assignments:
                     - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                       role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -33208,7 +33366,7 @@ paths:
                     display_name: Maria Lopez
                     status: invited
                     locale: en-GB
-                    timezone: Europe/Amsterdam
+                    timezone: Europe/London
                     role_assignments:
                       - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                         role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -33293,7 +33451,7 @@ paths:
                 display_name: Maria Lopez
                 status: invited
                 locale: en-GB
-                timezone: Europe/Amsterdam
+                timezone: Europe/London
                 role_assignments:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -33382,7 +33540,7 @@ paths:
                 display_name: Maria Lopez
                 status: invited
                 locale: en-GB
-                timezone: Europe/Amsterdam
+                timezone: Europe/London
                 role_assignments:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -33461,7 +33619,7 @@ paths:
                 display_name: Maria Lopez
                 status: invited
                 locale: en-GB
-                timezone: Europe/Amsterdam
+                timezone: Europe/London
                 role_assignments:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -33964,7 +34122,7 @@ paths:
                 display_name: Maria Lopez
                 status: invited
                 locale: en-GB
-                timezone: Europe/Amsterdam
+                timezone: Europe/London
                 role_assignments:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -34074,7 +34232,7 @@ paths:
                 display_name: Maria Lopez
                 status: invited
                 locale: en-GB
-                timezone: Europe/Amsterdam
+                timezone: Europe/London
                 role_assignments:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
@@ -41941,6 +42099,11 @@ components:
               type: string
             cell:
               type: string
+            time_zone:
+              type: string
+              examples:
+                - Asia/Kolkata
+              description: "[ED-84, 0.6.9] The organisation's IANA time zone: its day (\"today\", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`)."
             branding:
               type: object
               properties:
@@ -41967,11 +42130,17 @@ components:
             - id
             - name
             - base_currency
+            - time_zone
             - branding
             - slug
         default_company_id:
           type: string
           format: uuid
+        effective_time_zone:
+          type: string
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.time_zone`); the organisation's for a support session. Dates without a time (a due date) are calendar days and are shown as they are."
         permissions:
           type: array
           items:
@@ -42054,6 +42223,7 @@ components:
       required:
         - user
         - tenant
+        - effective_time_zone
         - permissions
         - auth
         - mfa_enrolment_required
@@ -42441,6 +42611,10 @@ components:
           type:
             - string
             - "null"
+          maxLength: 64
+          examples:
+            - Europe/London
+          description: "[ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken)."
         role_assignments:
           type: array
           items:
@@ -42492,6 +42666,10 @@ components:
           type:
             - string
             - "null"
+          maxLength: 64
+          examples:
+            - Europe/London
+          description: "[ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken)."
         role_assignments:
           type: array
           items:
@@ -42529,6 +42707,10 @@ components:
           type:
             - string
             - "null"
+          maxLength: 64
+          examples:
+            - Europe/London
+          description: "[ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken)."
         role_assignments:
           type: array
           items:
@@ -42821,6 +43003,19 @@ components:
       required:
         - data
         - page
+    MeUpdate:
+      type: object
+      properties:
+        timezone:
+          type:
+            - string
+            - "null"
+          maxLength: 64
+          examples:
+            - Europe/London
+          description: Your own time zone for how times are shown to you; `null` = the organisation's. An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.
+      additionalProperties: false
+      description: Your own preferences. Leave a field out to keep it.
     PersonLinkUserRequest:
       type: object
       properties:
@@ -47191,9 +47386,16 @@ components:
           examples:
             - USD
           description: "ISO 4217 code: what new costs and imports default to. Amounts already recorded keep their own currency and are never converted."
+        time_zone:
+          type: string
+          maxLength: 64
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] The organisation's IANA time zone: its day (\"today\", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser's zone."
       required:
         - name
         - base_currency
+        - time_zone
     OrganisationSettingsUpdate:
       type: object
       properties:
@@ -47206,6 +47408,12 @@ components:
           type: string
           pattern: ^[A-Z]{3}$
           description: An ISO 4217 code the server knows (`422` otherwise).
+        time_zone:
+          type: string
+          maxLength: 64
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days."
       required:
         - name
         - base_currency
@@ -47695,6 +47903,12 @@ components:
           type: string
           pattern: ^[A-Z]{3}$
           default: USD
+        time_zone:
+          type: string
+          maxLength: 100
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation."
       required:
         - name
         - owner_email
@@ -48613,7 +48827,7 @@ components:
           enum:
             - point_in_time
             - period
-          description: "`point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 UTC). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length."
+          description: "`point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 in the organisation's time zone). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length."
         value:
           type: integer
           minimum: 0
@@ -48673,11 +48887,11 @@ components:
         from:
           type: string
           format: date
-          description: First day of the period (UTC), inclusive.
+          description: First day of the period (the organisation's day, `time_zone`), inclusive.
         to:
           type: string
           format: date
-          description: Last day of the period (UTC), inclusive.
+          description: Last day of the period (the organisation's day), inclusive.
         previous_from:
           type: string
           format: date
@@ -48696,9 +48910,9 @@ components:
           description: The bucket size. Weeks start on Monday.
         time_zone:
           type: string
-          enum:
-            - UTC
-          description: Days, weeks and months are counted in UTC (the organisation has no time zone setting).
+          examples:
+            - Asia/Kolkata
+          description: "The organisation's IANA time zone (ED-84): days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name."
         as_of:
           type: string
           format: date-time
@@ -50192,6 +50406,12 @@ components:
           minLength: 1
           maxLength: 200
           description: The organisation's name (shown in the app, in mails and on labels; it can be changed later).
+        time_zone:
+          type: string
+          maxLength: 100
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation."
       required:
         - token
         - organisation_name
@@ -50230,6 +50450,12 @@ components:
           minLength: 1
           maxLength: 200
           description: The organisation to create; without it, the name of the refused creation.
+        time_zone:
+          type: string
+          maxLength: 100
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation."
         interval:
           type: string
           enum:
@@ -50339,6 +50565,12 @@ components:
             - starter
             - pro
           description: "Default `free`. `starter` / `pro`: a paid plan (Razorpay: pay first, `202`; the fake provider in development and tests: at once; `403 checkout-unavailable` without a provider)."
+        time_zone:
+          type: string
+          maxLength: 100
+          examples:
+            - Asia/Kolkata
+          description: "[ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation."
         interval:
           type: string
           enum:

@@ -16,6 +16,7 @@ import {
   Text,
 } from '@/ui/kit';
 import { type Theme, useTheme } from '@/ui/theme';
+import { instantTime } from '@/lib/time-zone';
 
 /**
  * MOB-10's queue sheet (M3-FLOW-03): the actions saved on this phone that have not reached the server,
@@ -239,6 +240,6 @@ function age(entry: OutboxEntry, now: number): string {
   const minutes = Math.max(0, Math.round((now - entry.createdAt) / 60_000));
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min ago`;
-  const d = new Date(entry.createdAt);
-  return `at ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  // ED-84: the person's effective zone (the device's before the session loaded it)
+  return `at ${instantTime(entry.createdAt)}`;
 }

@@ -36,6 +36,8 @@ export default function MeTab() {
       // M6-TOPS-06 (ED-83): Help and support, with Contact support
       onOpenHelp={() => router.push('/help')}
       onRefreshOrganisations={refresh}
+      // ED-84: the person's own time zone (PATCH /v1/auth/me)
+      onSetTimeZone={(zone) => session.setTimeZone(zone)}
       onSwitchOrganisation={async (slug, mfa) => {
         // ED-59: an action is only ever sent to the organisation it was taken in.
         if (outbox.snapshot.entries.length > 0 || outbox.snapshot.draining) {

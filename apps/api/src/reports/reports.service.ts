@@ -8,7 +8,9 @@ import {
   type OutboxPublisher,
 } from '../ports/index.js';
 import { RegistryBase, type TxScope, assetScopeSql } from '../registry/index.js';
+import { dayInZone } from '@assettracker/schemas';
 import {
+  TENANT_ZONE,
   TenancyService,
   type Tx,
   intersectLocationScopes,
@@ -340,9 +342,12 @@ export class ReportsService extends RegistryBase {
    */
   overview(auth: AuthContext, query: OverviewQuery) {
     return this.tx(auth, async (trx) => {
-      const [clock] = await trx.$queryRaw<Array<{ now: Date }>>`select now() as now`;
+      const [clock] = await trx.$queryRaw<Array<{ now: Date; zone: string }>>`
+        select now() as now, ${TENANT_ZONE} as zone`;
       const now = clock!.now;
-      const period = resolvePeriod(query, now.toISOString().slice(0, 10));
+      // ED-84: the days of the period are the organisation's days
+      const zone = clock!.zone;
+      const period = resolvePeriod(query, dayInZone(zone, now), zone);
       const scoped = <T>(permission: string, fn: () => Promise<T>): Promise<T> =>
         runWithLocationScope(locationScopeFor(auth.grants, permission), fn);
       return withHashJoins(trx, async () => {
@@ -370,7 +375,7 @@ export class ReportsService extends RegistryBase {
           previous_to: period.previousTo,
           days: period.days,
           interval: period.interval,
-          time_zone: 'UTC' as const,
+          time_zone: zone,
           as_of: now.toISOString(),
           buckets: period.buckets.map((b) => ({ start: b.start, end: b.end })),
           cards,

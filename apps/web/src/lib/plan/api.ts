@@ -1,3 +1,4 @@
+import { browserTimeZone } from '@/lib/time-zone';
 import type { components } from '@assettracker/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
 import type { LoginResponse } from '@/lib/auth/types';
@@ -134,7 +135,7 @@ export const signupApi = {
   /** The second step: the organisation on Free; the answer signs the person in. */
   async createOrganisation(token: string, organisationName: string): Promise<LoginResponse> {
     const { data } = await http().POST('/v1/signup/organisation', {
-      body: { token, organisation_name: organisationName },
+      body: { token, organisation_name: organisationName, ...creatorZone() },
       middleware: [withoutIdempotencyKey],
     });
     return signedIn(data as LoginResponse);
@@ -162,6 +163,7 @@ export const signupApi = {
         token,
         plan,
         ...(organisationName ? { organisation_name: organisationName } : {}),
+        ...creatorZone(),
         ...payment,
       },
       middleware: [withoutIdempotencyKey],
@@ -170,6 +172,12 @@ export const signupApi = {
     return signedIn(data as LoginResponse);
   },
 };
+
+/** ED-84: a new organisation starts on the creating browser's time zone (the server falls back to Asia/Kolkata). */
+function creatorZone(): { time_zone?: string } {
+  const zone = browserTimeZone();
+  return zone ? { time_zone: zone } : {};
+}
 
 function signedIn(response: LoginResponse): LoginResponse {
   if (response.csrf_token) setCsrfToken(response.csrf_token);
@@ -198,7 +206,12 @@ export const newOrganisationApi = {
     payment?: CheckoutPayment,
   ): Promise<SwitchedResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/auth/new-organisation', {
-      body: { organisation_name: organisationName, ...(plan ? { plan } : {}), ...payment },
+      body: {
+        organisation_name: organisationName,
+        ...(plan ? { plan } : {}),
+        ...creatorZone(),
+        ...payment,
+      },
     });
     if (isPaymentRequired(data)) return data;
     return switched(data as SwitchedResponse);

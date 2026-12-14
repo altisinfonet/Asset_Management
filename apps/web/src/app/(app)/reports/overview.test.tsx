@@ -41,7 +41,9 @@ describe('Reports overview (2026-12-08)', () => {
     expect(screen.queryByTestId('overview-cards-about')).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'About these numbers' }));
     const about = screen.getByTestId('overview-cards-about');
-    expect(about).toHaveTextContent('Days are counted in UTC.');
+    expect(about).toHaveTextContent(
+      'Days are counted in Asia/Kolkata, the time zone of the organisation.',
+    );
     expect(about).toHaveTextContent(/Now, compared with/);
     expect(about).toHaveTextContent(/Missing in stocktakes counts the stocktakes completed/);
     for (const chart of ['assets', 'people', 'stock', 'licenses']) {

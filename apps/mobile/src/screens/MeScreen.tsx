@@ -26,6 +26,7 @@ import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } fro
 import { useTheme, useThemePreference } from '@/ui/theme';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
 import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
+import { TimeZoneSheet, timeZoneSummary } from './TimeZoneSheet';
 
 /**
  * "Me" (navigation map, redesigned in 0.3.6): who, which organisation, the scan-to-result
@@ -35,7 +36,8 @@ import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
  * out. No server choice: the address is built in (plan decision 32); a development run shows it. Switch organisation (M4-TOPS-02, ED-59) on the Organisation row, only for an email
  * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04). Delete my account
  * (M6-MOBL-02, ED-80; App Store 5.1.1(v)) is its own row above Sign out, a bottom sheet too; About links the
- * public page on account deletion.
+ * public page on account deletion. Time zone (ED-84) on the Organisation card: how times are shown to this person
+ * ("Same as the organisation" or a zone of their own), saved on the server.
  */
 export function MeScreen({
   me,
@@ -52,7 +54,10 @@ export function MeScreen({
   accountDeletion = null,
   deleteInfoUrl = null,
   onOpenHelp,
+  onSetTimeZone,
 }: {
+  /** ED-84: saves the person's own time zone (null = the organisation's); without it the row only shows it. */
+  onSetTimeZone?: (zone: string | null) => Promise<void>;
   /** M6-TOPS-06 (ED-83): opens Help and support (the in-app screen); without it the row links `links.support`. */
   onOpenHelp?: () => void;
   me: Me | null;
@@ -95,6 +100,9 @@ export function MeScreen({
   const [switchKey, setSwitchKey] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteKey, setDeleteKey] = useState(0);
+  const [zoneOpen, setZoneOpen] = useState(false);
+  const organisationZone = me?.tenant.time_zone ?? 'UTC';
+  const ownZone = me?.user.timezone ?? null;
   const canSwitch = !!onSwitchOrganisation && (organisations?.length ?? 0) > 1;
   const screenSize = useWindowDimensions();
   const columns = accentColumns(screenSize.width, screenSize.fontScale);
@@ -140,6 +148,20 @@ export function MeScreen({
             : {})}
           testID="me-organisation"
         />
+        <ListItem
+          title="Time zone"
+          subtitle={me ? timeZoneSummary(ownZone, organisationZone) : null}
+          icon="globe"
+          iconColor={t.colors.info.text}
+          {...(onSetTimeZone && me
+            ? {
+                trailing: 'Change',
+                onPress: () => setZoneOpen(true),
+                accessibilityHint: 'Opens Time zone',
+              }
+            : {})}
+          testID="me-time-zone"
+        />
         {devServerUrl ? (
           <ListItem
             title="Server (development)"
@@ -165,6 +187,16 @@ export function MeScreen({
           testID="scan-timings"
         />
       </Card>
+
+      {onSetTimeZone && me ? (
+        <TimeZoneSheet
+          visible={zoneOpen}
+          own={ownZone}
+          organisation={organisationZone}
+          onSave={onSetTimeZone}
+          onClose={() => setZoneOpen(false)}
+        />
+      ) : null}
 
       {canSwitch && organisations && onSwitchOrganisation ? (
         <SwitchOrganisationSheet

@@ -1,3 +1,5 @@
+import { dayInZone } from '@assettracker/schemas';
+import { currentOrganisationTimeZone } from './onboarding-handlers';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, problemBody, requireSession } from './http';
 import {
@@ -39,7 +41,8 @@ import { mutateW3, newW3Id, w3, w3Id, type MockMember, type MockPool } from './w
  * page see it too. The first request seeds two pools and four loans, one overdue and one due today.
  */
 const DAY = 86_400_000;
-const todayUtc = () => new Date().toISOString().slice(0, 10);
+/** ED-84: the organisation's day (its time zone), like the real API. */
+const todayUtc = () => dayInZone(currentOrganisationTimeZone());
 const dayFrom = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const dayFromToday = (days: number) => dayFrom(todayUtc(), days);

@@ -1,5 +1,6 @@
 // Public facade of the mail module (M1-PLAT-09). Callers use the MAIL_SENDER port (src/ports).
 export { registerMailJob } from './mail-job.js';
+export { mailDay, mailTime } from './time.js';
 export { MAIL_JOB, QueuedMailSender, mailContext, type StoredMail } from './mail-sender.js';
 export { CATALOGUES, DEFAULT_LOCALE, resolveLocale, translator, type Catalogue } from './i18n.js';
 export {

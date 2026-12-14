@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { uuidv7 } from '../ids/uuidv7.js';
-import { CustodySettingsService, todayUtc } from '../lifecycle/index.js';
+import { CustodySettingsService } from '../lifecycle/index.js';
 import type { TenantJobContext } from '../jobs/index.js';
 import { OUTBOX_PUBLISHER, type OutboxPublisher } from '../ports/index.js';
-import type { Tx } from '../tenancy/index.js';
+import { tenantToday, type Tx } from '../tenancy/index.js';
 import { addDays } from './dto.js';
 
 /** Queue name (src/jobs/catalogue.ts). */
@@ -41,8 +41,8 @@ export interface LoanAlertsResult {
  * date and re-arms the "due soon" alert. The overdue alert repeats once per day while the loan is out
  * (the copy escalates with `days_overdue`), as M2-LOAN-03 asks.
  *
- * The tenant's day is the UTC date: there is no tenant time zone setting yet (ED-21). `today` is a
- * parameter so a test can advance the clock.
+ * The day is the organisation's day (its time zone, ED-84). `today` is a parameter so a test can advance the
+ * clock; the worker runs the job once per organisation and local day from 08:00 local (`claimDailyRun`).
  */
 @Injectable()
 export class LoanAlerts {
@@ -54,9 +54,10 @@ export class LoanAlerts {
   async run(
     _payload: { tenantId: string },
     ctx: TenantJobContext,
-    today: string = todayUtc(),
+    day?: string,
   ): Promise<LoanAlertsResult> {
     const { tx } = ctx;
+    const today = day ?? (await tenantToday(tx));
     const { loan_reminder_days: lead } = await this.settings.read(tx);
     const overdue = await this.overdue(tx, today);
     const dueSoon = lead > 0 ? await this.dueSoon(tx, today, lead) : 0;

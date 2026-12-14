@@ -1,4 +1,5 @@
 import type { components } from '@assettracker/api-client';
+import { DEFAULT_TIME_ZONE, initialTimeZone, normaliseTimeZone } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_FRESH_TENANT } from './fixtures';
 import { checkIfMatch, etagOf, problem, requireSession } from './http';
@@ -24,6 +25,8 @@ const KEY = 'at-mock-onboarding';
 interface OrgRecord {
   name: string;
   base_currency: string;
+  /** ED-84: the organisation's time zone (records saved before 0.6.9 have none: Asia/Kolkata). */
+  time_zone?: string;
   version: number;
   guide: Onboarding;
 }
@@ -84,6 +87,7 @@ function recordOf(org: { key: string; name: string }): OrgRecord {
   records[org.key] ??= {
     name: org.name,
     base_currency: 'USD',
+    time_zone: DEFAULT_TIME_ZONE,
     version: 1,
     guide: freshGuide(org.key === MOCK_FRESH_TENANT ? 'open' : 'not_offered'),
   };
@@ -94,17 +98,35 @@ function recordOf(org: { key: string; name: string }): OrgRecord {
  * ED-78: an organisation the mock's sign-up (or Create an organisation) just made: its Administrator gets the set-up
  * guide, like the real bootstrap's.
  */
-export function markNewOrganisation(name: string): void {
-  all()[name] = { name, base_currency: 'USD', version: 1, guide: freshGuide('open') };
+export function markNewOrganisation(name: string, timeZone?: unknown): void {
+  all()[name] = {
+    name,
+    base_currency: 'USD',
+    // ED-84: the creating browser's zone when it is one of the list, else Asia/Kolkata
+    time_zone: initialTimeZone(typeof timeZone === 'string' ? timeZone : null),
+    version: 1,
+    guide: freshGuide('open'),
+  };
   save();
+}
+
+const zoneOf = (record: OrgRecord) => record.time_zone ?? DEFAULT_TIME_ZONE;
+
+/** ED-84: the time zone of the organisation of the mock session (Asia/Kolkata when not known). */
+export function currentOrganisationTimeZone(): string {
+  const org = currentOrganisation();
+  const record = org ? all()[org.key] : undefined;
+  return record ? zoneOf(record) : DEFAULT_TIME_ZONE;
 }
 
 /** The name and currency `GET /v1/auth/me` shows (after a change through Settings or the guide). */
 export function organisationOverride(
   key: string,
-): { name: string; base_currency: string } | undefined {
+): { name: string; base_currency: string; time_zone: string } | undefined {
   const record = all()[key];
-  return record ? { name: record.name, base_currency: record.base_currency } : undefined;
+  return record
+    ? { name: record.name, base_currency: record.base_currency, time_zone: zoneOf(record) }
+    : undefined;
 }
 
 const now = () => new Date().toISOString();
@@ -175,7 +197,7 @@ export const onboardingHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const record = recordOf(currentOrganisation()!);
     return HttpResponse.json(
-      { name: record.name, base_currency: record.base_currency },
+      { name: record.name, base_currency: record.base_currency, time_zone: zoneOf(record) },
       { headers: { etag: etagOf(record.version) } },
     );
   }),
@@ -199,15 +221,29 @@ export const onboardingHandlers: HttpHandler[] = [
         message: 'This is not a currency code we know (ISO 4217).',
       });
     }
+    // ED-84: optional; left out = unchanged
+    let zone = zoneOf(record);
+    if (body?.time_zone !== undefined) {
+      const normalised =
+        typeof body.time_zone === 'string' ? normaliseTimeZone(body.time_zone) : null;
+      if (!normalised) {
+        errors.push({
+          pointer: '/time_zone',
+          message:
+            'This is not a time zone we know: use an IANA name such as Asia/Kolkata or Europe/London.',
+        });
+      } else zone = normalised;
+    }
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
-    if (name !== record.name || currency !== record.base_currency) {
+    if (name !== record.name || currency !== record.base_currency || zone !== zoneOf(record)) {
       record.name = name;
       record.base_currency = currency;
+      record.time_zone = zone;
       record.version += 1;
       save();
     }
     return HttpResponse.json(
-      { name: record.name, base_currency: record.base_currency },
+      { name: record.name, base_currency: record.base_currency, time_zone: zone },
       { headers: { etag: etagOf(record.version) } },
     );
   }),

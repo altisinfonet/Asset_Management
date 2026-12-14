@@ -1389,6 +1389,7 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'get /v1/files/:token':
       'capability URL: the HMAC-signed token is the credential and names one object key; covered by test/files',
     'get /v1/auth/me': 'principal-scoped: describes the caller only',
+    'patch /v1/auth/me': "principal-scoped: the caller's own preferences (ED-84)",
     'post /v1/auth/logout': "principal-scoped: ends the caller's own session",
     'get /v1/auth/sessions': "principal-scoped: lists the caller's own sessions",
     'delete /v1/auth/sessions': "principal-scoped: revokes the caller's other sessions",
@@ -1788,6 +1789,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       A.tenantId,
       `insert into app.import_row (tenant_id, job_id, row_no, line_no, raw) values ($1, $2, 1, 2, '["x"]'::jsonb)`,
       [A.tenantId, importJob.body.id],
+    );
+    // ED-84: the ledger of the daily jobs
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.daily_job_run (id, tenant_id, job, local_date) values ($1, $2, 'loan.alerts', current_date)`,
+      [randomUUID(), A.tenantId],
     );
     await ownerTenantSql(
       A.tenantId,

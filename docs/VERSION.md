@@ -46,8 +46,39 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.6.9)
 
+### Added
+
+- **The organisation's time zone** (M6-TOPS-07, ED-84; AUDIT B.91). Settings > Organisation and the first step of the
+  set-up guide have a **Time zone** (a searchable list, each zone with its UTC offset, such as "(UTC+05:30)
+  Asia/Kolkata"); Administrators change it, audited with the other organisation settings. Every organisation that
+  existed before starts on **Asia/Kolkata**; a new one (sign-up, Create an organisation in the app, the operator's
+  Create organisation) takes the creating browser's zone, else Asia/Kolkata.
+- **A person's own time zone.** Account > Security (web) and the Me tab (phone) have **Time zone**: "Same as the
+  organisation (Asia/Kolkata)" or a zone. The web and the phone show every time in it, and the mails to the person
+  (an invitation's expiry, two-step verification switched on, account deletion) write times in it with the zone named.
+- **`PATCH /v1/auth/me`** (`updateMe`): the signed-in person's own preferences (`timezone`; a browser session or the
+  phone app only); `GET /v1/auth/me` returns `tenant.time_zone` and `effective_time_zone`. 345 operations.
+- **Migration 0740** (expand-only): `app.tenant.time_zone` (default `Asia/Kolkata`), the functions
+  `app.tenant_today()` and `app.tenant_time_zone()`, the ledger table `app.daily_job_run`, and the depreciation view
+  re-created to count months up to the organisation's today.
+
 ### Changed
 
+- **The organisation's day follows its time zone** (was UTC, ED-21): "today", overdue and due today (custody, loans,
+  the loan desk and dashboard, the Home counts and trend), the "must not be in the past" checks and defaults of due
+  dates, licence and warranty expiry, stocktake rows, the standard reports, the dashboard widgets, the Reports overview
+  (days, weeks and months) and the report date filters. In India a loan due on the 11th now becomes overdue at
+  midnight India time, not at 05:30. Dates without a time (due dates, warranty ends, purchase dates) never shift.
+- **Daily mails at about 08:00 in the organisation's zone:** loan alerts, licence and warranty alerts, the daily
+  digest and the plan limits notices are scheduled every hour and run once per organisation and local day, from 08:00
+  there (a missed hour is caught up the same day; never twice).
+- **Exports:** CSV files write times with the organisation's offset (`2026-12-11T23:30:00.000+05:30`, was
+  `...18:00:00.000Z`, the same instant); XLSX files show the organisation's local time; the file name's date is the
+  organisation's day. The full data export keeps UTC.
+- **API:** `ReportOverview.time_zone` is the organisation's IANA zone (a string; it was always `UTC`);
+  `OrganisationSettings` has `time_zone` (optional in the `PUT`); the sign-up, Create an organisation and operator
+  create bodies take an optional `time_zone`; a user's `timezone` must be a known zone (`422`). See the
+  [API changelog](developers/changelog.md).
 - **Erasing a person clears their Contact support messages** (founder 2026-12-11; ED-62, ED-80 and ED-83 amendments;
   AUDIT B.90). `person:erase` and the erasure 7 days after **Delete my account** (the same code) keep each of the
   person's messages in `app.support_request` (reference, subject, app version, time, organisation, and the login,

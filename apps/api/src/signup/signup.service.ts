@@ -766,7 +766,12 @@ export class SignupService implements SignupResumer {
   }
 
   /** The second step: the organisation on the Free plan (decision 30 and the daily limits apply). */
-  async createOrganisation(token: string, organisationName: string, client: ClientInfo) {
+  async createOrganisation(
+    token: string,
+    organisationName: string,
+    client: ClientInfo,
+    timeZone?: string,
+  ) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
@@ -782,7 +787,7 @@ export class SignupService implements SignupResumer {
       throw this.secondFree(row.email, name);
     }
     await this.assertCreateLimits(row.email, client);
-    return this.createFromRequest(row, name, client, { plan: 'free' });
+    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone);
   }
 
   /**
@@ -797,7 +802,7 @@ export class SignupService implements SignupResumer {
     plan: CardPlanKey,
     organisationName: string | undefined,
     client: ClientInfo,
-    opts: { interval?: BillingInterval; payment?: CheckoutPayment } = {},
+    opts: { interval?: BillingInterval; payment?: CheckoutPayment; timeZone?: string } = {},
   ) {
     this.assertEnabled();
     if (!this.provider.available) throw checkoutUnavailable();
@@ -829,12 +834,18 @@ export class SignupService implements SignupResumer {
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         throw checkoutUnavailable();
       }
-      return this.createFromRequest(row, name, client, {
-        plan: paid.plan_key,
-        reference: paid.subscription_id,
-        provider: 'razorpay',
-        subscriptionRowId: paid.id,
-      });
+      return this.createFromRequest(
+        row,
+        name,
+        client,
+        {
+          plan: paid.plan_key,
+          reference: paid.subscription_id,
+          provider: 'razorpay',
+          subscriptionRowId: paid.id,
+        },
+        opts.timeZone,
+      );
     }
     const paid = await this.provider.checkout({
       plan,
@@ -843,7 +854,13 @@ export class SignupService implements SignupResumer {
       createdBy: 'signup',
     });
     if (paid.status !== 'paid') throw checkoutUnavailable();
-    return this.createFromRequest(row, name, client, { plan, reference: paid.reference });
+    return this.createFromRequest(
+      row,
+      name,
+      client,
+      { plan, reference: paid.reference },
+      opts.timeZone,
+    );
   }
 
   /** The second step: join an organisation that invited the verified email; signed in there. */
@@ -913,6 +930,7 @@ export class SignupService implements SignupResumer {
       organisation_name: string;
       plan?: 'free' | CardPlanKey;
       interval?: BillingInterval;
+      time_zone?: string | undefined;
       razorpay_payment_id?: string;
       razorpay_subscription_id?: string;
       razorpay_signature?: string;
@@ -1004,7 +1022,14 @@ export class SignupService implements SignupResumer {
     let created: { tenantId: string; slug: string; invitationToken: string };
     try {
       created = await this.bootstrapFor(
-        { email, displayName: auth.user.displayName, organisationName: name, signupId: id, plan },
+        {
+          email,
+          displayName: auth.user.displayName,
+          organisationName: name,
+          signupId: id,
+          plan,
+          timeZone: input.time_zone,
+        },
         holder,
       );
       await this.auth.acceptProvenInvitation(
@@ -1241,6 +1266,8 @@ export class SignupService implements SignupResumer {
       organisationName: string;
       signupId: string;
       plan: PlanChoice;
+      /** ED-84: the creating browser's zone (Asia/Kolkata when missing or unknown). */
+      timeZone?: string | undefined;
     },
     holder: { tenantId: string | null },
   ): Promise<{ tenantId: string; slug: string; invitationToken: string }> {
@@ -1253,6 +1280,7 @@ export class SignupService implements SignupResumer {
           adminEmail: input.email,
           adminName: input.displayName,
           slug: await this.freeSlug(input.organisationName),
+          timeZone: input.timeZone ?? null,
         },
       );
     }
@@ -1304,6 +1332,7 @@ export class SignupService implements SignupResumer {
     organisationName: string,
     client: ClientInfo,
     plan: PlanChoice,
+    timeZone?: string,
   ) {
     const passwordHash = await this.claim(row.id, { organisationName, plan: plan.plan });
     if (!passwordHash) throw this.alreadyUsed();
@@ -1316,6 +1345,7 @@ export class SignupService implements SignupResumer {
           organisationName,
           signupId: row.id,
           plan,
+          timeZone,
         },
         holder,
       );

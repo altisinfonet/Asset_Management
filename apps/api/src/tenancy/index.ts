@@ -15,6 +15,21 @@ export {
   scopedLocationIds,
 } from './location-scope.js';
 export { isUniqueViolation, prismaCodeOf, sqlStateOf } from './errors.js';
+export {
+  DAILY_LOCAL_HOUR,
+  TENANT_TODAY,
+  TENANT_ZONE,
+  addDays,
+  claimDailyRun,
+  dayStart,
+  dayStartSql,
+  inThePastMessage,
+  pastDay,
+  tenantTimeZone,
+  tenantDayOf,
+  tenantToday,
+  type DailyRun,
+} from './tenant-clock.js';
 export { TenancyModule } from './tenancy.module.js';
 export { TenancyService, type PingResult, type TenancyOptions } from './tenancy.service.js';
 export { TenantRepository } from './tenant-repository.js';

@@ -134,7 +134,7 @@ export async function openAssignmentSummaries(
     }>
   >`select s.id, s.asset_id, s.person_id, s.location_id, s.target_asset_id, s.checked_out_at,
            s.expected_return, s.loaner_pool_id,
-           coalesce(s.expected_return < (now() at time zone 'UTC')::date, false) as overdue
+           coalesce(s.expected_return < (select app.tenant_today()), false) as overdue
       from app.assignment s
      where s.asset_id = any(${assetIds}::uuid[]) and s.checked_in_at is null`;
   if (open.length === 0) return out;
@@ -554,7 +554,7 @@ export function assetConditions(q: AssetListQuery, cf: CustomFieldFilter[]): Pri
     c.push(Prisma.sql`exists (${open} and s.person_id = ${q.assigned_person_id}::uuid)`);
   }
   if (q.overdue !== undefined) {
-    const overdue = Prisma.sql`${open} and s.expected_return < (now() at time zone 'UTC')::date`;
+    const overdue = Prisma.sql`${open} and s.expected_return < (select app.tenant_today())`;
     c.push(q.overdue ? Prisma.sql`exists (${overdue})` : Prisma.sql`not exists (${overdue})`);
   }
   // ED-20: loaner pool membership (primary key (tenant_id, asset_id) of app.loaner_pool_member)

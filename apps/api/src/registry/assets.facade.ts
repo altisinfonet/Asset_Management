@@ -30,6 +30,7 @@ import {
   assetInScope,
   isLocationScoped,
   isUniqueViolation,
+  tenantToday,
   type Tx,
 } from '../tenancy/index.js';
 import { findAssetByCode, scanCandidates } from './asset-codes.js';
@@ -1116,7 +1117,7 @@ export class AssetsFacade extends RegistryBase {
       const status = await this.statusOfType(trx, 'archived', body.status_id);
       const disposedOn = body.disposed_on
         ? new Date(`${body.disposed_on}T00:00:00Z`)
-        : new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+        : new Date(`${await tenantToday(trx)}T00:00:00Z`); // the organisation's day (ED-84)
       const result = await trx.asset.updateMany({
         where: { id: current.id, version: current.version },
         data: {

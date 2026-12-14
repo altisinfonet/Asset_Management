@@ -118,6 +118,11 @@ function ReadOnlyAbout() {
           </span>
           <span className="block text-sm text-muted">{t('organisation.about.currencyHint')}</span>
         </dd>
+        <dt className="text-sm text-muted">{t('timeZone.label')}</dt>
+        <dd className="text-base text-text">
+          <span data-testid="org-time-zone-value">{tenant?.time_zone ?? ''}</span>
+          <span className="block text-sm text-muted">{t('timeZone.organisationHint')}</span>
+        </dd>
       </dl>
       <p className="text-sm text-muted">{t('organisation.about.editHint')}</p>
     </>

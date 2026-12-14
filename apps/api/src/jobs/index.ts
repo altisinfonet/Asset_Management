@@ -8,6 +8,7 @@ export {
   runtimeBossOptions,
 } from './boss-options.js';
 export { registerBuiltinJobs } from './builtin.js';
+export { dailyAtLocalHour } from './daily.js';
 export {
   DEAD_LETTER_QUEUE,
   PRIORITY,

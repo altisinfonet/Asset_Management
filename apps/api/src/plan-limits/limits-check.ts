@@ -18,7 +18,8 @@ import {
   type RetentionDecision,
   storedRetentionMonths,
 } from '../retention/index.js';
-import { Prisma, type Tx } from '../tenancy/index.js';
+import { dayInZone } from '@assettracker/schemas';
+import { Prisma, tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { readRetentionState } from './retention-state.js';
 import { decideStorageOver, type StorageOverDecision } from './storage-over.js';
 
@@ -126,7 +127,7 @@ export class PlanLimitsCheck {
         plan: e.plan.key,
         usedBytes,
         limitBytes,
-        since: since.toISOString().slice(0, 10),
+        since: dayInZone(await tenantTimeZone(trx), since),
       },
     });
     return decision;
@@ -146,6 +147,7 @@ export class PlanLimitsCheck {
       oldestEntryAt: oldest?.at ?? null,
       now,
       noticeDays: this.config.AUDIT_RETENTION_NOTICE_DAYS,
+      today: dayInZone(await tenantTimeZone(trx), now),
     });
     if (decision.kind === 'none') return decision;
     // the usage row exists: the storage recount (or an earlier run) created it

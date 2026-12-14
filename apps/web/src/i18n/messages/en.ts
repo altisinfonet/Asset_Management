@@ -34,6 +34,7 @@ import { planMessages } from './plan';
 import { accountDeletionMessages } from './account-deletion';
 import { supportMessages } from './support';
 import { helpMessages } from './help';
+import { timeZoneMessages } from './time-zones';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -472,7 +473,8 @@ export const en = {
   },
   security: {
     title: 'Security',
-    description: 'Manage two-step verification and see where you are signed in.',
+    description:
+      'Choose your time zone, manage two-step verification and see where you are signed in.',
     mfaHeading: 'Two-step verification',
     mfaOn: 'On',
     mfaOff: 'Off',
@@ -610,6 +612,7 @@ export const en = {
   ...accountDeletionMessages,
   ...supportMessages,
   ...helpMessages,
+  ...timeZoneMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

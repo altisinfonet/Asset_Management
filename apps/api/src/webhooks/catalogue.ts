@@ -3,7 +3,7 @@ import { assignmentDto, loadAssignment } from '../lifecycle/index.js';
 import type { OutboxDelivery } from '../outbox/index.js';
 import { assetDto, loadAsset } from '../registry/index.js';
 import type { StocktakesService } from '../stocktakes/index.js';
-import type { Tx } from '../tenancy/index.js';
+import { tenantToday, type Tx } from '../tenancy/index.js';
 
 /**
  * The webhook event catalogue (M5-HOOK-01, ED-74): the outbox events an endpoint can subscribe to, what each means
@@ -118,7 +118,7 @@ export async function representationOf(
         typeof event.payload.licenseId === 'string' ? event.payload.licenseId : event.aggregateId;
       const row = await tx.license.findUnique({ where: { id } });
       if (!row) return null;
-      return licenseDto(row, (await seatsUsedBy(tx, [id])).get(id) ?? 0);
+      return licenseDto(row, (await seatsUsedBy(tx, [id])).get(id) ?? 0, await tenantToday(tx));
     }
     case 'stocktake':
       return stocktakes.representation(tx, event.aggregateId);

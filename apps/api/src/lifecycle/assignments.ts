@@ -1,5 +1,11 @@
 import { type Page, nextTsIdCursor, readTsIdCursor, tsText } from '../platform/index.js';
-import { isLocationScoped, locationScopeSql, Prisma, type Tx } from '../tenancy/index.js';
+import {
+  isLocationScoped,
+  locationScopeSql,
+  Prisma,
+  TENANT_TODAY,
+  type Tx,
+} from '../tenancy/index.js';
 
 /** One row of `app.assignment` as the raw queries return it. */
 export interface AssignmentRow {
@@ -25,6 +31,8 @@ export interface AssignmentRow {
   checkin_attachment_ids: string[];
   checkin_condition: string | null;
   version: number;
+  /** Computed by {@link ASSIGNMENT_COLUMNS}: open, due date set and before the organisation's today (ED-84). */
+  overdue: boolean;
 }
 
 export interface AssignmentExtras {
@@ -35,12 +43,12 @@ export interface AssignmentExtras {
   target_name?: string | null;
 }
 
-/** `YYYY-MM-DD` of today in UTC: the "today" of the overdue rule (the SQL side uses the same day). */
-export const todayUtc = (): string => new Date().toISOString().slice(0, 10);
-
 const isoDay = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
 
-/** Schema `Assignment`. `overdue` is computed: open, due date set and before today (UTC). */
+/**
+ * Schema `Assignment`. `overdue` is computed in SQL ({@link ASSIGNMENT_COLUMNS}): open, due date set and before the
+ * organisation's today (its time zone, ED-84).
+ */
 export function assignmentDto(r: AssignmentRow, extras: AssignmentExtras = {}) {
   const due = isoDay(r.expected_return);
   return {
@@ -65,7 +73,7 @@ export function assignmentDto(r: AssignmentRow, extras: AssignmentExtras = {}) {
     attachment_ids: r.attachment_ids,
     checkin_attachment_ids: r.checkin_attachment_ids,
     checkin_condition: r.checkin_condition,
-    overdue: r.checked_in_at === null && due !== null && due < todayUtc(),
+    overdue: r.overdue,
     ...(extras.asset_tag !== undefined ? { asset_tag: extras.asset_tag } : {}),
     ...(extras.asset_name !== undefined ? { asset_name: extras.asset_name } : {}),
     ...(extras.accessory_name !== undefined ? { accessory_name: extras.accessory_name } : {}),
@@ -76,7 +84,8 @@ export function assignmentDto(r: AssignmentRow, extras: AssignmentExtras = {}) {
 export const ASSIGNMENT_COLUMNS = Prisma.sql`s.id, s.asset_id, s.accessory_id, s.person_id, s.location_id,
   s.target_asset_id, s.quantity, s.quantity_returned, s.loaner_pool_id, s.checked_out_at, s.checked_out_by,
   s.expected_return, s.checked_in_at, s.checked_in_by, s.checkin_location_id, s.acceptance_state, s.note,
-  s.checkin_note, s.attachment_ids, s.checkin_attachment_ids, s.checkin_condition, s.version`;
+  s.checkin_note, s.attachment_ids, s.checkin_attachment_ids, s.checkin_condition, s.version,
+  coalesce(s.checked_in_at is null and s.expected_return < ${TENANT_TODAY}, false) as overdue`;
 
 export async function loadAssignment(trx: Tx, id: string): Promise<AssignmentRow | null> {
   const [row] = await trx.$queryRaw<AssignmentRow[]>`

@@ -1529,6 +1529,14 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] The real support address and a help desk (a shared mailbox or Zoho Desk / Freshdesk): Founder (FOUNDER-TODO).
   - [x] Link the guides once they are published. Done in 0.6.8 (founder 2026-12-11; ED-83 amendment, AUDIT B.89): every customer guide on the web Help page links to the public website (`${NEXT_PUBLIC_SITE_URL}/help/<slug>/`, a new tab), the list is `GUIDES` of `@assettracker/schemas` (a test fails when a guide has no entry), the phone's Help and support has a Guides row, the site's Contact and Help pages link Help and support in the app.
   - [x] Operator console: a read-only "Support requests" list. Done in 0.6.8 (founder 2026-12-11; ED-58 and ED-83 amendments, AUDIT B.89, migration 0700): filters by organisation, subject and days, newest first, pages, a drawer with the whole message, read from the control-plane copy `identity.support_request_lookup` the api writes with each message (the console never reads the tenant table); `GET /v1/operator/support-requests`.
+- **M6-TOPS-07** - Time zones: the organisation's day, mails at 08:00 local, a person's own zone. Size: M - Owner: Claude - Deps: M4-TOPS-03, M2-LOAN-03
+  - _Status 2026-12-11: built, unreleased (0.6.9; founder decision 2026-12-11; ED-84, AUDIT B.91, migration 0740). Founder's check: [m6-checklist.md](acceptance/m6-checklist.md) "Time zones"; user guides [12](guides/12-set-up-your-organisation.md), [7](guides/07-people-and-logins.md), [4](guides/04-run-a-loaner-day.md), [14](guides/14-software-licences.md), [16](guides/16-reports.md)._
+  - [x] The organisation's time zone (`app.tenant.time_zone`, IANA; existing organisations `Asia/Kolkata`): Settings > Organisation and the set-up guide's first step (a searchable list with the UTC offset), audited; a new organisation (sign-up, Create an organisation, the operator's Create organisation) takes the creating browser's zone, else `Asia/Kolkata`. Done in 0.6.9.
+  - [x] "Today", overdue, due today, expiry and warranty alerts, due-date checks and defaults, stocktake rows, reports and dashboard (days, weeks, months, date filters), the Home trend and exports' dates follow the organisation's day; dates without a time are calendar days, never shifted. Done in 0.6.9.
+  - [x] The daily mails (loan alerts, expiry alerts, the digest, the plan limits notices) at about 08:00 in each organisation's zone, once per local day (hourly producers, `app.daily_job_run`). Done in 0.6.9.
+  - [x] A person's own zone ("Same as the organisation" or a zone) on Account > Security and the phone's Me tab (`PATCH /v1/auth/me`); the web, the phone and the mails to the person show times in it; `GET /v1/auth/me` returns `effective_time_zone`. Done in 0.6.9.
+  - [ ] Later: a configurable mail hour; per-location zones.
+
 
 ### E6.3 Billing and entitlements
 

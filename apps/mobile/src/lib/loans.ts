@@ -3,6 +3,7 @@ import { NetworkError } from './auth-client';
 import { dateAfter, isValidDay, today } from './custody';
 import { SCANNED_LABEL, sentenceStart } from './label-names';
 import { OFFLINE_TEXT, problemOf, type Problem } from './problem';
+import { organisationToday } from './time-zone';
 
 /**
  * Loaner quick flows on the phone (M3-FLOW-04, wireframe MOB-07; ED-49): the rules and the words of the
@@ -73,9 +74,12 @@ export function dueDateProblem(
   return '';
 }
 
-/** Today in UTC: the day the server compares due dates with. */
+/**
+ * The organisation's today: the day the server compares due dates with (ED-84: its time zone; UTC before the session
+ * loaded it, as before 0.6.9).
+ */
 export function todayUtc(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
+  return organisationToday(now, 'utc');
 }
 
 /** Whole days from `from` to `to` (both `YYYY-MM-DD`), negative when `to` is earlier. */

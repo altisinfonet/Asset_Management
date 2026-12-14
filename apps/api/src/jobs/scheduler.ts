@@ -33,10 +33,12 @@ export const PRODUCERS: readonly Producer[] = [
   // [M2-W2 LABELS] expired label files and lost render jobs, every 10 minutes per tenant.
   { name: 'label-sweep', queue: 'label.sweep', everySeconds: 600, perTenant: true },
   // M2-NOT-01: the daily notification digest (one email per user), M2-REG-02: expired export files.
+  // ED-84: the daily jobs that send mails are enqueued EVERY HOUR; each run works only once per organisation and
+  // local day, from 08:00 in the organisation's time zone (`claimDailyRun`, ledger `app.daily_job_run`).
   {
     name: 'notification-digest',
     queue: 'notification.digest',
-    everySeconds: 86_400,
+    everySeconds: 3600,
     perTenant: true,
   },
   { name: 'export-sweep', queue: 'export.sweep', everySeconds: 3600, perTenant: true },
@@ -44,10 +46,10 @@ export const PRODUCERS: readonly Producer[] = [
   { name: 'data-export-sweep', queue: 'data_export.sweep', everySeconds: 3600, perTenant: true },
   // M2-IMP-01: imports whose worker job was lost are picked up again.
   { name: 'import-sweep', queue: 'import.sweep', everySeconds: 300, perTenant: true },
-  // M2-LOAN-03: overdue and due-soon alerts of loaner loans, once a day per tenant (tenant day = UTC, ED-21).
-  { name: 'loan-alerts', queue: 'loan.alerts', everySeconds: 86_400, perTenant: true },
-  // M5-LIC-03: licence expiry and asset warranty alerts, once a day per tenant (tenant day = UTC).
-  { name: 'expiry-alerts', queue: 'expiry.alerts', everySeconds: 86_400, perTenant: true },
+  // M2-LOAN-03: overdue and due-soon alerts of loaner loans, once a day per tenant at 08:00 its time (ED-84).
+  { name: 'loan-alerts', queue: 'loan.alerts', everySeconds: 3600, perTenant: true },
+  // M5-LIC-03: licence expiry and asset warranty alerts, once a day per tenant at 08:00 its time (ED-84).
+  { name: 'expiry-alerts', queue: 'expiry.alerts', everySeconds: 3600, perTenant: true },
   // M5-SNIPE (ED-71): Snipe-IT runs whose job was lost are woken; abandoned runs lose their one-off connection.
   { name: 'snipeit-sweep', queue: 'snipeit.sweep', everySeconds: 300, perTenant: true },
   // M5-HOOK-02 (ED-74): webhook deliveries whose job was lost are queued again.
@@ -68,8 +70,9 @@ export const PRODUCERS: readonly Producer[] = [
     everySeconds: 3600,
     perTenant: false,
   },
-  // M6-TOPS-03 (ED-81): the stored-files recount and the audit retention of the plan, once a day per tenant.
-  { name: 'plan-limits-check', queue: 'plan.limits-check', everySeconds: 86_400, perTenant: true },
+  // M6-TOPS-03 (ED-81): the stored-files recount and the audit retention of the plan, once a day per tenant at 08:00
+  // its time (ED-84: its notices are mails to the Administrators).
+  { name: 'plan-limits-check', queue: 'plan.limits-check', everySeconds: 3600, perTenant: true },
   // M6-BILL-03 (ED-81): paid but unfinished sign-ups are cancelled and refunded after 7 days, once a day.
   {
     name: 'unfinished-signups',

@@ -691,7 +691,7 @@ export const operatorHandlers: HttpHandler[] = [
     if (denied) return denied;
     const body = await readBody(request);
     if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
-    const allowed = ['name', 'owner_email', 'owner_name', 'slug', 'base_currency'];
+    const allowed = ['name', 'owner_email', 'owner_name', 'slug', 'base_currency', 'time_zone'];
     const errors: FieldError[] = Object.keys(body)
       .filter((k) => !allowed.includes(k))
       .map((k) => ({ pointer: `/${k}`, message: 'Unrecognized key', code: 'unrecognized_keys' }));

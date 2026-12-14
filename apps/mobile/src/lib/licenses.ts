@@ -4,6 +4,7 @@ import { explainFailure } from './custody';
 import { withTimeout, REQUEST_TIMEOUT_MS } from './custody-api';
 import type { DraftAction } from './outbox';
 import { OFFLINE_TEXT } from './problem';
+import { organisationToday } from './time-zone';
 
 /**
  * Software licences on the phone (0.5.1, founder decision 2026-12-07; M5-LIC on the web, ED-66): the
@@ -42,8 +43,8 @@ export const EXPIRING_SOON_DAYS = 30;
 
 const DAY = 86_400_000;
 
-/** Today as `YYYY-MM-DD` in UTC (the API's day for expiry). */
-export const todayUtc = (now: Date = new Date()): string => now.toISOString().slice(0, 10);
+/** The organisation's today (`YYYY-MM-DD`), the API's day for expiry (ED-84; UTC before the session loaded it). */
+export const todayUtc = (now: Date = new Date()): string => organisationToday(now, 'utc');
 
 export type ExpiryState = 'none' | 'ok' | 'soon' | 'expired';
 

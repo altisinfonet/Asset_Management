@@ -21,6 +21,8 @@ import { alpha, Banner, Button, Icon, Text, TextField } from '@/ui/kit';
 import { useReducedMotion } from '@/ui/LaunchScreen';
 import { useTheme } from '@/ui/theme';
 import { queuedSentence, SHEET_MAX_HEIGHT } from './SwitchOrganisationSheet';
+import { dayInZone } from '@assettracker/schemas';
+import { dayText, effectiveZone } from '@/lib/time-zone';
 
 /** The smallest tap target in the sheet (dp). */
 const TARGET = 48;
@@ -44,10 +46,15 @@ export function deletionMessage(err: unknown): string {
   }
 }
 
-/** `2026-12-17T10:00:00Z` -> `17 Dec 2026` (the phone's own words for the date would need Intl; keep it plain). */
+/**
+ * `2026-12-17T10:00:00Z` -> `17 Dec 2026`: the person's day of that instant (ED-84: their effective zone; UTC before
+ * the session loaded it). The phone's own words for the date would need Intl; keep it plain.
+ */
 export function eraseDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'in a few days';
+  const zone = effectiveZone();
+  if (zone) return dayText(dayInZone(zone, d));
   const months = [
     'Jan',
     'Feb',

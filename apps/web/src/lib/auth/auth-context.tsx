@@ -14,6 +14,7 @@ import { ApiError } from '@assettracker/api-client';
 import { TENANT_INACTIVE, toUiError, type UiError } from '@/lib/api';
 import { routes } from '@/lib/routes';
 import { authApi } from './auth-api';
+import { setOrganisationTimeZone } from '@/lib/time-zone';
 import { setCsrfToken } from './http';
 import { hasAnyPermission } from './permissions';
 import { onMfaEnrolmentRequired, onTenantInactive, onUnauthorized } from './session-events';
@@ -64,6 +65,8 @@ export interface AuthContextValue {
   locationScope: LocationScope | null;
   /** Re-run the `/v1/auth/me` bootstrap (after login, MFA or enrolment). */
   refresh: () => Promise<AuthState>;
+  /** ED-84: take a `Me` an operation answered (`PATCH /v1/auth/me`) without asking again. */
+  setMe: (me: Me) => void;
   signOut: () => Promise<void>;
 }
 
@@ -73,6 +76,7 @@ const AuthContext = createContext<AuthContextValue>({
   can: () => false,
   locationScope: null,
   refresh: async () => ({ status: 'loading' }),
+  setMe: () => {},
   signOut: async () => {},
 });
 
@@ -204,8 +208,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'anonymous', reason: 'signed_out' });
   }, []);
 
+  const setMe = useCallback((me: Me) => {
+    setState((current) =>
+      current.status === 'authenticated' ? { status: 'authenticated', me } : current,
+    );
+  }, []);
+
   const value = useMemo<AuthContextValue>(() => {
     const me = state.status === 'authenticated' ? state.me : undefined;
+    // ED-84: the organisation's day for the plain date helpers (`today()`, `dateAfter()`, ...), set before the
+    // screens below render with this session (idempotent)
+    setOrganisationTimeZone(me?.tenant.time_zone ?? null);
     return {
       state,
       me,
@@ -213,9 +226,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // `?? null`: an older API without the field is treated as org-wide
       locationScope: me?.location_scope ?? null,
       refresh,
+      setMe,
       signOut,
     };
-  }, [state, refresh, signOut]);
+  }, [state, refresh, setMe, signOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

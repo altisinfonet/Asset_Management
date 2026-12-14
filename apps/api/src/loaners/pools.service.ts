@@ -178,7 +178,7 @@ export class PoolsService extends RegistryBase {
         due_soon_count: bigint;
       }>
     >`
-      with d as (select (now() at time zone 'UTC')::date as today)
+      with d as (select (select app.tenant_today()) as today)
       select m.loaner_pool_id as pool_id,
              count(*) as member_count,
              count(*) filter (where sl.state_type = 'deployable' and s.id is null) as available_count,

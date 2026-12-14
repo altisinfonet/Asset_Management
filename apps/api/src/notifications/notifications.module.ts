@@ -1,5 +1,5 @@
 import { Global, Module, type OnModuleInit } from '@nestjs/common';
-import { JobHandlerRegistry } from '../jobs/index.js';
+import { JobHandlerRegistry, dailyAtLocalHour } from '../jobs/index.js';
 import { NOTIFIER } from '../ports/index.js';
 import { DIGEST_JOB, NotificationDigest } from './digest.js';
 import { NotificationService } from './notification.service.js';
@@ -36,6 +36,10 @@ export class NotificationsModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.registry.registerTenant(DIGEST_JOB, (payload, ctx) => this.digest.run(payload, ctx));
+    // ED-84: once per organisation and local day, from 08:00 its time
+    this.registry.registerTenant(
+      DIGEST_JOB,
+      dailyAtLocalHour(DIGEST_JOB, (payload, ctx) => this.digest.run(payload, ctx)),
+    );
   }
 }

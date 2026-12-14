@@ -70,7 +70,7 @@ export function ActivityChart({
         ? 'reports.overview.charts.byWeek'
         : 'reports.overview.charts.byMonth',
   );
-  // UTC days, as the server counts them; short on the axis, in full in the readout and the table
+  // calendar days of the organisation (ED-84), not shifted; short on the axis, in full in the readout and the table
   const day = (date: string, long = false) =>
     formatDate(
       `${date}T00:00:00Z`,

@@ -138,7 +138,7 @@ export const routes = {
   reportsRun: '/reports/run',
   /**
    * The Reports overview with a date range: a preset (`7d`, `30d`, `90d`, `12m`) or `custom` with
-   * `from` and `to` (UTC days, inclusive). The default (30 days) leaves the address bare.
+   * `from` and `to` (the organisation's days, inclusive). The default (30 days) leaves the address bare.
    */
   reportsOverview: (range?: { range: string; from?: string; to?: string }) => {
     if (!range || range.range === '30d') return '/reports';

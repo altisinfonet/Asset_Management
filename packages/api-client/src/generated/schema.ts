@@ -1012,7 +1012,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change your own preferences (time zone)
+         * @description [ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).
+         */
+        patch: operations["updateMe"];
         trace?: never;
     };
     "/v1/auth/me/deletion": {
@@ -4805,15 +4809,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the organisation's name and currency
-         * @description The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
+         * Get the organisation's name, currency and time zone
+         * @description The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
          *
          *     Requires permission `organisation:manage`.
          */
         get: operations["getOrganisationSettings"];
         /**
-         * Change the organisation's name and currency
-         * @description Replaces both. `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
+         * Change the organisation's name, currency and time zone
+         * @description Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -8405,6 +8409,11 @@ export interface components {
                 plan?: string;
                 base_currency: string;
                 cell?: string;
+                /**
+                 * @description [ED-84, 0.6.9] The organisation's IANA time zone: its day ("today", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`).
+                 * @example Asia/Kolkata
+                 */
+                time_zone: string;
                 /** @description Tenant branding for the web shell. Always present; both fields are null in M1-M3 (clients use the default theme). */
                 branding: {
                     /**
@@ -8420,6 +8429,11 @@ export interface components {
             };
             /** Format: uuid */
             default_company_id?: string;
+            /**
+             * @description [ED-84, 0.6.9] The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.time_zone`); the organisation's for a support session. Dates without a time (a due date) are calendar days and are shown as they are.
+             * @example Asia/Kolkata
+             */
+            effective_time_zone: string;
             /** @description Effective permissions of the principal (role permissions, or the API key scopes). */
             permissions: string[];
             role_assignments?: components["schemas"]["RoleAssignment"][];
@@ -8639,6 +8653,10 @@ export interface components {
             /** @enum {string} */
             status?: "invited" | "active" | "disabled";
             locale?: string | null;
+            /**
+             * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
+             * @example Europe/London
+             */
             timezone?: string | null;
             role_assignments: components["schemas"]["RoleAssignment"][];
             readonly mfa_enabled?: boolean;
@@ -8657,6 +8675,10 @@ export interface components {
             /** @enum {string} */
             status?: "invited" | "active" | "disabled";
             locale?: string | null;
+            /**
+             * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
+             * @example Europe/London
+             */
             timezone?: string | null;
             role_assignments: components["schemas"]["RoleAssignment"][];
             /** @default true */
@@ -8670,6 +8692,10 @@ export interface components {
             /** @enum {string} */
             status?: "invited" | "active" | "disabled";
             locale?: string | null;
+            /**
+             * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
+             * @example Europe/London
+             */
             timezone?: string | null;
             role_assignments?: components["schemas"]["RoleAssignment"][];
         };
@@ -8803,6 +8829,14 @@ export interface components {
         ApiKeyList: {
             data: components["schemas"]["ApiKey"][];
             page: components["schemas"]["PageInfo"];
+        };
+        /** @description Your own preferences. Leave a field out to keep it. */
+        MeUpdate: {
+            /**
+             * @description Your own time zone for how times are shown to you; `null` = the organisation's. An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.
+             * @example Europe/London
+             */
+            timezone?: string | null;
         };
         PersonLinkUserRequest: {
             /**
@@ -10654,12 +10688,22 @@ export interface components {
              * @example USD
              */
             base_currency: string;
+            /**
+             * @description [ED-84, 0.6.9] The organisation's IANA time zone: its day ("today", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser's zone.
+             * @example Asia/Kolkata
+             */
+            time_zone: string;
         };
         OrganisationSettingsUpdate: {
             /** @description Trimmed. */
             name: string;
             /** @description An ISO 4217 code the server knows (`422` otherwise). */
             base_currency: string;
+            /**
+             * @description [ED-84, 0.6.9] Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days.
+             * @example Asia/Kolkata
+             */
+            time_zone?: string;
         };
         OnboardingStep: {
             /**
@@ -10893,6 +10937,11 @@ export interface components {
             slug?: string;
             /** @default USD */
             base_currency?: string;
+            /**
+             * @description [ED-84, 0.6.9] The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.
+             * @example Asia/Kolkata
+             */
+            time_zone?: string;
         };
         OperatorStatusChange: {
             /** @description Recorded in the operator audit log. */
@@ -11220,7 +11269,7 @@ export interface components {
              */
             key: "overdue_returns" | "licenses_full" | "licenses_expiring" | "warranties_ending" | "open_repairs" | "stocktake_missing";
             /**
-             * @description `point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 UTC). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length.
+             * @description `point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 in the organisation's time zone). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length.
              * @enum {string}
              */
             kind: "point_in_time" | "period";
@@ -11243,12 +11292,12 @@ export interface components {
         ReportOverview: {
             /**
              * Format: date
-             * @description First day of the period (UTC), inclusive.
+             * @description First day of the period (the organisation's day, `time_zone`), inclusive.
              */
             from: string;
             /**
              * Format: date
-             * @description Last day of the period (UTC), inclusive.
+             * @description Last day of the period (the organisation's day), inclusive.
              */
             to: string;
             /** Format: date */
@@ -11262,10 +11311,10 @@ export interface components {
              */
             interval: "day" | "week" | "month";
             /**
-             * @description Days, weeks and months are counted in UTC (the organisation has no time zone setting).
-             * @enum {string}
+             * @description The organisation's IANA time zone (ED-84): days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name.
+             * @example Asia/Kolkata
              */
-            time_zone: "UTC";
+            time_zone: string;
             /** Format: date-time */
             as_of: string;
             /** @description The buckets of the period, oldest first; the first and last are cut to the period (`start` >= `from`, `end` <= `to`, both inclusive). */
@@ -11883,6 +11932,11 @@ export interface components {
             token: string;
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
             organisation_name: string;
+            /**
+             * @description [ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
+             * @example Asia/Kolkata
+             */
+            time_zone?: string;
         };
         SignupJoin: {
             /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
@@ -11900,6 +11954,11 @@ export interface components {
             plan: "starter" | "pro";
             /** @description The organisation to create; without it, the name of the refused creation. */
             organisation_name?: string;
+            /**
+             * @description [ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
+             * @example Asia/Kolkata
+             */
+            time_zone?: string;
             /**
              * @description How often the plan is paid. Default `monthly`.
              * @enum {string}
@@ -11969,6 +12028,11 @@ export interface components {
              * @enum {string}
              */
             plan?: "free" | "starter" | "pro";
+            /**
+             * @description [ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.
+             * @example Asia/Kolkata
+             */
+            time_zone?: string;
             /**
              * @description How often the plan is paid. Default `monthly`.
              * @enum {string}
@@ -18324,7 +18388,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -18520,7 +18584,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -18689,7 +18753,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -18709,6 +18773,7 @@ export interface operations {
                      *         "plan": "pro",
                      *         "base_currency": "EUR",
                      *         "cell": "eu-1",
+                     *         "time_zone": "Asia/Kolkata",
                      *         "branding": {
                      *           "logo_url": "https://files.example.org/logo.png",
                      *           "accent_color": "#0F766E"
@@ -18716,6 +18781,7 @@ export interface operations {
                      *         "slug": "oak-valley"
                      *       },
                      *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
+                     *       "effective_time_zone": "Asia/Kolkata",
                      *       "permissions": [
                      *         "asset:read"
                      *       ],
@@ -18803,6 +18869,174 @@ export interface operations {
                      *       "title": "tenant inactive",
                      *       "status": 403,
                      *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "timezone": "Europe/London"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MeUpdate"];
+            };
+        };
+        responses: {
+            /** @description The principal, with the new preferences. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/London",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       },
+                     *       "tenant": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Maria Lopez",
+                     *         "plan": "pro",
+                     *         "base_currency": "EUR",
+                     *         "cell": "eu-1",
+                     *         "time_zone": "Asia/Kolkata",
+                     *         "branding": {
+                     *           "logo_url": "https://files.example.org/logo.png",
+                     *           "accent_color": "#0F766E"
+                     *         },
+                     *         "slug": "oak-valley"
+                     *       },
+                     *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
+                     *       "effective_time_zone": "Asia/Kolkata",
+                     *       "permissions": [
+                     *         "asset:read"
+                     *       ],
+                     *       "role_assignments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *           "scope_type": "tenant",
+                     *           "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *           "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *         }
+                     *       ],
+                     *       "auth": {
+                     *         "method": "session",
+                     *         "mfa_verified": true,
+                     *         "api_key_id": "0193c1a0-b44c-703b-892e-449e202b3c13",
+                     *         "scopes": [
+                     *           "asset:read"
+                     *         ]
+                     *       },
+                     *       "mfa_enrolment_required": true,
+                     *       "session": {
+                     *         "idle_expires_at": "2026-12-08T09:30:00Z",
+                     *         "absolute_expires_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa_policy": {
+                     *         "required": true,
+                     *         "scope": "off"
+                     *       },
+                     *       "location_scope": {
+                     *         "locations": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "name": "Example",
+                     *             "path": "/v1/assets"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "support": {
+                     *         "session_id": "0193c1a0-4dbd-7914-8fc8-61d9deca6d4d",
+                     *         "operator_name": "Example operator name",
+                     *         "operator_email": "ops@assettracker.example",
+                     *         "organisation_name": "Oak Valley School",
+                     *         "level": "read_only",
+                     *         "reason": "Screen cracked.",
+                     *         "expires_at": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a browser session or the phone app (an API key, a support session), or a bad CSRF token. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a time zone of the list (`/timezone`). Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -19527,7 +19761,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -20000,7 +20234,7 @@ export interface operations {
                      *           "display_name": "Maria Lopez",
                      *           "status": "invited",
                      *           "locale": "en-GB",
-                     *           "timezone": "Europe/Amsterdam",
+                     *           "timezone": "Europe/London",
                      *           "role_assignments": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -20181,7 +20415,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -20398,7 +20632,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -20604,7 +20838,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -21308,7 +21542,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -38555,7 +38789,7 @@ export interface operations {
                      *       "previous_to": "2026-12-08",
                      *       "days": 14,
                      *       "interval": "day",
-                     *       "time_zone": "UTC",
+                     *       "time_zone": "Asia/Kolkata",
                      *       "as_of": "2026-12-08T09:30:00Z",
                      *       "buckets": [
                      *         {
@@ -39909,7 +40143,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "name": "Oak Valley School",
-                     *       "base_currency": "USD"
+                     *       "base_currency": "USD",
+                     *       "time_zone": "Asia/Kolkata"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationSettings"];
@@ -39940,7 +40175,8 @@ export interface operations {
                 /**
                  * @example {
                  *       "name": "Acme Schools",
-                 *       "base_currency": "INR"
+                 *       "base_currency": "INR",
+                 *       "time_zone": "Asia/Kolkata"
                  *     }
                  */
                 "application/json": components["schemas"]["OrganisationSettingsUpdate"];
@@ -39962,7 +40198,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "name": "Oak Valley School",
-                     *       "base_currency": "USD"
+                     *       "base_currency": "USD",
+                     *       "time_zone": "Asia/Kolkata"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationSettings"];
@@ -40475,7 +40712,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -40742,7 +40979,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -40957,7 +41194,7 @@ export interface operations {
                      *         "display_name": "Maria Lopez",
                      *         "status": "invited",
                      *         "locale": "en-GB",
-                     *         "timezone": "Europe/Amsterdam",
+                     *         "timezone": "Europe/London",
                      *         "role_assignments": [
                      *           {
                      *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -43392,7 +43629,7 @@ export interface operations {
                      *           "display_name": "Maria Lopez",
                      *           "status": "invited",
                      *           "locale": "en-GB",
-                     *           "timezone": "Europe/Amsterdam",
+                     *           "timezone": "Europe/London",
                      *           "role_assignments": [
                      *             {
                      *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -43476,7 +43713,7 @@ export interface operations {
                      *       "display_name": "Maria Lopez",
                      *       "status": "invited",
                      *       "locale": "en-GB",
-                     *       "timezone": "Europe/Amsterdam",
+                     *       "timezone": "Europe/London",
                      *       "role_assignments": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -43554,7 +43791,7 @@ export interface operations {
                      *       "display_name": "Maria Lopez",
                      *       "status": "invited",
                      *       "locale": "en-GB",
-                     *       "timezone": "Europe/Amsterdam",
+                     *       "timezone": "Europe/London",
                      *       "role_assignments": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -43671,7 +43908,7 @@ export interface operations {
                      *       "display_name": "Maria Lopez",
                      *       "status": "invited",
                      *       "locale": "en-GB",
-                     *       "timezone": "Europe/Amsterdam",
+                     *       "timezone": "Europe/London",
                      *       "role_assignments": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -44060,7 +44297,7 @@ export interface operations {
                      *       "display_name": "Maria Lopez",
                      *       "status": "invited",
                      *       "locale": "en-GB",
-                     *       "timezone": "Europe/Amsterdam",
+                     *       "timezone": "Europe/London",
                      *       "role_assignments": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -44151,7 +44388,7 @@ export interface operations {
                      *       "display_name": "Maria Lopez",
                      *       "status": "invited",
                      *       "locale": "en-GB",
-                     *       "timezone": "Europe/Amsterdam",
+                     *       "timezone": "Europe/London",
                      *       "role_assignments": [
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",

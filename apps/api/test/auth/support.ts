@@ -217,12 +217,16 @@ export async function setTestPlan(tenantId: string, plan: TestPlan): Promise<voi
   );
 }
 
-/** Bootstraps a tenant through the real code path, accepts the admin invitation through the API. */
+/**
+ * Bootstraps a tenant through the real code path, accepts the admin invitation through the API. The tenant's time zone
+ * is `UTC` unless `timeZone` is given (ED-84): the suites that compute "today" as a UTC day (`current_date`,
+ * `toISOString()`) stay right at any hour; the time zone suites set their zones explicitly.
+ */
 export async function createTenant(
   app: NestFastifyApplication,
   tenancy: TenancyService,
   label: string,
-  opts: { adminEmail?: string; plan?: TestPlan } = {},
+  opts: { adminEmail?: string; plan?: TestPlan; timeZone?: string } = {},
 ): Promise<TenantFixture> {
   const id = uniq();
   const slug = `a-${label.toLowerCase()}-${id}`;
@@ -234,6 +238,7 @@ export async function createTenant(
       slug,
       adminEmail,
       adminName: `Admin ${label}`,
+      timeZone: opts.timeZone ?? 'UTC',
     },
   );
   await setTestPlan(boot.tenantId, opts.plan ?? 'test');

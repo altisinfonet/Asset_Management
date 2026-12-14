@@ -24,6 +24,8 @@ export const createOrganisationSchema = z
       .string()
       .regex(/^[A-Z]{3}$/)
       .optional(),
+    /** ED-84: the creating browser's zone; a name not in the list gives Asia/Kolkata (never refused). */
+    time_zone: z.string().max(100).optional(),
   })
   .strict();
 export type CreateOrganisationBody = z.infer<typeof createOrganisationSchema>;

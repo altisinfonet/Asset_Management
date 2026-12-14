@@ -4819,6 +4819,69 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   OK; schema lint and role audit OK; Prettier clean; gitleaks on a clean export: no leaks. Own compose project
   `aterase` (ports 64601-64607, infrastructure only, no image built), removed afterwards.
 
+### B.91 Time zones: the organisation's day, mails at 08:00 local, a person's own zone - 2026-12-11 (unreleased, in 0.6.9)
+
+- **Scope:** founder decision of 2026-12-11 (the recommendation approved; ED-84, ED-21 amended; backlog M6-TOPS-07).
+  Until now the tenant day was UTC: in India (UTC+05:30) a loan became overdue and "due today" moved at 05:30, the
+  daily mails went out at a UTC hour and report days ended at 05:30. (1) **The organisation's time zone**
+  `app.tenant.time_zone` (IANA; **migration 0740**, expand-only, default `Asia/Kolkata` for every existing
+  organisation): Settings > Organisation and the set-up guide's first step (a searchable list, "(UTC+05:30)
+  Asia/Kolkata"), `GET`/`PUT /v1/settings/organisation` (optional in the `PUT`), audited as `tenant.updated`; a new
+  organisation (sign-up, Create an organisation, the operator's Create organisation) takes the creating browser's zone,
+  else `Asia/Kolkata`. One list of 419 zones, `TIME_ZONES` of `@assettracker/schemas`, shared by the API, the web and
+  the phone (current IANA names; older names such as `Asia/Calcutta` and another letter case are stored under the
+  current name, anything else is `422`). (2) **The organisation's day:** `app.tenant_today()` and
+  `app.tenant_time_zone()` read the zone of the transaction's organisation through the tenant row's RLS policy (null
+  outside a tenant: fail closed) and replace `(now() at time zone 'UTC')::date` as once-per-statement sub-selects:
+  overdue and due today of custody and loans, the loaner dashboard, the asset list's `overdue` filter, the Home counts
+  and trend, due-date checks and defaults, licence `expired`, warranty and licence expiry alerts, stocktake rows, the
+  standard reports, the dashboard widgets, the depreciation view (re-created with the same columns), the Reports
+  overview (days, weeks, months; `time_zone` is now the zone, a string) and the report date filters (`from`/`to` are
+  the organisation's days). Dates without a time never shift. (3) **Daily mails at about 08:00 local:** the
+  producers of loan alerts, expiry alerts, the digest and the plan limits check run hourly; each run works only once
+  per organisation and local day, from 08:00 there, through the ledger `app.daily_job_run` (unique per organisation,
+  job and local date, written in the job's own transaction: a failed run is retried the next hour, a retry or a
+  second scheduler never sends twice). (4) **A person's own zone** (`user_account.timezone`, null = the
+  organisation's): Account > Security on the web, Me on the phone, `PATCH /v1/auth/me` (`updateMe`, a browser session
+  or the phone only, audited); `GET /v1/auth/me` returns `tenant.time_zone` and `effective_time_zone`; the web and the
+  phone show every time in the effective zone and compute "today" as the organisation's day. (5) **Mails** write
+  times in the recipient's effective zone with the zone named ("11 Dec 2026, 23:30 (Asia/Kolkata)"). (6)
+  **Exports:** CSV instants with the organisation's offset, XLSX in its wall clock, the file name's date its day; the
+  full data export keeps UTC.
+- **Security review:** the zone is read only through the RLS-protected tenant row of the transaction (no caller can
+  pass another organisation's zone); `app.daily_job_run` is a FORCE RLS tenant table (`select, insert` for the
+  runtime role, in the data export's not-exported list); every zone reaching SQL is a bound parameter or comes from
+  the validated list; `PATCH /v1/auth/me` refuses API keys and support sessions and needs the CSRF token. The test
+  helper creates test organisations on `UTC` unless a test gives a zone, so the suites that compute a UTC day stay
+  right at any hour; the time zone suite sets its zones explicitly.
+- **Tests:** API e2e `test/time-zones/time-zones.e2e.test.ts` (11 tests: Postgres knows every zone of the list; the
+  setting with an old name, the audit entry and a client without `time_zone`; `422` at `/time_zone`; `/v1/auth/me`
+  zones and `PATCH` set, audit, `422` and clear; an invitation mail in the invitee's own zone and in the
+  organisation's; a new organisation's zone from the browser, an old name, an unknown one and none; overdue and due
+  today flipping with the zone; the India day boundary (due 2026-12-11: due today at 18:00Z, overdue at 20:00Z); the
+  Reports overview's buckets at the boundary; a daily job once per local day from 08:00 in India and New York; a
+  failed run leaves no ledger row). Schemas unit `time-zones.test.ts` (list, normalising, the browser default, day,
+  hour, offsets across DST, the start of a local day). Web unit: the formatters in the effective zone, the Settings
+  and Account selects (axe), the set-up guide. Mock e2e `time-zone.spec.ts`. Mobile jest: the formatter, the India
+  boundary, the Time zone sheet.
+- **Verification:**
+  - API e2e direct: 1284/1284 passed, 0 skipped (115 files; `assert-no-skips` OK).
+  - API e2e through PgBouncer: 1284/1284 passed, 0 skipped.
+  - API e2e with a non-UTC host (`TZ=America/New_York`): the time zone, loaner, reports, lifecycle, licences,
+    registry, stocktake, plan-limits, exports and onboarding files, 370/370 passed (29 files).
+  - API unit: 1057 passed (85 files); `pnpm turbo run lint typecheck test build --concurrency=2` 28/28.
+  - Web unit: 1479 passed (141 files).
+  - Mock e2e (`E2E_PORT=63621 npx playwright test --workers=3`): 1198 passed, 0 failed. The first full run had one
+    failure in `suspended-organisation.spec.ts`: the `alerts()` helper also matched Next.js's route announcer once it
+    announced "Sign in · Asset Tracker"; the helper now leaves the announcer out (the spec passed 25 of 25 repeats).
+  - Screenshots (1280 px, light and dark): Settings > Organisation's Time zone list, Account > Security's Time zone,
+    an asset's history in the person's own zone (America/New_York).
+  - Mobile jest: 461 passed (47 suites).
+  - Migrations applied twice (the second applies nothing), migration classifier OK, schema lint and role audit OK,
+    Prisma schema without drift; the contract files regenerated and checked (`gen-api-md --check`,
+    `gen-dev-docs --check`, api-client `generate:check`, UI-API parity 0 problems over 345 operations); Prettier
+    clean. Own compose project `attz` (ports 64501-64507, infrastructure only, no image built), removed afterwards.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

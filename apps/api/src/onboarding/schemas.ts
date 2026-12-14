@@ -1,3 +1,4 @@
+import { normaliseTimeZone } from '@assettracker/schemas';
 import { z } from 'zod';
 
 /** The steps of the first-run set-up guide, in the order the web shows them (M4-TOPS-03, ED-60). */
@@ -42,12 +43,31 @@ export function isKnownCurrency(code: string): boolean {
   return CURRENCIES.size === 0 ? /^[A-Z]{3}$/.test(code) : CURRENCIES.has(code);
 }
 
-/** `PUT /v1/settings/organisation`: the organisation's name and currency (both required). */
+/**
+ * ED-84: an IANA time zone of the shared list (`@assettracker/schemas` `TIME_ZONES`), stored under its current name
+ * (`Asia/Calcutta` becomes `Asia/Kolkata`, letter case is forgiven); anything else is a `422`.
+ */
+export const timeZoneSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(
+    (v) => normaliseTimeZone(v) !== null,
+    'This is not a time zone we know: use an IANA name such as Asia/Kolkata or Europe/London.',
+  )
+  .transform((v) => normaliseTimeZone(v)!);
+
+/**
+ * `PUT /v1/settings/organisation`: the organisation's name and currency (both required) and, since 0.6.9, its time
+ * zone (optional: left out = unchanged, so a client written before 0.6.9 keeps working).
+ */
 export const organisationSettingsSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
   base_currency: z
     .string()
     .regex(/^[A-Z]{3}$/, 'Use a three-letter ISO 4217 code in capitals, for example USD.')
     .refine(isKnownCurrency, 'This is not a currency code we know (ISO 4217).'),
+  time_zone: timeZoneSchema.optional(),
 });
 export type OrganisationSettingsInput = z.output<typeof organisationSettingsSchema>;

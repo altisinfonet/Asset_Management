@@ -8,7 +8,7 @@ import { Prisma, type Tx, isLocationScoped, locationScopeSql } from '../tenancy/
  * aggregate (AUDIT B.49). Archived assets are left out, as the list does by default.
  */
 
-const TODAY = Prisma.sql`(now() at time zone 'UTC')::date`;
+const TODAY = Prisma.sql`(select app.tenant_today())`;
 /** How many entries a list widget shows; the rest is a count ("and 12 more"). */
 export const WIDGET_ITEMS = 8;
 

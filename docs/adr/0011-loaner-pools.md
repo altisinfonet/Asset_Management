@@ -36,7 +36,7 @@ The daily job (queue `loan.alerts`, per tenant, singleton-keyed like the digest)
 
 Recipients: the borrower when they have a login; for overdue also the pool owner (when set and active) or else everybody holding `loaner:manage`. A borrower without a login is not notified (the NOTIFIER addresses users). Per-user opt-out is the existing notification preference of the two types; the daily digest picks them up when a user chose `digest`. Only loans of pools are alerted, not every overdue check-out: those exist already in tenants, were never promised an alert, and mailing their holders every morning from the day this ships would be a surprise.
 
-**The tenant day** is the UTC date. There is no tenant time zone; the per-user `timezone` is for display. Every "today" in the lists, counts, dashboard and job is the same UTC date, and the job takes it as a parameter so tests advance the clock instead of sleeping.
+**The tenant day** is the UTC date. There is no tenant time zone; the per-user `timezone` is for display. Every "today" in the lists, counts, dashboard and job is the same UTC date, and the job takes it as a parameter so tests advance the clock instead of sleeping. **Amended 2026-12-11 (ED-84, 0.6.9):** the tenant day is now the organisation's day in its time zone (`app.tenant.time_zone`), and the job runs once per organisation and local day from 08:00 there.
 
 ## 5. Counts and the dashboard are computed, not stored (DECISION)
 

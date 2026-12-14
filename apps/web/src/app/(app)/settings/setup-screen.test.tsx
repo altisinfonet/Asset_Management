@@ -53,6 +53,12 @@ describe('Settings > Set-up guide (M4-TOPS-03)', () => {
     expect(await within(step('details')).findByLabelText('Organisation name')).toHaveValue(
       MOCK_FRESH_TENANT,
     );
+    // ED-84: and its time zone
+    await waitFor(() =>
+      expect(within(step('details')).getByRole('combobox', { name: /^Time zone/ })).toHaveValue(
+        '(UTC+05:30) Asia/Kolkata',
+      ),
+    );
     for (const key of ['details', 'currency', 'team', 'import', 'labels']) {
       await user.click(await within(step(key)).findByRole('button', { name: 'Skip this step' }));
       await waitFor(() => expect(within(step(key)).getByText('Skipped')).toBeVisible());

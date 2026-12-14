@@ -540,6 +540,21 @@ model custom_field_def {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model daily_job_run {
+  id         String   @id @db.Uuid
+  tenant_id  String   @db.Uuid
+  job        String
+  local_date DateTime @db.Date
+  ran_at     DateTime @default(now()) @db.Timestamptz(6)
+  tenant     tenant   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, job, local_date])
+  @@schema("app")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model data_export {
   id           String       @id @db.Uuid
@@ -1822,6 +1837,7 @@ model support_session {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model tenant {
   id                      String                    @id @db.Uuid
@@ -1834,6 +1850,7 @@ model tenant {
   created_at              DateTime                  @default(now()) @db.Timestamptz(6)
   updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
   version                 Int                       @default(1)
+  time_zone               String                    @default("Asia/Kolkata")
   accessory               accessory[]
   api_key                 api_key[]
   asset                   asset[]
@@ -1848,6 +1865,7 @@ model tenant {
   company                 company?
   consumable              consumable[]
   custom_field_def        custom_field_def[]
+  daily_job_run           daily_job_run[]
   data_export             data_export[]
   department              department[]
   expiry_alert            expiry_alert[]

@@ -21,6 +21,11 @@ const email = z.string().trim().max(320).pipe(z.email());
 const token = z.string().min(16).max(1000);
 const organisationName = z.string().trim().min(1).max(200);
 const invitationId = z.uuid();
+/**
+ * ED-84: the creating browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`). Never refused: a zone
+ * of the list is used (under its current IANA name), anything else gives `Asia/Kolkata`.
+ */
+const browserTimeZone = z.string().max(100).optional();
 
 export const signupSchema = z.strictObject({
   display_name: z.string().trim().min(1).max(200),
@@ -34,6 +39,7 @@ export const signupTokenSchema = z.strictObject({ token });
 export const signupOrganisationSchema = z.strictObject({
   token,
   organisation_name: organisationName,
+  time_zone: browserTimeZone,
 });
 export const signupPasswordSchema = z.strictObject({
   token,
@@ -75,6 +81,7 @@ export const signupCheckoutSchema = z
     token,
     plan: z.enum(['starter', 'pro']),
     organisation_name: organisationName.optional(),
+    time_zone: browserTimeZone,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -82,6 +89,7 @@ export const newOrganisationSchema = z
   .strictObject({
     organisation_name: organisationName,
     plan: z.enum(['free', 'starter', 'pro']).optional(),
+    time_zone: browserTimeZone,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -186,6 +194,7 @@ export class SignupController {
       body.token,
       body.organisation_name,
       client,
+      body.time_zone,
     );
     withCookie(reply, result.cookie);
     return result.body;
@@ -221,6 +230,7 @@ export class SignupController {
       client,
       {
         ...(body.interval ? { interval: body.interval } : {}),
+        ...(body.time_zone ? { timeZone: body.time_zone } : {}),
         ...(body.razorpay_payment_id && body.razorpay_subscription_id && body.razorpay_signature
           ? {
               payment: {

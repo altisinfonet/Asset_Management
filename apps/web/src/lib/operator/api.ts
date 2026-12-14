@@ -1,3 +1,4 @@
+import { browserTimeZone } from '@/lib/time-zone';
 import {
   ApiError,
   createTypedClient,
@@ -115,7 +116,11 @@ export const operatorApi = {
   },
 
   async createOrganisation(body: OperatorOrganisationCreate): Promise<OperatorOrganisation> {
-    const { data } = await http().POST('/v1/operator/organisations', { body });
+    // ED-84: the organisation starts on the operator's browser zone unless the caller chose one
+    const zone = browserTimeZone();
+    const { data } = await http().POST('/v1/operator/organisations', {
+      body: { ...(zone ? { time_zone: zone } : {}), ...body },
+    });
     return data as OperatorOrganisation;
   },
 

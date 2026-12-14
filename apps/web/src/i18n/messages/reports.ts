@@ -30,7 +30,7 @@ export const reportsMessages = {
       cards: {
         heading: 'Summary',
         about: 'About these numbers',
-        aboutUtc: 'Days are counted in UTC.',
+        aboutZone: 'Days are counted in {zone}, the time zone of the organisation.',
         pointCaption: 'At the end of the period, compared with its first day.',
         periodCaption:
           '{name} counts the stocktakes completed in the period, compared with the same length of time before.',

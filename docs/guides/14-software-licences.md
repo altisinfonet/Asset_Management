@@ -90,9 +90,11 @@ On **Licences** use the filters: **Expiring** (within 30, 60 or 90 days), **Expi
 
 1. **Settings > Organisation > Expiry alerts** holds the lead times: licences 60, 30 and 7 days before they end,
    warranties 30 days before, until you change them (up to 5 numbers each; empty = no alerts).
-2. Once a day the tracker tells the people who manage licences (and, for warranties, those who edit assets) when a
-   date comes within a lead time: in the bell and in the daily email digest. Each lead time alerts once per date; a
-   new expiry date (a renewal) starts them again.
+2. Once a day, at about 08:00 in your organisation's time zone (**Settings > Organisation**, guide
+   [12](12-set-up-your-organisation.md)), the tracker tells the people who manage licences (and, for warranties, those
+   who edit assets) when a date comes within a lead time: in the bell and in the daily email digest. Each lead time
+   alerts once per date; a new expiry date (a renewal) starts them again. A licence counts as **Expired** from the day
+   after its end date in that time zone.
 
 ### Import licences and seats from a spreadsheet
 

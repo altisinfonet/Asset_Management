@@ -1,3 +1,4 @@
+import { initialTimeZone } from '@assettracker/schemas';
 import { z } from 'zod';
 import { generateToken, hashToken, type IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
@@ -33,6 +34,16 @@ const inputSchema = z.object({
     .string()
     .regex(/^[A-Z]{3}$/)
     .default('USD'),
+  /**
+   * ED-84: the organisation's time zone, usually the creating browser's (`Intl...resolvedOptions().timeZone`). Any
+   * value is accepted: a zone of the list is stored under its current IANA name, anything else (or none) gives
+   * `Asia/Kolkata`. Only used when the call creates the organisation.
+   */
+  timeZone: z
+    .string()
+    .max(100)
+    .nullish()
+    .transform((v) => initialTimeZone(v)),
 });
 export type BootstrapTenantInput = z.input<typeof inputSchema>;
 
@@ -132,6 +143,8 @@ async function bootstrapOnce(
   return tenancy.withTenantTx({ tenantId }, async (trx) => {
     if (created) {
       await trx.$executeRaw`select app.provision_tenant(${tenantId}::uuid, ${input.name}, ${slug}, ${input.baseCurrency}, 'us-1')`;
+      // ED-84: the new organisation's day and mail hour follow its zone
+      await trx.$executeRaw`update app.tenant set time_zone = ${input.timeZone} where id = ${tenantId}::uuid`;
     }
     await ensureDefaultCategories(trx, tenantId);
     // M2-TAG-02: the fixed label templates (own function, idempotent; also fills a tenant that lacks them)
@@ -147,7 +160,7 @@ async function bootstrapOnce(
       );
       // audit_log is a partitioned table: written with a tagged-template raw statement.
       const diff = JSON.stringify({
-        after: { name: input.name, slug, adminEmail: input.adminEmail },
+        after: { name: input.name, slug, adminEmail: input.adminEmail, time_zone: input.timeZone },
       });
       await trx.$executeRaw`
         insert into app.audit_log (id, tenant_id, actor_type, action, entity_type, entity_id, diff)

@@ -31,11 +31,13 @@ import {
 } from '../registry/index.js';
 import {
   Prisma,
+  TENANT_TODAY,
   TenancyService,
   isLocationScoped,
   locationInScope,
   locationScopeSql,
   runWithLocationScope,
+  tenantToday,
   type Tx,
 } from '../tenancy/index.js';
 import {
@@ -140,6 +142,8 @@ export interface ItemRow {
   holder_id: string | null;
   holder_name: string | null;
   holder_due: Date | null;
+  /** The holder's due date is before the organisation's today (ED-84). */
+  holder_overdue: boolean;
   flagged_at: Date | null;
   flagged_by: string | null;
   flagged_by_name: string | null;
@@ -236,6 +240,7 @@ const ITEM_COLUMNS = Prisma.sql`
   coalesce(o.person_id, o.location_id, o.target_asset_id) as holder_id,
   coalesce(hp.display_name, hl.name, nullif(concat_ws(' ', ha.asset_tag, ha.name), '')) as holder_name,
   o.expected_return as holder_due,
+  coalesce(o.expected_return < ${TENANT_TODAY}, false) as holder_overdue,
   i.flagged_at, i.flagged_by, fu.display_name as flagged_by_name,
   coalesce(a.asset_tag_key, i.code_key, '') as k_sort`;
 
@@ -265,7 +270,6 @@ export const STOCKTAKE_SQL = {
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 const isoDay = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
-const todayText = (): string => new Date().toISOString().slice(0, 10);
 
 function countsDto(row: CountRow | undefined): StocktakeCounts {
   const n = (v: bigint | undefined) => Number(v ?? 0n);
@@ -352,7 +356,7 @@ export function itemDto(r: ItemRow) {
             holder_id: r.holder_id,
             holder_name: r.holder_name,
             due_on: isoDay(r.holder_due),
-            overdue: r.holder_due !== null && isoDay(r.holder_due)! < todayText(),
+            overdue: r.holder_overdue,
           }
         : null,
     flagged: r.flagged_at !== null,
@@ -592,7 +596,10 @@ export class StocktakesService extends RegistryBase {
       const id = uuidv7();
       const name =
         body.name ??
-        `${locationName ?? viewName ?? categoryName ?? 'Stocktake'} ${todayText()}`.slice(0, 200);
+        `${locationName ?? viewName ?? categoryName ?? 'Stocktake'} ${await tenantToday(trx)}`.slice(
+          0,
+          200,
+        );
       await trx.stocktake.create({
         data: {
           id,

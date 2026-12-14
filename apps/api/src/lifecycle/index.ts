@@ -13,5 +13,4 @@ export {
   assignmentDto,
   listAssignments,
   loadAssignment,
-  todayUtc,
 } from './assignments.js';

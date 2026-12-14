@@ -28,7 +28,7 @@ export const onboardingMessages = {
     steps: {
       details: {
         title: 'Organisation details',
-        body: 'Check the name of your organisation. It appears in the app, in emails to your team and on printed labels.',
+        body: 'Check the name of your organisation and its time zone. The name appears in the app, in emails to your team and on printed labels; the time zone sets what "today" and "overdue" mean and when the daily reminders arrive.',
         save: 'Save and continue',
       },
       currency: {

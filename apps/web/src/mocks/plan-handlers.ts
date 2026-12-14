@@ -731,9 +731,14 @@ function closed(): Response | null {
 }
 
 /** The organisation of a sign-up link exists (or was joined): its owner is signed in (the set-up guide opens). */
-function createOrganisation(token: string, organisationName: string, joined = false) {
+function createOrganisation(
+  token: string,
+  organisationName: string,
+  joined = false,
+  timeZone?: unknown,
+) {
   const state = load();
-  if (!joined) markNewOrganisation(organisationName);
+  if (!joined) markNewOrganisation(organisationName, timeZone);
   save({ ...state, usedSignupTokens: [...(state.usedSignupTokens ?? []), token] });
   const user: MockUser = {
     id: newId('user'),
@@ -1097,7 +1102,7 @@ export const planHandlers: HttpHandler[] = [
       save({ ...load(), secondName: name });
       return secondFree(name);
     }
-    return createOrganisation(String(body?.token), name);
+    return createOrganisation(String(body?.token), name, false, body?.time_zone);
   }),
 
   http.post('/v1/signup/join', async ({ request }) => {
@@ -1135,7 +1140,7 @@ export const planHandlers: HttpHandler[] = [
       const paid = paymentOf(body, body.plan, SIGNUP_EMAIL, 'Ana Silva');
       if (paid) return paid;
     }
-    return createOrganisation(String(body.token), name);
+    return createOrganisation(String(body.token), name, false, body.time_zone);
   }),
 
   // ---- a signed-in person's Create an organisation (ED-78, 2026-12-09)
@@ -1180,7 +1185,7 @@ export const planHandlers: HttpHandler[] = [
       const paid = paymentOf(body, plan, email, findUser(email)?.display_name ?? null);
       if (paid) return paid;
     }
-    markNewOrganisation(name);
+    markNewOrganisation(name, body?.time_zone);
     return switchTo(loadState().session!.email, name, 201);
   }),
 

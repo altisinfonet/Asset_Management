@@ -3,6 +3,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { I18nProvider } from '@/i18n';
+import { sessionZones } from '@/lib/time-zone';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
 import { createQueryClient } from '@/lib/query-client';
 import { ThemeProvider } from '@/lib/theme';
@@ -24,13 +25,27 @@ export function Providers({ children }: { children: ReactNode }) {
             <QueryClientProvider client={queryClient}>
               <AuthProvider>
                 <ForgetDataOnSignOut queryClient={queryClient} />
-                {children}
+                <SessionI18n>{children}</SessionI18n>
               </AuthProvider>
             </QueryClientProvider>
           </MockBoundary>
         </ToastProvider>
       </I18nProvider>
     </ThemeProvider>
+  );
+}
+
+/**
+ * ED-84: times are shown in the signed-in person's effective zone (their own, else the organisation's), not the
+ * browser's; before sign-in, the browser's.
+ */
+export function SessionI18n({ children }: { children: ReactNode }) {
+  const { me } = useAuth();
+  const timeZone = me ? sessionZones(me).effective : undefined;
+  return (
+    <I18nProvider locale="en" timeZone={timeZone}>
+      {children}
+    </I18nProvider>
   );
 }
 

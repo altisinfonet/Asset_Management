@@ -1,5 +1,6 @@
 import { ApiError, type components } from '@assettracker/api-client';
 import { NetworkError, TENANT_INACTIVE } from './auth-client';
+import { organisationToday } from './time-zone';
 
 /**
  * Check-out, check-in and transfer on the phone (M3-FLOW-01, wireframes MOB-04 / MOB-05; ED-47): the
@@ -61,16 +62,18 @@ export function isoDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** The organisation's today (ED-84: its time zone; the device's day before the session loaded it). */
 export function today(now: Date = new Date()): string {
-  return isoDate(now);
+  return organisationToday(now, 'device');
 }
 
-/** The date `days` after `now`, or `months` calendar months after it. */
+/** The date `days` after the organisation's today, or `months` calendar months after it. */
 export function dateAfter(
   offset: { days?: number; months?: number },
   now: Date = new Date(),
 ): string {
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const [y, m, d] = today(now).split('-').map(Number) as [number, number, number];
+  const date = new Date(y, m - 1, d);
   if (offset.months) date.setMonth(date.getMonth() + offset.months);
   if (offset.days) date.setDate(date.getDate() + offset.days);
   return isoDate(date);

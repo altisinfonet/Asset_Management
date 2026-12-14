@@ -60,7 +60,10 @@ export const organisationSettingsApi = {
     const { data } = await http().GET(ORG_PATH);
     return { value: data as OrganisationSettings, etag: getApi().etags.etagFor(ORG_PATH) };
   },
-  async put(body: OrganisationSettings, etag?: string): Promise<Versioned<OrganisationSettings>> {
+  async put(
+    body: S['OrganisationSettingsUpdate'],
+    etag?: string,
+  ): Promise<Versioned<OrganisationSettings>> {
     const ifMatch = etag ?? (await organisationSettingsApi.get()).etag ?? '';
     const { data } = await http().PUT(ORG_PATH, {
       params: { header: { 'If-Match': ifMatch } },

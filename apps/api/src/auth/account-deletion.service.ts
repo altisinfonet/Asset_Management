@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { dayInZone } from '@assettracker/schemas';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
@@ -10,7 +11,7 @@ import {
   OUTBOX_PUBLISHER,
   type OutboxPublisher,
 } from '../ports/index.js';
-import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
+import { asBytes, TenancyService, tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { loadGrants, lowerEmail } from './access-data.js';
 import type { AuthContext, ClientInfo } from './auth-context.js';
 import { AuthMailer } from './auth-mailer.service.js';
@@ -677,7 +678,8 @@ export class AccountDeletionService {
         type: 'user.account_deleted',
         aggregateType: 'user',
         aggregateId: userId,
-        payload: { items, eraseAfter: input.eraseAfter.toISOString().slice(0, 10) },
+        // ED-84: the organisation's day (the notification goes to its Administrators)
+        payload: { items, eraseAfter: dayInZone(await tenantTimeZone(trx), input.eraseAfter) },
       });
     }
     const revoked = await this.identity.tx(async (itx) => {

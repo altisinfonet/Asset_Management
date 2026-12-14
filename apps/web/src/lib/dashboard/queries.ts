@@ -16,7 +16,7 @@ import { modelStockApi } from '@/lib/stock/model-stock';
  *   label (`set_status_id`, see RepairsService), which is what blocks its check-out, and the status
  *   catalogue names that state type "Not deployable" (`status.undeployable`). Other undeployable
  *   labels, for example "Broken", count too: they are equally unavailable.
- * - Overdue: `overdue=true`, checked out with an expected return before today (UTC, server side).
+ * - Overdue: `overdue=true`, checked out with an expected return before the organisation's today (its time zone, server side, ED-84).
  */
 export const PANEL_SIZE = 5;
 

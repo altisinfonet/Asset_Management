@@ -1,3 +1,5 @@
+import { dayInZone } from '@assettracker/schemas';
+import { currentOrganisationTimeZone } from './onboarding-handlers';
 import type { components } from '@assettracker/api-client';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { checkIfMatch, etagOf, problem, requireSession, type ProblemExtra } from './http';
@@ -141,7 +143,8 @@ export function checkTexts(
   return errors;
 }
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
+/** ED-84: the organisation's day (its time zone), like the real API. */
+const todayUtc = () => dayInZone(currentOrganisationTimeZone());
 const dayBefore = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const DEFAULT_COMPANY = '0190a6b2-0000-7000-8000-0000000000c0';
@@ -1385,7 +1388,7 @@ function checkDue(body: Body): FieldError[] {
     ? [
         {
           pointer: '/expected_return',
-          message: `must not be in the past (today is ${todayUtc()} UTC)`,
+          message: `must not be in the past (today is ${todayUtc()} in ${currentOrganisationTimeZone()})`,
           code: 'in-the-past',
         },
       ]

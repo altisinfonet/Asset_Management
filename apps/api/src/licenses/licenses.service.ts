@@ -26,12 +26,14 @@ import { RegistryBase, inUse, invalidRef, stalePrecondition } from '../registry/
 import {
   Prisma,
   TenancyService,
+  addDays,
   asBytes,
   assetInScope,
   isUniqueViolation,
   locationScopeSql,
   personInScope,
   sqlStateOf,
+  tenantToday,
   type Tx,
 } from '../tenancy/index.js';
 import {
@@ -45,7 +47,6 @@ import {
   licenseIdsBySeats,
   seatDto,
   seatsUsedBy,
-  todayUtc,
 } from './dto.js';
 import type {
   LicenseCreate,
@@ -71,8 +72,6 @@ const SPEC: ListSpec = {
 
 const dateOrNull = (v: string | null | undefined): Date | null =>
   v ? new Date(`${v}T00:00:00Z`) : null;
-const addDays = (day: string, n: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** The SecretBox context of a licence key: bound to the organisation, the purpose and the licence (ED-66). */
 export const keyContext = (tenantId: string, licenseId: string): string =>
@@ -121,7 +120,7 @@ export class LicensesService extends RegistryBase {
 
   async list(auth: AuthContext, query: LicenseListQuery): Promise<Page<LicenseDto>> {
     return this.tx(auth, async (trx) => {
-      const today = todayUtc();
+      const today = await tenantToday(trx);
       const archived =
         query.archived === 'only'
           ? { archived_at: { not: null } }
@@ -207,7 +206,7 @@ export class LicensesService extends RegistryBase {
       const row = await trx.license.findUnique({ where: { id } });
       if (!row) throw problem.notFound('Licence not found.');
       const used = (await seatsUsedBy(trx, [id])).get(id) ?? 0;
-      return { data: licenseDto(row, used), version: row.version };
+      return { data: licenseDto(row, used, await tenantToday(trx)), version: row.version };
     });
   }
 
@@ -275,7 +274,7 @@ export class LicensesService extends RegistryBase {
           created_by: auth.userId,
         },
       });
-      const data = licenseDto(row, 0);
+      const data = licenseDto(row, 0, await tenantToday(trx));
       await this.record(trx, {
         entity: 'license',
         verb: 'created',
@@ -368,7 +367,7 @@ export class LicensesService extends RegistryBase {
 
       const used = (await seatsUsedBy(trx, [id])).get(id) ?? 0;
       if (Object.keys(changes).length === 0) {
-        return { data: licenseDto(row, used), version: row.version };
+        return { data: licenseDto(row, used, await tenantToday(trx)), version: row.version };
       }
       const result = await trx.license.updateMany({
         where: { id, version: row.version },
@@ -378,13 +377,14 @@ export class LicensesService extends RegistryBase {
         return stalePrecondition(() => trx.license.findUnique({ where: { id } }), 'Licence');
       }
       const updated = (await trx.license.findUnique({ where: { id } }))!;
-      const data = licenseDto(updated, used);
+      const today = await tenantToday(trx);
+      const data = licenseDto(updated, used, today);
       await this.record(trx, {
         entity: 'license',
         verb: 'updated',
         id,
         version: updated.version,
-        before: auditView(licenseDto(row, used)),
+        before: auditView(licenseDto(row, used, today)),
         after: auditView(data),
         meta: {
           ...(meta ?? {}),
@@ -412,13 +412,14 @@ export class LicensesService extends RegistryBase {
         return stalePrecondition(() => trx.license.findUnique({ where: { id } }), 'Licence');
       }
       const updated = (await trx.license.findUnique({ where: { id } }))!;
+      const today = await tenantToday(trx);
       await this.record(trx, {
         entity: 'license',
         verb: 'archived',
         id,
         version: updated.version,
-        before: auditView(licenseDto(row, 0)),
-        after: auditView(licenseDto(updated, 0)),
+        before: auditView(licenseDto(row, 0, today)),
+        after: auditView(licenseDto(updated, 0, today)),
       });
     });
   }

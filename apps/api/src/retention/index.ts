@@ -22,6 +22,7 @@ export {
 } from './partitions.js';
 export {
   ERASED_NAME,
+  ERASED_SUPPORT_MESSAGE,
   eraseDeletedAccount,
   eraseDueAccounts,
   erasePerson,

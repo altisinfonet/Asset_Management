@@ -23,7 +23,7 @@ export const deleteAccountText = {
   deletedNow:
     'At once: your account is switched off, you are signed out on every device and your API keys stop working.',
   deletedLater:
-    'After {days} days: your name, email address, phone number, employee number, department, job title and notes, your notifications and saved views, and the files attached to your person record are erased.',
+    'After {days} days: your name, email address, phone number, employee number, department, job title and notes, your notifications and saved views, the files attached to your person record and the text of your Contact support messages are erased.',
   keptHeading: 'What is kept',
   kept: 'Your organisation\'s records stay, without your details: which assets you had and when, stocktakes, repairs and loans show "Erased person". The audit log keeps who did what under a number, not your name, for as long as the organisation keeps its audit log. Backups are overwritten on their normal schedule.',
   timingHeading: 'How long it takes',

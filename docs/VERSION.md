@@ -44,6 +44,20 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.6.9)
+
+### Changed
+
+- **Erasing a person clears their Contact support messages** (founder 2026-12-11; ED-62, ED-80 and ED-83 amendments;
+  AUDIT B.90). `person:erase` and the erasure 7 days after **Delete my account** (the same code) keep each of the
+  person's messages in `app.support_request` (reference, subject, app version, time, organisation, and the login,
+  now "Erased person") but replace the text by **`[Message erased]`** and empty the user agent; the operator console's
+  copies are deleted as before. A second run changes nothing. The operator audit row `operator.person.erased` counts
+  the cleared rows (`detail.cleared`); the CLI's result has `cleared`. The full data export (`support_requests`)
+  shows the marker. Guides 23 and 25, the web's and the website's Delete account texts say so.
+- **Migration 0720** (expand-only): `app_retention` may UPDATE the columns `message` and `user_agent` of
+  `app.support_request` (column grant; the role audit checks it). No contract change.
+
 ## 0.6.8 - 2026-12-11 - Contact support emails fixed, Support requests, guide links
 
 ### Added

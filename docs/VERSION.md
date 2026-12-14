@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.7.0** (several payment providers managed in the operator console with routing rules; our own subscriptions renewed on the saved card or UPI AutoPay mandate, with approval above Rs 15,000; GST tax invoices and credit notes; billing details; Razorpay through recurring payments). Tag `v0.7.0`; see the entry below for the commit.
+**Current version: 0.7.1** (Cashfree and PayU as payment providers; the customer chooses Pay by card or UPI AutoPay before the checkout; the operator's Organisations table tidied). Tag `v0.7.1`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.7.1)
+## 0.7.1 - 2026-12-14 - Cashfree and PayU, card or UPI AutoPay
 
 ### Added
 

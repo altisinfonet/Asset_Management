@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## 0.7.1 (unreleased) - Cashfree, PayU; card or UPI AutoPay chosen before the checkout
+## 0.7.1 - 2026-12-14 - Cashfree, PayU; card or UPI AutoPay chosen before the checkout
 
 ED-85 phase 2. 361 operations (PayU adds one).
 

@@ -386,7 +386,8 @@ export const planMessages = {
   },
   operatorPlan: {
     column: 'Plan',
-    contractEnds: 'Contract ends {date}',
+    // under "Invoiced by us" in the operator's table, kept short (founder 2026-12-14: the table fits a laptop screen)
+    contractEnds: 'Ends {date}',
     lapsedBadge: 'Lapsed',
     title: 'Plan of {name}',
     description:

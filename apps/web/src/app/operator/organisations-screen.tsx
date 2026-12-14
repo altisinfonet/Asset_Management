@@ -230,18 +230,24 @@ export function OrganisationsScreen() {
         header: t('operator.organisations.columns.name'),
         sticky: true,
         sortable: true,
-        // the status under the name (founder 2026-12-11: the table fits a laptop screen without scrolling)
+        // the status in the name cell (founder 2026-12-11: the table fits a laptop screen without scrolling), at
+        // the cell's right edge so the badges line up whatever the name's length (founder 2026-12-14)
         cell: (row) => {
           const style = STATUS_STYLE[row.status];
           return (
-            <span className="flex flex-col">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 flex-col">
                 <span className="font-medium">{row.name}</span>
-                <Badge tone={style.tone} icon={style.icon} data-testid={`status-${row.slug}`}>
-                  {t(`operator.organisations.status.${row.status}`)}
-                </Badge>
+                <span className="font-tag text-sm text-muted">{row.slug}</span>
               </span>
-              <span className="font-tag text-sm text-muted">{row.slug}</span>
+              <Badge
+                tone={style.tone}
+                icon={style.icon}
+                className="shrink-0"
+                data-testid={`status-${row.slug}`}
+              >
+                {t(`operator.organisations.status.${row.status}`)}
+              </Badge>
             </span>
           );
         },

@@ -44,6 +44,15 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.7.1)
+
+### Changed
+
+- Operator console, **Organisations**: the status badge sits at the right edge of the name cell, so the badges line
+  up whatever the name's length; Support access shows the level as the badge with "until ..." under it, and **None**
+  when there is no grant; a contract's end under the plan reads "Ends ...". The table fits a 1280-pixel screen
+  without scrolling sideways (founder 2026-12-14).
+
 ## 0.7.0 - 2026-12-14 - Several payment providers, our own renewals and GST invoices
 
 Founder decision 2026-12-14 (plan decision 36, ED-85): payment providers only receive payments; plans, prices,

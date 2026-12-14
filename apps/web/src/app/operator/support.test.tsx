@@ -77,9 +77,9 @@ describe('operator console: support sessions (ED-82)', () => {
     const { container } = renderConsole(<OrganisationsScreen />);
     const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
     const badge = await within(acme).findByTestId('operator-support-grant');
-    expect(badge).toHaveTextContent(new RegExp(`^Read-only until ${SHORT_TIME}$`));
-    expect(badge.className).toContain('bg-info-subtle');
-    expect(badge.className).not.toContain('warning');
+    expect(badge).toHaveTextContent(new RegExp(`^Read-onlyuntil ${SHORT_TIME}$`));
+    expect(within(badge).getByText('Read-only').className).toContain('bg-info-subtle');
+    expect(within(badge).getByText('Read-only').className).not.toContain('warning');
     // no button and no note line in the cell: the row stays one line high
     expect(within(acme).queryByRole('button', { name: /support session/ })).toBeNull();
     expect(within(acme).queryByText('Note: HD-2291')).toBeNull();
@@ -88,7 +88,7 @@ describe('operator console: support sessions (ED-82)', () => {
       /^Support access granted until .* \(Read-only\)\. Note: HD-2291$/,
     );
     const initech = screen.getByText('Initech Labs').closest('tr')!;
-    expect(initech).toHaveTextContent('No support access');
+    expect(initech).toHaveTextContent('None');
 
     // keyboard focus opens the tooltip
     act(() => badge.focus());
@@ -110,7 +110,7 @@ describe('operator console: support sessions (ED-82)', () => {
     const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
     const badge = await within(acme).findByTestId('operator-support-grant');
     expect(badge).toHaveTextContent(
-      new RegExp(String.raw`^Changes allowed until [A-Z][a-z]{2} \d{1,2}, \d{4}$`),
+      new RegExp(String.raw`^Changes alloweduntil [A-Z][a-z]{2} \d{1,2}, \d{4}$`),
     );
     expect(badge).toHaveAccessibleDescription(
       /^Support access granted until .* \(Changes allowed\)$/,
@@ -138,7 +138,7 @@ describe('operator console: support sessions (ED-82)', () => {
     renderConsole(<OrganisationsScreen />);
     const acme = (await screen.findByText('Acme Schools')).closest('tr')!;
     await waitFor(() => expect(acme).toHaveTextContent('Suspended'));
-    expect(acme).toHaveTextContent('No support access');
+    expect(acme).toHaveTextContent('None');
     const menu = await openActions(user, 'Acme Schools');
     expect(within(menu).queryByRole('menuitem', { name: /Start support session/ })).toBeNull();
   });

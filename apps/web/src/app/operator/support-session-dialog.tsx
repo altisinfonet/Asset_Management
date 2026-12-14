@@ -17,7 +17,6 @@ import { Field } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useI18n } from '@/i18n';
-import { cn } from '@/lib/cn';
 import type { UiError } from '@/lib/api';
 import { uiErrorText } from '@/lib/error-text';
 import { toOperatorError } from '@/lib/operator/api';
@@ -34,8 +33,8 @@ export interface SupportTarget {
 }
 
 /**
- * The organisation row's support access (ED-82), on one line (founder 2026-12-11): a short calm badge
- * "Read-only until Dec 12" (the time instead when it ends today; the year only when it is not this year) or "No support access"
+ * The organisation row's support access (ED-82), kept narrow (founder 2026-12-11, 2026-12-14): a short calm badge
+ * "Read-only" with "until Dec 12" under it (the time instead when it ends today; the year only when it is not this year) or "None"
  * (no way to look in). The full sentence and the Administrator's note are in the badge's tooltip (the
  * badge takes keyboard focus) and, for screen readers, in its description. Start support session... is
  * in the row's Actions menu.
@@ -82,11 +81,17 @@ export function SupportGrantCell({ grant }: { grant: OperatorSupportGrant | unde
         <span
           tabIndex={0}
           aria-describedby={describedBy}
-          className={cn(badgeVariants({ tone: 'info' }), 'cursor-default')}
+          className="flex cursor-default flex-col items-start gap-0.5"
           data-testid="operator-support-grant"
         >
-          <LifeBuoy aria-hidden className="size-3.5 shrink-0" />
-          {t(`support.operator.badge.${grant.level}`, { time: short })}
+          {/* the level as the badge and the end under it: the column stays narrow (founder 2026-12-14) */}
+          <span className={badgeVariants({ tone: 'info' })}>
+            <LifeBuoy aria-hidden className="size-3.5 shrink-0" />
+            {t(`support.access.levelShort.${grant.level}`)}
+          </span>
+          <span className="text-sm text-muted">
+            {t('support.operator.badgeUntil', { time: short })}
+          </span>
         </span>
       </Tooltip>
       <span id={describedBy} className="sr-only">

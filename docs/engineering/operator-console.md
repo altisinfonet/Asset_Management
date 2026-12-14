@@ -274,9 +274,9 @@ session.
    24 hours or 7 days, **read-only** (the default) or **Allow changes**, with an optional note or ticket reference
    ([guide 24](../guides/24-let-support-look-in.md) is the page to send them). Never ask a customer for their password
    or their authenticator code, and never accept one.
-2. **Check the console.** On **Organisations** the **Support access** column shows a short badge "Read-only until
-   ..." or "Changes allowed until ..."; hover over it or Tab to it for the full end time and the customer's note. No
-   grant ("No support access"): there is no way in; ask the customer to grant it.
+2. **Check the console.** On **Organisations** the **Support access** column shows a short badge "Read-only" or
+   "Changes allowed" with "until ..." under it; hover over it or Tab to it for the full end time and the customer's
+   note. No grant ("None"): there is no way in; ask the customer to grant it.
 3. **Start the session.** Open the row's **Actions** menu (⋯) and choose **Start support session...** (the first item,
    only while a grant is in force and the organisation is active), type the **reason** (the ticket, or one sentence; the
    customer reads it) and the current **6-digit code** of your authenticator app (asked again on purpose). The browser

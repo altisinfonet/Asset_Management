@@ -320,7 +320,12 @@ export class PlanService {
    * or the interval) is a new subscription that replaces the current one once paid (no proration, ED-79). Refused
    * without a provider, for an invoiced plan, without a price, and for a plan smaller than the active assets in use.
    */
-  async checkout(auth: AuthContext, plan: CardPlanKey, interval: BillingInterval = 'monthly') {
+  async checkout(
+    auth: AuthContext,
+    plan: CardPlanKey,
+    interval: BillingInterval = 'monthly',
+    phone?: string,
+  ) {
     if (!(await this.engine.available())) throw checkoutUnavailable();
     const current = await this.source.entitlementsFor(auth.tenantId);
     if (current.payment === 'invoiced') {
@@ -358,7 +363,11 @@ export class PlanService {
       owner: { kind: 'tenant', tenantId: auth.tenantId },
       plan,
       interval,
-      payer: { name: auth.user.displayName, email: auth.user.email },
+      payer: {
+        name: auth.user.displayName,
+        email: auth.user.email,
+        contact: phone ?? (await this.engine.profile(auth.tenantId))?.phone ?? null,
+      },
       customerName: orgName,
       createdBy: auth.user.email,
       replaces: live ? card!.id : null,
@@ -393,7 +402,11 @@ export class PlanService {
   async approveRenewal(auth: AuthContext) {
     const started = await this.engine.approveRenewal(
       auth.tenantId,
-      { name: auth.user.displayName, email: auth.user.email },
+      {
+        name: auth.user.displayName,
+        email: auth.user.email,
+        contact: (await this.engine.profile(auth.tenantId))?.phone ?? null,
+      },
       auth.principalId,
     );
     this.source.invalidate(auth.tenantId);
@@ -432,6 +445,7 @@ export class PlanService {
       country: p?.country ?? 'IN',
       gstin: p?.gstin ?? null,
       email: p?.email ?? null,
+      phone: p?.phone ?? null,
       updated_at: p?.updated_at.toISOString() ?? null,
     };
   }

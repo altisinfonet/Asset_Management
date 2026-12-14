@@ -59,14 +59,16 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
   readonly api: RazorpayApi;
 
   constructor(private readonly opts: RazorpayAdapterOptions) {
-    this.api = opts.api ?? new RazorpayApi({
-      baseUrl: opts.baseUrl,
-      keyId: opts.keyId,
-      keySecret: opts.keySecret,
-      policy: new OutboundPolicy(opts.outboundAllowlist),
-      timeoutMs: Math.min(opts.timeoutMs, 15_000),
-      ...(opts.retryDelayMs !== undefined ? { retryDelayMs: opts.retryDelayMs } : {}),
-    });
+    this.api =
+      opts.api ??
+      new RazorpayApi({
+        baseUrl: opts.baseUrl,
+        keyId: opts.keyId,
+        keySecret: opts.keySecret,
+        policy: new OutboundPolicy(opts.outboundAllowlist),
+        timeoutMs: Math.min(opts.timeoutMs, 15_000),
+        ...(opts.retryDelayMs !== undefined ? { retryDelayMs: opts.retryDelayMs } : {}),
+      });
   }
 
   autoDebitLimit(currency: string): number | null {
@@ -95,6 +97,7 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       const customer = await this.api.createCustomer({
         name: req.payer.name ?? req.payer.email ?? 'Customer',
         email: req.payer.email,
+        contact: req.payer.contact ?? null,
         notes: { subscription: req.subscriptionRef },
       });
       customerId = customer.id;
@@ -104,7 +107,9 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       currency: req.currency,
       receipt: req.paymentId,
       customerId,
-      method: req.mandate ? (this.opts.method ?? null) : null,
+      // a card e-mandate needs the customer's mobile number (Razorpay: "The contact field is required for recurring
+      // links"): without one, UPI AutoPay only
+      method: req.mandate ? (this.opts.method ?? (req.payer.contact ? null : 'upi')) : null,
       token: req.mandate
         ? {
             max_amount: req.mandate.maxAmount,
@@ -172,7 +177,7 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     try {
       const created = await this.api.createRecurringPayment({
         email: req.payer.email ?? '',
-        contact: null,
+        contact: req.payer.contact ?? null,
         amount: req.amount,
         currency: req.currency,
         orderId: order.id,
@@ -247,7 +252,9 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       amount: p.amount,
       currency: p.currency,
       failureReason:
-        status === 'failed' ? (p.error_description ?? p.error_code ?? 'failed').slice(0, 300) : null,
+        status === 'failed'
+          ? (p.error_description ?? p.error_code ?? 'failed').slice(0, 300)
+          : null,
       mandate,
     };
   }
@@ -256,7 +263,9 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     rawBody: string,
     headers: Record<string, string | string[] | undefined>,
   ): WebhookFact {
-    if (!verifyWebhookSignature(this.opts.webhookSecret, rawBody, headers['x-razorpay-signature'])) {
+    if (
+      !verifyWebhookSignature(this.opts.webhookSecret, rawBody, headers['x-razorpay-signature'])
+    ) {
       throw new VerificationError('webhook_signature');
     }
     let body: {
@@ -286,9 +295,13 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       eventId,
       event,
       kind: 'ignored',
-      providerPaymentId: str(pay?.id, PAYMENT_ID) ?? str(body.payload?.refund?.entity?.payment_id, PAYMENT_ID),
-      providerOrderId: str(pay?.order_id, ORDER_ID) ?? str(body.payload?.order?.entity?.id, ORDER_ID),
-      tokenId: str(pay?.token_id, /^token_[A-Za-z0-9]{1,40}$/) ?? str(token?.id, /^token_[A-Za-z0-9]{1,40}$/),
+      providerPaymentId:
+        str(pay?.id, PAYMENT_ID) ?? str(body.payload?.refund?.entity?.payment_id, PAYMENT_ID),
+      providerOrderId:
+        str(pay?.order_id, ORDER_ID) ?? str(body.payload?.order?.entity?.id, ORDER_ID),
+      tokenId:
+        str(pay?.token_id, /^token_[A-Za-z0-9]{1,40}$/) ??
+        str(token?.id, /^token_[A-Za-z0-9]{1,40}$/),
       mandateStatus: null,
     };
     if (/^payment\.(captured|failed|authorized)$/.test(event) || event === 'order.paid') {
@@ -296,7 +309,12 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     } else if (/^token\.(confirmed|rejected|paused|cancelled)$/.test(event)) {
       fact.kind = 'mandate';
       fact.mandateStatus = (
-        { confirmed: 'active', rejected: 'rejected', paused: 'paused', cancelled: 'cancelled' } as const
+        {
+          confirmed: 'active',
+          rejected: 'rejected',
+          paused: 'paused',
+          cancelled: 'cancelled',
+        } as const
       )[event.slice('token.'.length) as 'confirmed' | 'rejected' | 'paused' | 'cancelled'];
     } else if (/^refund\.(processed|failed|created)$/.test(event)) {
       fact.kind = 'refund';
@@ -310,7 +328,10 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     notes: Record<string, string>,
   ): Promise<RefundResult> {
     const r = await this.api.refundPayment(providerPaymentId, amount, notes);
-    return { refundId: r.id.slice(0, 100), status: r.status === 'processed' ? 'processed' : 'pending' };
+    return {
+      refundId: r.id.slice(0, 100),
+      status: r.status === 'processed' ? 'processed' : 'pending',
+    };
   }
 
   async cancelMandate(m: {

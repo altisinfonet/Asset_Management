@@ -60,7 +60,7 @@ export class FakeRazorpay {
   pay(orderId: string, opts: { method?: 'card' | 'upi'; amount?: number } = {}) {
     const order = this.orders.get(orderId);
     if (!order) throw new Error(`fake Razorpay: no order ${orderId}`);
-    const method = opts.method ?? 'card';
+    const method = opts.method ?? (order.method === 'upi' ? 'upi' : 'card');
     let tokenId: string | null = null;
     if (order.token) {
       tokenId = rid('token');
@@ -196,7 +196,7 @@ export class FakeRazorpay {
         entity: 'customer',
         name: body?.name,
         email: body?.email ?? null,
-        contact: null,
+        contact: body?.contact ?? null,
         gstin: null,
         notes: body?.notes ?? {},
         created_at: nowS(),
@@ -209,6 +209,11 @@ export class FakeRazorpay {
         return badRequest('The amount must be atleast INR 1.00', 'amount');
       }
       const token = body?.token as Obj | undefined;
+      // recorded from test mode (2026-12-14): a card mandate needs the customer's contact number
+      const customer = this.customers.get(String(body?.customer_id));
+      if (token && body?.method !== 'upi' && !customer?.contact) {
+        return badRequest('The contact field is required for recurring links', 'contact');
+      }
       if (
         token &&
         (!Number.isInteger(token.max_amount) ||

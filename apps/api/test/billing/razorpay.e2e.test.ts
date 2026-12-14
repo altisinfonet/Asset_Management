@@ -110,7 +110,11 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       createTenant(app, tenancy, label, { plan: 'free' });
 
     async function startCheckout(t: TenantFixture, plan: 'starter' | 'pro', interval = 'monthly') {
-      const started = await t.admin.post('/v1/plan/checkout', { plan, interval });
+      const started = await t.admin.post('/v1/plan/checkout', {
+        plan,
+        interval,
+        phone: '+919000090000',
+      });
       expect(started.status, started.raw).toBe(200);
       return started.body.checkout;
     }

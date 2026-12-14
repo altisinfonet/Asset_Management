@@ -21,6 +21,12 @@ export const planCheckoutSchema = z
   .object({
     plan: z.enum(['starter', 'pro']),
     interval: z.enum(['monthly', 'yearly']).optional(),
+    /** The payer's mobile number (Razorpay needs one for a card e-mandate; else UPI AutoPay only). */
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
+      .optional(),
   })
   .strict();
 
@@ -93,6 +99,11 @@ export const billingDetailsSchema = z
       .refine(gstinValid, 'Not a valid GSTIN (15 characters with the right check character).')
       .nullish(),
     email: z.email().max(320).nullish(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
+      .nullish(),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -145,7 +156,7 @@ export class BillingController {
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(planCheckoutSchema)) body: z.infer<typeof planCheckoutSchema>,
   ) {
-    return this.plans.checkout(auth, body.plan, body.interval ?? 'monthly');
+    return this.plans.checkout(auth, body.plan, body.interval ?? 'monthly', body.phone);
   }
 
   @Post('checkout/confirm')

@@ -93,11 +93,13 @@ export class RazorpayApi {
   createCustomer(input: {
     name: string;
     email: string | null;
+    contact?: string | null;
     notes: Record<string, string>;
   }): Promise<RazorpayCustomer> {
     return this.call<RazorpayCustomer>('POST', '/v1/customers', {
       name: input.name.slice(0, 50),
       ...(input.email ? { email: input.email } : {}),
+      ...(input.contact ? { contact: input.contact } : {}),
       fail_existing: '0',
       notes: input.notes,
     });

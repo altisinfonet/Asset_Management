@@ -2298,6 +2298,7 @@ model billing_profile {
   email            String?
   updated_at       DateTime         @default(now()) @db.Timestamptz(6)
   updated_by       String
+  phone            String?
   tenant_directory tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@schema("identity")
@@ -2733,6 +2734,7 @@ model plan_subscription {
   resolved_by             String?
   created_at              DateTime            @default(now()) @db.Timestamptz(6)
   updated_at              DateTime            @default(now()) @db.Timestamptz(6)
+  customer_phone          String?
   billing_payment         billing_payment[]
   payment_mandate         payment_mandate[]
   payment_provider        payment_provider?   @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

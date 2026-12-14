@@ -803,7 +803,12 @@ export class SignupService implements SignupResumer {
     plan: CardPlanKey,
     organisationName: string | undefined,
     client: ClientInfo,
-    opts: { interval?: BillingInterval; payment?: CheckoutPayment; timeZone?: string } = {},
+    opts: {
+      interval?: BillingInterval;
+      payment?: CheckoutPayment;
+      timeZone?: string;
+      phone?: string;
+    } = {},
   ) {
     this.assertEnabled();
     if (!(await this.engine.available())) throw checkoutUnavailable();
@@ -827,7 +832,7 @@ export class SignupService implements SignupResumer {
         owner,
         plan,
         interval: opts.interval ?? 'monthly',
-        payer: { name: row.display_name, email: row.email },
+        payer: { name: row.display_name, email: row.email, contact: opts.phone ?? null },
         customerName: name,
         createdBy: 'signup',
       });
@@ -921,6 +926,7 @@ export class SignupService implements SignupResumer {
       razorpay_signature?: string;
       checkout_id?: string;
       provider_response?: Record<string, string>;
+      phone?: string;
     },
     client: ClientInfo,
   ) {
@@ -962,7 +968,7 @@ export class SignupService implements SignupResumer {
           owner,
           plan: wanted,
           interval: input.interval ?? 'monthly',
-          payer: { name: auth.user.displayName, email },
+          payer: { name: auth.user.displayName, email, contact: input.phone ?? null },
           customerName: name,
           createdBy: `in_app:${email}`,
         });

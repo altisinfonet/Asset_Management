@@ -53,6 +53,12 @@ export const signupJoinSchema = z.strictObject({ token, invitation_id: invitatio
  */
 const payment = {
   interval: z.enum(['monthly', 'yearly']).optional(),
+  /** The payer's mobile number (ED-85: Razorpay needs one for a card e-mandate; else UPI AutoPay only). */
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
+    .optional(),
   checkout_id: z.uuid().optional(),
   razorpay_payment_id: z
     .string()
@@ -256,6 +262,7 @@ export class SignupController {
       client,
       {
         ...(body.interval ? { interval: body.interval } : {}),
+        ...(body.phone ? { phone: body.phone } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },

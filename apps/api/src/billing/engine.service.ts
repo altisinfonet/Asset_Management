@@ -56,6 +56,7 @@ export interface SubscriptionRow {
   created_by: string;
   customer_name: string | null;
   customer_email: string | null;
+  customer_phone: string | null;
   plan_key: CardPlanKey;
   billing_interval: BillingInterval;
   currency: string;
@@ -125,7 +126,7 @@ export interface ProviderCheckoutDto {
   interval: BillingInterval;
   name: string;
   description: string;
-  prefill: { name: string | null; email: string | null };
+  prefill: { name: string | null; email: string | null; contact?: string | null };
   notes: Record<string, string>;
 }
 
@@ -135,7 +136,7 @@ export type CheckoutOutcome =
 
 const SUB_COLUMNS =
   Prisma.raw(`id::text as id, reference, tenant_id::text as tenant_id, signup_id::text as signup_id,
-  created_by, customer_name, customer_email, plan_key, billing_interval, currency, price, provider_id::text as provider_id,
+  created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval, currency, price, provider_id::text as provider_id,
   provider_kind, mandate_id::text as mandate_id, status, current_period_start, current_period_end, cancel_at_period_end,
   next_charge_at, renewal_attempts, grace_ends_at, payment_failed_at, replaces_id::text as replaces_id, activated_at,
   abandoned_at, created_at`);
@@ -324,10 +325,12 @@ export class BillingEngine {
             country: string;
             gstin: string | null;
             email: string | null;
+            phone: string | null;
             updated_at: Date;
           }>
         >`
-          select legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, updated_at
+          select legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, phone,
+                 updated_at
             from identity.billing_profile where tenant_id = ${tenantId}::uuid`,
     );
     return rows[0] ?? null;
@@ -345,6 +348,7 @@ export class BillingEngine {
       country: string;
       gstin?: string | null | undefined;
       email?: string | null | undefined;
+      phone?: string | null | undefined;
     },
     by: string,
   ): Promise<void> {
@@ -352,16 +356,16 @@ export class BillingEngine {
       (itx) =>
         itx.$executeRaw`
           insert into identity.billing_profile
-            (tenant_id, legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email,
+            (tenant_id, legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, phone,
              updated_at, updated_by)
           values (${tenantId}::uuid, ${body.legal_name}, ${body.address_line1}, ${body.address_line2 ?? null},
                   ${body.city}, ${body.postal_code ?? null}, ${body.state_code ?? null}, ${body.country},
-                  ${body.gstin ?? null}, ${body.email ?? null}, now(), ${by})
+                  ${body.gstin ?? null}, ${body.email ?? null}, ${body.phone ?? null}, now(), ${by})
           on conflict (tenant_id) do update
             set legal_name = excluded.legal_name, address_line1 = excluded.address_line1,
                 address_line2 = excluded.address_line2, city = excluded.city, postal_code = excluded.postal_code,
                 state_code = excluded.state_code, country = excluded.country, gstin = excluded.gstin,
-                email = excluded.email, updated_at = now(), updated_by = excluded.updated_by`,
+                email = excluded.email, phone = excluded.phone, updated_at = now(), updated_by = excluded.updated_by`,
     );
   }
 
@@ -384,7 +388,7 @@ export class BillingEngine {
     owner: CheckoutOwner;
     plan: CardPlanKey;
     interval: BillingInterval;
-    payer: { name: string | null; email: string | null };
+    payer: { name: string | null; email: string | null; contact?: string | null };
     customerName: string | null;
     createdBy: string;
     replaces?: string | null;
@@ -409,10 +413,10 @@ export class BillingEngine {
     await this.identity.tx(async (itx) => {
       await itx.$executeRaw`
         insert into identity.plan_subscription
-          (id, reference, tenant_id, signup_id, created_by, customer_name, customer_email, plan_key, billing_interval,
+          (id, reference, tenant_id, signup_id, created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval,
            currency, price, provider_id, provider_kind, status, replaces_id)
         values (${subId}::uuid, ${reference}, ${tenantId}::uuid, ${signupId}::uuid, ${input.createdBy.slice(0, 320)},
-                ${input.customerName?.slice(0, 200) ?? null}, ${input.payer.email}, ${input.plan}, ${input.interval},
+                ${input.customerName?.slice(0, 200) ?? null}, ${input.payer.email}, ${input.payer.contact ?? null}, ${input.plan}, ${input.interval},
                 ${currency}, ${price.amount}, ${provider.id}::uuid, ${provider.kind}, 'incomplete',
                 ${input.replaces ?? null}::uuid)`;
       await itx.$executeRaw`
@@ -491,7 +495,11 @@ export class BillingEngine {
         interval: input.interval,
         name: CHECKOUT_NAME,
         description,
-        prefill: { name: input.payer.name, email: input.payer.email },
+        prefill: {
+          name: input.payer.name,
+          email: input.payer.email,
+          contact: input.payer.contact ?? null,
+        },
         notes,
       },
     };
@@ -1199,7 +1207,11 @@ export class BillingEngine {
         amount: amounts.total,
         currency: sub.currency,
         description: `${PLANS[sub.plan_key].name} plan renewal`,
-        payer: { name: sub.customer_name, email: profile?.email ?? sub.customer_email },
+        payer: {
+          name: sub.customer_name,
+          email: profile?.email ?? sub.customer_email,
+          contact: profile?.phone ?? sub.customer_phone,
+        },
         customerId: mandate!.provider_customer_id,
         tokenId: mandate!.provider_token_id,
         notes: { subscription: sub.reference, payment: pay.row.id },
@@ -1352,7 +1364,7 @@ export class BillingEngine {
    */
   async approveRenewal(
     tenantId: string,
-    payer: { name: string | null; email: string | null },
+    payer: { name: string | null; email: string | null; contact?: string | null },
     actorId: string,
   ): Promise<CheckoutOutcome> {
     const sub = await this.current(tenantId);

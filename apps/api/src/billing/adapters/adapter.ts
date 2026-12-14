@@ -11,7 +11,13 @@ import { ApiProblem } from '../../platform/index.js';
  */
 
 export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
-export const PROVIDER_KINDS: readonly ProviderKind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+export const PROVIDER_KINDS: readonly ProviderKind[] = [
+  'razorpay',
+  'stripe',
+  'cashfree',
+  'payu',
+  'fake',
+];
 /** The kinds an operator can add today (phase 1); `fake` only outside production. */
 export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'fake'];
 
@@ -27,6 +33,8 @@ export interface ProviderCredentials {
 export interface Payer {
   name: string | null;
   email: string | null;
+  /** A mobile number (Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only). */
+  contact?: string | null;
 }
 
 export interface MandateTerms {
@@ -71,7 +79,12 @@ export type CheckoutStart =
       mandate: MandateResult | null;
     }
   /** The browser must pay at the provider; the server verifies the answer before anything changes. */
-  | { kind: 'browser'; providerOrderId: string; checkout: BrowserCheckout; customerId: string | null };
+  | {
+      kind: 'browser';
+      providerOrderId: string;
+      checkout: BrowserCheckout;
+      customerId: string | null;
+    };
 
 export interface MandateResult {
   customerId: string | null;
@@ -148,10 +161,20 @@ export interface PaymentProviderAdapter {
   /** Charges a mandate (a renewal). Never retried blindly by the adapter. */
   chargeMandate(req: ChargeRequest): Promise<ChargeResult>;
   /** The payment of an order or a payment id, as the provider reports it now. */
-  fetchPayment(ref: { providerOrderId: string | null; providerPaymentId: string | null }): Promise<ProviderPayment>;
+  fetchPayment(ref: {
+    providerOrderId: string | null;
+    providerPaymentId: string | null;
+  }): Promise<ProviderPayment>;
   /** Verifies the signature over the RAW body (constant time) and reduces the event; throws on a bad signature. */
-  parseWebhook(rawBody: string, headers: Record<string, string | string[] | undefined>): WebhookFact;
-  refund(providerPaymentId: string, amount: number, notes: Record<string, string>): Promise<RefundResult>;
+  parseWebhook(
+    rawBody: string,
+    headers: Record<string, string | string[] | undefined>,
+  ): WebhookFact;
+  refund(
+    providerPaymentId: string,
+    amount: number,
+    notes: Record<string, string>,
+  ): Promise<RefundResult>;
   /** Stops a mandate at the provider (cancel, change of plan). Best effort: the caller logs a failure. */
   cancelMandate(mandate: {
     customerId: string | null;

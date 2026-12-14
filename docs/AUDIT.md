@@ -5082,6 +5082,10 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   `test/billing/payu.e2e.test.ts` (10), direct and through PgBouncer; web unit (hosted checkout, Plan and billing's
   way back, the paid creation's return page, operator Add provider) and mock e2e (Plan and billing with PayU, Add
   provider PayU).
+- **Fixed after the release (0.7.2):** the API e2e job failed on `main` (`fad9663`, direct and pooled): the
+  conformance reader (`test/conformance/spec.ts`) took every operation's first 2xx as its success, and this one has
+  only `303`; it now takes the first 3xx for a redirect-only operation (`redirect: true`), and the conformance suite
+  checks every operation has a success status. The contract was right; the endpoint is unchanged.
 
 ## C. Open items
 

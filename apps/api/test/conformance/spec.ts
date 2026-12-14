@@ -35,8 +35,13 @@ export interface Operation {
   statuses: number[];
   /** Problem codes documented per status. */
   codes: Record<number, string[]>;
-  /** The first 2xx status and its JSON schema name. */
+  /**
+   * The documented success: the first 2xx status and its JSON schema name; for an operation that only redirects
+   * (no 2xx, e.g. the browser's return from a hosted checkout, `303 See Other`), its first 3xx status.
+   */
   success: { status: number; schema: string | null; etag: boolean };
+  /** Succeeds only by redirecting (no 2xx documented, a 3xx is): answers no JSON body, sets `Location`. */
+  redirect: boolean;
   /** A cursor-paginated list (`page: PageInfo` in the answer, `limit` and `cursor` parameters). */
   list: boolean;
   /** Takes `ids` and answers `{results, summary}`. */
@@ -101,7 +106,12 @@ export function operations(): Operation[] {
           : res['x-problem-codes'];
         if (list) codes[Number(status)] = list;
       }
-      const ok = statuses.filter((s) => s >= 200 && s < 300).sort()[0]!;
+      const byStatus = (lo: number, hi: number) =>
+        statuses.filter((s) => s >= lo && s < hi).sort((a, b) => a - b)[0];
+      const twoXx = byStatus(200, 300);
+      const ok = twoXx ?? byStatus(300, 400);
+      if (ok === undefined)
+        throw new Error(`${op.operationId}: the contract documents no 2xx or 3xx success status`);
       const okRes = op.responses[String(ok)]!;
       const okSchema = refName(okRes.content?.['application/json']?.schema?.$ref);
       const okProps = okSchema ? (doc.components.schemas[okSchema]?.properties ?? {}) : {};
@@ -133,6 +143,7 @@ export function operations(): Operation[] {
         statuses,
         codes,
         success: { status: ok, schema: okSchema, etag: !!okRes.headers?.ETag },
+        redirect: twoXx === undefined,
         list:
           m === 'get' &&
           'page' in okProps &&

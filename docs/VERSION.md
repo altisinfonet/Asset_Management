@@ -44,6 +44,14 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.7.2)
+
+### Fixed
+
+- The API e2e tests (conformance and support isolation) failed on 0.7.1 because the contract's reader expected a 2xx
+  on every operation, and PayU's way back (`POST /v1/billing/checkout-return/{checkoutId}`) answers only `303`: a
+  redirect-only operation now succeeds with its 3xx (AUDIT B.96). Tests only; the API is unchanged.
+
 ## 0.7.1 - 2026-12-14 - Cashfree and PayU, card or UPI AutoPay
 
 ### Added

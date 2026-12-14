@@ -319,6 +319,18 @@ describe.skipIf(!dbEnabled)(`API conformance, every operation of the contract ($
     );
   });
 
+  it('reads a success status for every operation; one that only redirects (3xx) answers no JSON', () => {
+    // A redirect-only operation (the browser's return from a hosted checkout, `303`, ED-85) has no 2xx: its 3xx
+    // is its success. It is public, so the tenant checks below leave it out, as they do the providers' webhooks.
+    const missing = OPS.filter((o) => !(o.success.status >= 200 && o.success.status < 400));
+    expect(missing.map((o) => o.operationId)).toEqual([]);
+    const redirects = OPS.filter((o) => o.redirect);
+    expect(
+      redirects.filter((o) => o.success.status < 300 || o.success.schema !== null || o.list),
+    ).toEqual([]);
+    expect(redirects.map((o) => o.operationId)).toContain('returnFromHostedCheckout');
+  });
+
   it('lists only exemptions of operations that exist', () => {
     const stale = Object.entries(EXEMPT).flatMap(([check, list]) =>
       Object.keys(list)

@@ -96,7 +96,7 @@ function stubApi(over: Partial<Record<keyof RazorpayApi, (...a: never[]) => unkn
   return { api: api as unknown as RazorpayApi, calls };
 }
 
-const adapter = (api: RazorpayApi) =>
+const adapter = (api: RazorpayApi, method: 'card' | 'upi' | null = null) =>
   new RazorpayAdapter({
     keyId: KEY_ID,
     keySecret: KEY_SECRET,
@@ -104,6 +104,7 @@ const adapter = (api: RazorpayApi) =>
     baseUrl: 'https://api.razorpay.com',
     timeoutMs: 1000,
     inrAutoDebitLimit: 1_500_000,
+    method,
     api,
   });
 
@@ -161,6 +162,43 @@ describe('the Razorpay adapter: recurring payments, recorded fixtures (ED-85)', 
       customerId: 'cust_Fix0001',
       token: { max_amount: 412882, expire_at: 2_000_000_000, frequency: 'monthly' },
     });
+  });
+
+  it('the first payment by the method the customer chose (0.7.1): a recurring order carries ONE method', async () => {
+    const orderMethod = async (
+      setting: 'card' | 'upi' | null,
+      chosen: 'card' | 'upi' | null | undefined,
+      contact: string | null,
+    ) => {
+      const { api, calls } = stubApi();
+      await adapter(api, setting).createCheckout({
+        paymentId: '0193c1a0-0000-7000-8000-00000000000b',
+        subscriptionRef: 'sub_y',
+        amount: 412882,
+        currency: 'INR',
+        description: 'Starter plan, monthly',
+        payer: { name: 'Maria Lopez', email: 'maria@example.org', contact },
+        mandate: { maxAmount: 412882, frequency: 'monthly', expireAt: 2_000_000_000 },
+        customerId: null,
+        notes: {},
+        ...(chosen !== undefined ? { method: chosen } : {}),
+      });
+      return (calls.find((c) => c.name === 'createOrder')!.args[0] as { method: unknown }).method;
+    };
+    // "Card or UPI" (no setting): the customer's choice goes on the order
+    expect(await orderMethod(null, 'card', '+919000090000')).toBe('card');
+    expect(await orderMethod(null, 'upi', '+919000090000')).toBe('upi');
+    expect(await orderMethod(null, 'upi', null)).toBe('upi');
+    // an older client without a choice: as in 0.7.0 (no method with a mobile number, else UPI AutoPay)
+    expect(await orderMethod(null, undefined, '+919000090000')).toBeNull();
+    expect(await orderMethod(null, null, null)).toBe('upi');
+    // a restricted provider: its one method
+    expect(await orderMethod('upi', undefined, '+919000090000')).toBe('upi');
+    expect(await orderMethod('card', 'card', '+919000090000')).toBe('card');
+    // the methods the page offers
+    expect(adapter(stubApi().api).mandateMethods()).toEqual(['card', 'upi']);
+    expect(adapter(stubApi().api, 'upi').mandateMethods()).toEqual(['upi']);
+    expect(adapter(stubApi().api, 'card').mandateMethods()).toEqual(['card']);
   });
 
   it('verifies the browser answer: our order, the signature, then the payment fetched (amount, status, token)', async () => {

@@ -12,7 +12,9 @@
 //      monthly), as Razorpay Checkout would open it; the order fetched back (amount, currency, token);
 //   3. the checkout signature (HMAC-SHA256 of order_id|payment_id under the key secret) accepted and refused for
 //      another order and a flipped character; a webhook signature both ways;
-//   4. Razorpay's answers to a payment and a token that do not exist (the adapter maps them to provider errors).
+//   4. Razorpay's answers to a payment and a token that do not exist (the adapter maps them to provider errors);
+//   5. (0.7.1) the recurring order with the method the customer chose in our page: `method: card` (a card e-mandate,
+//      with the payer's mobile number) and `method: upi` (UPI AutoPay), each accepted by Razorpay and fetched back.
 // No money moves: a test-mode order that nobody pays expires. Exit 0 when every check passed.
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -164,6 +166,46 @@ try {
     tampered = err instanceof VerificationError;
   }
   check('webhook signature refused when the body is tampered', tampered);
+
+  // 0.7.1: a recurring order carries ONE method (without one Razorpay Checkout offers cards only), so the customer
+  // chooses card or UPI AutoPay before the order is created; Razorpay must accept both
+  for (const method of ['card', 'upi']) {
+    try {
+      const chosen = await adapter.createCheckout({
+        paymentId: crypto.randomUUID(),
+        subscriptionRef: 'sub_livecheck',
+        amount: 100,
+        currency: 'INR',
+        description: `TEST ONLY - Asset Tracker live check (${method})`,
+        payer: { name: 'Live Check', email: 'live-check@example.org', contact: '9000090000' },
+        mandate: {
+          maxAmount: 100,
+          frequency: 'monthly',
+          expireAt: Math.floor(Date.now() / 1000) + 365 * 86_400,
+        },
+        customerId: null,
+        notes: { source: 'razorpay-live-test', test_only: 'yes', method },
+        method,
+      });
+      const back =
+        chosen.kind === 'browser' ? await adapter.api.fetchOrder(chosen.providerOrderId) : null;
+      check(
+        `a recurring order with method ${method} is accepted (customer, token, the method)`,
+        chosen.kind === 'browser' &&
+          /^order_/.test(chosen.providerOrderId) &&
+          back?.amount === 100 &&
+          back?.status === 'created' &&
+          (back?.method === undefined || back?.method === null || back?.method === method),
+        chosen.kind === 'browser' ? short(chosen.providerOrderId) : chosen.kind,
+      );
+    } catch (err) {
+      check(
+        `a recurring order with method ${method} is accepted`,
+        false,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  }
 
   let unknownPayment = false;
   try {

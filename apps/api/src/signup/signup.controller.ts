@@ -59,6 +59,8 @@ const payment = {
     .trim()
     .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
     .optional(),
+  /** Card (card e-mandate) or UPI AutoPay for the first payment (0.7.1): one of `payment_methods` of the step. */
+  method: z.enum(['card', 'upi']).optional(),
   checkout_id: z.uuid().optional(),
   razorpay_payment_id: z
     .string()
@@ -263,6 +265,7 @@ export class SignupController {
       {
         ...(body.interval ? { interval: body.interval } : {}),
         ...(body.phone ? { phone: body.phone } : {}),
+        ...(body.method ? { method: body.method } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },

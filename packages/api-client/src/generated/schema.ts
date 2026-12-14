@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -4471,7 +4471,7 @@ export interface paths {
         put?: never;
         /**
          * Move to a paid plan by card
-         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`.
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
          */
         post: operations["checkoutOrganisationPlan"];
         delete?: never;
@@ -4555,7 +4555,7 @@ export interface paths {
          * Approve and pay the renewal
          * @description "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
          */
         post: operations["approveOrganisationRenewal"];
         delete?: never;
@@ -5143,7 +5143,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation on a paid plan
-         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply.
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -11976,6 +11976,14 @@ export interface components {
              * @description ED-81 (amended 2026-12-10): when the organisation went over its plan's file storage, recorded by the daily `plan.limits-check` job; `null` when it is not over (also while the job has not yet noticed a new overage). Everybody gets it (it is not a count). Nothing is deleted while over; the Administrators get the reminder `plan.storage_over_limit` once and then at most monthly; they can download everything with Settings > Data export.
              */
             storage_over_since: string | null;
+            /**
+             * @description The methods the customer may choose for a new checkout (`POST /v1/plan/checkout`), through the provider the operator's routing chooses today (0.7.1): send one as `method`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods.
+             * @example [
+             *       "card",
+             *       "upi"
+             *     ]
+             */
+            payment_methods: ("card" | "upi")[];
         };
         PlanCheckout: {
             /**
@@ -11993,6 +12001,11 @@ export interface components {
              * @example +919000090000
              */
             phone?: string;
+            /**
+             * @description How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`.
+             * @enum {string}
+             */
+            method?: "card" | "upi";
         };
         OperatorPlanDetail: {
             /** Format: uuid */
@@ -12227,6 +12240,11 @@ export interface components {
             provider_response?: {
                 [key: string]: string;
             };
+            /**
+             * @description How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`.
+             * @enum {string}
+             */
+            method?: "card" | "upi";
         };
         /** @description An organisation that invited this email and is waiting for the person to join. */
         OpenInvitation: {
@@ -12267,6 +12285,14 @@ export interface components {
             password_confirmed: boolean;
             /** @description Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out. */
             invitations: components["schemas"]["OpenInvitation"][];
+            /**
+             * @description The methods the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`) (0.7.1): send one as `method`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods.
+             * @example [
+             *       "card",
+             *       "upi"
+             *     ]
+             */
+            payment_methods: ("card" | "upi")[];
         };
         NewOrganisationCreate: {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
@@ -12321,6 +12347,11 @@ export interface components {
             provider_response?: {
                 [key: string]: string;
             };
+            /**
+             * @description How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`.
+             * @enum {string}
+             */
+            method?: "card" | "upi";
         };
         NewOrganisationJoin: {
             /**
@@ -12506,6 +12537,14 @@ export interface components {
              * @example Visa ending 1111
              */
             payment_method: string | null;
+            /**
+             * @description The methods the customer may choose for "Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`), through this subscription's provider; `[]` once it ended (0.7.1): send one as `method`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods.
+             * @example [
+             *       "card",
+             *       "upi"
+             *     ]
+             */
+            payment_methods: ("card" | "upi")[];
         };
         /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
         PlanSoftLimit: {
@@ -13499,6 +13538,14 @@ export interface components {
                 currency?: string | null;
                 country?: string | null;
             }[];
+        };
+        /** @description Optional: how the renewal payment sets up the saved payment method again (0.7.1). */
+        RenewalApproval: {
+            /**
+             * @description How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`.
+             * @enum {string}
+             */
+            method?: "card" | "upi";
         };
     };
     responses: {
@@ -19067,6 +19114,10 @@ export interface operations {
                      *               "role_name": "Asset manager",
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
+                     *           ],
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
                      *           ]
                      *         }
                      *       }
@@ -19263,6 +19314,10 @@ export interface operations {
                      *               "role_name": "Asset manager",
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
+                     *           ],
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
                      *           ]
                      *         }
                      *       }
@@ -20440,6 +20495,10 @@ export interface operations {
                      *               "role_name": "Asset manager",
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
+                     *           ],
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
                      *           ]
                      *         }
                      *       }
@@ -21205,6 +21264,10 @@ export interface operations {
                      *           "role_name": "Asset manager",
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
+                     *       ],
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
                      *       ]
                      *     }
                      */
@@ -21385,7 +21448,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No organisation name. Codes: `validation`. */
+            /** @description No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -39159,7 +39222,11 @@ export interface operations {
                      *         "grace_ends_on": "2027-06-30",
                      *         "renewal_amount": 412882,
                      *         "currency": "INR",
-                     *         "payment_method": "Visa ending 1111"
+                     *         "payment_method": "Visa ending 1111",
+                     *         "payment_methods": [
+                     *           "card",
+                     *           "upi"
+                     *         ]
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -39207,7 +39274,11 @@ export interface operations {
                      *           "purge_from": "2027-01-09"
                      *         }
                      *       },
-                     *       "storage_over_since": "2026-12-08T09:30:00Z"
+                     *       "storage_over_since": "2026-12-08T09:30:00Z",
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -39489,7 +39560,11 @@ export interface operations {
                      *         "grace_ends_on": "2027-06-30",
                      *         "renewal_amount": 412882,
                      *         "currency": "INR",
-                     *         "payment_method": "Visa ending 1111"
+                     *         "payment_method": "Visa ending 1111",
+                     *         "payment_methods": [
+                     *           "card",
+                     *           "upi"
+                     *         ]
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -39537,7 +39612,11 @@ export interface operations {
                      *           "purge_from": "2027-01-09"
                      *         }
                      *       },
-                     *       "storage_over_since": "2026-12-08T09:30:00Z"
+                     *       "storage_over_since": "2026-12-08T09:30:00Z",
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -39755,7 +39834,11 @@ export interface operations {
                      *         "grace_ends_on": "2027-06-30",
                      *         "renewal_amount": 412882,
                      *         "currency": "INR",
-                     *         "payment_method": "Visa ending 1111"
+                     *         "payment_method": "Visa ending 1111",
+                     *         "payment_methods": [
+                     *           "card",
+                     *           "upi"
+                     *         ]
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -39803,7 +39886,11 @@ export interface operations {
                      *           "purge_from": "2027-01-09"
                      *         }
                      *       },
-                     *       "storage_over_since": "2026-12-08T09:30:00Z"
+                     *       "storage_over_since": "2026-12-08T09:30:00Z",
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -39990,7 +40077,16 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "method": "upi"
+                 *     }
+                 */
+                "application/json": components["schemas"]["RenewalApproval"];
+            };
+        };
         responses: {
             /** @description The plan, with `checkout` when the customer pays at the provider; changed when paid at once (fake). */
             200: {
@@ -40116,7 +40212,11 @@ export interface operations {
                      *         "grace_ends_on": "2027-06-30",
                      *         "renewal_amount": 412882,
                      *         "currency": "INR",
-                     *         "payment_method": "Visa ending 1111"
+                     *         "payment_method": "Visa ending 1111",
+                     *         "payment_methods": [
+                     *           "card",
+                     *           "upi"
+                     *         ]
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -40164,7 +40264,11 @@ export interface operations {
                      *           "purge_from": "2027-01-09"
                      *         }
                      *       },
-                     *       "storage_over_since": "2026-12-08T09:30:00Z"
+                     *       "storage_over_since": "2026-12-08T09:30:00Z",
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40203,6 +40307,25 @@ export interface operations {
                      *       "title": "conflict",
                      *       "status": 409,
                      *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -40368,7 +40491,11 @@ export interface operations {
                      *         "grace_ends_on": "2027-06-30",
                      *         "renewal_amount": 412882,
                      *         "currency": "INR",
-                     *         "payment_method": "Visa ending 1111"
+                     *         "payment_method": "Visa ending 1111",
+                     *         "payment_methods": [
+                     *           "card",
+                     *           "upi"
+                     *         ]
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -40416,7 +40543,11 @@ export interface operations {
                      *           "purge_from": "2027-01-09"
                      *         }
                      *       },
-                     *       "storage_over_since": "2026-12-08T09:30:00Z"
+                     *       "storage_over_since": "2026-12-08T09:30:00Z",
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -43225,6 +43356,10 @@ export interface operations {
                      *               "role_name": "Asset manager",
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
+                     *           ],
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
                      *           ]
                      *         }
                      *       }
@@ -43350,7 +43485,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No token or plan, or no organisation name. Codes: `validation`. */
+            /** @description No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -43500,6 +43635,10 @@ export interface operations {
                      *               "role_name": "Asset manager",
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
+                     *           ],
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
                      *           ]
                      *         }
                      *       }
@@ -43715,6 +43854,10 @@ export interface operations {
                      *               "role_name": "Asset manager",
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
+                     *           ],
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
                      *           ]
                      *         }
                      *       }
@@ -43889,6 +44032,10 @@ export interface operations {
                      *           "role_name": "Asset manager",
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
+                     *       ],
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
                      *       ]
                      *     }
                      */
@@ -44061,6 +44208,10 @@ export interface operations {
                      *           "role_name": "Asset manager",
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
+                     *       ],
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
                      *       ]
                      *     }
                      */
@@ -44352,6 +44503,10 @@ export interface operations {
                      *           "role_name": "Asset manager",
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
+                     *       ],
+                     *       "payment_methods": [
+                     *         "card",
+                     *         "upi"
                      *       ]
                      *     }
                      */

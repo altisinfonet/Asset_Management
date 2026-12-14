@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
@@ -266,6 +266,47 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     );
   });
 
+  it('0.7.1: "Pay by card" or "UPI AutoPay" before the payment page; UPI AutoPay is saved for the renewals', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const choice = await screen.findByTestId('payment-method-choice');
+    expect(screen.getByRole('group', { name: 'How do you want to pay?' })).toBe(choice);
+    // a mobile number is in the billing details: card first
+    await waitFor(() =>
+      expect(within(choice).getByRole('radio', { name: /Pay by card/ })).toBeChecked(),
+    );
+    expect(choice).toHaveTextContent('Your card details are saved for the renewals.');
+    expect(choice).toHaveTextContent('You approve the renewals in your UPI app.');
+    await expectNoA11yViolations(container);
+    await userEvent.click(within(choice).getByRole('radio', { name: /UPI AutoPay/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Upgrade to Starter' }));
+    expect(await screen.findByText('You are now on the Starter plan.')).toBeVisible();
+    expect(screen.getByTestId('plan-payment-method')).toHaveTextContent(
+      'Paid with UPI AutoPay (success@razorpay)',
+    );
+  });
+
+  it('0.7.1: without a mobile number card is not offered and the page says where to add one', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 }, { billing: 'empty' });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const choice = await screen.findByTestId('payment-method-choice');
+    expect(await within(choice).findByTestId('payment-method-phone-needed')).toHaveTextContent(
+      'To pay by card, add a mobile number in Billing details on this page.',
+    );
+    expect(within(choice).getByRole('radio', { name: /Pay by card/ })).toBeDisabled();
+    expect(within(choice).getByRole('radio', { name: /UPI AutoPay/ })).toBeChecked();
+  });
+
+  it('0.7.1: a provider restricted to one method shows no choice', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10, paymentMethods: ['upi'] });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.queryByTestId('payment-method-choice')).toBeNull();
+  });
+
   it('closing the checkout changes nothing and says so', async () => {
     setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
     window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'dismiss');
@@ -363,11 +404,14 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     );
     expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Approval needed');
     await expectNoA11yViolations(container);
+    // 0.7.1: the renewal is paid by card or UPI AutoPay, chosen first
+    await userEvent.click(within(notice).getByRole('radio', { name: /UPI AutoPay/ }));
     await userEvent.click(within(notice).getByRole('button', { name: 'Approve and pay' }));
     expect(await screen.findByText('Thank you: your plan is renewed.')).toBeVisible();
     expect(screen.queryByTestId('plan-approve-renewal')).toBeNull();
     expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Paid');
     expect(screen.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
+    expect(screen.getByTestId('plan-payment-method')).toHaveTextContent('UPI AutoPay');
   });
 
   it('closing the checkout of a renewal approval says nothing was paid', async () => {

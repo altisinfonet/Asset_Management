@@ -37,6 +37,14 @@ export interface Payer {
   contact?: string | null;
 }
 
+/**
+ * How the customer pays the first payment of a mandate (0.7.1): a card (card e-mandate) or UPI AutoPay. Razorpay's
+ * recurring order carries ONE method (an order without one offers cards only), so where the provider allows both the
+ * customer chooses in our page before the order is created.
+ */
+export type MandateMethod = 'card' | 'upi';
+export const MANDATE_METHODS: readonly MandateMethod[] = ['card', 'upi'];
+
 export interface MandateTerms {
   /** The most one automatic charge may take (minor units). */
   maxAmount: number;
@@ -60,6 +68,11 @@ export interface CheckoutRequest {
   /** An existing provider customer of this subscription (a renewal's approval). */
   customerId: string | null;
   notes: Record<string, string>;
+  /**
+   * The method the customer chose for the first payment of the mandate (one of {@link PaymentProviderAdapter.mandateMethods},
+   * checked by the engine), or null/absent: the adapter's own default.
+   */
+  method?: MandateMethod | null;
 }
 
 /** What the browser needs to open the provider's checkout. Neutral fields, plus the provider's own. */
@@ -149,6 +162,11 @@ export interface PaymentProviderAdapter {
   autoDebitLimit(currency: string): number | null;
   /** Checks the credentials against the provider (a harmless authenticated read). */
   testConnection(): Promise<{ ok: true } | { ok: false; error: string }>;
+  /**
+   * The methods the customer may choose for the first payment of a mandate, asked in OUR page before the checkout is
+   * created (`CheckoutRequest.method`). Absent or empty: the provider's own checkout offers what it allows (no choice).
+   */
+  mandateMethods?(): readonly MandateMethod[];
   createCheckout(req: CheckoutRequest): Promise<CheckoutStart>;
   /**
    * The browser's answer, checked on the server: the provider's signature over OUR order id, then the payment

@@ -112,6 +112,10 @@ export interface MockPlan {
   storageLimit?: number | null;
   /** ED-81: a smaller plan's shorter audit retention announced (applied 30 days from today). */
   auditPending?: boolean;
+  /** 0.7.1: the methods the provider takes for the first payment (default both; `["upi"]`: restricted). */
+  paymentMethods?: Array<'card' | 'upi'>;
+  /** 0.7.1: the saved payment method of the subscription (default a card). */
+  mandateMethod?: 'card' | 'upi';
 }
 
 type Interval = 'monthly' | 'yearly';
@@ -146,8 +150,16 @@ interface MockPlanState {
   /** ED-85: the payments waiting for the provider's answer (by checkout id); a renewal keeps the plan. */
   pending?: Record<
     string,
-    { plan: 'starter' | 'pro'; interval: Interval; orderId: string; renewal?: boolean }
+    {
+      plan: 'starter' | 'pro';
+      interval: Interval;
+      orderId: string;
+      renewal?: boolean;
+      method?: 'card' | 'upi';
+    }
   >;
+  /** 0.7.1: the method the last checkout was started with (the Playwright tests read it). */
+  lastMethod?: 'card' | 'upi' | null;
   /** ED-85: the billing details entered (absent: the seed's; `"empty"`: none yet). */
   billing?: components['schemas']['BillingDetails'] | 'empty';
   /** Razorpay: how many mock subscriptions were created (their ids count up). */
@@ -192,6 +204,7 @@ export function pendingSignupLogin(email: string, password: string): Response | 
         organisation_name: null,
         approval_requested: false,
         checkout_available: !currentPlan().noCheckout,
+        payment_methods: methodsOf(currentPlan()),
         finish_by: new Date(Date.now() + 6 * 86_400_000).toISOString(),
         password_confirmed: true,
         invitations: [],
@@ -208,6 +221,7 @@ function linkStep() {
     organisation_name: null,
     approval_requested: false,
     checkout_available: !currentPlan().noCheckout,
+    payment_methods: methodsOf(currentPlan()),
     finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     password_confirmed: true,
     invitations: [],
@@ -483,6 +497,7 @@ export function planView(): OrganisationPlan {
     checkout_available: checkout,
     checkout_placeholder: checkout && !razorpay,
     payment_provider: provider,
+    payment_methods: checkout ? methodsOf(plan) : [],
     subscription,
     soft_limit: softLimit,
     storage_over_since:
@@ -545,6 +560,57 @@ function dayFrom(days: number): string {
   return new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 }
 
+/** 0.7.1: the methods the customer may choose before the payment page (none without a checkout). */
+function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
+  if (plan.noCheckout) return [];
+  return plan.paymentMethods ?? ['card', 'upi'];
+}
+
+/**
+ * 0.7.1: the method a checkout was started with, checked as the API does: one the provider takes (`422` at
+ * `/method`), and a card only with a mobile number (the request's `phone`, else the billing details'; `422` at
+ * `/phone`). Remembered for the Playwright tests.
+ */
+function methodProblem(body: Body | null, billingPhone: string | null): Response | null {
+  const method = body?.method;
+  if (method === undefined || method === null) {
+    save({ ...load(), lastMethod: null });
+    return null;
+  }
+  if (method !== 'card' && method !== 'upi') {
+    return problem(422, 'validation', 'Validation failed', {
+      errors: [{ pointer: '/method', message: 'Choose card or upi.', code: 'enum' }],
+    });
+  }
+  if (!methodsOf(currentPlan()).includes(method)) {
+    return problem(422, 'validation', 'Validation failed', {
+      detail: 'This payment method is not offered for this payment.',
+      errors: [
+        {
+          pointer: '/method',
+          code: 'method-unavailable',
+          message: 'This payment provider takes the first payment by UPI AutoPay only.',
+        },
+      ],
+    });
+  }
+  if (method === 'card' && !(typeof body?.phone === 'string' && body.phone) && !billingPhone) {
+    return problem(422, 'validation', 'Validation failed', {
+      detail: 'A mobile number is needed to pay by card.',
+      errors: [
+        {
+          pointer: '/phone',
+          code: 'phone-required',
+          message:
+            "Paying by card sets up a card e-mandate, which needs the payer's mobile number: add one (Billing details, or phone) or choose UPI AutoPay.",
+        },
+      ],
+    });
+  }
+  save({ ...load(), lastMethod: method });
+  return null;
+}
+
 function providerOf(plan: MockPlan): OrganisationPlan['payment_provider'] {
   if (plan.noCheckout) return 'none';
   return plan.provider ?? 'fake';
@@ -579,7 +645,9 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
     update_payment_url: null,
     currency: 'INR',
     current_period_start: dayFrom(14 - months * 30),
-    payment_method: 'Visa ending 1111',
+    payment_method:
+      plan.mandateMethod === 'upi' ? 'UPI AutoPay (success@razorpay)' : 'Visa ending 1111',
+    payment_methods: methodsOf(plan),
     renewal_in_progress: false,
     grace_ends_on: null,
   };
@@ -649,6 +717,7 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
         next_charge_on: null,
         renewal_amount: null,
         payment_method: null,
+        payment_methods: [],
       };
     default:
       return {
@@ -685,7 +754,13 @@ function providerCheckout(
     subscriptions: n,
     pending: {
       ...(state.pending ?? {}),
-      [checkoutId]: { plan: key, interval, orderId, ...(renewal ? { renewal } : {}) },
+      [checkoutId]: {
+        plan: key,
+        interval,
+        orderId,
+        ...(renewal ? { renewal } : {}),
+        ...(state.lastMethod ? { method: state.lastMethod } : {}),
+      },
     },
   });
   const price = pricesOf(currentPlan(), key)[interval]?.amount ?? MOCK_PRICES[key][interval];
@@ -721,7 +796,9 @@ function unpriced(key: 'starter' | 'pro', interval: Interval): Response | null {
 /** Verifies the provider's answer of a payment (ED-85); the pending payment it paid for, or the `400`. */
 function verified(
   body: Body | null,
-): { plan: 'starter' | 'pro'; interval: Interval; renewal: boolean } | Response {
+):
+  | { plan: 'starter' | 'pro'; interval: Interval; renewal: boolean; method?: 'card' | 'upi' }
+  | Response {
   const pending = load().pending ?? {};
   const checkoutId =
     typeof body?.checkout_id === 'string'
@@ -743,7 +820,12 @@ function verified(
   const rest = { ...(state.pending ?? {}) };
   delete rest[checkoutId!];
   save({ ...state, pending: rest });
-  return { plan: payment.plan, interval: payment.interval, renewal: payment.renewal === true };
+  return {
+    plan: payment.plan,
+    interval: payment.interval,
+    renewal: payment.renewal === true,
+    ...(payment.method ? { method: payment.method } : {}),
+  };
 }
 
 function intervalOf(body: Body | null): Interval | Response {
@@ -1154,6 +1236,8 @@ export const planHandlers: HttpHandler[] = [
         detail: 'Online checkout is not available for this organisation.',
       });
     }
+    const badMethod = methodProblem(body, billingOf()?.phone ?? null);
+    if (badMethod) return badMethod;
     if (providerOf(plan) === 'razorpay') {
       // ED-79: nothing changes yet; the page opens Razorpay Checkout with `checkout`
       const interval = intervalOf(body);
@@ -1180,7 +1264,14 @@ export const planHandlers: HttpHandler[] = [
     }
     if (plan.key === key) return problem(409, 'conflict', 'Already on this plan');
     const state = load();
-    save({ ...state, plan: { key, payment: 'card' } });
+    save({
+      ...state,
+      plan: {
+        key,
+        payment: 'card',
+        ...(plan.paymentMethods ? { paymentMethods: plan.paymentMethods } : {}),
+      },
+    });
     return HttpResponse.json(planView());
   }),
 
@@ -1198,10 +1289,17 @@ export const planHandlers: HttpHandler[] = [
     if (paid instanceof Response) return paid;
     if (paid.renewal) {
       // ED-85: an approved renewal (or Pay now): the same plan, paid for another period
-      save({ ...load(), plan: { ...plan, subscription: 'paid' } });
+      save({
+        ...load(),
+        plan: {
+          ...plan,
+          subscription: 'paid',
+          ...(paid.method ? { mandateMethod: paid.method } : {}),
+        },
+      });
       return HttpResponse.json(planView());
     }
-    const { assetsInUse, razorpayPrices, softLimit } = plan;
+    const { assetsInUse, razorpayPrices, softLimit, paymentMethods } = plan;
     save({
       ...load(),
       plan: {
@@ -1213,6 +1311,8 @@ export const planHandlers: HttpHandler[] = [
         ...(assetsInUse === undefined ? {} : { assetsInUse }),
         ...(razorpayPrices ? { razorpayPrices } : {}),
         ...(softLimit ? { softLimit } : {}),
+        ...(paymentMethods ? { paymentMethods } : {}),
+        ...(paid.method ? { mandateMethod: paid.method } : {}),
       },
     });
     return HttpResponse.json(planView());
@@ -1236,7 +1336,7 @@ export const planHandlers: HttpHandler[] = [
   }),
 
   // ED-85: "Approve your renewal" and "Pay now"
-  http.post('/v1/plan/subscription/approve-renewal', ({ request }) => {
+  http.post('/v1/plan/subscription/approve-renewal', async ({ request }) => {
     const guard = requireSession(request, { mutation: true, permission: 'organisation:manage' });
     if (!guard.ok) return guard.response;
     const plan = currentPlan();
@@ -1246,6 +1346,8 @@ export const planHandlers: HttpHandler[] = [
         detail: 'No renewal waits for approval.',
       });
     }
+    const badMethod = methodProblem(await readBody(request), billingOf()?.phone ?? null);
+    if (badMethod) return badMethod;
     const session = loadState().session;
     const user = session ? findUser(session.email) : undefined;
     return HttpResponse.json({
@@ -1389,6 +1491,7 @@ export const planHandlers: HttpHandler[] = [
       organisation_name: second ? (state.secondName ?? null) : null,
       approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
+      payment_methods: methodsOf(currentPlan()),
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       password_confirmed:
         body?.token !== MOCK_SIGNUP_TOKENS.password || (state.linkPasswordConfirmed ?? false),
@@ -1479,6 +1582,10 @@ export const planHandlers: HttpHandler[] = [
     }
     const name = nameOf(body, load().secondName ?? SECOND_ORGANISATION);
     if (typeof name !== 'string') return name;
+    if (typeof body?.razorpay_payment_id !== 'string') {
+      const badMethod = methodProblem(body, null);
+      if (badMethod) return badMethod;
+    }
     if (providerOf(currentPlan()) === 'razorpay') {
       // ED-79: 202 first (nothing created); the same call with the payment's three values creates
       const paid = paymentOf(body, body.plan, SIGNUP_EMAIL, 'Ana Silva');
@@ -1502,6 +1609,7 @@ export const planHandlers: HttpHandler[] = [
       organisation_name: null,
       approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
+      payment_methods: methodsOf(currentPlan()),
       finish_by: null,
       password_confirmed: true,
       invitations: state.inAppJoined ? [] : [OAK_INVITATION],
@@ -1517,6 +1625,14 @@ export const planHandlers: HttpHandler[] = [
     const name = nameOf(body);
     if (typeof name !== 'string') return name;
     const plan = body?.plan ?? 'free';
+    if (
+      plan !== 'free' &&
+      !currentPlan().noCheckout &&
+      typeof body?.razorpay_payment_id !== 'string'
+    ) {
+      const badMethod = methodProblem(body, null);
+      if (badMethod) return badMethod;
+    }
     const state = load();
     if (plan === 'free') {
       if (state.inAppFreeUsed) return secondFree(name);

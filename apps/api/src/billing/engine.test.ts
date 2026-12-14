@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { addInterval, currencyFor, priceOf } from './catalogue.js';
-import { renewalSchedule, retryHours, subscriptionReference } from './engine.service.js';
+import type { PaymentProviderAdapter } from './adapters/adapter.js';
+import { FakeAdapter } from './adapters/fake.js';
+import { ApiProblem } from '../platform/index.js';
+import {
+  checkMandateMethod,
+  mandateMethodsOf,
+  renewalSchedule,
+  retryHours,
+  subscriptionReference,
+} from './engine.service.js';
 import {
   documentNumber,
   financialYear,
@@ -90,5 +99,55 @@ describe('renewal timing (ED-85, RBI e-mandates)', () => {
   });
   it('retries after a failed charge', () => {
     expect(retryHours({ BILLING_RETRY_HOURS: '48,72' })).toEqual([48, 72]);
+  });
+});
+
+describe('card or UPI AutoPay, chosen before the checkout (0.7.1)', () => {
+  const withMethods = (methods?: Array<'card' | 'upi'>) =>
+    (methods ? { mandateMethods: () => methods } : {}) as unknown as PaymentProviderAdapter;
+  const refusal = (fn: () => void) => {
+    try {
+      fn();
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiProblem);
+      return { status: (err as ApiProblem).getStatus(), errors: (err as ApiProblem).errors };
+    }
+    return null;
+  };
+
+  it('lists the methods an adapter offers; none when the provider has no choice to make', () => {
+    expect(mandateMethodsOf(withMethods(['card', 'upi']))).toEqual(['card', 'upi']);
+    expect(mandateMethodsOf(withMethods(['upi']))).toEqual(['upi']);
+    expect(mandateMethodsOf(withMethods())).toEqual([]);
+    expect(mandateMethodsOf(null)).toEqual([]);
+    expect(mandateMethodsOf(new FakeAdapter(null, 1_500_000))).toEqual(['card', 'upi']);
+  });
+
+  it('accepts a method the provider allows, and no method at all (the default)', () => {
+    expect(
+      refusal(() => checkMandateMethod(withMethods(['card', 'upi']), 'card', '+919000090000')),
+    ).toBeNull();
+    expect(refusal(() => checkMandateMethod(withMethods(['card', 'upi']), 'upi', null))).toBeNull();
+    expect(refusal(() => checkMandateMethod(withMethods(['upi']), undefined, null))).toBeNull();
+    expect(refusal(() => checkMandateMethod(withMethods(), null, null))).toBeNull();
+  });
+
+  it('refuses the other method of a restricted provider (422 at /method)', () => {
+    const r = refusal(() => checkMandateMethod(withMethods(['upi']), 'card', '+919000090000'));
+    expect(r?.status).toBe(422);
+    expect(r?.errors).toEqual([
+      expect.objectContaining({ pointer: '/method', code: 'method-unavailable' }),
+    ]);
+    expect(r?.errors?.[0]?.message).toContain('UPI AutoPay only');
+    const none = refusal(() => checkMandateMethod(withMethods(), 'upi', null));
+    expect(none?.errors?.[0]).toMatchObject({ pointer: '/method', code: 'method-unavailable' });
+  });
+
+  it("refuses a card e-mandate without the payer's mobile number (422 at /phone)", () => {
+    const r = refusal(() => checkMandateMethod(withMethods(['card', 'upi']), 'card', null));
+    expect(r?.status).toBe(422);
+    expect(r?.errors).toEqual([
+      expect.objectContaining({ pointer: '/phone', code: 'phone-required' }),
+    ]);
   });
 });

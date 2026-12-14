@@ -13,9 +13,11 @@ export {
 } from './catalogue.js';
 export {
   BillingEngine,
+  checkMandateMethod,
   checkoutUnavailable,
   type CheckoutOutcome,
   type CheckoutOwner,
+  mandateMethodsOf,
   pricesNotSet,
   type ProviderCheckoutDto as ProviderCheckout,
   renewalSchedule,
@@ -27,6 +29,8 @@ export {
 export {
   BUILT_KINDS,
   lastFour,
+  MANDATE_METHODS,
+  type MandateMethod,
   type PaymentProviderAdapter,
   PROVIDER_KINDS,
   ProviderError,

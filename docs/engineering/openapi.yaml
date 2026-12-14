@@ -8263,6 +8263,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
         "400":
@@ -27752,6 +27754,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
                 quotas:
@@ -28077,6 +28081,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
                 quotas:
@@ -28321,6 +28327,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
                 quotas:
@@ -28678,6 +28686,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
                 quotas:
@@ -28905,6 +28915,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
                 quotas:
@@ -32168,6 +32180,8 @@ paths:
                   order_id: order_EXAMPLEonly0001
                   customer_id: cust_EXAMPLEonly0001
                   recurring: true
+                  session_id: subs_session_EXAMPLEonly
+                  environment: sandbox
                   amount: 412882
                   currency: INR
         "400":
@@ -51789,7 +51803,7 @@ components:
             - cashfree
             - payu
             - fake
-          description: "The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `cashfree`, `payu`."
+          description: "The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `payu`."
         subscription:
           oneOf:
             - $ref: "#/components/schemas/CardSubscription"
@@ -52385,7 +52399,7 @@ components:
             type: string
             maxLength: 500
           maxProperties: 20
-          description: Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`.
+          description: "Another provider's checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone)."
       required:
         - token
         - plan
@@ -52524,7 +52538,7 @@ components:
             type: string
             maxLength: 500
           maxProperties: 20
-          description: Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`.
+          description: "Another provider's checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone)."
       required:
         - organisation_name
       additionalProperties: false
@@ -52582,12 +52596,12 @@ components:
             - cashfree
             - payu
             - fake
-          description: "The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`."
+          description: "The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; Cashfree's hosted subscription checkout (cashfree.js) with `session_id` and `environment`. Clients must accept values they do not know."
         key_id:
           type: string
           examples:
             - rzp_test_EXAMPLEonlyKeyId
-          description: "The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout). The secrets never leave the server."
+          description: "The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server."
         subscription_id:
           type: string
           pattern: ^sub_[A-Za-z0-9]{1,40}$
@@ -52667,7 +52681,7 @@ components:
             - "null"
           examples:
             - order_EXAMPLEonly0001
-          description: The provider's order of this payment (Razorpay Checkout's `order_id`).
+          description: "The provider's order of this payment (Razorpay Checkout's `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits)."
         customer_id:
           type:
             - string
@@ -52678,6 +52692,17 @@ components:
         recurring:
           type: boolean
           description: "`true`: the payment also sets up the saved payment method (card e-mandate or UPI AutoPay) our renewals charge (Razorpay Checkout's `recurring`)."
+        session_id:
+          type: string
+          examples:
+            - subs_session_EXAMPLEonly
+          description: "Cashfree only (0.7.1): the `subscription_session_id` to open Cashfree's hosted checkout with (cashfree.js `subscriptionsCheckout`, `subsSessionId`). Absent for other providers."
+        environment:
+          type: string
+          enum:
+            - sandbox
+            - production
+          description: "Cashfree only (0.7.1): the cashfree.js `mode` of the provider account (`sandbox` for a test account). Absent for other providers."
         amount:
           type: integer
           minimum: 1
@@ -52706,7 +52731,7 @@ components:
         - recurring
         - amount
         - currency
-      description: "What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived)."
+      description: "What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`; or Cashfree's hosted subscription checkout, `cashfree.js` from sdk.cashfree.com, with `session_id` and `environment`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; Cashfree: `provider_response` with `subscription_id`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived)."
     CardSubscription:
       type: object
       properties:
@@ -52904,7 +52929,7 @@ components:
             type: string
             maxLength: 500
           maxProperties: 20
-          description: Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`.
+          description: "Another provider's checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone)."
       additionalProperties: false
       description: "The provider's answer after paying: `checkout_id` (or `razorpay_order_id`) with Razorpay's `razorpay_payment_id` and `razorpay_signature`, or with `provider_response`."
     PlanInvoice:
@@ -53085,7 +53110,7 @@ components:
             - cashfree
             - payu
             - fake
-          description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+          description: "The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
         subscription_id:
           type: string
           pattern: ^sub_[A-Za-z0-9]{1,40}$
@@ -54474,7 +54499,7 @@ components:
             - cashfree
             - payu
             - fake
-          description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+          description: "The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
         label:
           type: string
           examples:
@@ -54484,7 +54509,7 @@ components:
           enum:
             - test
             - live
-          description: From the key id for Razorpay (`rzp_test_` / `rzp_live_`).
+          description: "From the key id for Razorpay (`rzp_test_` / `rzp_live_`) and a Cashfree sandbox app id (`TEST...`); otherwise as chosen (Cashfree: `test` = the sandbox, `live` = production)."
         status:
           type: string
           enum:
@@ -54605,7 +54630,7 @@ components:
                   - cashfree
                   - payu
                   - fake
-                description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+                description: "The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
               available:
                 type: boolean
                 description: "`false`: coming in phase 2 (or `fake` in production)."
@@ -54636,7 +54661,7 @@ components:
             - cashfree
             - payu
             - fake
-          description: "The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
+          description: "The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money)."
         label:
           type: string
           minLength: 1
@@ -54657,7 +54682,7 @@ components:
             type: string
             minLength: 8
             maxLength: 500
-          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again."
+          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again."
           examples:
             - key_secret: EXAMPLE-only-secret
               webhook_secret: EXAMPLE-only-webhook
@@ -54706,7 +54731,7 @@ components:
             type: string
             minLength: 8
             maxLength: 500
-          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again."
+          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again."
           examples:
             - key_secret: EXAMPLE-only-secret
               webhook_secret: EXAMPLE-only-webhook
@@ -54950,8 +54975,8 @@ x-problem-codes:
   provider-not-available:
     status:
       - 422
-    description: This kind of payment provider is not built yet (Stripe, Cashfree and PayU come in phase 2, ED-85), or the fake provider in production.
-    fix: Add a Razorpay provider; Stripe, Cashfree and PayU follow in phase 2.
+    description: This kind of payment provider is not built yet (Stripe and PayU come in phase 2, ED-85), or the fake provider in production.
+    fix: Add a Razorpay or Cashfree provider; Stripe and PayU follow in phase 2.
   signup-disabled:
     status:
       - 403

@@ -387,6 +387,7 @@ export class OperatorPaymentsService {
       secrets,
       current.settings,
       this.config,
+      current.mode,
     );
     const result = adapter
       ? await adapter.testConnection()

@@ -195,7 +195,7 @@ const PROBLEM_CODES = {
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
-  'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe, Cashfree and PayU come in phase 2, ED-85), or the fake provider in production.'],
+  'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe and PayU come in phase 2, ED-85), or the fake provider in production.'],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
   'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
@@ -5839,27 +5839,29 @@ S_.Me.required.push('mfa_policy');
   const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
   const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
   const KINDS = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
-  const KIND = en(KINDS, { description: 'The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money).' });
+  const KIND = en(KINDS, { description: 'The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).' });
   const PROVIDER_502 = { codes: ['payment-provider-error'], text: 'The payment provider could not be reached or refused the request. Nothing was changed; try again.' };
   const SUB_STATUS = ['incomplete', 'active', 'pending_approval', 'past_due', 'grace', 'cancelled', 'lapsed', 'replaced', 'abandoned'];
   const NULL_METHOD = { type: ['string', 'null'], enum: ['card', 'upi', null] };
 
   // ---- the public checkout, widened (additive: new fields, new enum values; ED-76)
   const pc = S_.ProviderCheckout;
-  pc.properties.provider = en(KINDS, { description: 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`.' });
-  pc.properties.key_id = str({ examples: ['rzp_test_EXAMPLEonlyKeyId'], description: 'The provider\'s PUBLIC key (Razorpay: the `key` option of Razorpay Checkout). The secrets never leave the server.' });
+  pc.properties.provider = en(KINDS, { description: 'The provider the operator\'s routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; Cashfree\'s hosted subscription checkout (cashfree.js) with `session_id` and `environment`. Clients must accept values they do not know.' });
+  pc.properties.key_id = str({ examples: ['rzp_test_EXAMPLEonlyKeyId'], description: 'The provider\'s PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server.' });
   pc.properties.subscription_id = { ...pc.properties.subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): our subscription\'s reference (`sub_` + 32 hex digits), no longer a Razorpay subscription. Use `checkout_id` and `order_id`.' };
   Object.assign(pc.properties, {
     provider_id: nuuid('The provider account (operator console) that takes this payment; `null` for the built-in test provider.'),
     checkout_id: uuid('Our id of this payment: send it back with the provider\'s answer to the confirming operation.'),
-    order_id: nstr({ examples: ['order_EXAMPLEonly0001'], description: 'The provider\'s order of this payment (Razorpay Checkout\'s `order_id`).' }),
+    order_id: nstr({ examples: ['order_EXAMPLEonly0001'], description: 'The provider\'s order of this payment (Razorpay Checkout\'s `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits).' }),
     customer_id: nstr({ examples: ['cust_EXAMPLEonly0001'], description: 'The provider\'s customer the mandate is saved for (Razorpay Checkout\'s `customer_id`).' }),
     recurring: bool({ description: '`true`: the payment also sets up the saved payment method (card e-mandate or UPI AutoPay) our renewals charge (Razorpay Checkout\'s `recurring`).' }),
+    session_id: str({ examples: ['subs_session_EXAMPLEonly'], description: 'Cashfree only (0.7.1): the `subscription_session_id` to open Cashfree\'s hosted checkout with (cashfree.js `subscriptionsCheckout`, `subsSessionId`). Absent for other providers.' }),
+    environment: en(['sandbox', 'production'], { description: 'Cashfree only (0.7.1): the cashfree.js `mode` of the provider account (`sandbox` for a test account). Absent for other providers.' }),
     amount: int({ minimum: 1, examples: [412882], description: 'What is charged now, in minor units (paise), GST included for customers in India.' }),
     currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
   });
   pc.required.push('provider_id', 'checkout_id', 'order_id', 'customer_id', 'recurring', 'amount', 'currency');
-  pc.description = 'What the page needs to open the payment provider\'s checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`). After a successful payment the page sends the provider\'s answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider\'s signed webhook arrived).';
+  pc.description = 'What the page needs to open the payment provider\'s checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`; or Cashfree\'s hosted subscription checkout, `cashfree.js` from sdk.cashfree.com, with `session_id` and `environment`). After a successful payment the page sends the provider\'s answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; Cashfree: `provider_response` with `subscription_id`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider\'s signed webhook arrived).';
   const PHONE = str({ pattern: '^\\+?[0-9]{8,15}$', examples: ['+919000090000'], description: 'The payer\'s mobile number. Razorpay needs one for a card e-mandate; without it the first payment offers UPI AutoPay only.' });
   pc.properties.prefill = obj({ name: nstr({ examples: ['Maria Lopez'] }), email: nstr({ examples: ['maria.lopez@example.org'] }), contact: { ...PHONE, type: ['string', 'null'] } }, ['name', 'email']);
   S_.PlanCheckout.properties.phone = PHONE;
@@ -5885,7 +5887,7 @@ S_.Me.required.push('mfa_policy');
   });
   cs.required.push('current_period_start', 'approval_required', 'renewal_in_progress', 'next_charge_on', 'grace_ends_on', 'renewal_amount', 'currency', 'payment_method');
   cs.description = 'The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment.';
-  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today (the operator\'s routing), or the one of its subscription: `razorpay`, `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `cashfree`, `payu`.' });
+  S_.OrganisationPlan.properties.payment_provider = en(['none', ...KINDS], { description: 'The provider a checkout of this organisation goes through today (the operator\'s routing), or the one of its subscription: `razorpay`, `cashfree` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `payu`.' });
   S_.OrganisationPlan.properties.checkout.description = 'Only in the answer of `POST /v1/plan/checkout` and `POST /v1/plan/subscription/approve-renewal` when the customer pays at the provider: open its checkout; the plan is not changed yet.';
 
   // ---- confirming: the provider's answer (widened, compatible: fewer required members)
@@ -5896,7 +5898,7 @@ S_.Me.required.push('mfa_policy');
     razorpay_order_id: str({ pattern: '^order_[A-Za-z0-9]{1,40}$', examples: ['order_EXAMPLEonly0001'], description: 'Razorpay Checkout\'s `razorpay_order_id` (the `order_id` of the `checkout`).' }),
     razorpay_signature: { ...oldConfirm.razorpay_signature, description: '`razorpay_signature` from Razorpay Checkout: HMAC-SHA256 of `order_id|payment_id` under the key secret, checked on the server against OUR order id.' },
     razorpay_subscription_id: { ...oldConfirm.razorpay_subscription_id, deprecated: true, description: 'Deprecated (0.7.0, ED-85; removal not before 2027-06-14): Razorpay Subscriptions are no longer used; accepted and ignored.' },
-    provider_response: { type: 'object', additionalProperties: str({ maxLength: 500 }), maxProperties: 20, description: 'Another provider\'s checkout answer as it handed it over (phase 2), with `checkout_id`.' },
+    provider_response: { type: 'object', additionalProperties: str({ maxLength: 500 }), maxProperties: 20, description: 'Another provider\'s checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone).' },
   }, [], { additionalProperties: false, description: 'The provider\'s answer after paying: `checkout_id` (or `razorpay_order_id`) with Razorpay\'s `razorpay_payment_id` and `razorpay_signature`, or with `provider_response`.' });
   for (const name of ['SignupCheckout', 'NewOrganisationCreate']) {
     const p = S_[name].properties;
@@ -6043,7 +6045,7 @@ S_.Me.required.push('mfa_policy');
     id: uuid(),
     kind: KIND,
     label: str({ examples: ['Razorpay India (live)'] }),
-    mode: en(['test', 'live'], { description: 'From the key id for Razorpay (`rzp_test_` / `rzp_live_`).' }),
+    mode: en(['test', 'live'], { description: 'From the key id for Razorpay (`rzp_test_` / `rzp_live_`) and a Cashfree sandbox app id (`TEST...`); otherwise as chosen (Cashfree: `test` = the sandbox, `live` = production).' }),
     status: en(['enabled', 'disabled'], { description: '`disabled`: no new checkout goes through it; subscriptions already on it keep renewing.' }),
     key_id: nstr({ examples: ['rzp_live_EXAMPLEonlyKeyId'], description: 'The public key id (shown in full: it is public).' }),
     secrets: arr(S('PaymentProviderSecret')),
@@ -6057,7 +6059,7 @@ S_.Me.required.push('mfa_policy');
     data: arr(S('PaymentProvider')),
     kinds: arr(obj({ kind: KIND, available: bool({ description: '`false`: coming in phase 2 (or `fake` in production).' }), key_id_label: nstr(), secrets: arr(str()) }, ['kind', 'available', 'key_id_label', 'secrets'])),
   }, ['data', 'kinds']);
-  const SECRETS = { type: 'object', additionalProperties: str({ minLength: 8, maxLength: 500 }), description: 'The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again.', examples: [{ key_secret: 'EXAMPLE-only-secret', webhook_secret: 'EXAMPLE-only-webhook' }] };
+  const SECRETS = { type: 'object', additionalProperties: str({ minLength: 8, maxLength: 500 }), description: 'The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again.', examples: [{ key_secret: 'EXAMPLE-only-secret', webhook_secret: 'EXAMPLE-only-webhook' }] };
   const CODE = str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for keys.' });
   S_.PaymentProviderCreate = obj({
     kind: KIND, label: str({ minLength: 1, maxLength: 80 }), mode: en(['test', 'live']), key_id: nstr({ maxLength: 200 }), secrets: SECRETS,
@@ -6397,7 +6399,7 @@ S_.Me.required.push('mfa_policy');
     'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
     'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
-    'provider-not-available': 'Add a Razorpay provider; Stripe, Cashfree and PayU follow in phase 2.',
+    'provider-not-available': 'Add a Razorpay or Cashfree provider; Stripe and PayU follow in phase 2.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     'signup-password-required': 'Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.',
     'signup-unfinished': 'Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone.',

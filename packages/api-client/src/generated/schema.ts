@@ -11959,7 +11959,7 @@ export interface components {
             /** @description The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise). */
             offers: components["schemas"]["PlanOffer"][];
             /**
-             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `cashfree`, `payu`.
+             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`, `payu`.
              * @enum {string}
              */
             payment_provider: "none" | "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -12223,7 +12223,7 @@ export interface components {
              * @example order_EXAMPLEonly0001
              */
             razorpay_order_id?: string;
-            /** @description Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`. */
+            /** @description Another provider's checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone). */
             provider_response?: {
                 [key: string]: string;
             };
@@ -12317,7 +12317,7 @@ export interface components {
              * @example order_EXAMPLEonly0001
              */
             razorpay_order_id?: string;
-            /** @description Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`. */
+            /** @description Another provider's checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone). */
             provider_response?: {
                 [key: string]: string;
             };
@@ -12344,15 +12344,15 @@ export interface components {
             monthly: components["schemas"]["PlanPrice"] | null;
             yearly: components["schemas"]["PlanPrice"] | null;
         };
-        /** @description What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived). */
+        /** @description What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`; or Cashfree's hosted subscription checkout, `cashfree.js` from sdk.cashfree.com, with `session_id` and `environment`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; Cashfree: `provider_response` with `subscription_id`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived). */
         ProviderCheckout: {
             /**
-             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`.
+             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; Cashfree's hosted subscription checkout (cashfree.js) with `session_id` and `environment`. Clients must accept values they do not know.
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
             /**
-             * @description The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout). The secrets never leave the server.
+             * @description The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server.
              * @example rzp_test_EXAMPLEonlyKeyId
              */
             key_id: string;
@@ -12409,7 +12409,7 @@ export interface components {
              */
             checkout_id: string;
             /**
-             * @description The provider's order of this payment (Razorpay Checkout's `order_id`).
+             * @description The provider's order of this payment (Razorpay Checkout's `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits).
              * @example order_EXAMPLEonly0001
              */
             order_id: string | null;
@@ -12420,6 +12420,16 @@ export interface components {
             customer_id: string | null;
             /** @description `true`: the payment also sets up the saved payment method (card e-mandate or UPI AutoPay) our renewals charge (Razorpay Checkout's `recurring`). */
             recurring: boolean;
+            /**
+             * @description Cashfree only (0.7.1): the `subscription_session_id` to open Cashfree's hosted checkout with (cashfree.js `subscriptionsCheckout`, `subsSessionId`). Absent for other providers.
+             * @example subs_session_EXAMPLEonly
+             */
+            session_id?: string;
+            /**
+             * @description Cashfree only (0.7.1): the cashfree.js `mode` of the provider account (`sandbox` for a test account). Absent for other providers.
+             * @enum {string}
+             */
+            environment?: "sandbox" | "production";
             /**
              * @description What is charged now, in minor units (paise), GST included for customers in India.
              * @example 412882
@@ -12553,7 +12563,7 @@ export interface components {
              * @example sub_EXAMPLEonly0001
              */
             razorpay_subscription_id?: string;
-            /** @description Another provider's checkout answer as it handed it over (phase 2), with `checkout_id`. */
+            /** @description Another provider's checkout answer as it handed it over, with `checkout_id` (Cashfree: `subscription_id`, the `order_id` of the `checkout`; the server fetches the payment from Cashfree and never trusts these values alone). */
             provider_response?: {
                 [key: string]: string;
             };
@@ -12640,7 +12650,7 @@ export interface components {
         /** @description Read-only: the organisation's subscription of the payments engine (ED-85) and the provider it uses. */
         OperatorPlanSubscription: {
             /**
-             * @description The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -13349,14 +13359,14 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
             /** @example Razorpay India (live) */
             label: string;
             /**
-             * @description From the key id for Razorpay (`rzp_test_` / `rzp_live_`).
+             * @description From the key id for Razorpay (`rzp_test_` / `rzp_live_`) and a Cashfree sandbox app id (`TEST...`); otherwise as chosen (Cashfree: `test` = the sandbox, `live` = production).
              * @enum {string}
              */
             mode: "test" | "live";
@@ -13408,7 +13418,7 @@ export interface components {
             data: components["schemas"]["PaymentProvider"][];
             kinds: {
                 /**
-                 * @description The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+                 * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
                  * @enum {string}
                  */
                 kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -13420,7 +13430,7 @@ export interface components {
         };
         PaymentProviderCreate: {
             /**
-             * @description The provider: `razorpay` (built), `stripe`, `cashfree`, `payu` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree` (built), `stripe`, `payu` (phase 2), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
@@ -13429,7 +13439,7 @@ export interface components {
             mode?: "test" | "live";
             key_id?: string | null;
             /**
-             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again.
+             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again.
              * @example {
              *       "key_secret": "EXAMPLE-only-secret",
              *       "webhook_secret": "EXAMPLE-only-webhook"
@@ -13454,7 +13464,7 @@ export interface components {
             mode?: "test" | "live";
             key_id?: string;
             /**
-             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`). Encrypted at once; never answered again.
+             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again.
              * @example {
              *       "key_secret": "EXAMPLE-only-secret",
              *       "webhook_secret": "EXAMPLE-only-webhook"
@@ -21338,6 +21348,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       }
@@ -39189,6 +39201,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       },
@@ -39519,6 +39533,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       },
@@ -39785,6 +39801,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       },
@@ -40146,6 +40164,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       },
@@ -40398,6 +40418,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       },
@@ -43266,6 +43288,8 @@ export interface operations {
                      *         "order_id": "order_EXAMPLEonly0001",
                      *         "customer_id": "cust_EXAMPLEonly0001",
                      *         "recurring": true,
+                     *         "session_id": "subs_session_EXAMPLEonly",
+                     *         "environment": "sandbox",
                      *         "amount": 412882,
                      *         "currency": "INR"
                      *       }

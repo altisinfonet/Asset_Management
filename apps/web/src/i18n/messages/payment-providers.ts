@@ -28,6 +28,7 @@ export const paymentProvidersMessages = {
     secretNames: {
       key_secret: 'Key secret',
       webhook_secret: 'Webhook secret',
+      secret_key: 'Secret key',
     },
     columns: {
       provider: 'Provider',
@@ -96,6 +97,14 @@ export const paymentProvidersMessages = {
       comingSoon: 'Coming soon',
       fakeHint: 'Development and tests only: takes no money.',
       razorpayHint: 'Cards and UPI in India, with saved payment methods for renewals.',
+      cashfreeHint:
+        'Cards and UPI AutoPay in India through Cashfree Subscriptions; we raise every renewal charge ourselves.',
+      appId: 'App id',
+      appIdHint:
+        'From the Cashfree Merchant Dashboard, Developers, API Keys (Payment Gateway). A sandbox app id starts with TEST.',
+      appIdInvalid: 'A Cashfree app id is 8 to 64 letters and digits.',
+      mode: 'Account',
+      modeHint: "Test uses Cashfree's sandbox (no money moves); Live takes real payments.",
       label: 'Name in the console',
       labelHint: 'For example "Razorpay India (live)".',
       keyId: 'Key id',
@@ -116,6 +125,10 @@ export const paymentProvidersMessages = {
       doneTitle: '{name} was added',
       doneDescription:
         'It is disabled until you enable it. Set this webhook URL, with the webhook secret you entered, on the Razorpay dashboard (Account and Settings, Webhooks), then run Test connection and Enable.',
+      doneDescriptionCashfree:
+        'It is disabled until you enable it. Add this webhook URL on the Cashfree Merchant Dashboard (Developers, Webhooks, Subscriptions), then run Test connection and Enable.',
+      cashfreeWebhookNote:
+        'Choose webhook version 2025-01-01 and the subscription events (authorisation, payment success and failure, status changes, refunds). Cashfree signs them with the secret key you entered; there is no separate webhook secret.',
       webhookUrl: 'Webhook URL',
       copy: 'Copy',
       copied: 'Copied',

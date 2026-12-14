@@ -6,8 +6,9 @@ import { ApiProblem } from '../../platform/index.js';
  * turns our requests into the provider's API calls and the provider's answers and webhooks into a few neutral facts.
  *
  * Built: `razorpay` (recurring payments: a customer, an order with a token for the mandate, Razorpay Checkout,
- * subsequent payments on the token; NOT Razorpay Subscriptions) and `fake` (development, tests, the mock).
- * Phase 2: `stripe`, `cashfree`, `payu` slot in by implementing this interface (see `phase2.ts`).
+ * subsequent payments on the token; NOT Razorpay Subscriptions), `cashfree` (Subscriptions with an ON_DEMAND plan: the
+ * authorisation takes the first payment, we raise every renewal charge; `cashfree.ts`) and `fake` (development,
+ * tests, the mock). Phase 2: `stripe`, `payu` slot in by implementing this interface (see `phase2.ts`).
  */
 
 export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
@@ -18,8 +19,8 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
   'payu',
   'fake',
 ];
-/** The kinds an operator can add today (phase 1); `fake` only outside production. */
-export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'fake'];
+/** The kinds an operator can add today; `fake` only outside production. */
+export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'cashfree', 'fake'];
 
 /** The credentials of a provider account: the public part is stored as is, the secrets encrypted. */
 export interface ProviderCredentials {
@@ -68,6 +69,10 @@ export interface BrowserCheckout {
   orderId: string | null;
   customerId: string | null;
   recurring: boolean;
+  /** Cashfree: the `subscription_session_id` its hosted checkout (cashfree.js `subscriptionsCheckout`) opens. */
+  sessionId?: string | null;
+  /** Cashfree: the cashfree.js `mode` of the provider account (`sandbox` for a test account). */
+  environment?: 'sandbox' | 'production' | null;
 }
 
 export type CheckoutStart =

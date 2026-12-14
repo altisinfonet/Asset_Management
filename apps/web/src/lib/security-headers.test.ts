@@ -33,6 +33,12 @@ describe('edge security headers (SR-11)', () => {
     expect(EDGE_CSP).toContain("frame-ancestors 'none'");
   });
 
+  it("let Cashfree's subscription checkout open (ED-85): its form posts to Cashfree only", () => {
+    expect(EDGE_CSP).toContain(
+      "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com",
+    );
+  });
+
   describe('the static server', () => {
     let root: string;
     let server: ReturnType<typeof createStaticServer>;

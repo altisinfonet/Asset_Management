@@ -1,6 +1,7 @@
 import type { components } from '@assettracker/api-client';
 import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
+import { cashfreeOpener } from './cashfree-checkout';
 
 /**
  * Razorpay Checkout in the browser (ED-79, ED-85). The API records our subscription and its first payment and
@@ -161,9 +162,10 @@ export function setCheckoutOpener(next: CheckoutOpener | null): void {
   opener = next;
 }
 
-/** Opens the checkout of a `ProviderCheckout`: Razorpay's, or the stand-in of the mock build. */
+/** Opens the checkout of a `ProviderCheckout`: the provider's own (Razorpay, Cashfree), or the mock build's stand-in. */
 export function openCheckout(checkout: ProviderCheckout): Promise<CheckoutOutcome> {
-  return (opener ?? razorpayOpener)(checkout);
+  if (opener) return opener(checkout);
+  return checkout.provider === 'cashfree' ? cashfreeOpener(checkout) : razorpayOpener(checkout);
 }
 
 /**

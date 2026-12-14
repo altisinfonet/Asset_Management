@@ -10,6 +10,40 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.6.9) - Time zones
+
+Every organisation has a time zone (ED-84): its day ("today", overdue, due today, the days of reports and date
+filters) and the hour of its daily mails (about 08:00) follow it, and a person may choose their own zone for how times
+are shown. Stored instants stay UTC everywhere in the API (`date-time` values end in `Z` as before); dates without a
+time (`date`) are the organisation's calendar days. 345 operations.
+
+- **Changed, compatible:** `ReportOverview.time_zone` (`GET /v1/reports/overview`) was an enum of the one value `UTC`;
+  it is now a string holding the organisation's IANA zone (for example `Asia/Kolkata`), and `from`, `to` and the
+  buckets are that zone's days. Under the [deprecation policy](deprecation-policy.md) this needs no deprecation
+  period: the field keeps its name, type (a string) and meaning (the zone the days are counted in), and a widened set
+  of values is like a new enum value, which clients must accept. A client that compared it with `UTC` should read it
+  as a zone name.
+- **Added:** `PATCH /v1/auth/me` (`updateMe`, body `MeUpdate` `{ timezone }`): the signed-in person's own time zone
+  (`null` = the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only; `403 forbidden` for an
+  API key or a support session; `422` at `/timezone` for an unknown zone. Answers the new `Me`. Audited
+  (`user.updated`).
+- **Added:** `Me.tenant.time_zone` and `Me.effective_time_zone` (`GET /v1/auth/me`; the person's own zone, else the
+  organisation's), both always present.
+- **Added:** `OrganisationSettings.time_zone` (`GET`/`PUT /v1/settings/organisation`). Optional in the `PUT`: left out,
+  the zone is unchanged, so a client written before keeps working; an unknown zone is `422` at `/time_zone`. Older
+  names (`Asia/Calcutta`) and another letter case are stored under the current IANA name.
+- **Added:** an optional `time_zone` on `SignupOrganisationCreate` (`POST /v1/signup/organisation`), `SignupCheckout`
+  (`POST /v1/signup/checkout`), `NewOrganisationCreate` (`POST /v1/auth/new-organisation`) and
+  `OperatorOrganisationCreate` (`POST /v1/operator/organisations`): the creating browser's zone. Never refused: a zone
+  of the list is used, anything else (or none) gives `Asia/Kolkata`.
+- **Changed:** `User.timezone` (`POST /v1/users`, `PATCH /v1/users/{id}`) must be a known IANA zone (`422` at
+  `/timezone`); before, any text up to 64 characters was taken and had no effect. The field now changes how times are
+  shown to the person and written in their mails.
+- **Changed (exports):** CSV exports of lists, reports, the audit log and stocktake items write instants as ISO 8601
+  local times with the organisation's offset (`2026-12-11T23:30:00.000+05:30`, was `2026-12-11T18:00:00.000Z`: the
+  same instant); XLSX exports write the organisation's local wall clock; the file name's date is the organisation's
+  day. A script that parses the CSV with an ISO 8601 parser reads the same instant. The full data export keeps UTC.
+
 ## 0.6.7 - 2026-12-11 - No approval of a second Free organisation
 
 - **Deprecated (2026-12-11; removed not before 2027-06-11):** the `approval_requested` member of

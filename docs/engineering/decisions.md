@@ -281,6 +281,11 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Rationale.** A scheduler that only "usually" runs once would notify twice after a crash, so the guard is a unique index, not a clock comparison. Alerting only pool loans keeps the existing regular check-outs (which may carry old due dates) from suddenly mailing people every morning.
 - **Consequences.** (1) The `loan.alerts` queue is created by the migrate step (catalogue change). (2) Moving the "tenant day" to a time zone later changes `todayUtc()`, the `now() at time zone 'UTC'` in the loan queries and the job parameter, nothing else. (3) The founder may still want the tenant default to feed the pools' default (a pool without its own `default_loan_days`); not built.
 - **Milestone.** M2 (M2-LOAN-03, M2-LIFE-09).
+- **Amended 2026-12-11 (founder), in 0.6.9: superseded by ED-84.** "The tenant day is UTC" no longer holds: an
+  organisation has a time zone (`app.tenant.time_zone`, `Asia/Kolkata` for every organisation that existed before) and
+  "today", overdue, due today and the job's day are its days. The job now runs once per organisation and local day,
+  from 08:00 there (hourly producer, `app.daily_job_run`); `today` is still a parameter for the tests. Consequence (2)
+  above happened as predicted: `todayUtc()` and `now() at time zone 'UTC'` were replaced by the organisation's day.
 ## ED-22. Asset list sorts with empty values last; linking a person and a login account
 
 - **Decision (sorting, M2-REG-03).**
@@ -1640,10 +1645,10 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     the `page.total` of `GET /v1/assets?include_total=true` with a list filter, built from the list's own conditions
     (location scope included), so the numbers match the web's lists: `total` no filter (archived assets excluded, as
     the list's default), `available` `state_type=deployable`, `on_loan` `assigned=true` (any open custody period, loans
-    included), `overdue` `overdue=true` (open custody with `expected_return` before today UTC; included in on_loan),
+    included), `overdue` `overdue=true` (open custody with `expected_return` before today UTC; since 0.6.9 the organisation's today, ED-84; included in on_loan),
     `in_repair` `state_type=undeployable` (opening a repair moves an asset there; other undeployable statuses count
     too: open repairs have no list filter). **Trend**: 12 weekly points, oldest first, `points[i].end` = today minus
-    7 x (11 - i) days; `points[i].total` = assets with `created_at` before the end of that day (UTC) and not archived at
+    7 x (11 - i) days; `points[i].total` = assets with `created_at` before the end of that day (UTC; since 0.6.9 the end of the organisation's day, ED-84) and not archived at
     that instant (`archived_at` empty or later). The last point equals `total`. Approximations: the location scope of a
     past week uses the asset's current location; an asset archived and later restored counts as never archived. One
     scan of the tenant's assets with `count(*) filter` columns in the request's tenant transaction; no migration or
@@ -2493,7 +2498,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     `license.expiring` / `asset.warranty_expiring` (ids, dates and numbers only). A new expiry date re-arms the alerts.
     Notification types of the same names, role-configurable, default **in-app plus the daily email digest**;
     recipients the holders of `license:manage` (licences) and of `asset:update` (warranties). The tenant's day is UTC
-    (ED-21). `cli alerts:expiry --slug <slug> [--today YYYY-MM-DD]` runs the job for one organisation now (testing,
+    (ED-21; since 0.6.9 the organisation's day in its time zone, and the job runs at about 08:00 there: ED-84). `cli alerts:expiry --slug <slug> [--today YYYY-MM-DD]` runs the job for one organisation now (testing,
     support).
   - **Person erasure (ED-62): seats are kept, id only.** Like custody periods, a seat held by an erased person stays as
     it is and now reads "Erased person"; an administrator frees it when the seat is wanted back. Unassigning on
@@ -2949,6 +2954,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Amendment 2026-12-08: the Reports overview and the founder's decisions** (founder request and decisions of
   2026-12-08; AUDIT B.70 note of 2026-12-08). Our own design and code; the idea of a reports landing page only.
   - **Endpoint.** `GET /v1/reports/overview?from&to&interval` (`report:read`, tag Reports): `from`/`to` UTC days
+    (since 0.6.9 the organisation's days, `time_zone` its IANA zone, the buckets `date_trunc` in that zone: ED-84)
     (default the last 30 days ending today; `to` not after today; at most 731 days), `interval` `day | week | month`
     (default day up to 31 days, week up to 186, month beyond; weeks start on Monday; at most 400 buckets, so 12 months
     by day is allowed); `400` otherwise. One request returns `buckets` (the first and last cut to the period), the
@@ -4545,3 +4551,110 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     person; nothing else changes. Mails already sent to the support mailbox are outside the database (they follow the
     mailbox's own retention).
 
+## ED-84. Time zones: the organisation's day, mails at 08:00 local, a person's own zone for showing times
+
+- **Context** (founder decision 2026-12-11, the recommendation approved). Until 0.6.8 the tenant day was UTC (ED-21):
+  for customers in India (UTC+05:30) a loan became overdue and "due today" moved at 05:30 local time, the daily
+  reminder and digest mails went out at a UTC hour, report days ended at 05:30, and `user_account.timezone` existed
+  with no screen and no effect.
+- **Decision** (unreleased, in 0.6.9; backlog M6-TOPS-07; AUDIT B.91).
+  - **The organisation's time zone.** `app.tenant.time_zone`, an IANA name, migration **0740** (expand-only: a column
+    with the constant default `Asia/Kolkata`, so every existing organisation starts on India time). Shown and changed by
+    Administrators in **Settings > Organisation** (a searchable list, each entry like "(UTC+05:30) Asia/Kolkata") and in
+    the first step of the set-up guide; `GET`/`PUT /v1/settings/organisation` carry `time_zone` (optional in the `PUT`:
+    left out = unchanged, so a client from before keeps working); a change is audited as `tenant.updated` with the
+    other organisation settings and applies at once. A **new organisation** (public sign-up, Create an organisation in
+    the app, the operator's Create organisation) takes the creating browser's zone
+    (`Intl.DateTimeFormat().resolvedOptions().timeZone`, sent as `time_zone`) when it is one of the list, else
+    `Asia/Kolkata`; a creation is never refused for its zone.
+  - **One list of zones.** `TIME_ZONES` in `@assettracker/schemas` (`packages/schemas/src/time-zones.ts`), shared by
+    the API, the web and the phone: the zones of the ICU data of Node 24 under their **current** IANA names (ICU still
+    says `Asia/Calcutta`, `Europe/Kiev`: 18 such names are mapped) plus `UTC`, 419 names. A fixed list, because the
+    phone's JavaScript engine (Hermes) has no `Intl.supportedValuesOf`, and so all three accept exactly the same names.
+    Older names and another letter case are accepted and stored under the current name (`normaliseTimeZone`); anything
+    else is `422` at `/time_zone` (`/timezone` for a person). An API e2e test checks that Postgres (`pg_timezone_names`)
+    knows every name of the list, so `at time zone` can never fail on a stored zone.
+  - **The tenant day follows the zone.** In SQL, `app.tenant_today()` and `app.tenant_time_zone()` (migration 0740)
+    read the organisation of the transaction (`app.tenant_id`) through the tenant row's RLS policy; queries use them as
+    sub-selects (`TENANT_TODAY` = `(select app.tenant_today())`, evaluated once per statement, never per row) where they
+    used `(now() at time zone 'UTC')::date`. Outside a tenant transaction both are null (fail closed). In TypeScript,
+    `tenantTimeZone(tx)` / `tenantToday(tx)` (`apps/api/src/tenancy/tenant-clock.ts`). Changed: overdue and due today of
+    custody, loans and the loaner dashboard counts, the asset list's `overdue` filter and the Home counts and trend,
+    the "must not be in the past" checks of due dates (still one day of slack, now against the organisation's day; the
+    message names the day and the zone), the loan due date defaults and the longest loan, licence `expired` and the
+    expiring filters, stocktake rows' overdue, the disposal date default, the standard reports and the dashboard
+    widgets, the depreciation view (`app.v_asset_depreciation` re-created with the same columns), the report filters
+    "from/to day" on timestamps (`dayStartSql`: the instant the organisation's day begins), the Reports overview (its
+    days, weeks and months and its point-in-time moments), the audit retention notice's dates, the storage reminder's
+    "since" date and the erase date of a deleted account in the notification to the Administrators.
+  - **Dates without a time are calendar days.** `expected_return`, `warranty_end`, `purchase_date`, `expiration_date`
+    and the like are the organisation's calendar days, stored as `date` and never shifted by any zone (the clients
+    show them as they are). Stored instants stay `timestamptz` (UTC); only how they are read as days and hours
+    changes.
+  - **Daily mails at about 08:00 local.** The four per-tenant jobs that send reminders or notices,
+    `loan.alerts`, `expiry.alerts`, `notification.digest` and `plan.limits-check` (storage reminders, audit retention
+    notices), are now produced **every hour** for every active organisation (was every 24 hours, UTC-aligned). The
+    registered handler is wrapped by `dailyAtLocalHour` (`apps/api/src/jobs/daily.ts`): `claimDailyRun` reads the
+    organisation's zone; before 08:00 there it returns at once; from 08:00 on it inserts the row
+    (organisation, job, local date) into the new tenant table `app.daily_job_run` (unique; RLS; `app_user` SELECT and
+    INSERT) **in the job's own transaction**, and only the run whose insert won does the work. So each organisation
+    gets each daily job once per local day at the first hourly run at or after 08:00 there; a run missed (downtime) is
+    caught up later the same local day; a failed run rolls its ledger row back and is retried at the next hour; a
+    retry, a second scheduler or a duplicate enqueue cannot send twice. The jobs' own ledgers (`app.loan_alert`,
+    `app.expiry_alert`, the digest's `email_state`) stay as they were. `contract-check` and `unfinished-signups`
+    (operator-facing, global) and the sweeps are unchanged.
+  - **A person's own zone.** `user_account.timezone` (null = the organisation's) is set by the person on **Account >
+    Security** ("Time zone": "Same as the organisation (Asia/Kolkata)" or a zone) and on the phone's **Me** tab, with
+    the new self-service `PATCH /v1/auth/me` (`updateMe`; a browser session or the phone app only, `403` for an API
+    key or a support session; audited as `user.updated`; answers the new `Me`). Administrators still set it with
+    `POST`/`PATCH /v1/users` (now validated: `422` where any text was taken before). `GET /v1/auth/me` returns
+    `tenant.time_zone` and `effective_time_zone` (the person's own, else the organisation's; the organisation's in a
+    support session), both required.
+  - **Clients.** The web formats every time (`formatDateTime`) in the session's `effective_time_zone`, not the
+    browser's, and computes "today" (overdue badges, default and minimum dates, report periods) as the organisation's
+    day; the phone app does the same. The operator console has no organisation and keeps the browser's zone.
+  - **Mails.** Times in a mail are written in the **recipient's** effective zone, with the zone named
+    (`mailTime`: "11 Dec 2026, 23:30 (Asia/Kolkata)"): the invitation's expiry, the MFA-enabled time, the
+    account-deletion confirmation's expiry; the erase date of "your account will be erased" is the recipient's day.
+    Calendar days in notifications (due dates, expiry dates) are shown as they are.
+  - **Reports and exports.** `ReportOverview.time_zone` is the organisation's zone. It was an enum of the one value
+    `UTC`; it is now a string holding an IANA name: a widening that a client reading it does not notice, and an
+    additive change under the [deprecation policy](../developers/deprecation-policy.md) (no deprecation period);
+    listed in the API changelog. CSV exports (lists, reports, the audit log, stocktake items) write instants as ISO 8601
+    local times with the organisation's offset (`2026-12-11T23:30:00.000+05:30`, the same instant as the former
+    `...18:00:00.000Z`); XLSX exports write the organisation's wall clock (an Excel date-time has no zone); the file
+    name's date is the organisation's day. The full data export (ED-63) keeps the raw UTC instants of the tables.
+- **Founder questions** (each answered by our recommendation; built as recommended):
+  1. **The default zone of existing organisations.** Recommendation: `Asia/Kolkata` (the first customers are in India);
+     an Administrator changes it in one place.
+  2. **The zone of a new organisation.** Recommendation: the creating browser's, else `Asia/Kolkata`; never ask during
+     sign-up (one field less), show it in the set-up guide's first step.
+  3. **The hour of the daily mails.** Recommendation: 08:00 in the organisation's zone, fixed (not a setting): early
+     enough to act on the same day, never at night. A setting can come when someone asks.
+  4. **Daylight saving.** Recommendation: a day starts at local midnight (on a day without one, the first instant
+     after the gap); the 08:00 run is the first hourly run at or after 08:00 local, so a DST change moves nothing.
+  5. **Changing the zone.** Recommendation: at once, no confirmation: the ledger is per local date, so on the day of a
+     change an organisation gets at most one extra run (when the new zone's date is already the next day), never a
+     lost day; stored times never change.
+  6. **A person's own zone.** Recommendation: for showing times only (the apps and their own mails); "today", overdue
+     and the mail hour stay the organisation's, so everybody in an organisation sees the same overdue list.
+  7. **The operator console.** Recommendation: the operator's browser zone (operators look at many organisations);
+     the support-request mails to the support team keep UTC (`sentAt`).
+  8. **Billing.** Recommendation: contract and grace dates stay calendar dates as recorded (they are agreed dates, not
+     instants); the billing jobs stay global.
+  9. **Exports.** Recommendation: CSV with the offset (exact and readable), XLSX in local wall clock, the full data
+     export raw UTC (it is for machines and migration).
+- **Rationale.** One zone per organisation keeps "overdue" one fact for everybody in it, while a person's own zone
+  only changes how instants are displayed. Reading the zone in SQL through the RLS-protected tenant row means no
+  caller has to pass it and no query can use another organisation's zone. The hourly producer with a per-local-date
+  ledger needs no per-zone scheduling and survives restarts, replicas and retries the same way the alert ledgers do.
+- **Consequences.** Migration 0740 (column, two functions, `app.daily_job_run`, the depreciation view). Scheduler:
+  four producers hourly; the cost is up to 24 jobs per organisation and daily queue per day, 23 of them a single
+  lookup and return (an optimisation, when the number of organisations needs it: the scheduler enqueues only the
+  organisations whose local hour is 8 or later and whose day has no ledger row). Contract: `PATCH /v1/auth/me`
+  (345 operations with the operator Support requests list), `MeUpdate`, `Me.effective_time_zone`,
+  `Me.tenant.time_zone`, `OrganisationSettings(.Update).time_zone`, `time_zone` on the sign-up, new-organisation and
+  operator create bodies, `ReportOverview.time_zone` a string. ED-21 amended. User guides 4, 7, 12, 14, 16.
+- **Later.** A configurable mail hour; per-location zones (an organisation spread over zones); the scheduler
+  filtering organisations by zone.
+- **Milestone.** M6 (unreleased, in 0.6.9).

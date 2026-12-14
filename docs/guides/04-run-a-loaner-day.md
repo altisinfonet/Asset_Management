@@ -62,7 +62,9 @@ Press **Create pool**.
 4. 7 days.
 
 A date that comes from 2 to 4 is cut to the pool's **Longest loan**. A date you type that is later than the longest
-loan is refused. "Days" are counted from today, and "today" is the UTC date.
+loan is refused. "Days" are counted from today, and "today" is the date in your organisation's time zone (**Settings**,
+**Organisation**, guide [12](12-set-up-your-organisation.md)): a loan due on the 11th becomes **Overdue** at midnight
+there.
 
 ### 3. Add the devices
 
@@ -158,7 +160,7 @@ opens the loaner dashboard.
 
 ### Reminders
 
-Once a day, the tracker looks at every open loan of a pool.
+Once a day, at about 08:00 in your organisation's time zone, the tracker looks at every open loan of a pool.
 
 - **Due soon**: sent once, the number of days before the due date that you set in **Remind the borrower** (2 by default).
   A new due date from **Extend** starts the countdown again.

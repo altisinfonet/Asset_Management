@@ -57,7 +57,7 @@ Tags: **M1** / **M2**. All `app.*` tables are tenant-scoped with RLS; all `ident
 
 | Entity | M | Purpose | Key columns | Relationships | Notable indexes |
 |---|---|---|---|---|---|
-| `app.tenant` | M1 | Customer account / control-plane row; settings | `id`, `name`, `plan`, `status`, `cell`, `base_currency`, `settings jsonb` | root of everything | PK |
+| `app.tenant` | M1 | Customer account / control-plane row; settings | `id`, `name`, `plan`, `status`, `cell`, `base_currency`, `settings jsonb`; **0.6.9 (migration 0740, ED-84):** `time_zone` (IANA name, default `Asia/Kolkata`; the organisation's day and the hour of its daily mails) | root of everything | PK |
 | `app.company` | M1 | Scoping sub-organisation; **default row created at provisioning** | `name`, `code`, `is_default` | tenant 1-N company | partial unique `(tenant_id) WHERE is_default`; unique `(tenant_id, lower(name))` |
 | `app.role` | M1 | Permission bundle; built-ins seeded per tenant | `key`, `name`, `permissions text[]`, `is_builtin` | N-N user via role_assignment | unique `(tenant_id, key)` |
 | `app.user_account` | M1 | Login-capable account | `email`, `display_name`, `status` (invited/active/disabled), `mfa_enabled` mirror, `last_login_at` | 1-N role_assignment; 0..1 person | unique `(tenant_id, lower(email)) WHERE archived_at IS NULL` |
@@ -120,6 +120,13 @@ The units of a model are its assets; the API counts them by state with one group
 | `app.audit_log` | M1 | Immutable event trail, **partitioned by month** | `id`, `at` (PK `(id, at)`), `actor_type`, `actor_user_id`, `actor_ref`, `action`, `entity_type`, `entity_id`, `diff jsonb`, `ip`, `user_agent`, `request_id` | Parent-only grants (SELECT, INSERT); no FKs; indexes `(tenant_id, at DESC, id DESC)`, `(tenant_id, entity_type, entity_id, at DESC)`, `(tenant_id, actor_user_id, at DESC)` |
 | `app.idempotency_key` | M1 | Replay store for `Idempotency-Key` (architecture 5.1) | PK `(tenant_id, principal_id, key)`, `request_hash`, `state`, `response_status/headers/body`, `expires_at` (24 h) | purge job loops tenants |
 | `app.outbox_event` | M1 | Transactional outbox (written with the change) | `event_type`, `aggregate_type`, `aggregate_id`, `payload`, `published_at`, `attempts` | partial index on unpublished |
+| `app.daily_job_run` | M6 | **Ledger of the daily jobs** that send mails (ED-84, migration 0740, 0.6.9): one row per organisation, job and local day, written in the job's own transaction, so `loan.alerts`, `expiry.alerts`, `notification.digest` and `plan.limits-check` run once per local day from 08:00 in the organisation's zone | `job`, `local_date`, `ran_at` | tenant | unique `(tenant_id, job, local_date)`; append-only (SELECT, INSERT); not in the data export |
+
+**The organisation's day (ED-84, migration 0740).** `app.tenant_time_zone()` and `app.tenant_today()` (SQL, STABLE,
+SECURITY INVOKER) return the zone and the calendar day of the organisation of the transaction (`app.tenant_id`), read
+through the tenant row's RLS policy; null without a tenant. Queries use them as sub-selects (`(select app.tenant_today())`,
+once per statement) wherever "today" or a day boundary is meant; the depreciation view `v_asset_depreciation` counts
+months up to it. Stored instants stay `timestamptz` (UTC); `date` columns are the organisation's calendar days.
 
 #### 3.4.1 A deleted file leaves the storage (ED-43, migration 0200; v0.2.14)
 
@@ -205,7 +212,7 @@ The runtime schema is the SQL migrations (ADR 0001); `schema.sql` stays the desi
 - **`loaner_pool_member`**: the primary key `(tenant_id, asset_id)` is the "at most one pool" rule. It is the only table of the domain with a hard `DELETE` grant: membership is a fact about now; who joined and left is in the audit log (`loaner_pool.member_added` / `member_removed`).
 - **`assignment.loaner_pool_id`** has its composite foreign key (`assignment_loaner_pool_fk`). A **loan is an assignment with a pool**: the existing CHECK `assignment_loan_due` requires an asset and a due date; everything else (one open assignment per asset, history, audit) is the custody model unchanged. A regular check-out of a pool member has no pool on its assignment and is not a loan. Two partial indexes (`assignment_loan_out_idx`, `assignment_loan_in_idx`) serve the loan lists and the dashboard's recent activity.
 - **`loan_alert`** is the ledger of the daily alert job; see ED-21. The tenant's reminder lead time and the expected-return pre-fill live in `app.tenant.settings.custody` (jsonb, `{default_expected_return_days, loan_reminder_days}`), not in a table.
-- **Counts** (`member_count`, `available_count`, `checked_out_count`, `overdue_count`, `due_today_count`, `due_soon_count`) are computed per request from one grouped query over members, assets and open custody; nothing stores them. Available = live (not archived) member in a `deployable` state with no open custody; "today" is the UTC date.
+- **Counts** (`member_count`, `available_count`, `checked_out_count`, `overdue_count`, `due_today_count`, `due_soon_count`) are computed per request from one grouped query over members, assets and open custody; nothing stores them. Available = live (not archived) member in a `deployable` state with no open custody; "today" is the organisation's day in its time zone (since 0.6.9, ED-84; it was the UTC date).
 - No new permission: `loaner:read`, `loaner:manage` and `loaner:checkout` have existed since `provision_tenant` (0008). Asset manager and Administrator hold all three, the Technician `loaner:read` and `loaner:checkout`, the read-only roles `loaner:read`.
 
 ### 3.7 Accessories and consumables (M2)

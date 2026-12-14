@@ -11,8 +11,8 @@ Version 0.5.3 (M5-RPT-01..04, decision ED-72). Who can do this: **Administrators
 1. **Period** at the top: **Last 7 days**, **Last 30 days** (the default), **Last 90 days**, **Last 12 months** or
    **Custom** (a start and an end, at most two years, not after today; **Show**). The address keeps the period, so a
    bookmark or a reload opens the same one. Under it: the dates and the period they are compared with (the same
-   number of days just before). Days are counted in **UTC** (the organisation has no time zone setting yet), so an
-   event late in the evening west of London may count on the next day.
+   number of days just before). Days, weeks and months are those of your organisation's time zone (**Settings**,
+   **Organisation**), and the page says which zone it is: an event just after midnight there counts on the new day.
 2. **Summary**: six cards, each with its number, the change and the number it is compared with. Click a card to open
    the matching report already filtered (or the list when no report covers it):
 
@@ -121,4 +121,3 @@ over (or with a period of 0) it is the residual value.
 
 - Your own reports and dashboards (v2); other depreciation methods (v2).
 - Reports on the phone (the overview too).
-- A time zone of your own for the overview's days (they are UTC days).

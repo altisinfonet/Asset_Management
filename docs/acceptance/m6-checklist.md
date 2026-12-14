@@ -406,3 +406,41 @@ Search, filters, sort and pages of the **Organisations** list, kept in the addre
 | F9  | **Clear filters**; click the **Users** column header twice | Most users first; the header shows the arrow down; the address has `sort=-users` | |
 | F10 | Copy the address, open it in a new tab | The same filters and order | |
 | F11 | Optional: as Acme's Administrator grant support access (Settings > Support access), then in the console **Support access** > **Granted** | Only Acme, with "Support access granted until ..." | |
+
+## Time zones (0.6.9)
+
+The organisation's time zone, its day and the hour of its mails, and a person's own zone for showing times (ED-84;
+guides [12](../guides/12-set-up-your-organisation.md) and [7](../guides/07-people-and-logins.md)). About 15 minutes.
+
+- Written for **version 0.6.9** (unreleased). Before release (AUDIT B.91) the whole API suite ran directly, through
+  PgBouncer and on a host in another time zone, with the time zone suite (the setting, `/v1/auth/me`, a new
+  organisation's zone, overdue at the India day boundary, report buckets, the daily jobs once per local day from 08:00,
+  a mail in the person's own zone).
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0740 runs by itself; every
+  organisation starts on Asia/Kolkata).
+
+| Date | Tester | Browser / phone |
+| ---- | ------ | --------------- |
+|      |        |                 |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| F1  | Sign in as `owner@acme.example`, **Settings > Organisation** | **Time zone** shows "(UTC+05:30) Asia/Kolkata" | |
+| F2  | Type `new york` in **Time zone**, pick "(UTC-05:00) America/New_York", **Save** | Saved; **Settings > Audit log** has the change of the organisation with the old and the new zone | |
+| F3  | **Loaners**: a loan due today (in India) seen before and after F2 | While the zone is India, a loan due on India's date is **Due today**; in New York's zone (still the previous day there in the Indian morning) it is **On loan**, or **Overdue** once New York's date is past the due date. Put the zone back to Asia/Kolkata | |
+| F4  | Late in the evening (after 23:00 India time) note a loan due today; look again after midnight India time | **Due today** before midnight, **Overdue** after it (no longer at 05:30) | |
+| F5  | **Reports** | Under the period: "Days are counted in Asia/Kolkata" (the organisation's zone) | |
+| F6  | User menu > **Account** > **Security** > **Time zone**: choose "(UTC+00:00) Europe/London" | Times on an asset's **History** and on the loan desk move back by 5:30 hours; due dates stay the same | |
+| F7  | Choose **Same as the organisation (Asia/Kolkata)** again | The times are back as before | |
+| F8  | Phone: **Me** > **Time zone**, choose a zone, then open an asset's card | Its times are shown in the chosen zone; **Same as the organisation** puts it back | |
+| F9  | In a browser whose computer is set to another time zone (e.g. Europe/Berlin), sign up and create an organisation (or **Create an organisation** in the user menu) | The new organisation's **Settings > Organisation** shows that zone | |
+| F10 | Operator console > **Create organisation** | The new organisation has the operator browser's zone | |
+| F11 | The next morning, look at the time of the reminder mails (Mailpit http://localhost:8025, loans overdue or the daily summary) | They arrive at about 08:00 India time (between 08:00 and 09:00), once that day | |
+| F12 | As Administrator invite somebody (Settings > Users) and set their time zone to America/New_York | The invitation mail says when it expires in New York time, with "(America/New_York)" | |
+
+### Founder decisions to take (ED-84)
+
+ED-84 lists nine questions, each built as recommended: Asia/Kolkata for existing organisations; the creating browser's
+zone for a new one; 08:00 local, fixed; days start at local midnight; a change applies at once; a person's zone only
+changes how times are shown; the operator console keeps the operator's browser zone; billing dates stay as recorded;
+CSV with the offset, XLSX in local time, the full data export in UTC. Tell us if any should be different.

@@ -35,7 +35,15 @@ The guide opens by itself this one time. Afterwards the dashboard shows a card *
 ### 2. Organisation details
 
 Check the **Organisation name**: it appears in the app, in the emails your team receives and on printed labels. Change
-it if needed and choose **Save and continue**. The new name shows at once in the sidebar.
+it if needed. Check the **Time zone** too: type a city or an offset and pick it from the list, for example
+"(UTC+05:30) Asia/Kolkata". A new organisation starts on the time zone of the browser it was created in. Choose
+**Save and continue**. The new name shows at once in the sidebar.
+
+The time zone decides the organisation's day: what is "today", when a loan becomes **Overdue** or **Due today**, when
+a licence or warranty counts as ended, and which day an event falls on in reports. Reminder e-mails (overdue and due
+soon loans, ending licences and warranties, the daily summary) arrive at about **08:00** in this time zone. Dates
+without a time, such as a due date, never move. Everybody can also show times in their own time zone (guide
+[7](07-people-and-logins.md), "Your own time zone"); the organisation's day stays the same for everybody.
 
 ### 3. Currency
 
@@ -72,7 +80,8 @@ When every step is done or skipped the guide says **Your organisation is set up*
 - **Hide the guide** (or **Hide** on the dashboard card) takes the card off the dashboard. Nothing is lost.
 - **Settings**, **Set-up guide** opens the guide at any time. When it is hidden, **Show it on the dashboard again**
   brings the card back.
-- The name and the currency can also be changed later in **Settings**, **Organisation**.
+- The name, the currency and the time zone can also be changed later in **Settings**, **Organisation** (Administrators).
+  Organisations created before version 0.6.9 start on **Asia/Kolkata**: change it there if you are elsewhere.
 - The guide is shared by all Administrators of the organisation: a step one of them finishes is finished for everybody.
 
 ## What we see

@@ -212,6 +212,16 @@ hold themselves.
 look narrower than it is. Give the role for the whole organisation or limit it to a location. A login that already had
 a company grant keeps it; it is shown as "Whole company" and works like the whole organisation.
 
+### Your own time zone
+
+Times in the app (the history of an asset, when a loan was made, your sessions) are shown in your organisation's time
+zone (**Settings**, **Organisation**, guide [12](12-set-up-your-organisation.md)). If you work elsewhere, choose your
+own: on the web open your **User menu** (your name, top right), **Account**, **Security**, and pick a **Time zone**;
+on the phone, the **Me** tab, **Time zone**. **Same as the organisation** (the first choice) follows the organisation's
+zone. Your choice changes only how times are shown to you and in the e-mails sent to you; what is "today", overdue or
+due today stays the organisation's day for everybody, and dates without a time (a due date) never move. An
+Administrator can also set it for a login when inviting it.
+
 ### Signing in: passwords and lockout
 
 - **Passwords** are 12 to 128 characters, with no rules about capitals or digits; a long sentence works best. Refused:

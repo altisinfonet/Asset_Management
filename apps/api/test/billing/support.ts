@@ -8,7 +8,7 @@ import {
   OPERATOR_COOKIE,
 } from '../../src/operator/index.js';
 import { observe } from '../support/contract-observer.js';
-import { env, freshIp, testPorts, uniq } from '../auth/support.js';
+import { awayFromStepEnd, env, freshIp, testPorts, uniq } from '../auth/support.js';
 
 export interface Resp {
   status: number;
@@ -82,6 +82,7 @@ export async function signedInOperator(app: NestFastifyApplication, label = 'bil
     ),
   );
   const op = new OperatorClient(app);
+  await awayFromStepEnd();
   const res = await op.post('/v1/operator/auth/login', {
     email: creds.email,
     password: creds.password,

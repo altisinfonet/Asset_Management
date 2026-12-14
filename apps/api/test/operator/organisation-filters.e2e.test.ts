@@ -14,6 +14,7 @@ import type { TenancyService } from '../../src/tenancy/index.js';
 import { contractViolations, observe } from '../support/contract-observer.js';
 import { createFixtureTenant, mode, withClient } from '../support/db.js';
 import {
+  awayFromStepEnd,
   createTenant,
   dbEnabled,
   env,
@@ -90,6 +91,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           displayName: 'Operator filters',
         }),
       );
+      await awayFromStepEnd();
       const login = await app.inject({
         method: 'POST',
         url: '/v1/operator/auth/login',

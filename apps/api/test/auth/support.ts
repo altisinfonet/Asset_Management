@@ -7,7 +7,7 @@ import { createApiApp } from '../../src/app.js';
 import { IdentityDb } from '../../src/identity/index.js';
 import { bootstrapTenant } from '../../src/bootstrap/bootstrap-tenant.js';
 import { loadConfig } from '../../src/config/env.js';
-import { base32Decode, hotp, totpStep } from '../../src/auth/totp.js';
+import { base32Decode, hotp, TOTP_STEP_SECONDS, totpStep } from '../../src/auth/totp.js';
 import { dbEnabled, env, jobsSchema, newIdentity, newTenancy, withClient } from '../support/db.js';
 import { observe } from '../support/contract-observer.js';
 import { testPorts, TestPortsModule } from '../support/test-ports.js';
@@ -369,3 +369,13 @@ export const setMfaPolicy = (tenantId: string, mode: 'off' | 'admins' | 'all') =
   );
 
 export { newIdentity, newTenancy };
+
+/**
+ * Waits for the next time step when the current one ends within 3 seconds: the previous step's code is accepted
+ * only while the current step lasts, and a slow CI request crossing the boundary would see it two steps old.
+ */
+export async function awayFromStepEnd(): Promise<void> {
+  const stepMs = TOTP_STEP_SECONDS * 1000;
+  const left = stepMs - (Date.now() % stepMs);
+  if (left < 3000) await new Promise((resolve) => setTimeout(resolve, left + 50));
+}

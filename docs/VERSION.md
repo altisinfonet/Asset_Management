@@ -48,6 +48,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Added
 
+- **User guide 26, Time zones** (founder 2026-12-14): the organisation's time zone and your own in one place, with
+  examples (a loan due in India, a colleague in New York) and common questions; notes on time zones added to guides 11
+  (stocktake), 13 (data export: UTC), 17 (audit log) and 20 (API); guide 26 on the app's Help page and the website.
+
 - **The organisation's time zone** (M6-TOPS-07, ED-84; AUDIT B.91). Settings > Organisation and the first step of the
   set-up guide have a **Time zone** (a searchable list, each zone with its UTC offset, such as "(UTC+05:30)
   Asia/Kolkata"); Administrators change it, audited with the other organisation settings. Every organisation that

@@ -14,6 +14,8 @@ This guide describes version **0.3.5**. It has no screenshots yet; the words in 
 
 ## Before you start
 
+- Dates on the stocktake (when it started and finished, overdue loans found during the count) follow your
+  organisation's time zone (**Settings**, **Organisation**; guide [26](26-time-zones.md)).
 - **The app on your phone.** Set it up with [guide 10](10-mobile-app-testing.md) and sign in. You can also count without
   a phone: the web app has a scan field that works with a USB barcode scanner, by typing tags, or with the computer's
   camera (**Scan with camera**, step 5).

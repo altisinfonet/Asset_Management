@@ -16,6 +16,9 @@ This guide describes version **0.4.0**. It has no screenshots yet; the words in 
 
 - The file holds **everything**, including people's names, emails and the audit log. Keep it somewhere safe and delete
   it when you no longer need it. Every request and every download is recorded in the audit log under your name.
+- Times in the export are in **UTC** (they end in `Z`), whatever your organisation's time zone: the usual form for a
+  backup or a move to another system. List exports (CSV, Excel) use your organisation's time zone instead (guide
+  [26](26-time-zones.md)).
 - One export at a time per organisation. The file is kept for **7 days**, then deleted; you can always make a new one.
 
 ## Steps

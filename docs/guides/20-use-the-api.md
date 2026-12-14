@@ -40,6 +40,10 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 
 ## Good to know
 
+- Times in the API are in UTC (ISO 8601, ending in `Z`); dates without a time (`expected_return`) are calendar days of
+  the organisation. `GET /v1/auth/me` returns the organisation's time zone (`tenant.time_zone`) and the one used for
+  the person (`effective_time_zone`); reports name the time zone they used (`time_zone`). See guide
+  [26](26-time-zones.md).
 - **Who did it.** Everything a key does is in the audit log (Settings > Audit log), with the key's name as the actor.
 - **Revoke** a key as soon as it is not needed or may have leaked: it stops at once. Make a new one for the script.
 - **If the person who made the key leaves**, their keys stop working when their user is disabled. Make new keys from

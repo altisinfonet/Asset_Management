@@ -69,6 +69,8 @@ setting.
 
 ## Good to know
 
+- Times are shown in your time zone: your own if you chose one under **Account**, **Security**, otherwise the
+  organisation's; the CSV and Excel exports use the organisation's time zone (guide [26](26-time-zones.md)).
 - The names in **Who** and **Record** are the names as they are now. What a record was called at the time of the change
   is in **Changes**.
 - The phone app has no audit log screen.

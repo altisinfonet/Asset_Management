@@ -4,7 +4,7 @@ When something is unclear or does not work, you can write to the Asset Tracker t
 on the phone. You get a reference for your message and we reply by email. This guide shows where to find it, what to
 write, and what happens when we need to look into your data.
 
-- Written for **version 0.6.7** (unreleased; ED-83).
+- Written for **version 0.6.7** (ED-83).
 - Everybody who signs in can contact support, whatever their role.
 - Never send anybody your password, your authenticator code or an API key: support never needs them.
 

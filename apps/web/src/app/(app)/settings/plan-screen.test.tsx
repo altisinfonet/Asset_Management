@@ -445,7 +445,7 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(rows[0]).toHaveTextContent('₹12,978.82');
     expect(rows[0]).toHaveTextContent(/Asset Tracker Pro plan, monthly \(.+ to .+\)/);
     // a credit note is marked and shown as money going back
-    expect(rows[1]).toHaveTextContent('AT/CN/2627/00003');
+    expect(rows[1]).toHaveTextContent('CN/2627/00001');
     expect(within(rows[1]!).getByText('Credit note')).toBeVisible();
     expect(rows[1]).toHaveTextContent('-₹12,978.82');
     expect(within(summary).getByRole('button', { name: 'Hide invoices' })).toBeVisible();

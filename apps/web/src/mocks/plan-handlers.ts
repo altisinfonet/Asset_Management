@@ -813,7 +813,8 @@ function mockInvoices(): Array<components['schemas']['PlanInvoice']> {
       number:
         kind === 'invoice'
           ? `AT/2627/${String(n).padStart(5, '0')}`
-          : `AT/CN/2627/${String(n).padStart(5, '0')}`,
+          : // credit notes have their own series (BILLING_CREDIT_NOTE_PREFIX); the mock has one
+            'CN/2627/00001',
       kind,
       subscription_id: sub.subscription_id,
       status: kind === 'invoice' ? 'paid' : 'credited',

@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.6.8** (Contact support emails sent again after the 0.6.7 worker bug; the operator console's Support requests page; the app's Help page links to the guides on the public website; SAML marked "coming soon"). Tag `v0.6.8`; see the entry below for the commit.
+**Current version: 0.6.9** (the organisation's and a person's time zone: today, overdue and reports by the organisation's day, reminder emails at about 08:00 local; an erased person's Contact support text cleared; large imports and two reports fast again; user guide 26). Tag `v0.6.9`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.6.9)
+## 0.6.9 - 2026-12-14 - Time zones, faster imports and reports
 
 ### Added
 

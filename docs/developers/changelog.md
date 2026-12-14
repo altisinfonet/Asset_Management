@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.6.9) - Time zones
+## 0.6.9 - 2026-12-14 - Time zones
 
 Every organisation has a time zone (ED-84): its day ("today", overdue, due today, the days of reports and date
 filters) and the hour of its daily mails (about 08:00) follow it, and a person may choose their own zone for how times

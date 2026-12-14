@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { effectiveTimeZone } from '@assettracker/schemas';
 import { APP_CONFIG } from '../config/config.module.js';
 import { ControlPlaneService } from '../control-plane/index.js';
 import { type AppConfig, signupEnabled } from '../config/env.js';
@@ -22,7 +23,7 @@ import {
 import { type AuthContext, type ClientInfo } from './auth-context.js';
 import { type LoginResponseDto, userDto } from './auth.dto.js';
 import { AuthMailer } from './auth-mailer.service.js';
-import type { LoginBody, MfaVerifyBody } from './auth.schemas.js';
+import type { LoginBody, MeUpdateBody, MfaVerifyBody } from './auth.schemas.js';
 import { MfaService } from './mfa.service.js';
 import { type MobileAuthRequest, mobileAuthRequestSchema } from './mobile-auth.schemas.js';
 import { MobileTokenService } from './mobile-token.service.js';
@@ -622,25 +623,39 @@ export class AuthService {
   }
 
   async me(auth: AuthContext) {
-    const { tenant, company, mfaPolicy, personId, scope } = await this.tenancy.withTenantTx(
-      { tenantId: auth.tenantId, actorId: auth.principalId },
-      async (trx) => ({
-        tenant: await trx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
-        company: await trx.company.findFirst({ where: { is_default: true }, select: { id: true } }),
-        mfaPolicy: await loadMfaPolicy(trx, auth.tenantId),
-        // A support session acts for the Administrator who granted access but is not that person (ED-82).
-        personId:
-          auth.method === 'support'
-            ? null
-            : ((
-                await trx.person.findFirst({
-                  where: { user_id: auth.userId },
-                  select: { id: true },
-                })
-              )?.id ?? null),
-        scope: await this.locationScopeOf(trx, auth),
-      }),
-    );
+    const { tenant, company, mfaPolicy, personId, scope, ownZone } =
+      await this.tenancy.withTenantTx(
+        { tenantId: auth.tenantId, actorId: auth.principalId },
+        async (trx) => ({
+          tenant: await trx.tenant.findUniqueOrThrow({ where: { id: auth.tenantId } }),
+          company: await trx.company.findFirst({
+            where: { is_default: true },
+            select: { id: true },
+          }),
+          mfaPolicy: await loadMfaPolicy(trx, auth.tenantId),
+          // A support session acts for the Administrator who granted access but is not that person (ED-82).
+          personId:
+            auth.method === 'support'
+              ? null
+              : ((
+                  await trx.person.findFirst({
+                    where: { user_id: auth.userId },
+                    select: { id: true },
+                  })
+                )?.id ?? null),
+          scope: await this.locationScopeOf(trx, auth),
+          // ED-84: read again, so a PATCH /v1/auth/me in this request's transaction is seen
+          ownZone:
+            auth.method === 'support'
+              ? null
+              : ((
+                  await trx.user_account.findUnique({
+                    where: { id: auth.userId },
+                    select: { timezone: true },
+                  })
+                )?.timezone ?? null),
+        }),
+      );
     // The plan comes from the entitlements, as in the operator console (ED-58): "Beta" until billing (M6).
     // `tenant.plan` is the stored column, not used for display while the stub decides every plan.
     const { plan } = await this.controlPlane.entitlementsFor(auth.tenantId);
@@ -652,7 +667,7 @@ export class AuthService {
           display_name: auth.user.displayName,
           status: auth.user.status,
           locale: auth.user.locale,
-          timezone: auth.user.timezone,
+          timezone: ownZone,
           mfa_enabled: auth.user.mfaEnabled,
           last_login_at: auth.user.lastLoginAt,
           created_at: auth.user.createdAt,
@@ -669,10 +684,15 @@ export class AuthService {
         name: tenant.name,
         plan: plan.name,
         base_currency: tenant.base_currency,
+        // ED-84: the organisation's day and the hour of its daily mails
+        time_zone: tenant.time_zone,
         cell: tenant.cell,
         branding: { logo_url: null, accent_color: null },
       },
       ...(company ? { default_company_id: company.id } : {}),
+      // ED-84: the zone the clients show times in: the person's own, else the organisation's (a support session:
+      // the organisation's)
+      effective_time_zone: effectiveTimeZone(ownZone, tenant.time_zone),
       permissions: [...auth.permissions],
       role_assignments: auth.grants.map((g) => ({
         id: g.assignmentId,
@@ -719,6 +739,41 @@ export class AuthService {
           }
         : {}),
     };
+  }
+
+  /**
+   * `PATCH /v1/auth/me` (ED-84): the signed-in person's own preferences (the time zone the apps show times in; `null`
+   * = the organisation's). A browser session or the phone app only; audited as `user.updated` with the change. Answers
+   * the new `Me`.
+   */
+  async updateMe(auth: AuthContext, body: MeUpdateBody) {
+    if (auth.method !== 'session' && auth.method !== 'mobile') {
+      throw problem.forbidden('Only the person, signed in, can change their own preferences.');
+    }
+    await this.tenancy.withTenantTx(
+      { tenantId: auth.tenantId, actorId: auth.principalId },
+      async (trx) => {
+        const user = await trx.user_account.findUnique({
+          where: { id: auth.userId },
+          select: { id: true, timezone: true },
+        });
+        if (!user) throw problem.notFound('User not found.');
+        if (body.timezone === undefined || body.timezone === user.timezone) return;
+        await trx.user_account.update({
+          where: { id: user.id },
+          data: { timezone: body.timezone, updated_by: auth.userId },
+        });
+        await this.audit.write(trx, {
+          action: 'user.updated',
+          entityType: 'user',
+          entityId: user.id,
+          before: { timezone: user.timezone },
+          after: { timezone: body.timezone },
+          meta: { self: true },
+        });
+      },
+    );
+    return this.me(auth);
   }
 
   passwordPolicy() {

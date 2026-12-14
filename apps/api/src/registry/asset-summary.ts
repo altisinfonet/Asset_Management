@@ -1,4 +1,5 @@
-import { Prisma, type Tx } from '../tenancy/index.js';
+import { startOfDayInZone } from '@assettracker/schemas';
+import { Prisma, TENANT_TODAY, TENANT_ZONE, type Tx } from '../tenancy/index.js';
 import { assetConditions, assetCountSql } from './asset-queries.js';
 import { assetListSchema, type AssetListQuery } from './schemas.js';
 
@@ -37,9 +38,15 @@ export function trendWeekEnds(today: string): string[] {
   );
 }
 
-/** The instant a point is taken at: the start of the day after `end` (UTC), compared with `<`. */
-export const pointCutoff = (end: string): string =>
-  new Date(Date.parse(`${end}T00:00:00Z`) + DAY_MS).toISOString();
+/**
+ * The instant a point is taken at: the start of the day after `end` in the organisation's time zone (ED-84; UTC when
+ * not given), compared with `<`.
+ */
+export const pointCutoff = (end: string, zone = 'UTC'): string =>
+  startOfDayInZone(
+    zone,
+    new Date(Date.parse(`${end}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10),
+  ).toISOString();
 
 const parsed = (query: Record<string, string>): AssetListQuery => assetListSchema.parse(query);
 const whereOf = (conditions: Prisma.Sql[]): Prisma.Sql =>
@@ -60,20 +67,20 @@ const whereOf = (conditions: Prisma.Sql[]): Prisma.Sql =>
  *   assets created before it and not archived at it); assets archived before the first point can
  *   never count and are left out of the scan.
  */
-export function assetSummarySql(weekEnds: string[]): Prisma.Sql {
+export function assetSummarySql(weekEnds: string[], zone = 'UTC'): Prisma.Sql {
   const counts = COUNT_KEYS.map(
     (key) =>
       Prisma.sql`(${assetCountSql(parsed(SUMMARY_COUNT_QUERIES[key]), [])}) as ${Prisma.raw(`c_${key}`)}`,
   );
   const points = weekEnds.map((end, i) => {
-    const cutoff = pointCutoff(end);
+    const cutoff = pointCutoff(end, zone);
     return Prisma.sql`count(*) filter (where a.created_at < ${cutoff}::timestamptz
       and (a.archived_at is null or a.archived_at >= ${cutoff}::timestamptz)) as ${Prisma.raw(`p${i}`)}`;
   });
   // archived=include: only the location scope (when the request is scoped) remains
   const scope = whereOf(assetConditions(parsed({ archived: 'include' }), []));
-  const first = pointCutoff(weekEnds[0]!);
-  const last = pointCutoff(weekEnds.at(-1)!);
+  const first = pointCutoff(weekEnds[0]!, zone);
+  const last = pointCutoff(weekEnds.at(-1)!, zone);
   const trendNames = Prisma.raw(weekEnds.map((_, i) => `t.p${i}`).join(', '));
   return Prisma.sql`select ${Prisma.join(counts, ', ')}, ${trendNames}
     from (select ${Prisma.join(points, ', ')}
@@ -92,14 +99,16 @@ export interface AssetSummaryDto {
 }
 
 /**
- * Reads the summary in the caller's transaction. "Today" is the transaction's UTC date (`now()` is the
- * transaction start, so it is the same instant the `overdue` condition compares with).
+ * Reads the summary in the caller's transaction. "Today" is the organisation's day of the transaction's clock (its
+ * time zone, ED-84; `now()` is the transaction start, so it is the same instant the `overdue` condition compares with).
  */
 export async function loadAssetSummary(trx: Tx): Promise<AssetSummaryDto> {
-  const [clock] = await trx.$queryRaw<Array<{ as_of: Date; today: string }>>`
-    select now() as as_of, to_char((now() at time zone 'UTC')::date, 'YYYY-MM-DD') as today`;
+  const [clock] = await trx.$queryRaw<Array<{ as_of: Date; today: string; zone: string }>>`
+    select now() as as_of, to_char(${TENANT_TODAY}, 'YYYY-MM-DD') as today, ${TENANT_ZONE} as zone`;
   const weekEnds = trendWeekEnds(clock!.today);
-  const [row] = await trx.$queryRaw<Array<Record<string, bigint>>>(assetSummarySql(weekEnds));
+  const [row] = await trx.$queryRaw<Array<Record<string, bigint>>>(
+    assetSummarySql(weekEnds, clock!.zone),
+  );
   const n = (k: string) => Number(row?.[k] ?? 0);
   return {
     as_of: clock!.as_of.toISOString(),

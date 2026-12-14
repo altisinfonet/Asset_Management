@@ -1,5 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { JobHandlerRegistry } from '../jobs/index.js';
+import { JobHandlerRegistry, dailyAtLocalHour } from '../jobs/index.js';
 import { PLAN_LIMITS_CHECK_JOB, PlanLimitsCheck } from './limits-check.js';
 
 /**
@@ -18,8 +18,10 @@ export class PlanLimitsModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.registry.registerTenant(PLAN_LIMITS_CHECK_JOB, async (_payload, ctx) => {
-      await this.check.run(ctx);
-    });
+    // ED-84: once per organisation and local day, from 08:00 its time (its notices are mails)
+    this.registry.registerTenant(
+      PLAN_LIMITS_CHECK_JOB,
+      dailyAtLocalHour(PLAN_LIMITS_CHECK_JOB, (_payload, ctx) => this.check.run(ctx)),
+    );
   }
 }

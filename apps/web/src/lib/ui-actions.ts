@@ -1851,6 +1851,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/registry/api.ts'],
   },
   {
+    operationId: 'updateMe',
+    method: 'PATCH',
+    path: '/v1/auth/me',
+    usedIn: ['lib/auth/auth-api.ts'],
+  },
+  {
     operationId: 'updateNotificationPreference',
     method: 'PUT',
     path: '/v1/notification-preferences/{type}',

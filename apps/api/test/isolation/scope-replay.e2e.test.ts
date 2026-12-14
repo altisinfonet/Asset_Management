@@ -1218,6 +1218,7 @@ describe.skipIf(!dbEnabled)(
       'get /v1/files/:token': 'capability URL issued after the scope check of its attachment',
       'get /v1/auth/me':
         'principal-scoped: describes the caller (its location_scope is tested in test/scoping)',
+      'patch /v1/auth/me': "principal-scoped: the caller's own preferences (ED-84)",
       'post /v1/auth/logout': "principal-scoped: the caller's own session",
       'get /v1/auth/sessions': "principal-scoped: the caller's own sessions",
       'delete /v1/auth/sessions': "principal-scoped: the caller's own sessions",

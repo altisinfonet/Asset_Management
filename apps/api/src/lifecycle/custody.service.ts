@@ -37,6 +37,8 @@ import {
   runWithLocationScope,
   isLocationScoped,
   locationInScope,
+  inThePastMessage,
+  pastDay,
   personInScope,
   type Tx,
 } from '../tenancy/index.js';
@@ -46,7 +48,6 @@ import {
   assignmentDto,
   listAssignments,
   loadAssignment,
-  todayUtc,
 } from './assignments.js';
 import type {
   AssetAssignmentsQuery,
@@ -105,8 +106,6 @@ interface Target {
   name: string;
 }
 
-const dayBefore = (): string => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-
 /**
  * Custody (M2-LIFE-01..04, ED-13): check-out, check-in and transfer of ONE asset.
  *
@@ -148,7 +147,7 @@ export class CustodyService extends RegistryBase {
       const current = await this.lock(trx, assetId, ifMatch);
       assertAssetAction('checkout', stateOf(current));
       const target = await this.resolveTarget(trx, body, current.id);
-      this.checkDue(body.expected_return, '/expected_return');
+      await this.checkDue(trx, body.expected_return, '/expected_return');
       const deployed = await this.checkoutStatus(trx, body.status_label_id);
 
       const assignmentId = uuidv7();
@@ -329,7 +328,7 @@ export class CustodyService extends RegistryBase {
       assertAssetAction('transfer', stateOf(current));
       const open = current.assignment ?? null;
       const target = await this.resolveTarget(trx, body, current.id);
-      this.checkDue(body.expected_return, '/expected_return');
+      await this.checkDue(trx, body.expected_return, '/expected_return');
       if (open && open.target_type === target.type && open.target_id === target.id) {
         throw problem.validation([
           {
@@ -486,10 +485,11 @@ export class CustodyService extends RegistryBase {
         : null;
 
       const errors: FieldError[] = [];
-      if (expectedReturn < dayBefore()) {
+      const past = await pastDay(trx, expectedReturn);
+      if (past) {
         errors.push({
           pointer: '/expected_return',
-          message: `must not be in the past (today is ${todayUtc()} UTC)`,
+          message: inThePastMessage(past),
           code: 'in-the-past',
         });
       } else if (previous !== null && expectedReturn <= previous) {
@@ -1022,16 +1022,15 @@ export class CustodyService extends RegistryBase {
     };
   }
 
-  private checkDue(expectedReturn: string | undefined, pointer: string): void {
-    // A day of slack: the caller's "today" may be one day behind UTC.
-    if (expectedReturn && expectedReturn < dayBefore()) {
-      throw problem.validation([
-        {
-          pointer,
-          message: `must not be in the past (today is ${todayUtc()} UTC)`,
-          code: 'in-the-past',
-        },
-      ]);
+  /** A due date before the organisation's today (its time zone, ED-84; a day of slack) is `422 in-the-past`. */
+  private async checkDue(
+    trx: Tx,
+    expectedReturn: string | undefined,
+    pointer: string,
+  ): Promise<void> {
+    const past = await pastDay(trx, expectedReturn);
+    if (past) {
+      throw problem.validation([{ pointer, message: inThePastMessage(past), code: 'in-the-past' }]);
     }
   }
 

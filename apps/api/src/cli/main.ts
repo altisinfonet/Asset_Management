@@ -26,7 +26,7 @@ import {
 } from '../retention/index.js';
 import { seedDemoData } from '../seed/seed.js';
 import { createStorageAdapter } from '../storage/index.js';
-import { TenancyService } from '../tenancy/index.js';
+import { TenancyService, tenantToday } from '../tenancy/index.js';
 import {
   configuredPlanId,
   parsePlanAmounts,
@@ -496,8 +496,9 @@ ${USAGE}`);
           console.error(`no tenant with slug ${values.slug}`);
           return 1;
         }
-        const today = values.today ?? new Date().toISOString().slice(0, 10);
         const result = await tenancy.withTenantTx({ tenantId: entry.tenant_id }, async (trx) => {
+          // ED-84: the organisation's day unless --today moves the clock
+          const today = values.today ?? (await tenantToday(trx));
           const tenant = await trx.tenant.findFirstOrThrow({ select: { settings: true } });
           const settings = parseExpiryAlertSettings(
             (tenant.settings as Record<string, unknown> | null)?.expiry_alerts,

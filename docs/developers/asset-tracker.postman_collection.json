@@ -272,6 +272,49 @@
           "response": []
         },
         {
+          "id": "bebf0abf-61d9-46c9-ac3c-bff3abae6105",
+          "name": "Change your own preferences (time zone)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "[ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"timezone\": \"Europe/London\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "e995f410-d8b7-48ce-a6bd-771dc1afbf05",
           "name": "What deleting my account would do",
           "request": {
@@ -11536,7 +11579,7 @@
         },
         {
           "id": "1f32770b-0bc2-4772-a55b-2a5e57e7cac7",
-          "name": "Get the organisation's name and currency",
+          "name": "Get the organisation's name, currency and time zone",
           "request": {
             "method": "GET",
             "header": [],
@@ -11551,13 +11594,13 @@
                 "organisation"
               ]
             },
-            "description": "The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).\n\nRequires permission `organisation:manage`."
+            "description": "The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).\n\nRequires permission `organisation:manage`."
           },
           "response": []
         },
         {
           "id": "45d1f5a9-6adb-42c4-adce-815be51752f2",
-          "name": "Change the organisation's name and currency",
+          "name": "Change the organisation's name, currency and time zone",
           "request": {
             "method": "PUT",
             "header": [
@@ -11588,10 +11631,10 @@
                 "organisation"
               ]
             },
-            "description": "Replaces both. `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.\n\nRequires permission `organisation:manage`.",
+            "description": "Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.\n\nRequires permission `organisation:manage`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Acme Schools\",\n  \"base_currency\": \"INR\"\n}",
+              "raw": "{\n  \"name\": \"Acme Schools\",\n  \"base_currency\": \"INR\",\n  \"time_zone\": \"Asia/Kolkata\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

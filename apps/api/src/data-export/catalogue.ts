@@ -231,6 +231,7 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   import_row: 'The cells of imported files, kept only for 30 days after an import.',
   label_batch: 'Rendered label PDFs (deleted after a few days); print them again from the assets.',
   expiry_alert: 'Licence expiry and warranty alert state, computed again from the dates.',
+  daily_job_run: 'When the daily mails ran for each local day (internal, ED-84).',
   integration_connection:
     'Connections to outside systems (an address and an ENCRYPTED credential, never exported; ED-71). Connect again in the new system.',
   snipeit_run:

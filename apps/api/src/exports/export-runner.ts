@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { dayInZone, formatUtcOffset, utcOffsetMinutes } from '@assettracker/schemas';
 import { z } from 'zod';
 import { AuditLogService, auditLogFilterSchema } from '../audit-log/index.js';
 import type { TenantJobContext } from '../jobs/index.js';
@@ -16,7 +17,7 @@ import {
 import { AssetsFacade, type TxScope, inSavepoint } from '../registry/index.js';
 import { newObjectKey } from '../storage/index.js';
 import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
-import type { Tx } from '../tenancy/index.js';
+import { tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { type ReportDefinition, ReportsService, reportByKey } from '../reports/index.js';
 import { type Cell, CsvWriter, decimalOf } from './csv.js';
 import type { ExportFormat, ExportResource } from './schemas.js';
@@ -51,6 +52,19 @@ const CONTENT_TYPE: Record<ExportFormat, string> = {
   xlsx: XLSX_CONTENT_TYPE,
 };
 const uuid = z.uuid();
+
+/**
+ * ED-84: an instant in an export, in the organisation's time zone: in CSV the ISO 8601 local time with its offset
+ * (`2026-12-11T23:30:00.000+05:30`, the same instant as `...18:00:00.000Z`), in XLSX the local wall clock (an Excel
+ * date-time has no zone).
+ */
+export function datetimeCell(at: Date | string, xlsx: boolean, zone: string): XlsxCell {
+  const d = at instanceof Date ? at : new Date(at);
+  if (Number.isNaN(d.getTime())) return null;
+  const wall = new Date(d.getTime() + utcOffsetMinutes(zone, d) * 60_000);
+  if (xlsx) return { date: wall, dateOnly: false };
+  return `${wall.toISOString().slice(0, 23)}${formatUtcOffset(zone, d)}`;
+}
 
 /** Display value of a custom field: text and numbers as such, lists joined with `|`. */
 function customValue(value: unknown): Cell {
@@ -117,20 +131,21 @@ export class ExportRunner {
     const format: ExportFormat = job.format === 'xlsx' ? 'xlsx' : 'csv';
     const filters = job.filters as Record<string, string>;
     const report = job.resource === 'report' ? (reportByKey(filters.report ?? '') ?? null) : null;
+    const zone = await tenantTimeZone(tx);
     const open: Open = (header) =>
       format === 'xlsx'
         ? new XlsxWriter(header, report?.name ?? job.resource)
         : new CsvWriter(header);
     try {
       const built = await inSavepoint(tx, () =>
-        this.build(tx, scope, job.resource as ExportResource, filters, job.columns, open),
+        this.build(tx, scope, job.resource as ExportResource, filters, job.columns, open, zone),
       );
       key = newObjectKey(ctx.tenantId, { variant: format });
       const body = built.toBuffer();
       await this.storage.write(key, body, { contentType: CONTENT_TYPE[format] });
       const now = new Date();
       const base = report ? report.key.replace(/_/g, '-') : job.resource.replace(/_/g, '-');
-      const filename = `${base}-${now.toISOString().slice(0, 10)}.${format}`;
+      const filename = `${base}-${dayInZone(zone, now)}.${format}`;
       await tx.export_job.update({
         where: { id },
         data: {
@@ -212,6 +227,7 @@ export class ExportRunner {
     filters: Record<string, string>,
     columns: readonly string[],
     open: Open,
+    zone: string,
   ): Promise<TableWriter> {
     switch (resource) {
       case 'assets':
@@ -221,11 +237,11 @@ export class ExportRunner {
       case 'locations':
         return this.buildLocations(tx, scope, filters, open);
       case 'stocktake_items':
-        return this.buildStocktakeItems(scope, filters, open);
+        return this.buildStocktakeItems(scope, filters, open, zone);
       case 'report':
-        return this.buildReport(scope, filters, columns, open);
+        return this.buildReport(scope, filters, columns, open, zone);
       case 'audit_log':
-        return this.buildAuditLog(tx, filters, open);
+        return this.buildAuditLog(tx, filters, open, zone);
     }
   }
 
@@ -440,6 +456,7 @@ export class ExportRunner {
     scope: TxScope,
     filters: Record<string, string>,
     open: Open,
+    zone: string,
   ): Promise<TableWriter> {
     const { stocktake_id: stocktakeId, ...rest } = filters;
     const parsed = itemListSchema.safeParse({ ...rest, limit: String(PAGE) });
@@ -484,7 +501,7 @@ export class ExportRunner {
           i.expected_location_name,
           i.scanned_location_name,
           i.misplaced ? 'yes' : 'no',
-          i.counted_at,
+          i.counted_at ? datetimeCell(i.counted_at, false, zone) : null,
           i.counted_by_name,
           i.asset_status_name,
           i.resolution,
@@ -511,6 +528,7 @@ export class ExportRunner {
     filters: Record<string, string>,
     columns: readonly string[],
     open: Open,
+    zone: string,
   ): Promise<TableWriter> {
     const { report: key, ...rest } = filters;
     const def = reportByKey(key ?? '');
@@ -521,7 +539,7 @@ export class ExportRunner {
     await this.reports.exportRows(scope, def, rest, (row) => {
       this.add(
         out,
-        cols.map((c) => exportCell(c, row, xlsx)),
+        cols.map((c) => exportCell(c, row, xlsx, zone)),
       );
     });
     return out;
@@ -530,12 +548,13 @@ export class ExportRunner {
   /**
    * M5-AUD-01 (ED-73): the audit log with the list's filters, newest first, through the same reader as
    * `GET /v1/audit-log` (row-level security, the diff redacted again, the names as they are now). The changes are
-   * one JSON cell; times are UTC (real date-times in XLSX).
+   * one JSON cell; times are in the organisation's time zone (ED-84: with the offset in CSV, real date-times in XLSX).
    */
   private async buildAuditLog(
     tx: Tx,
     filters: Record<string, string>,
     open: Open,
+    zone: string,
   ): Promise<TableWriter> {
     const parsed = auditLogFilterSchema.safeParse(filters);
     if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
@@ -563,7 +582,7 @@ export class ExportRunner {
       });
       for (const e of page.data) {
         this.add(out, [
-          xlsx ? { date: new Date(e.at), dateOnly: false } : e.at,
+          datetimeCell(e.at, xlsx, zone),
           e.actor_name,
           e.actor_type,
           e.actor_user_id,
@@ -608,7 +627,7 @@ export function reportColumns(
  * One cell of a report row: dates as real dates in XLSX and ISO text in CSV, money as a decimal number, the words of
  * a code column.
  */
-export function exportCell(col: ReportColumn, row: Row, xlsx: boolean): XlsxCell {
+export function exportCell(col: ReportColumn, row: Row, xlsx: boolean, zone = 'UTC'): XlsxCell {
   const v = row[col.key];
   if (v === null || v === undefined) return null;
   switch (col.type) {
@@ -623,8 +642,7 @@ export function exportCell(col: ReportColumn, row: Row, xlsx: boolean): XlsxCell
       return xlsx ? { date: d, dateOnly: true } : d.toISOString().slice(0, 10);
     }
     case 'datetime': {
-      const d = v instanceof Date ? v : new Date(String(v));
-      return xlsx ? { date: d, dateOnly: false } : d.toISOString();
+      return datetimeCell(v instanceof Date ? v : String(v), xlsx, zone);
     }
     case 'integer':
     case 'number':

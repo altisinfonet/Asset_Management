@@ -10,8 +10,7 @@ import {
   type AuditWriter,
   type OutboxPublisher,
 } from '../ports/index.js';
-import { Prisma, TenancyService, type Tx } from '../tenancy/index.js';
-import { todayUtc } from './dto.js';
+import { Prisma, TenancyService, tenantToday, type Tx } from '../tenancy/index.js';
 import { expiryAlertSettingsSchema, type ExpiryAlertSettingsInput } from './schemas.js';
 
 /** Queue name (src/jobs/catalogue.ts). */
@@ -154,7 +153,8 @@ export interface ExpiryAlertsResult {
  * emits the event (retries, two runs in a day and two scheduler replicas cannot alert twice); a new expiry date
  * re-arms the alerts. The notification types default to in-app plus the daily email digest.
  *
- * The tenant's day is the UTC date (ED-21); `today` is a parameter so tests and the CLI can move the clock.
+ * The day is the organisation's day (its time zone, ED-84); `today` is a parameter so tests and the CLI can move the
+ * clock. The worker runs it once per organisation and local day from 08:00 local (`claimDailyRun`).
  */
 @Injectable()
 export class ExpiryAlerts {
@@ -166,14 +166,13 @@ export class ExpiryAlerts {
   async run(
     _payload: { tenantId: string },
     ctx: Pick<TenantJobContext, 'tx'> & { logger?: TenantJobContext['logger'] },
-    today: string = todayUtc(),
+    today?: string,
   ): Promise<ExpiryAlertsResult> {
-    return runExpiryAlerts(ctx.tx, this.outbox, await this.settings.read(ctx.tx), today).then(
-      (r) => {
-        ctx.logger?.info(r, 'expiry alerts raised');
-        return r;
-      },
-    );
+    const day = today ?? (await tenantToday(ctx.tx));
+    return runExpiryAlerts(ctx.tx, this.outbox, await this.settings.read(ctx.tx), day).then((r) => {
+      ctx.logger?.info(r, 'expiry alerts raised');
+      return r;
+    });
   }
 }
 

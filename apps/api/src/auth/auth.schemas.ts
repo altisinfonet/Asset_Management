@@ -1,3 +1,4 @@
+import { normaliseTimeZone } from '@assettracker/schemas';
 import { z } from 'zod';
 
 /** Request bodies of the auth and access endpoints (openapi `components.schemas`). Strict: unknown fields are a 422. */
@@ -58,7 +59,27 @@ export const roleAssignmentSchema = z.strictObject({
 });
 
 const localeField = z.string().min(2).max(35).nullable();
-const timezoneField = z.string().min(1).max(64).nullable();
+/**
+ * A person's own time zone (ED-84): an IANA name of the shared list, stored under its current name; `null` = the
+ * organisation's. Anything else is a `422` (before 0.6.9 any text was taken and ignored).
+ */
+const timezoneField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(
+    (v) => normaliseTimeZone(v) !== null,
+    'This is not a time zone we know: use an IANA name such as Asia/Kolkata or Europe/London.',
+  )
+  .transform((v) => normaliseTimeZone(v)!)
+  .nullable();
+
+/** `PATCH /v1/auth/me` (ED-84): the signed-in person's own preferences. */
+export const meUpdateSchema = z.strictObject({
+  timezone: timezoneField.optional(),
+});
+export type MeUpdateBody = z.output<typeof meUpdateSchema>;
 
 export const userCreateSchema = z.strictObject({
   email,

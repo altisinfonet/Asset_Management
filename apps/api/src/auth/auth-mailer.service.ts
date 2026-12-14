@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
+import { DEFAULT_TIME_ZONE, effectiveTimeZone } from '@assettracker/schemas';
 import type { AppConfig } from '../config/env.js';
+import { mailDay, mailTime } from '../mail/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
+import { currentTenantTx, tenantTimeZone } from '../tenancy/index.js';
 
 /**
  * The mails the auth module sends (templates `auth.invitation`, `auth.password-reset`,
@@ -12,7 +15,8 @@ import { MAIL_SENDER, type MailSender } from '../ports/index.js';
  * mail exists if and only if the business change (invitation, reset token, MFA row) commits, and
  * SMTP never runs on the request path. A failure (bad template data) therefore fails the caller's
  * request and rolls the change back. Template data never contains a password; links carry the
- * single-use token.
+ * single-use token. Times are written in the recipient's time zone (ED-84: their own, else the organisation's of the
+ * transaction), with the zone named.
  */
 @Injectable()
 export class AuthMailer {
@@ -25,6 +29,22 @@ export class AuthMailer {
     return `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}${path}?token=${encodeURIComponent(token)}`;
   }
 
+  /** ED-84: the recipient's effective zone: their own (`user_account.timezone`), else the organisation's. */
+  private async zoneOf(email: string): Promise<string> {
+    let trx;
+    try {
+      trx = currentTenantTx();
+    } catch {
+      return DEFAULT_TIME_ZONE;
+    }
+    const organisation = await tenantTimeZone(trx);
+    const [own] = await trx.$queryRaw<Array<{ timezone: string | null }>>`
+      select timezone from app.user_account
+       where lower(email) = lower(${email}) and archived_at is null
+       order by created_at limit 1`;
+    return effectiveTimeZone(own?.timezone, organisation);
+  }
+
   private send(
     template: string,
     to: string,
@@ -35,7 +55,7 @@ export class AuthMailer {
   }
 
   /** Template data follows the platform schemas in `src/mail/templates.ts` (camelCase, URLs not tokens). */
-  invitation(input: {
+  async invitation(input: {
     to: string;
     displayName: string;
     tenantName: string;
@@ -49,7 +69,7 @@ export class AuthMailer {
       inviteeName: input.displayName,
       ...(input.invitedBy ? { inviterName: input.invitedBy } : {}),
       acceptUrl: this.link('/invitation', input.token),
-      expiresAt: input.expiresAt.toISOString(),
+      expiresAt: mailTime(input.expiresAt, await this.zoneOf(input.to)),
     });
   }
 
@@ -73,7 +93,7 @@ export class AuthMailer {
     );
   }
 
-  mfaEnabled(input: {
+  async mfaEnabled(input: {
     to: string;
     displayName: string;
     tenantName: string;
@@ -85,7 +105,7 @@ export class AuthMailer {
       {
         userName: input.displayName,
         method: 'totp',
-        occurredAt: new Date().toISOString(),
+        occurredAt: mailTime(new Date(), await this.zoneOf(input.to), input.locale),
         securityUrl: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/account/security`,
       },
       input.locale,
@@ -93,7 +113,7 @@ export class AuthMailer {
   }
 
   /** ED-80: the account is switched off and erased on `eraseOn`; the cancel link for a person's own request. */
-  accountDeletionScheduled(input: {
+  async accountDeletionScheduled(input: {
     to: string;
     displayName: string;
     tenantName: string;
@@ -107,7 +127,7 @@ export class AuthMailer {
       {
         userName: input.displayName,
         tenantName: input.tenantName,
-        eraseOn: input.eraseAfter.toISOString().slice(0, 10),
+        eraseOn: mailDay(input.eraseAfter, await this.zoneOf(input.to)),
         byAdministrator: input.cancelToken === null,
         ...(input.cancelToken
           ? { cancelUrl: this.link('/account-deletion/cancel', input.cancelToken) }
@@ -118,7 +138,7 @@ export class AuthMailer {
   }
 
   /** ED-80: "all my logins": the link that confirms the deletion of the login in another organisation. */
-  accountDeletionConfirm(input: {
+  async accountDeletionConfirm(input: {
     to: string;
     displayName: string;
     tenantName: string;
@@ -133,7 +153,7 @@ export class AuthMailer {
         userName: input.displayName,
         tenantName: input.tenantName,
         confirmUrl: this.link('/account-deletion/confirm', input.token),
-        expiresAt: `${input.expiresAt.toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+        expiresAt: mailTime(input.expiresAt, await this.zoneOf(input.to), input.locale),
       },
       input.locale,
     );

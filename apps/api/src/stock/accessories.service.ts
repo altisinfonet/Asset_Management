@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
-import { assignmentDto, listAssignments, loadAssignment, todayUtc } from '../lifecycle/index.js';
+import { assignmentDto, listAssignments, loadAssignment } from '../lifecycle/index.js';
 import {
   ApiProblem,
   type FieldError,
@@ -25,7 +25,9 @@ import {
   assetInScope,
   locationInScope,
   locationScopeSql,
+  inThePastMessage,
   locationScopeWhere,
+  pastDay,
   personInScope,
   sqlStateOf,
   type Tx,
@@ -67,7 +69,6 @@ interface Target {
   name: string;
 }
 
-const dayBefore = (): string => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 const dateOrNull = (v: string | null | undefined): Date | null =>
   v ? new Date(`${v}T00:00:00Z`) : null;
 
@@ -399,13 +400,10 @@ export class AccessoriesService extends RegistryBase {
           throw problem.conflict('The accessory is archived: units cannot be checked out.');
         }
         const target = await this.resolveTarget(trx, body);
-        if (body.expected_return && body.expected_return < dayBefore()) {
+        const past = await pastDay(trx, body.expected_return);
+        if (past) {
           throw problem.validation([
-            {
-              pointer: '/expected_return',
-              message: `must not be in the past (today is ${todayUtc()} UTC)`,
-              code: 'in-the-past',
-            },
+            { pointer: '/expected_return', message: inThePastMessage(past), code: 'in-the-past' },
           ]);
         }
         const out = (await outstandingByAccessory(trx, [id])).get(id) ?? 0;

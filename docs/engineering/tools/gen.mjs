@@ -1228,12 +1228,14 @@ S_.Me = obj({
   user: S('User'),
   tenant: obj({
     id: uuid(), name: str(), plan: str(), base_currency: str(), cell: str(),
+    time_zone: str({ examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The organisation\'s IANA time zone: its day ("today", overdue, due today, the days of reports and date filters) and the hour (08:00) of its daily mails. Settings > Organisation (`GET`/`PUT /v1/settings/organisation`).' }),
     branding: obj({
       logo_url: nstr({ format: 'uri', description: 'Absolute URL of the tenant logo. Always null until tenant branding ships (M4+).' }),
       accent_color: nstr({ pattern: '^#[0-9a-fA-F]{6}$', description: 'Accent colour as `#rrggbb`. Always null until tenant branding ships (M4+).' }),
     }, ['logo_url', 'accent_color'], { description: 'Tenant branding for the web shell. Always present; both fields are null in M1-M3 (clients use the default theme).' }),
-  }, ['id', 'name', 'base_currency', 'branding']),
+  }, ['id', 'name', 'base_currency', 'time_zone', 'branding']),
   default_company_id: uuid(),
+  effective_time_zone: str({ examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The zone the apps show times in for this person: their own (`user.timezone`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.time_zone`); the organisation\'s for a support session. Dates without a time (a due date) are calendar days and are shown as they are.' }),
   permissions: arr(str(), { description: 'Effective permissions of the principal (role permissions, or the API key scopes).' }),
   role_assignments: arr(S('RoleAssignment')),
   auth: obj({ method: en(['session', 'api_key']), mfa_verified: bool(), api_key_id: nuuid(), scopes: arr(str()) }, ['method']),
@@ -1243,7 +1245,7 @@ S_.Me = obj({
     description: 'Lifetime of the current browser session; null when authenticated with an API key.',
   },
   csrf_token: str({ description: 'Only for cookie sessions.' }),
-}, ['user', 'tenant', 'permissions', 'auth', 'mfa_enrolment_required', 'session']);
+}, ['user', 'tenant', 'effective_time_zone', 'permissions', 'auth', 'mfa_enrolment_required', 'session']);
 S_.SessionExpiry = obj({
   idle_expires_at: dt({ description: 'The session ends at this time unless there is activity before it; each authenticated request pushes it forward, never beyond `absolute_expires_at`.' }),
   absolute_expires_at: dt({ description: 'Hard end of the session regardless of activity.' }),
@@ -1329,7 +1331,7 @@ defineResource('User', {
     display_name: str({ minLength: 1, maxLength: 200 }),
     status: en(['invited', 'active', 'disabled']),
     locale: nstr(),
-    timezone: nstr(),
+    timezone: nstr({ maxLength: 64, examples: ['Europe/London'], description: '[ED-84] The person\'s own time zone for how times are shown to them (the apps and their mails); `null` = the organisation\'s. ' + 'An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).' }),
     role_assignments: arr(S('RoleAssignment'), { minItems: 1 }),
   },
   required: ['email', 'display_name', 'role_assignments'],
@@ -1492,6 +1494,19 @@ addOp('/v1/auth/me', 'get', {
   problems: { 401: { codes: ['unauthorized', 'session-expired'], text: 'No session, or it expired or was revoked.' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The organisation is suspended (`tenant-inactive`, ED-58; for a browser session the problem carries `csrf_token`, so the client can still sign out), or the hostname names another organisation (`forbidden`).' } },
   success: { 200: okResp(200, 'The principal.', S('Me'), { replay: false }) },
 });
+
+// [ED-84] BEGIN - the person's own time zone (0.6.9)
+S_.MeUpdate = obj({
+  timezone: nstr({ maxLength: 64, examples: ['Europe/London'], description: 'Your own time zone for how times are shown to you; `null` = the organisation\'s. ' + 'An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.' }),
+}, [], { additionalProperties: false, description: 'Your own preferences. Leave a field out to keep it.' });
+addOp('/v1/auth/me', 'patch', {
+  tag: 'Auth', id: 'updateMe', summary: 'Change your own preferences (time zone)', selfService: true, idem: 'none', conflict: false, hasId: false,
+  description: '[ED-84, 0.6.9] The signed-in person\'s own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).',
+  body: jsonBody(S('MeUpdate'), true, { timezone: 'Europe/London' }),
+  problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Not a browser session or the phone app (an API key, a support session), or a bad CSRF token.' }, 422: { codes: ['validation'], text: 'Not a time zone of the list (`/timezone`).' } },
+  success: { 200: okResp(200, 'The principal, with the new preferences.', S('Me'), { replay: false }) },
+});
+// [ED-84] END
 
 // ---- password policy, reset, invitations (unauthenticated)
 addOp('/v1/auth/password-policy', 'get', {
@@ -3874,10 +3889,12 @@ S_.Me.required.push('mfa_policy');
   S_.OrganisationSettings = obj({
     name: str({ minLength: 1, maxLength: 200, description: 'Shown in the app, in mails and on printed labels.' }),
     base_currency: str({ pattern: '^[A-Z]{3}$', examples: ['USD'], description: 'ISO 4217 code: what new costs and imports default to. Amounts already recorded keep their own currency and are never converted.' }),
-  }, ['name', 'base_currency']);
+    time_zone: str({ maxLength: 64, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The organisation\'s IANA time zone: its day ("today", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser\'s zone.' }),
+  }, ['name', 'base_currency', 'time_zone']);
   S_.OrganisationSettingsUpdate = obj({
     name: str({ minLength: 1, maxLength: 200, description: 'Trimmed.' }),
     base_currency: str({ pattern: '^[A-Z]{3}$', description: 'An ISO 4217 code the server knows (`422` otherwise).' }),
+    time_zone: str({ maxLength: 64, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). ' + 'An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days.' }),
   }, ['name', 'base_currency'], { additionalProperties: false });
   S_.OnboardingStep = obj({
     key: en(STEP_KEYS, { description: '`details` organisation name, `currency`, `team` invite teammates, `import` spreadsheet import, `labels` print the first labels. Always all five, in this order.' }),
@@ -3902,14 +3919,14 @@ S_.Me.required.push('mfa_policy');
   }, ['state'], { additionalProperties: false });
 
   addOp('/v1/settings/organisation', 'get', {
-    tag: 'Organisation', id: 'getOrganisationSettings', summary: 'Get the organisation\'s name and currency', perm: 'organisation:manage', hasId: false,
-    description: 'The name and the base currency, with the ETag of the organisation (every signed-in person also sees both in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).',
+    tag: 'Organisation', id: 'getOrganisationSettings', summary: 'Get the organisation\'s name, currency and time zone', perm: 'organisation:manage', hasId: false,
+    description: 'The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).',
     success: { 200: okResp(200, 'The organisation settings.', S('OrganisationSettings'), { etag: true, replay: false }) },
   });
   addOp('/v1/settings/organisation', 'put', {
-    tag: 'Organisation', id: 'putOrganisationSettings', summary: 'Change the organisation\'s name and currency', perm: 'organisation:manage', ifMatch: true, conflict: false, hasId: false,
-    description: 'Replaces both. `If-Match` is the ETag of `GET` (the organisation\'s version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide\'s first two steps and Settings > Organisation.',
-    body: jsonBody(S('OrganisationSettingsUpdate'), true, { name: 'Acme Schools', base_currency: 'INR' }),
+    tag: 'Organisation', id: 'putOrganisationSettings', summary: 'Change the organisation\'s name, currency and time zone', perm: 'organisation:manage', ifMatch: true, conflict: false, hasId: false,
+    description: 'Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation\'s day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation\'s version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide\'s first two steps and Settings > Organisation.',
+    body: jsonBody(S('OrganisationSettingsUpdate'), true, { name: 'Acme Schools', base_currency: 'INR', time_zone: 'Asia/Kolkata' }),
     success: { 200: okResp(200, 'The new settings.', S('OrganisationSettings'), { etag: true }) },
   });
   addOp('/v1/onboarding', 'get', {
@@ -4053,6 +4070,7 @@ S_.Me.required.push('mfa_policy');
     owner_name: str({ minLength: 1, maxLength: 200, description: 'Shown in the invitation; the owner can change it when accepting. Default: the part of the email before `@`.' }),
     slug: str({ pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', description: 'Default: derived from the name.' }),
     base_currency: str({ pattern: '^[A-Z]{3}$', default: 'USD' }),
+    time_zone: str({ maxLength: 100, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The organisation\'s time zone: the console sends the operator\'s browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.' }),
   }, ['name', 'owner_email'], { additionalProperties: false });
   S_.OperatorStatusChange = obj({
     reason: str({ maxLength: 500, description: 'Recorded in the operator audit log.' }),
@@ -4381,7 +4399,7 @@ S_.Me.required.push('mfa_policy');
   const count = int({ minimum: 0 });
   S_.ReportOverviewCard = obj({
     key: en(CARD_KEYS, { description: '`overdue_returns` (`asset:read`): assets checked out past their due date. `licenses_full` (`license:read`): licences with seats whose seats are all in use. `licenses_expiring` (`license:read`): licences ending within 30 days. `warranties_ending` (`asset:read`): asset warranties ending within 30 days. `open_repairs` (`repair:read`): repairs and maintenance open or in progress. `stocktake_missing` (`stocktake:read`): assets marked missing in stocktakes completed in the period.' }),
-    kind: en(['point_in_time', 'period'], { description: '`point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 UTC). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length.' }),
+    kind: en(['point_in_time', 'period'], { description: '`point_in_time`: `value` is the count at the end of the period (now when `to` is today) and `previous` the count at its start (`from`, 00:00 in the organisation\'s time zone). `period`: `value` counts what happened within the period and `previous` within the previous period of the same length.' }),
     value: count,
     previous: count,
   }, ['key', 'kind', 'value', 'previous']);
@@ -4393,13 +4411,13 @@ S_.Me.required.push('mfa_policy');
     previous_total: count,
   }, ['key', 'values', 'previous', 'total', 'previous_total']);
   S_.ReportOverview = obj({
-    from: date({ description: 'First day of the period (UTC), inclusive.' }),
-    to: date({ description: 'Last day of the period (UTC), inclusive.' }),
+    from: date({ description: 'First day of the period (the organisation\'s day, `time_zone`), inclusive.' }),
+    to: date({ description: 'Last day of the period (the organisation\'s day), inclusive.' }),
     previous_from: date(),
     previous_to: date(),
     days: int({ minimum: 1 }),
     interval: en(['day', 'week', 'month'], { description: 'The bucket size. Weeks start on Monday.' }),
-    time_zone: en(['UTC'], { description: 'Days, weeks and months are counted in UTC (the organisation has no time zone setting).' }),
+    time_zone: str({ examples: ['Asia/Kolkata'], description: 'The organisation\'s IANA time zone (ED-84): days, weeks and months are its days, and `from`/`to` are its calendar days. **Changed in 0.6.9:** before, always `UTC` (an enum of that one value); now any IANA name (a string). A client that read it keeps working; one that compared it with `UTC` should read it as a zone name.' }),
     as_of: dt(),
     buckets: arr(obj({ start: date(), end: date() }, ['start', 'end']), { description: 'The buckets of the period, oldest first; the first and last are cut to the period (`start` >= `from`, `end` <= `to`, both inclusive).' }),
     cards: arr(S('ReportOverviewCard'), { description: 'Only the cards the caller may read.' }),
@@ -4899,7 +4917,8 @@ S_.Me.required.push('mfa_policy');
     token: str({ minLength: 16, maxLength: 1000, description: 'From the link in the mail (a sign-in\'s token is refused: `403`).' }),
     password: str({ format: 'password', minLength: 1, maxLength: 1024 }),
   }, ['token', 'password'], { additionalProperties: false });
-  S_.SignupOrganisationCreate = obj({ token: TOKEN, organisation_name: ORG_NAME }, ['token', 'organisation_name'], { additionalProperties: false });
+  const BROWSER_ZONE = str({ maxLength: 100, examples: ['Asia/Kolkata'], description: '[ED-84, 0.6.9] The browser\'s time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation\'s day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation.' });
+  S_.SignupOrganisationCreate = obj({ token: TOKEN, organisation_name: ORG_NAME, time_zone: BROWSER_ZONE }, ['token', 'organisation_name'], { additionalProperties: false });
   S_.SignupJoin = obj({
     token: TOKEN,
     invitation_id: uuid('`id` of one of the step\'s `invitations`.'),
@@ -4908,6 +4927,7 @@ S_.Me.required.push('mfa_policy');
     token: TOKEN,
     plan: en(['starter', 'pro']),
     organisation_name: { ...ORG_NAME, description: 'The organisation to create; without it, the name of the refused creation.' },
+    time_zone: BROWSER_ZONE,
   }, ['token', 'plan'], { additionalProperties: false });
   S_.OpenInvitation = obj({
     id: uuid('Send as `invitation_id` to join.'),
@@ -4997,6 +5017,7 @@ S_.Me.required.push('mfa_policy');
   S_.NewOrganisationCreate = obj({
     organisation_name: ORG_NAME,
     plan: en(['free', 'starter', 'pro'], { description: 'Default `free`. `starter` / `pro`: the placeholder checkout (the fake provider in development and tests; `403 checkout-unavailable` without a provider).' }),
+    time_zone: BROWSER_ZONE,
   }, ['organisation_name'], { additionalProperties: false });
   S_.NewOrganisationJoin = obj({ invitation_id: uuid('`id` of one of the step\'s `invitations`.') }, ['invitation_id'], { additionalProperties: false });
   const IN_APP = 'Browser sessions only (the web\'s user menu), not on an organisation\'s own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).';

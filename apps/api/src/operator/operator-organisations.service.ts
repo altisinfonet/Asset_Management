@@ -79,6 +79,7 @@ export interface CreateOrganisationInput {
   owner_name?: string;
   slug?: string;
   base_currency?: string;
+  time_zone?: string;
 }
 
 type DirectoryRow = {
@@ -479,6 +480,7 @@ export class OperatorOrganisationsService {
             adminName: input.owner_name,
             slug,
             baseCurrency: input.base_currency,
+            timeZone: input.time_zone ?? null,
           },
           {
             // Inside the bootstrap transaction (ADR 0004): the invitation mail exists iff the organisation does.

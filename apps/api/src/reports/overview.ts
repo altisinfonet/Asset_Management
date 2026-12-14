@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ApiProblem } from '../platform/index.js';
 import { assetScopeSql } from '../registry/index.js';
 import { STOCKTAKE_SQL } from '../stocktakes/index.js';
+import { dayInZone, startOfDayInZone } from '@assettracker/schemas';
 import { Prisma, type Tx, isLocationScoped, locationScopeSql } from '../tenancy/index.js';
 
 /**
@@ -9,8 +10,8 @@ import { Prisma, type Tx, isLocationScoped, locationScopeSql } from '../tenancy/
  * to compare it with, and activity series over a period with the previous period of the same length. Built only from
  * what the tenant already records (assignments, assets, repairs, people, stock movements, licence seats, stocktakes):
  * one grouped statement per card or series, a plain range on the event's own timestamp (index-friendly), no per-row
- * correlated subquery inside an aggregate (AUDIT B.49). Days, weeks (Monday first) and months are UTC days: the
- * organisation has no time zone setting.
+ * correlated subquery inside an aggregate (AUDIT B.49). Days, weeks (Monday first) and months are the days of the
+ * organisation's time zone (ED-84; UTC before 0.6.9).
  *
  * Every function here runs inside the caller's tenant transaction (row-level security) and reads the location scope
  * the service sets for the card's or the series' own permission.
@@ -57,6 +58,8 @@ export interface OverviewPeriod {
   previousTo: string;
   interval: OverviewInterval;
   buckets: OverviewBucket[];
+  /** The organisation's time zone (ED-84): the days, weeks and months are its days. */
+  zone: string;
   /** ISO instants: the start of the previous period, of the period and the end of the period (exclusive). */
   at: { previousStart: string; start: string; end: string };
 }
@@ -107,10 +110,13 @@ export function overviewBuckets(
   return buckets;
 }
 
-/** Resolves and checks the period of a request; `today` is the UTC day of the transaction's clock. */
-export function resolvePeriod(query: OverviewQuery, today: string): OverviewPeriod {
+/**
+ * Resolves and checks the period of a request; `today` is the organisation's day of the transaction's clock and
+ * `zone` its time zone (ED-84): a day starts at midnight there.
+ */
+export function resolvePeriod(query: OverviewQuery, today: string, zone = 'UTC'): OverviewPeriod {
   const to = query.to ?? today;
-  if (to > today) throw badRequest('to', 'must not be after today (UTC)');
+  if (to > today) throw badRequest('to', `must not be after today (${today} in ${zone})`);
   const from = query.from ?? addDays(to, -(OVERVIEW_DEFAULT_DAYS - 1));
   if (from > to) throw badRequest('from', 'must not be after "to"');
   const days = Math.round((ms(to) - ms(from)) / DAY_MS) + 1;
@@ -134,10 +140,11 @@ export function resolvePeriod(query: OverviewQuery, today: string): OverviewPeri
     previousTo: addDays(from, -1),
     interval,
     buckets,
+    zone,
     at: {
-      previousStart: `${previousFrom}T00:00:00.000Z`,
-      start: `${from}T00:00:00.000Z`,
-      end: `${addDays(to, 1)}T00:00:00.000Z`,
+      previousStart: startOfDayInZone(zone, previousFrom).toISOString(),
+      start: startOfDayInZone(zone, from).toISOString(),
+      end: startOfDayInZone(zone, addDays(to, 1)).toISOString(),
     },
   };
 }
@@ -352,7 +359,7 @@ export async function seriesCounts(
     else t.at + make_interval(days => ${period.days}::integer) end`;
   const rows = await trx.$queryRaw<Array<{ cur: boolean; b: Date; n: bigint | number | null }>>`
     select (t.at >= ${start}) as cur,
-           date_trunc(${period.interval}, (${shifted}) at time zone 'UTC')::date as b,
+           date_trunc(${period.interval}, (${shifted}) at time zone ${period.zone})::date as b,
            sum(t.v)::bigint as n
       from (select ${s.at} as at, ${s.amount} as v
               from ${s.from()}
@@ -395,14 +402,14 @@ type Pair = Array<{ now_n: bigint | null; start_n: bigint | null }>;
 
 /**
  * The moments a point-in-time card is counted at: the end of the period (now when it ends today) and its start. A
- * date ("due before", "ends within") is read as the UTC day of that moment.
+ * date ("due before", "ends within") is read as the organisation's day of that moment (its time zone, ED-84).
  */
 function moments(period: OverviewPeriod, now: Date) {
   const end = new Date(period.at.end);
   const t = now < end ? now : end;
   return {
     t: Prisma.sql`${t.toISOString()}::timestamptz`,
-    d: Prisma.sql`${t.toISOString().slice(0, 10)}::date`,
+    d: Prisma.sql`${dayInZone(period.zone, t)}::date`,
     t0: Prisma.sql`${period.at.start}::timestamptz`,
     d0: Prisma.sql`${period.from}::date`,
   };

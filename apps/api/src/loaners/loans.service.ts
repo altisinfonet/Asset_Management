@@ -1,11 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/index.js';
-import {
-  type CustodyResult,
-  CustodyService,
-  CustodySettingsService,
-  todayUtc,
-} from '../lifecycle/index.js';
+import { type CustodyResult, CustodyService, CustodySettingsService } from '../lifecycle/index.js';
 import {
   ApiProblem,
   type FieldError,
@@ -34,12 +29,18 @@ import {
   scanCandidates,
   type TxScope,
 } from '../registry/index.js';
+import { dayInZone } from '@assettracker/schemas';
 import {
   Prisma,
+  TENANT_TODAY,
   TenancyService,
+  inThePastMessage,
   locationInScope,
   locationScopeSql,
   locationScopeWhere,
+  pastDay,
+  tenantTimeZone,
+  tenantToday,
   type Tx,
 } from '../tenancy/index.js';
 import { type LoanRow, type PoolRow, addDays, effectiveLoanDays, isoDay, loanDto } from './dto.js';
@@ -55,7 +56,8 @@ import {
   type QuickLoanBody,
 } from './schemas.js';
 
-const TODAY = Prisma.sql`(now() at time zone 'UTC')::date`;
+/** The organisation's day (its time zone, ED-84). */
+const TODAY = TENANT_TODAY;
 
 /** One loan (an assignment with a pool) as the loan lists read it. */
 const LOAN_COLUMNS = Prisma.sql`
@@ -175,8 +177,6 @@ const overdueSort = (sort: string | undefined): string | undefined =>
       return t;
     })
     .join(',');
-
-const dayBefore = (): string => addDays(todayUtc(), -1);
 
 interface PersonRow {
   id: string;
@@ -449,9 +449,10 @@ export class LoansService extends RegistryBase {
            and exists (select 1 from app.asset a where a.id = s.asset_id
                         and ${locationScopeSql(Prisma.sql`a.location_id`)})`;
       if (!loan) throw problem.notFound('Loan not found.');
+      // the day of the check-out in the organisation's zone (ED-84)
       const latest =
         loan.max_loan_days !== null
-          ? addDays(loan.checked_out_at.toISOString().slice(0, 10), loan.max_loan_days)
+          ? addDays(dayInZone(await tenantTimeZone(trx), loan.checked_out_at), loan.max_loan_days)
           : null;
       await this.custody.extendLoan(auth, id, body.expected_return, {
         note: body.note,
@@ -828,16 +829,17 @@ export class LoansService extends RegistryBase {
    * 7; an explicit date beyond the pool's maximum is refused, a derived one is cut to it.
    */
   private async dueDate(trx: Tx, pool: PoolRow, requested: string | undefined): Promise<string> {
-    const today = todayUtc();
+    const today = await tenantToday(trx);
     const tenantDays = requested
       ? null
       : (await this.settings.read(trx)).default_expected_return_days;
     const due = requested ?? addDays(today, effectiveLoanDays(pool, tenantDays));
     const errors: FieldError[] = [];
-    if (due < dayBefore()) {
+    const past = await pastDay(trx, due);
+    if (past) {
       errors.push({
         pointer: '/expected_return',
-        message: `must not be in the past (today is ${today} UTC)`,
+        message: inThePastMessage(past),
         code: 'in-the-past',
       });
     } else if (pool.max_loan_days !== null && due > addDays(today, pool.max_loan_days)) {

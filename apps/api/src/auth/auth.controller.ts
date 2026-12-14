@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Res,
+} from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { ZodValidationPipe } from '../platform/index.js';
 import { AccountDeletionService } from './account-deletion.service.js';
@@ -21,6 +32,7 @@ import {
   forgotPasswordSchema,
   invitationTokenParam,
   loginSchema,
+  meUpdateSchema,
   mfaConfirmSchema,
   mfaVerifySchema,
   reauthSchema,
@@ -31,6 +43,7 @@ import {
   type AccountDeletionConfirmBody,
   type AccountDeletionRequestBody,
   type LoginBody,
+  type MeUpdateBody,
   type MfaVerifyBody,
   type ReauthBody,
   type SwitchOrganisationBody,
@@ -162,6 +175,18 @@ export class AuthController {
     // ED-58 (B.60): the same 403 as every other route, plus this session's CSRF token, so Sign out still works.
     if (auth.tenantInactive) throw authProblem.tenantInactive(auth.csrfToken);
     return this.auth.me(auth);
+  }
+
+  /** ED-84: the signed-in person's own preferences (their time zone); answers the new `Me`. */
+  @Patch('me')
+  @SelfService()
+  @NoIdempotencyKey()
+  @NoStore()
+  updateMe(
+    @CurrentAuth() auth: AuthContext,
+    @Body(new ZodValidationPipe(meUpdateSchema)) body: MeUpdateBody,
+  ) {
+    return this.auth.updateMe(auth, body);
   }
 
   // ------------------------------------------------------------------------ switch organisation

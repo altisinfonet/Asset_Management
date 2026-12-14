@@ -14,13 +14,17 @@ import type { OrganisationSettingsInput } from './schemas.js';
 export interface OrganisationSettings {
   name: string;
   base_currency: string;
+  /** ED-84: the organisation's IANA time zone (its day and the hour of its daily mails). */
+  time_zone: string;
 }
 
 /**
  * The organisation's own name and currency (M4-TOPS-03, ED-60): the first steps of the set-up guide and
  * Settings > Organisation. Stored on `app.tenant` and versioned with the tenant row (`ETag` / `If-Match`, like the
  * custody and file settings). Changing the currency changes what new costs and imports default to; amounts already
- * recorded keep their own currency (every cost carries one) and are never converted.
+ * recorded keep their own currency (every cost carries one) and are never converted. The time zone (ED-84) moves the
+ * organisation's day (today, overdue, the days of reports) and the hour of its daily mails at once; stored times are
+ * not changed, only how they are read.
  */
 @Injectable()
 export class OrganisationSettingsService {
@@ -37,10 +41,14 @@ export class OrganisationSettingsService {
   async get(auth: AuthContext): Promise<{ data: OrganisationSettings; version: number }> {
     return this.tx(auth, async (trx) => {
       const tenant = await trx.tenant.findFirstOrThrow({
-        select: { name: true, base_currency: true, version: true },
+        select: { name: true, base_currency: true, time_zone: true, version: true },
       });
       return {
-        data: { name: tenant.name, base_currency: tenant.base_currency },
+        data: {
+          name: tenant.name,
+          base_currency: tenant.base_currency,
+          time_zone: tenant.time_zone,
+        },
         version: tenant.version,
       };
     });
@@ -53,12 +61,25 @@ export class OrganisationSettingsService {
   ): Promise<{ data: OrganisationSettings; version: number }> {
     return this.tx(auth, async (trx) => {
       const tenant = await trx.tenant.findFirstOrThrow({
-        select: { id: true, name: true, base_currency: true, version: true },
+        select: { id: true, name: true, base_currency: true, time_zone: true, version: true },
       });
       assertIfMatch(ifMatch, tenant.version);
-      const before = { name: tenant.name, base_currency: tenant.base_currency };
-      const next = { name: input.name, base_currency: input.base_currency };
-      if (before.name === next.name && before.base_currency === next.base_currency) {
+      const before = {
+        name: tenant.name,
+        base_currency: tenant.base_currency,
+        time_zone: tenant.time_zone,
+      };
+      const next = {
+        name: input.name,
+        base_currency: input.base_currency,
+        // left out (a client from before 0.6.9): unchanged
+        time_zone: input.time_zone ?? tenant.time_zone,
+      };
+      if (
+        before.name === next.name &&
+        before.base_currency === next.base_currency &&
+        before.time_zone === next.time_zone
+      ) {
         return { data: before, version: tenant.version };
       }
       const updated = await trx.tenant.updateMany({

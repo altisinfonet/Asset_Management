@@ -6,7 +6,7 @@ import {
   assetListSchema,
 } from '../registry/index.js';
 import { RESOLUTIONS, STOCKTAKE_SQL } from '../stocktakes/index.js';
-import { Prisma } from '../tenancy/index.js';
+import { Prisma, TENANT_TODAY, dayStartSql, tenantDayOf } from '../tenancy/index.js';
 import type { ReportColumn, ReportDefinition, ReportFilter } from './engine.js';
 
 /**
@@ -18,7 +18,8 @@ import type { ReportColumn, ReportDefinition, ReportFilter } from './engine.js';
  */
 
 /** Today in UTC, the same "today" as the asset list's `overdue` (the transaction's start). */
-const TODAY = Prisma.sql`(now() at time zone 'UTC')::date`;
+/** The organisation's day (its time zone, ED-84). */
+const TODAY = TENANT_TODAY;
 
 const bool = z
   .enum(['true', 'false'])
@@ -538,7 +539,7 @@ const historySchema = z.object({
 type HistoryFilters = z.output<typeof historySchema>;
 
 const LATE = Prisma.sql`(s.expected_return is not null
-  and coalesce((s.checked_in_at at time zone 'UTC')::date, ${TODAY}) > s.expected_return)`;
+  and coalesce(${tenantDayOf(Prisma.sql`s.checked_in_at`)}, ${TODAY}) > s.expected_return)`;
 
 const checkoutHistory: ReportDefinition<HistoryFilters> = {
   key: 'checkout_history',
@@ -598,8 +599,8 @@ const checkoutHistory: ReportDefinition<HistoryFilters> = {
      where ${and([
        Prisma.sql`s.asset_id is not null`,
        assetWhere(f, 'include'),
-       f.from ? Prisma.sql`s.checked_out_at >= ${f.from}::date` : null,
-       f.to ? Prisma.sql`s.checked_out_at < ${f.to}::date + 1` : null,
+       f.from ? Prisma.sql`s.checked_out_at >= ${dayStartSql(f.from)}` : null,
+       f.to ? Prisma.sql`s.checked_out_at < ${dayStartSql(f.to, 1)}` : null,
        f.person_id ? Prisma.sql`s.person_id = ${f.person_id}::uuid` : null,
        f.asset_id ? Prisma.sql`s.asset_id = ${f.asset_id}::uuid` : null,
        f.open === true ? Prisma.sql`s.checked_in_at is null` : null,
@@ -702,8 +703,8 @@ const stocktakeVariance: ReportDefinition<VarianceFilters> = {
        f.result?.length ? Prisma.sql`${RESULT} in (${Prisma.join(f.result)})` : null,
        f.misplaced === true ? STOCKTAKE_SQL.misplaced : null,
        f.misplaced === false ? Prisma.sql`not ${STOCKTAKE_SQL.misplaced}` : null,
-       f.from ? Prisma.sql`s.started_at >= ${f.from}::date` : null,
-       f.to ? Prisma.sql`s.started_at < ${f.to}::date + 1` : null,
+       f.from ? Prisma.sql`s.started_at >= ${dayStartSql(f.from)}` : null,
+       f.to ? Prisma.sql`s.started_at < ${dayStartSql(f.to, 1)}` : null,
      ])}`,
 };
 

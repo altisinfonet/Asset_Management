@@ -82,6 +82,8 @@ export function decideAuditRetention(input: {
   oldestEntryAt: Date | null;
   now: Date;
   noticeDays: number;
+  /** The organisation's day at `now` (its time zone, ED-84); the UTC day when not given. */
+  today?: string;
 }): RetentionDecision {
   const { state, serviceMonths } = input;
   const target = Math.min(input.planMonths, serviceMonths);
@@ -105,15 +107,13 @@ export function decideAuditRetention(input: {
   if (keptAfter >= keptNow || !wouldDelete) {
     return { kind: 'apply', months: target, reason: 'no_loss' };
   }
+  // ED-84: the days of the notice are the organisation's days
+  const todayText = input.today ?? input.now.toISOString().slice(0, 10);
   if (state?.pendingMonths === target && state.purgeFrom) {
-    const due = Date.parse(`${state.purgeFrom}T00:00:00Z`) <= input.now.getTime();
+    const due = state.purgeFrom <= todayText;
     return due ? { kind: 'apply', months: target, reason: 'notice_passed' } : { kind: 'none' };
   }
-  const today = Date.UTC(
-    input.now.getUTCFullYear(),
-    input.now.getUTCMonth(),
-    input.now.getUTCDate(),
-  );
+  const today = Date.parse(`${todayText}T00:00:00Z`);
   const purgeFrom = new Date(today + input.noticeDays * DAY_MS).toISOString().slice(0, 10);
   return { kind: 'notice', months: target, purgeFrom, fromMonths: keptNow };
 }

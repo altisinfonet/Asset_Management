@@ -8,14 +8,12 @@ const day = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10)
 const money = (minor: bigint | null, currency: string | null) =>
   minor === null || currency === null ? null : { amount_minor: Number(minor), currency };
 
-/** Today's date (UTC), `YYYY-MM-DD`: the organisation's day (ED-21: no tenant time zone yet). */
-export const todayUtc = (): string => new Date().toISOString().slice(0, 10);
-
 /**
  * Schema `License`. `used` is the number of seats held now, computed per request. The key is NEVER part of the
- * DTO: only `has_key` (the key leaves the database only through the audited reveal).
+ * DTO: only `has_key` (the key leaves the database only through the audited reveal). `today` is the organisation's
+ * day (`tenantToday`, its time zone, ED-84): `expired` is an expiry date before it.
  */
-export function licenseDto(r: LicenseRow, used: number, today: string = todayUtc()) {
+export function licenseDto(r: LicenseRow, used: number, today: string) {
   const expiration = day(r.expiration_date);
   return {
     id: r.id,

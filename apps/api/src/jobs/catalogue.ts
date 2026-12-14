@@ -174,7 +174,7 @@ export const QUEUES = {
     retryDelay: 60,
     retryDelayMax: 15 * MINUTE,
     expireInSeconds: 10 * MINUTE,
-    dedupeSeconds: 6 * 60 * MINUTE,
+    dedupeSeconds: 30 * MINUTE, // hourly (ED-84)
   },
   /** Daily per tenant: raises the overdue and due-soon alerts of loaner loans (M2-LOAN-03, ED-21). */
   'loan.alerts': {
@@ -186,7 +186,7 @@ export const QUEUES = {
     retryDelay: 60,
     retryDelayMax: 15 * MINUTE,
     expireInSeconds: 10 * MINUTE,
-    dedupeSeconds: 6 * 60 * MINUTE,
+    dedupeSeconds: 30 * MINUTE, // hourly (ED-84)
   },
   /** Daily per tenant: licence expiry and asset warranty alerts, once per lead time (M5-LIC-03, ED-66). */
   'expiry.alerts': {
@@ -198,7 +198,7 @@ export const QUEUES = {
     retryDelay: 60,
     retryDelayMax: 15 * MINUTE,
     expireInSeconds: 10 * MINUTE,
-    dedupeSeconds: 6 * 60 * MINUTE,
+    dedupeSeconds: 30 * MINUTE, // hourly (ED-84)
   },
   /** Writes one CSV export through the StorageAdapter (M2-REG-02). Ids only: { tenantId, exportId }. */
   'export.run': {
@@ -398,7 +398,7 @@ export const QUEUES = {
     retryDelay: 60,
     retryDelayMax: 15 * MINUTE,
     expireInSeconds: 10 * MINUTE,
-    dedupeSeconds: 6 * 60 * MINUTE,
+    dedupeSeconds: 30 * MINUTE, // hourly (ED-84)
   },
   /**
    * Daily: Razorpay subscriptions paid for a sign-up or an in-app creation whose organisation was never created

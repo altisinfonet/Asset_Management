@@ -411,7 +411,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **344 operations on 251 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **345 operations on 251 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -428,6 +428,7 @@ Login, MFA enrolment and verification, password reset, invitation acceptance, br
 | POST   | `/v1/auth/login`                         | public                      | -        | Sign in with email and password                         |
 | POST   | `/v1/auth/logout`                        | signed in                   | -        | Sign out                                                |
 | GET    | `/v1/auth/me`                            | signed in                   | -        | Current principal                                       |
+| PATCH  | `/v1/auth/me`                            | signed in (browser session) | -        | Change your own preferences (time zone)                 |
 | GET    | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | What deleting my account would do                       |
 | POST   | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | Delete my account                                       |
 | DELETE | `/v1/auth/mfa`                           | signed in (browser session) | -        | Disable MFA                                             |
@@ -874,8 +875,8 @@ The organisation's own name and currency, and its first-run set-up guide with th
 | POST   | `/v1/plan/checkout/confirm`                          | `organisation:manage` | -        | Confirm a Razorpay payment and change the plan              |
 | GET    | `/v1/plan/invoices`                                  | `organisation:manage` | -        | The card plan's invoices (receipts)                         |
 | POST   | `/v1/plan/subscription/cancel`                       | `organisation:manage` | -        | Cancel the card subscription at the end of the period       |
-| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's name and currency                    |
-| PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's name and currency                 |
+| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's name, currency and time zone         |
+| PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's name, currency and time zone      |
 | GET    | `/v1/settings/support-access`                        | `organisation:manage` | -        | Support access: the grant, past grants and support sessions |
 | POST   | `/v1/settings/support-access`                        | `organisation:manage` | -        | Grant support access                                        |
 | DELETE | `/v1/settings/support-access`                        | `organisation:manage` | -        | Revoke support access                                       |

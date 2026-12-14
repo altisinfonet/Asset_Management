@@ -1,5 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { JobHandlerRegistry } from '../jobs/index.js';
+import { JobHandlerRegistry, dailyAtLocalHour } from '../jobs/index.js';
 import { RegistryModule } from '../registry/index.js';
 import { EXPIRY_ALERTS_JOB, ExpiryAlertSettingsService, ExpiryAlerts } from './expiry-alerts.js';
 import {
@@ -33,8 +33,12 @@ export class LicensesModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.registry.registerTenant(EXPIRY_ALERTS_JOB, async (payload, ctx) => {
-      await this.alerts.run(payload, ctx);
-    });
+    // ED-84: once per organisation and local day, from 08:00 its time
+    this.registry.registerTenant(
+      EXPIRY_ALERTS_JOB,
+      dailyAtLocalHour(EXPIRY_ALERTS_JOB, (payload, ctx, run) =>
+        this.alerts.run(payload, ctx, run.today),
+      ),
+    );
   }
 }

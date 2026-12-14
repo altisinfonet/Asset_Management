@@ -93,6 +93,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - **Migration 0720** (expand-only): `app_retention` may UPDATE the columns `message` and `user_agent` of
   `app.support_request` (column grant; the role audit checks it). No contract change.
 
+### Fixed
+
+- **Big imports are fast again** (AUDIT B.92). Since the plan limits (0.6.1) every asset an import created counted the
+  organisation's active assets once more, so a commit slowed down with every row (a 1,000-row step of a 50,000-asset
+  organisation took over 30 s and failed in the nightly performance run). The plan's asset limit is now counted once
+  per batch of rows; near the limit each row still checks itself as before, and an import still never goes over the
+  plan. Receiving units and cloning an asset count once too. What an import does is unchanged.
+- **The Reports overview of a person limited to some places is about twice as fast** (AUDIT B.92): the check-out,
+  return, repair and licence seat series read the assets of those places through an index instead of reading every
+  asset of the organisation (p95 664 ms -> 180 ms on 50,000 assets in the nightly suite).
+- **The depreciation report with its total** reads the organisation's assets twice instead of three times (the row
+  count comes from the totals it computes anyway).
+- **Migration 0760** (expand-only, built concurrently): the index `asset_scope_location_idx` on assets by place
+  (archived ones included). No contract change.
+- **Nightly performance run green again:** the two 100,000-row import suites run one at a time after the other suites
+  (same budgets), the import suite's sampler no longer outlives a failed step, and the registry sort check waits until
+  Postgres can use its index-only scan.
+
 ## 0.6.8 - 2026-12-11 - Contact support emails fixed, Support requests, guide links
 
 ### Added

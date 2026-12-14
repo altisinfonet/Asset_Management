@@ -98,11 +98,15 @@ export class FakeAdapter implements PaymentProviderAdapter {
     return { kind: 'paid', providerOrderId, providerPaymentId, mandate };
   }
 
-  async verifyCheckout(
-    expected: { providerOrderId: string; amount: number; currency: string },
-  ): Promise<ProviderPayment> {
+  async verifyCheckout(expected: {
+    providerOrderId: string;
+    amount: number;
+    currency: string;
+  }): Promise<ProviderPayment> {
     // the fake's checkouts are paid at once: there is never a browser answer to verify
-    throw new VerificationError(`no_browser_checkout_${expected.providerOrderId ? 'order' : 'none'}`);
+    throw new VerificationError(
+      `no_browser_checkout_${expected.providerOrderId ? 'order' : 'none'}`,
+    );
   }
 
   async chargeMandate(req: ChargeRequest): Promise<ChargeResult> {
@@ -112,7 +116,8 @@ export class FakeAdapter implements PaymentProviderAdapter {
       at: new Date(),
       subscriptionRef: req.subscriptionRef,
     });
-    if (!req.tokenId) return { status: 'failed', providerOrderId: null, reason: 'No saved payment method.' };
+    if (!req.tokenId)
+      return { status: 'failed', providerOrderId: null, reason: 'No saved payment method.' };
     const providerOrderId = `fakeorder_${randomUUID().replace(/-/g, '')}`;
     if (fakeProviderControl.charge === 'failed') {
       return { status: 'failed', providerOrderId, reason: 'The bank declined the debit (fake).' };
@@ -179,7 +184,11 @@ export class FakeAdapter implements PaymentProviderAdapter {
     return {
       eventId,
       event,
-      kind: event.startsWith('payment.') ? 'payment' : event.startsWith('mandate.') ? 'mandate' : 'ignored',
+      kind: event.startsWith('payment.')
+        ? 'payment'
+        : event.startsWith('mandate.')
+          ? 'mandate'
+          : 'ignored',
       providerPaymentId: str(body.payment_id),
       providerOrderId: null,
       tokenId: str(body.token_id),
@@ -190,7 +199,10 @@ export class FakeAdapter implements PaymentProviderAdapter {
   async refund(providerPaymentId: string, amount: number): Promise<RefundResult> {
     if (fakeProviderControl.refund === 'failed') throw new VerificationError('refund_failed');
     fakeProviderControl.refunds.push({ providerPaymentId, amount });
-    return { refundId: `fakerfnd_${randomUUID().replace(/-/g, '').slice(0, 20)}`, status: 'processed' };
+    return {
+      refundId: `fakerfnd_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
+      status: 'processed',
+    };
   }
 
   async cancelMandate(m: { tokenId: string | null }): Promise<void> {

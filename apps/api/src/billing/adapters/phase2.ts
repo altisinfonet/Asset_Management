@@ -29,9 +29,24 @@ export const CREDENTIAL_FIELDS: Record<
   },
   fake: { keyId: null, keyIdPattern: null, secrets: ['webhook_secret'], built: true },
   // TODO(phase 2): the real fields of each
-  stripe: { keyId: 'Publishable key', keyIdPattern: /^pk_(test|live)_[A-Za-z0-9]{8,120}$/, secrets: ['secret_key', 'webhook_secret'], built: false },
-  cashfree: { keyId: 'App id', keyIdPattern: /^[A-Za-z0-9_-]{6,120}$/, secrets: ['secret_key', 'webhook_secret'], built: false },
-  payu: { keyId: 'Merchant key', keyIdPattern: /^[A-Za-z0-9_-]{4,120}$/, secrets: ['salt'], built: false },
+  stripe: {
+    keyId: 'Publishable key',
+    keyIdPattern: /^pk_(test|live)_[A-Za-z0-9]{8,120}$/,
+    secrets: ['secret_key', 'webhook_secret'],
+    built: false,
+  },
+  cashfree: {
+    keyId: 'App id',
+    keyIdPattern: /^[A-Za-z0-9_-]{6,120}$/,
+    secrets: ['secret_key', 'webhook_secret'],
+    built: false,
+  },
+  payu: {
+    keyId: 'Merchant key',
+    keyIdPattern: /^[A-Za-z0-9_-]{4,120}$/,
+    secrets: ['salt'],
+    built: false,
+  },
 };
 
 /** The mode a Razorpay key id says (`rzp_test_` / `rzp_live_`); other kinds: what the operator chose. */

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { loadConfig, paymentProviderName, planReminderDays, signupEnabled } from '../config/env.js';
+import { loadConfig, paymentMode, planReminderDays, signupEnabled } from '../config/env.js';
 import { resolveEntitlements, type TenantPlanRow } from '../control-plane/index.js';
 import { decideContract } from './contract-check.js';
-import { createPaymentProvider, FakePaymentProvider } from './payment-provider.js';
 import { planWarnings } from './plan.service.js';
 
 const T = '0193c1a0-0000-7000-8000-000000000001';
@@ -118,22 +117,22 @@ describe('billing (ED-77)', () => {
     ).toBe(false);
   });
 
-  it('sign-up and the fake payment provider are on outside production, off in it; fake is refused there', () => {
+  it('sign-up and the built-in fake provider are on outside production; production uses the console providers only', () => {
     const base = {
       DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x',
       IDENTITY_DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x',
     };
     const dev = loadConfig({ ...base, NODE_ENV: 'development' });
-    expect([signupEnabled(dev), paymentProviderName(dev)]).toEqual([true, 'fake']);
-    expect(createPaymentProvider(dev)).toBeInstanceOf(FakePaymentProvider);
+    expect([signupEnabled(dev), paymentMode(dev)]).toEqual([true, 'console+fake']);
+    expect(paymentMode({ ...dev, PAYMENT_PROVIDER: 'none' })).toBe('none');
+    expect(paymentMode({ ...dev, PAYMENT_PROVIDER: 'razorpay' })).toBe('console');
     const prod = loadConfig({
       ...base,
       NODE_ENV: 'production',
       MASTER_KEY: 'x'.repeat(44),
       SESSION_COOKIE_SECURE: 'true',
     });
-    expect([signupEnabled(prod), paymentProviderName(prod)]).toEqual([false, 'none']);
-    expect(createPaymentProvider(prod).available).toBe(false);
+    expect([signupEnabled(prod), paymentMode(prod)]).toEqual([false, 'console']);
     expect(signupEnabled({ ...prod, SIGNUP_ENABLED: true })).toBe(true);
     expect(() =>
       loadConfig({

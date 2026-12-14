@@ -14,17 +14,19 @@ import {
   ThrottleService,
 } from '../auth/index.js';
 import {
+  BillingEngine,
   type BillingInterval,
-  CardBillingService,
-  type CheckoutPayment,
   checkoutUnavailable,
   ControlPlaneMailer,
-  PAYMENT_PROVIDER,
-  type PaymentProvider,
   type ProviderCheckout,
+  type ProviderKind,
   recordFunnel,
+  type SubscriptionRow,
   writeCardPlan,
 } from '../billing/index.js';
+
+/** The provider's checkout answer (Razorpay Checkout's `razorpay_*` values, or another provider's), with our id. */
+export type CheckoutPayment = Record<string, string> & { checkout_id?: string };
 import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import { type AppConfig, signupEnabled } from '../config/env.js';
@@ -115,8 +117,8 @@ type PlanChoice =
   | {
       plan: CardPlanKey;
       reference: string;
-      provider?: 'fake' | 'razorpay';
-      /** The verified Razorpay subscription (identity.billing_subscription) that pays for it (ED-79). */
+      provider?: ProviderKind;
+      /** The paid subscription of the payments engine (identity.plan_subscription) that pays for it (ED-85). */
       subscriptionRowId?: string;
     };
 
@@ -171,8 +173,7 @@ export class SignupService implements SignupResumer {
     private readonly securityLog: SecurityLogService,
     private readonly mailer: ControlPlaneMailer,
     @Inject(ENTITLEMENT_SOURCE) private readonly entitlements: EntitlementSource,
-    @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
-    private readonly cards: CardBillingService,
+    private readonly engine: BillingEngine,
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     resumeHook: SignupResumeHook,
@@ -621,7 +622,7 @@ export class SignupService implements SignupResumer {
       organisation_name: row.organisation_name,
       // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
       approval_requested: false,
-      checkout_available: this.provider.available,
+      checkout_available: await this.engine.available(),
       finish_by: row.expires_at.toISOString(),
       password_confirmed: row.password_confirmed_at !== null,
       invitations: (await this.openInvitations(row.email)).map(invitationDto),
@@ -743,7 +744,7 @@ export class SignupService implements SignupResumer {
         organisation_name: organisationName,
         // deprecated (0.6.7): always false; removed after the 6-month deprecation period
         approval_requested: false,
-        checkout_available: this.provider.available,
+        checkout_available: this.engine.registry.mode !== 'none',
       },
     });
   }
@@ -805,64 +806,47 @@ export class SignupService implements SignupResumer {
     opts: { interval?: BillingInterval; payment?: CheckoutPayment; timeZone?: string } = {},
   ) {
     this.assertEnabled();
-    if (!this.provider.available) throw checkoutUnavailable();
+    if (!(await this.engine.available())) throw checkoutUnavailable();
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
     await this.assertCreateLimits(row.email, client);
-    if (this.cards.razorpay) {
-      const owner = { kind: 'signup' as const, signupId: row.id };
-      const paid = opts.payment
-        ? (await this.cards.verifyCheckout(owner, opts.payment)).row
-        : await this.cards.unclaimed(owner);
-      if (!paid) {
-        // the name waits with the request while the person pays (the paying call may leave it out)
-        await this.identity.tx((itx) =>
-          itx.signup_request.updateMany({
-            where: { id: row.id, status: { in: [...WAITING] } },
-            data: { organisation_name: name },
-          }),
-        );
-        const started = await this.cards.start({
-          plan,
-          interval: opts.interval ?? 'monthly',
-          signupId: row.id,
-          email: row.email,
-          name: row.display_name,
-          createdBy: 'signup',
-        });
-        if (started.status === 'pending') return { paymentRequired: started.checkout };
-        throw checkoutUnavailable();
-      }
-      return this.createFromRequest(
-        row,
-        name,
-        client,
-        {
-          plan: paid.plan_key,
-          reference: paid.subscription_id,
-          provider: 'razorpay',
-          subscriptionRowId: paid.id,
-        },
-        opts.timeZone,
+    const owner = { kind: 'signup' as const, signupId: row.id };
+    let paid: SubscriptionRow | null = opts.payment
+      ? await this.engine.confirm(owner, opts.payment)
+      : await this.engine.unclaimed(owner);
+    if (!paid) {
+      // the name waits with the request while the person pays (the paying call may leave it out)
+      await this.identity.tx((itx) =>
+        itx.signup_request.updateMany({
+          where: { id: row.id, status: { in: [...WAITING] } },
+          data: { organisation_name: name },
+        }),
       );
+      const started = await this.engine.startCheckout({
+        owner,
+        plan,
+        interval: opts.interval ?? 'monthly',
+        payer: { name: row.display_name, email: row.email },
+        customerName: name,
+        createdBy: 'signup',
+      });
+      if (started.status === 'pending') return { paymentRequired: started.checkout };
+      paid = started.subscription;
     }
-    const paid = await this.provider.checkout({
-      plan,
-      interval: opts.interval ?? 'monthly',
-      email: row.email,
-      createdBy: 'signup',
-    });
-    if (paid.status !== 'paid') throw checkoutUnavailable();
     return this.createFromRequest(
       row,
       name,
       client,
-      { plan, reference: paid.reference },
+      {
+        plan: paid.plan_key,
+        reference: paid.reference,
+        provider: paid.provider_kind,
+        subscriptionRowId: paid.id,
+      },
       opts.timeZone,
     );
   }
-
   /** The second step: join an organisation that invited the verified email; signed in there. */
   async join(token: string, invitationId: string, client: ClientInfo) {
     this.assertEnabled();
@@ -909,7 +893,7 @@ export class SignupService implements SignupResumer {
       organisation_name: waiting?.organisation_name ?? null,
       // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
       approval_requested: false,
-      checkout_available: this.provider.available,
+      checkout_available: await this.engine.available(),
       finish_by: null,
       // the live sign-in's own password is used: nothing to confirm
       password_confirmed: true,
@@ -932,8 +916,11 @@ export class SignupService implements SignupResumer {
       interval?: BillingInterval;
       time_zone?: string | undefined;
       razorpay_payment_id?: string;
+      razorpay_order_id?: string;
       razorpay_subscription_id?: string;
       razorpay_signature?: string;
+      checkout_id?: string;
+      provider_response?: Record<string, string>;
     },
     client: ClientInfo,
   ) {
@@ -944,7 +931,7 @@ export class SignupService implements SignupResumer {
     const wanted = input.plan ?? 'free';
     if (wanted === 'free') {
       if (!(await this.freeAllowed(email))) throw this.secondFree(email, name);
-    } else if (!this.provider.available) {
+    } else if (!(await this.engine.available())) {
       throw checkoutUnavailable();
     }
     await this.assertCreateLimits(email, client);
@@ -953,49 +940,43 @@ export class SignupService implements SignupResumer {
     let id = uuidv7();
     if (wanted === 'free') {
       plan = { plan: 'free' };
-    } else if (this.cards.razorpay) {
-      // Razorpay (ED-79): pay first (202 with the checkout), then the same call with Razorpay's three values
-      const owner = { kind: 'in_app' as const, email };
-      const paid =
-        input.razorpay_payment_id && input.razorpay_subscription_id && input.razorpay_signature
-          ? (
-              await this.cards.verifyCheckout(owner, {
-                razorpay_payment_id: input.razorpay_payment_id,
-                razorpay_subscription_id: input.razorpay_subscription_id,
-                razorpay_signature: input.razorpay_signature,
-              })
-            ).row
-          : await this.cards.unclaimed(owner);
+    } else {
+      // pay first (ED-79, ED-85): 202 with the checkout, then the same call with the provider's answer
+      const owner = { kind: 'in_app' as const, email, signupId: id };
+      const answer: CheckoutPayment | null =
+        input.razorpay_payment_id && input.razorpay_signature
+          ? {
+              razorpay_payment_id: input.razorpay_payment_id,
+              razorpay_signature: input.razorpay_signature,
+              ...(input.razorpay_order_id ? { razorpay_order_id: input.razorpay_order_id } : {}),
+              ...(input.checkout_id ? { checkout_id: input.checkout_id } : {}),
+            }
+          : input.checkout_id && input.provider_response
+            ? { ...input.provider_response, checkout_id: input.checkout_id }
+            : null;
+      let paid: SubscriptionRow | null = answer
+        ? await this.engine.confirm(owner, answer)
+        : await this.engine.unclaimed(owner);
       if (!paid) {
-        const started = await this.cards.start({
+        const started = await this.engine.startCheckout({
+          owner,
           plan: wanted,
           interval: input.interval ?? 'monthly',
-          signupId: id,
-          email,
-          name: auth.user.displayName,
+          payer: { name: auth.user.displayName, email },
+          customerName: name,
           createdBy: `in_app:${email}`,
         });
         if (started.status === 'pending') return { paymentRequired: started.checkout };
-        throw checkoutUnavailable();
+        paid = started.subscription;
       }
       if (paid.signup_id) id = paid.signup_id;
       plan = {
         plan: paid.plan_key,
-        reference: paid.subscription_id,
-        provider: 'razorpay',
+        reference: paid.reference,
+        provider: paid.provider_kind,
         subscriptionRowId: paid.id,
       };
-    } else {
-      const started = await this.provider.checkout({
-        plan: wanted,
-        interval: input.interval ?? 'monthly',
-        email,
-        createdBy: `in_app:${email}`,
-      });
-      if (started.status !== 'paid') throw checkoutUnavailable();
-      plan = { plan: wanted, reference: started.reference };
     }
-
     // The record of the creation: the daily limits and the funnel count it like a sign-up's.
     const now = new Date();
     await this.identity.tx((itx) =>
@@ -1312,7 +1293,7 @@ export class SignupService implements SignupResumer {
           input.email,
           plan.provider ?? 'fake',
         );
-        if (plan.subscriptionRowId) await this.cards.attach(itx, plan.subscriptionRowId, tenantId);
+        if (plan.subscriptionRowId) await this.engine.attach(itx, plan.subscriptionRowId, tenantId);
         await recordFunnel(itx, 'checkout_completed', { signupId: input.signupId, tenantId });
       }
       await itx.signup_request.update({

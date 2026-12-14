@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { addInterval, currencyFor, priceOf } from './catalogue.js';
+import { renewalSchedule, retryHours, subscriptionReference } from './engine.service.js';
+import {
+  documentNumber,
+  financialYear,
+  gstinValid,
+  money,
+  splitTax,
+  supplyOf,
+  taxOn,
+} from './gst.js';
+
+describe('our price catalogue (ED-85, plan decision 34)', () => {
+  it('holds the provisional prices before GST, in paise; other currencies have none yet', () => {
+    expect(priceOf('INR', 'starter', 'monthly')).toEqual({ amount: 349_900, currency: 'INR' });
+    expect(priceOf('INR', 'pro', 'yearly')).toEqual({ amount: 10_999_000, currency: 'INR' });
+    expect(priceOf('USD', 'pro', 'monthly')).toBeNull();
+    expect(currencyFor(null)).toBe('INR');
+    expect(currencyFor('IN')).toBe('INR');
+  });
+  it('adds calendar months; the 31st becomes the last day of a shorter month', () => {
+    expect(addInterval(new Date('2027-01-31T10:00:00Z'), 'monthly').toISOString()).toBe(
+      '2027-02-28T10:00:00.000Z',
+    );
+    expect(addInterval(new Date('2027-03-15T00:00:00Z'), 'yearly').toISOString()).toBe(
+      '2028-03-15T00:00:00.000Z',
+    );
+    expect(subscriptionReference('0193c1a0-0000-7000-8000-000000000001')).toBe(
+      'sub_0193c1a0000070008000000000000001',
+    );
+  });
+});
+
+describe('GST (ED-85)', () => {
+  const supplier = '19';
+  it('same state: CGST + SGST, half each; another state: IGST; outside India: an export without tax', () => {
+    const intra = supplyOf({ country: 'IN', stateCode: '19' }, supplier);
+    const inter = supplyOf({ country: 'IN', stateCode: '27' }, supplier);
+    const exp = supplyOf({ country: 'US', stateCode: null }, supplier);
+    expect(intra).toMatchObject({ supplyType: 'intra_state', placeOfSupply: 'West Bengal (19)' });
+    expect(inter).toMatchObject({ supplyType: 'inter_state', placeOfSupply: 'Maharashtra (27)' });
+    expect(exp.supplyType).toBe('export');
+    const tax = taxOn(349_900, 1800, intra.supplyType);
+    expect(tax).toBe(62_982);
+    expect(splitTax(tax, 1800, intra)).toMatchObject({ cgst: 31_491, sgst: 31_491, igst: 0 });
+    expect(splitTax(tax, 1800, inter)).toMatchObject({ cgst: 0, sgst: 0, igst: 62_982 });
+    expect(taxOn(349_900, 1800, 'export')).toBe(0);
+    // an odd tax: CGST the lower half, SGST the rest
+    expect(splitTax(101, 1800, intra)).toMatchObject({ cgst: 50, sgst: 51 });
+    // no address on record: the supplier's state (intra-state)
+    expect(supplyOf({ country: null, stateCode: null }, supplier).supplyType).toBe('intra_state');
+    // no supplier state configured: IGST
+    expect(supplyOf({ country: 'IN', stateCode: '19' }, null).supplyType).toBe('inter_state');
+  });
+  it('numbers per financial year (April to March, India time), at most 16 characters', () => {
+    expect(financialYear(new Date('2027-03-31T18:30:00Z'))).toBe('2027-28'); // 1 April 2027 00:00 in India
+    expect(financialYear(new Date('2027-03-31T18:29:00Z'))).toBe('2026-27');
+    expect(documentNumber('AT', '2026-27', 1)).toBe('AT/2627/00001');
+    expect(documentNumber('ATCN', '2026-27', 123456).length).toBeLessThanOrEqual(17);
+    expect(documentNumber('AT', '2026-27', 99_999).length).toBeLessThanOrEqual(16);
+  });
+  it("checks a GSTIN's shape and check character", () => {
+    expect(gstinValid('27AAPFU0939F1ZV')).toBe(true);
+    expect(gstinValid('27AAPFU0939F1ZX')).toBe(false);
+    expect(gstinValid('27AAPFU0939F1Z')).toBe(false);
+  });
+  it('prints INR with Indian grouping', () => {
+    expect(money(12_978_820, 'INR')).toBe('INR 1,29,788.20');
+    expect(money(412_882, 'INR')).toBe('INR 4,128.82');
+  });
+});
+
+describe('renewal timing (ED-85, RBI e-mandates)', () => {
+  const config = { BILLING_DEBIT_LEAD_HOURS: 48, BILLING_APPROVAL_LEAD_DAYS: 7 };
+  const end = new Date('2027-05-01T00:00:00Z');
+  it('asks for a debit 48 hours before the renewal date (the pre-debit notice is at least 24 hours before)', () => {
+    expect(renewalSchedule(end, 412_882, 1_500_000, config)).toEqual({
+      needsApproval: false,
+      at: new Date('2027-04-29T00:00:00Z'),
+    });
+  });
+  it('above INR 15,000 the customer approves the renewal, asked 7 days before', () => {
+    expect(renewalSchedule(end, 12_978_820, 1_500_000, config)).toEqual({
+      needsApproval: true,
+      at: new Date('2027-04-24T00:00:00Z'),
+    });
+    // no limit (an international card): charged automatically
+    expect(renewalSchedule(end, 12_978_820, null, config).needsApproval).toBe(false);
+  });
+  it('retries after a failed charge', () => {
+    expect(retryHours({ BILLING_RETRY_HOURS: '48,72' })).toEqual([48, 72]);
+  });
+});

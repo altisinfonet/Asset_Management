@@ -64,6 +64,9 @@ export const PROBLEM_CATALOG = {
   // Razorpay payments (M6-BILL-01, ED-79): a payment or webhook signature that does not verify; the provider failed
   'payment-verification-failed': { status: 400, title: 'Payment could not be verified' },
   'payment-provider-error': { status: 502, title: 'Payment provider not reachable' },
+  // Payment providers of the operator console (ED-85): one still in use cannot be removed; a kind not built yet
+  'provider-in-use': { status: 409, title: 'Payment provider in use' },
+  'provider-not-available': { status: 422, title: 'Payment provider not available yet' },
   'signup-disabled': { status: 403, title: 'Sign-up is closed' },
   'second-free-organisation': {
     status: 403,

@@ -1,0 +1,193 @@
+import { ApiProblem } from '../../platform/index.js';
+
+/**
+ * The payment provider adapter (ED-85, plan decision 36). Providers ONLY receive payments (and give them back for a
+ * refund): our system owns the plans, prices, subscriptions, renewal dates, dunning, grace and invoices. An adapter
+ * turns our requests into the provider's API calls and the provider's answers and webhooks into a few neutral facts.
+ *
+ * Built: `razorpay` (recurring payments: a customer, an order with a token for the mandate, Razorpay Checkout,
+ * subsequent payments on the token; NOT Razorpay Subscriptions) and `fake` (development, tests, the mock).
+ * Phase 2: `stripe`, `cashfree`, `payu` slot in by implementing this interface (see `phase2.ts`).
+ */
+
+export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
+export const PROVIDER_KINDS: readonly ProviderKind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+/** The kinds an operator can add today (phase 1); `fake` only outside production. */
+export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'fake'];
+
+/** The credentials of a provider account: the public part is stored as is, the secrets encrypted. */
+export interface ProviderCredentials {
+  /** Public (shown in the browser's checkout): Razorpay `rzp_test_...` / `rzp_live_...`. */
+  keyId: string | null;
+  /** Secret fields by name (`key_secret`, `webhook_secret`); never logged, never answered. */
+  secrets: Record<string, string>;
+}
+
+/** Who pays, as the provider is told (for its own receipts and the pre-debit notifications it sends). */
+export interface Payer {
+  name: string | null;
+  email: string | null;
+}
+
+export interface MandateTerms {
+  /** The most one automatic charge may take (minor units). */
+  maxAmount: number;
+  frequency: 'monthly' | 'yearly';
+  /** When the mandate stops (unix seconds). */
+  expireAt: number;
+}
+
+/** Starting a payment the customer makes in the browser (first payment, or an approved renewal). */
+export interface CheckoutRequest {
+  /** Our payment id (uuid): the provider's receipt / notes carry it. */
+  paymentId: string;
+  /** Our subscription reference (`sub_...`). */
+  subscriptionRef: string;
+  amount: number;
+  currency: string;
+  description: string;
+  payer: Payer;
+  /** Ask the customer to set up a mandate (card e-mandate or UPI AutoPay) for the renewals. */
+  mandate: MandateTerms | null;
+  /** An existing provider customer of this subscription (a renewal's approval). */
+  customerId: string | null;
+  notes: Record<string, string>;
+}
+
+/** What the browser needs to open the provider's checkout. Neutral fields, plus the provider's own. */
+export interface BrowserCheckout {
+  keyId: string | null;
+  orderId: string | null;
+  customerId: string | null;
+  recurring: boolean;
+}
+
+export type CheckoutStart =
+  /** Paid at once (the fake provider): the mandate is in place too when one was asked for. */
+  | {
+      kind: 'paid';
+      providerOrderId: string | null;
+      providerPaymentId: string;
+      mandate: MandateResult | null;
+    }
+  /** The browser must pay at the provider; the server verifies the answer before anything changes. */
+  | { kind: 'browser'; providerOrderId: string; checkout: BrowserCheckout; customerId: string | null };
+
+export interface MandateResult {
+  customerId: string | null;
+  tokenId: string | null;
+  method: 'card' | 'upi' | 'emandate' | 'unknown';
+  label: string | null;
+  status: 'pending' | 'active';
+}
+
+/** The browser's answer after paying, as the provider's checkout handed it over (Razorpay: three `razorpay_*`). */
+export type CheckoutResponse = Record<string, string>;
+
+/** A payment as the provider reports it NOW (never the browser's or a webhook payload's word). */
+export interface ProviderPayment {
+  providerPaymentId: string | null;
+  providerOrderId: string | null;
+  status: 'pending' | 'paid' | 'failed';
+  amount: number | null;
+  currency: string | null;
+  failureReason: string | null;
+  mandate: MandateResult | null;
+}
+
+export interface ChargeRequest {
+  paymentId: string;
+  subscriptionRef: string;
+  amount: number;
+  currency: string;
+  description: string;
+  payer: Payer;
+  customerId: string | null;
+  tokenId: string | null;
+  notes: Record<string, string>;
+}
+
+export type ChargeResult =
+  | { status: 'paid'; providerOrderId: string | null; providerPaymentId: string }
+  /** Requested: the provider notifies the customer and debits later; the result comes by webhook or polling. */
+  | { status: 'pending'; providerOrderId: string | null; providerPaymentId: string | null }
+  | { status: 'failed'; providerOrderId: string | null; reason: string };
+
+/** A verified webhook, reduced to what we act on. The ids only say what to look at: the state is fetched. */
+export interface WebhookFact {
+  eventId: string;
+  event: string;
+  kind: 'payment' | 'mandate' | 'refund' | 'ignored';
+  providerPaymentId: string | null;
+  providerOrderId: string | null;
+  tokenId: string | null;
+  /** For a mandate event: its new state as the provider reported it. */
+  mandateStatus: 'active' | 'paused' | 'cancelled' | 'rejected' | null;
+}
+
+export interface RefundResult {
+  refundId: string;
+  status: 'pending' | 'processed';
+}
+
+export interface PaymentProviderAdapter {
+  readonly kind: ProviderKind;
+  /** The largest charge of a mandate without the customer's own authentication (minor units), or null: no limit. */
+  autoDebitLimit(currency: string): number | null;
+  /** Checks the credentials against the provider (a harmless authenticated read). */
+  testConnection(): Promise<{ ok: true } | { ok: false; error: string }>;
+  createCheckout(req: CheckoutRequest): Promise<CheckoutStart>;
+  /**
+   * The browser's answer, checked on the server: the provider's signature over OUR order id, then the payment
+   * fetched from the provider (paid, the amount and order we asked for). Throws `payment-verification-failed`.
+   */
+  verifyCheckout(
+    expected: { providerOrderId: string; amount: number; currency: string },
+    response: CheckoutResponse,
+  ): Promise<ProviderPayment>;
+  /** Charges a mandate (a renewal). Never retried blindly by the adapter. */
+  chargeMandate(req: ChargeRequest): Promise<ChargeResult>;
+  /** The payment of an order or a payment id, as the provider reports it now. */
+  fetchPayment(ref: { providerOrderId: string | null; providerPaymentId: string | null }): Promise<ProviderPayment>;
+  /** Verifies the signature over the RAW body (constant time) and reduces the event; throws on a bad signature. */
+  parseWebhook(rawBody: string, headers: Record<string, string | string[] | undefined>): WebhookFact;
+  refund(providerPaymentId: string, amount: number, notes: Record<string, string>): Promise<RefundResult>;
+  /** Stops a mandate at the provider (cancel, change of plan). Best effort: the caller logs a failure. */
+  cancelMandate(mandate: {
+    customerId: string | null;
+    tokenId: string | null;
+    method?: string | null;
+  }): Promise<void>;
+}
+
+/** Thrown by an adapter when the provider failed (unreachable, 5xx) or refused (4xx). */
+export class ProviderError extends Error {
+  constructor(
+    readonly status: number,
+    readonly providerMessage: string,
+  ) {
+    super(`payment provider ${status || 'unreachable'}: ${providerMessage}`);
+  }
+}
+
+/** `502 payment-provider-error` for a failure of the provider (never with a secret or the raw answer). */
+export function providerProblem(err: unknown): ApiProblem {
+  if (err instanceof ApiProblem) return err;
+  const detail =
+    err instanceof ProviderError && err.status >= 400 && err.status < 500
+      ? `The payment provider refused the request: ${err.providerMessage}`
+      : 'The payment provider could not be reached. Try again in a minute.';
+  return new ApiProblem({ code: 'payment-provider-error', detail });
+}
+
+/** The answer of a checkout could not be verified; nothing changes. */
+export class VerificationError extends Error {
+  constructor(readonly reason: string) {
+    super(`payment verification failed: ${reason}`);
+  }
+}
+
+/** The last 4 characters of a secret, the only part ever shown again. */
+export function lastFour(secret: string): string {
+  return secret.length <= 4 ? '****' : secret.slice(-4);
+}

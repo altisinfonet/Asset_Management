@@ -80,6 +80,8 @@ export const PRODUCERS: readonly Producer[] = [
     everySeconds: 86_400,
     perTenant: false,
   },
+  // M6-BILL-03 (ED-85): our renewals (charges, approvals, polling, grace and lapse), every hour.
+  { name: 'billing-renewals', queue: 'billing.renewals', everySeconds: 3600, perTenant: false },
 ];
 
 export interface SchedulerDeps {

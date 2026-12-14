@@ -37,6 +37,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
   let A: TenantFixture;
   let B: TenantFixture;
   let fx: Fixtures;
+  // ED-85: A's paid subscription, its payment and its GST invoice (control plane, with A's id), seeded below
+  const billingA = { paymentId: '', invoiceId: '' };
 
   interface Fixtures {
     categoryId: string;
@@ -574,24 +576,46 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       // ---- M6 (ED-77): B's own plan and counts; a checkout of an unknown plan is refused before anything happens
       'get /v1/plan': [list('/v1/plan')],
       'post /v1/plan/checkout': [refused('POST', '/v1/plan/checkout', { plan: 'enterprise' })],
-      // ED-79: B confirms a payment of A's subscription (A's id): this server has the fake provider, so there is no
-      // confirmation at all (403); with Razorpay the subscription is looked up as B's and refused (test/billing)
+      // ED-85: B confirms A's payment (A's checkout id): the payment is looked up in OUR table as A's and refused like
+      // a bad signature (400), nothing changes for A
       'post /v1/plan/checkout/confirm': [
         {
           method: 'POST',
           url: '/v1/plan/checkout/confirm',
           body: {
+            checkout_id: billingA.paymentId,
             razorpay_payment_id: 'pay_REPLAY00000001',
-            razorpay_subscription_id: 'sub_REPLAYofA0001',
             razorpay_signature: 'ab'.repeat(32),
           },
-          expect: [403],
+          expect: [400],
         },
       ],
       'post /v1/plan/subscription/cancel': [
-        { method: 'POST', url: '/v1/plan/subscription/cancel', expect: [404, 409] },
+        { method: 'POST', url: '/v1/plan/subscription/cancel', expect: [409] },
+      ],
+      // B has no renewal waiting: A's is never reached
+      'post /v1/plan/subscription/approve-renewal': [
+        { method: 'POST', url: '/v1/plan/subscription/approve-renewal', expect: [409] },
       ],
       'get /v1/plan/invoices': [list('/v1/plan/invoices')],
+      'get /v1/plan/invoices/:id/pdf': [
+        notFound('GET', `/v1/plan/invoices/${billingA.invoiceId}/pdf`),
+      ],
+      'get /v1/plan/billing-details': [list('/v1/plan/billing-details')],
+      'put /v1/plan/billing-details': [
+        {
+          method: 'PUT',
+          url: '/v1/plan/billing-details',
+          body: {
+            legal_name: 'B Trust',
+            address_line1: '1 B Street',
+            city: 'Pune',
+            state_code: '27',
+            country: 'IN',
+          },
+          expect: [200],
+        },
+      ],
       'get /v1/onboarding': [list('/v1/onboarding')],
       'post /v1/onboarding/start': [{ method: 'POST', url: '/v1/onboarding/start', expect: [200] }],
       'post /v1/onboarding/dismiss': [
@@ -1362,7 +1386,29 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'post /v1/signup/checkout':
       'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
     'post /v1/billing/razorpay/webhook':
-      "public, Razorpay's webhook (ED-79): no tenant credential; the signature over the raw body is the credential and a subscription is looked up in this server's own records, never by the payload's notes (test/billing/razorpay)",
+      "public, Razorpay's webhook (ED-79, deprecated in ED-85): no tenant credential; the signature over the raw body is the credential and a payment is looked up in this server's own records, never by the payload's notes (test/billing/razorpay)",
+    'post /v1/billing/webhooks/:providerId':
+      "public, a payment provider's webhook (ED-85): no tenant credential; the provider's signature over the raw body is the credential and a payment is looked up in this server's own records per provider, its state fetched from the provider (test/billing/payments, test/billing/razorpay)",
+    'get /v1/operator/payment-providers':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'post /v1/operator/payment-providers':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'get /v1/operator/payment-providers/:id':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'patch /v1/operator/payment-providers/:id':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'delete /v1/operator/payment-providers/:id':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'post /v1/operator/payment-providers/:id/test':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'post /v1/operator/payment-providers/:id/enable':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'post /v1/operator/payment-providers/:id/disable':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'get /v1/operator/payment-routing':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'put /v1/operator/payment-routing':
+      'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
@@ -1664,6 +1710,81 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
        values ($3, 'razorpay', 'subscription.charged', $2, $1, 'unchanged')`,
       [A.tenantId, aSubscription, `evt_${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`],
     );
+    // ED-85: A's paid subscription of the payments engine, its payment, mandate and GST invoice, its billing details
+    {
+      const subId = (await ownerSql('select gen_random_uuid()::text as id')).rows[0].id as string;
+      billingA.paymentId = (await ownerSql('select gen_random_uuid()::text as id')).rows[0]
+        .id as string;
+      billingA.invoiceId = (await ownerSql('select gen_random_uuid()::text as id')).rows[0]
+        .id as string;
+      await ownerSql(
+        `insert into identity.plan_subscription
+           (id, reference, tenant_id, created_by, plan_key, billing_interval, currency, price, provider_kind, status,
+            current_period_start, current_period_end, activated_at)
+         values ($1::uuid, 'sub_' || replace($1::text, '-', ''), $2, 'replay', 'starter', 'monthly', 'INR', 349900, 'fake',
+                 'active', now(), now() + interval '30 days', now())`,
+        [subId, A.tenantId],
+      );
+      await ownerSql(
+        `insert into identity.billing_payment
+           (id, subscription_id, tenant_id, provider_kind, kind, currency, amount_taxable, amount_tax, amount_total,
+            status, provider_order_id, provider_payment_id, paid_at)
+         values ($1, $2, $3, 'fake', 'first', 'INR', 349900, 62982, 412882, 'paid', $4, $5, now())`,
+        [
+          billingA.paymentId,
+          subId,
+          A.tenantId,
+          `fakeorder_replay${marker.replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`,
+          `fakepay_replay${marker.replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`,
+        ],
+      );
+      await ownerSql(
+        `insert into identity.billing_invoice
+           (id, kind, number, financial_year, sequence, tenant_id, subscription_id, payment_id, issued_on, supplier,
+            customer, place_of_supply, supply_type, sac, description, currency, amount_taxable, cgst, sgst, igst,
+            amount_total, tax_rate_bp)
+         values ($1, 'invoice', 'RPL/' || $4, '1999-00', (select coalesce(max(sequence), 0) + 1 from identity.billing_invoice
+                 where kind = 'invoice' and financial_year = '1999-00'), $2, $3, $5, current_date, '{}', '{}', 'West Bengal (19)',
+                 'intra_state', '998314', 'replay', 'INR', 349900, 31491, 31491, 0, 412882, 1800)`,
+        [
+          billingA.invoiceId,
+          A.tenantId,
+          subId,
+          marker.replace(/[^A-Za-z0-9]/g, '').slice(0, 30),
+          billingA.paymentId,
+        ],
+      );
+      await ownerSql(
+        `insert into identity.billing_profile (tenant_id, legal_name, address_line1, city, state_code, country, updated_by)
+         values ($1, 'A Trust', '1 A Street', 'Kolkata', '19', 'IN', 'replay')`,
+        [A.tenantId],
+      );
+      await ownerSql(
+        `insert into identity.payment_mandate
+           (id, provider_kind, subscription_id, tenant_id, provider_customer_id, provider_token_id, method, max_amount,
+            currency, status)
+         values (gen_random_uuid(), 'fake', $1, $2, 'fakecust_replay', null, 'card', 412882, 'INR', 'active')`,
+        [subId, A.tenantId],
+      );
+      // a webhook event of A's payment at a (removed) provider account of this file
+      const providerId = (await ownerSql('select gen_random_uuid()::text as id')).rows[0]
+        .id as string;
+      await ownerSql(
+        `insert into identity.payment_provider (id, kind, label, mode, status, created_by, updated_by, removed_at)
+         values ($1, 'fake', 'Replay provider', 'test', 'disabled', 'replay', 'replay', now())`,
+        [providerId],
+      );
+      await ownerSql(
+        `insert into identity.payment_event (provider_id, event_id, event, payment_id, tenant_id, outcome)
+         values ($1, $2, 'payment.captured', $3, $4, 'paid')`,
+        [
+          providerId,
+          `evt_replay_${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`,
+          billingA.paymentId,
+          A.tenantId,
+        ],
+      );
+    }
     // [M6-MOBL-02] (ED-80): a cancelled account deletion of A's viewer (control plane, with A's id)
     await ownerSql(
       `insert into identity.account_deletion

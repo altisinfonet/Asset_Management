@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CardBillingService, UnfinishedSignupsSweep } from '../../src/billing/index.js';
 import { recountStorage } from '../../src/control-plane/index.js';
 import { withOwnerClient } from '../../src/db/maintenance.js';
 import { uuidv7 } from '../../src/ids/uuidv7.js';
@@ -13,7 +12,6 @@ import { purgeExpiredAuditEntries } from '../../src/retention/index.js';
 import type { TenancyService } from '../../src/tenancy/index.js';
 import { contractViolations } from '../support/contract-observer.js';
 import { mode } from '../support/db.js';
-import { FakeRazorpay, razorpaySettings } from '../support/fake-razorpay.js';
 import {
   createTenant,
   dbEnabled,
@@ -35,8 +33,8 @@ const DAY = 86_400_000;
  * M6-TOPS-03, M6-BILL-03 (ED-81): the per-plan limits. Stored files per plan (`403 storage-limit-reached`, the
  * counter kept by the attachment trigger and recounted, downloads and deletes never refused), the operator's
  * overrides, the audit retention of the plan (the organisation may choose less; a smaller plan only after a notice,
- * then the purge), the export quota per organisation, and the sweep of paid but unfinished sign-ups against the fake
- * Razorpay (cancel, refund, the operator's task, a mail, replay-safe).
+ * then the purge), the export quota per organisation. The sweep of paid but unfinished sign-ups is in
+ * test/billing/payments.e2e.test.ts (ED-85).
  */
 describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
   `plan limits (ED-81; ${mode})`,
@@ -44,17 +42,11 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
     let app: NestFastifyApplication;
     let tenancy: TenancyService;
     let op: OperatorClient;
-    let fake: FakeRazorpay;
-    const plans = { starterMonthly: '', proMonthly: '' };
     const sent: OutgoingMail[] = [];
 
     beforeAll(async () => {
-      fake = await new FakeRazorpay().start();
-      plans.starterMonthly = fake.addPlan('monthly', 100);
-      plans.proMonthly = fake.addPlan('monthly', 200);
       ({ app } = await startApp({
         OPERATOR_DATABASE_URL: env.operatorUrl!,
-        ...razorpaySettings(fake, plans),
         ENTITLEMENTS_CACHE_SECONDS: '0',
       }));
       tenancy = newTenancy();
@@ -70,7 +62,6 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       vi.restoreAllMocks();
       await app?.close();
       await tenancy?.onModuleDestroy();
-      await fake?.stop();
       expect(contractViolations()).toEqual([]);
     });
 
@@ -497,135 +488,6 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       expect(fourth.body).toMatchObject({ code: 'export-quota-exceeded', limit: 3, plan: 'free' });
       expect(fourth.headers['retry-after']).toBeTruthy();
       // a full data export is not limited by it
-    });
-
-    // --------------------------------------------------------------- paid but unfinished sign-ups
-
-    /** A Razorpay subscription paid `daysAgo` for a sign-up that never created its organisation. */
-    async function paidUnfinished(daysAgo: number, opts: { paymentId?: 'real' | 'none' } = {}) {
-      const cards = app.get(CardBillingService);
-      const sub = await cards.razorpay!.api.createSubscription({
-        planId: plans.starterMonthly,
-        totalCount: 120,
-        notes: {},
-      });
-      const paid = fake.pay(sub.id);
-      const signupId = uuidv7();
-      const email = `unfinished-${signupId.slice(-8)}@example.org`;
-      await ownerSql(
-        `insert into identity.signup_request (id, email, display_name, organisation_name, password_hash, status,
-                                             plan_key, expires_at, verified_at, created_at)
-         values ($1, $2, 'Una Finished', 'Never made', 'not-a-real-hash', 'pending', 'starter',
-                 now() - interval '1 day', now() - make_interval(days => $3::int),
-                 now() - make_interval(days => $3::int))`,
-        [signupId, email, daysAgo],
-      );
-      const id = uuidv7();
-      await ownerSql(
-        `insert into identity.billing_subscription
-           (id, provider, subscription_id, tenant_id, signup_id, plan_key, billing_interval, provider_plan_id, status,
-            verified_at, payment_id, created_by, created_at)
-         values ($1, 'razorpay', $2, null, $3, 'starter', 'monthly', $4, 'active',
-                 now() - make_interval(days => $5::int), $6, 'signup', now() - make_interval(days => $5::int))`,
-        [
-          id,
-          sub.id,
-          signupId,
-          plans.starterMonthly,
-          daysAgo,
-          opts.paymentId === 'none' ? null : paid.razorpay_payment_id,
-        ],
-      );
-      return { id, subscriptionId: sub.id, paymentId: paid.razorpay_payment_id, email };
-    }
-
-    it('cancels and refunds a paid sign-up whose organisation never came after 7 days; replay-safe', async () => {
-      const due = await paidUnfinished(8);
-      const fresh = await paidUnfinished(2);
-      const noPayment = await paidUnfinished(9, { paymentId: 'none' });
-      sent.length = 0;
-
-      const sweep = app.get(UnfinishedSignupsSweep);
-      const out = await sweep.run();
-      const mine = out.filter((o) =>
-        [due.subscriptionId, fresh.subscriptionId, noPayment.subscriptionId].includes(
-          o.subscriptionId,
-        ),
-      );
-      expect(mine.map((o) => [o.subscriptionId, o.refund]).sort()).toEqual(
-        [
-          [due.subscriptionId, 'refunded'],
-          [noPayment.subscriptionId, 'manual'],
-        ].sort(),
-      );
-      // at Razorpay: cancelled at once, refunded in full; the recent one untouched
-      expect(fake.subscriptions.get(due.subscriptionId)!.status).toBe('cancelled');
-      expect(fake.refunds.get(due.paymentId)).toMatchObject({ status: 'processed' });
-      expect(fake.subscriptions.get(fresh.subscriptionId)!.status).toBe('active');
-      // the payer was told
-      const mail = sent.find((m) => m.to === due.email);
-      expect(mail?.subject).toContain('We cancelled your Asset Tracker subscription');
-      expect(mail?.text).toContain('refunded the payment in full');
-      // audited in the operator audit log
-      const audit = await ownerSql(
-        `select detail from identity.operator_audit
-          where action = 'operator.billing.unfinished_signup_swept' and detail->>'subscription_id' = $1`,
-        [due.subscriptionId],
-      );
-      expect(audit.rows[0].detail).toMatchObject({
-        refund_status: 'refunded',
-        plan_key: 'starter',
-      });
-
-      // a second run changes nothing (no second cancel or refund)
-      const calls = fake.requests.length;
-      const again = await sweep.run();
-      expect(again.map((o) => o.subscriptionId)).not.toContain(due.subscriptionId);
-      expect(
-        fake.requests
-          .slice(calls)
-          .filter((r) => r.path.includes(due.subscriptionId) || r.path.includes(due.paymentId)),
-      ).toEqual([]);
-
-      // the console lists them; the manual refund is a task until an operator resolves it
-      const list = await op.get('/v1/operator/unfinished-signups');
-      expect(list.status, list.raw).toBe(200);
-      const byId = (id: string) =>
-        list.body.data.find((r: { subscription_id: string }) => r.subscription_id === id);
-      expect(byId(due.subscriptionId)).toMatchObject({ state: 'done', refund_status: 'refunded' });
-      expect(byId(fresh.subscriptionId)).toMatchObject({ state: 'waiting' });
-      expect(byId(noPayment.subscriptionId)).toMatchObject({ state: 'refund_to_do' });
-      expect(list.body.data[0].state).toBe('refund_to_do');
-      const resolved = await op.post(`/v1/operator/unfinished-signups/${noPayment.id}/resolve`, {
-        note: 'Refunded on the dashboard',
-      });
-      expect(resolved.status, resolved.raw).toBe(200);
-      expect(
-        resolved.body.data.find(
-          (r: { subscription_id: string }) => r.subscription_id === noPayment.subscriptionId,
-        ),
-      ).toMatchObject({ state: 'done' });
-      expect(
-        (await op.post(`/v1/operator/unfinished-signups/${noPayment.id}/resolve`, {})).status,
-      ).toBe(409);
-      expect(
-        (await op.post(`/v1/operator/unfinished-signups/${uuidv7()}/resolve`, {})).status,
-      ).toBe(404);
-    });
-
-    it('a failed cancel gives the claim back for the next day', async () => {
-      const due = await paidUnfinished(10);
-      fake.failNext = { status: 503, count: 1 };
-      const out = await app.get(UnfinishedSignupsSweep).run();
-      fake.failNext = null;
-      expect(out.map((o) => o.subscriptionId)).not.toContain(due.subscriptionId);
-      const row = await ownerSql(
-        'select abandoned_at, refund_status from identity.billing_subscription where id = $1',
-        [due.id],
-      );
-      expect(row.rows[0]).toEqual({ abandoned_at: null, refund_status: null });
-      const next = await app.get(UnfinishedSignupsSweep).run();
-      expect(next.map((o) => o.subscriptionId)).toContain(due.subscriptionId);
     });
   },
 );

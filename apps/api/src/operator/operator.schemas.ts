@@ -1,6 +1,67 @@
 import { z } from 'zod';
 import { OPERATOR_ACTIONS } from './operator-actions.js';
 
+// ---- ED-85: payment providers and routing rules
+const SECRET_VALUE = z.string().min(8).max(500);
+const providerKind = z.enum(['razorpay', 'stripe', 'cashfree', 'payu', 'fake']);
+const providerSettings = z
+  .object({ method: z.enum(['card', 'upi']).nullable().optional() })
+  .strict();
+export const paymentProviderCreateSchema = z
+  .object({
+    kind: providerKind,
+    label: z.string().trim().min(1).max(80),
+    mode: z.enum(['test', 'live']).optional(),
+    key_id: z.string().trim().min(1).max(200).nullable().optional(),
+    secrets: z.record(z.string().regex(/^[a-z_]{1,40}$/), SECRET_VALUE),
+    settings: providerSettings.optional(),
+    code: z.string().regex(/^\d{6}$/, 'a 6-digit code'),
+  })
+  .strict();
+export type PaymentProviderCreateBody = z.infer<typeof paymentProviderCreateSchema>;
+
+export const paymentProviderUpdateSchema = z
+  .object({
+    label: z.string().trim().min(1).max(80).optional(),
+    mode: z.enum(['test', 'live']).optional(),
+    key_id: z.string().trim().min(1).max(200).optional(),
+    secrets: z.record(z.string().regex(/^[a-z_]{1,40}$/), SECRET_VALUE).optional(),
+    settings: providerSettings.optional(),
+    code: z
+      .string()
+      .regex(/^\d{6}$/, 'a 6-digit code')
+      .optional(),
+  })
+  .strict();
+export type PaymentProviderUpdateBody = z.infer<typeof paymentProviderUpdateSchema>;
+
+export const paymentRoutingSchema = z
+  .object({
+    rules: z
+      .array(
+        z
+          .object({
+            provider_id: z.uuid(),
+            currency: z
+              .string()
+              .regex(/^[A-Z]{3}$/)
+              .nullable()
+              .optional(),
+            country: z
+              .string()
+              .regex(/^[A-Z]{2}$/)
+              .nullable()
+              .optional(),
+          })
+          .strict(),
+      )
+      .max(50),
+  })
+  .strict();
+export type PaymentRoutingBody = z.infer<typeof paymentRoutingSchema>;
+
+export const providerIdParam = z.object({ id: z.uuid() }).strict();
+
 /** Request shapes of the operator console (contract tag Operator). */
 export const operatorLoginSchema = z
   .object({

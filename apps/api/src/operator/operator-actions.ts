@@ -37,6 +37,15 @@ export const OPERATOR_ACTIONS = [
   'operator.support.session_started',
   'operator.support.session_ended',
   'operator.support.request',
+  // M6-BILL-01 (ED-85): the payment providers and the routing rules (the console)
+  'operator.billing.provider_added',
+  'operator.billing.provider_updated',
+  'operator.billing.provider_keys_changed',
+  'operator.billing.provider_tested',
+  'operator.billing.provider_enabled',
+  'operator.billing.provider_disabled',
+  'operator.billing.provider_removed',
+  'operator.billing.routing_updated',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

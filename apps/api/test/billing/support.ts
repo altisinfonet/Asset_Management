@@ -26,7 +26,11 @@ export class OperatorClient {
     readonly ip: string = freshIp(),
   ) {}
 
-  async request(method: 'GET' | 'POST' | 'PUT', url: string, body?: unknown): Promise<Resp> {
+  async request(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    url: string,
+    body?: unknown,
+  ): Promise<Resp> {
     const headers: Record<string, string> = { 'x-forwarded-for': this.ip };
     if (this.cookie) headers.cookie = this.cookie;
     if (method !== 'GET' && this.csrf) headers['x-csrf-token'] = this.csrf;
@@ -55,6 +59,13 @@ export class OperatorClient {
   get = (url: string) => this.request('GET', url);
   post = (url: string, body?: unknown) => this.request('POST', url, body);
   put = (url: string, body: unknown) => this.request('PUT', url, body);
+  patch = (url: string, body: unknown) => this.request('PATCH', url, body);
+  del = (url: string) => this.request('DELETE', url);
+}
+
+/** The operator's authenticator code offset steps from now (each code is accepted once, in increasing steps). */
+export function operatorCode(creds: IssuedOperatorCredentials, offset = 0): string {
+  return hotp(base32Decode(creds.totpSecret), totpStep(Date.now()) + offset);
 }
 
 /** A new operator account (as the CLI makes it) signed in on a fresh operator client. */
@@ -74,7 +85,8 @@ export async function signedInOperator(app: NestFastifyApplication, label = 'bil
   const res = await op.post('/v1/operator/auth/login', {
     email: creds.email,
     password: creds.password,
-    code: hotp(base32Decode(creds.totpSecret), totpStep(Date.now())),
+    // one step back, so that the steps now and next are left for the actions that ask for the code again (ED-82, ED-85)
+    code: hotp(base32Decode(creds.totpSecret), totpStep(Date.now()) - 1),
   });
   if (res.status !== 200) throw new Error(`operator sign-in failed: ${res.status} ${res.raw}`);
   op.csrf = res.body.csrf_token;

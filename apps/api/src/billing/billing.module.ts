@@ -1,49 +1,44 @@
 import { Inject, Logger, Module, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AuthModule } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
-import { type AppConfig, paymentProviderName, planReminderDays } from '../config/env.js';
-import { IdentityDb } from '../identity/index.js';
+import { type AppConfig, planReminderDays } from '../config/env.js';
 import { JobHandlerRegistry } from '../jobs/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { BillingController } from './billing.controller.js';
-import { CardBillingService } from './card-billing.service.js';
 import { CONTRACT_CHECK_JOB, runContractCheck } from './contract-check.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
-import { createPaymentProvider, PAYMENT_PROVIDER } from './payment-provider.js';
+import { BillingEngine } from './engine.service.js';
+import { InvoiceService } from './invoices.js';
 import { PlanService } from './plan.service.js';
-import { RazorpayPaymentProvider } from './razorpay/razorpay-provider.js';
-import { RazorpayWebhookController } from './razorpay-webhook.controller.js';
+import { ProviderRegistry } from './providers.service.js';
+import { PaymentWebhookController } from './razorpay-webhook.controller.js';
 import { UNFINISHED_SIGNUPS_JOB, UnfinishedSignupsSweep } from './unfinished-signups.js';
 
+export const RENEWALS_JOB = 'billing.renewals';
+
 /**
- * Plans and billing (M6-BILL-01/02/03/04/05, ED-77, ED-79): the organisation's plan page, the payment provider seam
- * (Razorpay with `PAYMENT_PROVIDER=razorpay`, plan decision 33; the fake provider in development and tests; none
- * otherwise), card subscriptions and Razorpay's webhook (`CardBillingService`), the control-plane mailer, and the daily
- * contract job of the scheduler (`billing.contract-check`, on the operator role's pool: `OPERATOR_DATABASE_URL`;
- * skipped and logged without it). Needs (global) TenancyService, IdentityDb, the entitlement source and the mail
- * transport; the RateLimitService and SecurityLogService of the auth module.
+ * Plans and billing (M6-BILL-01/02/03/04/05, ED-77, ED-79, ED-85): the organisation's plan page, the payments engine
+ * (our subscriptions, renewals, grace, GST invoices; the providers the operator manages in the console only receive
+ * payments), the providers' webhooks, the control-plane mailer, and three system jobs of the scheduler: the hourly
+ * renewals (`billing.renewals`), the daily sweep of paid but unfinished sign-ups and the daily contract job
+ * (`billing.contract-check`, on the operator role's pool: `OPERATOR_DATABASE_URL`; skipped and logged without it).
  */
 @Module({
   imports: [AuthModule],
-  controllers: [BillingController, RazorpayWebhookController],
+  controllers: [BillingController, PaymentWebhookController],
   providers: [
     PlanService,
-    CardBillingService,
+    ProviderRegistry,
+    InvoiceService,
+    BillingEngine,
     ControlPlaneMailer,
     UnfinishedSignupsSweep,
-    {
-      provide: PAYMENT_PROVIDER,
-      inject: [APP_CONFIG, IdentityDb],
-      useFactory: (config: AppConfig, identity: IdentityDb) =>
-        paymentProviderName(config) === 'razorpay'
-          ? new RazorpayPaymentProvider(config, identity)
-          : createPaymentProvider(config),
-    },
   ],
   exports: [
     PlanService,
-    CardBillingService,
-    PAYMENT_PROVIDER,
+    ProviderRegistry,
+    InvoiceService,
+    BillingEngine,
     ControlPlaneMailer,
     UnfinishedSignupsSweep,
   ],
@@ -57,10 +52,20 @@ export class BillingModule implements OnModuleInit, OnModuleDestroy {
     private readonly mailer: ControlPlaneMailer,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly unfinished: UnfinishedSignupsSweep,
+    private readonly engine: BillingEngine,
   ) {}
 
   onModuleInit(): void {
-    // ED-81 (ED-79 question 5): paid but unfinished sign-ups, cancelled and refunded after 7 days
+    // ED-85: our renewals, every hour
+    this.registry.registerSystem(RENEWALS_JOB, async () => {
+      const r = await this.engine.runRenewals();
+      if (r.charged + r.approvals + r.polled + r.ended + r.lapsed > 0) {
+        this.logger.log(
+          `renewals: ${r.charged} charged, ${r.approvals} approvals asked, ${r.polled} polled, ${r.ended} periods ended, ${r.lapsed} lapsed`,
+        );
+      }
+    });
+    // ED-81 (ED-79 question 5): paid but unfinished sign-ups, ended and refunded after 7 days
     this.registry.registerSystem(UNFINISHED_SIGNUPS_JOB, async () => {
       await this.unfinished.run();
     });

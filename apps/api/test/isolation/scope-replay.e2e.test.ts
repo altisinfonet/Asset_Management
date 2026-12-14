@@ -276,12 +276,29 @@ describe.skipIf(!dbEnabled)(
         'post /v1/plan/checkout/confirm': [
           orgOnly('POST', '/v1/plan/checkout/confirm', {
             razorpay_payment_id: 'pay_REPLAY00000001',
-            razorpay_subscription_id: 'sub_REPLAYofA0001',
+            razorpay_order_id: 'order_REPLAY0000001',
             razorpay_signature: 'ab'.repeat(32),
           }),
         ],
         'post /v1/plan/subscription/cancel': [orgOnly('POST', '/v1/plan/subscription/cancel')],
+        // ED-85: approving a renewal, the invoices' PDFs and the billing details are organisation-wide only
+        'post /v1/plan/subscription/approve-renewal': [
+          orgOnly('POST', '/v1/plan/subscription/approve-renewal'),
+        ],
         'get /v1/plan/invoices': [orgOnly('GET', '/v1/plan/invoices')],
+        'get /v1/plan/invoices/:id/pdf': [
+          orgOnly('GET', '/v1/plan/invoices/0193c1a0-0000-7000-8000-000000000001/pdf'),
+        ],
+        'get /v1/plan/billing-details': [orgOnly('GET', '/v1/plan/billing-details')],
+        'put /v1/plan/billing-details': [
+          orgOnly('PUT', '/v1/plan/billing-details', {
+            legal_name: 'Scoped',
+            address_line1: '1 Street',
+            city: 'Pune',
+            state_code: '27',
+            country: 'IN',
+          }),
+        ],
         'get /v1/onboarding': [orgOnly('GET', '/v1/onboarding')],
         'post /v1/onboarding/start': [orgOnly('POST', '/v1/onboarding/start')],
         'post /v1/onboarding/dismiss': [orgOnly('POST', '/v1/onboarding/dismiss')],
@@ -1178,6 +1195,26 @@ describe.skipIf(!dbEnabled)(
       // M6-TOPS-06 follow-up (ED-83): the Contact support messages, from their control-plane copy (test/operator)
       'get /v1/operator/support-requests':
         'operator console (ED-58, ED-83): no tenant credential is accepted, control-plane rows only (test/operator)',
+      'get /v1/operator/payment-providers':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'post /v1/operator/payment-providers':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'get /v1/operator/payment-providers/:id':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'patch /v1/operator/payment-providers/:id':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'delete /v1/operator/payment-providers/:id':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'post /v1/operator/payment-providers/:id/test':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'post /v1/operator/payment-providers/:id/enable':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'post /v1/operator/payment-providers/:id/disable':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'get /v1/operator/payment-routing':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'put /v1/operator/payment-routing':
+        'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
       'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
       'post /v1/signup':
         'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',
@@ -1196,7 +1233,9 @@ describe.skipIf(!dbEnabled)(
       'post /v1/signup/checkout':
         'pre-tenant: the single-use link is the credential; creates a new organisation (ED-78, test/signup)',
       'post /v1/billing/razorpay/webhook':
-        "public, Razorpay's webhook (ED-79): no tenant credential, the signature is the credential (test/billing/razorpay)",
+        "public, Razorpay's webhook (ED-79, deprecated in ED-85): no tenant credential, the signature is the credential (test/billing/razorpay)",
+      'post /v1/billing/webhooks/:providerId':
+        "public, a payment provider's webhook (ED-85): no tenant credential, the signature is the credential (test/billing/payments)",
       'get /healthz': 'probe: no tenant data',
       'get /readyz': 'probe: no tenant data',
       'get /v1/health': 'probe: no tenant data',

@@ -1,12 +1,12 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * Razorpay's signatures (ED-79), checked in constant time. Pure, for the unit tests.
+ * Razorpay's signatures (ED-79, ED-85), checked in constant time. Pure, for the unit tests.
  *
- *  - Checkout of a subscription (razorpay.com/docs/payments/subscriptions/integration-guide, "verify payment
- *    signature"): `razorpay_signature` = hex HMAC-SHA256 of `razorpay_payment_id + "|" + subscription_id` under the
- *    KEY SECRET. The subscription id is OURS (the one this server created for the organisation), never the one the
- *    browser sent back.
+ *  - Checkout of an ORDER (razorpay.com/docs/payments/payment-gateway/web-integration/standard, "verify payment
+ *    signature"; recurring payments use the same Checkout): `razorpay_signature` = hex HMAC-SHA256 of
+ *    `order_id + "|" + razorpay_payment_id` under the KEY SECRET. The order id is OURS (the one this server created
+ *    for the payment), never the one the browser sent back.
  *  - Webhooks (razorpay.com/docs/webhooks/validate-test): `X-Razorpay-Signature` = hex HMAC-SHA256 of the raw request
  *    body under the WEBHOOK SECRET (a different secret, set on the dashboard's webhook).
  */
@@ -22,13 +22,13 @@ export function signatureMatches(expectedHex: string, received: unknown): boolea
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function verifyCheckoutSignature(
+export function verifyOrderSignature(
   keySecret: string,
+  orderId: string,
   paymentId: string,
-  subscriptionId: string,
   signature: unknown,
 ): boolean {
-  return signatureMatches(hmacHex(keySecret, `${paymentId}|${subscriptionId}`), signature);
+  return signatureMatches(hmacHex(keySecret, `${orderId}|${paymentId}`), signature);
 }
 
 export function verifyWebhookSignature(

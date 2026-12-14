@@ -162,6 +162,21 @@ The lawyer and the pictures take the longest.
       month or ₹1,09,990 a year (before GST). The test-mode plans exist; I create the live ones when the live keys
       arrive.
 
+### Payments of 0.7.0 (ED-85, plan decision 36)
+
+- [ ] **Company details for the GST invoices**: the legal name, the registered address, the **GSTIN** and the **state**
+      (it decides CGST + SGST or IGST). They go into `BILLING_SUPPLIER_LEGAL_NAME`, `BILLING_SUPPLIER_ADDRESS`,
+      `BILLING_SUPPLIER_GSTIN`, `BILLING_SUPPLIER_STATE_CODE` before live mode.
+- [ ] **Ask your accountant**: the SAC (we use **998314**) and 18 % GST; whether to file a **Letter of Undertaking**
+      for customers abroad (exports without IGST); whether the PDF needs a digital signature; the invoice number
+      prefix (`AT/2627/00001`).
+- [ ] **Razorpay**: ask Razorpay to activate **recurring payments** (card e-mandate and UPI AutoPay) on the account;
+      then in the operator console **Payment providers > Add provider** with the test keys (and later the live keys),
+      set the webhook URL it shows on the Razorpay dashboard, **Test connection**, **Enable** (razorpay.md section 2).
+- [ ] **Cancel the 0.6.x test subscriptions** on the Razorpay test dashboard (Subscriptions; they are no longer used).
+- [ ] **Stripe, Cashfree, PayU** (phase 2): open the accounts you want; the keys are added in the console.
+- [ ] Answer ED-85's questions 1-8 (built as recommended meanwhile).
+
 ## 5. Later (M5-M6, the Cloud launch)
 
 - [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal

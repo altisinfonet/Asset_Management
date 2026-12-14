@@ -164,7 +164,29 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
   scheduler needs `OPERATOR_DATABASE_URL` for it (skipped and logged without).
 - After the grace the **Free limits** apply (adding beyond them is refused; nothing is deleted or locked). Set a new
   contract end to restore the plan.
+- **The subscription** (ED-85): when the organisation pays online, the dialog shows it read-only: **Paid through** the
+  provider (its label and kind), the status (active, approval needed, payment failed, in grace, cancelled, lapsed), the
+  next renewal, the saved payment method and the grace end.
 
+## 6c. Payment providers (ED-85)
+
+**Payment providers** (in the console's menu) is where the payment companies that take our customers' payments are set
+up. Providers only receive payments: plans, prices, renewals and invoices are ours ([payments.md](payments.md)).
+
+- **Add provider**: choose the type (Razorpay now; Stripe, Cashfree and PayU say "Coming soon"; Fake only on test
+  stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret), optionally restrict the first
+  payment to card or UPI, then your **authenticator code** again. It is saved **disabled**. The page then shows the
+  provider's **webhook URL**: set it, with the webhook secret, on the provider's dashboard ([razorpay.md](razorpay.md)).
+- The list shows each provider's mode (test or live), status, key id, the secrets as `•••• last4` (never more), the last
+  connection test and what uses it (subscriptions, saved payment methods, pending payments). **Actions** (⋯): **Test
+  connection**, **Enable** (only after a passing test), **Disable** (no new checkout; subscriptions already on it keep
+  renewing), **Change keys** (the code again; the test must be repeated), **Rename**, **Copy webhook URL**, **Remove**
+  (refused while anything uses it, with the counts: disable it instead).
+- **Routing rules**: an ordered list; a new checkout goes through the first enabled provider whose currency and country
+  match (any = blank). With no rule, the oldest enabled provider takes every checkout. The customer never chooses.
+- Every change is in the audit log (`operator.billing.provider_added`, `_updated`, `_keys_changed`, `_tested`,
+  `_enabled`, `_disabled`, `_removed`, `operator.billing.routing_updated`), with the last 4 characters of a secret at
+  most. Wrong authenticator codes count like failed sign-ins.
 ## 6b. Sign-ups (ED-78)
 
 **Sign-ups** (in the console's menu) shows the **funnel** card and the **Paid but unfinished sign-ups** (ED-81). The

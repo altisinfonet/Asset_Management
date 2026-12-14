@@ -3960,6 +3960,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   8. **Subscriptions run 10 years** (120 monthly or 10 yearly charges) and then complete (the plan then ends like a
      cancellation). Founder question, recommendation: fine for the launch.
 - **Milestone.** M6 (unreleased, in 0.6.3).
+- **Superseded in part 2026-12-14 by ED-85** (founder, plan decision 36): Razorpay Subscriptions, the Razorpay plans, the `RAZORPAY_*` keys of the api and Razorpay's invoices are replaced by our own subscriptions, prices, renewals on a saved payment method and GST invoices; the providers are managed in the operator console. The verification of the browser's answer, the webhook's signature and replay rules, the grace, cancel at the period end, no proration and the soft limit carry over.
 
 ## ED-80. Delete my account: switched off at once, erased after 7 days by the scheduler, cancellable from the mail, the last Administrator refused
 
@@ -4658,3 +4659,157 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Later.** A configurable mail hour; per-location zones (an organisation spread over zones); the scheduler
   filtering organisations by zone.
 - **Milestone.** M6 (unreleased, in 0.6.9).
+
+## ED-85. Several payment providers that only receive payments: operator-managed providers and routing, our own subscriptions, renewals on a saved payment method (RBI e-mandates), GST invoices and credit notes
+
+- **Context** (M6-BILL-01/03/05; founder decision 2026-12-14, plan decision 36, amending decision 33; unreleased, in
+  0.7.0, AUDIT B.93). ED-79 let **Razorpay Subscriptions** do the billing: plans and prices lived in Razorpay, Razorpay
+  charged the renewals, made the invoices and retried. The founder decided on 2026-12-14: (1) several providers
+  (Razorpay now; Stripe, Cashfree and PayU in phase 2), (2) the **operator** manages them in the console, (3) the
+  operator sets **routing rules** (the customer sees one checkout), (4) providers **only receive payments**: plans,
+  prices, subscriptions, renewals, the grace and dunning are ours, (5) renewals are **charged by us on a saved payment
+  method** within India's e-mandate rules, (6) **our own GST invoices**, (7) refunds go through the provider that took
+  the payment, (8) the test-mode Razorpay subscriptions are simply cancelled (no live customer exists).
+- **Decision.**
+  - **The adapter** (`apps/api/src/billing/adapters/adapter.ts`, `PaymentProviderAdapter`): `createCheckout` (a payment
+    the customer makes in the browser, with the terms of a mandate for the renewals), `verifyCheckout` (the browser's
+    answer, checked against OUR order and amount; the payment fetched from the provider), `chargeMandate` (a renewal),
+    `fetchPayment`, `parseWebhook` (signature over the raw body first, then a neutral fact: payment, mandate, refund),
+    `refund`, `cancelMandate`, `testConnection`, `autoDebitLimit(currency)`. Built: **Razorpay** (recurring payments) and
+    the **fake** provider (development, tests, the mock; takes no money; refused in production). Phase 2 stubs with
+    their TODOs: `adapters/phase2.ts` (Stripe SetupIntent/off-session PaymentIntents, Cashfree, PayU standing
+    instructions) and their credential fields.
+  - **Razorpay through recurring payments, no Subscriptions or Plans** ([razorpay.md](razorpay.md)): the first payment
+    is the authorisation transaction: a Razorpay customer (`POST /v1/customers`, with the payer's mobile number), an
+    order with a `token` object (`max_amount` = the renewal amount, `expire_at` 10 years, `frequency` monthly or
+    yearly, `payment_capture: true`), Razorpay Checkout with `order_id`, `customer_id`, `recurring`. The handler's
+    `razorpay_signature` is HMAC-SHA256 of `order_id|payment_id` under the key secret, compared with OUR order id;
+    the payment is fetched (captured or authorised, our order, our amount) and its `token_id` is the mandate. A
+    renewal is an order plus `POST /v1/payments/create/recurring` on the token; Razorpay sends the pre-debit
+    notification and debits after it; the result comes by the `payment.captured` / `payment.failed` webhook or by our
+    polling of the order. Found by the live check against test mode: **a card mandate needs the customer's contact
+    number** ("The contact field is required for recurring links"): the billing details and the checkouts take a
+    mobile number (migration 0790); without one the order is limited to UPI AutoPay.
+  - **Providers in the operator console** (`identity.payment_provider`, migration 0780): kind, label, mode (from the
+    key id: `rzp_test_` / `rzp_live_`), status, the public key id, the secrets as EnvelopeSecretBox ciphertext (context
+    `payment-provider:<id>`), only their last 4 characters kept in clear, settings (Razorpay: restrict the first
+    payment to card or UPI), the last connection test. **No provider key in the environment any more**: the api reads
+    providers from the database only; `RAZORPAY_KEY_ID` / `_SECRET` / `_WEBHOOK_SECRET` remain for development only
+    (`cli billing:provider-import-env` copies them into a disabled console provider; the live check reads them).
+    `PAYMENT_PROVIDER` is a switch: `none` (no online checkout), `fake` or unset outside production (the built-in
+    fake provider when no console provider routes), `razorpay` (0.6.x: now the same as unset in production).
+    Operations: list, add (DISABLED; asks the operator's **authenticator code again**, as a support session does,
+    ED-82; wrong codes count like failed sign-ins), get, change (label, settings; new keys need the code again and
+    clear the last test), test (a harmless authenticated read), enable (only after a passing test), disable, remove.
+    **Remove** only when no subscription, mandate or pending payment uses it (`409 provider-in-use` with the counts),
+    otherwise disable. **Disable**: no new checkout; subscriptions on it keep renewing on their mandates (founder
+    question 1). Every change is in the operator audit log (`operator.billing.provider_*`,
+    `operator.billing.routing_updated`; the last 4 characters only). Each provider has its own webhook URL
+    `/v1/billing/webhooks/{providerId}` (shown with a copy button; `API_PUBLIC_URL`, else `WEB_BASE_URL`).
+  - **Routing** (`identity.payment_route`): an ordered list; a new checkout goes through the first ENABLED provider
+    whose currency and country match (`null` = any); no rule at all = the oldest enabled provider. The customer's
+    country is its billing details', else `BILLING_DEFAULT_COUNTRY` (IN, the cell's). Existing subscriptions are
+    always charged by their own provider.
+  - **Prices are ours** (`apps/api/src/billing/catalogue.ts`, plan decision 34, before GST, minor units): Starter INR
+    3,499 / 34,990, Pro INR 10,999 / 1,09,990. A currency without prices (USD today) cannot be bought. Editable in code
+    (founder question 2), not yet by the operator.
+  - **Our subscription** (`identity.plan_subscription`, reference `sub_` + 32 hex digits): plan, interval, currency,
+    price, provider, mandate, status `incomplete` / `active` / `pending_approval` / `past_due` / `grace` /
+    `cancelled` / `lapsed` / `replaced` / `abandoned`, the current period, `next_charge_at`, attempts, grace end. The
+    plan row (`identity.tenant_plan`) stays the one entitlement source (ED-77): a paid first payment writes it
+    (`payment = card`, the provider kind, the reference); the end of an unpaid period sets its contract end and
+    grace, so ED-77's rule moves the organisation to the Free limits after the grace even if no job runs. The soft
+    limit (ED-79/ED-81) is unchanged.
+  - **Payments** (`identity.billing_payment`): taxable, tax and total in minor units; at most one open or paid payment
+    per subscription and period (a partial unique index): the renewal is idempotent per period. **Mandates**
+    (`identity.payment_mandate`): customer and token ids, method, label (e.g. "Visa ending 1111"), the maximum amount.
+  - **Renewal timing vs RBI** (`billing.renewals`, every hour, on the sign-in pool; `runRenewals(now)` takes the
+    clock): a charge on the mandate is requested `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date. RBI's
+    e-mandate framework needs a pre-debit notification at least 24 hours before each debit; Razorpay sends it when the
+    recurring payment is created and debits after it (24 to 36 hours for cards, T+1 for UPI), so 48 hours lets the debit
+    land before the period ends. We also mail our own notice ("Your plan renews on ..."). **Above the limit of automatic
+    debits** (RBI: INR 15,000 a debit without additional authentication, `BILLING_AFA_LIMIT_MINOR`; a yearly plan with
+    GST is above it), or without an active mandate, **we never debit automatically**: `BILLING_APPROVAL_LEAD_DAYS` (7)
+    before the renewal date the subscription is `pending_approval`, the payer gets "Approve your renewal", and
+    `POST /v1/plan/subscription/approve-renewal` opens a Checkout for the renewal (the customer authenticates it and
+    the mandate is renewed). Claims are made by clearing `next_charge_at` in the statement that selects the row, so two
+    schedulers never charge twice.
+  - **Dunning and grace**: a failed charge = `past_due`, new attempts after `BILLING_RETRY_HOURS` (48, 72) while the
+    grace lasts; at the period end unpaid = `grace` for `BILLING_PAYMENT_GRACE_DAYS` (7; the Administrators'
+    `plan.payment_failed` notification and a mail); "Pay now" works during the grace; at its end `lapsed` (mail). Cancel
+    = at the period end (no renewal asked; the mandate cancelled at the end). Change plan = a new subscription that
+    replaces the current one once paid (no proration, as ED-79; the old mandate is cancelled).
+  - **Invoices and GST** (`identity.billing_invoice`, `identity.invoice_series`): one GST tax invoice per paid payment,
+    issued in the SAME transaction (its number taken from the series row of the kind and financial year, April to
+    March, India time; the row stays locked until commit, so a rolled-back payment gives its number back: unique and
+    consecutive, rule 46). Numbers `AT/2627/00001`, credit notes `CN/2627/00001` (16 characters at most). Supplier from
+    configuration (`BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE`; placeholders until the founder
+    gives them), the customer's billing details (legal name, address, GST state, optional GSTIN checked with its check
+    character, invoice email, mobile), SAC `BILLING_SAC_CODE` (998314), 18 % (`BILLING_GST_RATE_BP`): the customer's
+    state = the supplier's → CGST + SGST (half each, the odd paisa on SGST); another state → IGST; no address on
+    record → the supplier's state; outside India → an export without tax (LUT, founder question 6). The details are
+    copied onto the invoice as issued. The PDF (pdfkit, standard fonts; ADR 0007's boundary now allows this one file)
+    is stored under a reserved owner id of the storage key scheme, mailed, listed in Settings > Plan and billing >
+    Invoices and downloadable (`GET /v1/plan/invoices/{id}/pdf`). Invoices are **not** deleted with the organisation
+    (statutory retention; their own copy of the details; no foreign key to it).
+  - **Refunds** go through the provider that took the payment (receiving a payment includes giving it back): the sweep
+    of paid but unfinished sign-ups (ED-81) cancels the mandate, refunds the first payment in full and issues a credit
+    note. No other automatic refund (Change plan has no proration).
+  - **Webhooks** (`POST /v1/billing/webhooks/{providerId}`, public): the provider's signature over the raw body first;
+    event ids recorded once **per provider** (`identity.payment_event`, no payload); the payment looked up in OUR table
+    by the provider's ids and its state fetched from the provider; provider unreachable = `502`, nothing recorded. The
+    0.6.x URL `/v1/billing/razorpay/webhook` is deprecated and goes to the oldest console Razorpay provider.
+  - **Public API, compatible** (ED-76): `ProviderCheckout` gains `provider_id`, `checkout_id`, `order_id`,
+    `customer_id`, `recurring`, `amount`, `currency`, `prefill.contact`; its `subscription_id` is deprecated (now our
+    reference). `CardSubscription` gains the renewal fields and new status values; `update_payment_url` is
+    deprecated (always `null`). The confirmation and the paid creations take `checkout_id`, `razorpay_order_id`,
+    `provider_response` and `phone`; `razorpay_subscription_id` is deprecated and ignored. `PlanInvoice` is now our
+    invoice (number, kind, taxes); its `url` the PDF. New: `approveOrganisationRenewal`, billing details (get, set),
+    `downloadOrganisationInvoice`, `receivePaymentWebhook`; ten operator operations. Deprecated members are removed
+    not before 2027-06-14.
+  - **Roles** (migrations 0780, 0790; the role audit checks the exact sets): `app_identity` SELECT on providers and
+    routes (never writes them) and SELECT, INSERT, UPDATE on the rest; `app_operator` writes providers and routes and
+    reads subscriptions, mandates and payments (which provider an organisation uses; the counts of a removal; the
+    unfinished sign-ups), column UPDATE of the manual refund's resolution; `app_retention` deletes the organisation's
+    subscriptions, mandates, payments, events and billing details, never invoices. No tenant role has any grant.
+  - **Migration of test data** (founder point 8): the `identity.billing_subscription` rows of 0.6.x (Razorpay
+    Subscriptions, test mode only) are left as they are and no longer read; the founder cancels them on the Razorpay
+    test dashboard (m6-checklist). The table is dropped in a later contract step.
+- **Rationale.** Owning the subscription makes several providers possible without each one's billing model, keeps one
+  entitlement source, and lets us issue GST invoices with our own numbering. Charging a saved mandate early enough
+  for the pre-debit notice, and asking the customer above INR 15,000 instead of attempting a debit that needs
+  authentication, follows RBI's e-mandate framework without depending on bank-side links. Taking the invoice number
+  inside the payment's transaction is the simplest way to a gap-free series under concurrency.
+- **Consequences.** Migrations 0780, 0790. Settings `BILLING_DEBIT_LEAD_HOURS`, `BILLING_APPROVAL_LEAD_DAYS`,
+  `BILLING_AFA_LIMIT_MINOR`, `BILLING_RETRY_HOURS`, `BILLING_DEFAULT_COUNTRY`, `BILLING_SUPPLIER_*`, `BILLING_SAC_CODE`,
+  `BILLING_GST_RATE_BP`, `BILLING_INVOICE_PREFIX`, `BILLING_CREDIT_NOTE_PREFIX`, `API_PUBLIC_URL`; the
+  `RAZORPAY_PLAN_*` settings and `cli billing:razorpay-sync-plans` are removed; `cli billing:provider-import-env`
+  (development). Scheduler job `billing.renewals` (hourly). Contract block `[M6-PAYMENTS]` (360 operations), problem
+  codes `provider-in-use` (409) and `provider-not-available` (422). Web: operator Payment providers page (add with
+  the code step, test, enable, disable, change keys, remove, routing rules), the provider in the Plan dialog;
+  Settings > Plan and billing: renewal state, Approve your renewal / Pay now, billing details, invoices with PDFs.
+  Tests: e2e `test/billing/payments.e2e.test.ts` (16) and `test/billing/razorpay.e2e.test.ts` (12), direct and
+  through PgBouncer; unit tests of the adapter on recorded fixtures, GST, numbering, timing; isolation harness
+  registrations; web unit and mock e2e. The live check against Razorpay test mode: 10 of 10 (2026-12-14). Proposed
+  version **0.7.0** (a new billing model; founder question 7).
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **A disabled provider's existing mandates** keep renewing until the operator moves them. Recommendation: keep;
+     to move a customer, the customer pays once through the new provider (Change plan or Approve), which replaces the
+     old mandate. An operator "migrate" action is phase 2.
+  2. **Price changes** are made in `catalogue.ts` (a release). A renewal is charged at the catalogue's price of the
+     renewal day. Recommendation: before any increase, mail the customers 30 days ahead (and an increase above the
+     mandate's maximum makes the next renewal an approval anyway); an operator price editor when prices change often.
+  3. **48 hours ahead** for card and UPI debits, **7 days** ahead for approvals, retries after 48 and 72 hours, 7
+     days' grace. Recommendation: keep; all are settings.
+  4. **The supplier's details** (legal name, address, GSTIN, state) and the **SAC 998314** for the invoices.
+     Recommendation: confirm the SAC and the 18 % with the accountant (FOUNDER-TODO) before live mode; invoices are
+     not issued with placeholders in production (set the settings first).
+  5. **A digital signature on the PDF**: a GST invoice issued electronically needs a signature or a digital
+     signature (rule 46(q)). Recommendation: "Authorised signatory" text now; add a DSC-signed PDF or e-invoicing (IRN,
+     mandatory above INR 5 crore turnover) when the turnover nears it.
+  6. **Customers abroad**: exports of services are zero-rated; invoiced without IGST under a Letter of Undertaking.
+     Recommendation: file the LUT (yearly) before selling abroad; USD prices when wanted (the routing is ready).
+  7. **Version 0.7.0** for this change. Recommendation: yes (a new billing model and migrations).
+  8. **Refunds by hand** (partial, goodwill) are done on the provider's dashboard and need a credit note.
+     Recommendation: add an operator "Refund" action with the credit note in phase 2.
+- **Milestone.** M6 (unreleased, in 0.7.0).

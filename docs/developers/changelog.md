@@ -10,6 +10,27 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.7.0) - Payments: several providers, our renewals and GST invoices
+
+ED-85. 360 operations.
+
+- **Added:** `POST /v1/plan/subscription/approve-renewal` (`approveOrganisationRenewal`), `GET`/`PUT
+  /v1/plan/billing-details` (`BillingDetails`, `BillingDetailsUpdate`), `GET /v1/plan/invoices/{id}/pdf`
+  (`application/pdf`), `POST /v1/billing/webhooks/{providerId}` (a provider's webhook); problem codes
+  `provider-in-use` (409) and `provider-not-available` (422); ten operator operations (`/v1/operator/payment-providers`,
+  `/v1/operator/payment-routing`).
+- **Changed, compatible:** `ProviderCheckout` gains `provider_id`, `checkout_id`, `order_id`, `customer_id`,
+  `recurring`, `amount`, `currency`, `prefill.contact`; `provider` and `payment_provider` gain values.
+  `CardSubscription` gains `current_period_start`, `approval_required`, `renewal_in_progress`, `next_charge_on`,
+  `grace_ends_on`, `renewal_amount`, `currency`, `payment_method`, new `status` values and the `payment_state`
+  `approval_required`. `PlanCheckoutConfirm` needs `checkout_id` or `razorpay_order_id` (instead of
+  `razorpay_subscription_id`) and takes `provider_response`; `PlanCheckout`, `SignupCheckout` and
+  `NewOrganisationCreate` take `phone` (and the latter two `checkout_id`, `razorpay_order_id`, `provider_response`).
+  `PlanInvoice` is now our GST invoice or credit note (`number`, `kind`, taxes; `url` = its PDF).
+- **Deprecated** (removal not before **2027-06-14**): `ProviderCheckout.subscription_id` (now our reference),
+  `CardSubscription.update_payment_url` (always `null`), the `razorpay_subscription_id` request members (ignored),
+  `POST /v1/billing/razorpay/webhook` (use the provider's own URL).
+
 ## 0.6.9 - 2026-12-14 - Time zones
 
 Every organisation has a time zone (ED-84): its day ("today", overdue, due today, the days of reports and date

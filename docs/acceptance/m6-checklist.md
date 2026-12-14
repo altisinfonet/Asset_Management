@@ -89,6 +89,8 @@ the operators about approvals (4; moot since 0.6.7, there are no approvals), `SI
 
 ## Razorpay test mode (0.6.3)
 
+> **Superseded in 0.7.0** (ED-85): Razorpay Subscriptions, the `RAZORPAY_PLAN_*` settings and `billing:razorpay-sync-plans` are gone; use the section **Payments: providers, renewals and GST invoices (0.7.0)** below. Kept as the record of the 0.6.3 run.
+
 Card plans paid through Razorpay (M6-BILL-01, M6-BILL-03; ED-79; runbook
 [razorpay.md](../engineering/razorpay.md); user guide [21](../guides/21-plans-and-billing.md), "Paying with Razorpay").
 About 60 minutes. Everything here is in Razorpay's **Test mode**: no real money moves, and the test cards and UPI ids
@@ -159,6 +161,28 @@ The recommendations are built; say yes or change them: prices and running the sy
 proration on Change plan (2), 7 days of grace after a failed payment (3), the GST settings in Razorpay before live mode
 (4), paid but unfinished sign-ups checked weekly in the dashboard (5), the soft-limit numbers 30 days and 20 % (6),
 international cards and UPI AutoPay limits (7), 10-year subscriptions (8).
+
+## Payments: providers, renewals and GST invoices (0.7.0)
+
+ED-85, plan decision 36. On the local stack the built-in fake provider takes no money; with Razorpay test keys add a
+Razorpay provider in the console first.
+
+| #   | Do | Expected | OK? |
+| --- | --- | --- | --- |
+| P1  | Operator console > **Payment providers** > **Add provider** > Razorpay; your test key id, key secret, a webhook secret; your authenticator code | Saved **disabled**; the secrets show as `•••• last4` only; the webhook URL is shown | |
+| P2  | Set that webhook URL and secret on the Razorpay **test** dashboard (razorpay.md section 2); **Actions > Test connection**, then **Enable** | Test passes; the provider is **Enabled**; the audit log lists each step without any key | |
+| P3  | **Routing rules**: add the provider for INR, Save | The rule is listed; checkouts now go through it | |
+| P4  | **Actions > Remove** on the enabled provider after P6 | Refused: "still used by 1 subscription(s) ..."; **Disable** instead works | |
+| P5  | In the app, Settings > Plan and billing > **Billing details**: your test organisation's details with a state and a mobile number; Save. Try a wrong GSTIN | Saved; a wrong GSTIN is refused | |
+| P6  | **Upgrade to Starter** (monthly), pay in Razorpay Checkout with a test card, approve the mandate | The plan is Starter; "Renews on ..." with the amount incl. GST and "Paid with ..."; an invoice email; **Show invoices** lists AT/.../00001 with CGST + SGST (or IGST for another state); **PDF** downloads it | |
+| P7  | The 0.6.x test subscriptions on the Razorpay test dashboard | Cancel them (they are no longer used) | |
+| P8  | Choose **Starter yearly** on a second test organisation | Paid; the summary later shows **Approve your renewal** 7 days before the renewal (above INR 15,000) instead of a debit | |
+| P9  | Operator console > the organisation's **Plan** | "Paid through Razorpay ..." with the status and the next renewal | |
+
+### Founder decisions to take (ED-85)
+
+1. Supplier details, SAC 998314 and 18 %, LUT (FOUNDER-TODO). 2. Price changes in code with 30 days' notice. 3. 48 h /
+7 days / retries 48 h, 72 h / 7 days' grace. 4.-8. as in ED-85.
 
 ## Delete my account (0.6.5)
 

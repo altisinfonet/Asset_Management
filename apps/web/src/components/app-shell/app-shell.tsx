@@ -19,6 +19,7 @@ import {
   ScanLine,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Upload,
   User,
   Users,
@@ -413,6 +414,13 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
             onSelect: () => router.push(routes.security),
           },
           {
+            id: 'preferences',
+            label: t('palette.preferences'),
+            icon: SlidersHorizontal,
+            keywords: ['language', 'time zone', 'date', 'number', 'format', 'regional', 'locale'],
+            onSelect: () => router.push(routes.preferences),
+          },
+          {
             id: 'notification-settings',
             label: t('palette.notificationSettings'),
             icon: Bell,
@@ -754,6 +762,12 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                 {support ? null : (
                   <>
                     <DropdownMenuItem asChild>
+                      <Link href={routes.preferences}>
+                        <SlidersHorizontal aria-hidden className="size-4" />
+                        {t('topbar.preferences')}
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
                       <Link href={routes.security}>
                         <ShieldCheck aria-hidden className="size-4" />
                         {t('topbar.security')}
@@ -937,6 +951,9 @@ export function breadcrumbTrail(pathname: string, t: ReturnType<typeof useT>): C
   }
   if (pathname === '/account/security') {
     return [{ label: t('nav.account') }, { label: t('security.title') }];
+  }
+  if (pathname === '/account/preferences') {
+    return [{ label: t('nav.account') }, { label: t('accountPreferences.title') }];
   }
   if (pathname === '/help') return [{ label: t('help.title') }];
   if (pathname === '/settings/webhooks/view') {

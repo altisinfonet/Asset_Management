@@ -85,6 +85,7 @@
     "profile": "Perfil",
     "signedInAs": "Sesión iniciada como {name}",
     "security": "Seguridad",
+    "preferences": "Preferencias",
     "notificationSettings": "Configuración de notificaciones",
     "shortcuts": "Atajos de teclado"
   },
@@ -112,6 +113,7 @@
     "importSnipeit": "Importar desde Snipe-IT",
     "loanerDesk": "Mostrador de préstamos: prestar y recibir equipos",
     "security": "Seguridad de la cuenta",
+    "preferences": "Preferencias de la cuenta",
     "notificationSettings": "Configuración de notificaciones",
     "shortcuts": "Atajos de teclado",
     "signOut": "Cerrar sesión",
@@ -448,7 +450,7 @@
   },
   "security": {
     "title": "Seguridad",
-    "description": "Elija su zona horaria, gestione la verificación en dos pasos y vea dónde tiene la sesión iniciada.",
+    "description": "Gestione la verificación en dos pasos y vea dónde tiene la sesión iniciada.",
     "mfaHeading": "Verificación en dos pasos",
     "mfaOn": "Activada",
     "mfaOff": "Desactivada",
@@ -504,6 +506,10 @@
     "revokedOthers": "Se cerró la sesión en todos los demás dispositivos.",
     "loading": "Cargando dispositivos",
     "loadFailed": "No se pudieron cargar sus dispositivos."
+  },
+  "accountPreferences": {
+    "title": "Preferencias",
+    "description": "Elija su idioma, cómo se escriben para usted las fechas y los números, y su zona horaria."
   },
   "access": {
     "deniedTitle": "No tiene acceso a esta página",
@@ -7186,6 +7192,7 @@
     "organisationLocaleHint": "Cómo se escriben las fechas y los números para todas las personas que no hayan elegido el suyo, y el punto de partida de las importaciones y exportaciones. Los datos almacenados nunca cambian.",
     "onlyEnglish": "Pronto habrá más idiomas. Por ahora todo está en inglés.",
     "sameAsOrganisation": "El mismo que la organización ({name})",
+    "organisationFormat": "Organización: {name}",
     "account": {
       "heading": "Idioma y formato regional",
       "description": "El idioma de la aplicación y de los correos electrónicos que recibe, y cómo se escriben para usted las fechas y los números. Solo cambia cómo se muestran las cosas, nunca los datos.",

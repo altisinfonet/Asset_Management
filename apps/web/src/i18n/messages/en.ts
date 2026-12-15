@@ -135,6 +135,7 @@ export const en = {
     profile: 'Profile',
     signedInAs: 'Signed in as {name}',
     security: 'Security',
+    preferences: 'Preferences',
     notificationSettings: 'Notification settings',
     shortcuts: 'Keyboard shortcuts',
   },
@@ -162,6 +163,7 @@ export const en = {
     importSnipeit: 'Import from Snipe-IT',
     loanerDesk: 'Loaner desk: lend and return devices',
     security: 'Account security',
+    preferences: 'Account preferences',
     notificationSettings: 'Notification settings',
     shortcuts: 'Keyboard shortcuts',
     signOut: 'Sign out',
@@ -477,8 +479,7 @@ export const en = {
   },
   security: {
     title: 'Security',
-    description:
-      'Choose your time zone, manage two-step verification and see where you are signed in.',
+    description: 'Manage two-step verification and see where you are signed in.',
     mfaHeading: 'Two-step verification',
     mfaOn: 'On',
     mfaOff: 'Off',
@@ -540,6 +541,12 @@ export const en = {
     revokedOthers: 'All other devices are signed out.',
     loading: 'Loading devices',
     loadFailed: 'We could not load your devices.',
+  },
+  /** 0.8.1: Account > Preferences, the person's own language, regional format and time zone. */
+  accountPreferences: {
+    title: 'Preferences',
+    description:
+      'Choose your language, how dates and numbers are written for you, and your time zone.',
   },
   access: {
     deniedTitle: 'You do not have access to this page',

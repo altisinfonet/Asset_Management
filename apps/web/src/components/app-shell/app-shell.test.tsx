@@ -44,6 +44,11 @@ describe('AppShell navigation', () => {
       'href',
       '/account/security',
     );
+    // 0.8.1: the language, the regional format and the time zone are on Account > Preferences
+    expect(within(menu).getByRole('menuitem', { name: 'Preferences' })).toHaveAttribute(
+      'href',
+      '/account/preferences',
+    );
     await expectNoA11yViolations(container.ownerDocument.body);
   });
 

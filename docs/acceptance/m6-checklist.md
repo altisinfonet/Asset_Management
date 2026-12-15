@@ -454,7 +454,7 @@ guides [12](../guides/12-set-up-your-organisation.md) and [7](../guides/07-peopl
 | F3  | **Loaners**: a loan due today (in India) seen before and after F2 | While the zone is India, a loan due on India's date is **Due today**; in New York's zone (still the previous day there in the Indian morning) it is **On loan**, or **Overdue** once New York's date is past the due date. Put the zone back to Asia/Kolkata | |
 | F4  | Late in the evening (after 23:00 India time) note a loan due today; look again after midnight India time | **Due today** before midnight, **Overdue** after it (no longer at 05:30) | |
 | F5  | **Reports** | Under the period: "Days are counted in Asia/Kolkata" (the organisation's zone) | |
-| F6  | User menu > **Account** > **Security** > **Time zone**: choose "(UTC+00:00) Europe/London" | Times on an asset's **History** and on the loan desk move back by 5:30 hours; due dates stay the same | |
+| F6  | User menu > **Preferences** > **Time zone**: choose "(UTC+00:00) Europe/London" | Times on an asset's **History** and on the loan desk move back by 5:30 hours; due dates stay the same | |
 | F7  | Choose **Same as the organisation (Asia/Kolkata)** again | The times are back as before | |
 | F8  | Phone: **Me** > **Time zone**, choose a zone, then open an asset's card | Its times are shown in the chosen zone; **Same as the organisation** puts it back | |
 | F9  | In a browser whose computer is set to another time zone (e.g. Europe/Berlin), sign up and create an organisation (or **Create an organisation** in the user menu) | The new organisation's **Settings > Organisation** shows that zone | |

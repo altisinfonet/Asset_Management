@@ -37,7 +37,7 @@ unavailable at 08:00, they go out later the same day; they are never sent twice.
 
 ## Your own time zone
 
-On the web open the user menu (your name, top right), **Account**, **Security**, **Time zone**; on the phone, the **Me**
+On the web open the user menu (your name, top right), **Preferences**, **Time zone**; on the phone, the **Me**
 tab, **Time zone**. The first choice, **Same as the organisation**, follows the organisation's time zone; it is the
 default. Choose another zone when you work somewhere else (guide [7](07-people-and-logins.md), "Your own time zone").
 

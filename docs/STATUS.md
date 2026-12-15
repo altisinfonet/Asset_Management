@@ -1046,7 +1046,7 @@ external pen test wait on the founder.
   date filters and export dates follow it; dates without a time never shift.
 - **Mails at about 08:00 local:** loan alerts, expiry alerts, the digest and the plan limits notices run once per
   organisation and local day from 08:00 there (hourly producers and the ledger `app.daily_job_run`).
-- **A person's own zone:** Account > Security on the web and Me on the phone ("Same as the organisation" or a zone);
+- **A person's own zone:** Account > Preferences (Account > Security until 0.8.0) on the web and Me on the phone ("Same as the organisation" or a zone);
   the apps and the mails to the person show times in it.
 - **Left:** the release.
 
@@ -1140,7 +1140,7 @@ external pen test wait on the founder.
   ([engineering/translations-mobile.md](engineering/translations-mobile.md)).
 - **Part B (ED-87, AUDIT B.101):** the organisation's language and regional format
   (Settings > Organisation, the set-up guide; new organisations from the browser, existing ones English and en-IN),
-  each person's own (Account > Security, `PATCH /v1/auth/me`), `effective_language` / `effective_locale` in `Me` (for
+  each person's own (Account > Preferences since 0.8.1, `PATCH /v1/auth/me`), `effective_language` / `effective_locale` in `Me` (for
   the phone app too), the public `GET /v1/languages` and the operator console's **Languages** (switch a language on,
   mark it beta; only English on), the web's catalogue loading with English fallback and `<html lang dir>`, the language
   list on the sign-in and sign-up pages, every mail, notification and GST invoice PDF through a language lookup with

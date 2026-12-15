@@ -6,7 +6,7 @@ import { importAt, loadApp } from './w3-helpers';
 
 /**
  * ED-87: language and regional format against the mock API: the organisation's (Settings > Organisation), a person's
- * own (Account > Security) changing how dates and numbers are shown, the sign-in page's language list, the operator's
+ * own (Account > Preferences) changing how dates and numbers are shown, the sign-in page's language list, the operator's
  * Languages page, and an import that starts from the organisation's format with its preview.
  */
 
@@ -53,11 +53,11 @@ test.describe('language and regional format', () => {
   test('a person chooses their own format: the page writes numbers and dates their way', async ({
     page,
   }, info) => {
-    await gotoApp(page, '/account/security');
+    await gotoApp(page, '/account/preferences');
     const section = page.getByTestId('account-language');
     await expect(section).toBeVisible();
     await expect(section.getByRole('combobox', { name: /^Date and number format/ })).toHaveValue(
-      'Same as the organisation (English (United States))',
+      'Organisation: English (US)',
     );
     await expect(page.getByTestId('account-language-now')).toContainText('12/15/2026, 1,234.50');
     await settled(page);

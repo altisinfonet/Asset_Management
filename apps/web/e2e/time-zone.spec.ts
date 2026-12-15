@@ -2,7 +2,7 @@ import { violations } from './axe';
 import { assetId, expect, gotoApp, settled, test } from './fixtures';
 
 /**
- * ED-84: the organisation's time zone (Settings > Organisation) and a person's own one (Account > Security), against
+ * ED-84: the organisation's time zone (Settings > Organisation) and a person's own one (Account > Preferences), against
  * the mock API. Times are shown in the person's effective zone: the asset history's times move with it.
  */
 const FMT = (zone: string, at: string) =>
@@ -37,7 +37,7 @@ test.describe('time zones', () => {
     // the organisation's zone (Asia/Kolkata) until the person chooses their own
     await expect(first).toHaveText(FMT('Asia/Kolkata', at));
 
-    await gotoApp(page, '/account/security');
+    await gotoApp(page, '/account/preferences');
     const zone = page.getByRole('combobox', { name: /^Time zone/ });
     await expect(zone).toHaveValue('Same as the organisation (Asia/Kolkata)');
     await settled(page);

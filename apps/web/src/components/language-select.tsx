@@ -10,6 +10,7 @@ import {
   offeredLanguages,
   regionalFormatLabel,
   regionalFormatOptions,
+  regionalFormatShortLabel,
 } from '@/lib/languages';
 
 /** The value of "Same as the organisation" (a person without a choice of their own: `null` in the API). */
@@ -79,7 +80,7 @@ export function LanguageSelect({
 
 /**
  * A searchable regional format select (ED-87): "English (India)" with a sample ("15/12/2026 · 1,234.50"), named in
- * the language the person reads. With `organisationLocale` the first option is "Same as the organisation (...)".
+ * the language the person reads. With `organisationLocale` the first option is "Organisation: English (US)".
  */
 export function RegionalFormatSelect({
   value,
@@ -111,8 +112,9 @@ export function RegionalFormatSelect({
       ? [
           {
             value: SAME_AS_ORGANISATION,
-            label: t('language.sameAsOrganisation', {
-              name: regionalFormatLabel(organisationLocale, language),
+            // "Organisation: English (US)": short enough to read in the closed control (0.8.1)
+            label: t('language.organisationFormat', {
+              name: regionalFormatShortLabel(organisationLocale, language),
             }),
           },
           ...formats,

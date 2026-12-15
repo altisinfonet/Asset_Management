@@ -204,4 +204,23 @@ export function regionalFormatLabel(tag: string, displayLanguage: string): strin
   }
 }
 
+/**
+ * One format's short name ("English (US)", "Englisch (USA)") in `displayLanguage`, for a label that must fit a
+ * control: the region in its short form where CLDR has one, else as `regionalFormatLabel`.
+ */
+export function regionalFormatShortLabel(tag: string, displayLanguage: string): string {
+  try {
+    return regionalFormatName(
+      tag,
+      new Intl.DisplayNames([displayLanguage], {
+        type: 'language',
+        languageDisplay: 'standard',
+        style: 'short',
+      }),
+    );
+  } catch {
+    return regionalFormatLabel(tag, displayLanguage);
+  }
+}
+
 export { languageInfo };

@@ -26,6 +26,8 @@ export interface UserRow {
   status: string;
   locale: string | null;
   timezone: string | null;
+  /** ED-87: the person's own language (null = the organisation's); read-only in `User`, set with `PATCH /v1/auth/me`. */
+  language?: string | null;
   mfa_enabled: boolean;
   last_login_at: Date | null;
   created_at: Date;
@@ -48,6 +50,7 @@ export const userDto = (
   status: u.status,
   locale: u.locale,
   timezone: u.timezone,
+  language: u.language ?? null,
   role_assignments: grants.map(roleAssignmentDto),
   mfa_enabled: u.mfa_enabled,
   last_login_at: u.last_login_at ? u.last_login_at.toISOString() : null,

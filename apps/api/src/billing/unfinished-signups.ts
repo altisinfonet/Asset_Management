@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { PLANS } from '../control-plane/index.js';
 import { IdentityDb } from '../identity/index.js';
+import { mailDate, mailText } from '../mail/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ProviderError, type ProviderKind } from './adapters/adapter.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
@@ -200,15 +201,21 @@ export class UnfinishedSignupsSweep {
     if (!email && c.created_by.startsWith('in_app:')) email = c.created_by.slice('in_app:'.length);
     if (!email) return false;
     const plan = PLANS[c.plan_key]?.name ?? c.plan_key;
-    const paid = c.activated_at.toISOString().slice(0, 10);
+    // ED-87: no organisation exists: English and en-IN (the catalogue's fallback) until a sign-up keeps its language
+    const regional = await this.mailer.regionalFor(null);
+    const t = mailText(regional.language);
+    const vars = { plan, day: mailDate(c.activated_at, regional.locale) };
     return this.mailer.send(email, {
-      title: 'We cancelled your Asset Tracker subscription',
-      body:
+      title: t('billing.unfinished.title'),
+      body: t(
         refund === 'refunded'
-          ? `You paid for the ${plan} plan on ${paid}, but the organisation was never created. We have cancelled the subscription and refunded the payment in full; your bank shows it within 5-7 working days. A credit note follows by mail. To start again, sign up once more.`
-          : `You paid for the ${plan} plan on ${paid}, but the organisation was never created. We have cancelled the subscription and will refund the payment in full within a few working days. To start again, sign up once more.`,
+          ? 'billing.unfinished.body.refunded'
+          : 'billing.unfinished.body.manual',
+        vars,
+      ),
       url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/signup`,
-      ctaLabel: 'Sign up again',
+      ctaLabel: t('billing.cta.signup'),
+      language: regional.language,
     });
   }
 }

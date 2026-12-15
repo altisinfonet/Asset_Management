@@ -1,5 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { dayInZone, formatUtcOffset, utcOffsetMinutes } from '@assettracker/schemas';
+import {
+  DEFAULT_LOCALE,
+  dayInZone,
+  formatDayForFile,
+  formatNumberForFile,
+  formatUtcOffset,
+  localeFormats,
+  utcOffsetMinutes,
+} from '@assettracker/schemas';
 import { z } from 'zod';
 import { AuditLogService, auditLogFilterSchema } from '../audit-log/index.js';
 import type { TenantJobContext } from '../jobs/index.js';
@@ -20,7 +28,7 @@ import { StocktakesService, itemListSchema } from '../stocktakes/index.js';
 import { tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { type ReportDefinition, ReportsService, reportByKey } from '../reports/index.js';
 import { type Cell, CsvWriter, decimalOf } from './csv.js';
-import type { ExportFormat, ExportResource } from './schemas.js';
+import type { ExportFormat, ExportResource, ExportValueFormat } from './schemas.js';
 import { XLSX_CONTENT_TYPE, type XlsxCell, XlsxWriter } from './xlsx.js';
 
 /** Queue names (src/jobs/catalogue.ts). */
@@ -58,11 +66,21 @@ const uuid = z.uuid();
  * (`2026-12-11T23:30:00.000+05:30`, the same instant as `...18:00:00.000Z`), in XLSX the local wall clock (an Excel
  * date-time has no zone).
  */
-export function datetimeCell(at: Date | string, xlsx: boolean, zone: string): XlsxCell {
+export function datetimeCell(
+  at: Date | string,
+  xlsx: boolean,
+  zone: string,
+  values: CsvValues = ISO_VALUES,
+): XlsxCell {
   const d = at instanceof Date ? at : new Date(at);
   if (Number.isNaN(d.getTime())) return null;
   const wall = new Date(d.getTime() + utcOffsetMinutes(zone, d) * 60_000);
   if (xlsx) return { date: wall, dateOnly: false };
+  // ED-87: the regional format's day and a 24-hour time, in the organisation's zone (`15.12.2026 23:30`)
+  if (values.regional) {
+    const iso = wall.toISOString();
+    return { raw: `${formatDayForFile(iso.slice(0, 10), values.locale)} ${iso.slice(11, 16)}` };
+  }
   return `${wall.toISOString().slice(0, 23)}${formatUtcOffset(zone, d)}`;
 }
 
@@ -77,6 +95,36 @@ function customValue(value: unknown): Cell {
 }
 
 const day = (v: unknown): string | null => (typeof v === 'string' ? v.slice(0, 10) : null);
+
+/**
+ * ED-87: how a CSV export writes dates and numbers: machine format (ISO 8601 days, a decimal point, as before 0.8.0)
+ * or the organisation's regional format (its day order and separator, its decimal separator, never a thousands
+ * separator; Latin digits). XLSX cells are typed and are never affected. Text is never touched (a serial number that
+ * looks like a number stays as it is).
+ */
+export interface CsvValues {
+  regional: boolean;
+  locale: string;
+}
+export const ISO_VALUES: CsvValues = { regional: false, locale: DEFAULT_LOCALE };
+
+/** A calendar day (`YYYY-MM-DD`) of a CSV in the value format. */
+export function dayCell(v: string | null | undefined, values: CsvValues = ISO_VALUES): XlsxCell {
+  if (v === null || v === undefined || v === '') return null;
+  return values.regional ? { raw: formatDayForFile(v, values.locale) } : v;
+}
+
+/** A decimal written as text (`1234.50`) of a CSV in the value format. */
+export function decimalCell(text: string | null, values: CsvValues = ISO_VALUES): XlsxCell {
+  if (text === null) return null;
+  return values.regional ? { raw: formatNumberForFile(text, values.locale) } : text;
+}
+
+/** A number of a CSV in the value format. */
+export function numberCell(n: number | null, values: CsvValues = ISO_VALUES): XlsxCell {
+  if (n === null || !Number.isFinite(n)) return null;
+  return values.regional ? { raw: formatNumberForFile(n, values.locale) } : n;
+}
 
 /**
  * `export.run` { tenantId, exportId } (M2-REG-02): reads the list with the stored filters, page by page
@@ -132,13 +180,30 @@ export class ExportRunner {
     const filters = job.filters as Record<string, string>;
     const report = job.resource === 'report' ? (reportByKey(filters.report ?? '') ?? null) : null;
     const zone = await tenantTimeZone(tx);
+    // ED-87: the regional value format applies to CSV only (XLSX cells are typed)
+    const tenantRow = await tx.tenant.findFirst({ select: { locale: true } });
+    const values: CsvValues = {
+      regional: format === 'csv' && (job.value_format as ExportValueFormat) === 'regional',
+      locale: tenantRow?.locale ?? DEFAULT_LOCALE,
+    };
+    const delimiter =
+      values.regional && localeFormats(values.locale).decimal === 'comma' ? ';' : ',';
     const open: Open = (header) =>
       format === 'xlsx'
         ? new XlsxWriter(header, report?.name ?? job.resource)
-        : new CsvWriter(header);
+        : new CsvWriter(header, delimiter);
     try {
       const built = await inSavepoint(tx, () =>
-        this.build(tx, scope, job.resource as ExportResource, filters, job.columns, open, zone),
+        this.build(
+          tx,
+          scope,
+          job.resource as ExportResource,
+          filters,
+          job.columns,
+          open,
+          zone,
+          values,
+        ),
       );
       key = newObjectKey(ctx.tenantId, { variant: format });
       const body = built.toBuffer();
@@ -228,20 +293,21 @@ export class ExportRunner {
     columns: readonly string[],
     open: Open,
     zone: string,
+    values: CsvValues = ISO_VALUES,
   ): Promise<TableWriter> {
     switch (resource) {
       case 'assets':
-        return this.buildAssets(tx, scope, filters, open);
+        return this.buildAssets(tx, scope, filters, open, values);
       case 'people':
         return this.buildPeople(tx, scope, filters, open);
       case 'locations':
-        return this.buildLocations(tx, scope, filters, open);
+        return this.buildLocations(tx, scope, filters, open, values);
       case 'stocktake_items':
-        return this.buildStocktakeItems(scope, filters, open, zone);
+        return this.buildStocktakeItems(scope, filters, open, zone, values);
       case 'report':
-        return this.buildReport(scope, filters, columns, open, zone);
+        return this.buildReport(scope, filters, columns, open, zone, values);
       case 'audit_log':
-        return this.buildAuditLog(tx, filters, open, zone);
+        return this.buildAuditLog(tx, filters, open, zone, values);
     }
   }
 
@@ -259,6 +325,7 @@ export class ExportRunner {
     scope: TxScope,
     filters: Record<string, string>,
     open: Open,
+    values: CsvValues,
   ): Promise<TableWriter> {
     const defs = await tx.custom_field_def.findMany({
       where: { archived_at: null },
@@ -318,13 +385,13 @@ export class ExportRunner {
           ex.location?.name ?? null,
           ex.department?.name ?? null,
           current?.target_name ?? null,
-          current?.expected_return ?? null,
+          dayCell(current?.expected_return, values),
           ex.vendor?.name ?? null,
-          day(a.purchase_date),
-          cost ? decimalOf(cost.amount_minor, cost.currency) : null,
+          dayCell(day(a.purchase_date), values),
+          decimalCell(cost ? decimalOf(cost.amount_minor, cost.currency) : null, values),
           cost?.currency ?? null,
           a.order_number as string | null,
-          day(a.warranty_end),
+          dayCell(day(a.warranty_end), values),
           a.notes as string | null,
           a.label_code as string | null,
           a.archived_at ? 'yes' : 'no',
@@ -392,6 +459,7 @@ export class ExportRunner {
     scope: TxScope,
     filters: Record<string, string>,
     open: Open,
+    values: CsvValues,
   ): Promise<TableWriter> {
     const parsed = locationListSchema.safeParse({ ...filters, limit: String(PAGE) });
     if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
@@ -436,8 +504,14 @@ export class ExportRunner {
           address.region ?? null,
           address.postal_code ?? null,
           address.country ?? null,
-          l.latitude === null || l.latitude === undefined ? null : Number(l.latitude),
-          l.longitude === null || l.longitude === undefined ? null : Number(l.longitude),
+          numberCell(
+            l.latitude === null || l.latitude === undefined ? null : Number(l.latitude),
+            values,
+          ),
+          numberCell(
+            l.longitude === null || l.longitude === undefined ? null : Number(l.longitude),
+            values,
+          ),
           l.notes as string | null,
           l.archived_at ? 'yes' : 'no',
         ]);
@@ -457,6 +531,7 @@ export class ExportRunner {
     filters: Record<string, string>,
     open: Open,
     zone: string,
+    values: CsvValues,
   ): Promise<TableWriter> {
     const { stocktake_id: stocktakeId, ...rest } = filters;
     const parsed = itemListSchema.safeParse({ ...rest, limit: String(PAGE) });
@@ -501,14 +576,14 @@ export class ExportRunner {
           i.expected_location_name,
           i.scanned_location_name,
           i.misplaced ? 'yes' : 'no',
-          i.counted_at ? datetimeCell(i.counted_at, false, zone) : null,
+          i.counted_at ? datetimeCell(i.counted_at, false, zone, values) : null,
           i.counted_by_name,
           i.asset_status_name,
           i.resolution,
           i.resolution_status,
           i.resolution_error,
           i.checked_out?.holder_name ?? null,
-          i.checked_out?.due_on ?? null,
+          dayCell(i.checked_out?.due_on, values),
           i.flagged ? 'yes' : 'no',
         ]);
       }
@@ -529,6 +604,7 @@ export class ExportRunner {
     columns: readonly string[],
     open: Open,
     zone: string,
+    values: CsvValues,
   ): Promise<TableWriter> {
     const { report: key, ...rest } = filters;
     const def = reportByKey(key ?? '');
@@ -539,7 +615,7 @@ export class ExportRunner {
     await this.reports.exportRows(scope, def, rest, (row) => {
       this.add(
         out,
-        cols.map((c) => exportCell(c, row, xlsx, zone)),
+        cols.map((c) => exportCell(c, row, xlsx, zone, values)),
       );
     });
     return out;
@@ -555,6 +631,7 @@ export class ExportRunner {
     filters: Record<string, string>,
     open: Open,
     zone: string,
+    values: CsvValues,
   ): Promise<TableWriter> {
     const parsed = auditLogFilterSchema.safeParse(filters);
     if (!parsed.success) throw new ExportFailure(filterMessage(parsed.error.issues[0]));
@@ -582,7 +659,7 @@ export class ExportRunner {
       });
       for (const e of page.data) {
         this.add(out, [
-          datetimeCell(e.at, xlsx, zone),
+          datetimeCell(e.at, xlsx, zone, values),
           e.actor_name,
           e.actor_type,
           e.actor_user_id,
@@ -627,7 +704,13 @@ export function reportColumns(
  * One cell of a report row: dates as real dates in XLSX and ISO text in CSV, money as a decimal number, the words of
  * a code column.
  */
-export function exportCell(col: ReportColumn, row: Row, xlsx: boolean, zone = 'UTC'): XlsxCell {
+export function exportCell(
+  col: ReportColumn,
+  row: Row,
+  xlsx: boolean,
+  zone = 'UTC',
+  values: CsvValues = ISO_VALUES,
+): XlsxCell {
   const v = row[col.key];
   if (v === null || v === undefined) return null;
   switch (col.type) {
@@ -635,18 +718,18 @@ export function exportCell(col: ReportColumn, row: Row, xlsx: boolean, zone = 'U
       const currency = typeof row.currency === 'string' ? row.currency : null;
       if (!currency) return null;
       const text = decimalOf(Number(v), currency);
-      return xlsx ? Number(text) : text;
+      return xlsx ? Number(text) : decimalCell(text, values);
     }
     case 'date': {
       const d = v instanceof Date ? v : new Date(`${String(v).slice(0, 10)}T00:00:00Z`);
-      return xlsx ? { date: d, dateOnly: true } : d.toISOString().slice(0, 10);
+      return xlsx ? { date: d, dateOnly: true } : dayCell(d.toISOString().slice(0, 10), values);
     }
     case 'datetime': {
-      return datetimeCell(v instanceof Date ? v : String(v), xlsx, zone);
+      return datetimeCell(v instanceof Date ? v : String(v), xlsx, zone, values);
     }
     case 'integer':
     case 'number':
-      return Number(v);
+      return xlsx ? Number(v) : numberCell(Number(v), values);
     case 'boolean':
       return v ? 'yes' : 'no';
     case 'text':

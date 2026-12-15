@@ -201,6 +201,8 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.support_session_lookup': ['SELECT', 'INSERT', 'UPDATE'],
   // M6-TOPS-06 follow-up (ED-83, migration 0700): the Support requests page reads the copy of each message
   'identity.support_request_lookup': ['SELECT'],
+  // ED-87 (migration 0830): the operator switches the languages on and off (and their "beta" mark)
+  'identity.platform_language': ['SELECT'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -215,6 +217,10 @@ const OPERATOR_PRIVILEGES: RolePrivileges = {
     // ED-85 (migration 0780): the same for the subscriptions of the payments engine
     'identity.plan_subscription': {
       UPDATE: ['refund_status', 'resolved_at', 'resolved_by'],
+    },
+    // ED-87 (migration 0830): a language's switches
+    'identity.platform_language': {
+      UPDATE: ['available', 'beta', 'updated_at', 'updated_by'],
     },
     // ED-86 (migration 0815): each organisation's paying country (the console's column and filter), nothing else of
     // the billing details
@@ -305,7 +311,11 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
  * throttle, security-log or operator row.
  */
 export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
-  tables: { 'identity.tenant_directory': ['SELECT', 'INSERT'] },
+  tables: {
+    'identity.tenant_directory': ['SELECT', 'INSERT'],
+    // ED-87 (migration 0830): which languages the operator switched on (a person's effective language, a mail's)
+    'identity.platform_language': ['SELECT'],
+  },
   // M6-BILL-02 (ED-77, migration 0510): every role reads its organisation's plan (entitlements), like the status;
   // only the plan columns, never the note, the sign-up email or the payment provider's reference
   columns: {

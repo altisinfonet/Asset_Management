@@ -71,6 +71,12 @@ jobs:
           node docs/engineering/tools/gen-dev-docs.mjs --check
           node scripts/ci/ui-api-parity.mjs
 
+      # ED-87: every translation catalogue (web, API mails, notifications, invoices) has every English key, no extra
+      # key, the same placeholders and the plural forms of its language; passes with English alone.
+      # docs/engineering/translations.md.
+      - name: Translation catalogues are complete
+        run: node scripts/ci/i18n-check.mjs
+
       # Redocly lint (also checks every example against its schema) and the self-contained HTML reference, kept as a
       # build artifact only: it is not published anywhere (founder decision, ED-76).
       - name: API reference (lint and HTML build)

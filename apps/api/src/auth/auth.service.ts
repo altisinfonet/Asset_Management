@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { effectiveTimeZone } from '@assettracker/schemas';
 import { APP_CONFIG } from '../config/config.module.js';
 import { ControlPlaneService } from '../control-plane/index.js';
+import { availableLanguages, regionalOf } from '../languages/index.js';
 import { type AppConfig, signupEnabled } from '../config/env.js';
 import {
   IdentityDb,
@@ -623,7 +624,7 @@ export class AuthService {
   }
 
   async me(auth: AuthContext) {
-    const { tenant, company, mfaPolicy, personId, scope, ownZone } =
+    const { tenant, company, mfaPolicy, personId, scope, own, available } =
       await this.tenancy.withTenantTx(
         { tenantId: auth.tenantId, actorId: auth.principalId },
         async (trx) => ({
@@ -644,18 +645,20 @@ export class AuthService {
                   })
                 )?.id ?? null),
           scope: await this.locationScopeOf(trx, auth),
-          // ED-84: read again, so a PATCH /v1/auth/me in this request's transaction is seen
-          ownZone:
+          // ED-84, ED-87: read again, so a PATCH /v1/auth/me in this request's transaction is seen; a support
+          // session sees the organisation's settings (it is not the Administrator who granted access)
+          own:
             auth.method === 'support'
               ? null
-              : ((
-                  await trx.user_account.findUnique({
-                    where: { id: auth.userId },
-                    select: { timezone: true },
-                  })
-                )?.timezone ?? null),
+              : await trx.user_account.findUnique({
+                  where: { id: auth.userId },
+                  select: { timezone: true, language: true, locale: true },
+                }),
+          available: await availableLanguages(trx),
         }),
       );
+    const ownZone = own?.timezone ?? null;
+    const regional = regionalOf(own, tenant, available);
     // The plan comes from the entitlements, as in the operator console (ED-58): "Beta" until billing (M6).
     // `tenant.plan` is the stored column, not used for display while the stub decides every plan.
     const { plan } = await this.controlPlane.entitlementsFor(auth.tenantId);
@@ -666,8 +669,9 @@ export class AuthService {
           email: auth.user.email,
           display_name: auth.user.displayName,
           status: auth.user.status,
-          locale: auth.user.locale,
+          locale: auth.method === 'support' ? auth.user.locale : (own?.locale ?? null),
           timezone: ownZone,
+          language: own?.language ?? null,
           mfa_enabled: auth.user.mfaEnabled,
           last_login_at: auth.user.lastLoginAt,
           created_at: auth.user.createdAt,
@@ -686,6 +690,9 @@ export class AuthService {
         base_currency: tenant.base_currency,
         // ED-84: the organisation's day and the hour of its daily mails
         time_zone: tenant.time_zone,
+        // ED-87: the organisation's default language and regional format
+        language: tenant.language,
+        locale: tenant.locale,
         // [ORG-INTL] ED-86: the country, the first day of its weeks and the start of its financial year
         country: tenant.country,
         first_day_of_week: tenant.first_day_of_week,
@@ -697,6 +704,10 @@ export class AuthService {
       // ED-84: the zone the clients show times in: the person's own, else the organisation's (a support session:
       // the organisation's)
       effective_time_zone: effectiveTimeZone(ownZone, tenant.time_zone),
+      // ED-87: the language the clients show texts in (own, else the organisation's, else English; only a language the
+      // operator switched on) and the regional format of dates and numbers (own, else the organisation's)
+      effective_language: regional.language,
+      effective_locale: regional.locale,
       permissions: [...auth.permissions],
       role_assignments: auth.grants.map((g) => ({
         id: g.assignmentId,
@@ -759,20 +770,38 @@ export class AuthService {
       async (trx) => {
         const user = await trx.user_account.findUnique({
           where: { id: auth.userId },
-          select: { id: true, timezone: true },
+          select: { id: true, timezone: true, language: true, locale: true },
         });
         if (!user) throw problem.notFound('User not found.');
-        if (body.timezone === undefined || body.timezone === user.timezone) return;
+        // ED-87: a language is chosen only when the operator switched it on (it is not offered otherwise)
+        if (body.language && !(await availableLanguages(trx)).includes(body.language)) {
+          throw problem.validation([
+            {
+              pointer: '/language',
+              code: 'language-not-available',
+              message: 'This language is not available yet.',
+            },
+          ]);
+        }
+        const before: Record<string, string | null> = {};
+        const after: Record<string, string | null> = {};
+        for (const key of ['timezone', 'language', 'locale'] as const) {
+          const next = body[key];
+          if (next === undefined || next === user[key]) continue;
+          before[key] = user[key];
+          after[key] = next;
+        }
+        if (Object.keys(after).length === 0) return;
         await trx.user_account.update({
           where: { id: user.id },
-          data: { timezone: body.timezone, updated_by: auth.userId },
+          data: { ...after, updated_by: auth.userId },
         });
         await this.audit.write(trx, {
           action: 'user.updated',
           entityType: 'user',
           entityId: user.id,
-          before: { timezone: user.timezone },
-          after: { timezone: body.timezone },
+          before,
+          after,
           meta: { self: true },
         });
       },

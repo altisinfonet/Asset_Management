@@ -19,6 +19,9 @@ This guide describes version **0.4.0**. It has no screenshots yet; the words in 
 - Times in the export are in **UTC** (they end in `Z`), whatever your organisation's time zone: the usual form for a
   backup or a move to another system. List exports (CSV, Excel) use your organisation's time zone instead (guide
   [26](26-time-zones.md)).
+- Dates and numbers in the export are always in the **machine format** (`2026-12-15`, `1234.50`), whatever your
+  organisation's date and number format: the full export is made to be read back by software. A list exported as CSV
+  can use your format instead (guide [28](28-language-and-regional-format.md)).
 - One export at a time per organisation. The file is kept for **7 days**, then deleted; you can always make a new one.
 
 ## Steps

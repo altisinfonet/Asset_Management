@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
+import { FormatPreview } from '@/components/imports/format-preview';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -30,9 +31,12 @@ import {
 } from '@/lib/imports/api';
 import { importErrorText, type ImportErrorText } from '@/lib/imports/error-text';
 import { useAuth } from '@/lib/auth/auth-context';
+import { importFormatsFor } from '@/lib/imports/formats';
+import { regionalFormatLabel, sessionRegional } from '@/lib/languages';
 import {
   columnsOf,
   costCurrencyOf,
+  DATE_TARGETS,
   hasDateTarget,
   hasNumberTarget,
   mappedCount,
@@ -83,17 +87,42 @@ const currencyCodes: readonly string[] = (() => {
   ];
 })();
 
-const currencyNames = (() => {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'currency' });
-  } catch {
-    return null;
+const currencyNames = new Map<string, Intl.DisplayNames | null>();
+/** "EUR - Euro", the name in the language the person reads (ED-87). */
+const currencyLabel = (code: string, language = 'en'): string => {
+  if (!currencyNames.has(language)) {
+    try {
+      currencyNames.set(language, new Intl.DisplayNames([language], { type: 'currency' }));
+    } catch {
+      currencyNames.set(language, null);
+    }
   }
-})();
-const currencyLabel = (code: string): string => {
-  const name = currencyNames?.of(code);
+  const name = currencyNames.get(language)?.of(code);
   return name && name !== code ? `${code} - ${name}` : code;
 };
+
+/**
+ * ED-87: a new import (its mapping never saved) whose dates and numbers are still on "Work it out" starts from the
+ * organisation's regional format: day first or month first, decimal point or comma. The person can change both.
+ */
+function withRegionalDefaults(
+  edit: EditableOptions,
+  job: ImportJob,
+  locale: string,
+): { edit: EditableOptions; fromOrganisation: boolean } {
+  if (job.state !== 'analyzed') return { edit, fromOrganisation: false };
+  const defaults = importFormatsFor(locale);
+  const dates = edit.date_format === 'auto';
+  const numbers = edit.number_format === 'auto';
+  return {
+    edit: {
+      ...edit,
+      ...(dates ? { date_format: defaults.date_format } : {}),
+      ...(numbers ? { number_format: defaults.number_format } : {}),
+    },
+    fromOrganisation: dates || numbers,
+  };
+}
 const SAVED_NONE = '__none_saved__';
 const PREVIEW_ROWS = 5;
 
@@ -176,7 +205,7 @@ export function StepMapping({
   etag: string | undefined;
   canRun: boolean;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, language } = useI18n();
   const router = useRouter();
   const client = useQueryClient();
   const { toast } = useToast();
@@ -208,7 +237,12 @@ export function StepMapping({
       };
     }),
   }));
-  const [edit, setEdit] = useState<EditableOptions>(() => editableOf(job.options));
+  // ED-87: the organisation's regional format suggests the date and number formats of a new import
+  const organisationLocale = me ? sessionRegional(me).organisationLocale : 'en-IN';
+  const [regionalStart] = useState(() =>
+    withRegionalDefaults(editableOf(job.options), job, organisationLocale),
+  );
+  const [edit, setEdit] = useState<EditableOptions>(regionalStart.edit);
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ImportErrorText | null>(null);
@@ -290,7 +324,7 @@ export function StepMapping({
       value: ORG_CURRENCY,
       label: t('importMapping.currency.useOrganisation', { currency: organisationCurrency }),
     },
-    ...currencyCodes.map((code) => ({ value: code, label: currencyLabel(code) })),
+    ...currencyCodes.map((code) => ({ value: code, label: currencyLabel(code, language) })),
   ];
 
   const targetSelectOptions = useMemo(
@@ -793,6 +827,39 @@ export function StepMapping({
                 )}
               </Field>
             </>
+          ) : null}
+          {showDates || hasNumberTarget(mapping) ? (
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              {regionalStart.fromOrganisation ? (
+                <p className="text-sm text-muted" data-testid="import-formats-origin">
+                  {t('importFormats.fromOrganisation', {
+                    name: regionalFormatLabel(organisationLocale, language),
+                  })}
+                </p>
+              ) : null}
+              <FormatPreview
+                dates={columnsOf(mapping)
+                  .filter(
+                    (c) =>
+                      !!c.target &&
+                      (DATE_TARGETS.has(c.target) || profileOf(c.index)?.type === 'date'),
+                  )
+                  .map((c) => ({
+                    samples: profileOf(c.index)?.samples ?? [],
+                    format: c.date_format ?? edit.date_format,
+                  }))}
+                numbers={
+                  hasNumberTarget(mapping)
+                    ? {
+                        samples: columnsOf(mapping)
+                          .filter((c) => c.target === 'purchase_cost')
+                          .flatMap((c) => profileOf(c.index)?.samples ?? []),
+                        format: edit.number_format,
+                      }
+                    : null
+                }
+              />
+            </div>
           ) : null}
           {entity === 'asset' && used.includes('assigned_to') ? (
             <Checkbox

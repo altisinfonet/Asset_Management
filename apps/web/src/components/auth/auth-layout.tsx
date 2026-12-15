@@ -3,6 +3,7 @@
 import { Package } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { ThemeToggle } from '@/components/app-shell/theme-toggle';
+import { LanguageSwitcher } from '@/components/auth/language-switcher';
 import { PageTitle } from '@/components/page-title';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
@@ -18,7 +19,8 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <div className="auth-backdrop flex min-h-dvh flex-col">
-      <header className="flex justify-end px-3 py-3 sm:px-6 sm:py-4">
+      <header className="flex items-center justify-end gap-2 px-3 py-3 sm:px-6 sm:py-4">
+        <LanguageSwitcher />
         <ThemeToggle />
       </header>
       <main

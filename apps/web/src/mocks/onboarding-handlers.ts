@@ -9,6 +9,7 @@ import {
 } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_FRESH_TENANT } from './fixtures';
+import { checkRegional, organisationRegional, setOrganisationRegional } from './language-handlers';
 import { checkIfMatch, etagOf, problem, requireSession } from './http';
 import { sessionOrganisation } from './org-switch-handlers';
 import { findUser, loadState, onMockReset } from './state';
@@ -230,14 +231,20 @@ export const onboardingHandlers: HttpHandler[] = [
   http.get('/v1/settings/organisation', ({ request }) => {
     const guard = requireSession(request, { permission: PERMISSION });
     if (!guard.ok) return guard.response;
-    const record = recordOf(currentOrganisation()!);
-    return HttpResponse.json(settingsOf(record), { headers: { etag: etagOf(record.version) } });
+    const org = currentOrganisation()!;
+    const record = recordOf(org);
+    // [LOCALE] ED-87: the organisation's language and regional format
+    return HttpResponse.json(
+      { ...settingsOf(record), ...organisationRegional(org.key) },
+      { headers: { etag: etagOf(record.version) } },
+    );
   }),
 
   http.put('/v1/settings/organisation', async ({ request }) => {
     const guard = requireSession(request, { mutation: true, permission: PERMISSION });
     if (!guard.ok) return guard.response;
-    const record = recordOf(currentOrganisation()!);
+    const org = currentOrganisation()!;
+    const record = recordOf(org);
     const stale = checkIfMatch(request, record.version);
     if (stale) return stale;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -287,14 +294,29 @@ export const onboardingHandlers: HttpHandler[] = [
       if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max) intl[key] = v;
       else errors.push({ pointer: `/${key}`, message: `Too big or too small: 1 to ${max}.` });
     }
+    // [LOCALE] ED-87: optional; left out = unchanged
+    const regional = checkRegional(body ?? {}, false);
+    errors.push(...regional.errors);
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
+    const beforeRegional = organisationRegional(org.key);
+    const nextRegional = {
+      language: regional.language ?? beforeRegional.language,
+      locale: regional.locale ?? beforeRegional.locale,
+    };
+    const regionalChanged =
+      nextRegional.language !== beforeRegional.language ||
+      nextRegional.locale !== beforeRegional.locale;
     const before = JSON.stringify(settingsOf(record));
     Object.assign(record, { name, base_currency: currency, time_zone: zone, ...intl });
-    if (JSON.stringify(settingsOf(record)) !== before) {
+    if (JSON.stringify(settingsOf(record)) !== before || regionalChanged) {
       record.version += 1;
+      if (regionalChanged) setOrganisationRegional(org.key, nextRegional);
       save();
     }
-    return HttpResponse.json(settingsOf(record), { headers: { etag: etagOf(record.version) } });
+    return HttpResponse.json(
+      { ...settingsOf(record), ...nextRegional },
+      { headers: { etag: etagOf(record.version) } },
+    );
   }),
 ];
 

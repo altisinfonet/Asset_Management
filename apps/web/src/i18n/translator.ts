@@ -4,8 +4,16 @@ export type Messages = typeof en;
 export type TranslationValues = Record<string, string | number>;
 
 export interface I18nConfig {
-  /** BCP 47 locale used for formatting and plural rules. */
+  /**
+   * BCP 47 locale used for formatting dates and numbers (ED-87: the person's effective REGIONAL FORMAT, `en-IN`,
+   * `de-DE`...).
+   */
   locale: string;
+  /**
+   * ED-87: the language of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`): its catalogue and its plural rules. When
+   * omitted, the language of `locale`.
+   */
+  language?: string;
   /**
    * IANA time zone for times (ED-84: the person's effective zone, set from the session); the browser zone when
    * omitted. A date without a time (`YYYY-MM-DD`) is a calendar day and is never shifted by it.
@@ -16,6 +24,7 @@ export interface I18nConfig {
 }
 
 export interface Translator extends I18nConfig {
+  language: string;
   t: (key: TranslationKey, values?: TranslationValues) => string;
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
   formatCurrency: (value: number, currency?: string) => string;
@@ -43,25 +52,47 @@ function interpolate(template: string, values: TranslationValues | undefined): s
   );
 }
 
+/** A plural rules object, never throwing for an odd tag (English rules then). */
+function pluralRules(tag: string): Intl.PluralRules {
+  try {
+    return new Intl.PluralRules(tag);
+  } catch {
+    return new Intl.PluralRules('en');
+  }
+}
+
 /**
- * Build a translator. `messages` defaults to the English catalogue; a missing key returns the key
- * itself (visible in the UI and caught by the catalogue test) rather than throwing.
+ * Build a translator. `messages` is the catalogue of the language (ED-87: a translation, nested like the English
+ * one); ANY key it lacks is taken from the English catalogue, and a key missing there too returns the key itself
+ * (visible in the UI and caught by the catalogue test) rather than throwing. Plurals: `key_<category>` by the
+ * language's own rules (`_one`, `_few`, `_many`... for Arabic), then its `key_other`, then English.
  */
 export function createTranslator(
   config: Partial<I18nConfig> = {},
   messages: unknown = en,
 ): Translator {
-  const cfg: I18nConfig = { ...defaultI18nConfig, ...config };
-  const plurals = new Intl.PluralRules(cfg.locale);
+  const cfg: I18nConfig = {
+    ...defaultI18nConfig,
+    ...config,
+    // a provider passes `undefined` for what it does not know: the defaults then
+    locale: config.locale ?? defaultI18nConfig.locale,
+    currency: config.currency ?? defaultI18nConfig.currency,
+  };
+  const language = cfg.language ?? cfg.locale.split('-')[0] ?? 'en';
+  const plurals = pluralRules(language);
+  const englishPlurals = pluralRules('en');
 
   const t: Translator['t'] = (key, values) => {
     const count = values?.count;
     if (typeof count === 'number') {
       const found =
-        lookup(messages, `${key}_${plurals.select(count)}`) ?? lookup(messages, `${key}_other`);
+        lookup(messages, `${key}_${plurals.select(count)}`) ??
+        lookup(messages, `${key}_other`) ??
+        lookup(en, `${key}_${englishPlurals.select(count)}`) ??
+        lookup(en, `${key}_other`);
       if (found) return interpolate(found, values);
     }
-    const direct = lookup(messages, key);
+    const direct = lookup(messages, key) ?? lookup(en, key);
     return direct === undefined ? key : interpolate(direct, values);
   };
 
@@ -71,6 +102,7 @@ export function createTranslator(
 
   return {
     ...cfg,
+    language,
     t,
     formatNumber: (value, options) => new Intl.NumberFormat(cfg.locale, options).format(value),
     formatCurrency: (value, currency = cfg.currency) =>

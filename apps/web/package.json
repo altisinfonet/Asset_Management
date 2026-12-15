@@ -8,7 +8,7 @@
     "dev:mock": "node scripts/dev-mock.mjs --port 3001",
     "build:mock": "node scripts/build-mock.mjs",
     "build": "node scripts/check-static-export.mjs && next build && node scripts/check-static-export.mjs --built",
-    "lint": "eslint .",
+    "lint": "eslint . && node ../../scripts/ci/i18n-check.mjs --set web",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node scripts/build-mock.mjs && playwright test",

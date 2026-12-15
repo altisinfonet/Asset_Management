@@ -63,7 +63,8 @@ export function OrganisationIntlFields({
   /** The set-up guide: the currency is the next step. */
   guideCurrency?: boolean;
 }) {
-  const { t, locale } = useI18n();
+  // ED-87: names of countries, days and months in the language the person reads
+  const { t, language: locale } = useI18n();
   const [changedTo, setChangedTo] = useState<string | null>(null);
   const days = WEEKDAYS.map((d) => ({ value: String(d), label: weekdayName(d, locale) }));
   const months = Array.from({ length: 12 }, (_, i) => {

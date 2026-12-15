@@ -93,15 +93,19 @@ export interface ClientInfo {
   userAgent: string | null;
   /** The Host header (tenant hostname hint), if any. */
   host: string | null;
+  /** ED-87: the browser's `Accept-Language` (a new organisation's defaults, the sign-up mail's language). */
+  acceptLanguage?: string | null;
 }
 
 /** Client address as Fastify resolved it (trustProxy is on) and the user agent, truncated. */
 export function clientInfo(request: FastifyRequest): ClientInfo {
   const ua = request.headers['user-agent'];
+  const al = request.headers['accept-language'];
   return {
     ip: request.ip || null,
     userAgent: typeof ua === 'string' ? ua.slice(0, 300) : null,
     host: request.headers.host ?? null,
+    acceptLanguage: typeof al === 'string' ? al.slice(0, 200) : null,
   };
 }
 

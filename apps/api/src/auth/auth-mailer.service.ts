@@ -1,7 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
-import { DEFAULT_TIME_ZONE, effectiveTimeZone } from '@assettracker/schemas';
+import {
+  DEFAULT_LANGUAGE,
+  DEFAULT_LOCALE,
+  DEFAULT_TIME_ZONE,
+  effectiveTimeZone,
+} from '@assettracker/schemas';
 import type { AppConfig } from '../config/env.js';
+import { recipientRegional } from '../languages/index.js';
 import { mailDay, mailTime } from '../mail/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 import { currentTenantTx, tenantTimeZone } from '../tenancy/index.js';
@@ -29,29 +35,36 @@ export class AuthMailer {
     return `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}${path}?token=${encodeURIComponent(token)}`;
   }
 
-  /** ED-84: the recipient's effective zone: their own (`user_account.timezone`), else the organisation's. */
-  private async zoneOf(email: string): Promise<string> {
+  /**
+   * ED-84, ED-87: the recipient's effective zone, language and regional format: their own (`user_account`), else the
+   * organisation's (else Asia/Kolkata, English, en-IN outside a tenant transaction).
+   */
+  private async recipientOf(
+    email: string,
+  ): Promise<{ zone: string; language: string; locale: string }> {
     let trx;
     try {
       trx = currentTenantTx();
     } catch {
-      return DEFAULT_TIME_ZONE;
+      return { zone: DEFAULT_TIME_ZONE, language: DEFAULT_LANGUAGE, locale: DEFAULT_LOCALE };
     }
     const organisation = await tenantTimeZone(trx);
     const [own] = await trx.$queryRaw<Array<{ timezone: string | null }>>`
       select timezone from app.user_account
        where lower(email) = lower(${email}) and archived_at is null
        order by created_at limit 1`;
-    return effectiveTimeZone(own?.timezone, organisation);
+    const regional = await recipientRegional(trx, { email });
+    return { zone: effectiveTimeZone(own?.timezone, organisation), ...regional };
   }
 
+  /** The mail in the recipient's language (`locale` of the outbox row = the catalogue's language, ED-87). */
   private send(
     template: string,
     to: string,
     data: Record<string, unknown>,
-    locale?: string | null,
+    language: string,
   ): Promise<void> {
-    return this.mail.send({ to, template, data, ...(locale ? { locale } : {}) });
+    return this.mail.send({ to, template, data, locale: language });
   }
 
   /** Template data follows the platform schemas in `src/mail/templates.ts` (camelCase, URLs not tokens). */
@@ -64,16 +77,23 @@ export class AuthMailer {
     expiresAt: Date;
     invitedBy?: string;
   }) {
-    return this.send('auth.invitation', input.to, {
-      tenantName: input.tenantName,
-      inviteeName: input.displayName,
-      ...(input.invitedBy ? { inviterName: input.invitedBy } : {}),
-      acceptUrl: this.link('/invitation', input.token),
-      expiresAt: mailTime(input.expiresAt, await this.zoneOf(input.to)),
-    });
+    const r = await this.recipientOf(input.to);
+    return this.send(
+      'auth.invitation',
+      input.to,
+      {
+        tenantName: input.tenantName,
+        inviteeName: input.displayName,
+        ...(input.invitedBy ? { inviterName: input.invitedBy } : {}),
+        acceptUrl: this.link('/invitation', input.token),
+        expiresAt: mailTime(input.expiresAt, r.zone, r.locale),
+      },
+      r.language,
+    );
   }
 
-  passwordReset(input: {
+  /** `locale` of the callers is no longer used (ED-87: the recipient's own settings are read here). */
+  async passwordReset(input: {
     to: string;
     displayName: string;
     tenantName: string;
@@ -81,6 +101,7 @@ export class AuthMailer {
     expiresAt: Date;
     locale?: string | null;
   }) {
+    const r = await this.recipientOf(input.to);
     return this.send(
       'auth.password-reset',
       input.to,
@@ -89,7 +110,7 @@ export class AuthMailer {
         resetUrl: this.link('/reset-password', input.token),
         expiresInMinutes: this.config.PASSWORD_RESET_TTL_MINUTES,
       },
-      input.locale,
+      r.language,
     );
   }
 
@@ -99,16 +120,17 @@ export class AuthMailer {
     tenantName: string;
     locale?: string | null;
   }) {
+    const r = await this.recipientOf(input.to);
     return this.send(
       'auth.mfa-enabled',
       input.to,
       {
         userName: input.displayName,
         method: 'totp',
-        occurredAt: mailTime(new Date(), await this.zoneOf(input.to), input.locale),
+        occurredAt: mailTime(new Date(), r.zone, r.locale),
         securityUrl: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/account/security`,
       },
-      input.locale,
+      r.language,
     );
   }
 
@@ -121,19 +143,20 @@ export class AuthMailer {
     cancelToken: string | null;
     locale?: string | null;
   }) {
+    const r = await this.recipientOf(input.to);
     return this.send(
       'auth.account-deletion-scheduled',
       input.to,
       {
         userName: input.displayName,
         tenantName: input.tenantName,
-        eraseOn: mailDay(input.eraseAfter, await this.zoneOf(input.to)),
+        eraseOn: mailDay(input.eraseAfter, r.zone, r.locale),
         byAdministrator: input.cancelToken === null,
         ...(input.cancelToken
           ? { cancelUrl: this.link('/account-deletion/cancel', input.cancelToken) }
           : {}),
       },
-      input.locale,
+      r.language,
     );
   }
 
@@ -146,6 +169,7 @@ export class AuthMailer {
     expiresAt: Date;
     locale?: string | null;
   }) {
+    const r = await this.recipientOf(input.to);
     return this.send(
       'auth.account-deletion-confirm',
       input.to,
@@ -153,9 +177,9 @@ export class AuthMailer {
         userName: input.displayName,
         tenantName: input.tenantName,
         confirmUrl: this.link('/account-deletion/confirm', input.token),
-        expiresAt: mailTime(input.expiresAt, await this.zoneOf(input.to), input.locale),
+        expiresAt: mailTime(input.expiresAt, r.zone, r.locale),
       },
-      input.locale,
+      r.language,
     );
   }
 }

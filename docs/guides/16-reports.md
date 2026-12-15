@@ -84,7 +84,10 @@ those rows. Licences are organisation-wide, so the licence expiry report shows t
 The file is made in the background: wait in the dialog or close it; the bell tells you when it is ready, and the
 download link lasts a short time (the file itself 24 hours). In the file a money column is a plain number in its
 currency, always next to a **Currency** column. XLSX has real numbers and dates, a bold header that stays in view,
-and never a formula. Every export and download is recorded in the audit log.
+and never a formula. A CSV is written in **Your format** (the organisation's date and number format: `15.12.2026`,
+`1234,50`, with `;` between the columns where the decimal sign is a comma) or, if you choose it under **Dates and
+numbers**, in the **Machine format (ISO)** (`2026-12-15`, `1234.50`); see guide
+[28](28-language-and-regional-format.md). Every export and download is recorded in the audit log.
 
 ## The dashboard
 

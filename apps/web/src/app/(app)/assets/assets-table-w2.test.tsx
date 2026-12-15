@@ -133,6 +133,7 @@ describe('AssetsTable: saved views on the server', () => {
     expect(sent.at(-1)).toEqual({
       resource: 'assets',
       filters: { q: 'PRJ-', archived: 'exclude' },
+      value_format: 'regional',
     });
   });
 
@@ -369,7 +370,12 @@ describe('AssetsTable: CSV export and labels', () => {
     );
     expect(within(dialog).getByTestId('export-status')).toHaveTextContent('10 rows exported.');
     // the list's filters as flat members, never its paging or presentation
-    expect(sent).toEqual({ resource: 'assets', filters: { q: 'PRJ-', archived: 'exclude' } });
+    // ED-87: a CSV in the organisation's regional format unless the person chose the machine format
+    expect(sent).toEqual({
+      resource: 'assets',
+      filters: { q: 'PRJ-', archived: 'exclude' },
+      value_format: 'regional',
+    });
     await expectNoA11yViolations(dialog);
   });
 

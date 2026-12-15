@@ -1,0 +1,9 @@
+{
+  "app": { "name": "Asset Tracker", "greeting": "Bonjour {nom}", "extra": "En trop" },
+  "table": {
+    "selected_one": "1 ligne sélectionnée",
+    "selected_other": "{count, plural, one {# ligne} other {# lignes}}",
+    "selected_few": "quelques lignes"
+  },
+  "files": { "count_one": "{count} fichier" }
+}

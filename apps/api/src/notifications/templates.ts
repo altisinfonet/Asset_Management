@@ -147,19 +147,29 @@ export function formatDay(day: string, locale: string | null | undefined): strin
   }
 }
 
-/** The title and body of `type` for `locale` (unknown locales fall back to English). */
+/**
+ * ED-87: a recipient's effective language (the catalogue) and regional format (how the days are written), or, as
+ * before 0.8.0, one locale tag for both (the days then follow the sentence's language).
+ */
+export type Recipient = { language: string; locale: string } | string | null | undefined;
+
+/** The title and body of `type` for the recipient (unknown languages fall back to English). */
 export function renderNotification(
   type: NotificationType | 'digest',
-  locale: string | null | undefined,
+  recipient: Recipient,
   vars: Vars,
 ): RenderedNotification {
-  const catalogue = catalogueFor(locale);
+  const language = typeof recipient === 'object' && recipient ? recipient.language : recipient;
+  const catalogue = catalogueFor(language);
   const days: Record<string, string> = {};
   for (const name of DATE_VARS) {
     const value = vars[name];
-    // the language of the sentence decides (English for a locale without a catalogue, as the web does)
-    if (typeof value === 'string')
-      days[name] = formatDay(value, catalogue === en ? DEFAULT_LOCALE : locale);
+    if (typeof value !== 'string') continue;
+    // ED-87: the recipient's regional format; a bare tag: the sentence's language (English without a catalogue)
+    days[name] =
+      typeof recipient === 'object' && recipient
+        ? formatDay(value, recipient.locale)
+        : formatDay(value, catalogue === en ? DEFAULT_LOCALE : language);
   }
   const filled = { ...vars, ...days };
   const text = (part: 'title' | 'body') => {
@@ -170,7 +180,9 @@ export function renderNotification(
 }
 
 /** A line of the digest footer ("...and 12 more"). */
-export function renderMore(locale: string | null | undefined, count: number): string {
-  const catalogue = catalogueFor(locale);
+export function renderMore(recipient: Recipient, count: number): string {
+  const catalogue = catalogueFor(
+    typeof recipient === 'object' && recipient ? recipient.language : recipient,
+  );
   return fill(catalogue['notification.digest.more'] ?? en['notification.digest.more']!, { count });
 }

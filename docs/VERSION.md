@@ -86,12 +86,42 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   nothing to choose. Card or UPI AutoPay and the mobile number follow the chosen provider. API (additive):
   `payment_providers`, `currency` and `provider_id`; three operator operations for the price list.
 
+- **Language and regional format** (ED-87, plan decision 37, AUDIT B.101, guide 28): the organisation's default
+  **Language** and **Date and number format** (a regional format such as English (India), English (United States) or
+  German (Germany), each shown with a sample) in Settings > Organisation and the set-up guide; each person's own on
+  Account > Security, "Same as the organisation" by default. New organisations start on the creating browser's
+  language and format; existing ones on English and English (India). Every change is audited. Everything is still in
+  English: the languages (Hindi, Spanish, French, German, Arabic) are switched on by the operator when their
+  translations are ready, without a release. Migration 0830.
+- **Languages in the operator console**: the six languages, **Offer** to switch one on for every customer, **Beta**
+  while it is not reviewed (audited). Only English is on.
+- **The web's languages**: texts come from the catalogue of the person's language (English for anything missing,
+  loaded on demand), the page says its language (`<html lang>`, `dir="rtl"` for Arabic), and every date and number is
+  written in the person's regional format. The sign-in and sign-up pages have a language list that starts on the
+  browser's language and is remembered in the browser.
+- **Imports read other regions' dates and numbers**: the date order (15.12.2026, 15/12/2026, 12/15/2026, 2026-12-15)
+  and the decimal sign of a new import start from the organisation's format, and a preview shows how the first values
+  of the file are read, with the month written out. An ambiguous 03/04 is never guessed.
+- **CSV exports in your format**: **Dates and numbers** in the export dialog writes the organisation's format
+  (15.12.2026, 1234,50, `;` between the columns where the decimal sign is a comma) or the machine format (ISO). The
+  full data export stays ISO and UTC.
+- **A CI check of translations** (`scripts/ci/i18n-check.mjs`): a translation file that misses a key, has an extra
+  one, or breaks placeholders or plural forms fails the build. The translator's guide is
+  `docs/engineering/translations.md`.
+
 ### Changed
 
 - **The routing rules are the availability list** (ED-88, amends ED-85): every enabled provider whose rule matches is
   offered, in the rules' order; the first is the one the rules chose before, so it stays preselected. The warnings on
   the Payment providers page follow the new meaning. Renewals and refunds stay with the provider that holds the saved
   payment method; paying Approve your renewal through another provider moves the subscription there.
+- E-mails (invitations, password reset, two-step verification, sign-in alerts, account deletion, notifications and the
+  daily summary, Contact support, sign-up confirmation, billing mails) and the GST invoice and credit note PDFs take the
+  recipient's language (their own, else the organisation's, else English) and write dates and amounts in their regional
+  format (for example "15 Dec 2026, 23:30 (Asia/Kolkata)" in English (India), "15.12.2026, 23:30" in German
+  (Germany)). The texts of the billing mails and the invoice PDF moved into catalogues; the words are unchanged.
+- Sizes, currency names and lists of currencies on the web follow the person's language and format (they were always
+  English).
 - **The phone app's texts are in message files** (plan decision 37, step 1 part D, AUDIT B.98): an i18n system in
   `apps/mobile/src/i18n` with the web's design (dotted keys, `{name}` placeholders, plural forms by `count`, English
   for a missing text, `Intl` formatting in the effective locale and time zone; `useI18n()` and `dir` for right to
@@ -113,6 +143,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - The Home total said "1 assets in your scope" for a single asset; it now says "1 asset in your scope".
 
 ---
+
 
 ## 0.7.2 - 2026-12-15 - Payment follow-ups: sign-up mobile number, refunds, routing warnings
 

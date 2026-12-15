@@ -43,6 +43,7 @@ export const GUIDES: readonly GuideLink[] = [
     slug: '27-country-week-and-financial-year',
     title: "Your organisation's country, week and financial year",
   },
+  { slug: '28-language-and-regional-format', title: 'Language and regional format' },
 ];
 
 /** Guide files that are not for customers (not on the website, not in this list). */

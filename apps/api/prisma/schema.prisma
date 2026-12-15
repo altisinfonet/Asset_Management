@@ -668,6 +668,7 @@ model export_job {
   location_scoped Boolean      @default(false)
   location_scope  String[]     @default([]) @db.Uuid
   columns         String[]     @default([])
+  value_format    String       @default("iso")
   tenant          tenant       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   user_account    user_account @relation(fields: [tenant_id, requested_by], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -1855,6 +1856,8 @@ model tenant {
   country                    String                    @default("IN")
   first_day_of_week          Int                       @default(1) @db.SmallInt
   financial_year_start_month Int                       @default(4) @db.SmallInt
+  language                   String                    @default("en")
+  locale                     String                    @default("en-IN")
   accessory                  accessory[]
   api_key                    api_key[]
   asset                      asset[]
@@ -1971,6 +1974,7 @@ model transfer {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model user_account {
@@ -1989,6 +1993,7 @@ model user_account {
   updated_by                                                        String?                   @db.Uuid
   archived_at                                                       DateTime?                 @db.Timestamptz(6)
   version                                                           Int                       @default(1)
+  language                                                          String?
   data_export                                                       data_export[]
   export_job                                                        export_job[]
   import_job                                                        import_job[]
@@ -2814,6 +2819,18 @@ model plan_subscription {
   @@index([signup_id], map: "plan_subscription_signup_idx", where: raw("(signup_id IS NOT NULL)"))
   @@index([tenant_id, created_at(sort: Desc)], map: "plan_subscription_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
   @@index([activated_at], map: "plan_subscription_unfinished_idx", where: raw("((tenant_id IS NULL) AND (activated_at IS NOT NULL))"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model platform_language {
+  code       String   @id
+  available  Boolean  @default(false)
+  beta       Boolean  @default(false)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String?
+
   @@schema("identity")
 }
 

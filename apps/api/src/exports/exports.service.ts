@@ -91,6 +91,8 @@ function exportDto(
     id: r.id,
     resource: r.resource,
     format: r.format,
+    // ED-87: iso (machine format) or regional (the organisation's regional format; CSV only)
+    value_format: r.value_format,
     status: expired ? 'expired' : r.status,
     filters: r.filters,
     columns: r.columns,
@@ -222,6 +224,7 @@ export class ExportsService extends RegistryBase {
           requested_by: auth.userId,
           resource: body.resource,
           format: body.format,
+          value_format: body.value_format,
           filters,
           // M2-LOC-03 (ED-26): the worker applies the requester's scope as it was at request time
           location_scoped: scope !== null,
@@ -242,6 +245,7 @@ export class ExportsService extends RegistryBase {
           format: body.format,
           filters,
           ...(body.columns.length > 0 ? { columns: body.columns } : {}),
+          ...(body.value_format === 'regional' ? { value_format: 'regional' } : {}),
         },
         meta: { sensitive_read: true },
         refs: { requestedBy: auth.userId },

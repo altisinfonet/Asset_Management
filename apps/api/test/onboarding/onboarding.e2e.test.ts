@@ -253,6 +253,8 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
         country: 'IN',
         first_day_of_week: 7,
         financial_year_start_month: 4,
+        language: 'en',
+        locale: 'en-IN',
       });
       const etag = String(got.headers.etag);
 
@@ -293,6 +295,8 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
         country: 'IN',
         first_day_of_week: 7,
         financial_year_start_month: 4,
+        language: 'en',
+        locale: 'en-IN',
       });
       expect(put.headers.etag).not.toBe(etag);
       const me = await t.admin.get('/v1/auth/me');

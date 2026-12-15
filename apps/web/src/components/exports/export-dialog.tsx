@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Select } from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +18,9 @@ import {
 } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth/auth-context';
+import { sessionRegional } from '@/lib/languages';
+import { regionalFormatSample } from '@assettracker/schemas';
 import { uiErrorText } from '@/lib/error-text';
 import {
   exportFilters,
@@ -27,6 +32,26 @@ import {
 } from '@/lib/exports/api';
 
 const POLL_MS = 1500;
+
+/** ED-87: how a CSV writes dates and numbers; the last choice is remembered in this browser. */
+type ValueFormat = 'regional' | 'iso';
+const VALUE_FORMAT_KEY = 'assettracker.exportValueFormat';
+
+function storedValueFormat(): ValueFormat {
+  try {
+    return window.localStorage.getItem(VALUE_FORMAT_KEY) === 'iso' ? 'iso' : 'regional';
+  } catch {
+    return 'regional';
+  }
+}
+
+function storeValueFormat(value: ValueFormat): void {
+  try {
+    window.localStorage.setItem(VALUE_FORMAT_KEY, value);
+  } catch {
+    // blocked storage: the choice lasts for this dialog
+  }
+}
 
 /**
  * CSV export of a list (M2-REG-02): starts the job with the list's current filters (the same query
@@ -61,10 +86,15 @@ export function ExportDialog({
   const [job, setJob] = useState<ExportJob | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef({ query, resource, format, columns });
+  const { me } = useAuth();
+  // ED-87: a CSV in the organisation's regional format (default) or in machine format (ISO)
+  const [valueFormat, setValueFormat] = useState<ValueFormat>(storedValueFormat);
+  const latest = useRef({ query, resource, format, columns, valueFormat });
   useEffect(() => {
-    latest.current = { query, resource, format, columns };
+    latest.current = { query, resource, format, columns, valueFormat };
   });
+  const csvChoice = format === 'csv' && !followed;
+  const sample = regionalFormatSample(me ? sessionRegional(me).organisationLocale : undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -80,6 +110,7 @@ export function ExportDialog({
           // the list exports keep the body they always sent (no format, no columns)
           ...(latest.current.format !== 'csv' ? { format: latest.current.format } : {}),
           ...(latest.current.columns?.length ? { columns: [...latest.current.columns] } : {}),
+          ...(latest.current.format === 'csv' ? { value_format: latest.current.valueFormat } : {}),
         });
     start
       .then((created) => {
@@ -127,6 +158,40 @@ export function ExportDialog({
             {t(resource === 'report' ? 'exports.reportDescription' : 'exports.description')}
           </DialogDescription>
         </DialogHeader>
+        {csvChoice ? (
+          <Field label={t('exportFormats.label')} hint={t('exportFormats.hint')} hideOptional>
+            {(control) => (
+              <div data-testid="export-value-format">
+                <Select
+                  id={control.id}
+                  aria-describedby={control['aria-describedby']}
+                  value={valueFormat}
+                  options={[
+                    {
+                      value: 'regional',
+                      label: t('exportFormats.regional', {
+                        date: sample.date,
+                        number: sample.number,
+                      }),
+                    },
+                    {
+                      value: 'iso',
+                      label: t('exportFormats.iso', { date: '2026-12-15', number: '1234.50' }),
+                    },
+                  ]}
+                  onValueChange={(value) => {
+                    const next = value === 'iso' ? 'iso' : 'regional';
+                    storeValueFormat(next);
+                    setValueFormat(next);
+                    latest.current = { ...latest.current, valueFormat: next };
+                    // a new file in the new format
+                    setAttempt((n) => n + 1);
+                  }}
+                />
+              </div>
+            )}
+          </Field>
+        ) : null}
         <div
           role="status"
           aria-live="polite"

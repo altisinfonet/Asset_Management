@@ -1261,6 +1261,12 @@ describe.skipIf(!dbEnabled)(
       'post /v1/auth/password/forgot': 'pre-tenant: always the same answer',
       'post /v1/auth/password/reset': 'pre-tenant: the single-use token is the credential',
       'get /v1/auth/password-policy': 'public: static policy',
+      'get /v1/languages':
+        'public: the languages of the product and their switches, no tenant data (ED-87)',
+      'get /v1/operator/languages':
+        'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
+      'patch /v1/operator/languages/:code':
+        'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
       'get /v1/auth/invitations/:token': 'pre-tenant: the single-use token is the credential',
       'post /v1/auth/invitations/accept': 'pre-tenant: the single-use token is the credential',
       'put /v1/files/:token': 'capability URL issued after the scope check of its attachment',

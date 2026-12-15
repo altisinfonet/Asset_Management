@@ -11,6 +11,7 @@ import {
   type Notifier,
   type NotifyResult,
 } from '../ports/index.js';
+import { availableLanguages, regionalOf } from '../languages/index.js';
 import type { Tx } from '../tenancy/index.js';
 import { renderNotification } from './templates.js';
 import { type EmailMode, isNotificationType, typeDef } from './types.js';
@@ -74,8 +75,11 @@ export class NotificationService implements Notifier {
 
     const users = await tx.user_account.findMany({
       where: { id: { in: recipients }, status: 'active', archived_at: null },
-      select: { id: true, email: true, locale: true },
+      select: { id: true, email: true, locale: true, language: true },
     });
+    // ED-87: each recipient reads their own language and regional format, else the organisation's
+    const organisation = await tx.tenant.findFirst({ select: { language: true, locale: true } });
+    const available = await availableLanguages(tx);
     const prefs = new Map(
       (
         await tx.notification_preference.findMany({
@@ -97,7 +101,8 @@ export class NotificationService implements Notifier {
         deliveries.push(log(null, user.id, request.type, 'in_app', 'skipped', 'preference-off'));
         continue;
       }
-      const { title, body } = renderNotification(request.type, user.locale, request.vars);
+      const regional = regionalOf(user, organisation, available);
+      const { title, body } = renderNotification(request.type, regional, request.vars);
       const [row] = await tx.$queryRaw<Array<{ id: string }>>`
         insert into app.notification
           (id, tenant_id, user_id, type, title, body, link, entity_type, entity_id, dedupe_key, in_app)
@@ -142,7 +147,7 @@ export class NotificationService implements Notifier {
         await this.mail.send({
           to: user.email,
           template: 'notification.message',
-          ...(user.locale ? { locale: user.locale } : {}),
+          locale: regional.language,
           data: {
             title,
             ...(body ? { body } : {}),
@@ -182,12 +187,16 @@ export class NotificationService implements Notifier {
     if (targets.length === 0) return { created: 0, skipped };
     const rule = await tx.notification_rule.findFirst({ where: { type: request.type } });
     if (rule && !rule.enabled) return { created: 0, skipped: request.recipients.length };
+    // ED-87: an address without a login reads the organisation's language and regional format
+    const organisation = await tx.tenant.findFirst({ select: { language: true, locale: true } });
+    const available = await availableLanguages(tx);
     for (const target of targets) {
-      const { title, body } = renderNotification(request.type, target.locale, request.vars);
+      const regional = regionalOf({ locale: target.locale ?? null }, organisation, available);
+      const { title, body } = renderNotification(request.type, regional, request.vars);
       await this.mail.send({
         to: target.email.trim(),
         template: 'notification.message',
-        ...(target.locale ? { locale: target.locale } : {}),
+        locale: regional.language,
         data: { title, ...(body ? { body } : {}) },
       });
     }

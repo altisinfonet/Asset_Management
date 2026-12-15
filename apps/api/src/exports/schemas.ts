@@ -15,6 +15,9 @@ export const EXPORT_RESOURCES = [
   'audit_log',
 ] as const;
 export const EXPORT_FORMATS = ['csv', 'xlsx'] as const;
+/** ED-87: the dates and numbers of a CSV in machine format or in the organisation's regional format. */
+export const EXPORT_VALUE_FORMATS = ['iso', 'regional'] as const;
+export type ExportValueFormat = (typeof EXPORT_VALUE_FORMATS)[number];
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 export type ExportResource = (typeof EXPORT_RESOURCES)[number];
 export const EXPORT_STATUSES = ['queued', 'running', 'succeeded', 'failed', 'expired'] as const;
@@ -38,6 +41,11 @@ export const exportCreateSchema = z.strictObject({
     .default({}),
   /** M5-RPT-02: the report columns to write, in this order (report exports only; empty = every column). */
   columns: z.array(z.string().min(1).max(60)).max(60).default([]),
+  /**
+   * ED-87: how a CSV writes dates and numbers: `iso` (machine format, `2026-12-15`, `1234.50`; the default, as before
+   * 0.8.0) or `regional` (the organisation's regional format: `15/12/2026`, `1234,50`). XLSX has typed cells either way.
+   */
+  value_format: z.enum(EXPORT_VALUE_FORMATS).default('iso'),
 });
 export type ExportCreate = z.output<typeof exportCreateSchema>;
 

@@ -10,12 +10,16 @@ import {
 } from '../ports/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
 import type { OrganisationSettingsInput } from './schemas.js';
+import { availableLanguages } from '../languages/index.js';
 
 export interface OrganisationSettings {
   name: string;
   base_currency: string;
   /** ED-84: the organisation's IANA time zone (its day and the hour of its daily mails). */
   time_zone: string;
+  /** [LOCALE] ED-87: the organisation's default language and regional format (each person may choose their own). */
+  language: string;
+  locale: string;
   // [ORG-INTL] BEGIN 0.8.0 (ED-86)
   /** ISO 3166-1 alpha-2: the starting point of the defaults; shown to the operator. */
   country: string;
@@ -35,6 +39,9 @@ const SETTINGS_SELECT = {
   country: true,
   first_day_of_week: true,
   financial_year_start_month: true,
+  // [LOCALE] 0.8.0 (ED-87)
+  language: true,
+  locale: true,
 } as const;
 
 /**
@@ -78,6 +85,16 @@ export class OrganisationSettingsService {
         select: { ...SETTINGS_SELECT, id: true, version: true },
       });
       assertIfMatch(ifMatch, version);
+      // [LOCALE] ED-87: a language is chosen only when the operator switched it on
+      if (input.language && !(await availableLanguages(trx)).includes(input.language)) {
+        throw problem.validation([
+          {
+            pointer: '/language',
+            code: 'language-not-available',
+            message: 'This language is not available yet.',
+          },
+        ]);
+      }
       const next: OrganisationSettings = {
         name: input.name,
         base_currency: input.base_currency,
@@ -88,6 +105,9 @@ export class OrganisationSettingsService {
         first_day_of_week: input.first_day_of_week ?? before.first_day_of_week,
         financial_year_start_month:
           input.financial_year_start_month ?? before.financial_year_start_month,
+        // [LOCALE] ED-87: left out (a client from before 0.8.0): unchanged
+        language: input.language ?? before.language,
+        locale: input.locale ?? before.locale,
       };
       const changed = (Object.keys(next) as Array<keyof OrganisationSettings>).some(
         (k) => before[k] !== next[k],

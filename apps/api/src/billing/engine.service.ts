@@ -9,6 +9,7 @@ import {
   PLANS,
 } from '../control-plane/index.js';
 import { IdentityDb, type IdentityTx } from '../identity/index.js';
+import { mailDate, mailMoney, mailText, type Translator } from '../mail/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import {
@@ -29,7 +30,7 @@ import {
 } from './adapters/adapter.js';
 import { addInterval, type BillingInterval, type PlanPrices } from './catalogue.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
-import { money, supplyOf, taxOn } from './gst.js';
+import { supplyOf, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { PriceList } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
@@ -1101,11 +1102,18 @@ export class BillingEngine {
         notify: { plan: PLANS[sub.plan_key].name, graceEndsOn: isoDay(out.graceEnd) },
       });
     }
-    await this.mailPayer(sub, {
-      title: `The payment of your ${PLANS[sub.plan_key].name} plan failed`,
-      body: `We could not charge ${money(n(pay.amount_total), pay.currency)} to your saved payment method (${reason.slice(0, 150)}). ${out.next ? `We will try again on ${isoDay(out.next)}.` : 'We will not try again automatically.'} You can pay now in Settings > Plan and billing. The plan keeps working until ${isoDay(out.graceEnd)}; after that the Free limits apply.`,
-      ctaLabel: 'Pay now',
-    });
+    await this.mailPayer(sub, (t, f) => ({
+      title: t('billing.payment-failed.title', { plan: PLANS[sub.plan_key].name }),
+      body: t('billing.payment-failed.body', {
+        amount: f.money(n(pay.amount_total), pay.currency),
+        reason: reason.slice(0, 150),
+        retry: out.next
+          ? t('billing.payment-failed.retry', { day: f.day(out.next) })
+          : t('billing.payment-failed.no-retry'),
+        graceEnd: f.day(out.graceEnd),
+      }),
+      ctaLabel: t('billing.cta.pay'),
+    }));
     return true;
   }
 
@@ -1148,19 +1156,32 @@ export class BillingEngine {
     }
   }
 
-  /** The payer's billing email: the billing details' invoice email, else whoever started the checkout. */
+  /**
+   * The payer's billing email: the billing details' invoice email, else whoever started the checkout. ED-87: the texts are built from the mail catalogue in the organisation's language, the amounts and days in its
+   * regional format (`build` gets the translator and the formatters).
+   */
   private async mailPayer(
     sub: SubscriptionRow,
-    mail: { title: string; body: string; ctaLabel?: string },
+    build: (
+      t: Translator,
+      f: { money: (minor: number, currency: string) => string; day: (d: Date | null) => string },
+    ) => { title: string; body: string; ctaLabel?: string },
   ): Promise<boolean> {
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
     const to = profile?.email ?? sub.customer_email;
     if (!to) return false;
+    const regional = await this.mailer.regionalFor(sub.tenant_id);
+    const t = mailText(regional.language);
+    const mail = build(t, {
+      money: (minor, currency) => mailMoney(minor, currency, regional.locale),
+      day: (d) => (d ? mailDate(d, regional.locale) : ''),
+    });
     return this.mailer.send(to, {
       title: mail.title,
       body: mail.body,
       url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/settings/plan`,
-      ctaLabel: mail.ctaLabel ?? 'Open Plan and billing',
+      ctaLabel: mail.ctaLabel ?? t('billing.cta.plan'),
+      language: regional.language,
     });
   }
 
@@ -1444,11 +1465,11 @@ export class BillingEngine {
           update identity.billing_payment set status = 'cancelled', updated_at = now()
            where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`,
       );
-      await this.mailPayer(sub, {
-        title: `Your ${PLANS[sub.plan_key].name} plan has ended`,
-        body: `The renewal of your ${PLANS[sub.plan_key].name} plan was not paid, so the organisation is on the Free limits now. Nothing was deleted. Choose a plan again in Settings > Plan and billing at any time.`,
-        ctaLabel: 'Choose a plan',
-      });
+      await this.mailPayer(sub, (t) => ({
+        title: t('billing.ended.title', { plan: PLANS[sub.plan_key].name }),
+        body: t('billing.ended.body', { plan: PLANS[sub.plan_key].name }),
+        ctaLabel: t('billing.cta.choose'),
+      }));
     }
     if (!opts.only) await this.invoices.catchUp().catch(() => 0);
     return stats;
@@ -1532,11 +1553,19 @@ export class BillingEngine {
            where id = ${sub.id}::uuid`;
       });
       if (pay.created) {
-        await this.mailPayer(sub, {
-          title: 'Approve your renewal',
-          body: `Your ${PLANS[sub.plan_key].name} plan renews on ${isoDay(periodStart)} for ${money(amounts.total, sub.currency)} (GST included where it applies). ${limit !== null && amounts.total > limit ? 'Indian card and UPI rules need your own approval for an automatic payment above INR 15,000, so we do not charge your saved payment method.' : 'Your saved payment method cannot be charged.'} Approve and pay the renewal in Settings > Plan and billing before ${isoDay(periodStart)} to keep the plan without a break.`,
-          ctaLabel: 'Approve your renewal',
-        });
+        await this.mailPayer(sub, (t, f) => ({
+          title: t('billing.approve.title'),
+          body: t('billing.approve.body', {
+            plan: PLANS[sub.plan_key].name,
+            day: f.day(periodStart),
+            amount: f.money(amounts.total, sub.currency),
+            why:
+              limit !== null && amounts.total > limit
+                ? t('billing.approve.why.limit')
+                : t('billing.approve.why.cannot'),
+          }),
+          ctaLabel: t('billing.cta.approve'),
+        }));
       }
       return 'approval';
     }
@@ -1589,10 +1618,17 @@ export class BillingEngine {
     } else if (result.status === 'failed') {
       await this.markFailed(fresh, result.reason, now);
     } else {
-      await this.mailPayer(sub, {
-        title: `Your ${PLANS[sub.plan_key].name} plan renews on ${isoDay(periodStart)}`,
-        body: `We have asked for ${money(amounts.total, sub.currency)} to be charged to your saved payment method (${mandate!.label ?? 'card or UPI'}) for the period from ${isoDay(periodStart)}. Your bank or UPI app sends a notice at least 24 hours before the debit. To stop it, cancel the subscription in Settings > Plan and billing.`,
-      });
+      await this.mailPayer(sub, (t, f) => ({
+        title: t('billing.renews.title', {
+          plan: PLANS[sub.plan_key].name,
+          day: f.day(periodStart),
+        }),
+        body: t('billing.renews.body', {
+          amount: f.money(amounts.total, sub.currency),
+          method: mandate!.label ?? t('billing.renews.method'),
+          day: f.day(periodStart),
+        }),
+      }));
     }
     return 'charged';
   }
@@ -1653,11 +1689,11 @@ export class BillingEngine {
     }
     if (cancelled) await this.stopMandate(sub.mandate_id, sub);
     else {
-      await this.mailPayer(sub, {
-        title: `Your ${PLANS[sub.plan_key].name} plan is in its grace period`,
-        body: `The renewal due on ${isoDay(end)} is not paid yet. The plan keeps working until ${isoDay(graceEnds)}; after that the Free limits apply (nothing is deleted). Pay now in Settings > Plan and billing.`,
-        ctaLabel: 'Pay now',
-      });
+      await this.mailPayer(sub, (t, f) => ({
+        title: t('billing.grace.title', { plan: PLANS[sub.plan_key].name }),
+        body: t('billing.grace.body', { day: f.day(end), graceEnd: f.day(graceEnds) }),
+        ctaLabel: t('billing.cta.pay'),
+      }));
     }
     return true;
   }
@@ -1951,11 +1987,22 @@ export class BillingEngine {
     const plan = PLANS[change.plan].name;
     const period = change.interval === 'monthly' ? 'monthly' : 'yearly';
     for (const sub of subs) {
-      const sent = await this.mailPayer(sub, {
-        title: `The price of your ${plan} plan changes on ${isoDay(change.existingFrom)}`,
-        body: `The ${period} price of the ${plan} plan changes from ${money(change.from, change.currency)} to ${money(change.to, change.currency)} (before tax). Your renewals that start before ${isoDay(change.existingFrom)} keep the current price; the new price applies from the first renewal on or after that day. Nothing else changes. You can change or cancel the plan at any time in Settings > Plan and billing.`,
-        ctaLabel: 'Open Plan and billing',
-      });
+      // ED-87: in the organisation's language, the amounts and the day in its regional format
+      const sent = await this.mailPayer(sub, (t, f) => ({
+        title: t('billing.price-increase.title', { plan, day: f.day(change.existingFrom) }),
+        body: t(
+          period === 'monthly'
+            ? 'billing.price-increase.body.monthly'
+            : 'billing.price-increase.body.yearly',
+          {
+            plan,
+            from: f.money(change.from, change.currency),
+            to: f.money(change.to, change.currency),
+            day: f.day(change.existingFrom),
+          },
+        ),
+        ctaLabel: t('billing.cta.plan'),
+      }));
       if (sent) mailed++;
     }
     return { subscriptions: subs.length, mailed };

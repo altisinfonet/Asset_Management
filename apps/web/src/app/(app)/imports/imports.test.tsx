@@ -591,6 +591,48 @@ describe('import: match the columns', () => {
     });
   });
 
+  it("starts the dates and numbers from the organisation's regional format and previews how they read (ED-87)", async () => {
+    const job = await analysed(
+      // both dates fit day/month AND month/day: the file alone cannot say
+      'Serial,Category,Purchase date,Purchase cost\nS-1,Chromebook,03/04/2024,"1,234.50"\nS-2,Chromebook,05/06/2024,12',
+    );
+    open(job.id);
+    const user = userEvent.setup();
+    const { container } = renderApp(<JobScreen />);
+    await mappingTable();
+    // the mock organisation writes en-US: month first, a decimal point
+    expect(screen.getByTestId('import-formats-origin')).toHaveTextContent(
+      'Chosen from your date and number format (English (United States))',
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Dates in the file are written' }),
+    ).toHaveTextContent('Month/day/year (11/24/2026)');
+    const preview = screen.getByTestId('import-format-preview');
+    // written with the month's name, so the reading cannot be mistaken
+    expect(preview).toHaveTextContent('03/04/2024 is read as March 4, 2024');
+    expect(preview).toHaveTextContent('05/06/2024 is read as May 6, 2024');
+    expect(preview).toHaveTextContent('1,234.50 is read as 1,234.5');
+    await expectNoA11yViolations(container);
+
+    await user.click(screen.getByRole('combobox', { name: 'Dates in the file are written' }));
+    await user.click(await screen.findByRole('option', { name: 'Day/month/year (24/11/2026)' }));
+    expect(preview).toHaveTextContent('03/04/2024 is read as April 3, 2024');
+    expect(preview).toHaveTextContent('05/06/2024 is read as June 5, 2024');
+    await user.click(screen.getByRole('combobox', { name: 'Dates in the file are written' }));
+    await user.click(await screen.findByRole('option', { name: 'Work it out' }));
+    expect(preview).toHaveTextContent(
+      '03/04/2024 can be a day or a month first: choose how the dates are written.',
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Dates in the file are written' }));
+    await user.click(await screen.findByRole('option', { name: 'Day/month/year (24/11/2026)' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalled());
+    expect((await importsApi.get(job.id)).value.options).toMatchObject({
+      date_format: 'dmy',
+      number_format: 'dot',
+    });
+  });
+
   it('saves the options for records that exist already, and shows the ones that belong to them', async () => {
     const job = await analysed(CSV);
     open(job.id);

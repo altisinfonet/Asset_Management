@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { TenantJobContext } from '../jobs/index.js';
+import { availableLanguages, regionalOf } from '../languages/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 import { DIGEST_MAX_ITEMS, NotificationService, log, tenantOf } from './notification.service.js';
 import { renderMore, renderNotification } from './templates.js';
@@ -33,10 +34,13 @@ export class NotificationDigest {
     const waiting = await tx.$queryRaw<Array<{ user_id: string }>>`
       select distinct user_id from app.notification where email_state = 'pending_digest'`;
     let mails = 0;
+    // ED-87: each person's language and regional format, else the organisation's
+    const organisation = await tx.tenant.findFirst({ select: { language: true, locale: true } });
+    const available = await availableLanguages(tx);
     for (const { user_id: userId } of waiting) {
       const user = await tx.user_account.findUnique({
         where: { id: userId },
-        select: { id: true, email: true, locale: true, status: true },
+        select: { id: true, email: true, locale: true, language: true, status: true },
       });
       for (let round = 0; round < MAX_ROUNDS; round++) {
         const items = await tx.notification.findMany({
@@ -59,16 +63,17 @@ export class NotificationDigest {
         }
         const listed = items.slice(0, DIGEST_MAX_ITEMS).map((i) => i.title);
         const more = items.length - listed.length;
-        const { title, body } = renderNotification('digest', user.locale, { count: items.length });
+        const regional = regionalOf(user, organisation, available);
+        const { title, body } = renderNotification('digest', regional, { count: items.length });
         await this.mail.send({
           to: user.email,
           template: 'notification.message',
-          ...(user.locale ? { locale: user.locale } : {}),
+          locale: regional.language,
           data: {
             title,
             body,
             items: listed,
-            ...(more > 0 ? { moreText: renderMore(user.locale, more) } : {}),
+            ...(more > 0 ? { moreText: renderMore(regional, more) } : {}),
             url: this.notifications.absolute('/'),
           },
         });

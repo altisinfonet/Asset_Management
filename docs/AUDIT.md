@@ -5276,6 +5276,37 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   values); mock Playwright `organisation-country.spec.ts` (6, light and dark at 1280: Settings > Organisation, the
   set-up guide's first step, Billing details for IN, US, DE; axe clean; screenshots).
 
+### B.101 Language and regional format, web i18n plumbing, mails and PDFs by language, import and export formats - 2026-12-15 (unreleased, in 0.8.0)
+
+- **Scope:** international step 1 part B (plan decision 37, ED-87). The organisation's language and regional format
+  and each person's own (settings, `Me` with `effective_language` / `effective_locale`, `PATCH /v1/auth/me`, audit),
+  new organisations from the body or `Accept-Language`; the operator's language switches (`identity.platform_language`,
+  public `GET /v1/languages`, console page, operator audit); the web's on-demand catalogues with English fallback,
+  `<html lang dir>`, pickers (Settings > Organisation, the set-up guide, Account > Security, every page before
+  sign-in); every mailer and the GST invoice / credit note PDF through a recipient language lookup with dates and
+  amounts in the recipient's format; imports defaulted from the organisation's format with a preview by the shared
+  parsers; CSV exports in the regional format or ISO; the translation CI check. Migration **0830** (expand-only).
+  Contract +3 operations (365), additive.
+- **Decisions:** (a) the API's export default stays `iso` (scripts see no change), the web defaults to `regional`;
+  (b) regional CSV numbers have no thousands separator and Latin digits, and use `;` where the decimal sign is a comma,
+  so every spreadsheet and our importer read them back; text cells (serials, tags) are never reformatted; (c) a
+  language switched off is never used, but people's choices are kept; (d) the API's catalogues are registered in code
+  (one line per language), the web's are files only; (e) rupee prices keep Indian grouping in every format (ED-81).
+- **Security review:** the new public endpoint returns static product data only (no tenant data, cached); the
+  operator endpoints are operator-only (role matrix, route and scope registries) and audited; `identity.platform_language`
+  grants are exact (role audit: `app_user` SELECT, `app_operator` SELECT + column UPDATE); `Accept-Language` is parsed
+  defensively (at most 20 tags, 200 characters, a strict tag pattern) and never refuses a creation; translations are
+  data only (placeholders filled by code, mails HTML-escape every value as before); gitleaks clean.
+- **Tests:** unit: schemas `languages.test.ts` (9), `import-values.test.ts` (4: each date order, ambiguity never
+  guessed, decimal comma and point, regional export read back); API unit suites unchanged in behaviour (route rules,
+  role matrix, operator actions updated); web: `translator-languages.test.ts` (5: fallback per key, Arabic six plural
+  forms, language vs locale), `i18n-check.test.ts` (6, fixtures in `scripts/ci/fixtures/i18n`), `formats.test.ts` (3),
+  `personal-language.test.tsx` (3), `organisation-language.test.tsx` (2), `language-switcher.test.tsx` (2),
+  `languages-screen.test.tsx` (1), an import mapping test (regional defaults and preview); e2e:
+  `test/languages/languages.e2e.test.ts` (8), a regional CSV export in `exports.e2e.test.ts`, onboarding and loaner
+  expectations (the due date in the organisation's en-IN format); mock Playwright `languages.spec.ts` (5) with light
+  and dark screenshots.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

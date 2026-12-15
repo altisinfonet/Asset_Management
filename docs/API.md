@@ -413,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **365 operations on 266 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **368 operations on 269 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -421,39 +421,40 @@ Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **
 
 Login, MFA enrolment and verification, password reset, invitation acceptance, browser sessions, password policy and the current principal.
 
-| Method | Path                                     | Permission                  | Requires | Purpose                                                 |
-| ------ | ---------------------------------------- | --------------------------- | -------- | ------------------------------------------------------- |
-| POST   | `/v1/auth/account-deletion/cancel`       | public                      | -        | Cancel the deletion of my account                       |
-| POST   | `/v1/auth/account-deletion/confirm`      | public                      | -        | Confirm deleting a login in another organisation        |
-| GET    | `/v1/auth/invitations/{token}`           | public                      | -        | Look up an invitation                                   |
-| POST   | `/v1/auth/invitations/accept`            | public                      | -        | Accept an invitation and set a password                 |
-| POST   | `/v1/auth/login`                         | public                      | -        | Sign in with email and password                         |
-| POST   | `/v1/auth/logout`                        | signed in                   | -        | Sign out                                                |
-| GET    | `/v1/auth/me`                            | signed in                   | -        | Current principal                                       |
-| PATCH  | `/v1/auth/me`                            | signed in (browser session) | -        | Change your own preferences (time zone)                 |
-| GET    | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | What deleting my account would do                       |
-| POST   | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | Delete my account                                       |
-| DELETE | `/v1/auth/mfa`                           | signed in (browser session) | -        | Disable MFA                                             |
-| POST   | `/v1/auth/mfa/enrol`                     | signed in (browser session) | -        | Start TOTP enrolment                                    |
-| POST   | `/v1/auth/mfa/enrol/confirm`             | signed in (browser session) | -        | Confirm TOTP enrolment                                  |
-| POST   | `/v1/auth/mfa/recovery-codes/regenerate` | signed in (browser session) | -        | Regenerate recovery codes                               |
-| POST   | `/v1/auth/mfa/verify`                    | public                      | -        | Complete an MFA challenge                               |
-| POST   | `/v1/auth/mobile/authorize`              | public                      | -        | Mobile sign-in: email and password                      |
-| POST   | `/v1/auth/mobile/authorize/mfa`          | public                      | -        | Mobile sign-in: second factor                           |
-| POST   | `/v1/auth/mobile/revoke`                 | public                      | -        | Mobile sign-out with a token                            |
-| POST   | `/v1/auth/mobile/switch`                 | signed in (browser session) | -        | Switch organisation (mobile app)                        |
-| POST   | `/v1/auth/mobile/token`                  | public                      | -        | Mobile tokens: redeem a code or refresh                 |
-| GET    | `/v1/auth/new-organisation`              | signed in (browser session) | -        | Create an organisation: the step                        |
-| POST   | `/v1/auth/new-organisation`              | signed in (browser session) | -        | Create an organisation and switch to it                 |
-| POST   | `/v1/auth/new-organisation/join`         | signed in (browser session) | -        | Join an organisation that invited you, and switch to it |
-| GET    | `/v1/auth/organisations`                 | signed in (browser session) | -        | List my organisations                                   |
-| GET    | `/v1/auth/password-policy`               | public                      | -        | Password policy                                         |
-| POST   | `/v1/auth/password/forgot`               | public                      | -        | Request a password-reset email                          |
-| POST   | `/v1/auth/password/reset`                | public                      | -        | Set a new password with a reset token                   |
-| GET    | `/v1/auth/sessions`                      | signed in (browser session) | -        | List my active sessions                                 |
-| DELETE | `/v1/auth/sessions`                      | signed in (browser session) | -        | Sign out everywhere else                                |
-| DELETE | `/v1/auth/sessions/{id}`                 | signed in (browser session) | -        | Revoke one of my sessions                               |
-| POST   | `/v1/auth/switch`                        | signed in (browser session) | -        | Switch organisation (browser)                           |
+| Method | Path                                     | Permission                  | Requires | Purpose                                                            |
+| ------ | ---------------------------------------- | --------------------------- | -------- | ------------------------------------------------------------------ |
+| POST   | `/v1/auth/account-deletion/cancel`       | public                      | -        | Cancel the deletion of my account                                  |
+| POST   | `/v1/auth/account-deletion/confirm`      | public                      | -        | Confirm deleting a login in another organisation                   |
+| GET    | `/v1/auth/invitations/{token}`           | public                      | -        | Look up an invitation                                              |
+| POST   | `/v1/auth/invitations/accept`            | public                      | -        | Accept an invitation and set a password                            |
+| POST   | `/v1/auth/login`                         | public                      | -        | Sign in with email and password                                    |
+| POST   | `/v1/auth/logout`                        | signed in                   | -        | Sign out                                                           |
+| GET    | `/v1/auth/me`                            | signed in                   | -        | Current principal                                                  |
+| PATCH  | `/v1/auth/me`                            | signed in (browser session) | -        | Change your own preferences (time zone, language, regional format) |
+| GET    | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | What deleting my account would do                                  |
+| POST   | `/v1/auth/me/deletion`                   | signed in (browser session) | -        | Delete my account                                                  |
+| DELETE | `/v1/auth/mfa`                           | signed in (browser session) | -        | Disable MFA                                                        |
+| POST   | `/v1/auth/mfa/enrol`                     | signed in (browser session) | -        | Start TOTP enrolment                                               |
+| POST   | `/v1/auth/mfa/enrol/confirm`             | signed in (browser session) | -        | Confirm TOTP enrolment                                             |
+| POST   | `/v1/auth/mfa/recovery-codes/regenerate` | signed in (browser session) | -        | Regenerate recovery codes                                          |
+| POST   | `/v1/auth/mfa/verify`                    | public                      | -        | Complete an MFA challenge                                          |
+| POST   | `/v1/auth/mobile/authorize`              | public                      | -        | Mobile sign-in: email and password                                 |
+| POST   | `/v1/auth/mobile/authorize/mfa`          | public                      | -        | Mobile sign-in: second factor                                      |
+| POST   | `/v1/auth/mobile/revoke`                 | public                      | -        | Mobile sign-out with a token                                       |
+| POST   | `/v1/auth/mobile/switch`                 | signed in (browser session) | -        | Switch organisation (mobile app)                                   |
+| POST   | `/v1/auth/mobile/token`                  | public                      | -        | Mobile tokens: redeem a code or refresh                            |
+| GET    | `/v1/auth/new-organisation`              | signed in (browser session) | -        | Create an organisation: the step                                   |
+| POST   | `/v1/auth/new-organisation`              | signed in (browser session) | -        | Create an organisation and switch to it                            |
+| POST   | `/v1/auth/new-organisation/join`         | signed in (browser session) | -        | Join an organisation that invited you, and switch to it            |
+| GET    | `/v1/auth/organisations`                 | signed in (browser session) | -        | List my organisations                                              |
+| GET    | `/v1/auth/password-policy`               | public                      | -        | Password policy                                                    |
+| POST   | `/v1/auth/password/forgot`               | public                      | -        | Request a password-reset email                                     |
+| POST   | `/v1/auth/password/reset`                | public                      | -        | Set a new password with a reset token                              |
+| GET    | `/v1/auth/sessions`                      | signed in (browser session) | -        | List my active sessions                                            |
+| DELETE | `/v1/auth/sessions`                      | signed in (browser session) | -        | Sign out everywhere else                                           |
+| DELETE | `/v1/auth/sessions/{id}`                 | signed in (browser session) | -        | Revoke one of my sessions                                          |
+| POST   | `/v1/auth/switch`                        | signed in (browser session) | -        | Switch organisation (browser)                                      |
+| GET    | `/v1/languages`                          | public                      | -        | The languages of the app                                           |
 
 ### System
 
@@ -862,31 +863,31 @@ Append-only audit log.
 
 The organisation's own name and currency, and its first-run set-up guide with the activation events of the beta metrics (M4-TOPS-03, ED-60). Administrators only (`organisation:manage`).
 
-| Method | Path                                                 | Permission            | Requires | Purpose                                                     |
-| ------ | ---------------------------------------------------- | --------------------- | -------- | ----------------------------------------------------------- |
-| GET    | `/v1/data-exports`                                   | `organisation:manage` | -        | The organisation's data exports                             |
-| POST   | `/v1/data-exports`                                   | `organisation:manage` | -        | Export all of the organisation's data                       |
-| GET    | `/v1/data-exports/{id}`                              | `organisation:manage` | -        | Get a data export                                           |
-| POST   | `/v1/data-exports/{id}/download`                     | `organisation:manage` | -        | A download link for a data export                           |
-| GET    | `/v1/onboarding`                                     | `organisation:manage` | -        | The set-up guide and the activation events                  |
-| POST   | `/v1/onboarding/dismiss`                             | `organisation:manage` | -        | Hide the set-up guide                                       |
-| POST   | `/v1/onboarding/start`                               | `organisation:manage` | -        | Open the set-up guide                                       |
-| PUT    | `/v1/onboarding/steps/{step}`                        | `organisation:manage` | -        | Mark a set-up step done, skipped or pending                 |
-| GET    | `/v1/plan`                                           | signed in             | -        | The organisation's plan, usage and limits                   |
-| GET    | `/v1/plan/billing-details`                           | `organisation:manage` | -        | The billing details for invoices                            |
-| PUT    | `/v1/plan/billing-details`                           | `organisation:manage` | -        | Set the billing details for invoices                        |
-| POST   | `/v1/plan/checkout`                                  | `organisation:manage` | -        | Move to a paid plan by card                                 |
-| POST   | `/v1/plan/checkout/confirm`                          | `organisation:manage` | -        | Confirm a payment and change the plan                       |
-| GET    | `/v1/plan/invoices`                                  | `organisation:manage` | -        | The GST invoices and credit notes                           |
-| GET    | `/v1/plan/invoices/{id}/pdf`                         | `organisation:manage` | -        | Download an invoice (PDF)                                   |
-| POST   | `/v1/plan/subscription/approve-renewal`              | `organisation:manage` | -        | Approve and pay the renewal                                 |
-| POST   | `/v1/plan/subscription/cancel`                       | `organisation:manage` | -        | Cancel the card subscription at the end of the period       |
-| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's settings                             |
-| PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's settings                          |
-| GET    | `/v1/settings/support-access`                        | `organisation:manage` | -        | Support access: the grant, past grants and support sessions |
-| POST   | `/v1/settings/support-access`                        | `organisation:manage` | -        | Grant support access                                        |
-| DELETE | `/v1/settings/support-access`                        | `organisation:manage` | -        | Revoke support access                                       |
-| GET    | `/v1/settings/support-access/sessions/{id}/activity` | `organisation:manage` | -        | What a support session did                                  |
+| Method | Path                                                 | Permission            | Requires | Purpose                                                                           |
+| ------ | ---------------------------------------------------- | --------------------- | -------- | --------------------------------------------------------------------------------- |
+| GET    | `/v1/data-exports`                                   | `organisation:manage` | -        | The organisation's data exports                                                   |
+| POST   | `/v1/data-exports`                                   | `organisation:manage` | -        | Export all of the organisation's data                                             |
+| GET    | `/v1/data-exports/{id}`                              | `organisation:manage` | -        | Get a data export                                                                 |
+| POST   | `/v1/data-exports/{id}/download`                     | `organisation:manage` | -        | A download link for a data export                                                 |
+| GET    | `/v1/onboarding`                                     | `organisation:manage` | -        | The set-up guide and the activation events                                        |
+| POST   | `/v1/onboarding/dismiss`                             | `organisation:manage` | -        | Hide the set-up guide                                                             |
+| POST   | `/v1/onboarding/start`                               | `organisation:manage` | -        | Open the set-up guide                                                             |
+| PUT    | `/v1/onboarding/steps/{step}`                        | `organisation:manage` | -        | Mark a set-up step done, skipped or pending                                       |
+| GET    | `/v1/plan`                                           | signed in             | -        | The organisation's plan, usage and limits                                         |
+| GET    | `/v1/plan/billing-details`                           | `organisation:manage` | -        | The billing details for invoices                                                  |
+| PUT    | `/v1/plan/billing-details`                           | `organisation:manage` | -        | Set the billing details for invoices                                              |
+| POST   | `/v1/plan/checkout`                                  | `organisation:manage` | -        | Move to a paid plan by card                                                       |
+| POST   | `/v1/plan/checkout/confirm`                          | `organisation:manage` | -        | Confirm a payment and change the plan                                             |
+| GET    | `/v1/plan/invoices`                                  | `organisation:manage` | -        | The GST invoices and credit notes                                                 |
+| GET    | `/v1/plan/invoices/{id}/pdf`                         | `organisation:manage` | -        | Download an invoice (PDF)                                                         |
+| POST   | `/v1/plan/subscription/approve-renewal`              | `organisation:manage` | -        | Approve and pay the renewal                                                       |
+| POST   | `/v1/plan/subscription/cancel`                       | `organisation:manage` | -        | Cancel the card subscription at the end of the period                             |
+| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's settings                                                   |
+| PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's name, currency, time zone, language and regional format |
+| GET    | `/v1/settings/support-access`                        | `organisation:manage` | -        | Support access: the grant, past grants and support sessions                       |
+| POST   | `/v1/settings/support-access`                        | `organisation:manage` | -        | Grant support access                                                              |
+| DELETE | `/v1/settings/support-access`                        | `organisation:manage` | -        | Revoke support access                                                             |
+| GET    | `/v1/settings/support-access/sessions/{id}/activity` | `organisation:manage` | -        | What a support session did                                                        |
 
 ### Operator
 
@@ -901,6 +902,8 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | GET    | `/v1/operator/auth/me`                                        | operator session (ED-58) | -        | Current operator                                   |
 | PUT    | `/v1/operator/country-currencies`                             | operator session (ED-58) | -        | Set the currency of paying countries               |
 | GET    | `/v1/operator/funnel`                                         | operator session (ED-58) | -        | The sign-up activation funnel                      |
+| GET    | `/v1/operator/languages`                                      | operator session (ED-58) | -        | Languages                                          |
+| PATCH  | `/v1/operator/languages/{code}`                               | operator session (ED-58) | -        | Switch a language on or off                        |
 | GET    | `/v1/operator/operators`                                      | operator session (ED-58) | -        | Operator accounts                                  |
 | GET    | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
 | POST   | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | Create an organisation and invite its first owner  |

@@ -1,7 +1,16 @@
-import { initialCountry, initialTimeZone, organisationDefaults } from '@assettracker/schemas';
+import {
+  DEFAULT_LANGUAGE,
+  DEFAULT_LOCALE,
+  initialCountry,
+  initialTimeZone,
+  normaliseLanguage,
+  normaliseLocale,
+  organisationDefaults,
+} from '@assettracker/schemas';
 import { z } from 'zod';
 import { generateToken, hashToken, type IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { availableLanguages } from '../languages/index.js';
 import { offerOnboarding } from '../onboarding/index.js';
 import {
   afterTenantCommit,
@@ -55,6 +64,21 @@ const inputSchema = z.object({
     .max(100)
     .nullish()
     .transform((v) => initialTimeZone(v)),
+  /**
+   * ED-87: the organisation's language and regional format, usually from the creating browser (`Accept-Language`,
+   * or what the person chose on the sign-up page). Never refused: a language that is not of the list or not switched
+   * on gives English, a format not of the list gives `en-IN`.
+   */
+  language: z
+    .string()
+    .max(35)
+    .nullish()
+    .transform((v) => normaliseLanguage(v) ?? DEFAULT_LANGUAGE),
+  locale: z
+    .string()
+    .max(35)
+    .nullish()
+    .transform((v) => normaliseLocale(v) ?? DEFAULT_LOCALE),
 });
 export type BootstrapTenantInput = z.input<typeof inputSchema>;
 
@@ -164,6 +188,11 @@ async function bootstrapOnce(
                first_day_of_week = ${defaults.first_day_of_week}::smallint,
                financial_year_start_month = ${defaults.financial_year_start_month}::smallint
          where id = ${tenantId}::uuid`;
+      // ED-87: its language (only one the operator switched on) and regional format
+      const language = (await availableLanguages(trx)).includes(input.language)
+        ? input.language
+        : DEFAULT_LANGUAGE;
+      await trx.$executeRaw`update app.tenant set language = ${language}, locale = ${input.locale} where id = ${tenantId}::uuid`;
     }
     await ensureDefaultCategories(trx, tenantId);
     // M2-TAG-02: the fixed label templates (own function, idempotent; also fills a tenant that lacks them)
@@ -184,6 +213,7 @@ async function bootstrapOnce(
           slug,
           adminEmail: input.adminEmail,
           time_zone: input.timeZone,
+          locale: input.locale,
           // [ORG-INTL] ED-86
           country: defaults.country,
           base_currency: baseCurrency,

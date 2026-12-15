@@ -196,6 +196,8 @@ export const routes = {
   operatorPaymentProviders: '/operator/payment-providers',
   /** 0.8.0 (ED-88): the price list per currency. */
   operatorPrices: '/operator/prices',
+  /** ED-87: the languages customers may choose. */
+  operatorLanguages: '/operator/languages',
   /** The organisations list, optionally searched (`?q=`: name, slug or owner email). */
   operatorOrganisations: (q?: string) => (q ? `/operator?q=${encodeURIComponent(q)}` : '/operator'),
   /** ED-83: the Contact support messages of every organisation, optionally of one (`?organisation=`). */

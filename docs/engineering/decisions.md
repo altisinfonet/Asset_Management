@@ -4901,6 +4901,74 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   although CLDR says Sunday for India: keep (nothing moves for today's customers) or switch them to Sunday? (3) The
   ED number may collide with the sibling 0.8.0 branches (language, prices): renumber at merge.
 - **Milestone.** 0.8.0 step 1 (unreleased).
+## ED-87. Language and regional format: the organisation's and each person's, languages switched on by the operator, every text through a catalogue
+
+- **Context** (founder decision 2026-12-15, plan decision 37, [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.1
+  and 2.6). Asset Tracker is sold worldwide in six languages. Step 1 (0.8.0) builds the foundations with everything
+  still in English, so that adding a language afterwards is adding translation files and switching it on.
+- **Decision** (unreleased, in 0.8.0; AUDIT B.101).
+  - **Two settings, kept apart.** The **language** of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`) and the
+    **regional format** of dates and numbers (a BCP 47 tag of a fixed list, `REGIONAL_FORMATS` in
+    `@assettracker/schemas`: `en-IN`, `en-US`, `en-GB`, `de-DE`... 47 tags), because a person may read English with
+    German dates. Each is kept by the organisation (`app.tenant.language`, `app.tenant.locale`, migration **0830**,
+    defaults `en` and `en-IN` for existing organisations) and by each person (`app.user_account.language`, new; their
+    own format is the existing `user_account.locale`), `null` = the organisation's, like the time zone (ED-84).
+    `Me` answers `effective_language` and `effective_locale`; the web and the phone use them as they are.
+  - **The operator switches languages on.** `identity.platform_language` (0830; `app_user` SELECT, `app_operator`
+    SELECT and UPDATE of the switches; the role audit checks both): per language `available` and `beta`. The operator
+    console's **Languages** page changes them (audited, `operator.language.updated`); `GET /v1/languages` (public,
+    cached 5 minutes) tells the clients. English is always on and never beta. A language that is off is never offered
+    and never used: a person's or an organisation's choice of it is kept but the effective language falls back (own,
+    organisation, English). Choosing a language that is off is `422 language-not-available`. So a translation ships
+    first (hidden) and is switched on later, without a release.
+  - **Defaults of a new organisation.** The sign-up page's choice (`language`, `locale` in the body), else the request's
+    `Accept-Language` (the first available language it names, the first listed format it names, else that language's
+    usual format); never refused, a value not of the lists gives `en` / `en-IN`. The same for Create an organisation and
+    the operator's Create organisation.
+  - **A country suggests its format** (with ED-86): choosing another country in Settings > Organisation or the set-up
+    guide shows its usual regional format (`suggestedLocale`: the person's language with that country when the list
+    has the pair, else the country's first format) with a **Use** button, as the country suggests its currency; never
+    applied silently. The server never derives the format from the country.
+  - **The web.** `apps/web/src/i18n`: English is the source catalogue (`messages/en.ts`); another language is ONE file
+    `locales/<code>.json`, nested like it, loaded on demand (`import()` of the file: its own chunk); a key it lacks is
+    shown in English (plural forms by the language's own `Intl.PluralRules`, then its `_other`, then English). The
+    translator takes the language (texts, plurals) and the locale (formatting) separately. `<html lang dir>` follow the
+    effective language (`rtl` for Arabic; the mirrored layout is step 3). Before sign-in: the language chosen on the
+    sign-in page (localStorage), else the browser's, if available; the language list sits next to the theme switch on
+    every page before sign-in. Hard-coded `'en'` in the currency names of the import, the list format of the import
+    review and the file sizes replaced by the person's language or format. Exception kept: rupee prices keep the
+    Indian grouping whatever the format (ED-81's founder decision).
+  - **E-mails and PDFs.** Every mailer resolves the recipient: their own language and format, else the organisation's,
+    else `en` (`recipientRegional` in `apps/api/src/languages`): the auth mails, notifications and the digest, Contact
+    support's confirmation, the operator's invitation, and the control-plane mails (billing: the organisation's; the
+    sign-up confirmation: the browser's `Accept-Language`). The language picks the catalogue (`mail/i18n.ts`,
+    `notifications/templates.ts`, `billing/invoice-texts.ts`; English only), the format writes the dates and amounts
+    (`mailTime`, `mailDate`, `mailMoney`). The billing mails' and the invoice PDF's texts moved from code into those
+    catalogues, words unchanged. The PDF takes the organisation's language and format when it is first rendered (then
+    stored, as before).
+  - **Imports.** The date and number parsers moved to `@assettracker/schemas` (`parseDate`, `parseNumber`), used by the
+    API's dry run and commit and by the web's preview, so the preview is exactly what the import does. A new import
+    (mapping not saved yet) starts its job-level date format and decimal sign from the organisation's format
+    (`importFormatsFor`: en-US month first, de-DE day first with a comma, zh-CN year first); the API's own default stays
+    `auto`, where an ambiguous `03/04` is an error, never a guess.
+  - **Exports.** `ExportCreate.value_format`: `iso` (the API's default, so scripts see no change) or `regional` (the
+    web's default): the organisation's day order and separator, its decimal sign WITHOUT thousands separators (every
+    spreadsheet reads it as a number and the importer reads it back without doubt), Latin digits, `;` as the CSV
+    delimiter when the decimal sign is a comma, datetimes `15.12.2026 23:30` in the organisation's zone. Text cells never
+    change (a serial `10.5` stays). XLSX (typed cells) and the full data export (ISO, UTC) are unaffected.
+  - **The CI check.** `scripts/ci/i18n-check.mjs` (a CI step and the web's `lint`) compares every translation file of
+    the web, the mails, the notifications and the invoice with its English source (loaded with Node's type stripping):
+    a missing or empty key, an extra key, a lost or invented placeholder, a plural form the language does not use or
+    lacks, and ICU syntax fail; English alone passes. `docs/engineering/translations.md` is the translator's guide.
+- **Consequences.** Adding a web language is a file and a switch; an API catalogue needs one line registering it (the
+  API build does not copy loose JSON files). Hindi and Arabic invoices need an embedded PDF font first. API error
+  messages stay English with their codes.
+- **For the founder.** (1) The API keeps `iso` as the export default and the web defaults to the regional format:
+  confirm, or make `regional` the API default too (a change scripts would notice). (2) Rupee prices keep the Indian
+  grouping in every format (as decided for the plan page); confirm for readers abroad. (3) The 47 regional formats of
+  the list; more are one line each.
+- **Milestone.** International step 1 (unreleased, in 0.8.0).
+
 ## ED-88. The price list per currency in the operator console, and the customer chooses the payment provider (amends ED-85's routing)
 
 - **Context** (plan decision 37, founder 2026-12-15; [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.2 and 2.3, step

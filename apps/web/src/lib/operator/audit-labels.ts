@@ -44,6 +44,8 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.billing.prices_updated',
     'operator.billing.currency_rules_updated',
   ],
+  // ED-87: a language switched on or off
+  languages: ['operator.language.updated'],
   support: [
     'operator.support.session_started',
     'operator.support.request',

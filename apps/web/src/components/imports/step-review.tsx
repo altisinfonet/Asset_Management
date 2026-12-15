@@ -90,7 +90,7 @@ export function RowProblems({ row }: { row: ImportRow }) {
  * the counts are shown, the rows and the import are not.
  */
 export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, language } = useI18n();
   const client = useQueryClient();
   const { toast } = useToast();
   const [filter, setFilter] = useState<RowFilter>('all');
@@ -290,7 +290,7 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
                   organisation: fileCurrencies.organisation,
                 })
               : t('importReview.fileCurrencies', {
-                  currencies: new Intl.ListFormat('en', { type: 'conjunction' }).format(
+                  currencies: new Intl.ListFormat(language, { type: 'conjunction' }).format(
                     fileCurrencies.currencies,
                   ),
                   organisation: fileCurrencies.organisation,

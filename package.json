@@ -17,7 +17,8 @@
     "seed": "pnpm --filter @assettracker/api seed",
     "check": "turbo run lint typecheck test build",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "i18n:check": "node scripts/ci/i18n-check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

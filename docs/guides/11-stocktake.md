@@ -175,7 +175,9 @@ asset. Its counts stay readable.
 
 On a stocktake's page press **Export variance (CSV)** (roles that may export). The file lists the items with their
 result, where each asset is registered and where it was counted, and what finishing did. It is prepared in the
-background; the download link appears when it is ready, as for the other exports.
+background; the download link appears when it is ready, as for the other exports. Under **Dates and numbers** choose
+**Your format** (your organisation's date and number format, for example `15.12.2026 14:30`) or **Machine format
+(ISO)** (`2026-12-15T14:30:00.000+05:30`), best for other software (guide [28](28-language-and-regional-format.md)).
 
 ## What each role sees
 

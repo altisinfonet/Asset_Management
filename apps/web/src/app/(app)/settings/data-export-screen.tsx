@@ -42,7 +42,7 @@ const STATUS_TONE: Record<DataExportStatus, NonNullable<BadgeProps['tone']>> = {
  * the browser downloads it). Organisation-wide Administrators only (`organisation:manage`).
  */
 export function DataExportScreen() {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, locale } = useI18n();
   const { can } = useAuth();
   const { toast } = useToast();
   const client = useQueryClient();
@@ -181,7 +181,7 @@ export function DataExportScreen() {
           <Banner tone="success" title={t('dataExport.readyTitle')}>
             {t('dataExport.readyBody', {
               filename: finished.filename ?? '',
-              size: formatBytes(finished.size_bytes ?? 0),
+              size: formatBytes(finished.size_bytes ?? 0, locale),
             })}
           </Banner>
         ) : null}
@@ -268,7 +268,7 @@ export function DataExportScreen() {
                         ) : null}
                       </td>
                       <td className="px-4 py-2 whitespace-nowrap">
-                        {job.size_bytes !== null ? formatBytes(job.size_bytes) : '—'}
+                        {job.size_bytes !== null ? formatBytes(job.size_bytes, locale) : '—'}
                       </td>
                       <td className="px-4 py-2">
                         {job.status === 'succeeded' || job.status === 'expired' ? (

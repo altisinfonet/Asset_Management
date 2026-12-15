@@ -1179,6 +1179,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/labels/api.ts'],
   },
   {
+    operationId: 'listLanguages',
+    method: 'GET',
+    path: '/v1/languages',
+    usedIn: ['lib/languages.ts'],
+  },
+  {
     operationId: 'listLicenses',
     method: 'GET',
     path: '/v1/licenses',
@@ -1267,6 +1273,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/operator/audit-events',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'listOperatorLanguages',
+    method: 'GET',
+    path: '/v1/operator/languages',
+    usedIn: ['lib/operator/languages.ts'],
   },
   {
     operationId: 'listOperatorOrganisations',
@@ -1963,6 +1975,12 @@ export const UI_ACTIONS = [
     method: 'PUT',
     path: '/v1/notification-rules/{type}',
     usedIn: ['lib/notifications/api.ts'],
+  },
+  {
+    operationId: 'updateOperatorLanguage',
+    method: 'PATCH',
+    path: '/v1/operator/languages/{code}',
+    usedIn: ['lib/operator/languages.ts'],
   },
   {
     operationId: 'updateOperatorPaymentProvider',

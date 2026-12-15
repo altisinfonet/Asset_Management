@@ -52,6 +52,12 @@ for example "Monday" and "January to December" for Germany, "Sunday" and "April 
 its currency for the next step. Change any of them if yours differ; nothing is saved until **Save and continue**. The
 week is used by the weekly reports, the financial year by "Depreciated this financial year" and the financial-year
 periods of **Reports**. Guide [27](27-country-week-and-financial-year.md) explains all three.
+Below it (since 0.8.0) choose the organisation's **Language** (English for now) and **Date and number format**, for
+example **English (India)** (15/12/2026, 1,234.50) or **German (Germany)** (15.12.2026, 1.234,50). A new organisation
+starts on those of the browser it was created in. They are the defaults for everybody; each person can choose their
+own, and imports and list exports start from the format. See guide [28](28-language-and-regional-format.md). Choosing a
+new **Country** also suggests its usual date and number format (a blue note with a **Use** button; nothing changes until
+you press it).
 
 ### 3. Currency
 

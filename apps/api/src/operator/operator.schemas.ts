@@ -102,6 +102,9 @@ export const createOrganisationSchema = z
       .optional(),
     /** ED-84: the creating browser's zone; a name not in the list gives Asia/Kolkata (never refused). */
     time_zone: z.string().max(100).optional(),
+    /** ED-87: the language and regional format; not of the lists (or a language not switched on): en, en-IN. */
+    language: z.string().max(35).optional(),
+    locale: z.string().max(35).optional(),
     /** [ORG-INTL] ED-86: the organisation's country (the console sends the operator's browser's); else IN. */
     country: z
       .string()
@@ -276,6 +279,12 @@ export const funnelQuery = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
 
+/** ED-87: `PATCH /v1/operator/languages/{code}`: switch a language on or off, mark it beta (both optional). */
+export const operatorLanguageUpdateSchema = z
+  .object({ available: z.boolean().optional(), beta: z.boolean().optional() })
+  .strict();
+export type OperatorLanguageUpdateBody = z.infer<typeof operatorLanguageUpdateSchema>;
+export const languageCodeParam = z.object({ code: z.string().regex(/^[a-z]{2,3}$/) }).strict();
 // ---- plan decision 37 (ED-88): the price list per currency and the currency of a paying country
 const PRICE = z.number().int().min(1).max(100_000_000_000).nullable();
 export const currencyParam = z.object({ currency: z.string().regex(/^[A-Z]{3}$/) }).strict();

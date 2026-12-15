@@ -222,6 +222,16 @@ zone. Your choice changes only how times are shown to you and in the e-mails sen
 due today stays the organisation's day for everybody, and dates without a time (a due date) never move. An
 Administrator can also set it for a login when inviting it.
 
+### Your own settings: language and regional format
+
+Next to the time zone (**Account**, **Security**; the **Me** tab on the phone) everybody can choose their own
+**Language** and **Date and number format** (since 0.8.0). **Same as the organisation** (the first choice of each)
+follows what an Administrator set in **Settings**, **Organisation**. Your language is the language of the app and of
+the e-mails sent to you; your date and number format is how dates and numbers are written for you (15/12/2026 or
+12/15/2026, 1,234.50 or 1.234,50). Nothing stored changes, and colleagues keep their own. Only English is available
+for now; more languages appear in the list as soon as they are ready. See guide
+[28](28-language-and-regional-format.md).
+
 ### Signing in: passwords and lockout
 
 - **Passwords** are 12 to 128 characters, with no rules about capitals or digits; a long sentence works best. Refused:

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Header, Headers, HttpCode, Post, Res } from '@nestjs/common';
-import { countryOfLanguages } from '@assettracker/schemas';
+import { LANGUAGE_CODES, countryOfLanguages, regionalDefaults } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -37,6 +37,26 @@ const browserCountry = z.string().max(10).optional();
 const countryHint = (body: { country?: string | undefined }, acceptLanguage?: string) =>
   body.country ?? countryOfLanguages(acceptLanguage ?? null) ?? undefined;
 // [ORG-INTL] END
+/**
+ * [LOCALE] ED-87: the new organisation's language and regional format, as the sign-up page chose them; left out, the
+ * browser's `Accept-Language`. Never refused: what is not of the lists (or a language not switched on) gives English
+ * and `en-IN`.
+ */
+const browserLanguage = z.string().max(35).optional();
+const browserLocale = z.string().max(35).optional();
+const regional = { language: browserLanguage, locale: browserLocale };
+
+/** ED-87: the body's choice, else the browser's `Accept-Language` (the bootstrap keeps only what is valid and on). */
+export function regionalChoice(
+  body: { language?: string | undefined; locale?: string | undefined },
+  acceptLanguage: string | undefined,
+): { language: string; locale: string } {
+  const fromBrowser = regionalDefaults(acceptLanguage, LANGUAGE_CODES);
+  return {
+    language: body.language ?? fromBrowser.language,
+    locale: body.locale ?? fromBrowser.locale,
+  };
+}
 
 export const signupSchema = z.strictObject({
   display_name: z.string().trim().min(1).max(200),
@@ -52,6 +72,7 @@ export const signupOrganisationSchema = z.strictObject({
   organisation_name: organisationName,
   time_zone: browserTimeZone,
   country: browserCountry,
+  ...regional,
 });
 export const signupPasswordSchema = z.strictObject({
   token,
@@ -131,6 +152,7 @@ export const signupCheckoutSchema = z
     organisation_name: organisationName.optional(),
     time_zone: browserTimeZone,
     country: browserCountry,
+    ...regional,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -140,6 +162,7 @@ export const newOrganisationSchema = z
     plan: z.enum(['free', 'starter', 'pro']).optional(),
     time_zone: browserTimeZone,
     country: browserCountry,
+    ...regional,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -247,6 +270,7 @@ export class SignupController {
       client,
       body.time_zone,
       countryHint(body, acceptLanguage),
+      regionalChoice(body, acceptLanguage),
     );
     withCookie(reply, result.cookie);
     return result.body;
@@ -289,6 +313,7 @@ export class SignupController {
         ...(body.provider_id ? { providerId: body.provider_id } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
         ...(country ? { country } : {}),
+        regional: regionalChoice(body, acceptLanguage),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },
     );
@@ -329,7 +354,11 @@ export class NewOrganisationController {
   ) {
     const result = await this.signups.createInApp(
       auth,
-      { ...body, country: countryHint(body, acceptLanguage) },
+      {
+        ...body,
+        country: countryHint(body, acceptLanguage),
+        ...regionalChoice(body, acceptLanguage),
+      },
       client,
     );
     if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);

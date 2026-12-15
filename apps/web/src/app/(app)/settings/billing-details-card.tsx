@@ -237,6 +237,10 @@ function BillingForm({ details }: { details: BillingDetails }) {
     try {
       const saved = await planApi.setBillingDetails(body);
       client.setQueryData(BILLING_KEY, saved);
+      // ED-86 with ED-88: the payer's country decides the plan's currency and the providers offered ("Pay with")
+      if (saved.country !== details.country) {
+        await client.invalidateQueries({ queryKey: PLAN_KEY, exact: true });
+      }
       toast({ variant: 'success', title: t('plan.billing.saved') });
     } catch (err) {
       const ui = getApi().toUiError(err);

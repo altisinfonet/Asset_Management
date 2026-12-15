@@ -656,11 +656,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           method: 'POST',
           url: '/v1/settings/support-access',
           body: { duration: '1h' },
-          expect: [201],
+          // 403 on the phone pass: support access is granted in the web app only (AUDIT B.109)
+          expect: [201, 403],
         },
       ],
       'delete /v1/settings/support-access': [
-        { method: 'DELETE', url: '/v1/settings/support-access', expect: [204, 404] },
+        { method: 'DELETE', url: '/v1/settings/support-access', expect: [204, 404, 403] },
       ],
       'get /v1/settings/support-access/sessions/:id/activity': [
         notFound('GET', `/v1/settings/support-access/sessions/${c.supportSessionId}/activity`),

@@ -224,7 +224,7 @@ describe('bulk edit: a not-deployable status', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'New value' }));
     await user.click(await screen.findByRole('option', { name: 'Out for fix' }));
     expect(screen.getByTestId('bulk-no-repair-note')).toHaveTextContent(
-      'A not-deployable status does not log repairs. Log one on each asset to track the problem, supplier and cost.',
+      'Setting a not-deployable status here does not log a repair. To track the problem, supplier and cost, log a repair on each asset.',
     );
     await expectNoA11yViolations(dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Apply to 2 assets' }));

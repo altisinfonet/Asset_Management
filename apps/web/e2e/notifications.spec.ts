@@ -121,7 +121,7 @@ test.describe('notification settings', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Notification settings' }),
     ).toBeVisible();
-    const stock = page.getByRole('combobox', { name: 'E-mail for Low stock' });
+    const stock = page.getByRole('combobox', { name: 'Email for Low stock' });
     await expect(stock).toContainText('Daily summary');
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
 
@@ -132,7 +132,7 @@ test.describe('notification settings', () => {
     await expect(page.getByText('Notification settings saved.').first()).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole('combobox', { name: 'E-mail for Low stock' })).toContainText('Off');
+    await expect(page.getByRole('combobox', { name: 'Email for Low stock' })).toContainText('Off');
     await expect(
       page.getByRole('checkbox', { name: 'Show Loan overdue in the bell' }),
     ).not.toBeChecked();

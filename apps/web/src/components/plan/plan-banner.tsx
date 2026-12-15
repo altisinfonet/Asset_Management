@@ -57,6 +57,7 @@ export function planWarningLines(
   t: Translator['t'],
   formatNumber: (n: number) => string,
   formatDate: (iso: string) => string,
+  locale = 'en',
 ): PlanWarningLine[] {
   const values = (used: number | undefined, limit: number | null) => ({
     used: used === undefined ? '' : formatNumber(used),
@@ -132,8 +133,8 @@ export function planWarningLines(
           key,
           tone: key.endsWith('at_limit') ? 'danger' : 'warning',
           text: t(`plan.warnings.${nearKey(key)}`, {
-            used: plan.usage ? storageSize(plan.usage.storage_bytes) : '',
-            limit: limit === null || limit === undefined ? '' : storageSize(limit),
+            used: plan.usage ? storageSize(plan.usage.storage_bytes, locale) : '',
+            limit: limit === null || limit === undefined ? '' : storageSize(limit, locale),
             plan: plan.plan.name,
           }),
         });
@@ -148,8 +149,8 @@ export function planWarningLines(
           text: t(
             short ? 'plan.warnings.storage_over_limit_short' : 'plan.warnings.storage_over_limit',
             {
-              used: plan.usage ? storageSize(plan.usage.storage_bytes) : '',
-              limit: limit === null || limit === undefined ? '' : storageSize(limit),
+              used: plan.usage ? storageSize(plan.usage.storage_bytes, locale) : '',
+              limit: limit === null || limit === undefined ? '' : storageSize(limit, locale),
               plan: plan.plan.name,
               date: plan.storage_over_since ? formatDate(plan.storage_over_since) : '',
             },
@@ -211,7 +212,7 @@ export function planWarningLines(
  * has no warning or could not be read.
  */
 export function PlanBanner() {
-  const { t, formatNumber, formatDate } = useI18n();
+  const { t, formatNumber, formatDate, locale } = useI18n();
   const { can } = useAuth();
   const pathname = usePathname();
   const plan = usePlan();
@@ -219,7 +220,7 @@ export function PlanBanner() {
   const refusalShown = usePlanRefusalOnScreen();
   if (!plan.data || refusalShown) return null;
   // ED-81: the notice of a shorter audit log is for the people who manage the organisation
-  const [first] = planWarningLines(plan.data, t, formatNumber, formatDate).filter(
+  const [first] = planWarningLines(plan.data, t, formatNumber, formatDate, locale).filter(
     (w) => w.key !== 'audit_retention_reducing' || can(PLAN_MANAGE),
   );
   if (!first) return null;

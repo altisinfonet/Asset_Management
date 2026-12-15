@@ -64,9 +64,7 @@ export function PoolsScreen() {
       cell: (pool) =>
         pool.default_loan_days
           ? days(pool.default_loan_days)
-          : pool.effective_default_loan_days === 1
-            ? t('loanerPools.inheritedOne')
-            : t('loanerPools.inherited', { count: pool.effective_default_loan_days }),
+          : t('loanerPools.inherited', { count: pool.effective_default_loan_days }),
     },
     {
       id: 'maxDays',

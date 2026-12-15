@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import { IconButton } from '@/components/ui/button';
-import { useT } from '@/i18n';
+import { useI18n } from '@/i18n';
 import { attachmentsApi } from '@/lib/files/api';
 import { megabytes } from '@/lib/files/messages';
 import { useUploadLimit } from '@/lib/files/use-upload-limit';
@@ -45,7 +45,7 @@ export function UploadSlot({
   errors,
   max = 4,
 }: UploadSlotProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const idsRef = useRef(value);
   useEffect(() => {
     idsRef.current = value;
@@ -89,7 +89,9 @@ export function UploadSlot({
         buttonLabel={t('files.addPhoto')}
         dropLabel={t('files.dropPhoto')}
         hint={
-          limit ? t('files.photoHintWithSize', { limit: megabytes(limit) }) : t('files.photoHint')
+          limit
+            ? t('files.photoHintWithSize', { limit: megabytes(limit, locale) })
+            : t('files.photoHint')
         }
       />
       <UploadList

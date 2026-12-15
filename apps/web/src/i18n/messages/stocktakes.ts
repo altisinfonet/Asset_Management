@@ -61,7 +61,7 @@ export const stocktakesMessages = {
       category: 'Category',
       anyCategory: 'Any category',
       name: 'Name',
-      namePlaceholder: 'The place or filter and today’s date',
+      namePlaceholder: "The place or filter and today's date",
       note: 'Note',
       submit: 'Start stocktake',
       needOne: 'Choose a place, a saved filter or a category.',
@@ -178,7 +178,6 @@ export const stocktakesMessages = {
       choose: 'When finishing',
       chooseLabel: 'When finishing, {tag}',
       empty: 'No items here.',
-      marked: '{tag} marked {result}.',
       markFailed: 'The mark was not saved.',
     },
     resolution: {

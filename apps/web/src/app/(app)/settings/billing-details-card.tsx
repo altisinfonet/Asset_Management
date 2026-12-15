@@ -444,7 +444,7 @@ function BillingForm({ details }: { details: BillingDetails }) {
           </>
         )}
         {text('phone', t('plan.billing.phone'), {
-          hint: t('plan.billing.phoneHint'),
+          hint: t(india ? 'plan.billing.phoneHintIndia' : 'plan.billing.phoneHint'),
           type: 'tel',
           inputMode: 'tel',
           autoComplete: 'tel',

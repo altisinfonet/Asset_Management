@@ -147,7 +147,7 @@ test.describe('locations tree', () => {
       .click();
     await page.getByRole('button', { name: 'Archive', exact: true }).click();
     const confirm = page.getByRole('dialog', { name: 'Archive Riverside Elementary?' });
-    await expect(confirm.getByRole('status')).toContainText('sublocations');
+    await expect(confirm.getByRole('status')).toContainText(/It has \d+ sublocations?\./);
     await confirm.getByRole('button', { name: 'Archive' }).click();
     await expect(confirm.getByRole('alert')).toContainText(/sublocation/);
   });

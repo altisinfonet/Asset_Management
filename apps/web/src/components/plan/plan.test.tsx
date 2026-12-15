@@ -165,7 +165,7 @@ describe('plan limits (ED-81)', () => {
     };
     const lines = planWarningLines(plan, t, formatNumber, formatDate);
     expect(lines.map((l) => l.text)).toEqual([
-      'You are using 1000 MB of the 1 GB of files on the Free plan.',
+      'You are using 1,000 MB of the 1 GB of files on the Free plan.',
       `From ${formatDate('2027-01-09')} your Free plan keeps the audit log for 1 month; older entries are then deleted.`,
     ]);
     const full = planWarningLines(
@@ -205,6 +205,9 @@ describe('plan limits (ED-81)', () => {
     expect(storageSize(1024 ** 3)).toBe('1 GB');
     expect(storageSize(1.5 * 1024 ** 3)).toBe('1.5 GB');
     expect(storageSize(512 * 1024 ** 2)).toBe('512 MB');
+    // the reader's regional format (0.8.2): "1,5 GB" in German, "1,5 Go" in French (Intl's space is a no-break one)
+    expect(storageSize(1.5 * 1024 ** 3, 'de-DE').replace(/\s/g, ' ')).toBe('1,5 GB');
+    expect(storageSize(1.5 * 1024 ** 3, 'fr-FR').replace(/\s/g, ' ')).toBe('1,5 Go');
     expect(
       planLimitText(t, {
         kind: 'forbidden',

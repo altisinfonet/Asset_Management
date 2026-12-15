@@ -45,7 +45,7 @@ describe('Help and support (M6-TOPS-06, ED-83)', () => {
     expect(screen.getByRole('radio', { name: 'Question' })).toBeChecked();
     // required: no marker; the read-only reply-to carries none either
     expect(screen.getByLabelText('Message')).toHaveAttribute('aria-required', 'true');
-    expect(screen.getByLabelText('You may reply to')).toHaveValue(MOCK_ACCOUNTS.owner);
+    expect(screen.getByLabelText('Your email address')).toHaveValue(MOCK_ACCOUNTS.owner);
     expect(screen.queryByText('(optional)')).toBeNull();
     expect(screen.getByRole('link', { name: 'Open Settings > Support access' })).toHaveAttribute(
       'href',

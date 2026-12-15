@@ -1,5 +1,6 @@
 'use client';
 
+import { WEBHOOK_DELIVERY_RETENTION_MONTHS } from '@assettracker/schemas';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, PanelRightOpen, Repeat, Send } from 'lucide-react';
 import { useState } from 'react';
@@ -259,7 +260,9 @@ export function DeliveryLog({
           ) : null}
         </>
       )}
-      <p className="text-sm text-muted">{t('webhooks.log.kept')}</p>
+      <p className="text-sm text-muted">
+        {t('webhooks.log.kept', { count: WEBHOOK_DELIVERY_RETENTION_MONTHS })}
+      </p>
       <DeliveryDrawer
         endpoint={endpoint}
         deliveryId={openId}

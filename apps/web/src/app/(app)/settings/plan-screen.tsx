@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { GST_RATE_BP, INR_AUTO_DEBIT_LIMIT_MINOR } from '@assettracker/schemas';
 import { Check, CreditCard, Download, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
@@ -297,7 +298,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
       </div>
     ) : null;
   // a failed payment is told once, here with its link to fix it; meter warnings sit in their meters
-  const warnings = planWarningLines(plan, t, formatNumber, formatDate).filter(
+  const warnings = planWarningLines(plan, t, formatNumber, formatDate, locale).filter(
     (w) => !METER_WARNINGS.includes(w.key) && !(failed && w.key === 'in_grace'),
   );
   const offer = sub ? plan.offers.find((o) => o.key === sub.plan) : undefined;
@@ -489,6 +490,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                 ? t('plan.subscription.approveText', {
                     amount: formatPrice(sub.renewal_amount, sub.currency, locale),
                     date: formatDate(sub.renews_on),
+                    limit: formatPrice(INR_AUTO_DEBIT_LIMIT_MINOR, 'INR', locale),
                   })
                 : t('plan.subscription.approveTextNoDate')}
             </p>
@@ -578,8 +580,8 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
  * API rate as small text; the audit log retention of the plan and a reduction announced (ED-81).
  */
 function UsageCard({ plan }: { plan: OrganisationPlan }) {
-  const { t, formatNumber, formatDate } = useI18n();
-  const lines = planWarningLines(plan, t, formatNumber, formatDate);
+  const { t, formatNumber, formatDate, locale } = useI18n();
+  const lines = planWarningLines(plan, t, formatNumber, formatDate, locale);
   const warningOf = (prefix: string) => {
     const line = lines.find((w) => w.key.startsWith(prefix) && METER_WARNINGS.includes(w.key));
     return line ? { tone: line.tone, text: line.text } : null;
@@ -610,7 +612,7 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
             hint={t('plan.meters.storageHint')}
             used={plan.usage.storage_bytes ?? 0}
             limit={storageLimit}
-            format={storageSize}
+            format={(bytes) => storageSize(bytes, locale)}
             testId="plan-meter-storage"
             warning={warningOf('storage_')}
             extra={
@@ -646,10 +648,7 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
       <div className="flex flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-4">
         {retention ? (
           <p className="text-base text-text" data-testid="plan-retention">
-            <span className="font-medium">{t('plan.retention.title')}: </span>
-            {t('plan.retention.kept', {
-              months: t('plan.months', { count: retention.max_months }),
-            })}
+            {t('plan.retention.kept', { count: retention.max_months })}
           </p>
         ) : null}
         <p className="text-sm text-muted" data-testid="plan-api-rate">
@@ -781,7 +780,7 @@ function InvoiceList() {
                 : invoice.igst > 0
                   ? [
                       t('plan.invoices.igst', {
-                        igst: formatPrice(invoice.igst, invoice.currency, locale),
+                        amount: formatPrice(invoice.igst, invoice.currency, locale),
                       }),
                     ]
                   : [t('plan.invoices.noTax')];
@@ -930,7 +929,9 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       ) : null}
       {razorpay && plan.checkout_available ? (
         <p className="text-sm text-muted" data-testid="plan-gst-note">
-          {t('plan.offer.gstNote')}
+          {t('plan.offer.gstNote', {
+            rate: formatNumber(GST_RATE_BP / 10_000, { style: 'percent' }),
+          })}
         </p>
       ) : null}
       {razorpay && sub && sub.payment_state !== 'cancelled' && plan.checkout_available ? (
@@ -1084,7 +1085,7 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
                 className="flex flex-col gap-1.5"
                 data-testid={`plan-offer-${offer.key}-features`}
               >
-                {offerFeatures(offer, t, formatNumber).map((line) => (
+                {offerFeatures(offer, t, formatNumber, locale).map((line) => (
                   <li key={line} className="flex items-start gap-2 text-sm text-text">
                     <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
                     {line}
@@ -1160,6 +1161,7 @@ function offerFeatures(
   offer: PlanOffer,
   t: Translate,
   formatNumber: (n: number) => string,
+  locale: string,
 ): string[] {
   const lines: string[] = [];
   const { assets, licenses, users } = offer.limits;
@@ -1186,7 +1188,7 @@ function offerFeatures(
     storage === null || storage === undefined
       ? t('plan.offer.storageUnlimited')
       : t(offer.by_agreement ? 'plan.offer.storageAgreement' : 'plan.offer.storage', {
-          size: storageSize(storage),
+          size: storageSize(storage, locale),
         }),
   );
   if (offer.quotas) {

@@ -449,17 +449,17 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
           },
           {
             id: 'theme-light',
-            label: `${t('palette.toggleTheme')}: ${t('theme.light')}`,
+            label: t('palette.themeLight'),
             onSelect: () => setTheme('light'),
           },
           {
             id: 'theme-dark',
-            label: `${t('palette.toggleTheme')}: ${t('theme.dark')}`,
+            label: t('palette.themeDark'),
             onSelect: () => setTheme('dark'),
           },
           {
             id: 'theme-system',
-            label: `${t('palette.toggleTheme')}: ${t('theme.system')}`,
+            label: t('palette.themeSystem'),
             onSelect: () => setTheme('system'),
           },
         ],

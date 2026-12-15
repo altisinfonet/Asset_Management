@@ -8,6 +8,7 @@ import { uid } from '@/mocks/registry-fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
 import { renderApp, seedSession } from '@/test/render';
 import { AttachmentsPanel } from './attachments-panel';
+import { megabytes } from '@/lib/files/messages';
 import { formatBytes, matchesAccept } from './file-parts';
 import { UploadSlot } from './upload-slot';
 
@@ -17,13 +18,22 @@ const file = (name: string, type: string, size = 64) =>
 
 describe('formatBytes and matchesAccept', () => {
   it('formats sizes in decimal units', () => {
-    expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(1500)).toBe('1.5 KB');
+    expect(formatBytes(512)).toBe('512 bytes');
+    expect(formatBytes(1500)).toBe('1.5 kB');
     expect(formatBytes(2_400_000)).toBe('2.4 MB');
     expect(formatBytes(125_000_000)).toBe('125 MB');
     // B.60: the data export's archive; the API's mail and bell (notifications/subscriptions.ts sizeText) say the same
-    expect(formatBytes(150_233)).toBe('150 KB');
+    expect(formatBytes(150_233)).toBe('150 kB');
     expect(formatBytes(3_900_000_000)).toBe('3.9 GB');
+  });
+
+  it("writes the number and the unit in the reader's regional format", () => {
+    // Intl puts a no-break space between the number and the unit (which one depends on the ICU version)
+    const spaced = (text: string) => text.replace(/\s/g, ' ');
+    expect(spaced(formatBytes(2_400_000, 'de-DE'))).toBe('2,4 MB');
+    expect(spaced(formatBytes(2_400_000, 'fr-FR'))).toBe('2,4 Mo');
+    expect(spaced(formatBytes(1500, 'es-ES'))).toBe('1,5 kB');
+    expect(spaced(megabytes(25_000_000, 'fr-FR'))).toBe('25 Mo');
   });
 
   it('matches by wildcard type, exact type or extension', () => {

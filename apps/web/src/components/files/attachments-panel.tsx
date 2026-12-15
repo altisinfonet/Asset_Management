@@ -116,7 +116,11 @@ export function AttachmentsPanel({
           onFiles={uploads.add}
           buttonLabel={t('files.choose')}
           dropLabel={t('files.dropHere')}
-          hint={limit ? t('files.limitsWithSize', { limit: megabytes(limit) }) : t('files.limits')}
+          hint={
+            limit
+              ? t('files.limitsWithSize', { limit: megabytes(limit, locale) })
+              : t('files.limits')
+          }
         />
       ) : null}
       {canWrite && dropNote ? <p className="text-sm text-muted">{dropNote}</p> : null}

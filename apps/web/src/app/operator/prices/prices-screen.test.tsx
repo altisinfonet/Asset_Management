@@ -101,7 +101,7 @@ describe('Operator console: Prices (0.8.0, ED-88)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save prices' }));
     const notices = await screen.findByTestId('price-notices');
     expect(notices).toHaveTextContent(
-      /Starter, monthly: ₹3,499 to ₹3,999 from .+\. 2 subscriptions told \(2 e-mails sent\)\./,
+      /Starter, monthly: ₹3,499 to ₹3,999 from .+\. 2 subscriptions told \(2 emails sent\)\./,
     );
     expect(screen.getByTestId('price-under-notice')).toHaveTextContent(/Existing: ₹3,499 until/);
   });

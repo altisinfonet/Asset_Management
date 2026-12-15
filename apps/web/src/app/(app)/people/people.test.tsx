@@ -46,10 +46,10 @@ describe('PeopleScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Add person' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Dana Reyes');
-    await user.type(within(dialog).getByRole('textbox', { name: /^E-mail/ }), 'alice@example.org');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Email/ }), 'alice@example.org');
     await user.click(within(dialog).getByRole('button', { name: 'Add person' }));
     expect(await within(dialog).findByText('This value is already in use.')).toBeVisible();
-    const email = within(dialog).getByRole('textbox', { name: /^E-mail/ });
+    const email = within(dialog).getByRole('textbox', { name: /^Email/ });
     await user.clear(email);
     await user.type(email, 'dana.reyes@school.example');
     await user.click(within(dialog).getByRole('button', { name: 'Add person' }));

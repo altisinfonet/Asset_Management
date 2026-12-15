@@ -116,7 +116,7 @@ const SCENARIOS: Scenario[] = [
       await p.getByRole('button', { name: 'Add person' }).click();
       const dialog = p.getByRole('dialog', { name: 'Add a person' });
       await dialog.getByLabel(/^Name/).fill('Dana');
-      await dialog.getByLabel(/^E-mail/).fill('alice@example.org');
+      await dialog.getByLabel(/^Email/).fill('alice@example.org');
       await dialog.getByRole('button', { name: 'Add person' }).click();
       await expect(dialog.getByText('This value is already in use.')).toBeVisible();
     },

@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n';
 import type { UiError } from '@/lib/api';
+import { formatByteUnit } from '@/lib/bytes';
 
 /** Keys of a `409` problem's `usage` member the API sends today, with a catalogue key each. */
 const USAGE_LABELS = {
@@ -73,18 +74,15 @@ export function planLimitText(t: Translator['t'], error: UiError): string | null
 
 /**
  * A storage size as the plan pages say it (ED-81): binary units like the API ("1 GB" = 1024^3 bytes),
- * whole numbers without decimals, one decimal otherwise ("1.5 GB", "512 MB").
+ * whole numbers without decimals, one decimal otherwise ("1.5 GB", "512 MB"), in the reader's regional format
+ * (`locale`: "1,5 GB" in German, "1,5 Go" in French).
  */
-export function storageSize(bytes: number): string {
+export function storageSize(bytes: number, locale = 'en'): string {
   const KB = 1024;
   const MB = KB * 1024;
   const GB = MB * 1024;
-  const one = (v: number) => {
-    const r = Math.round(v * 10) / 10;
-    return Number.isInteger(r) ? String(r) : r.toFixed(1);
-  };
-  if (bytes >= GB) return `${one(bytes / GB)} GB`;
-  if (bytes >= MB) return `${one(bytes / MB)} MB`;
-  if (bytes >= KB) return `${Math.round(bytes / KB)} KB`;
-  return `${bytes} bytes`;
+  if (bytes >= GB) return formatByteUnit(bytes / GB, 'gigabyte', locale);
+  if (bytes >= MB) return formatByteUnit(bytes / MB, 'megabyte', locale);
+  if (bytes >= KB) return formatByteUnit(bytes / KB, 'kilobyte', locale, 0);
+  return formatByteUnit(bytes, 'byte', locale, 0);
 }

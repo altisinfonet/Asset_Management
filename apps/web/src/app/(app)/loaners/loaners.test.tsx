@@ -155,7 +155,7 @@ describe('loaner pools', () => {
     const dialog = await screen.findByRole('dialog', { name: 'New loaner pool' });
     await user.type(within(dialog).getByLabelText(/^Name/), 'Inheriting cart');
     expect(within(dialog).getByLabelText(/Default loan length/)).toHaveValue(null);
-    const email = within(dialog).getByLabelText(/E-mail borrowers who have no login/);
+    const email = within(dialog).getByLabelText(/Email borrowers who have no login/);
     expect(email).toHaveTextContent(
       'Automatic: employees, contractors and external people, not students',
     );

@@ -146,9 +146,9 @@ export const importsMessages = {
       'Upload a CSV, a tab-separated text file or an Excel (.xlsx) file. It is checked for viruses first, then read. Nothing is imported yet.',
     button: 'Choose a file',
     drop: 'or drop it here',
-    hint: 'A CSV (.csv), text (.txt or .tsv, such as Excel’s "Unicode text") or Excel (.xlsx) file, up to {limit}.',
+    hint: 'A CSV (.csv), text (.txt or .tsv, such as Excel\'s "Unicode text") or Excel (.xlsx) file, up to {limit}.',
     hintNoLimit:
-      'A CSV (.csv), text (.txt or .tsv, such as Excel’s "Unicode text") or Excel (.xlsx) file.',
+      'A CSV (.csv), text (.txt or .tsv, such as Excel\'s "Unicode text") or Excel (.xlsx) file.',
     uploads: 'File upload',
     wrongType: 'Only CSV, text (.txt, .tsv) and Excel (.xlsx) files can be uploaded here.',
     attachFailed: 'We could not start reading the file.',
@@ -230,7 +230,7 @@ export const importsMessages = {
       licenseName: 'Map a column to the product of the licence.',
       licenseSeats: 'Map a column to the number of seats.',
       seatLicense: 'Map a column to the licence (its product name).',
-      seatHolder: 'Map a column to the person or to the asset who gets each seat.',
+      seatHolder: 'Map a column to the person or asset that gets each seat.',
       duplicate: '"{field}" is chosen for more than one column.',
     },
     options: {

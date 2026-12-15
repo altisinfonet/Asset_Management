@@ -80,7 +80,7 @@ export const repairsMessages = {
     noRepair: {
       text: 'No repair is logged for this asset. Log a repair to track the problem, supplier and cost.',
       action: 'Log a repair',
-      bulk: 'A not-deployable status does not log repairs. Log one on each asset to track the problem, supplier and cost.',
+      bulk: 'Setting a not-deployable status here does not log a repair. To track the problem, supplier and cost, log a repair on each asset.',
     },
     assetTab: {
       summary_one: '{count} repair, {amount} in total',

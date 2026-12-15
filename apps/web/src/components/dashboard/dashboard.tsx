@@ -322,17 +322,36 @@ export function Dashboard() {
                 const kind = item.loan
                   ? t('insights.overdue.loan')
                   : t('insights.overdue.checkout');
+                const loan = item.loan;
                 return (
                   <TableRow
                     key={item.asset_id}
                     href={routes.assetView(item.asset_id)}
                     tag={item.asset_tag}
                     name={item.name ?? null}
-                    holder={holder ? `${kind}: ${holder}` : kind}
+                    holder={
+                      holder
+                        ? t(
+                            loan
+                              ? 'dashboard.overduePanel.loanHolder'
+                              : 'dashboard.overduePanel.checkoutHolder',
+                            { name: holder },
+                          )
+                        : kind
+                    }
                     holderText={
                       holder
-                        ? `${kind}. ${t('dashboard.overduePanel.heldBy', { name: holder })}`
-                        : `${kind}. ${t('dashboard.overduePanel.noHolder')}`
+                        ? t(
+                            loan
+                              ? 'dashboard.overduePanel.loanHeldBy'
+                              : 'dashboard.overduePanel.checkoutHeldBy',
+                            { name: holder },
+                          )
+                        : t(
+                            loan
+                              ? 'dashboard.overduePanel.loanNoHolder'
+                              : 'dashboard.overduePanel.checkoutNoHolder',
+                          )
                     }
                     due={day(item.expected_return)}
                     dueText={t('dashboard.overduePanel.due', { date: day(item.expected_return) })}
@@ -380,10 +399,12 @@ export function Dashboard() {
                     tone={level === 'out' ? 'danger' : 'warning'}
                     primary={item.name}
                     secondary={t(`dashboard.stockPanel.kind.${item.kind}`)}
-                    aside={`${t(`stock.level.${level}`)}: ${t('dashboard.stockPanel.left', {
-                      count: item.left,
-                      min: item.min,
-                    })}`}
+                    aside={t(
+                      level === 'out'
+                        ? 'dashboard.stockPanel.outLeft'
+                        : 'dashboard.stockPanel.lowLeft',
+                      { count: item.left, min: item.min },
+                    )}
                   />
                 );
               })}

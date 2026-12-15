@@ -212,7 +212,7 @@ export function PlanDialog({
   onSaved: (detail: OperatorPlanDetail) => void;
   onSessionEnded: (ui: UiError) => boolean;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, locale } = useI18n();
   const [detail, setDetail] = useState<OperatorPlanDetail | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [loadError, setLoadError] = useState<UiError | null>(null);
@@ -345,12 +345,12 @@ export function PlanDialog({
                   <span className="block" data-testid="plan-usage">
                     {effective.storage_bytes === null
                       ? t('operatorPlan.usageUnlimited', {
-                          used: storageSize(detail.usage.storage_bytes),
+                          used: storageSize(detail.usage.storage_bytes, locale),
                           months: t('plan.months', { count: effective.audit_retention_months }),
                         })
                       : t('operatorPlan.usage', {
-                          used: storageSize(detail.usage.storage_bytes),
-                          limit: storageSize(effective.storage_bytes),
+                          used: storageSize(detail.usage.storage_bytes, locale),
+                          limit: storageSize(effective.storage_bytes, locale),
                           months: t('plan.months', { count: effective.audit_retention_months }),
                         })}
                     {detail.usage.audit_retention_pending ? (

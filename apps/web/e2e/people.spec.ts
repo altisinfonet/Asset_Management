@@ -40,11 +40,11 @@ test.describe('people list', () => {
     await expect(dialog.getByText('This field is required.').first()).toBeVisible();
 
     await dialog.getByLabel(/^Name/).fill('Dana Reyes');
-    await dialog.getByLabel(/^E-mail/).fill('alice@example.org');
+    await dialog.getByLabel(/^Email/).fill('alice@example.org');
     await dialog.getByRole('button', { name: 'Add person' }).click();
     await expect(dialog.getByText('This value is already in use.')).toBeVisible();
 
-    await dialog.getByLabel(/^E-mail/).fill('dana.reyes@school.example');
+    await dialog.getByLabel(/^Email/).fill('dana.reyes@school.example');
     await dialog.getByLabel(/^Employee or student number/).fill('S-2001');
     await dialog.getByRole('button', { name: 'Add person' }).click();
     await expect(dialog.getByText('This value is already in use.')).toBeVisible();

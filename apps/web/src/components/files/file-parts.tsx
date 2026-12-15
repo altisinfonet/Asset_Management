@@ -16,22 +16,26 @@ import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { PlanLimitLink } from '@/components/plan/plan-limit-link';
 import { Button, IconButton } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
+import { type ByteUnit, formatByteUnit } from '@/lib/bytes';
 import { cn } from '@/lib/cn';
 import { megabytes, scanProblemText, uploadErrorText } from '@/lib/files/messages';
 import type { UploadItem } from '@/lib/files/use-uploads';
 import type { ScanStatus } from '@/lib/registry/types';
 
-/** "1.4 MB", "310 KB": sizes are shown in decimal units like the OS file pickers do. */
+/**
+ * "1.4 MB", "310 kB" ("1,4 Mo" in French): sizes are shown in decimal units like the OS file pickers do, the unit
+ * written by `Intl` in the reader's regional format.
+ */
 export function formatBytes(bytes: number, locale = 'en'): string {
-  if (bytes < 1000) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB'];
+  if (bytes < 1000) return formatByteUnit(bytes, 'byte', locale, 0);
+  const units: ByteUnit[] = ['kilobyte', 'megabyte', 'gigabyte'];
   let value = bytes;
   let unit = -1;
   while (value >= 1000 && unit < units.length - 1) {
     value /= 1000;
     unit += 1;
   }
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)} ${units[unit]}`;
+  return formatByteUnit(value, units[unit]!, locale, value < 10 ? 1 : 0);
 }
 
 export interface FileDropzoneProps {
@@ -205,11 +209,11 @@ export function UploadList({
             ? item.rejection.code === 'empty'
               ? t('files.errors.empty')
               : item.rejection.limit
-                ? t('files.errors.tooLarge', { limit: megabytes(item.rejection.limit) })
+                ? t('files.errors.tooLarge', { limit: megabytes(item.rejection.limit, locale) })
                 : t('files.errors.tooLargeNoLimit')
             : item.error
               ? // a refused type, size or content: worded by the problem's code
-                uploadErrorText(t, item.error, limit)
+                uploadErrorText(t, item.error, limit, locale)
               : item.uploadFailure
                 ? t('files.uploadFailed')
                 : ''

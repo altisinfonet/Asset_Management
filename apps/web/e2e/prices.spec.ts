@@ -82,6 +82,8 @@ test('the price list: add a currency with the code, an increase with its notice,
   // the dialog, for the review
   await page.getByRole('button', { name: 'Edit the prices in EUR' }).click();
   await expect(page.getByRole('dialog', { name: 'Prices in EUR' })).toBeVisible();
+  // the dialog's opening animation over: axe would read its fading text as low contrast
+  await settled(page);
   expect(await violations(page)).toEqual([]);
   await shot(page, info, 'prices-dialog');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();

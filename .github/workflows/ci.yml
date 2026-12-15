@@ -77,6 +77,12 @@ jobs:
       - name: Translation catalogues are complete
         run: node scripts/ci/i18n-check.mjs
 
+      # Step 3 of plan decision 37: the web app and the website mirror right to left (Arabic), so their classes and
+      # CSS use logical directions (ms-/pe-/start-/text-end...), never ml-/pr-/left-/text-right. Also in their `lint`.
+      # The phone app has its own check (apps/mobile/scripts/check-rtl.mjs, in its lint).
+      - name: Layouts use logical directions (right to left)
+        run: node scripts/ci/rtl-check.mjs
+
       # Redocly lint (also checks every example against its schema) and the self-contained HTML reference, kept as a
       # build artifact only: it is not published anywhere (founder decision, ED-76).
       - name: API reference (lint and HTML build)

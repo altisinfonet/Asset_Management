@@ -1,3 +1,4 @@
+import { languageDirection } from '@assettracker/schemas';
 import { en, type TranslationKey } from './messages/en';
 
 export type Messages = typeof en;
@@ -45,11 +46,20 @@ function lookup(messages: unknown, path: string): string | undefined {
   return typeof cursor === 'string' ? cursor : undefined;
 }
 
-function interpolate(template: string, values: TranslationValues | undefined): string {
+/**
+ * Step 3 of plan decision 37: in a right-to-left language a text value put into a sentence is wrapped in Unicode's
+ * FIRST STRONG ISOLATE ... POP DIRECTIONAL ISOLATE, so an asset tag, an e-mail or a phone number keeps its
+ * left-to-right order inside Arabic text and an Arabic name keeps its own (the phone app does the same). A number
+ * (a count) reads correctly by itself and is left as it is; left-to-right languages get every value as it is.
+ */
+function interpolate(template: string, values: TranslationValues | undefined, rtl = false): string {
   if (!values) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in values ? String(values[name]) : match,
-  );
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+    if (!(name in values)) return match;
+    const raw = values[name];
+    const value = String(raw);
+    return rtl && typeof raw === 'string' && value ? `\u2068${value}\u2069` : value;
+  });
 }
 
 /** A plural rules object, never throwing for an odd tag (English rules then). */
@@ -81,6 +91,7 @@ export function createTranslator(
   const language = cfg.language ?? cfg.locale.split('-')[0] ?? 'en';
   const plurals = pluralRules(language);
   const englishPlurals = pluralRules('en');
+  const rtl = languageDirection(language) === 'rtl';
 
   const t: Translator['t'] = (key, values) => {
     const count = values?.count;
@@ -90,10 +101,10 @@ export function createTranslator(
         lookup(messages, `${key}_other`) ??
         lookup(en, `${key}_${englishPlurals.select(count)}`) ??
         lookup(en, `${key}_other`);
-      if (found) return interpolate(found, values);
+      if (found) return interpolate(found, values, rtl);
     }
     const direct = lookup(messages, key) ?? lookup(en, key);
-    return direct === undefined ? key : interpolate(direct, values);
+    return direct === undefined ? key : interpolate(direct, values, rtl);
   };
 
   const toDate = (v: Date | string | number) => (v instanceof Date ? v : new Date(v));

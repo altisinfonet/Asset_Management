@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { siteConfig, siteUrl } from '@site/config';
-import { BETA_LANGUAGES, getTranslator, type SiteLanguage } from '@/i18n';
+import { BETA_LANGUAGES, getTranslator, languageDirection, type SiteLanguage } from '@/i18n';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import { BetaNotice } from './language-switcher';
 import { SiteFooter } from './site-footer';
@@ -52,13 +52,13 @@ function headerLabels(lang: SiteLanguage): HeaderLabels {
 }
 
 /**
- * The document of every page in a language: `<html lang>`, the header with the language menu, the review notice of a
+ * The document of every page in a language: `<html lang dir>` (`rtl` for Arabic), the header with the language menu, the review notice of a
  * machine translation, the footer. Each language's root layout renders it (app/(en)/layout.tsx, app/[lang]/layout.tsx).
  */
 export function SiteShell({ lang, children }: { lang: SiteLanguage; children: ReactNode }) {
   const { t } = getTranslator(lang);
   return (
-    <html lang={lang} suppressHydrationWarning>
+    <html lang={lang} dir={languageDirection(lang)} suppressHydrationWarning>
       {/* eslint-disable-next-line @next/next/no-head-element -- the root layouts' document (app router), not pages/ */}
       <head>
         {/* Applies a forced light/dark choice before first paint (no flash). */}
@@ -67,7 +67,7 @@ export function SiteShell({ lang, children }: { lang: SiteLanguage; children: Re
       <body className="flex min-h-screen flex-col antialiased">
         <a
           href="#main"
-          className="sr-only z-20 rounded-md bg-surface px-4 py-2 font-medium focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+          className="sr-only z-20 rounded-md bg-surface px-4 py-2 font-medium focus:not-sr-only focus:fixed focus:start-4 focus:top-3"
         >
           {t('common.skipToContent')}
         </a>

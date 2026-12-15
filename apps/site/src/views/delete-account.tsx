@@ -49,7 +49,7 @@ export function DeleteAccountView({ lang }: { lang: SiteLanguage }) {
       <Container className="py-10 sm:py-14">
         <div className="max-w-[72ch] text-md">
           <Section id="delete-how" heading={t('howHeading')}>
-            <ul className="flex list-disc flex-col gap-2 pl-5">
+            <ul className="flex list-disc flex-col gap-2 ps-5">
               <li>{t('howApp')}</li>
               <li>{t('howWeb')}</li>
               <li>{t('howOthers')}</li>
@@ -57,7 +57,7 @@ export function DeleteAccountView({ lang }: { lang: SiteLanguage }) {
             </ul>
           </Section>
           <Section id="delete-deleted" heading={t('deletedHeading')}>
-            <ul className="flex list-disc flex-col gap-2 pl-5">
+            <ul className="flex list-disc flex-col gap-2 ps-5">
               <li>{t('deletedNow')}</li>
               <li>{t('deletedLater')}</li>
             </ul>

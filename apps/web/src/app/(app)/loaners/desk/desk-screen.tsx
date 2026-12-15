@@ -778,7 +778,7 @@ export function DeskScreen() {
                       <button
                         type="button"
                         aria-label={t('loanerDesk.borrower.choose', { name: person.display_name })}
-                        className="flex min-h-14 w-full flex-col items-start justify-center px-3 py-2 text-left hover:bg-sunken"
+                        className="flex min-h-14 w-full flex-col items-start justify-center px-3 py-2 text-start hover:bg-sunken"
                         onClick={() => chooseBorrower(person)}
                       >
                         <span className="text-base font-medium text-text">

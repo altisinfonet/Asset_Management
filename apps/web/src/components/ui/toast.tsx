@@ -3,7 +3,7 @@
 import * as ToastPrimitive from '@radix-ui/react-toast';
 import { CircleAlert, CircleCheck, CircleX, Info, X, type LucideIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useT, type TranslationKey } from '@/i18n';
+import { useDocumentDirection, useT, type TranslationKey } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { IconButton } from './button';
 
@@ -59,6 +59,8 @@ let counter = 0;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const [items, setItems] = useState<ToastItem[]>([]);
+  // toasts sit at the end corner and are swiped away towards the end side
+  const dir = useDocumentDirection();
 
   const dismiss = useCallback((id: string) => {
     setItems((current) => current.filter((item) => item.id !== id));
@@ -80,7 +82,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   return (
     <ToastContext.Provider value={value}>
-      <ToastPrimitive.Provider swipeDirection="right" label={t('toast.notifications')}>
+      <ToastPrimitive.Provider
+        swipeDirection={dir === 'rtl' ? 'left' : 'right'}
+        label={t('toast.notifications')}
+      >
         {children}
         {items.map((item) => {
           const style = VARIANT_STYLES[item.variant ?? 'default'];
@@ -95,7 +100,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               }}
               className={cn(
                 'flex items-start gap-3 rounded-lg border bg-surface p-3 text-text shadow-md',
-                'data-[state=open]:animate-[at-slide-in-right_160ms_ease-out] data-[state=closed]:animate-[at-fade-out_100ms_ease-out]',
+                'data-[state=open]:animate-[at-slide-in-end_160ms_ease-out] data-[state=closed]:animate-[at-fade-out_100ms_ease-out]',
                 style.classes,
               )}
             >
@@ -132,7 +137,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </ToastPrimitive.Root>
           );
         })}
-        <ToastPrimitive.Viewport className="fixed right-4 bottom-4 z-(--z-toast) flex w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
+        <ToastPrimitive.Viewport className="fixed end-4 bottom-4 z-(--z-toast) flex w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );

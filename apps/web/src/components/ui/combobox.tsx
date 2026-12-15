@@ -232,15 +232,15 @@ export function Combobox({
         }}
         onKeyDown={onKeyDown}
         className={cn(
-          'min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface py-0 pl-3 text-md text-text sm:text-base',
-          // room on the right for the chevron, and for the clear button or the spinner only when they can show:
+          'min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface py-0 ps-3 text-md text-text sm:text-base',
+          // room at the end for the chevron, and for the clear button or the spinner only when they can show:
           // a long choice ("Organisation: English (US)") then reads in full on a phone
-          clearLabel || loading ? 'pr-16' : 'pr-9',
+          clearLabel || loading ? 'pe-16' : 'pe-9',
           'placeholder:text-muted disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted',
           'aria-invalid:border-danger aria-invalid:border-2',
         )}
       />
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center gap-1 text-muted">
+      <span className="pointer-events-none absolute inset-y-0 end-2 flex items-center gap-1 text-muted">
         {loading ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : null}
         <ChevronDown aria-hidden className="size-4" />
       </span>
@@ -252,7 +252,7 @@ export function Combobox({
             onValueChange(null, undefined);
             setOpen(false);
           }}
-          className="absolute inset-y-0 right-8 my-auto flex size-6 items-center justify-center rounded-sm text-muted hover:bg-sunken hover:text-text"
+          className="absolute inset-y-0 end-8 my-auto flex size-6 items-center justify-center rounded-sm text-muted hover:bg-sunken hover:text-text"
         >
           <X aria-hidden className="size-4" />
         </button>
@@ -265,7 +265,7 @@ export function Combobox({
           role="listbox"
           aria-label={ariaLabel}
           aria-busy={stale || undefined}
-          className="absolute top-full right-0 left-0 z-(--z-popover) mt-1 max-h-60 overflow-auto rounded-lg border border-border bg-surface p-1 text-text shadow-md"
+          className="absolute top-full end-0 start-0 z-(--z-popover) mt-1 max-h-60 overflow-auto rounded-lg border border-border bg-surface p-1 text-text shadow-md"
           onMouseDown={(event) => event.preventDefault()}
         >
           {shown.length === 0 ? (
@@ -284,13 +284,16 @@ export function Combobox({
                 onClick={() => choose(option)}
                 onMouseMove={() => !option.disabled && setActive(index)}
                 className={cn(
-                  'relative flex min-h-(--size-control) cursor-pointer flex-col justify-center rounded-md py-1 pr-3 pl-8 text-base select-none',
+                  'relative flex min-h-(--size-control) cursor-pointer flex-col justify-center rounded-md py-1 pe-3 ps-8 text-base select-none',
                   index === active ? 'bg-sunken' : null,
                   option.disabled ? 'cursor-not-allowed text-muted' : null,
                 )}
               >
                 {option.value === value ? (
-                  <Check aria-hidden className="absolute top-2.5 left-2 size-4 text-primary-text" />
+                  <Check
+                    aria-hidden
+                    className="absolute top-2.5 start-2 size-4 text-primary-text"
+                  />
                 ) : null}
                 <span>{option.label}</span>
                 {option.description ? (

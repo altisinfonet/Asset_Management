@@ -447,7 +447,7 @@ function SessionActivity({ session }: { session: SupportSessionSummary }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+        <table className="w-full min-w-[40rem] text-start text-sm">
           <caption className="sr-only">
             {t('support.access.activityTitle', { name: session.operator_name })}
           </caption>
@@ -515,7 +515,7 @@ function GrantsSection({ grants }: { grants: readonly SupportGrant[] }) {
         <p className="text-base text-muted">{t('support.access.grantsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full min-w-[44rem] text-left text-base">
+          <table className="w-full min-w-[44rem] text-start text-base">
             <caption className="sr-only">{t('support.access.grantsTable')}</caption>
             <thead>
               <tr className="border-b border-border text-sm text-muted">

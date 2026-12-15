@@ -48,14 +48,14 @@ export function PasswordField({
             autoComplete={autoComplete}
             value={value}
             onChange={(event) => onChange(event.target.value)}
-            className="pr-11"
+            className="pe-11"
             {...control}
           />
           <IconButton
             icon={visible ? EyeOff : Eye}
             label={visible ? t('login.hidePassword') : t('login.showPassword')}
             size="icon-sm"
-            className="absolute top-1 right-1"
+            className="absolute top-1 end-1"
             onClick={() => setVisible((v) => !v)}
             aria-pressed={visible}
           />

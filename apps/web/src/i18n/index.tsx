@@ -41,8 +41,8 @@ export function I18nProvider({
 }
 
 /**
- * ED-87: `<html lang dir>` of the page follow the language shown (`dir="rtl"` for Arabic; its mirrored layout is a
- * later step). The static export ships `lang="en"`; this sets it once the language is known.
+ * ED-87: `<html lang dir>` of the page follow the language shown (`dir="rtl"` for Arabic: the layout mirrors, step 3).
+ * The static export ships `lang="en"`; this sets it once the language is known.
  */
 export function DocumentLanguage({ language }: { language: string }) {
   useEffect(() => {
@@ -51,6 +51,23 @@ export function DocumentLanguage({ language }: { language: string }) {
     root.dir = languageDirection(language);
   }, [language]);
   return null;
+}
+
+/**
+ * Step 3: the page's direction (`<html dir>`, set by `DocumentLanguage`), for the few things above the session's
+ * Radix `DirectionProvider` (the toasts' swipe). Below it, use Radix's `useDirection()`.
+ */
+export function useDocumentDirection(): 'ltr' | 'rtl' {
+  const [dir, setDir] = useState<'ltr' | 'rtl'>('ltr');
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setDir(root.dir === 'rtl' ? 'rtl' : 'ltr');
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ['dir'] });
+    return () => observer.disconnect();
+  }, []);
+  return dir;
 }
 
 export function useI18n(): Translator {

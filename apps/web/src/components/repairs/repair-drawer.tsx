@@ -178,7 +178,7 @@ export function RepairDrawer({
               </Button>
             ) : null}
             {value && manage && !isClosed(value) ? (
-              <div className="mr-auto flex flex-wrap gap-2">
+              <div className="me-auto flex flex-wrap gap-2">
                 {value.status === 'open' ? (
                   <Button
                     onClick={() =>

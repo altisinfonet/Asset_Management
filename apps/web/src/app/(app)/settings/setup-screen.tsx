@@ -314,7 +314,7 @@ function SetupGuide() {
               <h3 className="text-lg">
                 <button
                   type="button"
-                  className="flex min-h-(--size-control) w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-sunken"
+                  className="flex min-h-(--size-control) w-full items-center gap-3 rounded-lg px-4 py-3 text-start hover:bg-sunken"
                   aria-expanded={open}
                   aria-controls={panelId}
                   onClick={() => setExpanded(open ? null : s.key)}

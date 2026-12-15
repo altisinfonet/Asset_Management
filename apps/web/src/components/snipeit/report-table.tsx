@@ -45,7 +45,7 @@ function Reasons({ row, mode }: { row: ReportRow; mode: ReportMode }) {
       <summary className="min-h-6 cursor-pointer rounded-sm leading-6 text-primary-text underline underline-offset-2">
         {t('snipeit.report.reasons', { count: reasons.length })}
       </summary>
-      <ul className="mt-1 flex list-disc flex-col gap-1 pl-5 text-sm text-text">
+      <ul className="mt-1 flex list-disc flex-col gap-1 ps-5 text-sm text-text">
         {reasons.map((reason) => (
           <li key={`${reason.phase}-${reason.code}`}>
             <span className="text-muted">{t(`snipeit.report.phases.${reason.phase}`)}: </span>

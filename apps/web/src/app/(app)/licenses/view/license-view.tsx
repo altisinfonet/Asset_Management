@@ -408,22 +408,22 @@ function SeatsList({
   return (
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[36rem] text-left text-base">
+        <table className="w-full min-w-[36rem] text-start text-base">
           <caption className="sr-only">{t('licenseView.seats.label')}</caption>
           <thead>
             <tr className="border-b border-border text-sm text-muted">
-              <th scope="col" className="py-2 pr-4 font-medium">
+              <th scope="col" className="py-2 pe-4 font-medium">
                 {t('licenseView.seats.holder')}
               </th>
-              <th scope="col" className="py-2 pr-4 font-medium">
+              <th scope="col" className="py-2 pe-4 font-medium">
                 {t('licenseView.seats.since')}
               </th>
               {state === 'all' ? (
-                <th scope="col" className="py-2 pr-4 font-medium">
+                <th scope="col" className="py-2 pe-4 font-medium">
                   {t('licenseView.seats.until')}
                 </th>
               ) : null}
-              <th scope="col" className="py-2 pr-4 font-medium">
+              <th scope="col" className="py-2 pe-4 font-medium">
                 {t('licenseView.seats.note')}
               </th>
               <th scope="col" className="py-2 font-medium">
@@ -434,7 +434,7 @@ function SeatsList({
           <tbody>
             {rows.map((seat) => (
               <tr key={seat.id} className="border-b border-border last:border-b-0">
-                <th scope="row" className="py-2 pr-4 font-normal">
+                <th scope="row" className="py-2 pe-4 font-normal">
                   <Link
                     href={
                       seat.person_id
@@ -449,14 +449,14 @@ function SeatsList({
                     {seat.person_id ? t('licenseView.seats.person') : t('licenseView.seats.asset')}
                   </span>
                 </th>
-                <td className="py-2 pr-4 whitespace-nowrap">{formatDateTime(seat.assigned_at)}</td>
+                <td className="py-2 pe-4 whitespace-nowrap">{formatDateTime(seat.assigned_at)}</td>
                 {state === 'all' ? (
-                  <td className="py-2 pr-4 whitespace-nowrap">
+                  <td className="py-2 pe-4 whitespace-nowrap">
                     {seat.unassigned_at ? formatDateTime(seat.unassigned_at) : ''}
                   </td>
                 ) : null}
-                <td className="py-2 pr-4">{seat.unassign_note ?? seat.note ?? ''}</td>
-                <td className="py-2 text-right whitespace-nowrap">
+                <td className="py-2 pe-4">{seat.unassign_note ?? seat.note ?? ''}</td>
+                <td className="py-2 text-end whitespace-nowrap">
                   {manage && seat.active ? (
                     <span className="inline-flex gap-1.5">
                       <Button

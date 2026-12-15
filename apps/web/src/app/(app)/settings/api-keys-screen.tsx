@@ -92,7 +92,7 @@ export function ApiKeysScreen() {
         aria-label={t('apiKeys.filter.label')}
         className="flex flex-wrap items-center gap-1"
       >
-        <span className="mr-1 text-sm text-muted" aria-hidden>
+        <span className="me-1 text-sm text-muted" aria-hidden>
           {t('apiKeys.filter.label')}
         </span>
         {([null, ...API_KEY_FILTERS] as const).map((value) => (
@@ -147,7 +147,7 @@ export function ApiKeysScreen() {
             data-testid="api-key-table-box"
           >
             <table
-              className="w-full table-fixed text-left text-sm"
+              className="w-full table-fixed text-start text-sm"
               aria-label={t('apiKeys.tableLabel')}
             >
               <colgroup>
@@ -171,7 +171,7 @@ export function ApiKeysScreen() {
                   <th scope="col" className="px-3 py-2 font-semibold">
                     {t('apiKeys.columns.lastUsed')}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className="px-3 py-2 text-end font-semibold">
                     <span className="sr-only">{t('apiKeys.columns.actions')}</span>
                   </th>
                 </tr>
@@ -208,7 +208,7 @@ export function ApiKeysScreen() {
                     <td className="px-3 py-2.5">
                       <LastUsed apiKey={key} />
                     </td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-end">
                       {key.status === 'revoked' ? null : (
                         <Button
                           size="sm"

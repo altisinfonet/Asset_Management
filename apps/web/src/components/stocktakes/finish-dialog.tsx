@@ -146,7 +146,7 @@ export function FinishDialog({
             {result.failures.length > 0 ? (
               <section aria-label={t('stocktakes.finish.failures')}>
                 <h3 className="text-sm font-semibold">{t('stocktakes.finish.failures')}</h3>
-                <ul className="mt-1 list-disc pl-5 text-base">
+                <ul className="mt-1 list-disc ps-5 text-base">
                   {result.failures.map((f) => (
                     <li key={f.item_id}>
                       {t('stocktakes.finish.failure', { tag: tagOf(f.item_id), detail: f.detail })}

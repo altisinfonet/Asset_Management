@@ -60,8 +60,8 @@ export function DropdownMenuCheckboxItem({
   ...props
 }: ComponentProps<typeof DropdownPrimitive.CheckboxItem>) {
   return (
-    <DropdownPrimitive.CheckboxItem className={cn(itemBase, 'pl-8', className)} {...props}>
-      <DropdownPrimitive.ItemIndicator className="absolute left-2 inline-flex">
+    <DropdownPrimitive.CheckboxItem className={cn(itemBase, 'ps-8', className)} {...props}>
+      <DropdownPrimitive.ItemIndicator className="absolute start-2 inline-flex">
         <Check aria-hidden className="size-4 text-primary-text" />
       </DropdownPrimitive.ItemIndicator>
       {children}
@@ -75,8 +75,8 @@ export function DropdownMenuRadioItem({
   ...props
 }: ComponentProps<typeof DropdownPrimitive.RadioItem>) {
   return (
-    <DropdownPrimitive.RadioItem className={cn(itemBase, 'pl-8', className)} {...props}>
-      <DropdownPrimitive.ItemIndicator className="absolute left-2.5 inline-flex">
+    <DropdownPrimitive.RadioItem className={cn(itemBase, 'ps-8', className)} {...props}>
+      <DropdownPrimitive.ItemIndicator className="absolute start-2.5 inline-flex">
         <Circle aria-hidden className="size-2 fill-current text-primary-text" />
       </DropdownPrimitive.ItemIndicator>
       {children}
@@ -109,5 +109,5 @@ export function DropdownMenuSeparator({
 }
 
 export function DropdownMenuShortcut({ className, ...props }: ComponentProps<'span'>) {
-  return <span className={cn('ml-auto text-xs text-muted', className)} {...props} />;
+  return <span className={cn('ms-auto text-xs text-muted', className)} {...props} />;
 }

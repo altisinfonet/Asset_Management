@@ -86,7 +86,7 @@
   }
   .prose ul,
   .prose ol {
-    padding-left: 1.5em;
+    padding-inline-start: 1.5em;
   }
   .prose ul {
     list-style: disc;
@@ -121,8 +121,8 @@
     border-radius: var(--radius-lg);
   }
   .prose blockquote {
-    border-left: 3px solid var(--color-primary);
-    padding-left: 1em;
+    border-inline-start: 3px solid var(--color-primary);
+    padding-inline-start: 1em;
     color: var(--color-muted);
   }
   .prose .table-wrap {
@@ -137,7 +137,7 @@
   .prose td {
     border: 1px solid var(--color-border);
     padding: 6px 10px;
-    text-align: left;
+    text-align: start;
     vertical-align: top;
   }
   .prose th {

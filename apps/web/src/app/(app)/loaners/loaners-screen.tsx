@@ -537,7 +537,7 @@ function ActivitySection({
                     })}
                   </span>
                 ) : null}
-                <time dateTime={item.at} className="ml-auto text-sm text-muted">
+                <time dateTime={item.at} className="ms-auto text-sm text-muted">
                   {formatDateTime(item.at)}
                 </time>
               </li>

@@ -206,7 +206,7 @@ export function MfaChallenge({
                 'h-12 text-center font-tag read-only:bg-surface',
                 recovery
                   ? 'text-lg tracking-wider sm:text-lg'
-                  : 'pl-[calc(0.75rem+0.5em)] text-2xl tracking-[0.5em] sm:text-2xl',
+                  : 'ps-[calc(0.75rem+0.5em)] text-2xl tracking-[0.5em] sm:text-2xl',
               )}
               {...control}
             />

@@ -49,7 +49,7 @@ function HeroCard({ t }: { t: SiteTranslator['t'] }) {
           <span className={`${buttonClass('secondary')} ${WRAP}`}>{t('home.card.logRepair')}</span>
         </div>
       </div>
-      <div className="absolute -left-4 -top-5 hidden rounded-xl border border-border bg-surface px-3 py-2 text-sm shadow-md sm:block">
+      <div className="absolute -start-4 -top-5 hidden rounded-xl border border-border bg-surface px-3 py-2 text-sm shadow-md sm:block">
         <span className="font-medium text-primary-text">{t('home.card.scanned')}</span>
       </div>
     </div>

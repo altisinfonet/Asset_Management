@@ -312,7 +312,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const gst = (currency: string | undefined) =>
     currency === 'INR' ? (
       <span
-        className="ml-1 text-sm font-normal whitespace-nowrap text-muted"
+        className="ms-1 text-sm font-normal whitespace-nowrap text-muted"
         data-testid="plan-price-gst"
       >
         {t('plan.offer.plusGst')}
@@ -741,22 +741,22 @@ function InvoiceList() {
   };
   return (
     <div className="max-w-full overflow-x-auto">
-      <table className="w-full text-left text-base" aria-label={t('plan.invoices.tableLabel')}>
+      <table className="w-full text-start text-base" aria-label={t('plan.invoices.tableLabel')}>
         <thead>
           <tr className="border-b border-border text-sm text-muted">
-            <th scope="col" className="py-2 pr-3 font-medium">
+            <th scope="col" className="py-2 pe-3 font-medium">
               {t('plan.invoices.columns.number')}
             </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
+            <th scope="col" className="py-2 pe-3 font-medium">
               {t('plan.invoices.columns.date')}
             </th>
-            <th scope="col" className="py-2 pr-3 text-right font-medium">
+            <th scope="col" className="py-2 pe-3 text-end font-medium">
               {t('plan.invoices.columns.taxable')}
             </th>
-            <th scope="col" className="py-2 pr-3 text-right font-medium">
+            <th scope="col" className="py-2 pe-3 text-end font-medium">
               {t('plan.invoices.columns.tax')}
             </th>
-            <th scope="col" className="py-2 pr-3 text-right font-medium">
+            <th scope="col" className="py-2 pe-3 text-end font-medium">
               {t('plan.invoices.columns.total')}
             </th>
             <th scope="col" className="py-2 font-medium">
@@ -791,7 +791,7 @@ function InvoiceList() {
                 className="border-b border-border align-top last:border-0"
                 data-testid="plan-invoice"
               >
-                <td className="min-w-48 py-2 pr-3">
+                <td className="min-w-48 py-2 pe-3">
                   {/* the number, what it is for below it (a narrow table fits a laptop) */}
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-tag text-sm">{invoice.number}</span>
@@ -799,21 +799,21 @@ function InvoiceList() {
                   </span>
                   <span className="block text-sm text-muted">{invoice.description}</span>
                 </td>
-                <td className="py-2 pr-3 whitespace-nowrap">{formatDate(invoice.issued_on)}</td>
-                <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
+                <td className="py-2 pe-3 whitespace-nowrap">{formatDate(invoice.issued_on)}</td>
+                <td className="py-2 pe-3 text-end whitespace-nowrap tabular-nums">
                   {money(invoice.amount_taxable, invoice.currency, credit)}
                 </td>
-                <td className="py-2 pr-3 text-right text-sm whitespace-nowrap text-muted tabular-nums">
+                <td className="py-2 pe-3 text-end text-sm whitespace-nowrap text-muted tabular-nums">
                   {tax.map((line) => (
                     <span key={line} className="block">
                       {line}
                     </span>
                   ))}
                 </td>
-                <td className="py-2 pr-3 text-right font-medium whitespace-nowrap tabular-nums">
+                <td className="py-2 pe-3 text-end font-medium whitespace-nowrap tabular-nums">
                   {money(invoice.amount, invoice.currency, credit)}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-end">
                   <Button
                     size="sm"
                     variant="link"

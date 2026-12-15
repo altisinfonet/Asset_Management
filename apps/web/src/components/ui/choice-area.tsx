@@ -72,7 +72,7 @@ export function ChoiceArea({
   const state = count === 0 ? false : count === values.length ? true : 'indeterminate';
   return (
     <li data-testid={testId} className="min-w-0">
-      <div className="flex min-h-9 items-center gap-1 pr-2 pl-3">
+      <div className="flex min-h-9 items-center gap-1 pe-2 ps-3">
         <Checkbox
           checked={state}
           onCheckedChange={(v) => onToggle(values, v === true)}
@@ -84,7 +84,7 @@ export function ChoiceArea({
             aria-expanded={expanded}
             aria-controls={panelId}
             onClick={() => onExpandedChange(!expanded)}
-            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm py-1 pl-1 text-left"
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-sm py-1 ps-1 text-start"
           >
             <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
             <span className={cn('shrink-0 text-sm', count === 0 ? 'text-muted' : 'text-text')}>
@@ -94,13 +94,13 @@ export function ChoiceArea({
               aria-hidden
               className={cn(
                 'size-4 shrink-0 text-muted motion-safe:transition-transform',
-                expanded && 'rotate-90',
+                expanded && 'rotate-90 rtl:-rotate-90',
               )}
             />
           </button>
         </h3>
       </div>
-      <ul id={panelId} hidden={!expanded} className="flex flex-col gap-1.5 pt-0.5 pr-3 pb-3 pl-11">
+      <ul id={panelId} hidden={!expanded} className="flex flex-col gap-1.5 pt-0.5 pe-3 pb-3 ps-11">
         {options.map((o) => (
           <li key={o.value}>
             <Checkbox

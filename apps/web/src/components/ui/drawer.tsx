@@ -13,8 +13,8 @@ export const DrawerTrigger = DialogPrimitive.Trigger;
 export const DrawerClose = DialogPrimitive.Close;
 
 export interface DrawerContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
-  /** Right is the detail drawer (480px); left is the mobile navigation sheet. */
-  side?: 'right' | 'left';
+  /** `end` is the detail drawer (480px); `start` is the mobile navigation sheet (logical: mirrored right to left). */
+  side?: 'end' | 'start';
   hideClose?: boolean;
 }
 
@@ -25,7 +25,7 @@ export interface DrawerContentProps extends ComponentProps<typeof DialogPrimitiv
 export function DrawerContent({
   className,
   children,
-  side = 'right',
+  side = 'end',
   hideClose = false,
   ...props
 }: DrawerContentProps) {
@@ -36,9 +36,9 @@ export function DrawerContent({
       <DialogPrimitive.Content
         className={cn(
           'fixed inset-y-0 z-(--z-drawer) flex w-(--size-drawer) max-w-full flex-col border-border bg-surface text-text shadow-lg',
-          side === 'right'
-            ? 'right-0 rounded-l-xl border-l data-[state=open]:animate-[at-slide-in-right_160ms_ease-out]'
-            : 'left-0 rounded-r-xl border-r data-[state=open]:animate-[at-slide-in-left_160ms_ease-out]',
+          side === 'end'
+            ? 'end-0 rounded-s-xl border-s data-[state=open]:animate-[at-slide-in-end_160ms_ease-out]'
+            : 'start-0 rounded-e-xl border-e data-[state=open]:animate-[at-slide-in-start_160ms_ease-out]',
           'data-[state=closed]:animate-[at-fade-out_100ms_ease-out]',
           className,
         )}
@@ -51,7 +51,7 @@ export function DrawerContent({
               variant="ghost"
               size="icon-sm"
               aria-label={t('common.close')}
-              className="absolute top-3 right-3"
+              className="absolute top-3 end-3"
             >
               <X aria-hidden className="size-4" />
             </Button>
@@ -65,7 +65,7 @@ export function DrawerContent({
 export function DrawerHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
-      className={cn('flex flex-col gap-1 border-b border-border p-4 pr-14', className)}
+      className={cn('flex flex-col gap-1 border-b border-border p-4 pe-14', className)}
       {...props}
     />
   );

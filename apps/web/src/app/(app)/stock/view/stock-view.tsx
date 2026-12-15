@@ -462,23 +462,23 @@ function AssignmentsList({
   return (
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[40rem] text-left text-base">
+        <table className="w-full min-w-[40rem] text-start text-base">
           <caption className="sr-only">{t('stockView.holders.label')}</caption>
           <thead>
             <tr className="border-b border-border text-sm text-muted">
-              <th scope="col" className="py-2 pr-4 font-medium">
+              <th scope="col" className="py-2 pe-4 font-medium">
                 {t('stockView.holders.who')}
               </th>
-              <th scope="col" className="py-2 pr-4 text-right font-medium">
+              <th scope="col" className="py-2 pe-4 text-end font-medium">
                 {t('stockView.holders.quantity')}
               </th>
-              <th scope="col" className="py-2 pr-4 text-right font-medium">
+              <th scope="col" className="py-2 pe-4 text-end font-medium">
                 {t('stockView.holders.returned')}
               </th>
-              <th scope="col" className="py-2 pr-4 font-medium">
+              <th scope="col" className="py-2 pe-4 font-medium">
                 {t('stockView.holders.since')}
               </th>
-              <th scope="col" className="py-2 pr-4 font-medium">
+              <th scope="col" className="py-2 pe-4 font-medium">
                 {t('stockView.holders.due')}
               </th>
               <th scope="col" className="py-2 font-medium">
@@ -489,15 +489,15 @@ function AssignmentsList({
           <tbody>
             {rows.map((assignment) => (
               <tr key={assignment.id} className="border-b border-border last:border-b-0">
-                <th scope="row" className="py-2 pr-4 font-normal">
+                <th scope="row" className="py-2 pe-4 font-normal">
                   <HolderName assignment={assignment} render={(name) => name} />
                 </th>
-                <td className="py-2 pr-4 text-right">{assignment.quantity}</td>
-                <td className="py-2 pr-4 text-right">{assignment.quantity_returned}</td>
-                <td className="py-2 pr-4 whitespace-nowrap">
+                <td className="py-2 pe-4 text-end">{assignment.quantity}</td>
+                <td className="py-2 pe-4 text-end">{assignment.quantity_returned}</td>
+                <td className="py-2 pe-4 whitespace-nowrap">
                   {formatDateTime(assignment.checked_out_at)}
                 </td>
-                <td className="py-2 pr-4 whitespace-nowrap">
+                <td className="py-2 pe-4 whitespace-nowrap">
                   {assignment.expected_return ? (
                     <span className="inline-flex items-center gap-2">
                       {formatDate(`${assignment.expected_return}T00:00:00Z`, { timeZone: 'UTC' })}
@@ -509,7 +509,7 @@ function AssignmentsList({
                     ''
                   )}
                 </td>
-                <td className="py-2 text-right">
+                <td className="py-2 text-end">
                   {canReturn && outstanding(assignment) > 0 ? (
                     <HolderName
                       assignment={assignment}
@@ -622,20 +622,20 @@ function MovementsList({ consumableId }: { consumableId: string }) {
       ) : null}
       {rows.length > 0 ? (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-left text-base">
+          <table className="w-full min-w-[36rem] text-start text-base">
             <caption className="sr-only">{t('stockView.movements.label')}</caption>
             <thead>
               <tr className="border-b border-border text-sm text-muted">
-                <th scope="col" className="py-2 pr-4 font-medium">
+                <th scope="col" className="py-2 pe-4 font-medium">
                   {t('stockView.movements.date')}
                 </th>
-                <th scope="col" className="py-2 pr-4 font-medium">
+                <th scope="col" className="py-2 pe-4 font-medium">
                   {t('stockView.movements.reason')}
                 </th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">
+                <th scope="col" className="py-2 pe-4 text-end font-medium">
                   {t('stockView.movements.change')}
                 </th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">
+                <th scope="col" className="py-2 pe-4 text-end font-medium">
                   {t('stockView.movements.balance')}
                 </th>
                 <th scope="col" className="py-2 font-medium">
@@ -646,14 +646,14 @@ function MovementsList({ consumableId }: { consumableId: string }) {
             <tbody>
               {rows.map((movement: StockMovement) => (
                 <tr key={movement.id} className="border-b border-border last:border-b-0">
-                  <td className="py-2 pr-4 whitespace-nowrap">{formatDateTime(movement.at)}</td>
-                  <td className="py-2 pr-4">
+                  <td className="py-2 pe-4 whitespace-nowrap">{formatDateTime(movement.at)}</td>
+                  <td className="py-2 pe-4">
                     {t(`stockView.movements.reasons.${movement.reason}`)}
                   </td>
-                  <td className="py-2 pr-4 text-right font-tag">
+                  <td className="py-2 pe-4 text-end font-tag">
                     {movement.qty_delta > 0 ? `+${movement.qty_delta}` : movement.qty_delta}
                   </td>
-                  <td className="py-2 pr-4 text-right font-tag">{movement.balance_after}</td>
+                  <td className="py-2 pe-4 text-end font-tag">{movement.balance_after}</td>
                   <td className="py-2">{movement.note ?? ''}</td>
                 </tr>
               ))}

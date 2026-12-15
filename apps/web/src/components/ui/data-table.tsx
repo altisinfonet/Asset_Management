@@ -199,7 +199,7 @@ export function DataTable<T>({
     return null;
   };
 
-  const stickyOffset = selectable ? 'left-10' : 'left-0';
+  const stickyOffset = selectable ? 'start-10' : 'start-0';
   const pinnedEnd = (column: DataTableColumn<T>, ci: number) =>
     column.stickyEnd ?? (!!column.srOnlyHeader && ci === columns.length - 1);
 
@@ -231,7 +231,7 @@ export function DataTable<T>({
               <th
                 scope="col"
                 className={cn(
-                  'sticky top-0 left-0 z-(--z-sticky) border-b border-border bg-sunken px-3 text-left',
+                  'sticky top-0 start-0 z-(--z-sticky) border-b border-border bg-sunken px-3 text-start',
                   checkboxWidth,
                 )}
               >
@@ -259,9 +259,9 @@ export function DataTable<T>({
                   style={column.width ? { width: column.width, minWidth: column.width } : undefined}
                   className={cn(
                     'sticky top-0 z-(--z-sticky) border-b border-border bg-sunken px-3 text-xs font-semibold whitespace-nowrap text-muted shadow-sm',
-                    column.align === 'end' ? 'text-right' : 'text-left',
+                    column.align === 'end' ? 'text-end' : 'text-start',
                     column.sticky && ci === 0 ? cn(stickyOffset, 'z-[11]') : null,
-                    pinnedEnd(column, ci) ? 'right-0 z-[11]' : null,
+                    pinnedEnd(column, ci) ? 'end-0 z-[11]' : null,
                     column.hideBelow ? HIDE_BELOW[column.hideBelow] : null,
                   )}
                 >
@@ -343,7 +343,7 @@ export function DataTable<T>({
                       <td
                         onClick={(e) => e.stopPropagation()}
                         className={cn(
-                          'sticky left-0 z-(--z-sticky) border-b border-border px-3',
+                          'sticky start-0 z-(--z-sticky) border-b border-border px-3',
                           isSelected ? 'bg-primary-subtle' : 'bg-surface group-hover:bg-sunken',
                           checkboxWidth,
                         )}
@@ -360,7 +360,7 @@ export function DataTable<T>({
                         key={column.id}
                         className={cn(
                           'border-b border-border px-3 whitespace-nowrap',
-                          column.align === 'end' ? 'text-right tabular-nums' : 'text-left',
+                          column.align === 'end' ? 'text-end tabular-nums' : 'text-start',
                           column.mono ? 'font-tag' : null,
                           column.hideBelow ? HIDE_BELOW[column.hideBelow] : null,
                           column.sticky && ci === 0
@@ -374,7 +374,7 @@ export function DataTable<T>({
                             : null,
                           pinnedEnd(column, ci)
                             ? cn(
-                                'sticky right-0 z-(--z-sticky)',
+                                'sticky end-0 z-(--z-sticky)',
                                 isSelected
                                   ? 'bg-primary-subtle'
                                   : 'bg-surface group-hover:bg-sunken',
@@ -420,7 +420,7 @@ export function BulkActionBar({ count, children, onClear }: BulkActionBarProps) 
       <button
         type="button"
         onClick={onClear}
-        className="ml-auto rounded-md px-2 py-1 text-sm text-primary-text underline underline-offset-2"
+        className="ms-auto rounded-md px-2 py-1 text-sm text-primary-text underline underline-offset-2"
       >
         {t('table.clearSelection')}
       </button>

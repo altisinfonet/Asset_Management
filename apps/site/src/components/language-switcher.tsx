@@ -48,7 +48,7 @@ export function LanguageMenu({ lang, label }: { lang: SiteLanguage; label: strin
         </span>
       </summary>
       <ul
-        className="absolute right-0 top-12 z-20 w-44 rounded-xl border border-border bg-surface p-2 shadow-lg"
+        className="absolute end-0 top-12 z-20 w-44 rounded-xl border border-border bg-surface p-2 shadow-lg"
         aria-label={label}
       >
         {links.map((link) => (

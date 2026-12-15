@@ -142,7 +142,7 @@ export function DataExportScreen() {
           <summary className="cursor-pointer font-medium text-primary-text">
             {t('dataExport.included.summary')}
           </summary>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5" data-testid="data-export-parts">
+          <ul className="mt-2 flex list-disc flex-col gap-1 ps-5" data-testid="data-export-parts">
             <li>{t('dataExport.included.readme')}</li>
             <li>{t('dataExport.included.manifest')}</li>
             <li>{t('dataExport.included.data')}</li>
@@ -213,7 +213,7 @@ export function DataExportScreen() {
           <p className="text-base text-muted">{t('dataExport.history.empty')}</p>
         ) : list.data ? (
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full min-w-[48rem] text-left text-base">
+            <table className="w-full min-w-[48rem] text-start text-base">
               <caption className="sr-only">{t('dataExport.history.table')}</caption>
               <thead>
                 <tr className="border-b border-border text-sm text-muted">
@@ -293,7 +293,7 @@ export function DataExportScreen() {
                             ? formatDateTime(job.expires_at)
                             : '—'}
                       </td>
-                      <td className="px-4 py-2 text-right">
+                      <td className="px-4 py-2 text-end">
                         {job.status === 'succeeded' ? (
                           <Button
                             size="sm"

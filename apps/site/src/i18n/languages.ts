@@ -38,6 +38,19 @@ export const NUMBER_LOCALES: Record<SiteLanguage, string> = {
   de: 'de',
 };
 
+/**
+ * The languages written right to left (step 3 of plan decision 37). A page in one of them gets `<html dir="rtl">`
+ * and mirrors (the site's CSS uses logical directions only: `scripts/ci/rtl-check.mjs`). Arabic is listed although
+ * the site has no Arabic pages yet: adding `ar` to `SITE_LANGUAGES` is then enough. Same as `dir` of the product's
+ * `LANGUAGES` (packages/schemas; a test keeps them equal).
+ */
+export const RTL_LANGUAGES: readonly string[] = ['ar'];
+
+/** `rtl` for a right-to-left language, else `ltr`. */
+export function languageDirection(lang: string): 'ltr' | 'rtl' {
+  return RTL_LANGUAGES.includes(lang) ? 'rtl' : 'ltr';
+}
+
 export function isSiteLanguage(value: string | undefined): value is SiteLanguage {
   return (SITE_LANGUAGES as readonly string[]).includes(value ?? '');
 }

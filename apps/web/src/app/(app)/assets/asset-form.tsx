@@ -418,7 +418,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
       ) : null}
       {summary.length > 0 ? (
         <Banner tone="danger" title={t('assetForm.summary', { count: summary.length })}>
-          <ul className="list-disc pl-5">
+          <ul className="list-disc ps-5">
             {summary.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -845,7 +845,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
             {t('assetPhoto.uploading')}
           </span>
         ) : null}
-        <span className="ml-auto text-sm text-muted">{t('assetForm.saveShortcut')}</span>
+        <span className="ms-auto text-sm text-muted">{t('assetForm.saveShortcut')}</span>
       </div>
     </form>
   );

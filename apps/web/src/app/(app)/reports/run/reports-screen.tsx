@@ -302,7 +302,7 @@ export function ReportsScreen() {
                   {t('reports.filters.clear')}
                 </Button>
               ) : null}
-              <span className="ml-auto text-sm text-muted" data-testid="report-as-of">
+              <span className="ms-auto text-sm text-muted" data-testid="report-as-of">
                 {page.data ? t('reports.asOf', { time: formatDateTime(page.data.as_of) }) : null}
               </span>
             </div>
@@ -465,16 +465,16 @@ function Totals({
       data-testid="report-totals"
     >
       <table className="w-full text-base">
-        <caption className="px-3 py-2 text-left text-sm font-medium text-muted">
+        <caption className="px-3 py-2 text-start text-sm font-medium text-muted">
           {currencies > 1 ? t('reports.totals.mixed') : t('reports.totals.oneCurrency')}
         </caption>
         <thead>
-          <tr className="border-b border-border bg-sunken text-left text-sm text-muted">
+          <tr className="border-b border-border bg-sunken text-start text-sm text-muted">
             <th scope="col" className="px-3 py-2 font-semibold">
               {t('reports.totals.heading')}
             </th>
             {ordered.map((k) => (
-              <th key={k} scope="col" className="px-3 py-2 text-right font-semibold">
+              <th key={k} scope="col" className="px-3 py-2 text-end font-semibold">
                 {byKey.get(k)?.label ?? k}
               </th>
             ))}
@@ -487,14 +487,14 @@ function Totals({
               className="border-b border-border last:border-b-0"
               data-testid="report-total-row"
             >
-              <th scope="row" className="px-3 py-2 text-left font-medium">
+              <th scope="row" className="px-3 py-2 text-start font-medium">
                 {entry.currency ?? t('reports.totals.noCurrency')}
               </th>
               {ordered.map((k) => {
                 const value = entry.values[k];
                 const column = byKey.get(k) ?? { type: 'number' as const };
                 return (
-                  <td key={k} className="px-3 py-2 text-right tabular-nums">
+                  <td key={k} className="px-3 py-2 text-end tabular-nums">
                     {value === undefined ? '' : format(column, value)}
                   </td>
                 );

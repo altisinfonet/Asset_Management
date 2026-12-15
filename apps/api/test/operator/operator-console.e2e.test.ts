@@ -585,7 +585,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           `/v1/operator/organisations?q=${encodeURIComponent(t.slug)}`,
         );
         expect(again.body.data[0].active_assets).toBe(3);
-        // the stored overview holds counts, a name, the first owner and the activation timestamps (ED-60), nothing else
+        // the stored overview holds counts, a name, the first owner and the activation timestamps (ED-60), the country (ED-86), nothing else
         const { rows } = await ownerSql(
           'select * from identity.tenant_overview where tenant_id = $1',
           [t.id],
@@ -593,6 +593,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         expect(Object.keys(rows[0]).sort()).toEqual(
           [
             'active_assets',
+            'country',
             'created_by',
             'first_asset_at',
             'first_label_printed_at',

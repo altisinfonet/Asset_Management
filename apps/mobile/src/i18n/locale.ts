@@ -7,8 +7,8 @@ import { availableLanguage, baseLanguage, directionOf, SOURCE_LANGUAGE } from '.
  *    own setting, else the organisation's default). These fields arrive with 0.8.0's language settings; until the
  *    contract has them the adapter below simply finds nothing (it feature-detects the fields, so no change is
  *    needed here when they appear).
- * 2. Else the phone's own language and region.
- * 3. Else English.
+ * 2. Else English texts (since step 2 of the plan: the phone's own language is not used for texts, because only the
+ *    server knows which languages the operator switched on) in the phone's own region.
  * A language the phone has no catalogue for yet falls back to English texts; the regional format still follows
  * the person (an English text with Indian dates is fine; German month names inside English sentences are not, so
  * a device format is only used whole when its language is the one shown).
@@ -96,10 +96,9 @@ export function resolveLocale(
 ): LocaleChoice {
   const server = readMeLocale(me);
   const deviceTags = device.map(validLocale).filter((tag): tag is string => !!tag);
-  const language =
-    availableLanguage(server.language)?.code ??
-    deviceTags.map((tag) => availableLanguage(tag)?.code).find(Boolean) ??
-    SOURCE_LANGUAGE;
+  // Step 2 (plan decision 37): only the server knows which languages the operator switched on, and `Me` sends only
+  // such a language; the phone's own language therefore never picks the texts (signed out: English), only the region.
+  const language = availableLanguage(server.language)?.code ?? SOURCE_LANGUAGE;
 
   let locale = server.locale;
   if (!locale) {

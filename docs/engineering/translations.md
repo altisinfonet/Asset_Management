@@ -82,9 +82,12 @@ keep their choice for when it comes back.
 
 | Language | Web | E-mails, notifications, invoices | Phone | Phone permission texts | Glossary | Native review |
 | --- | --- | --- | --- | --- | --- | --- |
+| `hi` Hindi | draft (0.8.1) | draft (0.8.1); the PDF needs the Devanagari font | draft (0.8.1) | iOS (`apps/mobile/locales/hi.json`) | [glossary-hi.md](../translations/glossary-hi.md) | waiting for a native speaker: offer as beta only |
 | `en` English | source | source | source | source | | |
-| `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1), catalogue registered, `available: false` | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
-| `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1; catalogue set, `available` false) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
+| `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
+| `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
+| `de` German | | | | | | |
+| `ar` Arabic | | | | | | step 3 (right to left) |
 
 ## Regional formats are not languages
 

@@ -91,6 +91,9 @@ describe('notification types and texts (M2-NOT-01)', () => {
     });
     expect(fr.title).toBe('Un fichier que vous avez envoyé a été bloqué');
     expect(fr.body).toContain('facture.pdf');
+    expect(renderNotification('asset.checked_out', 'hi-IN', { asset: 'LAP-1' }).title).toBe(
+      'LAP-1 आपको जारी किया गया',
+    );
     expect(renderMore('en', 12)).toContain('12 more');
   });
 

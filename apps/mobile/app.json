@@ -10,11 +10,11 @@
     "ios": {
       "bundleIdentifier": "app.assettracker.mobile",
       "supportsTablet": true,
-      "infoPlist": {
-        "CFBundleAllowMixedLocalizations": true
-      },
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -34,7 +34,8 @@
     },
     "locales": {
       "es": "./locales/es.json",
-      "fr": "./locales/fr.json"
+      "fr": "./locales/fr.json",
+      "hi": "./locales/hi.json"
     },
     "plugins": [
       "expo-router",

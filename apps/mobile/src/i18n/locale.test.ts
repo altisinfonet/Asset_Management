@@ -49,19 +49,30 @@ describe('resolveLocale', () => {
     ).toEqual({ language: 'en', locale: 'en-GB', dir: 'ltr' });
   });
 
-  it('a server language that is not switched on yet falls back to English texts', () => {
+  it('a server language the phone has no texts for yet falls back to English texts', () => {
+    expect(
+      resolveLocale({ effective_language: 'ar', effective_locale: 'ar-EG' }, ['en-IN']),
+    ).toEqual({ language: 'en', locale: 'ar-EG', dir: 'ltr' });
+  });
+
+  it('Hindi when the server says so (the operator switched it on), never from the phone alone', () => {
     expect(
       resolveLocale({ effective_language: 'hi', effective_locale: 'hi-IN' }, ['en-IN']),
-    ).toEqual({ language: 'en', locale: 'hi-IN', dir: 'ltr' });
+    ).toEqual({ language: 'hi', locale: 'hi-IN', dir: 'ltr' });
+    expect(resolveLocale(null, ['hi-IN'])).toEqual({ language: 'en', locale: 'en-IN', dir: 'ltr' });
+    expect(
+      resolveLocale({ effective_language: 'en', effective_locale: 'en-IN' }, ['hi-IN']),
+    ).toEqual({ language: 'en', locale: 'en-IN', dir: 'ltr' });
   });
 });
 
 describe('languages', () => {
-  it('has the six planned languages; only English is available in this step', () => {
+  it('has the six planned languages; Arabic waits for the mirrored layout', () => {
     expect(LANGUAGES.map((l) => l.code)).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar']);
-    expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toEqual(['en']);
+    expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toContain('hi');
+    expect(availableLanguage('ar')).toBeUndefined();
     expect(availableLanguage('en-GB')?.code).toBe('en');
-    expect(availableLanguage('fr')).toBeUndefined();
+    expect(availableLanguage('de')).toBeUndefined();
   });
 
   it('exposes the writing direction (Arabic right to left)', () => {

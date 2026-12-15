@@ -1,6 +1,7 @@
 import { en, type Catalogue } from './messages/en';
 import { es } from './messages/es';
 import { fr } from './messages/fr';
+import { hi } from './messages/hi';
 
 /**
  * The languages of plan decision 37 and what the phone has of each. Adding a language to the phone is:
@@ -23,11 +24,9 @@ export interface Language {
 
 export const LANGUAGES: readonly Language[] = [
   { code: 'en', name: 'English', dir: 'ltr', available: true, catalogue: en },
-  { code: 'hi', name: 'Hindi', dir: 'ltr', available: false },
-  // `available` stays false: signed out, the phone falls back to its own language without asking `GET /v1/languages`
-  // whether the operator switched Spanish on (docs/engineering/translations-mobile.md, section 3)
-  { code: 'es', name: 'Spanish', dir: 'ltr', available: false, catalogue: es },
-  { code: 'fr', name: 'French', dir: 'ltr', available: false, catalogue: fr },
+  { code: 'hi', name: 'Hindi', dir: 'ltr', available: true, catalogue: hi },
+  { code: 'es', name: 'Spanish', dir: 'ltr', available: true, catalogue: es },
+  { code: 'fr', name: 'French', dir: 'ltr', available: true, catalogue: fr },
   { code: 'de', name: 'German', dir: 'ltr', available: false },
   { code: 'ar', name: 'Arabic', dir: 'rtl', available: false },
 ];

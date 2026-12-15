@@ -1,5 +1,6 @@
 import fr from './locales/fr.json' with { type: 'json' };
 
+import hi from './locales/hi.json' with { type: 'json' };
 /**
  * ED-87: the texts of our GST tax invoice and credit note PDFs, a catalogue per language like the mails'
  * (`mail/i18n.ts`). English is the only one for now; a missing key falls back to English. A new language is a new
@@ -41,7 +42,7 @@ export const en: InvoiceCatalogue = {
 };
 
 /** Language code -> catalogue. */
-export const INVOICE_CATALOGUES: Record<string, InvoiceCatalogue> = { en, es, fr };
+export const INVOICE_CATALOGUES: Record<string, InvoiceCatalogue> = { en, es, fr, hi };
 
 /** The invoice texts in `language` (falls back to English key by key, then to the key itself). */
 export function invoiceTexts(

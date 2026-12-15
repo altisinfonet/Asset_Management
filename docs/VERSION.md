@@ -54,17 +54,28 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   (`apps/api/src/{mail,notifications,billing}/locales/es.json`, 107 + 45 + 27 texts), and the phone
   (`apps/mobile/src/i18n/messages/es.ts`, 1,175 texts). The iPhone's permission texts (camera, photo library) are in
   Spanish through Expo's `locales` (`apps/mobile/locales/es.json`). Customers see Spanish once the operator switches it
-  on (console > Languages, "Español (beta)"); until a native speaker has reviewed it, it stays marked beta. On the
-  phone the catalogue is registered but not yet offered (`available: false`): signed out, the phone would follow the
-  device's language without knowing whether the operator switched Spanish on.
+  on (console > Languages, "Español (beta)"); until a native speaker has reviewed it, it stays marked beta.
 - **French (fr), a first draft shown as beta** (step 2 of the international plan, plan decision 37): the web app
   (`apps/web/src/i18n/locales/fr.json`), the e-mails, the notifications and the invoice and credit note PDFs
   (`apps/api/src/{mail,notifications,billing}/locales/fr.json`, registered in their catalogues), the phone's texts
   (`apps/mobile/src/i18n/messages/fr.ts`, with its test) and the iOS permission texts (`apps/mobile/locales/fr.json`
   via `expo.locales`). Standard French, vous form, French typography; the terms are in
   [translations/glossary-fr.md](translations/glossary-fr.md). Nothing changes for customers until the operator offers
-  French (console > Languages, beta ticked). On the phone the catalogue is set but `available` stays false: before
-  sign-in the phone would follow the device's language whether or not the operator switched French on.
+  French (console > Languages, beta ticked).
+- **Hindi (beta)** (step 2 of the international plan, plan decision 37): a first draft of every text in Hindi, to be
+  reviewed by a native speaker: the web app (`apps/web/src/i18n/locales/hi.json`, 5,786 texts), the e-mails (107),
+  the notifications (45), the GST invoice and credit note (27) and the phone app (`apps/mobile/src/i18n/messages/hi.ts`,
+  1,175), plus the iPhone's camera and photo permission texts (`apps/mobile/locales/hi.json`). Polite आप form, the
+  English IT words Indian software keeps (QR, API, CSV, GST, UPI, PDF), one glossary of about 110 terms for all of them
+  ([translations/glossary-hi.md](translations/glossary-hi.md)). Nothing changes until the operator offers Hindi in
+  **Languages** (as beta). The Hindi invoice PDF needs the embedded Devanagari font (built separately); do not offer
+  Hindi before it is released.
+
+### Changed
+
+- **Phone:** the app's language is the server's (`effective_language` of `Me`, only a language the operator switched
+  on), else English; the phone's own language no longer picks the texts (signed out: English), only the regional
+  format.
 
 ---
 

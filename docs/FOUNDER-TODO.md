@@ -181,6 +181,14 @@ The lawyer and the pictures take the longest.
 - [ ] **Native-speaker reviewers** for Hindi, Spanish, French and German (step 2) and Arabic (step 3): each reviews the
       machine draft of the app, the e-mails and the website before that language is switched on (a freelancer or a
       partner school or company in that country).
+- [ ] **A native Hindi reviewer** (the Hindi draft is built, unreleased in 0.8.1). What to review, in this order: (1)
+      the glossary [translations/glossary-hi.md](translations/glossary-hi.md), especially its "Points for the
+      reviewer" (एसेट, जारी करें / वापस लें for check-out / check-in, स्टॉक सत्यापन for stocktake, एडमिन); a change
+      there I apply everywhere at once; (2) the main screens in the web app (dashboard, assets, an asset, check-out,
+      Settings > Organisation, Plan and billing, the sign-in page) and the phone app, with Hindi switched on as beta in
+      the operator console; (3) the e-mails (invitation, password reset, billing) and one invoice PDF in Hindi; (4) ask
+      your accountant whether the Hindi GST invoice should also carry the English title. Corrections: send me a list
+      (screen, current text, better text), or edit the files directly.
   - **Spanish** (draft ready, unreleased 0.8.1): a native speaker (ideally one from Spain and one from Latin America,
     or one used to neutral Spanish) reads the [glossary](translations/glossary-es.md) first, especially its
     "Points for the reviewer" (check out = "asignar", stocktake = "inventario", seat = "puesto", "Añadir" vs

@@ -57,8 +57,9 @@ return t('custody.failure.notFound');
    setting, else the organisation's default). `readMeLocale(me)` in `src/i18n/locale.ts` is the adapter: it
    **feature-detects** the fields and takes `unknown`, so it works with a contract that has them or not. The session
    calls `applyMe(me, effectiveZone())` together with the time zones whenever `Me` changes.
-2. Else the phone's language and region (the engine's default locale; no extra package in 0.8.0).
-3. Else English.
+2. Else English texts in the phone's region (the engine's default locale; no extra package). Since step 2 (0.8.1) the
+   phone's own language never picks the texts: only the server knows which languages the operator switched on, and
+   `Me` sends only such a language. Signed out, the app is in English.
 
 A language the phone has no texts for yet shows English. The regional format still follows the person's `effective_locale`;
 from the device it is used whole only when its language is the one shown (a German phone gets English texts with
@@ -99,10 +100,20 @@ are shown to people only where a screen displays them.
 4. The native permission texts (section 6) for the stores.
 5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
 
-## 6. Native permission texts (English only, on purpose)
+Hindi (0.8.1) is the first: `messages/hi.ts`, its test `messages/hi.test.ts`, `available: true` in `languages.ts`
+and `locales/hi.json` (section 6). It shows only when the server's `Me` says Hindi, so it is offered exactly when the
+operator switched Hindi on.
+
+## 6. Native permission texts
+
+Since 0.8.1 each translated language has `apps/mobile/locales/<code>.json`, listed in `expo.locales` of `app.json`
+(Expo's own localisation of the native project, no package needed; `ios.infoPlist.CFBundleAllowMixedLocalizations`
+is on). The file holds `{ "ios": { "NSCameraUsageDescription": "...", "NSPhotoLibraryUsageDescription": "..." } }`;
+the camera text is the one of the `expo-camera` plugin (scanning and photos). Android's permission dialogs are the
+system's own texts, and the app's name stays "Asset Tracker" in every language. The English texts, from before:
 
 The texts iOS and Android show in their own permission dialogs are not in the app's JavaScript; they are written in
-`apps/mobile/app.json` at build time and stay **English in 0.8.0**:
+`apps/mobile/app.json` at build time (English) and in the language files above:
 
 | Where in `app.json`                          | Text                                                                 |
 | -------------------------------------------- | -------------------------------------------------------------------- |
@@ -114,8 +125,8 @@ The texts iOS and Android show in their own permission dialogs are not in the ap
 Step 2 of the plan translates them per language with the store configuration of `expo-localization`
 (`expo.locales` in `app.json` pointing at one JSON file per language, for example `locales/de.json` with
 `{ "ios": { "NSCameraUsageDescription": "..." }, "android": { ... } }`, and `CFBundleAllowMixedLocalizations`),
-which also tells iOS the app's languages so the per-app language setting appears. French is the first (0.8.1):
-`expo.locales.fr` points at `locales/fr.json` (camera and photo library texts, the name kept "Asset Tracker") and
+which also tells iOS the app's languages so the per-app language setting appears. Hindi, Spanish and French are the first (0.8.1):
+`expo.locales.<code>` points at `locales/<code>.json` (camera and photo library texts, the name kept "Asset Tracker") and
 `ios.infoPlist.CFBundleAllowMixedLocalizations` is true; the core `locales` field needs no extra package. Android
 shows its own system texts for permissions; only `app_name` is in the file. `expo-localization` is not a
 dependency in 0.8.0; it is added then. The in-app texts around the permissions (the "Allow camera" screens and their

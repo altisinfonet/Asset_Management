@@ -3,6 +3,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_OPERATOR } from './fixtures';
 import { problem } from './http';
 import { audit, guard } from './operator-handlers';
+import { mockPricedCurrencies } from './operator-prices';
 import { onMockReset } from './state';
 
 /**
@@ -41,6 +42,8 @@ const KEY = 'at-mock-payment-providers';
 export const MOCK_PAYMENT_PROVIDERS = {
   live: '0190a6b2-0000-7000-8000-00000000fa01',
   test: '0190a6b2-0000-7000-8000-00000000fa02',
+  /** 0.8.0: a second enabled provider (no rule yet: the availability list offers it once a rule names it). */
+  cashfree: '0190a6b2-0000-7000-8000-00000000fa12',
 } as const;
 
 const SECRETS: Record<Kind, string[]> = {
@@ -116,6 +119,23 @@ function seed(): MockPaymentsState {
         updated_by: by,
         broken: true,
       },
+      {
+        id: MOCK_PAYMENT_PROVIDERS.cashfree,
+        kind: 'cashfree',
+        label: 'Cashfree Payments (live)',
+        mode: 'live',
+        status: 'enabled',
+        key_id: 'EXAMPLEonlyCashfreeAppId',
+        secrets: [{ name: 'secret_key', set: true, last4: 'cF42' }],
+        settings: { method: null },
+        webhook_url: webhookUrl(MOCK_PAYMENT_PROVIDERS.cashfree),
+        last_test: { at: daysAgo(2), ok: true, error: null },
+        usage: { subscriptions: 0, mandates: 0, pending_payments: 0 },
+        created_at: daysAgo(2),
+        created_by: by,
+        updated_at: daysAgo(2),
+        updated_by: by,
+      },
     ],
     rules: [
       { provider_id: MOCK_PAYMENT_PROVIDERS.live, currency: 'INR', country: 'IN' },
@@ -186,8 +206,8 @@ function routingView() {
     }),
     updated_at: s.routingUpdatedAt,
     updated_by: s.routingUpdatedBy,
-    // 0.7.2: the currencies of the price catalogue (the page warns about a rule for another one)
-    priced_currencies: ['INR'],
+    // 0.7.2: the currencies with prices (the page warns about a rule for another one); 0.8.0: the price list's
+    priced_currencies: mockPricedCurrencies(),
   };
 }
 

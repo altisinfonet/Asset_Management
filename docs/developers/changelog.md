@@ -10,6 +10,31 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.0) - Prices per currency, the customer chooses the payment provider
+
+Plan decision 37, ED-88. 365 operations (three added, all for the operator). All changes are additive.
+
+- **Added:** `payment_providers` (`PaymentProviderOption[]`: `id`, `kind`, `label`, `methods`, `phone_required`) on
+  `OrganisationPlan` (`GET /v1/plan`, a new checkout), on `CardSubscription` (for `POST
+  /v1/plan/subscription/approve-renewal`: the subscription's own provider first) and on `CreateOrganisationStep`: the
+  payment providers the customer may choose, in the operator's order; preselect the first; with one there is nothing
+  to choose. `payment_methods` and `phone_required` stay and describe the first.
+- **Added:** `currency` on `OrganisationPlan`: the currency of `offers[].prices` and of a new checkout (the paying
+  country's: India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator's exception; INR
+  while that currency has no price). A price `null` in it: not available in this currency.
+- **Added:** the optional `provider_id` (one of `payment_providers[].id`) on `POST /v1/plan/checkout`, `POST
+  /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`; left out,
+  the first offered. One not offered for this checkout answers `422 validation` at `/provider_id` with the code
+  `provider-unavailable`, before anything is recorded.
+- **Changed, compatible:** prices come from the operator's price list (before tax), no longer from the code; the
+  amounts are unchanged for INR.
+- **Added (operator):** `GET /v1/operator/prices` (`getOperatorPrices`, `OperatorPriceList`), `PUT
+  /v1/operator/prices/{currency}` (`setOperatorCurrencyPrices`, the authenticator code again,
+  `OperatorPriceChangeResult` with the `notices` of an increase) and `PUT /v1/operator/country-currencies`
+  (`setOperatorCountryCurrencies`); the audit actions `operator.billing.prices_updated` and
+  `operator.billing.currency_rules_updated`. `PaymentRouting` is now described as the availability list (same
+  fields); its `priced_currencies` come from the price list.
+
 ## 0.7.2 - 2026-12-15 - Payment follow-ups
 
 ED-85 phase 2. 362 operations (one added). All changes are additive.

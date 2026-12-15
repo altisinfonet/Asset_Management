@@ -60,6 +60,9 @@ info:
     ## Payments (ED-85)
     The payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator's routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer's approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.
 
+    ## Prices and the choice of provider (0.8.0, ED-88)
+    Prices are kept by the operator per plan, billing period and currency (before tax); the customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator's exception; INR while that currency has no price). An increase reaches existing subscriptions after a 30-day notice; a decrease at the next renewal. A checkout offers the providers the operator enabled for the currency and country (`payment_providers`, the first preselected); the customer chooses one (`provider_id`). Renewals and refunds stay with the provider that holds the saved payment method.
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -6028,6 +6031,14 @@ paths:
                       - card
                       - upi
                     phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
         "400":
           description: "Malformed request. Codes: `bad-request`."
           headers:
@@ -6211,6 +6222,14 @@ paths:
                       - card
                       - upi
                     phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -7387,6 +7406,14 @@ paths:
                       - card
                       - upi
                     phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -8158,6 +8185,14 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -8195,7 +8230,7 @@ paths:
         - Auth
       operationId: createNewOrganisation
       summary: Create an organisation and switch to it
-      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own."
+      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`)."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -8334,7 +8369,7 @@ paths:
             - second-free-organisation
             - checkout-unavailable
         "422":
-          description: "No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`."
+          description: "No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -22851,6 +22886,8 @@ paths:
               - operator.billing.provider_removed
               - operator.billing.routing_updated
               - operator.billing.payment_refunded
+              - operator.billing.prices_updated
+              - operator.billing.currency_rules_updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23038,6 +23075,8 @@ paths:
               - operator.billing.provider_removed
               - operator.billing.routing_updated
               - operator.billing.payment_refunded
+              - operator.billing.prices_updated
+              - operator.billing.currency_rules_updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23430,6 +23469,141 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/operator/auth/me" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/country-currencies:
+    put:
+      tags:
+        - Operator
+      operationId: setOperatorCountryCurrencies
+      summary: Set the currency of paying countries
+      description: Replaces the operator's exceptions to the default currency of a paying country (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). A country pays in its currency only while that currency has prices (else INR, as before); a plan without a price in it is not available there. Audited (`operator.billing.currency_rules_updated`, before and after).
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorCountryCurrenciesUpdate"
+            example:
+              rules:
+                - country: CH
+                  currency: EUR
+      responses:
+        "200":
+          description: The price list.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPriceList"
+              example:
+                prices:
+                  - plan: starter
+                    interval: monthly
+                    currency: INR
+                    amount: 349900
+                    tax: before_tax
+                    existing_amount: null
+                    existing_from: "2026-12-08T09:30:00Z"
+                    notice_sent_at: "2026-12-08T09:30:00Z"
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: ops@assettracker.example
+                currencies:
+                  - INR
+                country_currencies:
+                  - country: DE
+                    currency: EUR
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: Oak Valley School updated by
+                default_currencies:
+                  - currency: INR
+                    countries:
+                      - DE
+                fallback_currency: INR
+                notice_days: 30
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "422":
+          description: "A malformed country or currency, or a country listed twice. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/country-currencies" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"rules":[{"country":"CH","currency":"EUR"}]}'
   /v1/operator/funnel:
     get:
       tags:
@@ -26227,7 +26401,7 @@ paths:
         - Operator
       operationId: getOperatorPaymentRouting
       summary: Payment routing rules
-      description: "The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country."
+      description: "The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected)."
       security:
         - operatorSession: []
       x-operator: true
@@ -26298,7 +26472,7 @@ paths:
         - Operator
       operationId: setOperatorPaymentRouting
       summary: Set the payment routing rules
-      description: Replaces the routing rules, in the order given (a disabled provider is skipped when routing). Audited (`operator.billing.routing_updated`, before and after).
+      description: "Replaces the availability list, in the order given: every enabled provider of a matching rule is offered to the customer, in this order, the first preselected (a disabled provider is skipped). Audited (`operator.billing.routing_updated`, before and after)."
       security:
         - operatorSession: []
       x-operator: true
@@ -26415,6 +26589,274 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"rules":[{"provider_id":"0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f","currency":"INR","country":null}]}'
+  /v1/operator/prices:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorPrices
+      summary: The price list
+      description: "The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator's currency per paying country and the defaults."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The price list.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPriceList"
+              example:
+                prices:
+                  - plan: starter
+                    interval: monthly
+                    currency: INR
+                    amount: 349900
+                    tax: before_tax
+                    existing_amount: null
+                    existing_from: "2026-12-08T09:30:00Z"
+                    notice_sent_at: "2026-12-08T09:30:00Z"
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: ops@assettracker.example
+                currencies:
+                  - INR
+                country_currencies:
+                  - country: DE
+                    currency: EUR
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: Oak Valley School updated by
+                default_currencies:
+                  - currency: INR
+                    countries:
+                      - DE
+                fallback_currency: INR
+                notice_days: 30
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/prices" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/prices/{currency}:
+    put:
+      tags:
+        - Operator
+      operationId: setOperatorCurrencyPrices
+      summary: Set the prices of a currency
+      description: "Sets the four prices of one currency (minor units, before tax; `null` removes that price; all `null` removes the currency). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). New checkouts use the new prices at once. A DECREASE applies to existing subscriptions at their next renewal; an INCREASE only to their renewals starting 30 days or more after it: the payers of every subscription it reaches are mailed the notice now (`notices`). A subscription whose price was removed renews at the price it was bought at. Audited (`operator.billing.prices_updated`, before and after)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - name: currency
+          in: path
+          required: true
+          description: ISO 4217 currency (a new one adds it).
+          schema:
+            type: string
+            pattern: ^[A-Z]{3}$
+            examples:
+              - INR
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorCurrencyPricesUpdate"
+            example:
+              prices:
+                starter:
+                  monthly: 1900
+                  yearly: 19000
+                pro:
+                  monthly: 5900
+                  yearly: 59000
+              code: "123456"
+      responses:
+        "200":
+          description: The price list and the notices sent.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorPriceChangeResult"
+              example:
+                prices:
+                  - plan: starter
+                    interval: monthly
+                    currency: INR
+                    amount: 349900
+                    tax: before_tax
+                    existing_amount: null
+                    existing_from: "2026-12-08T09:30:00Z"
+                    notice_sent_at: "2026-12-08T09:30:00Z"
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: ops@assettracker.example
+                currencies:
+                  - INR
+                country_currencies:
+                  - country: DE
+                    currency: EUR
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: Oak Valley School updated by
+                default_currencies:
+                  - currency: INR
+                    countries:
+                      - DE
+                fallback_currency: INR
+                notice_days: 30
+                notices:
+                  - plan: starter
+                    interval: monthly
+                    currency: INR
+                    from: 349900
+                    to: 399900
+                    existing_from: "2026-12-08T09:30:00Z"
+                    subscriptions: 1
+                    mailed: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "422":
+          description: "A malformed currency or amount, or a wrong authenticator code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/prices/INR" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"prices":{"starter":{"monthly":1900,"yearly":19000},"pro":{"monthly":5900,"yearly":59000}},"code":"123456"}'
   /v1/operator/support-grants:
     get:
       tags:
@@ -28127,6 +28569,14 @@ paths:
                   payment_methods:
                     - card
                     - upi
+                  payment_providers:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      kind: razorpay
+                      label: Razorpay
+                      methods:
+                        - card
+                        - upi
+                      phone_required: true
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -28181,6 +28631,15 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
+                currency: INR
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -28344,7 +28803,7 @@ paths:
         - Organisation
       operationId: checkoutOrganisationPlan
       summary: Move to a paid plan by card
-      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number."
+      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`)."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -28469,6 +28928,14 @@ paths:
                   payment_methods:
                     - card
                     - upi
+                  payment_providers:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      kind: razorpay
+                      label: Razorpay
+                      methods:
+                        - card
+                        - upi
+                      phone_required: true
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -28523,6 +28990,15 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
+                currency: INR
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -28730,6 +29206,14 @@ paths:
                   payment_methods:
                     - card
                     - upi
+                  payment_providers:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      kind: razorpay
+                      label: Razorpay
+                      methods:
+                        - card
+                        - upi
+                      phone_required: true
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -28784,6 +29268,15 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
+                currency: INR
         "400":
           description: "Malformed body, or the payment could not be verified (`payment-verification-failed`: not this organisation's subscription, a signature that does not match, not paid on the configured plan). Codes: `bad-request`, `payment-verification-failed`."
           headers:
@@ -28987,7 +29480,7 @@ paths:
       description: |-
         "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
 
-        Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+        Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -29104,6 +29597,14 @@ paths:
                   payment_methods:
                     - card
                     - upi
+                  payment_providers:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      kind: razorpay
+                      label: Razorpay
+                      methods:
+                        - card
+                        - upi
+                      phone_required: true
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29158,6 +29659,15 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
+                currency: INR
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -29199,7 +29709,7 @@ paths:
           x-problem-codes:
             - conflict
         "422":
-          description: "A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Codes: `validation`."
+          description: "A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -29375,6 +29885,14 @@ paths:
                   payment_methods:
                     - card
                     - upi
+                  payment_providers:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      kind: razorpay
+                      label: Razorpay
+                      methods:
+                        - card
+                        - upi
+                      phone_required: true
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29429,6 +29947,15 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
+                currency: INR
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -32574,7 +33101,7 @@ paths:
         - Sign-up
       operationId: checkoutSignup
       summary: Create your organisation on a paid plan
-      description: "Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own."
+      description: "Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`)."
       security: []
       requestBody:
         required: true
@@ -32649,6 +33176,14 @@ paths:
                       - card
                       - upi
                     phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
         "202":
           description: "Razorpay: pay first. Nothing was created; open Razorpay Checkout with `checkout`, then repeat the request with Razorpay's three values."
           headers:
@@ -32765,7 +33300,7 @@ paths:
           x-problem-codes:
             - token-expired
         "422":
-          description: "No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`."
+          description: "No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -32912,6 +33447,14 @@ paths:
                       - card
                       - upi
                     phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -33115,6 +33658,14 @@ paths:
                       - card
                       - upi
                     phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -33286,6 +33837,14 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -33456,6 +34015,14 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -33745,6 +34312,14 @@ paths:
                   - card
                   - upi
                 phone_required: true
+                payment_providers:
+                  - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                    kind: razorpay
+                    label: Razorpay
+                    methods:
+                      - card
+                      - upi
+                    phone_required: true
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -50385,6 +50960,8 @@ components:
             - operator.billing.provider_removed
             - operator.billing.routing_updated
             - operator.billing.payment_refunded
+            - operator.billing.prices_updated
+            - operator.billing.currency_rules_updated
         outcome:
           type: string
           enum:
@@ -52373,6 +52950,20 @@ components:
         phone_required:
           type: boolean
           description: "0.7.2: `true` when the provider of a new checkout (the operator's routing today; a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded."
+        payment_providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentProviderOption"
+          maxItems: 20
+          description: "ED-88 (0.8.0): the payment providers the customer may choose for a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers)."
+        currency:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+          description: "ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country's (the billing details' country, else the server's default) as the operator's price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator's exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out."
       required:
         - plan
         - payment
@@ -52397,6 +52988,8 @@ components:
         - storage_over_since
         - payment_methods
         - phone_required
+        - payment_providers
+        - currency
     PlanCheckout:
       type: object
       properties:
@@ -52424,6 +53017,10 @@ components:
             - card
             - upi
           description: "How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`."
+        provider_id:
+          type: string
+          format: uuid
+          description: "ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded."
       required:
         - plan
       additionalProperties: false
@@ -52967,6 +53564,10 @@ components:
             - card
             - upi
           description: "How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`."
+        provider_id:
+          type: string
+          format: uuid
+          description: "ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded."
       required:
         - token
         - plan
@@ -53043,6 +53644,12 @@ components:
         phone_required:
           type: boolean
           description: "0.7.2: `true` when the provider of a paid plan of this step needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded."
+        payment_providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentProviderOption"
+          maxItems: 20
+          description: "ED-88 (0.8.0): the payment providers the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`), in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers)."
       required:
         - email
         - display_name
@@ -53054,6 +53661,7 @@ components:
         - invitations
         - payment_methods
         - phone_required
+        - payment_providers
       description: "The second step: create an organisation, or join one that invited the email."
     NewOrganisationCreate:
       type: object
@@ -53130,6 +53738,10 @@ components:
             - card
             - upi
           description: "How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`."
+        provider_id:
+          type: string
+          format: uuid
+          description: "ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded."
       required:
         - organisation_name
       additionalProperties: false
@@ -53160,7 +53772,7 @@ components:
       required:
         - amount
         - currency
-      description: A price as the payment provider holds it (the Razorpay plan of the card plan and interval).
+      description: "A price as the payment provider holds it (the Razorpay plan of the card plan and interval). ED-88 (0.8.0): from the operator's price list, before tax (GST is added in India)."
     PlanOfferPrices:
       type: object
       properties:
@@ -53175,7 +53787,7 @@ components:
       required:
         - monthly
         - yearly
-      description: 'The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet").'
+      description: "The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought (\"Prices are not set yet\"). ED-88 (0.8.0): the operator's price list in the customer's currency (`currency`), before tax; `null`: not available in this currency."
     ProviderCheckout:
       type: object
       properties:
@@ -53486,6 +54098,12 @@ components:
             - - card
               - upi
           description: "The methods the customer may choose for \"Approve your renewal\" and \"Pay now\" (`POST /v1/plan/subscription/approve-renewal`), through this subscription's provider; `[]` once it ended (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods."
+        payment_providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentProviderOption"
+          maxItems: 20
+          description: "ED-88 (0.8.0): the payment providers the customer may choose for \"Approve your renewal\" and \"Pay now\" (`POST /v1/plan/subscription/approve-renewal`): the subscription's own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers)."
       required:
         - provider
         - subscription_id
@@ -53506,6 +54124,7 @@ components:
         - currency
         - payment_method
         - payment_methods
+        - payment_providers
       description: "The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment."
     PlanSoftLimit:
       type: object
@@ -55452,13 +56071,13 @@ components:
             pattern: ^[A-Z]{3}$
           examples:
             - - INR
-          description: "0.7.2: the currencies our price catalogue has prices in; a checkout in another currency is refused, so a rule for one is never used (the console warns)."
+          description: "0.7.2: the currencies with prices; ED-88: the operator's price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns)."
       required:
         - rules
         - updated_at
         - updated_by
         - priced_currencies
-      description: "The routing rules in order: a new checkout goes through the first ENABLED provider whose currency and country match (`null` = any). No rule: the oldest enabled provider."
+      description: "The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's \"first match\" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first."
     PaymentRoutingUpdate:
       type: object
       properties:
@@ -55496,6 +56115,10 @@ components:
             - card
             - upi
           description: "How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`."
+        provider_id:
+          type: string
+          format: uuid
+          description: "ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded."
       additionalProperties: false
       description: "Optional: how the renewal payment sets up the saved payment method again (0.7.1)."
     OperatorRefund:
@@ -55704,6 +56327,422 @@ components:
         - refund
         - payment
         - replayed
+    PaymentProviderOption:
+      type: object
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: "The provider to send as `provider_id`; `null`: the built-in test provider of a development server (leave `provider_id` out)."
+        kind:
+          type: string
+          enum:
+            - razorpay
+            - stripe
+            - cashfree
+            - payu
+            - fake
+        label:
+          type: string
+          examples:
+            - Razorpay
+          description: The provider's public name, to show the customer.
+        methods:
+          type: array
+          items:
+            type: string
+            enum:
+              - card
+              - upi
+          uniqueItems: true
+          maxItems: 2
+          examples:
+            - - card
+              - upi
+          description: 'The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).'
+        phone_required:
+          type: boolean
+          description: "It needs the payer's mobile number whatever method is chosen (Cashfree, PayU): send `phone`."
+      required:
+        - id
+        - kind
+        - label
+        - methods
+        - phone_required
+      description: A payment provider the customer may choose (ED-88).
+    OperatorPrice:
+      type: object
+      properties:
+        plan:
+          type: string
+          enum:
+            - starter
+            - pro
+        interval:
+          type: string
+          enum:
+            - monthly
+            - yearly
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 100000000000
+          examples:
+            - 349900
+          description: "Minor units (paise, cents), BEFORE tax: what new checkouts pay."
+        tax:
+          type: string
+          enum:
+            - before_tax
+          description: "Always `before_tax`: GST is added in India; outside India the Merchant of Record adds its tax (step 4)."
+        existing_amount:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          examples:
+            - null
+          description: "An increase under notice: what EXISTING subscriptions keep paying for the renewals that start before `existing_from`. `null`: no notice running."
+        existing_from:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The end of the 30-day notice: renewals starting on or after it pay `amount`."
+        notice_sent_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the notice e-mails went out.
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+          examples:
+            - ops@assettracker.example
+      required:
+        - plan
+        - interval
+        - currency
+        - amount
+        - tax
+        - existing_amount
+        - existing_from
+        - notice_sent_at
+        - updated_at
+        - updated_by
+      description: One price of the list (ED-88).
+    OperatorCountryCurrency:
+      type: object
+      properties:
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          examples:
+            - DE
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - EUR
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+      required:
+        - country
+        - currency
+        - updated_at
+        - updated_by
+      description: "The operator's exception: this paying country pays in this currency."
+    OperatorPriceList:
+      type: object
+      properties:
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorPrice"
+        currencies:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{3}$
+            examples:
+              - INR
+          examples:
+            - - INR
+          description: The currencies with at least one price (INR first).
+        country_currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorCountryCurrency"
+        default_currencies:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+                examples:
+                  - INR
+              countries:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: string
+                  pattern: ^[A-Z]{2}$
+                  examples:
+                    - DE
+                description: "The paying countries (ISO 3166-1 alpha-2); `null`: every other country."
+            required:
+              - currency
+              - countries
+          description: "The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD."
+        fallback_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+          description: While a country's currency has no price at all its customers pay in this one (INR, as in 0.7.x).
+        notice_days:
+          type: integer
+          minimum: 1
+          examples:
+            - 30
+          description: The notice before an increase reaches existing subscriptions.
+      required:
+        - prices
+        - currencies
+        - country_currencies
+        - default_currencies
+        - fallback_currency
+        - notice_days
+      description: The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37).
+    OperatorPriceNotice:
+      type: object
+      properties:
+        plan:
+          type: string
+          enum:
+            - starter
+            - pro
+        interval:
+          type: string
+          enum:
+            - monthly
+            - yearly
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+        from:
+          type: integer
+          minimum: 1
+          maximum: 100000000000
+          examples:
+            - 349900
+          description: What existing subscriptions paid (before tax).
+        to:
+          type: integer
+          minimum: 1
+          maximum: 100000000000
+          examples:
+            - 399900
+          description: The new price (before tax).
+        existing_from:
+          type: string
+          format: date-time
+          description: Renewals starting on or after this pay `to`.
+        subscriptions:
+          type: integer
+          minimum: 0
+          description: Subscriptions told.
+        mailed:
+          type: integer
+          minimum: 0
+          description: Notice e-mails delivered to the mail server.
+      required:
+        - plan
+        - interval
+        - currency
+        - from
+        - to
+        - existing_from
+        - subscriptions
+        - mailed
+      description: The 30-day notice of an increase, mailed to the payers of the subscriptions it reaches.
+    OperatorPriceChangeResult:
+      type: object
+      properties:
+        prices:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorPrice"
+        currencies:
+          type: array
+          items:
+            type: string
+            pattern: ^[A-Z]{3}$
+            examples:
+              - INR
+          examples:
+            - - INR
+          description: The currencies with at least one price (INR first).
+        country_currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorCountryCurrency"
+        default_currencies:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+                examples:
+                  - INR
+              countries:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: string
+                  pattern: ^[A-Z]{2}$
+                  examples:
+                    - DE
+                description: "The paying countries (ISO 3166-1 alpha-2); `null`: every other country."
+            required:
+              - currency
+              - countries
+          description: "The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD."
+        fallback_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+          description: While a country's currency has no price at all its customers pay in this one (INR, as in 0.7.x).
+        notice_days:
+          type: integer
+          minimum: 1
+          examples:
+            - 30
+          description: The notice before an increase reaches existing subscriptions.
+        notices:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorPriceNotice"
+          description: "The increases of this change and their notices (`[]`: none)."
+      required:
+        - prices
+        - currencies
+        - country_currencies
+        - default_currencies
+        - fallback_currency
+        - notice_days
+        - notices
+      description: The price list after the change, and the notices sent.
+    OperatorCurrencyPricesUpdate:
+      type: object
+      properties:
+        prices:
+          type: object
+          properties:
+            starter:
+              type: object
+              properties:
+                monthly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  description: "Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency)."
+                yearly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  description: "Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency)."
+              required:
+                - monthly
+                - yearly
+              additionalProperties: false
+            pro:
+              type: object
+              properties:
+                monthly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  description: "Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency)."
+                yearly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  description: "Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency)."
+              required:
+                - monthly
+                - yearly
+              additionalProperties: false
+          required:
+            - starter
+            - pro
+          additionalProperties: false
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: The operator's authenticator code, asked again for a price change.
+      required:
+        - prices
+        - code
+      additionalProperties: false
+    OperatorCountryCurrenciesUpdate:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              country:
+                type: string
+                pattern: ^[A-Z]{2}$
+                examples:
+                  - DE
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+                examples:
+                  - EUR
+            required:
+              - country
+              - currency
+            additionalProperties: false
+          maxItems: 250
+      required:
+        - rules
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:

@@ -1413,6 +1413,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
     'post /v1/operator/organisations/:id/payments/:paymentId/refund':
       "operator console (ED-58, ED-85): no tenant credential is accepted; the payment must be the named organisation's (test/billing/payments)",
+    'get /v1/operator/prices':
+      'operator console (ED-58, ED-88): no tenant credential is accepted, control-plane rows only (test/billing/prices)',
+    'put /v1/operator/prices/:currency':
+      'operator console (ED-58, ED-88): no tenant credential is accepted, control-plane rows only (test/billing/prices)',
+    'put /v1/operator/country-currencies':
+      'operator console (ED-58, ED-88): no tenant credential is accepted, control-plane rows only (test/billing/prices)',
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',

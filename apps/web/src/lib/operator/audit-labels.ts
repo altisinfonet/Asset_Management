@@ -40,6 +40,9 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.billing.routing_updated',
     // 0.7.2: an operator's refund of a paid payment
     'operator.billing.payment_refunded',
+    // 0.8.0 (ED-88): the price list and the currency of a paying country
+    'operator.billing.prices_updated',
+    'operator.billing.currency_rules_updated',
   ],
   support: [
     'operator.support.session_started',
@@ -122,6 +125,8 @@ export function actionLabel(
       return t('operator.audit.actions.support_session_started_failed');
     if (action === 'operator.billing.payment_refunded')
       return t('operator.audit.actions.billing_payment_refunded_failed');
+    if (action === 'operator.billing.prices_updated')
+      return t('operator.audit.actions.billing_prices_updated_failed');
   }
   return t(actionKey(action));
 }

@@ -7,7 +7,7 @@ import {
   lastFour,
   modeOfKeyId,
   openSecrets,
-  pricedCurrencies,
+  PriceList,
   PROVIDER_KINDS,
   type ProviderKind,
   RefundService,
@@ -77,6 +77,7 @@ export class OperatorPaymentsService {
     private readonly auth: OperatorAuthService,
     private readonly audit: OperatorAuditService,
     private readonly refunds: RefundService,
+    private readonly priceList: PriceList,
   ) {}
 
   private webhookUrl(id: string): string {
@@ -172,13 +173,15 @@ export class OperatorPaymentsService {
   }
 
   /** Wrong authenticator codes of these actions count like failed sign-ins (per operator, in the throttle window). */
-  private async assertCode(
+  /** The operator's authenticator code asked again (provider keys, refunds, prices); also used by the Prices page. */
+  async assertCode(
     operator: OperatorContext,
     code: string | undefined,
     action:
       | 'operator.billing.provider_added'
       | 'operator.billing.provider_keys_changed'
-      | 'operator.billing.payment_refunded',
+      | 'operator.billing.payment_refunded'
+      | 'operator.billing.prices_updated',
     client: ClientInfo,
     subject: string | null,
     tenantId: string | null = null,
@@ -190,7 +193,7 @@ export class OperatorPaymentsService {
         trx.$queryRaw<Array<{ n: number }>>`
           select count(*)::int as n from identity.operator_audit
            where action in ('operator.billing.provider_added', 'operator.billing.provider_keys_changed',
-                            'operator.billing.payment_refunded')
+                            'operator.billing.payment_refunded', 'operator.billing.prices_updated')
              and outcome = 'failed' and operator_id = ${operator.operatorId}::uuid and detail ->> 'reason' = 'code'
              and at > now() - make_interval(mins => ${windowMinutes}::int)`,
     );
@@ -496,7 +499,7 @@ export class OperatorPaymentsService {
     });
   }
 
-  /** `GET /v1/operator/payment-routing`: the rules in order. */
+  /** `GET /v1/operator/payment-routing`: the availability list's rules in order (ED-88). */
   async routing() {
     return operatorTx(this.db, async (trx) => {
       const rules = await trx.$queryRaw<
@@ -525,8 +528,9 @@ export class OperatorPaymentsService {
         })),
         updated_at: updated?.at?.toISOString() ?? null,
         updated_by: updated?.by ?? null,
-        // 0.7.2: the currencies the catalogue has prices in (the page warns about a rule for another one)
-        priced_currencies: pricedCurrencies(),
+        // 0.7.2: the currencies with prices (the page warns about a rule for another one); ED-88: the console's
+        // price list
+        priced_currencies: await this.priceList.pricedCurrencies(),
       };
     });
   }
@@ -619,7 +623,10 @@ export class OperatorPaymentsService {
     return { refund: out.refund, payment: out.payment, replayed: out.replayed };
   }
 
-  /** `PUT /v1/operator/payment-routing`: replaces the rules (ordered; the first match takes a new checkout). */
+  /**
+   * `PUT /v1/operator/payment-routing`: replaces the availability list (ED-88: every enabled provider of a matching
+   * rule is offered to the customer, in this order; the first is preselected).
+   */
   async setRouting(body: PaymentRoutingBody, operator: OperatorContext, client: ClientInfo) {
     await operatorTx(this.db, async (trx) => {
       const ids = [...new Set(body.rules.map((r) => r.provider_id))];

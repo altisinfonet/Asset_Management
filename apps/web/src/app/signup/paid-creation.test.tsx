@@ -5,6 +5,7 @@ import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateOrganisationDialog } from '@/components/app-shell/create-organisation-dialog';
 import { MOCK_ACCOUNTS, MOCK_SIGNUP_TOKENS } from '@/mocks/fixtures';
+import { MOCK_CHOICE_PROVIDERS } from '@/mocks/plan-handlers';
 import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
 import { server } from '@/mocks/server';
 import { findUser, loadState } from '@/mocks/state';
@@ -146,6 +147,30 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
     await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
     expect(bodies[0]).toMatchObject({ phone: '+919000090018' });
     expect(bodies[0]).not.toHaveProperty('method');
+  });
+
+  it('0.8.0: the customer chooses the payment provider (the first preselected); its methods and mobile number follow', async () => {
+    razorpay();
+    const stored = JSON.parse(window.localStorage.getItem('at-mock-plan')!);
+    stored.plan.providers = MOCK_CHOICE_PROVIDERS.slice(0, 2);
+    window.localStorage.setItem('at-mock-plan', JSON.stringify(stored));
+    const bodies = recordBodies('/v1/signup/checkout');
+    await secondFreeStep();
+    const providers = screen.getByTestId('payment-provider-choice');
+    expect(within(providers).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
+    // Razorpay: the mobile number only for a card
+    expect(screen.queryByLabelText(/^Mobile number/)).toBeNull();
+    await userEvent.click(within(providers).getByRole('radio', { name: /Cashfree Payments/ }));
+    // Cashfree needs it for every payment
+    const field = await screen.findByLabelText(/^Mobile number/);
+    await userEvent.type(field, '+91 90000 90019');
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(bodies[0]).toMatchObject({
+      method: 'upi',
+      phone: '+919000090019',
+      provider_id: MOCK_CHOICE_PROVIDERS[1]!.id,
+    });
   });
 
   it('closing the payment page stays on the step with a note; nothing is created', async () => {

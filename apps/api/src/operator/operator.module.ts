@@ -12,6 +12,7 @@ import { OperatorOrganisationsService } from './operator-organisations.service.j
 import { OperatorPaymentsController } from './operator-payments.controller.js';
 import { OperatorPaymentsService } from './operator-payments.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
+import { OperatorPricesService } from './operator-prices.service.js';
 import { SupportAccessModule } from '../support-access/index.js';
 import { OperatorSupportController } from './operator-support.controller.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
@@ -49,6 +50,7 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorOrganisationsService,
     OperatorPlansService,
     OperatorPaymentsService,
+    OperatorPricesService,
     OperatorSupportService,
     OperatorSupportRequestsService,
     { provide: APP_GUARD, useClass: OperatorGuard },

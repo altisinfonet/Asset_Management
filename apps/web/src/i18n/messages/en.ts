@@ -22,6 +22,7 @@ import { orgSwitchMessages } from './org-switch';
 import { operatorMessages } from './operator';
 import { operatorSupportRequestsMessages } from './operator-support-requests';
 import { paymentProvidersMessages } from './payment-providers';
+import { operatorPricesMessages } from './operator-prices';
 import { onboardingMessages } from './onboarding';
 import { dataExportMessages } from './data-export';
 import { licensesMessages } from './licenses';
@@ -601,6 +602,7 @@ export const en = {
   ...operatorMessages,
   ...operatorSupportRequestsMessages,
   ...paymentProvidersMessages,
+  ...operatorPricesMessages,
   ...onboardingMessages,
   ...dataExportMessages,
   ...licensesMessages,

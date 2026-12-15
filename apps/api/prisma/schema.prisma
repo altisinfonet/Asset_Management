@@ -2185,6 +2185,17 @@ model auth_throttle {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_currency_rule {
+  country    String   @id
+  currency   String
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model billing_event {
   event_id         String    @id
   provider         String
@@ -2726,6 +2737,23 @@ model payment_route {
   updated_by       String
   payment_provider payment_provider @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plan_price {
+  plan_key         String
+  billing_interval String
+  currency         String
+  amount           BigInt
+  previous_amount  BigInt?
+  existing_from    DateTime? @db.Timestamptz(6)
+  notice_at        DateTime? @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_by       String
+
+  @@id([plan_key, billing_interval, currency])
   @@schema("identity")
 }
 

@@ -209,15 +209,49 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   connection**, **Enable** (only after a passing test), **Disable** (no new checkout; subscriptions already on it keep
   renewing), **Change keys** (the code again; the test must be repeated), **Rename**, **Copy webhook URL**, **Remove**
   (refused while anything uses it, with the counts: disable it instead).
-- **Routing rules**: an ordered list; a new checkout goes through the first enabled provider whose currency and country
-  match (any = blank). With no rule, the oldest enabled provider takes every checkout. The customer never chooses.
-  **Warnings** (0.7.2) show under a rule as you edit, and never stop **Save rules**: "Never used" (a rule above takes
-  every checkout it would match, or there are no prices in its currency), "Skipped" (its provider is disabled), and
-  under the list when no rule with an enabled provider takes INR (every new checkout would be refused) or INR only for
-  some countries (customers elsewhere could not pay).
+- **The availability list** (the routing rules; since 0.8.0, ED-88): an ordered list of rules (provider, currency,
+  country; any = blank). A new checkout OFFERS the customer every enabled provider whose rule matches its currency and
+  country, **in this order**, each once; the first is preselected (it is the provider the rules chose before 0.8.0, so
+  nothing changes for customers until a second provider matches). The customer may pick another. With no rule, every
+  enabled provider is offered, oldest first. Put the provider you prefer first. **Warnings** show under a rule as you
+  edit, and never stop **Save rules**: "Adds nothing" (an earlier rule already offers this provider for the same or a
+  broader currency and country), "Never used" (there are no prices in its currency), "Skipped" (its provider is
+  disabled), and under
+  the list when no rule with an enabled provider offers a priced currency (its checkouts would be refused) or offers it
+  only for some countries (customers elsewhere could not pay).
+- Renewals and refunds always stay with the provider that holds the customer's saved payment method. A customer who
+  pays **Approve your renewal** or **Pay now** through another offered provider moves the subscription there.
 - Every change is in the audit log (`operator.billing.provider_added`, `_updated`, `_keys_changed`, `_tested`,
   `_enabled`, `_disabled`, `_removed`, `operator.billing.routing_updated`), with the last 4 characters of a secret at
   most. Wrong authenticator codes count like failed sign-ins.
+
+## 6d. Prices (0.8.0, ED-88)
+
+**Prices** (in the console's menu, `/operator/prices`) is the price list: since plan decision 37 the plan prices are kept
+here, not in the code, and a change needs no release ([payments.md section 3](payments.md#3-prices-080-ed-88)).
+
+- **The list**: one row per currency with the price of Starter and Pro, monthly and yearly, **before tax** (GST is added
+  in India; outside India the Merchant of Record adds its tax, step 4 of the international plan). It starts with the
+  INR prices of plan decision 34. "Not sold" means that plan and period cannot be bought in that currency.
+- **Add currency** (an ISO 4217 code such as USD, EUR or GBP) and **Edit**: type the amounts in the currency's units,
+  then your **authenticator code** again (as for provider keys). Clearing every price of a currency removes it.
+- **Price changes**: new checkouts pay the new price at once. A **decrease** reaches existing subscriptions at their next
+  renewal. An **increase** reaches them only for renewals that start **30 days** later: their payers are e-mailed the
+  notice when you save (the page says how many), and the row shows the price existing subscriptions keep until that
+  date. Because a saved card or UPI AutoPay covers at most the amount it was set up for, those customers approve their
+  first renewal after an increase once ("Approve your renewal"); automatic renewals resume after it.
+- **Currency of a country**: by default India pays in INR, the euro countries in EUR, the United Kingdom in GBP and
+  every other country in USD (the paying country is the customer's billing details' country). Under **Currency of each
+  paying country**, **Add exception** sets another currency for a country, then **Save exceptions** (no code needed;
+  audited). While a country's currency has no price at all, its
+  customers pay in INR (as before 0.8.0).
+- **Warnings** (never blocking Save): a currency that some plan or period has no price in ("Not available in your
+  currency" for those customers), an exception or a default currency without any price (those customers pay in INR).
+  A priced currency that no provider is offered for is warned about on **Payment providers** (its checkouts are
+  refused), where a **preview** shows what a customer of a country and currency is offered, in order.
+- Audited: `operator.billing.prices_updated` (each change before and after, the notices; `failed` for a wrong code) and
+  `operator.billing.currency_rules_updated` (the exceptions before and after).
+
 ## 6b. Sign-ups (ED-78)
 
 **Sign-ups** (in the console's menu) shows the **funnel** card and the **Paid but unfinished sign-ups** (ED-81). The

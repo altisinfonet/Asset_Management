@@ -41,6 +41,7 @@ import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
 import { operatorSupportRequestHandlers } from './operator-support-requests';
 import { operatorPaymentProviderHandlers } from './operator-payment-providers';
+import { operatorPriceHandlers } from './operator-prices';
 import { pendingSignupLogin, planHandlers } from './plan-handlers';
 import {
   currentOrganisationKey,
@@ -373,6 +374,8 @@ export const handlers: HttpHandler[] = [
   ...operatorSupportRequestHandlers,
   // ED-85: the payment providers and the routing rules of the operator console
   ...operatorPaymentProviderHandlers,
+  // 0.8.0 (ED-88): the price list per currency and the currency of each paying country
+  ...operatorPriceHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,
   // M5-LIC: software licences and the expiry alert settings

@@ -1,8 +1,9 @@
 /**
- * The operator's routing rules, checked as they are edited (0.7.2, ED-85 phase 2): plain warnings next to the rules
- * that never block Save. Pure, for the unit tests (routing-warnings.test.ts). The API routes a new checkout through
- * the FIRST rule whose currency and country match and whose provider is enabled (a disabled provider's rule is
- * skipped); with rules but none matching, the checkout is refused; a currency without prices is never checked out in.
+ * The operator's availability list (0.8.0, ED-88; the routing rules of 0.7.x), checked as it is edited: plain warnings
+ * next to the rules that never block Save. Pure, for the unit tests (routing-warnings.test.ts). A new checkout OFFERS
+ * the customer every enabled provider whose rule matches its currency and country, in the rules' order, each once;
+ * the first is preselected (a disabled provider's rule is skipped); with rules but none matching, the checkout is
+ * refused; a currency without prices is never checked out in.
  */
 
 /** A rule as the editor holds it: `null` (or empty) currency or country = any. */
@@ -20,8 +21,11 @@ export interface RoutingProvider {
 }
 
 export type RuleWarning =
-  /** An earlier rule (`by`, 0-based) with an enabled provider matches every checkout this one would: never used. */
-  | { kind: 'unreachable'; by: number }
+  /**
+   * An earlier rule (`by`, 0-based) of the SAME provider matches every checkout this one would: the provider is
+   * already offered there, so this rule adds nothing (0.8.0; another provider's earlier rule no longer hides it).
+   */
+  | { kind: 'redundant'; by: number }
   /** Its provider is disabled (or gone): skipped when routing. */
   | { kind: 'disabled'; provider: string | null }
   /** A currency without prices: no checkout is made in it. */
@@ -64,9 +68,10 @@ export function routingWarnings(
       out.push({ kind: 'disabled', provider: byId.get(rule.provider_id)?.label ?? null });
     if (!priced(rule)) out.push({ kind: 'unpriced', currency: rule.currency as string });
     const by = rules.findIndex(
-      (earlier, i) => i < index && enabled(earlier) && covers(earlier, rule),
+      (earlier, i) =>
+        i < index && earlier.provider_id === rule.provider_id && covers(earlier, rule),
     );
-    if (by >= 0) out.push({ kind: 'unreachable', by });
+    if (by >= 0) out.push({ kind: 'redundant', by });
     return out;
   });
   const general: RoutingWarning[] = [];
@@ -87,4 +92,27 @@ export function routingWarnings(
     }
   }
   return { rules: perRule, general };
+}
+
+/**
+ * The providers a checkout in `currency` from `country` is offered, in order (the first preselected), as the API
+ * works it out (ED-88): every enabled provider of a matching rule, each once; no rule at all: every enabled provider.
+ * Pure: the page's preview.
+ */
+export function offeredFor(
+  rules: readonly RoutingRuleDraft[],
+  providers: readonly RoutingProvider[],
+  currency: string,
+  country: string,
+): RoutingProvider[] {
+  const enabled = providers.filter((p) => p.status === 'enabled');
+  if (rules.length === 0) return enabled;
+  const out: RoutingProvider[] = [];
+  for (const r of rules) {
+    if (!any(r.currency) && r.currency !== currency) continue;
+    if (!any(r.country) && r.country !== country) continue;
+    const p = enabled.find((e) => e.id === r.provider_id);
+    if (p && !out.includes(p)) out.push(p);
+  }
+  return out;
 }

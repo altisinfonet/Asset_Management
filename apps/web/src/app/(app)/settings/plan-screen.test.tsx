@@ -696,7 +696,10 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     const legal = await within(card).findByRole('textbox', { name: /^Legal name/ });
     expect(legal).toHaveValue('Oak Valley School Trust');
     expect(within(card).getByRole('textbox', { name: /^GSTIN/ })).toHaveValue('19AAACR5055K1Z4');
-    expect(within(card).getByRole('combobox', { name: /^Country/ })).toHaveTextContent('India');
+    // ED-86: the payer's country, searchable
+    expect(within(card).getByRole('combobox', { name: /^Country of the payer/ })).toHaveValue(
+      'India',
+    );
     expect(
       within(card).getByRole('combobox', { name: /^State \(place of supply\)/ }),
     ).toHaveTextContent('West Bengal (19)');

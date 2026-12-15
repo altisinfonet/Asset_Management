@@ -1,6 +1,7 @@
 # International plan
 
-_Decided 2026-12-15 by the founder (plan decision 37). Status: planned, nothing built yet._
+_Decided 2026-12-15 by the founder (plan decision 37). Status: step 1 in progress: the organisation's country, first
+day of the week and financial year, and billing details for any country, built (unreleased, in 0.8.0; ED-86)._
 
 Asset Tracker is sold **worldwide**, not only in India. Everything we build from now on assumes customers in any
 country, in their language and their currency. This page is the plan for getting there: what changes, in which order,

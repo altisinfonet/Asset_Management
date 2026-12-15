@@ -216,6 +216,11 @@ const OPERATOR_PRIVILEGES: RolePrivileges = {
     'identity.plan_subscription': {
       UPDATE: ['refund_status', 'resolved_at', 'resolved_by'],
     },
+    // ED-86 (migration 0815): each organisation's paying country (the console's column and filter), nothing else of
+    // the billing details
+    'identity.billing_profile': {
+      SELECT: ['tenant_id', 'country'],
+    },
   },
 };
 

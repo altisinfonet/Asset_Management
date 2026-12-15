@@ -774,6 +774,7 @@ export class SignupService implements SignupResumer {
     organisationName: string,
     client: ClientInfo,
     timeZone?: string,
+    country?: string,
   ) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
@@ -790,7 +791,7 @@ export class SignupService implements SignupResumer {
       throw this.secondFree(row.email, name);
     }
     await this.assertCreateLimits(row.email, client);
-    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone);
+    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone, country);
   }
 
   /**
@@ -809,6 +810,8 @@ export class SignupService implements SignupResumer {
       interval?: BillingInterval;
       payment?: CheckoutPayment;
       timeZone?: string;
+      /** [ORG-INTL] ED-86: the creating browser's country hint. */
+      country?: string;
       phone?: string;
       method?: MandateMethod;
       providerId?: string;
@@ -856,6 +859,7 @@ export class SignupService implements SignupResumer {
         subscriptionRowId: paid.id,
       },
       opts.timeZone,
+      opts.country,
     );
   }
   /** The second step: join an organisation that invited the verified email; signed in there. */
@@ -927,6 +931,8 @@ export class SignupService implements SignupResumer {
       plan?: 'free' | CardPlanKey;
       interval?: BillingInterval;
       time_zone?: string | undefined;
+      /** [ORG-INTL] ED-86: the creating browser's country hint. */
+      country?: string | undefined;
       razorpay_payment_id?: string;
       razorpay_order_id?: string;
       razorpay_subscription_id?: string;
@@ -1027,6 +1033,7 @@ export class SignupService implements SignupResumer {
           signupId: id,
           plan,
           timeZone: input.time_zone,
+          country: input.country,
         },
         holder,
       );
@@ -1266,6 +1273,8 @@ export class SignupService implements SignupResumer {
       plan: PlanChoice;
       /** ED-84: the creating browser's zone (Asia/Kolkata when missing or unknown). */
       timeZone?: string | undefined;
+      /** [ORG-INTL] ED-86: the creating browser's country (IN when missing or unknown). */
+      country?: string | undefined;
     },
     holder: { tenantId: string | null },
   ): Promise<{ tenantId: string; slug: string; invitationToken: string }> {
@@ -1279,6 +1288,7 @@ export class SignupService implements SignupResumer {
           adminName: input.displayName,
           slug: await this.freeSlug(input.organisationName),
           timeZone: input.timeZone ?? null,
+          country: input.country ?? null,
         },
       );
     }
@@ -1331,6 +1341,7 @@ export class SignupService implements SignupResumer {
     client: ClientInfo,
     plan: PlanChoice,
     timeZone?: string,
+    country?: string,
   ) {
     const passwordHash = await this.claim(row.id, { organisationName, plan: plan.plan });
     if (!passwordHash) throw this.alreadyUsed();
@@ -1344,6 +1355,7 @@ export class SignupService implements SignupResumer {
           signupId: row.id,
           plan,
           timeZone,
+          country,
         },
         holder,
       );

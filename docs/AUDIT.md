@@ -5230,6 +5230,52 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   - Yearly = 10 times monthly (two months free), as in INR.
   - Set in the console as minor units: USD and EUR 3900 / 39000 / 11900 / 119000; GBP 3300 / 33000 / 9900 / 99000.
 
+### B.100 The organisation's country, week and financial year; billing details for any country - 2026-12-15 (unreleased, in 0.8.0)
+
+- **Scope:** plan decision 37, step 1 part A ([INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md) 2.6; ED-86). (1) The
+  organisation's **country**, **first day of the week** and **financial year start** (`app.tenant`), in Settings >
+  Organisation, the set-up guide's first step, `GET/PUT /v1/settings/organisation` and `Me.tenant`; a new organisation
+  starts in the creating browser's country (else `Accept-Language`, else IN) with its CLDR week, its usual financial
+  year and its currency. (2) What they change: the weekly buckets of the Reports overview; **Depreciated this financial
+  year** on an asset and as an optional column of the Depreciation report (with its total); **This / Last financial
+  year** periods. (3) **Billing details for any country**: `region`, a tax ID with its kind (12 kinds), the address in
+  the country's shape (region lists for US, CA, AU, BR, MX, JP; postal code formats for 24 countries); India unchanged.
+  (4) The operator console's country and paying-country column and filters. (5) The phone shows the country on Me.
+  Migration **0815** (expand-only; one DO block, marked compatible, fills the new columns of organisations whose billing
+  country is not India). Contract: no operation added (365 with ED-88), all changes additive; the shared data and checks in
+  `@assettracker/schemas` (`countries.ts`, `billing-address.ts`).
+- **Decisions:** (a) the organisation's country and the paying country are **separate** (who works vs who pays); the
+  country only suggests defaults, the API never changes one setting because another changed. (b) Existing
+  organisations keep **Monday** weeks (their reports do not move) and get their country's financial year (nothing used
+  one before). (c) No hint at all gives **India**, like the default time zone (founder question in ED-86). (d) A payer
+  outside India now needs the state and postal code where the country has them (a tightening of
+  `PUT /v1/plan/billing-details` for non-India payers only). (e) Tax ID checks: format only, checksums for the GSTIN
+  (as before) and the ABN; registry checks are the Merchant of Record's (0.9.0). (f) The old `state_code` and `gstin`
+  members stay (India's own), not deprecated; `region` / `tax_id` mirror them.
+- **Security review:** (1) The operator role gets a **column** grant only (`tenant_id`, `country` of
+  `identity.billing_profile`), listed in the schema lint's expected privileges (`OPERATOR_PRIVILEGES.columns`); the
+  paying-country filter is a parameterised `exists` on that column; the organisation's country reaches the console
+  through the system's count (`tenant_overview.country`), never by an operator query of tenant data. (2) Every new
+  value is checked server side (ISO 3166-1 list, 1-7, 1-12, ISO 3166-2 lists, formats, tax ID kinds per country), with
+  `422` naming the member; the country hint of a creation is never refused and never stored unchecked. (3) The audit
+  entries: `tenant.updated` carries the changed members; `plan.billing_details_updated` the country, region and tax ID
+  kind, the tax ID itself only as `set`. (4) No secret or realistic key in tests or examples (example tax IDs are the
+  authorities' published samples or obviously fake).
+- **Tests:** unit `packages/schemas` `countries.test.ts` (7: 249 codes with names, CLDR week for every country against
+  ICU, financial years, currencies all known to ICU, `Accept-Language`, defaults) and `billing-address.test.ts` (5:
+  India unchanged, formats and examples, region lists, tax ID kinds, normalisation of every kind); API
+  `billing-details.test.ts` (7: India exactly ED-85, the new members for India, US, DE, any script, the shared GST data
+  equals the API's, the migration's financial-year CASE equals the shared table), `overview.test.ts` (weeks on the
+  organisation's day); web `organisation-country.test.tsx` (7: fields and defaults, a new country proposes its week,
+  year and currency, saving, read-only, the set-up guide step, billing details for US and DE), operator filters (the
+  column and both filters, the address), overview presets, operator mock filters; mobile `organisation-country.test.tsx`;
+  API e2e `onboarding/organisation-country.e2e.test.ts` (11: settings, audit, 422s, defaults of new organisations,
+  migration ranges, weeks starting Sunday then Monday, the year's depreciation of an asset and the report total,
+  billing details for IN, US, DE and AE with the export kept), `signup.e2e.test.ts` (2: the browser's country and
+  `Accept-Language`; a bad hint ignored), `organisation-filters.e2e.test.ts` (country and paying-country filters, bad
+  values); mock Playwright `organisation-country.spec.ts` (6, light and dark at 1280: Settings > Organisation, the
+  set-up guide's first step, Billing details for IN, US, DE; axe clean; screenshots).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -552,10 +552,13 @@ export class BillingEngine {
             email: string | null;
             phone: string | null;
             updated_at: Date;
+            region: string | null;
+            tax_id_type: string | null;
+            tax_id: string | null;
           }>
         >`
           select legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, phone,
-                 updated_at
+                 updated_at, region, tax_id_type, tax_id
             from identity.billing_profile where tenant_id = ${tenantId}::uuid`,
     );
     return rows[0] ?? null;
@@ -574,6 +577,10 @@ export class BillingEngine {
       gstin?: string | null | undefined;
       email?: string | null | undefined;
       phone?: string | null | undefined;
+      // [ORG-INTL] ED-86
+      region?: string | null | undefined;
+      tax_id_type?: string | null | undefined;
+      tax_id?: string | null | undefined;
     },
     by: string,
   ): Promise<void> {
@@ -582,15 +589,18 @@ export class BillingEngine {
         itx.$executeRaw`
           insert into identity.billing_profile
             (tenant_id, legal_name, address_line1, address_line2, city, postal_code, state_code, country, gstin, email, phone,
-             updated_at, updated_by)
+             region, tax_id_type, tax_id, updated_at, updated_by)
           values (${tenantId}::uuid, ${body.legal_name}, ${body.address_line1}, ${body.address_line2 ?? null},
                   ${body.city}, ${body.postal_code ?? null}, ${body.state_code ?? null}, ${body.country},
-                  ${body.gstin ?? null}, ${body.email ?? null}, ${body.phone ?? null}, now(), ${by})
+                  ${body.gstin ?? null}, ${body.email ?? null}, ${body.phone ?? null},
+                  ${body.region ?? null}, ${body.tax_id_type ?? null}, ${body.tax_id ?? null}, now(), ${by})
           on conflict (tenant_id) do update
             set legal_name = excluded.legal_name, address_line1 = excluded.address_line1,
                 address_line2 = excluded.address_line2, city = excluded.city, postal_code = excluded.postal_code,
                 state_code = excluded.state_code, country = excluded.country, gstin = excluded.gstin,
-                email = excluded.email, phone = excluded.phone, updated_at = now(), updated_by = excluded.updated_by`,
+                email = excluded.email, phone = excluded.phone, region = excluded.region,
+                tax_id_type = excluded.tax_id_type, tax_id = excluded.tax_id,
+                updated_at = now(), updated_by = excluded.updated_by`,
     );
   }
 

@@ -16,7 +16,26 @@ export interface OrganisationSettings {
   base_currency: string;
   /** ED-84: the organisation's IANA time zone (its day and the hour of its daily mails). */
   time_zone: string;
+  // [ORG-INTL] BEGIN 0.8.0 (ED-86)
+  /** ISO 3166-1 alpha-2: the starting point of the defaults; shown to the operator. */
+  country: string;
+  /** ISO day number, 1 Monday ... 7 Sunday: the weeks of the Reports overview. */
+  first_day_of_week: number;
+  /** 1-12: the financial year of the depreciation report and the financial-year report periods. */
+  financial_year_start_month: number;
+  // [ORG-INTL] END
 }
+
+/** The `app.tenant` columns behind {@link OrganisationSettings}, all read and written the same way. */
+const SETTINGS_SELECT = {
+  name: true,
+  base_currency: true,
+  time_zone: true,
+  // [ORG-INTL] 0.8.0 (ED-86)
+  country: true,
+  first_day_of_week: true,
+  financial_year_start_month: true,
+} as const;
 
 /**
  * The organisation's own name and currency (M4-TOPS-03, ED-60): the first steps of the set-up guide and
@@ -24,7 +43,9 @@ export interface OrganisationSettings {
  * custody and file settings). Changing the currency changes what new costs and imports default to; amounts already
  * recorded keep their own currency (every cost carries one) and are never converted. The time zone (ED-84) moves the
  * organisation's day (today, overdue, the days of reports) and the hour of its daily mails at once; stored times are
- * not changed, only how they are read.
+ * not changed, only how they are read. Since 0.8.0 (ED-86) also its country, first day of the week and financial
+ * year start: each changes how reports group days, never stored data; changing the country changes no other setting
+ * (the web form proposes the country's defaults, the administrator saves them).
  */
 @Injectable()
 export class OrganisationSettingsService {
@@ -40,17 +61,10 @@ export class OrganisationSettingsService {
 
   async get(auth: AuthContext): Promise<{ data: OrganisationSettings; version: number }> {
     return this.tx(auth, async (trx) => {
-      const tenant = await trx.tenant.findFirstOrThrow({
-        select: { name: true, base_currency: true, time_zone: true, version: true },
+      const { version, ...data } = await trx.tenant.findFirstOrThrow({
+        select: { ...SETTINGS_SELECT, version: true },
       });
-      return {
-        data: {
-          name: tenant.name,
-          base_currency: tenant.base_currency,
-          time_zone: tenant.time_zone,
-        },
-        version: tenant.version,
-      };
+      return { data, version };
     });
   }
 
@@ -60,30 +74,27 @@ export class OrganisationSettingsService {
     input: OrganisationSettingsInput,
   ): Promise<{ data: OrganisationSettings; version: number }> {
     return this.tx(auth, async (trx) => {
-      const tenant = await trx.tenant.findFirstOrThrow({
-        select: { id: true, name: true, base_currency: true, time_zone: true, version: true },
+      const { id, version, ...before } = await trx.tenant.findFirstOrThrow({
+        select: { ...SETTINGS_SELECT, id: true, version: true },
       });
-      assertIfMatch(ifMatch, tenant.version);
-      const before = {
-        name: tenant.name,
-        base_currency: tenant.base_currency,
-        time_zone: tenant.time_zone,
-      };
-      const next = {
+      assertIfMatch(ifMatch, version);
+      const next: OrganisationSettings = {
         name: input.name,
         base_currency: input.base_currency,
         // left out (a client from before 0.6.9): unchanged
-        time_zone: input.time_zone ?? tenant.time_zone,
+        time_zone: input.time_zone ?? before.time_zone,
+        // [ORG-INTL] left out (a client from before 0.8.0): unchanged
+        country: input.country ?? before.country,
+        first_day_of_week: input.first_day_of_week ?? before.first_day_of_week,
+        financial_year_start_month:
+          input.financial_year_start_month ?? before.financial_year_start_month,
       };
-      if (
-        before.name === next.name &&
-        before.base_currency === next.base_currency &&
-        before.time_zone === next.time_zone
-      ) {
-        return { data: before, version: tenant.version };
-      }
+      const changed = (Object.keys(next) as Array<keyof OrganisationSettings>).some(
+        (k) => before[k] !== next[k],
+      );
+      if (!changed) return { data: before, version };
       const updated = await trx.tenant.updateMany({
-        where: { id: tenant.id, version: tenant.version },
+        where: { id, version },
         data: next,
       });
       if (updated.count === 0) {
@@ -97,14 +108,14 @@ export class OrganisationSettingsService {
       await this.audit.write(trx, {
         action: 'tenant.updated',
         entityType: 'tenant',
-        entityId: tenant.id,
+        entityId: id,
         before: diff.before,
         after: diff.after,
       });
       await this.outbox.publish(trx, {
         type: 'tenant.updated',
         aggregateType: 'tenant',
-        aggregateId: tenant.id,
+        aggregateId: id,
         payload: { version: after.version },
       });
       return { data: next, version: after.version };

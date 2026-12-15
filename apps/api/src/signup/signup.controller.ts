@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Post, Res } from '@nestjs/common';
+import { countryOfLanguages } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -26,6 +27,16 @@ const invitationId = z.uuid();
  * of the list is used (under its current IANA name), anything else gives `Asia/Kolkata`.
  */
 const browserTimeZone = z.string().max(100).optional();
+// [ORG-INTL] BEGIN ED-86
+/**
+ * The creating browser's country (the region of `navigator.languages`). Never refused: an ISO 3166-1 code is used,
+ * anything else is ignored; without one the request's `Accept-Language`, else IN.
+ */
+const browserCountry = z.string().max(10).optional();
+/** The country hint of a request that creates an organisation: the body's, else its `Accept-Language`'s. */
+const countryHint = (body: { country?: string | undefined }, acceptLanguage?: string) =>
+  body.country ?? countryOfLanguages(acceptLanguage ?? null) ?? undefined;
+// [ORG-INTL] END
 
 export const signupSchema = z.strictObject({
   display_name: z.string().trim().min(1).max(200),
@@ -40,6 +51,7 @@ export const signupOrganisationSchema = z.strictObject({
   token,
   organisation_name: organisationName,
   time_zone: browserTimeZone,
+  country: browserCountry,
 });
 export const signupPasswordSchema = z.strictObject({
   token,
@@ -118,6 +130,7 @@ export const signupCheckoutSchema = z
     plan: z.enum(['starter', 'pro']),
     organisation_name: organisationName.optional(),
     time_zone: browserTimeZone,
+    country: browserCountry,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -126,6 +139,7 @@ export const newOrganisationSchema = z
     organisation_name: organisationName,
     plan: z.enum(['free', 'starter', 'pro']).optional(),
     time_zone: browserTimeZone,
+    country: browserCountry,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -225,12 +239,14 @@ export class SignupController {
     body: z.infer<typeof signupOrganisationSchema>,
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
     const result = await this.signups.createOrganisation(
       body.token,
       body.organisation_name,
       client,
       body.time_zone,
+      countryHint(body, acceptLanguage),
     );
     withCookie(reply, result.cookie);
     return result.body;
@@ -258,7 +274,9 @@ export class SignupController {
     @Body(new ZodValidationPipe(signupCheckoutSchema)) body: z.infer<typeof signupCheckoutSchema>,
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const country = countryHint(body, acceptLanguage);
     const result = await this.signups.checkout(
       body.token,
       body.plan,
@@ -270,6 +288,7 @@ export class SignupController {
         ...(body.method ? { method: body.method } : {}),
         ...(body.provider_id ? { providerId: body.provider_id } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
+        ...(country ? { country } : {}),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },
     );
@@ -306,8 +325,13 @@ export class NewOrganisationController {
     @Client() client: ClientInfo,
     @Body(new ZodValidationPipe(newOrganisationSchema)) body: z.infer<typeof newOrganisationSchema>,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    const result = await this.signups.createInApp(auth, body, client);
+    const result = await this.signups.createInApp(
+      auth,
+      { ...body, country: countryHint(body, acceptLanguage) },
+      client,
+    );
     if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);
     withCookie(reply, result.cookie);
     return result.body;

@@ -135,6 +135,10 @@ function buildMe(account: MockUser): Me {
       name: override?.name ?? organisation?.name ?? user.tenantName,
       base_currency: override?.base_currency ?? 'USD',
       time_zone: organisationZone,
+      // [ORG-INTL] ED-86: the mock's organisations are in India, their weeks start on Monday (as before 0.8.0)
+      country: override?.country ?? 'IN',
+      first_day_of_week: override?.first_day_of_week ?? 1,
+      financial_year_start_month: override?.financial_year_start_month ?? 4,
       branding: { logo_url: null, accent_color: null },
     },
     permissions: user.permissions,

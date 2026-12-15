@@ -3907,7 +3907,7 @@ export interface paths {
         };
         /**
          * List organisations (aggregate counts only)
-         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.
+         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.
          */
         get: operations["listOperatorOrganisations"];
         put?: never;
@@ -4543,14 +4543,14 @@ export interface paths {
          * The billing details for invoices
          * @description The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).
          */
         get: operations["getOrganisationBillingDetails"];
         /**
          * Set the billing details for invoices
          * @description Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. **Any country since 0.8.0 (ED-86):** the address in the country's shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).
          */
         put: operations["setOrganisationBillingDetails"];
         post?: never;
@@ -5132,17 +5132,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the organisation's name, currency and time zone
+         * Get the organisation's settings
          * @description The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).
          */
         get: operations["getOrganisationSettings"];
         /**
-         * Change the organisation's name, currency and time zone
+         * Change the organisation's settings
          * @description Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed).
          */
         put: operations["putOrganisationSettings"];
         post?: never;
@@ -8749,6 +8749,21 @@ export interface components {
                 };
                 /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation). */
                 slug: string;
+                /**
+                 * @description [ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
+                 * @example IN
+                 */
+                country: string;
+                /**
+                 * @description The first day of the organisation's weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country's (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.
+                 * @example 1
+                 */
+                first_day_of_week: number;
+                /**
+                 * @description The month (1-12) the organisation's financial year starts in: the year of the depreciation report's "Depreciated this financial year" and of the Reports overview's financial-year periods. A new organisation takes its country's usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.
+                 * @example 4
+                 */
+                financial_year_start_month: number;
             };
             /** Format: uuid */
             default_company_id?: string;
@@ -11016,6 +11031,21 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone: string;
+            /**
+             * @description [ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
+             * @example IN
+             */
+            country: string;
+            /**
+             * @description The first day of the organisation's weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country's (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.
+             * @example 1
+             */
+            first_day_of_week: number;
+            /**
+             * @description The month (1-12) the organisation's financial year starts in: the year of the depreciation report's "Depreciated this financial year" and of the Reports overview's financial-year periods. A new organisation takes its country's usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.
+             * @example 4
+             */
+            financial_year_start_month: number;
         };
         OrganisationSettingsUpdate: {
             /** @description Trimmed. */
@@ -11027,6 +11057,21 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged (a client written before 0.8.0 keeps working). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. A code that is not assigned is `422` at `/country`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.
+             * @example IN
+             */
+            country?: string;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged. 1 Monday ... 7 Sunday.
+             * @example 1
+             */
+            first_day_of_week?: number;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged. 1 January ... 12 December.
+             * @example 4
+             */
+            financial_year_start_month?: number;
         };
         OnboardingStep: {
             /**
@@ -11242,6 +11287,16 @@ export interface components {
                 /** Format: date-time */
                 dismissed_at: string | null;
             };
+            /**
+             * @description [ED-86, 0.8.0] The organisation's country (Settings > Organisation), as of the last count. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null` before its first count of 0.8.0.
+             * @example IN
+             */
+            country: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The country of its billing details (who pays; may differ from `country`). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null`: no billing details entered yet.
+             * @example IN
+             */
+            paying_country: string | null;
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
@@ -11258,13 +11313,21 @@ export interface components {
             owner_name?: string;
             /** @description Default: derived from the name. */
             slug?: string;
-            /** @default USD */
+            /**
+             * @description ISO 4217. **Changed in 0.8.0 (ED-86):** left out, the country's usual currency (INR for India, EUR for the euro countries ...); before, always USD.
+             * @example INR
+             */
             base_currency?: string;
             /**
              * @description [ED-84, 0.6.9] The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [ED-86, 0.8.0] The organisation's country (the console sends the operator's browser's). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Left out: `IN`. The currency (unless `base_currency` is given), the first day of the week and the financial year start follow from it.
+             * @example IN
+             */
+            country?: string;
         };
         OperatorStatusChange: {
             /** @description Recorded in the operator audit log. */
@@ -11344,6 +11407,14 @@ export interface components {
             /** Format: date */
             fully_depreciated_on: string | null;
             fully_depreciated: boolean | null;
+            /**
+             * Format: date
+             * @description [ED-86, 0.8.0] The first day of the organisation's current financial year (Settings > Organisation, `financial_year_start_month`).
+             * @example 2026-04-01
+             */
+            financial_year_start: string | null;
+            /** @description [ED-86, 0.8.0] What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today's): the year's depreciation so far. `null` without a period, a cost or a purchase date. */
+            depreciated_this_financial_year: components["schemas"]["Money"] | null;
         };
         ReportColumn: {
             key: string;
@@ -11629,7 +11700,7 @@ export interface components {
             previous_to: string;
             days: number;
             /**
-             * @description The bucket size. Weeks start on Monday.
+             * @description The bucket size. Weeks start on `first_day_of_week` (Monday before 0.8.0, and for every organisation created before it).
              * @enum {string}
              */
             interval: "day" | "week" | "month";
@@ -11655,6 +11726,11 @@ export interface components {
                 key: "assets" | "people" | "stock" | "licenses";
                 series: components["schemas"]["ReportOverviewSeries"][];
             }[];
+            /**
+             * @description [ED-86, 0.8.0] The day the weeks start on (the organisation's setting; 1 Monday ... 7 Sunday).
+             * @example 1
+             */
+            first_day_of_week: number;
         };
         WebhookEndpoint: {
             /** Format: uuid */
@@ -12294,6 +12370,11 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @example IN
+             */
+            country?: string;
         };
         SignupJoin: {
             /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
@@ -12366,6 +12447,11 @@ export interface components {
              * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
              */
             provider_id?: string;
+            /**
+             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @example IN
+             */
+            country?: string;
         };
         /** @description An organisation that invited this email and is waiting for the person to join. */
         OpenInvitation: {
@@ -12482,6 +12568,11 @@ export interface components {
              * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
              */
             provider_id?: string;
+            /**
+             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @example IN
+             */
+            country?: string;
         };
         NewOrganisationJoin: {
             /**
@@ -13472,7 +13563,7 @@ export interface components {
             data: components["schemas"]["OperatorSupportRequest"][];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description The organisation's billing details for its GST tax invoices (ED-85). Every member but `country` is `null` until they are entered. */
+        /** @description The organisation's billing details (ED-85; any country since 0.8.0, ED-86): who pays, printed on our invoices. Every member but `country` is `null` until they are entered. */
         BillingDetails: {
             /**
              * @description The customer's legal name on the invoices.
@@ -13484,20 +13575,23 @@ export interface components {
             address_line2: string | null;
             /** @example Kolkata */
             city: string | null;
-            /** @example 700016 */
+            /**
+             * @description [ED-86] The postal code as entered (capitals where the country's format is checked): PIN code, ZIP code, postcode ...
+             * @example 700016
+             */
             postal_code: string | null;
             /**
-             * @description GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST.
+             * @description India only: the GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST. Also given as `region`.
              * @example 19
              */
             state_code: string | null;
             /**
-             * @description ISO country; outside India the service is an export (no GST).
+             * @description [ED-86] The paying entity's country (ISO 3166-1 alpha-2; may differ from the organisation's). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).
              * @example IN
              */
             country: string;
             /**
-             * @description The customer's GSTIN (optional; its first two digits are the state code).
+             * @description India only: the customer's GSTIN (optional; its first two digits are the state code). Also given as `tax_id` with `tax_id_type` `in_gstin`.
              * @example 19AAACR5055K1Z4
              */
             gstin: string | null;
@@ -13514,18 +13608,35 @@ export interface components {
             phone: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.
+             * @example 19
+             */
+            region: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The kind of `tax_id`: `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). `null`: none.
+             * @example in_gstin
+             * @enum {string|null}
+             */
+            tax_id_type: "in_gstin" | "eu_vat" | "gb_vat" | "au_abn" | "ca_gst_hst" | "ch_vat" | "no_vat" | "sg_gst" | "ae_trn" | "sa_vat" | "us_ein" | "other" | null;
+            /**
+             * @description [ED-86, 0.8.0] The customer's tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).
+             * @example 19AAACR5055K1Z4
+             */
+            tax_id: string | null;
         };
         BillingDetailsUpdate: {
             legal_name: string;
             address_line1: string;
             address_line2?: string | null;
             city: string;
+            /** @description [ED-86] Required and checked where the country's format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked). */
             postal_code?: string | null;
-            /** @description Required when `country` is `IN`. */
+            /** @description India: the GST state code, required (or give it as `region`). */
             state_code?: string | null;
             /** @default IN */
             country?: string;
-            /** @description Checked: 15 characters, the check character, the state code of `state_code`. */
+            /** @description India: checked (15 characters, the check character, the state code of `state_code`). Or give it as `tax_id` with `tax_id_type` `in_gstin`. */
             gstin?: string | null;
             /** Format: email */
             email?: string | null;
@@ -13534,6 +13645,21 @@ export interface components {
              * @example +919000090000
              */
             phone?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.
+             * @example CA
+             */
+            region?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] Optional; with `tax_id`. `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). A kind of another country than `country` is `422` at `/tax_id_type`.
+             * @enum {string|null}
+             */
+            tax_id_type?: "in_gstin" | "eu_vat" | "gb_vat" | "au_abn" | "ca_gst_hst" | "ch_vat" | "no_vat" | "sg_gst" | "ae_trn" | "sa_vat" | "us_ein" | "other" | null;
+            /**
+             * @description [ED-86, 0.8.0] Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).
+             * @example DE123456789
+             */
+            tax_id?: string | null;
         };
         PaymentProviderSecret: {
             /**
@@ -16605,7 +16731,12 @@ export interface operations {
                      *         "currency": "EUR"
                      *       },
                      *       "fully_depreciated_on": "2026-12-08",
-                     *       "fully_depreciated": true
+                     *       "fully_depreciated": true,
+                     *       "financial_year_start": "2026-04-01",
+                     *       "depreciated_this_financial_year": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["AssetDepreciation"];
@@ -19972,7 +20103,10 @@ export interface operations {
                      *           "logo_url": "https://files.example.org/logo.png",
                      *           "accent_color": "#0F766E"
                      *         },
-                     *         "slug": "oak-valley"
+                     *         "slug": "oak-valley",
+                     *         "country": "IN",
+                     *         "first_day_of_week": 1,
+                     *         "financial_year_start_month": 4
                      *       },
                      *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
                      *       "effective_time_zone": "Asia/Kolkata",
@@ -20140,7 +20274,10 @@ export interface operations {
                      *           "logo_url": "https://files.example.org/logo.png",
                      *           "accent_color": "#0F766E"
                      *         },
-                     *         "slug": "oak-valley"
+                     *         "slug": "oak-valley",
+                     *         "country": "IN",
+                     *         "first_day_of_week": 1,
+                     *         "financial_year_start_month": 4
                      *       },
                      *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
                      *       "effective_time_zone": "Asia/Kolkata",
@@ -36029,6 +36166,10 @@ export interface operations {
                 created_from?: string;
                 /** @description Created on or before this day (UTC); not before `created_from`. */
                 created_to?: string;
+                /** @description [ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count). */
+                country?: string[];
+                /** @description [ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet. */
+                paying_country?: string[];
                 /** @description One sort key, `-` = descending (the id is the tiebreaker). */
                 sort?: "created_at" | "-created_at" | "name" | "-name" | "active_assets" | "-active_assets" | "users" | "-users";
             };
@@ -36079,7 +36220,9 @@ export interface operations {
                      *             "started_at": "2026-12-08T09:30:00Z",
                      *             "completed_at": null,
                      *             "dismissed_at": null
-                     *           }
+                     *           },
+                     *           "country": "IN",
+                     *           "paying_country": "IN"
                      *         }
                      *       ],
                      *       "page": {
@@ -36199,7 +36342,9 @@ export interface operations {
                      *         "started_at": "2026-12-08T09:30:00Z",
                      *         "completed_at": null,
                      *         "dismissed_at": null
-                     *       }
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -36976,7 +37121,9 @@ export interface operations {
                      *         "started_at": "2026-12-08T09:30:00Z",
                      *         "completed_at": null,
                      *         "dismissed_at": null
-                     *       }
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -37414,7 +37561,9 @@ export interface operations {
                      *         "started_at": "2026-12-08T09:30:00Z",
                      *         "completed_at": null,
                      *         "dismissed_at": null
-                     *       }
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -40677,7 +40826,10 @@ export interface operations {
                      *       "gstin": "19AAACR5055K1Z4",
                      *       "email": "accounts@example.org",
                      *       "phone": "+919000090000",
-                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "region": "19",
+                     *       "tax_id_type": "in_gstin",
+                     *       "tax_id": "19AAACR5055K1Z4"
                      *     }
                      */
                     "application/json": components["schemas"]["BillingDetails"];
@@ -40739,7 +40891,10 @@ export interface operations {
                      *       "gstin": "19AAACR5055K1Z4",
                      *       "email": "accounts@example.org",
                      *       "phone": "+919000090000",
-                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "region": "19",
+                     *       "tax_id_type": "in_gstin",
+                     *       "tax_id": "19AAACR5055K1Z4"
                      *     }
                      */
                     "application/json": components["schemas"]["BillingDetails"];
@@ -40748,7 +40903,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description A member is missing or invalid (the state in India, a GSTIN whose check character or state does not match). Codes: `validation`. */
+            /** @description A member is missing or invalid: the state in India, a GSTIN whose check character or state does not match; outside India the region or postal code the country needs, or a tax ID of another country or format (`errors[].pointer` names the member). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42940,7 +43095,8 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
-                     *       ]
+                     *       ],
+                     *       "first_day_of_week": 1
                      *     }
                      */
                     "application/json": components["schemas"]["ReportOverview"];
@@ -44262,7 +44418,10 @@ export interface operations {
                      * @example {
                      *       "name": "Oak Valley School",
                      *       "base_currency": "USD",
-                     *       "time_zone": "Asia/Kolkata"
+                     *       "time_zone": "Asia/Kolkata",
+                     *       "country": "IN",
+                     *       "first_day_of_week": 1,
+                     *       "financial_year_start_month": 4
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationSettings"];
@@ -44317,7 +44476,10 @@ export interface operations {
                      * @example {
                      *       "name": "Oak Valley School",
                      *       "base_currency": "USD",
-                     *       "time_zone": "Asia/Kolkata"
+                     *       "time_zone": "Asia/Kolkata",
+                     *       "country": "IN",
+                     *       "first_day_of_week": 1,
+                     *       "financial_year_start_month": 4
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationSettings"];

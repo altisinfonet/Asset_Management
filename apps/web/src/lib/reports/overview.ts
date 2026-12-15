@@ -1,3 +1,4 @@
+import { financialYearOf } from '@assettracker/schemas';
 import { organisationToday } from '@/lib/time-zone';
 import type { components } from '@assettracker/api-client';
 import { getApi } from '@/lib/api';
@@ -18,7 +19,8 @@ export type OverviewCardKey = OverviewCard['key'];
 export type OverviewChartKey = OverviewChart['key'];
 export type OverviewSeriesKey = OverviewSeries['key'];
 
-export const RANGE_PRESETS = ['7d', '30d', '90d', '12m', 'custom'] as const;
+/** ED-86: `fy` this financial year so far, `last_fy` the last whole one (the organisation's start month). */
+export const RANGE_PRESETS = ['7d', '30d', '90d', '12m', 'fy', 'last_fy', 'custom'] as const;
 export type RangePreset = (typeof RANGE_PRESETS)[number];
 export interface OverviewRange {
   range: RangePreset;
@@ -56,7 +58,7 @@ export function rangeFromParams(params: { get(name: string): string | null }): O
     : DEFAULT_RANGE;
 }
 
-const PRESET_DAYS: Record<Exclude<RangePreset, 'custom'>, number> = {
+const PRESET_DAYS: Record<Exclude<RangePreset, 'custom' | 'fy' | 'last_fy'>, number> = {
   '7d': 7,
   '30d': 30,
   '90d': 90,
@@ -70,7 +72,17 @@ const PRESET_DAYS: Record<Exclude<RangePreset, 'custom'>, number> = {
 export function rangeDates(
   range: OverviewRange,
   today: string = todayUtc(),
+  financialYearStartMonth = 1,
 ): { from: string; to: string } | null {
+  // ED-86: the organisation's financial year (Settings > Organisation)
+  if (range.range === 'fy') {
+    return { from: financialYearOf(today, financialYearStartMonth).start, to: today };
+  }
+  if (range.range === 'last_fy') {
+    const current = financialYearOf(today, financialYearStartMonth).start;
+    const last = financialYearOf(addDays(current, -1), financialYearStartMonth);
+    return { from: last.start, to: last.end };
+  }
   if (range.range !== 'custom') {
     return { from: addDays(today, -(PRESET_DAYS[range.range] - 1)), to: today };
   }

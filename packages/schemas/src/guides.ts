@@ -39,6 +39,10 @@ export const GUIDES: readonly GuideLink[] = [
   { slug: '24-let-support-look-in', title: 'Let support look in' },
   { slug: '25-get-help', title: 'Get help and contact support' },
   { slug: '26-time-zones', title: 'Time zones' },
+  {
+    slug: '27-country-week-and-financial-year',
+    title: "Your organisation's country, week and financial year",
+  },
 ];
 
 /** Guide files that are not for customers (not on the website, not in this list). */

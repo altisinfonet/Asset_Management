@@ -1088,4 +1088,92 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       expect([login.status, login.body.code]).toEqual([401, 'invalid-credentials']);
     });
   });
+
+  // [ORG-INTL] ED-86
+  describe("a new organisation's country and its defaults", () => {
+    const tenantOf = async (browser: Client) => (await browser.get('/v1/auth/me')).body.tenant;
+
+    it("takes the browser's country (or its Accept-Language), and the currency, week and financial year follow", async () => {
+      // the web app sends the region of navigator.languages
+      const de = newEmail('country-de');
+      expect((await signUp(de)).status).toBe(202);
+      const token = lastLink(de);
+      await new Client(app).post('/v1/signup/verify', { token });
+      await confirm(token);
+      const browser = new Client(app);
+      const created = await browser.post('/v1/signup/organisation', {
+        token,
+        organisation_name: `Schule ${uniq()}`,
+        time_zone: 'Europe/Berlin',
+        country: 'DE',
+      });
+      expect(created.status, created.raw).toBe(201);
+      browser.csrf = created.body.csrf_token;
+      expect(await tenantOf(browser)).toMatchObject({
+        country: 'DE',
+        base_currency: 'EUR',
+        first_day_of_week: 1,
+        financial_year_start_month: 1,
+        time_zone: 'Europe/Berlin',
+      });
+
+      // no hint in the body: Accept-Language (en-AU: Australia, July, AUD)
+      const au = newEmail('country-au');
+      expect((await signUp(au)).status).toBe(202);
+      const auToken = lastLink(au);
+      await new Client(app).post('/v1/signup/verify', { token: auToken });
+      await confirm(auToken);
+      const auBrowser = new Client(app);
+      const auCreated = await auBrowser.post(
+        '/v1/signup/organisation',
+        { token: auToken, organisation_name: `School ${uniq()}` },
+        { headers: { 'accept-language': 'en-AU,en;q=0.9' } },
+      );
+      expect(auCreated.status, auCreated.raw).toBe(201);
+      auBrowser.csrf = auCreated.body.csrf_token;
+      expect(await tenantOf(auBrowser)).toMatchObject({
+        country: 'AU',
+        base_currency: 'AUD',
+        first_day_of_week: 1,
+        financial_year_start_month: 7,
+      });
+    });
+
+    it('Create an organisation in the app: a bad hint is ignored (never refused), nothing gives India', async () => {
+      const home = await createTenant(app, tenancy, 'CountryHome');
+      const created = await home.admin.post('/v1/auth/new-organisation', {
+        organisation_name: `Branch ${uniq()}`,
+        country: 'XX',
+      });
+      expect(created.status, created.raw).toBe(201);
+      home.admin.csrf = created.body.csrf_token;
+      const tenant = await tenantOf(home.admin);
+      expect(tenant).toMatchObject({
+        country: 'IN',
+        base_currency: 'INR',
+        first_day_of_week: 7,
+        financial_year_start_month: 4,
+      });
+      const audit = await ownerTenantSql(
+        tenant.id,
+        `select diff from app.audit_log where action = 'tenant.bootstrap'`,
+      );
+      expect(audit.rows[0]!.diff.after).toMatchObject({ country: 'IN', base_currency: 'INR' });
+
+      // (one Free organisation per person: another person)
+      const other = await createTenant(app, tenancy, 'CountryHomeUs');
+      const us = await other.admin.post('/v1/auth/new-organisation', {
+        organisation_name: `US branch ${uniq()}`,
+        country: 'US',
+      });
+      expect(us.status, us.raw).toBe(201);
+      other.admin.csrf = us.body.csrf_token;
+      expect(await tenantOf(other.admin)).toMatchObject({
+        country: 'US',
+        base_currency: 'USD',
+        first_day_of_week: 7,
+        financial_year_start_month: 1,
+      });
+    });
+  });
 });

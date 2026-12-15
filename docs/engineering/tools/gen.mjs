@@ -6431,6 +6431,112 @@ S_.Me.required.push('mfa_policy');
 }
 // [PRICES-CHOICE] END
 
+// [ORG-INTL] BEGIN The organisation's country and details, billing details for any country (0.8.0, ED-86, plan
+// decision 37), additive only: the organisation's `country`, `first_day_of_week` and `financial_year_start_month`
+// (settings, `Me`, the country hint of the operations that create an organisation); billing details with `region` and
+// a tax ID with its kind; the operator's country and paying country (columns and filters); the depreciation of the
+// current financial year; the overview's first day of the week.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[ORG-INTL] no operation ${id}`);
+  };
+  const COUNTRY = (o = {}) => str({ pattern: '^[A-Z]{2}$', examples: ['IN'], ...o });
+  const COUNTRY_TEXT = 'ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader\'s language.';
+  const WEEKDAY = int({ minimum: 1, maximum: 7, examples: [1], description: 'The first day of the organisation\'s weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country\'s (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.' });
+  const FY_MONTH = int({ minimum: 1, maximum: 12, examples: [4], description: 'The month (1-12) the organisation\'s financial year starts in: the year of the depreciation report\'s "Depreciated this financial year" and of the Reports overview\'s financial-year periods. A new organisation takes its country\'s usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.' });
+  const ORG_COUNTRY = COUNTRY({ description: `[ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ${COUNTRY_TEXT} Organisations from before 0.8.0 took the country of their billing details, else \`IN\`; a new one takes the creating browser's. Not the paying country (Billing details).` });
+
+  // ---- the organisation's settings and Me
+  Object.assign(S_.OrganisationSettings.properties, {
+    country: ORG_COUNTRY,
+    first_day_of_week: WEEKDAY,
+    financial_year_start_month: FY_MONTH,
+  });
+  S_.OrganisationSettings.required.push('country', 'first_day_of_week', 'financial_year_start_month');
+  Object.assign(S_.OrganisationSettingsUpdate.properties, {
+    country: COUNTRY({ description: `[ED-86, 0.8.0] Optional: left out, unchanged (a client written before 0.8.0 keeps working). ${COUNTRY_TEXT} A code that is not assigned is \`422\` at \`/country\`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.` }),
+    first_day_of_week: { ...WEEKDAY, description: '[ED-86, 0.8.0] Optional: left out, unchanged. 1 Monday ... 7 Sunday.' },
+    financial_year_start_month: { ...FY_MONTH, description: '[ED-86, 0.8.0] Optional: left out, unchanged. 1 January ... 12 December.' },
+  });
+  for (const [id, summary] of [['getOrganisationSettings', 'Get the organisation\'s settings'], ['putOrganisationSettings', 'Change the organisation\'s settings']]) {
+    const op = opById(id);
+    op.summary = summary;
+  }
+  opById('getOrganisationSettings').description += ' Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).';
+  opById('putOrganisationSettings').description += ' Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed).';
+  const me = S_.Me.properties.tenant;
+  Object.assign(me.properties, {
+    country: ORG_COUNTRY,
+    first_day_of_week: WEEKDAY,
+    financial_year_start_month: FY_MONTH,
+  });
+  me.required.push('country', 'first_day_of_week', 'financial_year_start_month');
+
+  // ---- the country hint of the operations that create an organisation
+  const HINT = COUNTRY({ maxLength: 10, pattern: undefined, examples: ['IN'], description: '[ED-86, 0.8.0] The creating browser\'s country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request\'s `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation\'s currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.' });
+  delete HINT.pattern;
+  for (const name of ['SignupOrganisationCreate', 'SignupCheckout', 'NewOrganisationCreate']) S_[name].properties.country = HINT;
+  S_.OperatorOrganisationCreate.properties.country = COUNTRY({ description: `[ED-86, 0.8.0] The organisation's country (the console sends the operator's browser's). ${COUNTRY_TEXT} Left out: \`IN\`. The currency (unless \`base_currency\` is given), the first day of the week and the financial year start follow from it.` });
+  S_.OperatorOrganisationCreate.properties.base_currency = str({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ISO 4217. **Changed in 0.8.0 (ED-86):** left out, the country\'s usual currency (INR for India, EUR for the euro countries ...); before, always USD.' });
+
+  // ---- the operator console: country and paying country
+  Object.assign(S_.OperatorOrganisation.properties, {
+    country: { ...COUNTRY(), type: ['string', 'null'], description: `[ED-86, 0.8.0] The organisation's country (Settings > Organisation), as of the last count. ${COUNTRY_TEXT} \`null\` before its first count of 0.8.0.` },
+    paying_country: { ...COUNTRY({ examples: ['IN'] }), type: ['string', 'null'], description: `[ED-86, 0.8.0] The country of its billing details (who pays; may differ from \`country\`). ${COUNTRY_TEXT} \`null\`: no billing details entered yet.` },
+  });
+  S_.OperatorOrganisation.required.push('country', 'paying_country');
+  const list = opById('listOperatorOrganisations');
+  list.parameters.splice(list.parameters.findIndex((p) => p.name === 'sort'), 0,
+    arrQ('country', str({ pattern: '^[A-Z]{2}$' }), '[ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count).'),
+    arrQ('paying_country', str({ pattern: '^([A-Z]{2}|none)$' }), '[ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet.'),
+  );
+  list.description = list.description.replace('`created_from` / `created_to` (UTC days, both inclusive).', '`created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation\'s) and `paying_country` (its billing details\'; `none`: not entered; ED-86, 0.8.0).');
+
+  // ---- billing details for any country
+  const TAX_TYPES = ['in_gstin', 'eu_vat', 'gb_vat', 'au_abn', 'ca_gst_hst', 'ch_vat', 'no_vat', 'sg_gst', 'ae_trn', 'sa_vat', 'us_ein', 'other'];
+  const TAX_TYPE_TEXT = '`in_gstin` India\'s GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all).';
+  const bd = S_.BillingDetails;
+  Object.assign(bd.properties, {
+    region: nstr({ maxLength: 100, examples: ['19'], description: '[ED-86, 0.8.0] The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.' }),
+    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], examples: ['in_gstin'], description: `[ED-86, 0.8.0] The kind of \`tax_id\`: ${TAX_TYPE_TEXT} \`null\`: none.` },
+    tax_id: nstr({ maxLength: 50, examples: ['19AAACR5055K1Z4'], description: '[ED-86, 0.8.0] The customer\'s tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).' }),
+  });
+  bd.required.push('region', 'tax_id_type', 'tax_id');
+  bd.properties.country = { ...bd.properties.country, description: '[ED-86] The paying entity\'s country (ISO 3166-1 alpha-2; may differ from the organisation\'s). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).' };
+  bd.properties.state_code = { ...bd.properties.state_code, description: 'India only: the GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST. Also given as `region`.' };
+  bd.properties.gstin = { ...bd.properties.gstin, description: 'India only: the customer\'s GSTIN (optional; its first two digits are the state code). Also given as `tax_id` with `tax_id_type` `in_gstin`.' };
+  bd.properties.postal_code = { ...bd.properties.postal_code, description: '[ED-86] The postal code as entered (capitals where the country\'s format is checked): PIN code, ZIP code, postcode ...' };
+  bd.description = 'The organisation\'s billing details (ED-85; any country since 0.8.0, ED-86): who pays, printed on our invoices. Every member but `country` is `null` until they are entered.';
+  const bu = S_.BillingDetailsUpdate;
+  Object.assign(bu.properties, {
+    region: nstr({ maxLength: 100, examples: ['CA'], description: '[ED-86, 0.8.0] The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.' }),
+    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], description: `[ED-86, 0.8.0] Optional; with \`tax_id\`. ${TAX_TYPE_TEXT} A kind of another country than \`country\` is \`422\` at \`/tax_id_type\`.` },
+    tax_id: nstr({ maxLength: 60, examples: ['DE123456789'], description: '[ED-86, 0.8.0] Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).' }),
+  });
+  bu.properties.postal_code = { ...bu.properties.postal_code, description: '[ED-86] Required and checked where the country\'s format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked).' };
+  bu.properties.state_code = { ...bu.properties.state_code, description: 'India: the GST state code, required (or give it as `region`).' };
+  bu.properties.gstin = { ...bu.properties.gstin, description: 'India: checked (15 characters, the check character, the state code of `state_code`). Or give it as `tax_id` with `tax_id_type` `in_gstin`.' };
+  for (const [id, text] of [
+    ['getOrganisationBillingDetails', ' Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).'],
+    ['setOrganisationBillingDetails', ' **Any country since 0.8.0 (ED-86):** the address in the country\'s shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).'],
+  ]) opById(id).description += text;
+  opById('setOrganisationBillingDetails').responses['422'] = specificProblem('422', ['validation'], 'A member is missing or invalid: the state in India, a GSTIN whose check character or state does not match; outside India the region or postal code the country needs, or a tax ID of another country or format (`errors[].pointer` names the member).');
+
+  // ---- the depreciation of the current financial year
+  Object.assign(S_.AssetDepreciation.properties, {
+    financial_year_start: ndate({ examples: ['2026-04-01'], description: '[ED-86, 0.8.0] The first day of the organisation\'s current financial year (Settings > Organisation, `financial_year_start_month`).' }),
+    depreciated_this_financial_year: { ...nref('Money'), description: '[ED-86, 0.8.0] What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today\'s): the year\'s depreciation so far. `null` without a period, a cost or a purchase date.' },
+  });
+  S_.AssetDepreciation.required.push('financial_year_start', 'depreciated_this_financial_year');
+
+  // ---- the overview's weeks
+  S_.ReportOverview.properties.first_day_of_week = { ...WEEKDAY, description: '[ED-86, 0.8.0] The day the weeks start on (the organisation\'s setting; 1 Monday ... 7 Sunday).' };
+  S_.ReportOverview.properties.interval = { ...S_.ReportOverview.properties.interval, description: 'The bucket size. Weeks start on `first_day_of_week` (Monday before 0.8.0, and for every organisation created before it).' };
+  S_.ReportOverview.required.push('first_day_of_week');
+}
+// [ORG-INTL] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

@@ -179,7 +179,9 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
 - **Supplier**: `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE` (placeholders until set:
   FOUNDER-TODO). **Customer**: the billing details (Settings > Plan and billing > Billing details: legal name, address,
   GST state, optional GSTIN checked with its check character and state, invoice email, mobile number), else the name and
-  email of the checkout. Both are copied onto the invoice as issued.
+  email of the checkout. Both are copied onto the invoice as issued. Since 0.8.0 (ED-86) the billing details work for a
+  payer in any country (`region`, `tax_id_type`, `tax_id`; the address in the country's shape); the invoice reads only
+  the members it always read, so India's GST invoice is unchanged and a payer outside India stays an export.
 - **Place of supply** (IGST Act s.12(2)): the customer's state when on record, else the supplier's. Same state as the
   supplier: **CGST + SGST** (9 % + 9 %; the odd paisa on SGST); another state: **IGST** 18 %; outside India: an
   **export** without tax (LUT). SAC `BILLING_SAC_CODE` (998314), rate `BILLING_GST_RATE_BP` (1800). The amount charged

@@ -1,3 +1,4 @@
+import { browserCountry } from '@/lib/country';
 import { browserTimeZone } from '@/lib/time-zone';
 import { ApiError, type components } from '@assettracker/api-client';
 import { getApi, withoutIdempotencyKey } from '@/lib/api';
@@ -267,10 +268,14 @@ export const signupApi = {
   },
 };
 
-/** ED-84: a new organisation starts on the creating browser's time zone (the server falls back to Asia/Kolkata). */
-function creatorZone(): { time_zone?: string } {
+/**
+ * ED-84: a new organisation starts on the creating browser's time zone (the server falls back to Asia/Kolkata); ED-86:
+ * and in its country (the region of its languages; the server falls back to Accept-Language, else IN).
+ */
+function creatorZone(): { time_zone?: string; country?: string } {
   const zone = browserTimeZone();
-  return zone ? { time_zone: zone } : {};
+  const country = browserCountry();
+  return { ...(zone ? { time_zone: zone } : {}), ...(country ? { country } : {}) };
 }
 
 function signedIn(response: LoginResponse): LoginResponse {

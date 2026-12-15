@@ -1,3 +1,4 @@
+import { isCountryCode } from '@assettracker/schemas';
 import type { OperatorOrganisationQuery } from '@/lib/operator/api';
 
 /**
@@ -26,6 +27,10 @@ export interface OrganisationFilters {
   owner: '' | (typeof OWNER_FILTERS)[number];
   setup: '' | (typeof SETUP_FILTERS)[number];
   support: '' | (typeof SUPPORT_FILTERS)[number];
+  /** [ORG-INTL] ED-86: the organisation's country (ISO 3166-1 alpha-2). */
+  country: string;
+  /** [ORG-INTL] ED-86: the paying country (billing details), or `none` (not entered). */
+  paying: string;
   /** `YYYY-MM-DD` (UTC day), inclusive. */
   from: string;
   to: string;
@@ -40,6 +45,8 @@ export const NO_FILTERS: OrganisationFilters = {
   owner: '',
   setup: '',
   support: '',
+  country: '',
+  paying: '',
   from: '',
   to: '',
   sort: DEFAULT_SORT,
@@ -51,6 +58,10 @@ const SORTS: readonly string[] = SORT_KEYS.flatMap((k) => [k, `-${k}`]);
 function oneOf<T extends string>(values: readonly T[], raw: string | null): '' | T {
   return raw && (values as readonly string[]).includes(raw) ? (raw as T) : '';
 }
+
+/** A country code of a link (`none` too for the paying country), else empty. */
+const countryParam = (raw: string | null, withNone: boolean) =>
+  raw && (isCountryCode(raw) || (withNone && raw === 'none')) ? raw : '';
 
 const day = (raw: string | null) =>
   raw && DAY.test(raw) && !Number.isNaN(Date.parse(`${raw}T00:00:00Z`)) ? raw : '';
@@ -66,6 +77,8 @@ export function filtersFromParams(params: URLSearchParams): OrganisationFilters 
     owner: oneOf(OWNER_FILTERS, params.get('owner')),
     setup: oneOf(SETUP_FILTERS, params.get('setup')),
     support: oneOf(SUPPORT_FILTERS, params.get('support')),
+    country: countryParam(params.get('country'), false),
+    paying: countryParam(params.get('paying'), true),
     from: day(params.get('from')),
     to: day(params.get('to')),
     sort: sort && SORTS.includes(sort) ? (sort as SortValue) : DEFAULT_SORT,
@@ -83,6 +96,8 @@ export function paramsFromFilters(filters: OrganisationFilters): URLSearchParams
     'owner',
     'setup',
     'support',
+    'country',
+    'paying',
     'from',
     'to',
   ] as const;
@@ -123,6 +138,8 @@ export function apiQuery(filters: OrganisationFilters, cursor?: string): Operato
     ...(filters.owner ? { owner: [filters.owner] } : {}),
     ...(filters.setup ? { setup_guide: [filters.setup] } : {}),
     ...(filters.support ? { support: filters.support } : {}),
+    ...(filters.country ? { country: [filters.country] } : {}),
+    ...(filters.paying ? { paying_country: [filters.paying] } : {}),
     ...(from ? { created_from: from } : {}),
     ...(to ? { created_to: to } : {}),
     ...(cursor ? { cursor } : {}),

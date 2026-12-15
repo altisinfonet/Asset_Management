@@ -47,6 +47,7 @@ import { formatPrice } from '@/lib/money';
 import { operatorApi, toOperatorError, type OperatorOrganisation } from '@/lib/operator/api';
 import { useOperatorSession } from '@/lib/operator/session';
 import { routes } from '@/lib/routes';
+import { countryName } from '@/lib/country';
 import { OrganisationFilterBar } from './organisation-filter-bar';
 import {
   apiQuery,
@@ -257,6 +258,29 @@ export function OrganisationsScreen() {
         },
       },
       {
+        // [ORG-INTL] ED-86: the organisation's country, and who pays when it is elsewhere (or not entered yet)
+        id: 'country',
+        header: t('orgIntl.operator.column'),
+        cell: (row) => (
+          <span className="flex flex-col" data-testid={`country-${row.slug}`}>
+            {row.country ? (
+              <span>{countryName(row.country, locale)}</span>
+            ) : (
+              <span className="text-muted">{t('orgIntl.operator.notCounted')}</span>
+            )}
+            {row.paying_country === null ? (
+              <span className="text-sm text-muted">{t('orgIntl.operator.noBilling')}</span>
+            ) : row.paying_country !== row.country ? (
+              <span className="text-sm text-muted">
+                {t('orgIntl.operator.paidFrom', {
+                  country: countryName(row.paying_country, locale),
+                })}
+              </span>
+            ) : null}
+          </span>
+        ),
+      },
+      {
         id: 'plan',
         header: t('operator.organisations.columns.plan'),
         cell: (row) => (
@@ -422,7 +446,7 @@ export function OrganisationsScreen() {
         },
       },
     ],
-    [t, formatNumber, formatDate, resend, resending, grants],
+    [t, formatNumber, formatDate, locale, resend, resending, grants],
   );
 
   const searching = isFiltered(filters);

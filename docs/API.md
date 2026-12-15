@@ -881,8 +881,8 @@ The organisation's own name and currency, and its first-run set-up guide with th
 | GET    | `/v1/plan/invoices/{id}/pdf`                         | `organisation:manage` | -        | Download an invoice (PDF)                                   |
 | POST   | `/v1/plan/subscription/approve-renewal`              | `organisation:manage` | -        | Approve and pay the renewal                                 |
 | POST   | `/v1/plan/subscription/cancel`                       | `organisation:manage` | -        | Cancel the card subscription at the end of the period       |
-| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's name, currency and time zone         |
-| PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's name, currency and time zone      |
+| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's settings                             |
+| PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's settings                          |
 | GET    | `/v1/settings/support-access`                        | `organisation:manage` | -        | Support access: the grant, past grants and support sessions |
 | POST   | `/v1/settings/support-access`                        | `organisation:manage` | -        | Grant support access                                        |
 | DELETE | `/v1/settings/support-access`                        | `organisation:manage` | -        | Revoke support access                                       |

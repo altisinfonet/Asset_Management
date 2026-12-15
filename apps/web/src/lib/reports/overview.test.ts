@@ -50,6 +50,25 @@ describe('reports overview state', () => {
     expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
   });
 
+  it("the financial-year periods follow the organisation's start month (ED-86)", () => {
+    const today = '2026-12-08';
+    expect(rangeDates({ range: 'fy' }, today, 4)).toEqual({ from: '2026-04-01', to: today });
+    expect(rangeDates({ range: 'last_fy' }, today, 4)).toEqual({
+      from: '2025-04-01',
+      to: '2026-03-31',
+    });
+    expect(rangeDates({ range: 'fy' }, today, 1)).toEqual({ from: '2026-01-01', to: today });
+    expect(rangeDates({ range: 'last_fy' }, today, 1)).toEqual({
+      from: '2025-01-01',
+      to: '2025-12-31',
+    });
+    expect(rangeDates({ range: 'fy' }, '2026-03-31', 4)).toEqual({
+      from: '2025-04-01',
+      to: '2026-03-31',
+    });
+    expect(rangeFromParams(params('range=last_fy'))).toEqual({ range: 'last_fy' });
+  });
+
   it('words the change, neutral when there is nothing to compare with', () => {
     expect(changeOf(12, 10)).toEqual({ kind: 'up', percent: 20 });
     expect(changeOf(5, 10)).toEqual({ kind: 'down', percent: 50 });

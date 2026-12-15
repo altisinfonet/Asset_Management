@@ -57,7 +57,7 @@ Tags: **M1** / **M2**. All `app.*` tables are tenant-scoped with RLS; all `ident
 
 | Entity | M | Purpose | Key columns | Relationships | Notable indexes |
 |---|---|---|---|---|---|
-| `app.tenant` | M1 | Customer account / control-plane row; settings | `id`, `name`, `plan`, `status`, `cell`, `base_currency`, `settings jsonb`; **0.6.9 (migration 0740, ED-84):** `time_zone` (IANA name, default `Asia/Kolkata`; the organisation's day and the hour of its daily mails) | root of everything | PK |
+| `app.tenant` | M1 | Customer account / control-plane row; settings | `id`, `name`, `plan`, `status`, `cell`, `base_currency`, `settings jsonb`; **0.6.9 (migration 0740, ED-84):** `time_zone` (IANA name, default `Asia/Kolkata`; the organisation's day and the hour of its daily mails); **0.8.0 (migration 0815, ED-86):** `country` (ISO 3166-1 alpha-2), `first_day_of_week` (ISO 1-7), `financial_year_start_month` (1-12); `identity.billing_profile` gains `region`, `tax_id_type`, `tax_id` | root of everything | PK |
 | `app.company` | M1 | Scoping sub-organisation; **default row created at provisioning** | `name`, `code`, `is_default` | tenant 1-N company | partial unique `(tenant_id) WHERE is_default`; unique `(tenant_id, lower(name))` |
 | `app.role` | M1 | Permission bundle; built-ins seeded per tenant | `key`, `name`, `permissions text[]`, `is_builtin` | N-N user via role_assignment | unique `(tenant_id, key)` |
 | `app.user_account` | M1 | Login-capable account | `email`, `display_name`, `status` (invited/active/disabled), `mfa_enabled` mirror, `last_login_at` | 1-N role_assignment; 0..1 person | unique `(tenant_id, lower(email)) WHERE archived_at IS NULL` |

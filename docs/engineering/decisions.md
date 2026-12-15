@@ -4814,6 +4814,93 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      Recommendation: add an operator "Refund" action with the credit note in phase 2.
 - **Milestone.** M6 (unreleased, in 0.7.0).
 
+## ED-86. The organisation's country and its defaults; billing details for any country (who pays, not where the organisation is)
+
+- **Context** (founder decision 2026-12-15, plan decision 37, [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.4-2.6).
+  Asset Tracker is sold worldwide. Until 0.7.2 everything assumed India: a new organisation was in USD whatever its
+  country, the weekly report buckets were ISO weeks (Monday), nothing knew a financial year, and the billing details
+  had a GST state and a GSTIN and nothing for anybody else. The research of 2.6 (Paddle, Stripe, Zoho, SmartSuite;
+  web.dev and W3C on international addresses) found the same pattern everywhere: **how the organisation works** (used
+  every day, by everybody) and **who pays** (used only for billing and tax) are two separate sets of details.
+- **Decision** (unreleased, in 0.8.0; AUDIT B.100; migration **0815**, expand-only).
+  - **The organisation's country** (`app.tenant.country`, ISO 3166-1 alpha-2): where it works. The starting point of
+    its defaults and shown to the operator; it never decides a price, a tax or a provider. Settings > Organisation and
+    the set-up guide's first step (a searchable list of the 249 codes, each named by `Intl.DisplayNames` in the
+    reader's language; names are never stored). `GET/PUT /v1/settings/organisation` and `Me.tenant` carry it (optional
+    in the `PUT`: left out = unchanged). An unassigned code is `422` at `/country`.
+  - **First day of the week** (`first_day_of_week`, ISO day 1 Monday ... 7 Sunday) and **financial year start**
+    (`financial_year_start_month`, 1-12), next to it. Changing the country in the web form sets both to the new
+    country's defaults at once (a note says so; nothing is saved until **Save**) and offers its currency (**Use EUR**;
+    in the guide the next step proposes it). The API never changes one setting because another changed.
+  - **Where they are used.** The weeks of the Reports overview (`date - ((isodow - first_day + 7) % 7)` in SQL, the
+    same in TypeScript; `first_day_of_week` in `ReportOverview`). The financial year: **Depreciated this financial year**
+    on an asset (`AssetDepreciation.financial_year_start`, `depreciated_this_financial_year`) and as an optional column
+    of the Depreciation report with its total (`app.straight_line_value()` at `app.tenant_financial_year_start()`
+    minus today's book value; the book value itself is unchanged), and the **This financial year** / **Last financial
+    year** periods of the Reports overview. No code used a financial year before (our own GST invoice series stay
+    April-March, India's, unrelated to this setting). Date pickers are the browser's own (`<input type="date">`): the
+    browser decides their first day. Changing any of these never changes stored data.
+  - **New organisations** take the country hint of the creating browser (the region of `navigator.languages`, sent as
+    `country` by the sign-up, Create an organisation and the operator's Create organisation; else the request's
+    `Accept-Language`: its first tag with a region, a bare language's same-language tag with a region, else the
+    language's likely region; else **IN**, the same choice as the default time zone, ED-84), and from it the **currency**
+    (before 0.8.0: always USD), the first day of the week and the financial year. A hint is never refused.
+  - **Existing organisations** (migration 0815): the country of their billing details when entered (one pass per
+    organisation under its own RLS context, only those outside India), else **IN**; the financial year of that country
+    (India: April); the first day of the week stays **Monday**, what their weekly buckets always were (an existing
+    customer's reports do not move; a new Indian organisation gets CLDR's Sunday).
+  - **Who pays** (`identity.billing_profile`, Settings > Plan and billing > Billing details): the payer's **country**
+    (may differ from the organisation's: a school paid by its head office abroad; it is what decides the plan's
+    currency, tax and providers), the address in that country's shape and a tax ID with its kind:
+    - **India unchanged** (ED-85): `state_code` (GST state, required, CGST+SGST or IGST), `gstin` (shape, mod-36 check
+      character, its state), the PIN code optional and unchecked. `region` mirrors `state_code` and `tax_id` /
+      `tax_id_type` `in_gstin` mirror `gstin` in the answer and may be sent instead; the old members are kept, not
+      deprecated (they are India's, not replaced).
+    - **Elsewhere:** `region` from the ISO 3166-2 list where the country's addresses need one (US 50 states + DC + 5
+      inhabited territories, CA 13, AU 8, BR 27, MX 32, JP 47; required), else optional free text; the postal code with
+      the country's word (ZIP code, postcode, CEP, Eircode, postal code) required and checked where the format is
+      published (US, CA, AU, BR, MX, JP, GB, DE, FR, ES, IT, NL, BE, AT, CH, DK, NO, SE, FI, PL, PT, NZ, SG, ZA), else
+      optional; any script (no Latin-only check). Tightening: a payer outside India now needs the state and postal code
+      where the country has them (`422` naming the member); India's rules did not change.
+    - **Tax IDs** (optional; `tax_id_type` + `tax_id`, normalised): `eu_vat` (EU-27 with the country prefix, Greece EL;
+      VIES formats), `gb_vat` (GB + 9/12 digits, GD/HA; HMRC VAT Notice 700/1), `au_abn` (11 digits with the ABN mod-89
+      check; ATO), `ca_gst_hst` (9-digit BN + RT + 4; CRA), `ch_vat` (CHE + 9 digits, optional MWST/TVA/IVA/TPV; CH and
+      LI), `no_vat` (9 digits + MVA), `sg_gst` (9-10 letters and digits only, the formats vary; IRAS), `ae_trn` (15
+      digits; FTA), `sa_vat` (15 digits, first and last 3; ZATCA), `us_ein` (9 digits, 12-3456789; IRS), `other` (any
+      1-50 characters). A kind of another country is `422` at `/tax_id_type`. Checksums only for the GSTIN (as before)
+      and the ABN; everything else is format only. The Merchant of Record (0.9.0) verifies VAT numbers.
+    - **Invoices unchanged:** India gets our GST tax invoice exactly as before; a payer outside India with an Indian
+      provider stays an export of services (no GST, `supplyOf`), until the Merchant of Record.
+  - **The operator** sees each organisation's country (copied into `identity.tenant_overview` with the counts) and its
+    paying country (a column grant `select (tenant_id, country)` on `identity.billing_profile` to `app_operator`,
+    in the schema lint's expected privileges; nothing else of the billing details), with filters `country` and
+    `paying_country` (`none`: no billing details).
+- **Defaults table and sources.**
+
+  | Setting | Default | Source |
+  | --- | --- | --- |
+  | First day of the week | Sunday: AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW; Saturday: AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY; Friday: MV; else Monday | Unicode CLDR 48 `supplementalData.xml` `weekData/firstDay`, as Node 24's ICU 78 reports it (`Intl.Locale.getWeekInfo()`); a unit test compares every country |
+  | Financial year start | April: IN (Income-tax Act 1961 s.3), GB (HMRC corporation tax financial year), JP (Public Finance Act art. 11), NZ (IRD standard income year), HK (Cap. 112 year of assessment), LK (Inland Revenue Act 2017); March: ZA (SARS tax year); July: AU (ATO income year), PK (Income Tax Ordinance 2001 s.74), BD (Income Tax Act 2023); else January | The tax or fiscal year most organisations there keep accounts for; US and CA file on the calendar year by default |
+  | Currency | ISO 4217 currency in general use (euro area incl. HR 2023 and BG 2026; CW/SX XCG 2025; ZW ZWG 2024; EC PA SV TL USD); AQ none: USD | ISO 4217; a unit test checks that the runtime knows every code |
+  | Country of a new organisation | browser hint, else `Accept-Language`, else IN | CLDR likely subtags (`Intl.Locale.maximize`) for a bare language |
+  | Address shape | `ADDRESS_FORMATS` (labels, required, formats, region lists) | Google's libaddressinput metadata (chromium-i18n.appspot.com/ssl-address), UPU addressing, ISO 3166-2 |
+
+- **Code.** `packages/schemas/src/countries.ts` (codes, defaults, `countryOfLanguages`, `financialYearOf`,
+  `weekStartOf`) and `billing-address.ts` (the GST states and the GSTIN check as in `apps/api/src/billing/gst.ts`, which is
+  unchanged; a test proves them equal; address formats; `normaliseTaxId`), shared by the API, the web and the mocks;
+  `apps/api/src/billing/billing-details.ts` (the update's checks), `organisation-settings.service.ts`,
+  `bootstrap-tenant.ts`, `reports/overview.ts`, `reports/definitions.ts`; web `components/onboarding/
+  organisation-intl-fields.tsx`, `components/country-select.tsx`, `settings/billing-details-card.tsx`.
+- **Rejected.** Deriving the country from the time zone (no reliable mapping; a zone spans countries); storing country
+  names (they are translations); making the first day of the week follow the country automatically (an organisation's
+  choice must stay); one combined "country" for the organisation and the payer (the plan's research: they differ for
+  head offices, groups and foundations); checking tax IDs against registries now (VIES, ABN Lookup: the Merchant of
+  Record does it from 0.9.0).
+- **Founder questions.** (1) New organisations without any browser hint fall back to **India** (as the time zone):
+  keep, or prefer no country ("choose your country" in the guide)? (2) Existing organisations keep **Monday** weeks
+  although CLDR says Sunday for India: keep (nothing moves for today's customers) or switch them to Sunday? (3) The
+  ED number may collide with the sibling 0.8.0 branches (language, prices): renumber at merge.
+- **Milestone.** 0.8.0 step 1 (unreleased).
 ## ED-88. The price list per currency in the operator console, and the customer chooses the payment provider (amends ED-85's routing)
 
 - **Context** (plan decision 37, founder 2026-12-15; [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.2 and 2.3, step

@@ -84,7 +84,9 @@ Open `/operator` (it sends you to `/operator/login`), enter the email, the passw
 
 1. **Organisations** > **New organisation**.
 2. Name (for example "Acme Schools"), the owner's email, optionally the owner's name, a slug (the short name used in
-   the organisation's address; derived from the name when empty) and the currency (default USD).
+   the organisation's address; derived from the name when empty) and the currency (default since 0.8.0: the usual one
+   of the organisation's country, which the console sends from the operator's browser; ED-86). The owner checks the
+   country, the first day of the week and the financial year in the set-up guide's first step.
 3. **Create**. The organisation is created by the same bootstrap as `cli tenant:create` (roles, status labels,
    categories, label templates, the first-run set-up guide that the owner meets on the first sign-in, guide
    [12](../guides/12-set-up-your-organisation.md)) and the owner gets the same invitation mail an administrator's invitation sends, with a link valid for
@@ -104,8 +106,9 @@ Above the **Organisations** table (founder 2026-12-11):
   set, a lapsed one included, or **Lapsed (contract ended)**: the contract ended and its grace passed); **Payment**
   (Card, Invoiced, Nothing to pay); **Owner** (Invitation pending, Joined: accepted, active or disabled since; an
   organisation without an owner is neither); **Set-up** (Not offered, In progress, Finished, Hidden); **Support
-  access** (Granted: an active organisation whose Administrator's grant is in force; None); **Created from** /
-  **Created to** (days in UTC, both included).
+  access** (Granted: an active organisation whose Administrator's grant is in force; None); **Country** and **Paying
+  country** (since 0.8.0, ED-86: searchable lists of every country by name; **Paying country** also has **Not
+  entered**); **Created from** / **Created to** (days in UTC, both included).
 - **Sort**: click **Organisation**, **Active assets**, **Users** or **Created** (ascending, descending, then back to
   the default, newest first).
 - The number found ("12 organisations"), **Clear filters**, and pages of 50 (**Previous** / **Next**).
@@ -114,7 +117,7 @@ Above the **Organisations** table (founder 2026-12-11):
   an address is ignored. `/operator` alone is the whole list, newest first.
 
 The server does it (`GET /v1/operator/organisations`: `q`, `status`, `plan`, `lapsed`, `payment`, `owner`,
-`setup_guide`, `support`, `created_from`, `created_to`, `sort`, `cursor`, `limit`, `include_total`; a bad value is
+`setup_guide`, `support`, `country`, `paying_country` (ISO codes, `none` for no billing details), `created_from`, `created_to`, `sort`, `cursor`, `limit`, `include_total`; a bad value is
 `400` naming the parameter). It reads only what the console already reads: the directory, the overview (the counts,
 the owner's email and status, the set-up guide), the plan row and the support grant lookup; never a tenant table. The
 owner, set-up and counts are those of the last count (taken again when older than a minute for the rows shown, and
@@ -142,6 +145,12 @@ again.
   organisation starts on Free, an operator sets another plan),
   how it is paid, the contract end, and **Lapsed** once a contract ended and its grace passed (the Free limits apply).
 
+- **Country** (0.8.0, ED-86): the organisation's country (Settings > Organisation, copied with the counts; "Not
+  counted yet" before its first count of 0.8.0), and under it who pays when that is another country ("Paid from United
+  Kingdom", the country of its **Billing details**) or "Billing details not entered". The two can differ on purpose (a
+  school paid for by its head office abroad); the paying country decides the currency and tax of the plan, the
+  organisation's country only its defaults. The console's database role reads only the `country` column of the billing
+  details (a column grant, migration 0815), nothing else of them.
 - **Activation** (M4-TOPS-03, ED-60): the set-up guide's status (in progress, finished, hidden, not offered) and the
   dates the organisation reached its first asset, 100 active assets and its first label sheet. Recorded once inside the
   organisation and copied by the system with the counts: dates only. An organisation created before 0.4.0 shows "not

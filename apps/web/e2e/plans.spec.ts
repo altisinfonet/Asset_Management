@@ -377,7 +377,9 @@ test.describe('Plan and billing with Razorpay', () => {
     await gotoApp(page, '/settings/plan');
     const card = page.getByTestId('plan-billing');
     await expect(card.getByLabel(/^Legal name/)).toHaveValue('Oak Valley School Trust');
-    await expect(card.getByRole('combobox', { name: /^Country/ })).toContainText('India');
+    await expect(card.getByRole('combobox', { name: /^Country of the payer/ })).toHaveValue(
+      'India',
+    );
     await expect(card.getByRole('combobox', { name: /^State \(place of supply\)/ })).toContainText(
       'West Bengal (19)',
     );

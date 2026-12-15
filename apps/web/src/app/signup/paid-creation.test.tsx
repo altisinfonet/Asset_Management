@@ -1,3 +1,4 @@
+import { browserCountry } from '@/lib/country';
 import { browserTimeZone } from '@/lib/time-zone';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -71,6 +72,8 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
       organisation_name: 'Hillside Primary',
       // ED-84: the new organisation starts on the browser's time zone
       time_zone: browserTimeZone(),
+      // ED-86: and in the browser's country
+      country: browserCountry(),
       // 0.7.1: no mobile number yet, so UPI AutoPay is chosen first
       method: 'upi',
     });

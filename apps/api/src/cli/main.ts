@@ -34,9 +34,10 @@ import { renderTemplate, SmtpMailTransport } from '../mail/index.js';
 
 const USAGE = `usage: cli <command> [options]
 
-  tenant:create --name <name> --admin-email <email> [--admin-name <name>] [--slug <slug>] [--currency USD]
+  tenant:create --name <name> --admin-email <email> [--admin-name <name>] [--slug <slug>] [--country IN] [--currency INR]
       Bootstrap a tenant (idempotent per slug). Uses DATABASE_URL (runtime role) and IDENTITY_DATABASE_URL
-      (the sign-in role app_identity: the owner's email lookup and invitation token; ED-61).
+      (the sign-in role app_identity: the owner's email lookup and invitation token; ED-61). The country (default IN)
+      sets the currency (unless --currency), the first day of the week and the financial year start (ED-86).
   tenant:mfa-policy --slug <slug> --mode off|admins|all
       Who must enrol in MFA (settings.mfa_required): nobody, administrators (roles holding * or user:manage), everyone.
   tenant:api-limit --slug <slug> --per-minute <n>|unlimited|default [--note <text>]
@@ -180,6 +181,7 @@ async function main(): Promise<number> {
           'admin-name': { type: 'string' },
           slug: { type: 'string' },
           currency: { type: 'string' },
+          country: { type: 'string' },
         },
       });
       if (!values.name || !values['admin-email']) {
@@ -201,6 +203,7 @@ async function main(): Promise<number> {
             adminName: values['admin-name'],
             slug: values.slug,
             baseCurrency: values.currency,
+            country: values.country,
           },
         );
         const { invitationToken, ...summary } = result;

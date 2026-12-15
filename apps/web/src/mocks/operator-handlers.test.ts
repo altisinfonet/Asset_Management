@@ -137,6 +137,11 @@ describe('mock operator organisations', () => {
     expect(await slugs({ setup_guide: ['dismissed'] })).toEqual(['hooli']);
     expect(await slugs({ support: 'granted' })).toEqual(['stark']);
     expect(await slugs({ support: 'none' })).toHaveLength(5);
+    // ED-86: the organisation's country and the paying country (`none`: not entered)
+    expect(await slugs({ country: ['IN'] })).toEqual(['stark', 'acme']);
+    expect(await slugs({ paying_country: ['GB'] })).toEqual(['stark']);
+    expect(await slugs({ paying_country: ['none'] })).toEqual(['initech', 'vandelay']);
+    expect(await slugs({ country: ['US'], paying_country: ['US'] })).toEqual(['hooli']);
     const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
     expect(await slugs({ created_from: day(80), created_to: day(30) })).toEqual([
       'globex',

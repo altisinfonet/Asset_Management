@@ -223,13 +223,13 @@ export const planMessages = {
     billing: {
       title: 'Billing details',
       description:
-        'Printed on your GST tax invoices. A change applies to the next invoice; issued ones keep their details.',
+        'Who pays for the plan, printed on your invoices. A change applies to the next invoice; issued ones keep their details.',
       loadFailed: 'We could not load the billing details.',
       legalName: 'Legal name',
       address1: 'Address',
       address2: 'Address line 2',
       city: 'City',
-      postalCode: 'PIN or postal code',
+      postalCode: 'PIN code',
       country: 'Country',
       state: 'State (place of supply)',
       statePlaceholder: 'Choose the state',

@@ -10,6 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TimeZoneSelect } from '@/components/time-zone-select';
+// [ORG-INTL] ED-86
+import {
+  INTL_POINTERS,
+  OrganisationIntlFields,
+  intlOf,
+  type OrganisationIntl,
+  type OrganisationIntlErrors,
+} from '@/components/onboarding/organisation-intl-fields';
+import { defaultCurrency } from '@assettracker/schemas';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -46,6 +55,9 @@ export function OrganisationForm({
   const [currency, setCurrency] = useState('USD');
   const [timeZone, setTimeZone] = useState('');
   const [errors, setErrors] = useState<{ name?: string; currency?: string; timeZone?: string }>({});
+  // [ORG-INTL] the country, first day of the week and financial year start (ED-86)
+  const [intl, setIntl] = useState<OrganisationIntl | null>(null);
+  const [intlErrors, setIntlErrors] = useState<OrganisationIntlErrors>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -55,6 +67,7 @@ export function OrganisationForm({
     setName(loaded.value.name);
     setCurrency(loaded.value.base_currency);
     setTimeZone(loaded.value.time_zone);
+    setIntl(intlOf(loaded.value));
   }, [loaded]);
 
   const options = useMemo(() => {
@@ -76,6 +89,12 @@ export function OrganisationForm({
   const showName = fields !== 'currency';
   const showCurrency = fields !== 'name';
   const showTimeZone = fields !== 'currency';
+  // [ORG-INTL] with the name: the guide's first step and Settings > Organisation
+  const showIntl = fields !== 'currency';
+  // the guide's first step: a new country also proposes its currency for the next step
+  const countryChanged = !!intl && !!loaded && intl.country !== loaded.value.country;
+  const guideCurrency =
+    fields === 'name' && countryChanged && intl ? defaultCurrency(intl.country) : null;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,8 +111,9 @@ export function OrganisationForm({
       await organisationSettingsApi.put(
         {
           name: showName ? trimmed : loaded.value.name,
-          base_currency: showCurrency ? currency : loaded.value.base_currency,
+          base_currency: showCurrency ? currency : (guideCurrency ?? loaded.value.base_currency),
           ...(showTimeZone && timeZone ? { time_zone: timeZone } : {}),
+          ...(showIntl && intl ? intl : {}),
         },
         loaded.etag,
       );
@@ -108,14 +128,19 @@ export function OrganisationForm({
         return;
       }
       const byField: { name?: string; currency?: string; timeZone?: string } = {};
+      const byIntl: OrganisationIntlErrors = {};
       for (const fe of ui.fieldErrors) {
         if (fe.pointer === '/name') byField.name = fe.message;
         if (fe.pointer === '/base_currency') byField.currency = fe.message;
         if (fe.pointer === '/time_zone') byField.timeZone = fe.message;
+        const intlKey = INTL_POINTERS[fe.pointer];
+        if (intlKey) byIntl[intlKey] = fe.message;
       }
       setErrors(byField);
+      setIntlErrors(byIntl);
       setFormError(
-        Object.keys(byField).length === ui.fieldErrors.length && ui.fieldErrors.length > 0
+        Object.keys(byField).length + Object.keys(byIntl).length === ui.fieldErrors.length &&
+          ui.fieldErrors.length > 0
           ? null
           : ui,
       );
@@ -188,6 +213,15 @@ export function OrganisationForm({
             </div>
           )}
         </Field>
+      ) : null}
+      {showIntl && intl ? (
+        <OrganisationIntlFields
+          value={intl}
+          onChange={setIntl}
+          errors={intlErrors}
+          {...(showCurrency ? { currency, onUseCurrency: setCurrency } : {})}
+          guideCurrency={fields === 'name'}
+        />
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" loading={saving}>

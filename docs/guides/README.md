@@ -38,6 +38,7 @@ screens change: see [`tools/README.md`](tools/README.md).
 | 24  | [Let support look in](24-let-support-look-in.md)                           | grant support access for 1 hour, 24 hours or 7 days, read-only or allow changes, what support can see and never do, the email when a session starts, the list of sessions and what each did, revoke (0.6.6) |
 | 25  | [Get help and contact support](25-get-help.md)                             | open Help and support on the web or the phone, send a message with its reference SR-..., email support, what happens when support needs to look into your data (0.6.7) |
 | 26  | [Time zones](26-time-zones.md)                                             | the organisation's time zone (what is today, due today and overdue, reports, reminder e-mails at about 08:00) and your own time zone (how times are shown to you), with examples and questions (0.6.9) |
+| 27  | [Your organisation's country, week and financial year](27-country-week-and-financial-year.md) | the organisation's country and the defaults it suggests (first day of the week, financial year, currency); what they change in reports and depreciation; where you are vs who pays (0.8.0) |
 
 A good order for a school that starts from nothing: 12 (the set-up guide of the first sign-in), 8 (decide what goes where), 1 and 2 (bring the data in), 3 (labels),
 4 (carts), then 5, 6, 7 and 9 as they come up (9 when the next delivery arrives), and 11 at the end of each term.

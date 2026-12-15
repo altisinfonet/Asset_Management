@@ -14,7 +14,8 @@ import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { Authenticated, CurrentAuth, RequirePermission, type AuthContext } from '../auth/index.js';
 import { ZodValidationPipe } from '../platform/index.js';
-import { GST_STATE_CODES, gstinValid } from './gst.js';
+// [ORG-INTL] ED-86: billing details for any country (India unchanged)
+import { billingDetailsSchema, type BillingDetailsBody } from './billing-details.js';
 import { PlanService } from './plan.service.js';
 
 export const planCheckoutSchema = z
@@ -91,55 +92,6 @@ export function checkoutResponseOf(body: {
   }
   return out;
 }
-
-const COUNTRY = z.string().regex(/^[A-Z]{2}$/);
-export const billingDetailsSchema = z
-  .object({
-    legal_name: z.string().trim().min(1).max(200),
-    address_line1: z.string().trim().min(1).max(200),
-    address_line2: z.string().trim().max(200).nullish(),
-    city: z.string().trim().min(1).max(100),
-    postal_code: z.string().trim().max(20).nullish(),
-    state_code: z.enum(GST_STATE_CODES as [string, ...string[]]).nullish(),
-    country: COUNTRY.default('IN'),
-    gstin: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine(gstinValid, 'Not a valid GSTIN (15 characters with the right check character).')
-      .nullish(),
-    email: z.email().max(320).nullish(),
-    phone: z
-      .string()
-      .trim()
-      .regex(/^\+?[0-9]{8,15}$/, 'a mobile number: digits, optionally with + and the country code')
-      .nullish(),
-  })
-  .strict()
-  .superRefine((v, ctx) => {
-    if (v.country === 'IN' && !v.state_code) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['state_code'],
-        message: 'Choose the state (the place of supply).',
-      });
-    }
-    if (v.gstin && v.country !== 'IN') {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['gstin'],
-        message: 'A GSTIN is for a customer in India.',
-      });
-    }
-    if (v.gstin && v.state_code && v.gstin.slice(0, 2) !== v.state_code) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['gstin'],
-        message: 'The GSTIN starts with another state code than the state chosen.',
-      });
-    }
-  });
-export type BillingDetailsBody = z.infer<typeof billingDetailsSchema>;
 
 const invoiceIdParam = z.object({ id: z.uuid() }).strict();
 

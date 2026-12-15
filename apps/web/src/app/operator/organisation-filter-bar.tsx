@@ -1,6 +1,7 @@
 'use client';
 
 import { Search } from 'lucide-react';
+import { CountrySelect } from '@/components/country-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -131,6 +132,32 @@ export function OrganisationFilterBar({
           t(`${f}.anySupport`),
           SUPPORT_FILTERS.map((s) => ({ value: s, label: t(`${f}.supportValues.${s}`) })),
         )}
+        {/* [ORG-INTL] ED-86: the organisation's country and who pays */}
+        <div className="col-span-2 flex flex-col gap-1.5 text-sm font-medium sm:col-span-1 sm:w-48">
+          <span id="org-filter-country">{t('orgIntl.operator.filters.country')}</span>
+          <CountrySelect
+            aria-label={t('orgIntl.operator.filters.country')}
+            value={filters.country}
+            placeholder={t('orgIntl.operator.filters.anyCountry')}
+            clearLabel={t('orgIntl.operator.filters.anyCountry')}
+            onChange={(country) => onChange({ country })}
+            className="w-full"
+            data-testid="filter-country"
+          />
+        </div>
+        <div className="col-span-2 flex flex-col gap-1.5 text-sm font-medium sm:col-span-1 sm:w-48">
+          <span>{t('orgIntl.operator.filters.paying')}</span>
+          <CountrySelect
+            aria-label={t('orgIntl.operator.filters.paying')}
+            value={filters.paying}
+            placeholder={t('orgIntl.operator.filters.anyPaying')}
+            clearLabel={t('orgIntl.operator.filters.anyPaying')}
+            extra={[{ value: 'none', label: t('orgIntl.operator.filters.payingNone') }]}
+            onChange={(paying) => onChange({ paying })}
+            className="w-full"
+            data-testid="filter-paying"
+          />
+        </div>
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           {t(`${f}.from`)}
           <Input

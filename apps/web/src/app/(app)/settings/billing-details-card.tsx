@@ -1,8 +1,17 @@
 'use client';
 
+import {
+  addressFormat,
+  euVatPrefix,
+  normaliseTaxId,
+  postalCodeRequired,
+  taxIdTypesFor,
+  type TaxIdType,
+} from '@assettracker/schemas';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { FormError } from '@/components/auth/form-error';
+import { CountrySelect } from '@/components/country-select';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -12,15 +21,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
+import { countryName } from '@/lib/country';
 import { uiErrorText } from '@/lib/error-text';
 import { planApi, type BillingDetails, type BillingDetailsUpdate } from '@/lib/plan/api';
-import {
-  BILLING_COUNTRIES,
-  countryName,
-  GST_STATES,
-  GSTIN_SHAPE,
-  PHONE_SHAPE,
-} from '@/lib/plan/billing';
+import { GST_STATES, GSTIN_SHAPE, PHONE_SHAPE } from '@/lib/plan/billing';
 import { PLAN_KEY } from '@/lib/plan/queries';
 
 export const BILLING_KEY = [...PLAN_KEY, 'billing-details'] as const;
@@ -33,7 +37,10 @@ type FieldKey =
   | 'postal_code'
   | 'country'
   | 'state_code'
+  | 'region'
   | 'gstin'
+  | 'tax_id_type'
+  | 'tax_id'
   | 'email'
   | 'phone';
 type FormState = Record<FieldKey, string>;
@@ -45,13 +52,19 @@ const ORDER: FieldKey[] = [
   'postal_code',
   'country',
   'state_code',
+  'region',
   'gstin',
+  'tax_id_type',
+  'tax_id',
   'email',
   'phone',
 ];
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The value of "No tax ID" (Radix Select has no empty value). */
+const NO_TAX_ID = 'none';
 
 function toForm(d: BillingDetails): FormState {
+  const india = (d.country || 'IN') === 'IN';
   return {
     legal_name: d.legal_name ?? '',
     address_line1: d.address_line1 ?? '',
@@ -60,16 +73,22 @@ function toForm(d: BillingDetails): FormState {
     postal_code: d.postal_code ?? '',
     country: d.country || 'IN',
     state_code: d.state_code ?? '',
+    region: india ? '' : (d.region ?? ''),
     gstin: d.gstin ?? '',
+    // India's GSTIN has its own field; another kind is chosen here
+    tax_id_type: !india && d.tax_id_type && d.tax_id_type !== 'in_gstin' ? d.tax_id_type : '',
+    tax_id: !india && d.tax_id_type && d.tax_id_type !== 'in_gstin' ? (d.tax_id ?? '') : '',
     email: d.email ?? '',
     phone: d.phone ?? '',
   };
 }
 
 /**
- * Settings > Plan and billing -> Billing details (ED-85): the legal name, address, place of supply (the GST state,
- * required in India) and optional GSTIN printed on our GST tax invoices, the invoice email and the payer's mobile
- * number (Razorpay needs one to save a card for the renewals). The server's checks are shown on their fields.
+ * Settings > Plan and billing -> Billing details (ED-85; any country since 0.8.0, ED-86): who pays. The legal name,
+ * the address in the payer's country's shape (the state, province or region from the country's list where it has
+ * one, the postal code with the country's word and format), an optional tax ID with its kind, the invoice email and
+ * the payer's mobile number (Razorpay needs one to save a card for the renewals). **India is unchanged:** the GST
+ * state (place of supply, required) and the GSTIN. The server's checks are shown on their fields.
  */
 export function BillingDetailsCard() {
   const { t } = useI18n();
@@ -119,13 +138,32 @@ function BillingForm({ details }: { details: BillingDetails }) {
   const [formError, setFormError] = useState<UiError | null>(null);
   const [busy, setBusy] = useState(false);
   const india = form.country === 'IN';
+  const format = addressFormat(form.country);
   const formRef = useRef<HTMLFormElement>(null);
+  const here = countryName(form.country, locale);
 
   const set = (key: FieldKey, value: string) => setForm((f) => ({ ...f, [key]: value }));
+  /** Another country: its region list and tax ID kinds differ, so the old ones go. */
+  const setCountry = (country: string) => {
+    if (!country || country === form.country) return;
+    setForm((f) => ({ ...f, country, region: '', tax_id_type: '', tax_id: '' }));
+    setErrors({});
+  };
+
+  const postalLabel = t(`orgIntl.billing.postal.${format.postalLabel}`);
+  const regionLabel = t(`orgIntl.billing.region.${format.regionLabel}`);
+  const taxType = form.tax_id_type as TaxIdType | '';
+  const taxTypeLabel = taxType ? t(`orgIntl.billing.types.${taxType}`) : '';
 
   const focusFirst = (found: Partial<Record<FieldKey, string>>) => {
     const first = ORDER.find((k) => found[k]);
-    if (first) formRef.current?.querySelector<HTMLElement>(`input[name="${first}"]`)?.focus();
+    if (first) {
+      formRef.current
+        ?.querySelector<HTMLElement>(
+          `[name="${first}"], [data-field="${first}"] input, [data-field="${first}"] button`,
+        )
+        ?.focus();
+    }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -134,12 +172,39 @@ function BillingForm({ details }: { details: BillingDetails }) {
     for (const k of ['legal_name', 'address_line1', 'city'] as const) {
       if (!form[k].trim()) found[k] = t('plan.billing.required');
     }
-    if (india && !form.state_code) found.state_code = t('plan.billing.stateRequired');
     const gstin = form.gstin.trim().toUpperCase();
-    if (gstin) {
-      if (!GSTIN_SHAPE.test(gstin)) found.gstin = t('plan.billing.gstinInvalid');
-      else if (india && form.state_code && gstin.slice(0, 2) !== form.state_code)
-        found.gstin = t('plan.billing.gstinState');
+    let taxId: string | null = null;
+    if (india) {
+      // India: exactly as before (ED-85)
+      if (!form.state_code) found.state_code = t('plan.billing.stateRequired');
+      if (gstin) {
+        if (!GSTIN_SHAPE.test(gstin)) found.gstin = t('plan.billing.gstinInvalid');
+        else if (form.state_code && gstin.slice(0, 2) !== form.state_code)
+          found.gstin = t('plan.billing.gstinState');
+      }
+    } else {
+      const postal = form.postal_code.trim();
+      if (postalCodeRequired(form.country) && !postal) {
+        found.postal_code = t('orgIntl.billing.postalRequired', { label: postalLabel });
+      } else if (postal && format.postalPattern && !format.postalPattern.test(postal)) {
+        found.postal_code = t('orgIntl.billing.postalInvalid', {
+          label: postalLabel,
+          country: here,
+          example: format.postalExample ?? '',
+        });
+      }
+      if (format.regions && !form.region) {
+        found.region = t('orgIntl.billing.regionRequired', { label: regionLabel.toLowerCase() });
+      }
+      if (taxType) {
+        if (!form.tax_id.trim()) found.tax_id = t('orgIntl.billing.taxIdRequired');
+        else {
+          const checked = normaliseTaxId(taxType, form.tax_id, form.country);
+          if ('problem' in checked) {
+            found.tax_id = t('orgIntl.billing.taxIdInvalid', { type: taxTypeLabel });
+          } else taxId = checked.value;
+        }
+      }
     }
     const email = form.email.trim();
     if (email && !EMAIL_SHAPE.test(email)) found.email = t('plan.billing.emailInvalid');
@@ -161,6 +226,10 @@ function BillingForm({ details }: { details: BillingDetails }) {
       country: form.country,
       state_code: india ? orNull(form.state_code) : null,
       gstin: india && gstin ? gstin : null,
+      // [ORG-INTL] outside India: the region and a tax ID with its kind
+      region: india ? null : orNull(form.region),
+      tax_id_type: !india && taxType && taxId ? taxType : null,
+      tax_id: !india && taxType && taxId ? taxId : null,
       email: orNull(email),
       phone: phone || null,
     };
@@ -168,6 +237,10 @@ function BillingForm({ details }: { details: BillingDetails }) {
     try {
       const saved = await planApi.setBillingDetails(body);
       client.setQueryData(BILLING_KEY, saved);
+      // ED-86 with ED-88: the payer's country decides the plan's currency and the providers offered ("Pay with")
+      if (saved.country !== details.country) {
+        await client.invalidateQueries({ queryKey: PLAN_KEY, exact: true });
+      }
       toast({ variant: 'success', title: t('plan.billing.saved') });
     } catch (err) {
       const ui = getApi().toUiError(err);
@@ -186,18 +259,21 @@ function BillingForm({ details }: { details: BillingDetails }) {
     }
   };
 
-  const countries = [...new Set([...BILLING_COUNTRIES, form.country])];
-  const countryOptions = [
-    { value: 'IN', label: countryName('IN', locale) },
-    ...countries
-      .filter((c) => c !== 'IN')
-      .map((c) => ({ value: c, label: countryName(c, locale) }))
-      .sort((a, b) => a.label.localeCompare(b.label, locale)),
-  ];
   const stateOptions = Object.entries(GST_STATES).map(([code, name]) => ({
     value: code,
     label: `${name} (${code})`,
   }));
+  const regionOptions = format.regions
+    ? Object.entries(format.regions)
+        .map(([code, name]) => ({ value: code, label: name }))
+        .sort((a, b) => a.label.localeCompare(b.label, locale))
+    : [];
+  const taxOptions = [
+    { value: NO_TAX_ID, label: t('orgIntl.billing.taxIdTypeNone') },
+    ...taxIdTypesFor(form.country)
+      .filter((k) => k !== 'in_gstin')
+      .map((k) => ({ value: k, label: t(`orgIntl.billing.types.${k}`) })),
+  ];
 
   const text = (
     key: FieldKey,
@@ -211,6 +287,7 @@ function BillingForm({ details }: { details: BillingDetails }) {
       className?: string;
       upper?: boolean;
       maxLength?: number;
+      placeholder?: string;
     } = {},
   ) => (
     <Field label={label} required={options.required} hint={options.hint} error={errors[key]}>
@@ -223,6 +300,7 @@ function BillingForm({ details }: { details: BillingDetails }) {
           autoComplete={options.autoComplete ?? 'off'}
           maxLength={options.maxLength}
           className={options.className}
+          placeholder={options.placeholder}
           value={form[key]}
           onChange={(e) => set(key, options.upper ? e.target.value.toUpperCase() : e.target.value)}
         />
@@ -245,34 +323,20 @@ function BillingForm({ details }: { details: BillingDetails }) {
           autoComplete: 'email',
           maxLength: 320,
         })}
-        {text('address_line1', t('plan.billing.address1'), {
-          required: true,
-          autoComplete: 'address-line1',
-          maxLength: 200,
-        })}
-        {text('address_line2', t('plan.billing.address2'), {
-          autoComplete: 'address-line2',
-          maxLength: 200,
-        })}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {text('city', t('plan.billing.city'), {
-            required: true,
-            autoComplete: 'address-level2',
-            maxLength: 100,
-          })}
-          {text('postal_code', t('plan.billing.postalCode'), {
-            autoComplete: 'postal-code',
-            maxLength: 20,
-          })}
-        </div>
-        <Field label={t('plan.billing.country')} required error={errors.country}>
+        <Field
+          label={t('orgIntl.billing.payingCountry')}
+          required
+          hint={t('orgIntl.billing.payingCountryHint')}
+          error={errors.country}
+        >
           {(control) => (
-            <Select
-              {...control}
-              name="country"
+            <CountrySelect
+              id={control.id}
+              aria-describedby={control['aria-describedby']}
+              aria-required={control['aria-required']}
               value={form.country}
-              onValueChange={(v) => set('country', v)}
-              options={countryOptions}
+              onChange={setCountry}
+              data-testid="billing-country"
             />
           )}
         </Field>
@@ -294,15 +358,91 @@ function BillingForm({ details }: { details: BillingDetails }) {
               />
             )}
           </Field>
-        ) : null}
-        {india
-          ? text('gstin', t('plan.billing.gstin'), {
-              hint: t('plan.billing.gstinHint'),
-              className: 'font-tag uppercase',
-              upper: true,
-              maxLength: 15,
-            })
-          : null}
+        ) : format.regions ? (
+          <Field label={regionLabel} required error={errors.region}>
+            {(control) => (
+              <Select
+                {...control}
+                name="region"
+                value={form.region || undefined}
+                placeholder={t('orgIntl.billing.regionPlaceholder')}
+                onValueChange={(v) => set('region', v)}
+                options={regionOptions}
+              />
+            )}
+          </Field>
+        ) : (
+          text('region', regionLabel, {
+            hint: t('orgIntl.billing.regionHint'),
+            autoComplete: 'address-level1',
+            maxLength: 100,
+          })
+        )}
+        {text('address_line1', t('plan.billing.address1'), {
+          required: true,
+          autoComplete: 'address-line1',
+          maxLength: 200,
+        })}
+        {text('address_line2', t('plan.billing.address2'), {
+          autoComplete: 'address-line2',
+          maxLength: 200,
+        })}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:col-span-2">
+          {text('city', t('plan.billing.city'), {
+            required: true,
+            autoComplete: 'address-level2',
+            maxLength: 100,
+          })}
+          {text('postal_code', postalLabel, {
+            required: !india && postalCodeRequired(form.country),
+            autoComplete: 'postal-code',
+            maxLength: 20,
+            ...(format.postalExample
+              ? {
+                  hint: t('orgIntl.billing.postalExample', { example: format.postalExample }),
+                }
+              : {}),
+          })}
+        </div>
+        {india ? (
+          text('gstin', t('plan.billing.gstin'), {
+            hint: t('plan.billing.gstinHint'),
+            className: 'font-tag uppercase',
+            upper: true,
+            maxLength: 15,
+          })
+        ) : (
+          <>
+            <Field
+              label={t('orgIntl.billing.taxIdType')}
+              hint={t('orgIntl.billing.taxIdHint')}
+              error={errors.tax_id_type}
+            >
+              {(control) => (
+                <Select
+                  {...control}
+                  name="tax_id_type"
+                  value={form.tax_id_type || NO_TAX_ID}
+                  onValueChange={(v) => {
+                    set('tax_id_type', v === NO_TAX_ID ? '' : v);
+                    if (v === NO_TAX_ID) set('tax_id', '');
+                  }}
+                  options={taxOptions}
+                />
+              )}
+            </Field>
+            {taxType
+              ? text('tax_id', t('orgIntl.billing.taxId'), {
+                  required: true,
+                  hint: t(`orgIntl.billing.typeHints.${taxType}`, {
+                    prefix: euVatPrefix(form.country),
+                  }),
+                  className: taxType === 'other' ? undefined : 'font-tag',
+                  maxLength: 60,
+                })
+              : null}
+          </>
+        )}
         {text('phone', t('plan.billing.phone'), {
           hint: t('plan.billing.phoneHint'),
           type: 'tel',
@@ -311,6 +451,11 @@ function BillingForm({ details }: { details: BillingDetails }) {
           maxLength: 20,
         })}
       </div>
+      {india ? null : (
+        <p className="text-sm text-muted" data-testid="billing-export-note">
+          {t('orgIntl.billing.exportNote')}
+        </p>
+      )}
       <FormError
         message={formError ? `${t('plan.billing.saveFailed')} ${uiErrorText(t, formError)}` : null}
         requestId={formError?.requestId}

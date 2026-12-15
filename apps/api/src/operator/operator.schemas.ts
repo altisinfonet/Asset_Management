@@ -1,3 +1,4 @@
+import { isCountryCode } from '@assettracker/schemas';
 import { z } from 'zod';
 import { OPERATOR_ACTIONS } from './operator-actions.js';
 
@@ -101,6 +102,12 @@ export const createOrganisationSchema = z
       .optional(),
     /** ED-84: the creating browser's zone; a name not in the list gives Asia/Kolkata (never refused). */
     time_zone: z.string().max(100).optional(),
+    /** [ORG-INTL] ED-86: the organisation's country (the console sends the operator's browser's); else IN. */
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .refine(isCountryCode, 'not an ISO 3166-1 alpha-2 country code')
+      .optional(),
   })
   .strict();
 export type CreateOrganisationBody = z.infer<typeof createOrganisationSchema>;
@@ -125,6 +132,32 @@ const csvOf = <const T extends readonly [string, ...string[]]>(values: T) =>
             .map((s) => s.trim())
             .filter(Boolean),
     z.array(z.enum(values)).min(1).max(values.length).optional(),
+  );
+
+/** [ORG-INTL] A comma-separated list of ISO 3166-1 alpha-2 codes (at most 50), optionally with `none`. */
+const countryList = (withNone: boolean) =>
+  z.preprocess(
+    (v) =>
+      v === undefined
+        ? undefined
+        : (Array.isArray(v) ? v.join(',') : String(v))
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+    z
+      .array(
+        z
+          .string()
+          .refine(
+            (c) => isCountryCode(c) || (withNone && c === 'none'),
+            withNone
+              ? 'an ISO 3166-1 alpha-2 country code in capitals, or none'
+              : 'an ISO 3166-1 alpha-2 country code in capitals',
+          ),
+      )
+      .min(1)
+      .max(50)
+      .optional(),
   );
 
 export const ORGANISATION_SORTS = [
@@ -157,6 +190,9 @@ export const organisationListQuery = z
     payment: csvOf(['card', 'invoiced', 'none']),
     owner: csvOf(['pending', 'joined']),
     setup_guide: csvOf(['not_offered', 'open', 'completed', 'dismissed']),
+    // [ORG-INTL] ED-86: the organisation's country and the paying country (`none`: no billing details yet)
+    country: countryList(false),
+    paying_country: countryList(true),
     support: z.enum(['granted', 'none']).optional(),
     created_from: z.iso.date().optional(),
     created_to: z.iso.date().optional(),

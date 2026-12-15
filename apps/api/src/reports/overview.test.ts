@@ -70,6 +70,23 @@ describe('reports overview: periods and buckets (UTC)', () => {
     ]);
   });
 
+  it("starts weeks on the organisation's first day of the week (ED-86)", () => {
+    expect(truncDate('2026-12-02', 'week', 7)).toBe('2026-11-29');
+    expect(truncDate('2026-11-29', 'week', 7)).toBe('2026-11-29');
+    expect(truncDate('2026-12-02', 'week', 6)).toBe('2026-11-28');
+    expect(overviewBuckets('2026-12-02', '2026-12-16', 'week', 7)).toEqual([
+      { key: '2026-11-29', start: '2026-12-02', end: '2026-12-05' },
+      { key: '2026-12-06', start: '2026-12-06', end: '2026-12-12' },
+      { key: '2026-12-13', start: '2026-12-13', end: '2026-12-16' },
+    ]);
+    expect(
+      resolvePeriod({ from: '2026-09-01', to: '2026-12-08' }, '2026-12-08', 'UTC', 7),
+    ).toMatchObject({
+      interval: 'week',
+      firstDayOfWeek: 7,
+    });
+  });
+
   it('covers a leap day and a year boundary by day', () => {
     const b = overviewBuckets('2027-12-30', '2028-03-01', 'day');
     expect(b[0]!.key).toBe('2027-12-30');

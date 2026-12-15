@@ -1,0 +1,19 @@
+{
+  "app": { "name": "Asset Tracker", "greeting": "مرحبا {name}" },
+  "table": {
+    "selected_zero": "لا صفوف محددة",
+    "selected_one": "صف واحد محدد",
+    "selected_two": "صفان محددان",
+    "selected_few": "{count} صفوف محددة",
+    "selected_many": "{count} صفًا محددًا",
+    "selected_other": "{count} صف محدد"
+  },
+  "files": {
+    "count_zero": "لا ملفات لـ {owner}",
+    "count_one": "ملف واحد لـ {owner}",
+    "count_two": "ملفان لـ {owner}",
+    "count_few": "{count} ملفات لـ {owner}",
+    "count_many": "{count} ملفًا لـ {owner}",
+    "count_other": "{count} ملف لـ {owner}"
+  }
+}

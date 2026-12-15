@@ -1,0 +1,11 @@
+{
+  "app": { "name": "Asset Tracker", "greeting": "Hallo {name}" },
+  "table": {
+    "selected_one": "1 Zeile ausgewählt",
+    "selected_other": "{count} Zeilen ausgewählt"
+  },
+  "files": {
+    "count_one": "{count} Datei von {owner}",
+    "count_other": "{count} Dateien von {owner}"
+  }
+}

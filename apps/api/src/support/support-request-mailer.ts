@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ENTITLEMENT_SOURCE, type EntitlementSource } from '../control-plane/index.js';
+import { recipientRegional } from '../languages/index.js';
 import { type OutboxDelivery, OutboxSubscribers } from '../outbox/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
 import type { Tx } from '../tenancy/index.js';
@@ -20,7 +21,6 @@ interface RequestRow {
   user_id: string;
   user_email: string;
   user_name: string;
-  user_locale: string | null;
   tenant_name: string;
 }
 
@@ -59,7 +59,7 @@ export class SupportRequestMailer implements OnModuleInit {
     const [r] = await tx.$queryRaw<RequestRow[]>`
       select s.id::text as id, s.reference, s.category, s.message, s.app_version, s.user_agent, s.created_at,
              u.id::text as user_id, u.email as user_email,
-             coalesce(nullif(u.display_name, ''), u.email) as user_name, u.locale as user_locale,
+             coalesce(nullif(u.display_name, ''), u.email) as user_name,
              t.name as tenant_name
         from app.support_request s
         join app.user_account u on u.id = s.user_id
@@ -101,10 +101,12 @@ export class SupportRequestMailer implements OnModuleInit {
         sentAt: r.created_at.toISOString(),
       },
     });
+    // ED-86: the support team reads English (above); the person their own language (else the organisation's)
+    const regional = await recipientRegional(tx, { userId: r.user_id });
     await this.mail.send({
       to: r.user_email,
       template: 'support.request-received',
-      ...(r.user_locale ? { locale: r.user_locale } : {}),
+      locale: regional.language,
       data: {
         userName: r.user_name,
         reference: r.reference,

@@ -1013,8 +1013,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change your own preferences (time zone)
-         * @description [ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).
+         * Change your own preferences (time zone, language, regional format)
+         * @description [ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-86) the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`).
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -2784,6 +2784,26 @@ export interface paths {
         patch: operations["updateLabelTemplate"];
         trace?: never;
     };
+    "/v1/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The languages of the app
+         * @description [ED-86, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
+         */
+        get: operations["listLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/licenses": {
         parameters: {
             query?: never;
@@ -3856,6 +3876,46 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Languages
+         * @description [ED-86, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.
+         */
+        get: operations["listOperatorLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Switch a language on or off
+         * @description [ED-86, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).
+         */
+        patch: operations["updateOperatorLanguage"];
         trace?: never;
     };
     "/v1/operator/operators": {
@@ -5079,10 +5139,10 @@ export interface paths {
          */
         get: operations["getOrganisationSettings"];
         /**
-         * Change the organisation's name, currency and time zone
+         * Change the organisation's name, currency, time zone, language and regional format
          * @description Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) also the default language and regional format (each left out = unchanged); a person's own choices come first for them.
          */
         put: operations["putOrganisationSettings"];
         post?: never;
@@ -8689,6 +8749,16 @@ export interface components {
                 };
                 /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation). */
                 slug: string;
+                /**
+                 * @description [ED-86, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available.
+                 * @enum {string}
+                 */
+                language: "en" | "hi" | "es" | "fr" | "de" | "ar";
+                /**
+                 * @description [ED-86, 0.8.0] The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's.
+                 * @example en-IN
+                 */
+                locale: string;
             };
             /** Format: uuid */
             default_company_id?: string;
@@ -8734,6 +8804,16 @@ export interface components {
             } | null;
             /** @description [ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator's email) and `permissions` leave out everything a support session may never do. */
             support?: components["schemas"]["SupportPrincipal"] | null;
+            /**
+             * @description [ED-86, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's.
+             * @enum {string}
+             */
+            effective_language: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            /**
+             * @description [ED-86, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.
+             * @example en-IN
+             */
+            effective_locale: string;
         };
         SessionExpiry: {
             /**
@@ -8915,6 +8995,7 @@ export interface components {
             display_name: string;
             /** @enum {string} */
             status?: "invited" | "active" | "disabled";
+            /** @description The person's own regional format (BCP 47, ED-86): how dates and numbers are shown to them; `null` = the organisation's. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation's is used). */
             locale?: string | null;
             /**
              * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
@@ -8930,6 +9011,11 @@ export interface components {
              * @description [M2-USR-03] The person record of this login account (every login has exactly one; see `POST /v1/people/{id}/link-user`). Filled by `/v1/users` and `/v1/me`; null in login responses.
              */
             readonly person_id?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The person's own language; `null` = the organisation's. Set by the person with `PATCH /v1/auth/me`.
+             * @example de
+             */
+            readonly language?: string | null;
         };
         UserCreate: {
             /** Format: email */
@@ -9100,6 +9186,16 @@ export interface components {
              * @example Europe/London
              */
             timezone?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] Your own language; `null` = the organisation's ("Same as the organisation"). A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
+             * @example de
+             */
+            language?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] Your own regional format; `null` = the organisation's. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
+             * @example en-GB
+             */
+            locale?: string | null;
         };
         PersonLinkUserRequest: {
             /**
@@ -9620,6 +9716,12 @@ export interface components {
              * @default []
              */
             columns?: string[];
+            /**
+             * @description [ED-86, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation's regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.
+             * @default iso
+             * @enum {string}
+             */
+            value_format?: "iso" | "regional";
         };
         Export: {
             /** Format: uuid */
@@ -9661,6 +9763,11 @@ export interface components {
             download_expires_at: string | null;
             /** @description The report columns asked for (empty = every column; always empty for a list export). */
             columns: string[];
+            /**
+             * @description [ED-86, 0.8.0] The value format the export was requested with.
+             * @enum {string}
+             */
+            value_format?: "iso" | "regional";
         };
         ExportList: {
             data: components["schemas"]["Export"][];
@@ -10956,6 +11063,16 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone: string;
+            /**
+             * @description [ED-86, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.
+             * @enum {string}
+             */
+            language: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            /**
+             * @description [ED-86, 0.8.0] The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.
+             * @example en-IN
+             */
+            locale: string;
         };
         OrganisationSettingsUpdate: {
             /** @description Trimmed. */
@@ -10967,6 +11084,16 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged. A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
+             * @example en
+             */
+            language?: string;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
+             * @example en-IN
+             */
+            locale?: string;
         };
         OnboardingStep: {
             /**
@@ -11205,6 +11332,16 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @example en
+             */
+            language?: string;
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @example en-IN
+             */
+            locale?: string;
         };
         OperatorStatusChange: {
             /** @description Recorded in the operator audit log. */
@@ -11224,7 +11361,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.language.updated";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -12222,6 +12359,16 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @example en
+             */
+            language?: string;
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @example en-IN
+             */
+            locale?: string;
         };
         SignupJoin: {
             /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
@@ -12289,6 +12436,16 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @example en
+             */
+            language?: string;
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @example en-IN
+             */
+            locale?: string;
         };
         /** @description An organisation that invited this email and is waiting for the person to join. */
         OpenInvitation: {
@@ -12398,6 +12555,16 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @example en
+             */
+            language?: string;
+            /**
+             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @example en-IN
+             */
+            locale?: string;
         };
         NewOrganisationJoin: {
             /**
@@ -13733,6 +13900,82 @@ export interface components {
             payment: components["schemas"]["OperatorPayment"];
             /** @description `true`: this key was used before; the first refund is answered as it is now. */
             replayed: boolean;
+        };
+        /** @description [ED-86] One of the product's languages. */
+        Language: {
+            /**
+             * @description ISO 639-1 code: the value stored and the name of the clients' message file.
+             * @enum {string}
+             */
+            code: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            /**
+             * @description The language's name in itself (pickers show it, so a person finds their own language).
+             * @example Deutsch
+             */
+            name: string;
+            /** @example German */
+            english_name: string;
+            /**
+             * @description `rtl` for Arabic: the web sets `<html dir>` from it.
+             * @enum {string}
+             */
+            dir: "ltr" | "rtl";
+            /**
+             * @description The regional format a person of this language most likely uses (a starting point when nothing better is known).
+             * @example de-DE
+             */
+            default_locale: string;
+            /** @description Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts. */
+            available: boolean;
+            /** @description A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is. */
+            beta: boolean;
+        };
+        LanguageList: {
+            data: components["schemas"]["Language"][];
+        };
+        OperatorLanguage: {
+            /**
+             * @description ISO 639-1 code: the value stored and the name of the clients' message file.
+             * @enum {string}
+             */
+            code: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            /**
+             * @description The language's name in itself (pickers show it, so a person finds their own language).
+             * @example Deutsch
+             */
+            name: string;
+            /** @example German */
+            english_name: string;
+            /**
+             * @description `rtl` for Arabic: the web sets `<html dir>` from it.
+             * @enum {string}
+             */
+            dir: "ltr" | "rtl";
+            /**
+             * @description The regional format a person of this language most likely uses (a starting point when nothing better is known).
+             * @example de-DE
+             */
+            default_locale: string;
+            /** @description Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts. */
+            available: boolean;
+            /** @description A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is. */
+            beta: boolean;
+            /**
+             * Format: date-time
+             * @description The last change of the switches (null: never changed).
+             */
+            updated_at: string | null;
+            /** @description The email of the operator who made it. */
+            updated_by: string | null;
+        };
+        OperatorLanguageList: {
+            data: components["schemas"]["OperatorLanguage"][];
+        };
+        OperatorLanguageUpdate: {
+            /** @description Offer the language to customers (English: always `true`, `false` is `422`). */
+            available?: boolean;
+            /** @description Show it as "beta" (a machine translation not yet reviewed; English: never, `true` is `422`). */
+            beta?: boolean;
         };
     };
     responses: {
@@ -19279,7 +19522,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "signup": {
                      *         "email": "maria.lopez@example.org",
@@ -19480,7 +19724,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "signup": {
                      *         "email": "maria.lopez@example.org",
@@ -19654,7 +19899,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "tenant": {
                      *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -19667,7 +19913,9 @@ export interface operations {
                      *           "logo_url": "https://files.example.org/logo.png",
                      *           "accent_color": "#0F766E"
                      *         },
-                     *         "slug": "oak-valley"
+                     *         "slug": "oak-valley",
+                     *         "language": "en",
+                     *         "locale": "en-IN"
                      *       },
                      *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
                      *       "effective_time_zone": "Asia/Kolkata",
@@ -19718,7 +19966,9 @@ export interface operations {
                      *         "level": "read_only",
                      *         "reason": "Screen cracked.",
                      *         "expires_at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "effective_language": "en",
+                     *       "effective_locale": "en-IN"
                      *     }
                      */
                     "application/json": components["schemas"]["Me"];
@@ -19822,7 +20072,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "tenant": {
                      *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -19835,7 +20086,9 @@ export interface operations {
                      *           "logo_url": "https://files.example.org/logo.png",
                      *           "accent_color": "#0F766E"
                      *         },
-                     *         "slug": "oak-valley"
+                     *         "slug": "oak-valley",
+                     *         "language": "en",
+                     *         "locale": "en-IN"
                      *       },
                      *       "default_company_id": "0193c1a0-a75a-75c1-8941-7daa58581aa5",
                      *       "effective_time_zone": "Asia/Kolkata",
@@ -19886,7 +20139,9 @@ export interface operations {
                      *         "level": "read_only",
                      *         "reason": "Screen cracked.",
                      *         "expires_at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "effective_language": "en",
+                     *       "effective_locale": "en-IN"
                      *     }
                      */
                     "application/json": components["schemas"]["Me"];
@@ -19913,7 +20168,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Not a time zone of the list (`/timezone`). Codes: `validation`. */
+            /** @description Not a time zone of the list (`/timezone`), not a language of the list or not available (`/language`, code `language-not-available`), or not a regional format of the list (`/locale`). */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -20662,7 +20917,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "signup": {
                      *         "email": "maria.lopez@example.org",
@@ -21140,7 +21396,8 @@ export interface operations {
                      *           ],
                      *           "mfa_enabled": true,
                      *           "last_login_at": "2026-12-08T09:30:00Z",
-                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "language": "de"
                      *         },
                      *         "tenant": {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -21321,7 +21578,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "tenant": {
                      *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
@@ -21543,7 +21801,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "tenant": {
                      *         "slug": "oak-valley",
@@ -21769,7 +22028,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "tenant": {
                      *         "slug": "oak-valley",
@@ -22473,7 +22733,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "tenant": {
                      *         "slug": "oak-valley",
@@ -25035,7 +25296,8 @@ export interface operations {
                      *           "download_expires_at": "2026-12-08T09:30:00Z",
                      *           "columns": [
                      *             "Serial number"
-                     *           ]
+                     *           ],
+                     *           "value_format": "iso"
                      *         }
                      *       ],
                      *       "page": {
@@ -25108,7 +25370,8 @@ export interface operations {
                      *       "download_expires_at": "2026-12-08T09:30:00Z",
                      *       "columns": [
                      *         "Serial number"
-                     *       ]
+                     *       ],
+                     *       "value_format": "iso"
                      *     }
                      */
                     "application/json": components["schemas"]["Export"];
@@ -25205,7 +25468,8 @@ export interface operations {
                      *       "download_expires_at": "2026-12-08T09:30:00Z",
                      *       "columns": [
                      *         "Serial number"
-                     *       ]
+                     *       ],
+                     *       "value_format": "iso"
                      *     }
                      */
                     "application/json": components["schemas"]["Export"];
@@ -30188,6 +30452,47 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The languages, in a fixed order (English first). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "code": "en",
+                     *           "name": "Deutsch",
+                     *           "english_name": "German",
+                     *           "dir": "ltr",
+                     *           "default_locale": "de-DE",
+                     *           "available": true,
+                     *           "beta": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LanguageList"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listLicenses: {
         parameters: {
             query?: {
@@ -34886,7 +35191,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.language.updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35004,7 +35309,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.language.updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35440,6 +35745,205 @@ export interface operations {
                      *       "title": "not found",
                      *       "status": 404,
                      *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listOperatorLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The languages. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "code": "en",
+                     *           "name": "Deutsch",
+                     *           "english_name": "German",
+                     *           "dir": "ltr",
+                     *           "default_locale": "de-DE",
+                     *           "available": true,
+                     *           "beta": true,
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorLanguageList"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateOperatorLanguage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description The language. */
+                code: "en" | "hi" | "es" | "fr" | "de" | "ar";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "available": true,
+                 *       "beta": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorLanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description The language. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "en",
+                     *       "name": "Deutsch",
+                     *       "english_name": "German",
+                     *       "dir": "ltr",
+                     *       "default_locale": "de-DE",
+                     *       "available": true,
+                     *       "beta": true,
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "Oak Valley School updated by"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorLanguage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a language of the product, or the operator console is off. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description English switched off or marked beta (`source-language`), or a malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -43395,7 +43899,9 @@ export interface operations {
                      * @example {
                      *       "name": "Oak Valley School",
                      *       "base_currency": "USD",
-                     *       "time_zone": "Asia/Kolkata"
+                     *       "time_zone": "Asia/Kolkata",
+                     *       "language": "en",
+                     *       "locale": "en-IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationSettings"];
@@ -43450,7 +43956,9 @@ export interface operations {
                      * @example {
                      *       "name": "Oak Valley School",
                      *       "base_currency": "USD",
-                     *       "time_zone": "Asia/Kolkata"
+                     *       "time_zone": "Asia/Kolkata",
+                     *       "language": "en",
+                     *       "locale": "en-IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationSettings"];
@@ -43975,7 +44483,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "signup": {
                      *         "email": "maria.lopez@example.org",
@@ -44267,7 +44776,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "signup": {
                      *         "email": "maria.lopez@example.org",
@@ -44487,7 +44997,8 @@ export interface operations {
                      *         ],
                      *         "mfa_enabled": true,
                      *         "last_login_at": "2026-12-08T09:30:00Z",
-                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
                      *       },
                      *       "signup": {
                      *         "email": "maria.lopez@example.org",
@@ -46942,7 +47453,8 @@ export interface operations {
                      *           ],
                      *           "mfa_enabled": true,
                      *           "last_login_at": "2026-12-08T09:30:00Z",
-                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *           "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *           "language": "de"
                      *         }
                      *       ],
                      *       "page": {
@@ -47026,7 +47538,8 @@ export interface operations {
                      *       ],
                      *       "mfa_enabled": true,
                      *       "last_login_at": "2026-12-08T09:30:00Z",
-                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "language": "de"
                      *     }
                      */
                     "application/json": components["schemas"]["User"];
@@ -47104,7 +47617,8 @@ export interface operations {
                      *       ],
                      *       "mfa_enabled": true,
                      *       "last_login_at": "2026-12-08T09:30:00Z",
-                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "language": "de"
                      *     }
                      */
                     "application/json": components["schemas"]["User"];
@@ -47221,7 +47735,8 @@ export interface operations {
                      *       ],
                      *       "mfa_enabled": true,
                      *       "last_login_at": "2026-12-08T09:30:00Z",
-                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "language": "de"
                      *     }
                      */
                     "application/json": components["schemas"]["User"];
@@ -47610,7 +48125,8 @@ export interface operations {
                      *       ],
                      *       "mfa_enabled": true,
                      *       "last_login_at": "2026-12-08T09:30:00Z",
-                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "language": "de"
                      *     }
                      */
                     "application/json": components["schemas"]["User"];
@@ -47701,7 +48217,8 @@ export interface operations {
                      *       ],
                      *       "mfa_enabled": true,
                      *       "last_login_at": "2026-12-08T09:30:00Z",
-                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435"
+                     *       "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *       "language": "de"
                      *     }
                      */
                     "application/json": components["schemas"]["User"];

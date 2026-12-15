@@ -6,7 +6,14 @@
  * are never prefixed (a number cannot be a formula). The importer strips that single apostrophe again
  * (`stripFormulaGuard`), so an export re-imports to the same values.
  */
-export type Cell = string | number | boolean | null | undefined;
+/**
+ * ED-86: a number or a day already written in a regional format (`1234,5`, `15.12.2026`): written as it is, never
+ * guarded or reformatted (only the regional value format of a CSV export makes one).
+ */
+export interface RawCell {
+  raw: string;
+}
+export type Cell = string | number | boolean | null | undefined | RawCell;
 
 const BOM = '﻿';
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -31,19 +38,24 @@ function stripControl(value: string): string {
   return out;
 }
 
-/** One cell as CSV text. */
-export function cell(value: Cell): string {
+/** One cell as CSV text (quoted when it holds a comma, the delimiter, a quote or a line break). */
+export function cell(value: Cell, delimiter = ','): string {
   if (value === null || value === undefined) return '';
+  if (typeof value === 'object') {
+    return value.raw.includes(delimiter) ? `"${value.raw}"` : value.raw;
+  }
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
   if (typeof value === 'boolean') return value ? 'true' : 'false';
   // NUL cannot be stored by PostgreSQL text anyway; other control characters (except tab, handled by
   // the guard, and the line breaks that are quoted below) are dropped.
   const text = guardFormula(stripControl(value));
-  return /[",\r\n]/.test(text) || text !== text.trim() ? `"${text.replace(/"/g, '""')}"` : text;
+  return /[",\r\n]/.test(text) || text.includes(delimiter) || text !== text.trim()
+    ? `"${text.replace(/"/g, '""')}"`
+    : text;
 }
 
-export function row(values: readonly Cell[]): string {
-  return values.map(cell).join(',');
+export function row(values: readonly Cell[], delimiter = ','): string {
+  return values.map((v) => cell(v, delimiter)).join(delimiter);
 }
 
 /** Accumulates a CSV document in memory chunks (the storage port takes a buffer). */
@@ -52,12 +64,16 @@ export class CsvWriter {
   private bytes = 0;
   rows = 0;
 
-  constructor(header: readonly string[]) {
-    this.push(BOM + row(header) + '\r\n');
+  /** ED-86: `;` for a regional format whose decimal separator is the comma (what its spreadsheets expect). */
+  constructor(
+    header: readonly string[],
+    private readonly delimiter = ',',
+  ) {
+    this.push(BOM + row(header, delimiter) + '\r\n');
   }
 
   add(values: readonly Cell[]): void {
-    this.push(row(values) + '\r\n');
+    this.push(row(values, this.delimiter) + '\r\n');
     this.rows += 1;
   }
 

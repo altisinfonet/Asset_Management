@@ -273,7 +273,7 @@
         },
         {
           "id": "bebf0abf-61d9-46c9-ac3c-bff3abae6105",
-          "name": "Change your own preferences (time zone)",
+          "name": "Change your own preferences (time zone, language, regional format)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -298,7 +298,7 @@
                 "me"
               ]
             },
-            "description": "[ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`).",
+            "description": "[ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-86) the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"timezone\": \"Europe/London\"\n}",
@@ -1171,6 +1171,29 @@
                 }
               }
             },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "8452b99c-0ffd-4431-a2d5-56e8f65235ff",
+          "name": "The languages of the app",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/languages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "languages"
+              ]
+            },
+            "description": "[ED-86, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).",
             "auth": {
               "type": "noauth"
             }
@@ -11722,7 +11745,7 @@
         },
         {
           "id": "45d1f5a9-6adb-42c4-adce-815be51752f2",
-          "name": "Change the organisation's name, currency and time zone",
+          "name": "Change the organisation's name, currency, time zone, language and regional format",
           "request": {
             "method": "PUT",
             "header": [
@@ -11753,7 +11776,7 @@
                 "organisation"
               ]
             },
-            "description": "Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.\n\nRequires permission `organisation:manage`.",
+            "description": "Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.\n\nRequires permission `organisation:manage`. Since 0.8.0 (ED-86) also the default language and regional format (each left out = unchanged); a person's own choices come first for them.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Acme Schools\",\n  \"base_currency\": \"INR\",\n  \"time_zone\": \"Asia/Kolkata\"\n}",
@@ -12183,6 +12206,81 @@
               ]
             },
             "description": "Counts of the self-service funnel over the last `days` (default 30): sign-ups started, emails verified, organisations created, checkouts, and of those organisations how many reached the first asset, 100 assets and the first label sheet (the activation timestamps the console last counted).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "1de89f99-7daf-4dca-a829-9c895b989115",
+          "name": "Languages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/languages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "languages"
+              ]
+            },
+            "description": "[ED-86, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "747e5ba3-0626-4b9b-aece-1035f5f5e565",
+          "name": "Switch a language on or off",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/languages/:code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "languages",
+                ":code"
+              ],
+              "variable": [
+                {
+                  "key": "code",
+                  "value": "",
+                  "description": "The language."
+                }
+              ]
+            },
+            "description": "[ED-86, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"available\": true,\n  \"beta\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
             "auth": {
               "type": "noauth"
             }

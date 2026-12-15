@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   Header,
+  Headers,
   HttpCode,
   Param,
   Post,
@@ -12,6 +13,7 @@ import {
   Res,
   StreamableFile,
 } from '@nestjs/common';
+import { LANGUAGE_CODES, regionalDefaults } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { Client, type ClientInfo, OperatorOnly, Public } from '../auth/index.js';
 import { ZodValidationPipe } from '../platform/index.js';
@@ -110,8 +112,19 @@ export class OperatorController {
     @Body(new ZodValidationPipe(createOrganisationSchema)) body: CreateOrganisationBody,
     @CurrentOperator() operator: OperatorContext,
     @Client() client: ClientInfo,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.organisations.create(body, operator, client);
+    // ED-86: left out, the language and regional format of the operator's browser
+    const browser = regionalDefaults(acceptLanguage, LANGUAGE_CODES);
+    return this.organisations.create(
+      {
+        ...body,
+        language: body.language ?? browser.language,
+        locale: body.locale ?? browser.locale,
+      },
+      operator,
+      client,
+    );
   }
 
   @Post('organisations/:id/resend-invitation')

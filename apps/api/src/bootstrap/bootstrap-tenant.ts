@@ -1,7 +1,14 @@
-import { initialTimeZone } from '@assettracker/schemas';
+import {
+  DEFAULT_LANGUAGE,
+  DEFAULT_LOCALE,
+  initialTimeZone,
+  normaliseLanguage,
+  normaliseLocale,
+} from '@assettracker/schemas';
 import { z } from 'zod';
 import { generateToken, hashToken, type IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { availableLanguages } from '../languages/index.js';
 import { offerOnboarding } from '../onboarding/index.js';
 import {
   afterTenantCommit,
@@ -44,6 +51,21 @@ const inputSchema = z.object({
     .max(100)
     .nullish()
     .transform((v) => initialTimeZone(v)),
+  /**
+   * ED-86: the organisation's language and regional format, usually from the creating browser (`Accept-Language`,
+   * or what the person chose on the sign-up page). Never refused: a language that is not of the list or not switched
+   * on gives English, a format not of the list gives `en-IN`.
+   */
+  language: z
+    .string()
+    .max(35)
+    .nullish()
+    .transform((v) => normaliseLanguage(v) ?? DEFAULT_LANGUAGE),
+  locale: z
+    .string()
+    .max(35)
+    .nullish()
+    .transform((v) => normaliseLocale(v) ?? DEFAULT_LOCALE),
 });
 export type BootstrapTenantInput = z.input<typeof inputSchema>;
 
@@ -145,6 +167,11 @@ async function bootstrapOnce(
       await trx.$executeRaw`select app.provision_tenant(${tenantId}::uuid, ${input.name}, ${slug}, ${input.baseCurrency}, 'us-1')`;
       // ED-84: the new organisation's day and mail hour follow its zone
       await trx.$executeRaw`update app.tenant set time_zone = ${input.timeZone} where id = ${tenantId}::uuid`;
+      // ED-86: its language (only one the operator switched on) and regional format
+      const language = (await availableLanguages(trx)).includes(input.language)
+        ? input.language
+        : DEFAULT_LANGUAGE;
+      await trx.$executeRaw`update app.tenant set language = ${language}, locale = ${input.locale} where id = ${tenantId}::uuid`;
     }
     await ensureDefaultCategories(trx, tenantId);
     // M2-TAG-02: the fixed label templates (own function, idempotent; also fills a tenant that lacks them)
@@ -160,7 +187,13 @@ async function bootstrapOnce(
       );
       // audit_log is a partitioned table: written with a tagged-template raw statement.
       const diff = JSON.stringify({
-        after: { name: input.name, slug, adminEmail: input.adminEmail, time_zone: input.timeZone },
+        after: {
+          name: input.name,
+          slug,
+          adminEmail: input.adminEmail,
+          time_zone: input.timeZone,
+          locale: input.locale,
+        },
       });
       await trx.$executeRaw`
         insert into app.audit_log (id, tenant_id, actor_type, action, entity_type, entity_id, diff)

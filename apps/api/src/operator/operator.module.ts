@@ -10,6 +10,8 @@ import { OperatorAuthService } from './operator-auth.service.js';
 import { OPERATOR_DB, type OperatorDb } from './operator-db.js';
 import { OperatorOrganisationsService } from './operator-organisations.service.js';
 import { OperatorPaymentsController } from './operator-payments.controller.js';
+import { OperatorLanguagesController } from './operator-languages.controller.js';
+import { OperatorLanguagesService } from './operator-languages.service.js';
 import { OperatorPaymentsService } from './operator-payments.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
 import { SupportAccessModule } from '../support-access/index.js';
@@ -29,7 +31,12 @@ import { OperatorGuard } from './operator.guard.js';
   // ED-82: the support console (AuthModule for the support cookie, SupportAccessModule for the organisation's half);
   // 0.7.2: BillingModule for an operator's refund (the payments engine, on the sign-in pool)
   imports: [AuthModule, SupportAccessModule, BillingModule],
-  controllers: [OperatorController, OperatorSupportController, OperatorPaymentsController],
+  controllers: [
+    OperatorController,
+    OperatorSupportController,
+    OperatorPaymentsController,
+    OperatorLanguagesController,
+  ],
   providers: [
     {
       provide: OPERATOR_DB,
@@ -49,6 +56,7 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorOrganisationsService,
     OperatorPlansService,
     OperatorPaymentsService,
+    OperatorLanguagesService,
     OperatorSupportService,
     OperatorSupportRequestsService,
     { provide: APP_GUARD, useClass: OperatorGuard },

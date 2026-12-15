@@ -38,9 +38,13 @@ import {
 } from '../control-plane/index.js';
 import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { mailText } from '../mail/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import { asBytes, TenancyService } from '../tenancy/index.js';
+
+/** ED-86: the new organisation's language and regional format (the sign-up page's choice, else the browser's). */
+type RegionalChoice = { language?: string; locale?: string };
 
 const DAY_MS = 86_400_000;
 /** A form older than this is refused with a field error (the person reloads the page). */
@@ -396,7 +400,7 @@ export class SignupService implements SignupResumer {
       if (Math.random() < 0.01) await this.sweep(itx);
       return displayName;
     });
-    await this.mailVerification(email, name, token);
+    await this.mailVerification(email, name, token, client.acceptLanguage);
     return accepted(email);
   }
 
@@ -447,7 +451,7 @@ export class SignupService implements SignupResumer {
       });
       return waiting;
     });
-    if (row) await this.mailVerification(email, row.display_name, token);
+    if (row) await this.mailVerification(email, row.display_name, token, client.acceptLanguage);
     return accepted(email);
   }
 
@@ -774,6 +778,7 @@ export class SignupService implements SignupResumer {
     organisationName: string,
     client: ClientInfo,
     timeZone?: string,
+    regional?: RegionalChoice,
   ) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
@@ -790,7 +795,7 @@ export class SignupService implements SignupResumer {
       throw this.secondFree(row.email, name);
     }
     await this.assertCreateLimits(row.email, client);
-    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone);
+    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone, regional);
   }
 
   /**
@@ -809,6 +814,7 @@ export class SignupService implements SignupResumer {
       interval?: BillingInterval;
       payment?: CheckoutPayment;
       timeZone?: string;
+      regional?: RegionalChoice;
       phone?: string;
       method?: MandateMethod;
     } = {},
@@ -854,6 +860,7 @@ export class SignupService implements SignupResumer {
         subscriptionRowId: paid.id,
       },
       opts.timeZone,
+      opts.regional,
     );
   }
   /** The second step: join an organisation that invited the verified email; signed in there. */
@@ -925,6 +932,9 @@ export class SignupService implements SignupResumer {
       plan?: 'free' | CardPlanKey;
       interval?: BillingInterval;
       time_zone?: string | undefined;
+      // ED-86: resolved by the controller (the body, else Accept-Language)
+      language?: string | undefined;
+      locale?: string | undefined;
       razorpay_payment_id?: string;
       razorpay_order_id?: string;
       razorpay_subscription_id?: string;
@@ -1023,6 +1033,8 @@ export class SignupService implements SignupResumer {
           signupId: id,
           plan,
           timeZone: input.time_zone,
+          language: input.language,
+          locale: input.locale,
         },
         holder,
       );
@@ -1076,12 +1088,21 @@ export class SignupService implements SignupResumer {
     return `${base}/signup/verify?token=${encodeURIComponent(token)}`;
   }
 
-  private async mailVerification(email: string, name: string, token: string): Promise<void> {
+  /** ED-86: in the language of the browser that signed up (no organisation exists yet). */
+  private async mailVerification(
+    email: string,
+    name: string,
+    token: string,
+    acceptLanguage?: string | null,
+  ): Promise<void> {
+    const { language } = this.mailer.regionalOfBrowser(acceptLanguage);
+    const t = mailText(language);
     await this.mailer.send(email, {
-      title: 'Confirm your email for Asset Tracker',
-      body: `Hello ${name}, confirm your email address to finish signing up to Asset Tracker. Then create your organisation, or join one that invited you. The link works for ${this.config.SIGNUP_LINK_HOURS} hours. If you did not sign up, ignore this email.`,
+      title: t('signup.verify.title'),
+      body: t('signup.verify.body', { name, hours: this.config.SIGNUP_LINK_HOURS }),
       url: this.link(token),
-      ctaLabel: 'Confirm your email',
+      ctaLabel: t('signup.verify.cta'),
+      language,
     });
   }
 
@@ -1262,6 +1283,9 @@ export class SignupService implements SignupResumer {
       plan: PlanChoice;
       /** ED-84: the creating browser's zone (Asia/Kolkata when missing or unknown). */
       timeZone?: string | undefined;
+      /** ED-86: the language and regional format chosen or sent by the browser (English and en-IN otherwise). */
+      language?: string | undefined;
+      locale?: string | undefined;
     },
     holder: { tenantId: string | null },
   ): Promise<{ tenantId: string; slug: string; invitationToken: string }> {
@@ -1275,6 +1299,8 @@ export class SignupService implements SignupResumer {
           adminName: input.displayName,
           slug: await this.freeSlug(input.organisationName),
           timeZone: input.timeZone ?? null,
+          language: input.language ?? null,
+          locale: input.locale ?? null,
         },
       );
     }
@@ -1327,6 +1353,7 @@ export class SignupService implements SignupResumer {
     client: ClientInfo,
     plan: PlanChoice,
     timeZone?: string,
+    regional?: RegionalChoice,
   ) {
     const passwordHash = await this.claim(row.id, { organisationName, plan: plan.plan });
     if (!passwordHash) throw this.alreadyUsed();
@@ -1340,6 +1367,7 @@ export class SignupService implements SignupResumer {
           signupId: row.id,
           plan,
           timeZone,
+          ...regional,
         },
         holder,
       );

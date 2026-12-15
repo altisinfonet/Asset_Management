@@ -23,6 +23,7 @@ import { SignupResumeHook } from './signup-resume.js';
 import { SupportSessionService } from './support-sessions.service.js';
 import { ThrottleService } from './throttle.service.js';
 import { UsersService } from './users.service.js';
+import { LanguagesController } from './languages.controller.js';
 
 /**
  * Identity and access (M1-AUTH): passwords, browser sessions, MFA, invitations, password reset, API
@@ -34,7 +35,7 @@ import { UsersService } from './users.service.js';
  * TenancyService, IdentityLookupService, ControlPlaneService.
  */
 @Module({
-  controllers: [AuthController, AccessController, MobileAuthController],
+  controllers: [AuthController, AccessController, MobileAuthController, LanguagesController],
   providers: [
     PolicyService,
     PasswordService,

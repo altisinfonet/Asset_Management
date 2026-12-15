@@ -55,6 +55,10 @@ const STYLES = `${XML_HEAD}<styleSheet xmlns="http://schemas.openxmlformats.org/
 
 function cellXml(ref: string, value: XlsxCell, style?: number): string {
   if (value === null || value === undefined) return '';
+  if (typeof value === 'object' && 'raw' in value) {
+    // ED-86: only a regional CSV makes these; written as text if one ever reaches a sheet
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xmlText(value.raw)}</t></is></c>`;
+  }
   if (typeof value === 'object') {
     const s = value.dateOnly ? STYLE.date : STYLE.datetime;
     return `<c r="${ref}" s="${s}"><v>${excelSerial(value.date)}</v></c>`;

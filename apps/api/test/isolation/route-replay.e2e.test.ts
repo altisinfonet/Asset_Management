@@ -1432,6 +1432,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'pre-tenant: always answers the same, no lookup result is revealed',
     'post /v1/auth/password/reset': 'pre-tenant: the single-use token is the credential',
     'get /v1/auth/password-policy': 'public: static policy',
+    'get /v1/languages':
+      'public: the languages of the product and their switches, no tenant data (ED-86)',
+    'get /v1/operator/languages':
+      'operator console (ED-58, ED-86): no tenant credential is accepted, control-plane rows only (test/languages)',
+    'patch /v1/operator/languages/:code':
+      'operator console (ED-58, ED-86): no tenant credential is accepted, control-plane rows only (test/languages)',
     'get /v1/auth/invitations/:token': 'pre-tenant: the single-use token is the credential',
     'post /v1/auth/invitations/accept': 'pre-tenant: the single-use token is the credential',
     'put /v1/files/:token':

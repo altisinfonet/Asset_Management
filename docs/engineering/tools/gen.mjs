@@ -6297,6 +6297,116 @@ S_.Me.required.push('mfa_policy');
 }
 // [PAYMENTS-072] END
 
+// [LOCALE] BEGIN - ED-86 (0.8.0, plan decision 37): the organisation's language and regional format, each person's
+// own, the languages the operator switched on, and the value format of CSV exports. Additive only.
+{
+  const LANG_CODES = ['en', 'hi', 'es', 'fr', 'de', 'ar'];
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const LANGUAGE_NOTE = 'A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.';
+  const LOCALE_NOTE = 'A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.';
+
+  S_.Language = obj({
+    code: en(LANG_CODES, { description: 'ISO 639-1 code: the value stored and the name of the clients\' message file.' }),
+    name: str({ examples: ['Deutsch'], description: 'The language\'s name in itself (pickers show it, so a person finds their own language).' }),
+    english_name: str({ examples: ['German'] }),
+    dir: en(['ltr', 'rtl'], { description: '`rtl` for Arabic: the web sets `<html dir>` from it.' }),
+    default_locale: str({ examples: ['de-DE'], description: 'The regional format a person of this language most likely uses (a starting point when nothing better is known).' }),
+    available: bool({ description: 'Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts.' }),
+    beta: bool({ description: 'A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is.' }),
+  }, ['code', 'name', 'english_name', 'dir', 'default_locale', 'available', 'beta'], { description: '[ED-86] One of the product\'s languages.' });
+  S_.LanguageList = obj({ data: arr(S('Language')) }, ['data']);
+  addOp('/v1/languages', 'get', {
+    tag: 'Auth', id: 'listLanguages', summary: 'The languages of the app', anon: true, noAuthError: true, hasId: false,
+    description: '[ED-86, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
+    success: { 200: okResp(200, 'The languages, in a fixed order (English first).', S('LanguageList'), { replay: false }) },
+  });
+
+  // ---- Me: the organisation's and the effective language and regional format (the phone app reads these too)
+  Object.assign(S_.Me.properties.tenant.properties, {
+    language: en(LANG_CODES, { description: '[ED-86, 0.8.0] The organisation\'s default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser\'s (`Accept-Language`) when available.' }),
+    locale: str({ examples: ['en-IN'], description: '[ED-86, 0.8.0] The organisation\'s regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser\'s.' }),
+  });
+  S_.Me.properties.tenant.required.push('language', 'locale');
+  Object.assign(S_.Me.properties, {
+    effective_language: en(LANG_CODES, { description: '[ED-86, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation\'s.' }),
+    effective_locale: str({ examples: ['en-IN'], description: '[ED-86, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation\'s (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.' }),
+  });
+  S_.Me.required.push('effective_language', 'effective_locale');
+
+  // ---- User: the person's own choices (read-only here; set with PATCH /v1/auth/me)
+  S_.User.properties.language = ro(nstr({ maxLength: 10, examples: ['de'], description: '[ED-86, 0.8.0] The person\'s own language; `null` = the organisation\'s. Set by the person with `PATCH /v1/auth/me`.' }));
+  S_.User.properties.locale = { ...S_.User.properties.locale, description: 'The person\'s own regional format (BCP 47, ED-86): how dates and numbers are shown to them; `null` = the organisation\'s. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation\'s is used).' };
+
+  // ---- PATCH /v1/auth/me
+  Object.assign(S_.MeUpdate.properties, {
+    language: nstr({ maxLength: 10, examples: ['de'], description: '[ED-86, 0.8.0] Your own language; `null` = the organisation\'s ("Same as the organisation"). ' + LANGUAGE_NOTE }),
+    locale: nstr({ maxLength: 35, examples: ['en-GB'], description: '[ED-86, 0.8.0] Your own regional format; `null` = the organisation\'s. ' + LOCALE_NOTE }),
+  });
+  {
+    const op = doc.paths['/v1/auth/me'].patch;
+    op.summary = 'Change your own preferences (time zone, language, regional format)';
+    op.description = op.description.replace('the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s).', 'the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-86) the language and the regional format of dates and numbers (`null` for any of them: the organisation\'s).').replace('the change of `timezone`', 'the change of `timezone`, `language`, `locale`').replace('(with `effective_time_zone`)', '(with `effective_time_zone`, `effective_language`, `effective_locale`)');
+    op.responses['422'].description = 'Not a time zone of the list (`/timezone`), not a language of the list or not available (`/language`, code `language-not-available`), or not a regional format of the list (`/locale`).';
+  }
+
+  // ---- Settings > Organisation
+  Object.assign(S_.OrganisationSettings.properties, {
+    language: en(LANG_CODES, { description: '[ED-86, 0.8.0] The organisation\'s default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.' }),
+    locale: str({ examples: ['en-IN'], description: '[ED-86, 0.8.0] The organisation\'s regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import\'s date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.' }),
+  });
+  S_.OrganisationSettings.required.push('language', 'locale');
+  Object.assign(S_.OrganisationSettingsUpdate.properties, {
+    language: str({ maxLength: 10, examples: ['en'], description: '[ED-86, 0.8.0] Optional: left out, unchanged. ' + LANGUAGE_NOTE }),
+    locale: str({ maxLength: 35, examples: ['en-IN'], description: '[ED-86, 0.8.0] Optional: left out, unchanged. ' + LOCALE_NOTE }),
+  });
+  {
+    const op = doc.paths['/v1/settings/organisation'].put;
+    op.summary = 'Change the organisation\'s name, currency, time zone, language and regional format';
+    op.description += ' Since 0.8.0 (ED-86) also the default language and regional format (each left out = unchanged); a person\'s own choices come first for them.';
+  }
+
+  // ---- a new organisation's language and regional format (sign-up, Create an organisation, the operator console)
+  const NEW_LANGUAGE = str({ maxLength: 35, examples: ['en'], description: '[ED-86, 0.8.0] The new organisation\'s language (what the sign-up page shows). Left out: the first available language of the browser\'s `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.' });
+  const NEW_LOCALE = str({ maxLength: 35, examples: ['en-IN'], description: '[ED-86, 0.8.0] The new organisation\'s regional format. Left out: the first format of the list that the browser\'s `Accept-Language` names, else its language\'s usual one. Never refused: a value not of the list gives `en-IN`.' });
+  for (const name of ['SignupOrganisationCreate', 'SignupCheckout', 'NewOrganisationCreate', 'OperatorOrganisationCreate']) {
+    Object.assign(S_[name].properties, { language: NEW_LANGUAGE, locale: NEW_LOCALE });
+  }
+
+  // ---- CSV exports in the organisation's regional format
+  S_.ExportCreate.properties.value_format = en(['iso', 'regional'], { default: 'iso', description: '[ED-86, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation\'s regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.' });
+  S_.Export.properties.value_format = en(['iso', 'regional'], { description: '[ED-86, 0.8.0] The value format the export was requested with.' });
+
+  // ---- the operator switches the languages
+  S_.OperatorLanguage = obj({
+    ...S_.Language.properties,
+    updated_at: ndt({ description: 'The last change of the switches (null: never changed).' }),
+    updated_by: nstr({ description: 'The email of the operator who made it.' }),
+  }, [...S_.Language.required, 'updated_at', 'updated_by']);
+  S_.OperatorLanguageList = obj({ data: arr(S('OperatorLanguage')) }, ['data']);
+  S_.OperatorLanguageUpdate = obj({
+    available: bool({ description: 'Offer the language to customers (English: always `true`, `false` is `422`).' }),
+    beta: bool({ description: 'Show it as "beta" (a machine translation not yet reviewed; English: never, `true` is `422`).' }),
+  }, [], { additionalProperties: false });
+  addOp('/v1/operator/languages', 'get', {
+    tag: 'Operator', id: 'listOperatorLanguages', summary: 'Languages', hasId: false, extensions: OPERATOR,
+    description: '[ED-86, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.',
+    problems: { 401: OP_401 },
+    success: { 200: okResp(200, 'The languages.', S('OperatorLanguageList'), { replay: false }) },
+  });
+  addOp('/v1/operator/languages/{code}', 'patch', {
+    tag: 'Operator', id: 'updateOperatorLanguage', summary: 'Switch a language on or off', hasId: true, idem: 'none', conflict: false, extensions: OPERATOR,
+    params: [{ name: 'code', in: 'path', required: true, schema: en(LANG_CODES), description: 'The language.' }],
+    description: '[ED-86, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation\'s language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).',
+    body: jsonBody(S('OperatorLanguageUpdate'), true, { available: true, beta: true }),
+    problems: { 401: OP_401, 403: OP_403, 404: { codes: ['not-found'], text: 'Not a language of the product, or the operator console is off.' }, 422: { codes: ['validation'], text: 'English switched off or marked beta (`source-language`), or a malformed body.' } },
+    success: { 200: okResp(200, 'The language.', S('OperatorLanguage'), { replay: false }) },
+  });
+  S_.OperatorAuditEvent.properties.action.enum.push('operator.language.updated');
+}
+// [LOCALE] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

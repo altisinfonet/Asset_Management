@@ -84,6 +84,8 @@ describe('contract coverage', () => {
         'setSignupPassword',
         'createSignupOrganisation',
         'joinSignupInvitation',
+        // ED-86: the languages of the app (the sign-in and sign-up pages read them)
+        'listLanguages',
         'checkoutSignup',
         // ED-79: Razorpay's webhook (the signature over the raw body is the credential; deprecated in ED-85)
         'receiveRazorpayWebhook',
@@ -137,6 +139,7 @@ describe('role x operation matrix', () => {
         'createOperatorOrganisation',
         'getOperatorMe',
         'listOperatorAuditEvents',
+        'listOperatorLanguages',
         'listOperatorOrganisations',
         'operatorLogout',
         'reactivateOperatorOrganisation',
@@ -166,6 +169,7 @@ describe('role x operation matrix', () => {
         'updateOperatorPaymentProvider',
         'removeOperatorPaymentProvider',
         'testOperatorPaymentProvider',
+        'updateOperatorLanguage',
         'enableOperatorPaymentProvider',
         'disableOperatorPaymentProvider',
         'getOperatorPaymentRouting',

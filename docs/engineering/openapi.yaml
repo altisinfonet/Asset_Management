@@ -6006,6 +6006,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 signup:
                   email: maria.lopez@example.org
                   email_verified: true
@@ -6189,6 +6190,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 signup:
                   email: maria.lopez@example.org
                   email_verified: true
@@ -6367,6 +6369,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 tenant:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                   name: Maria Lopez
@@ -6378,6 +6381,8 @@ paths:
                     logo_url: https://files.example.org/logo.png
                     accent_color: "#0F766E"
                   slug: oak-valley
+                  language: en
+                  locale: en-IN
                 default_company_id: 0193c1a0-a75a-75c1-8941-7daa58581aa5
                 effective_time_zone: Asia/Kolkata
                 permissions:
@@ -6415,6 +6420,8 @@ paths:
                   level: read_only
                   reason: Screen cracked.
                   expires_at: "2026-12-08T09:30:00Z"
+                effective_language: en
+                effective_locale: en-IN
         "401":
           description: "No session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
           headers:
@@ -6469,8 +6476,8 @@ paths:
       tags:
         - Auth
       operationId: updateMe
-      summary: Change your own preferences (time zone)
-      description: "[ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`). Answers the new `Me` (with `effective_time_zone`)."
+      summary: Change your own preferences (time zone, language, regional format)
+      description: "[ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-86) the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`)."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -6518,6 +6525,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 tenant:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                   name: Maria Lopez
@@ -6529,6 +6537,8 @@ paths:
                     logo_url: https://files.example.org/logo.png
                     accent_color: "#0F766E"
                   slug: oak-valley
+                  language: en
+                  locale: en-IN
                 default_company_id: 0193c1a0-a75a-75c1-8941-7daa58581aa5
                 effective_time_zone: Asia/Kolkata
                 permissions:
@@ -6566,6 +6576,8 @@ paths:
                   level: read_only
                   reason: Screen cracked.
                   expires_at: "2026-12-08T09:30:00Z"
+                effective_language: en
+                effective_locale: en-IN
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -6589,7 +6601,7 @@ paths:
             - forbidden
             - csrf-invalid
         "422":
-          description: "Not a time zone of the list (`/timezone`). Codes: `validation`."
+          description: Not a time zone of the list (`/timezone`), not a language of the list or not available (`/language`, code `language-not-available`), or not a regional format of the list (`/locale`).
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -7365,6 +7377,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 signup:
                   email: maria.lopez@example.org
                   email_verified: true
@@ -7843,6 +7856,7 @@ paths:
                     mfa_enabled: true
                     last_login_at: "2026-12-08T09:30:00Z"
                     person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                    language: de
                   tenant:
                     id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     slug: oak-valley
@@ -8019,6 +8033,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 tenant:
                   id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                   slug: oak-valley
@@ -8241,6 +8256,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 tenant:
                   slug: oak-valley
                   name: Oak Valley School
@@ -8455,6 +8471,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 tenant:
                   slug: oak-valley
                   name: Oak Valley School
@@ -9169,6 +9186,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 tenant:
                   slug: oak-valley
                   name: Oak Valley School
@@ -12134,6 +12152,7 @@ paths:
                 download_expires_at: "2026-12-08T09:30:00Z"
                 columns:
                   - Serial number
+                value_format: iso
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -12260,6 +12279,7 @@ paths:
                     download_expires_at: "2026-12-08T09:30:00Z"
                     columns:
                       - Serial number
+                    value_format: iso
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -12328,6 +12348,7 @@ paths:
                 download_expires_at: "2026-12-08T09:30:00Z"
                 columns:
                   - Serial number
+                value_format: iso
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -17504,6 +17525,47 @@ paths:
               -H 'If-Match: W/"7"' \
               -H "Content-Type: application/json" \
               -d '{"offset_x_mm":1.5,"offset_y_mm":1.5}'
+  /v1/languages:
+    get:
+      tags:
+        - Auth
+      operationId: listLanguages
+      summary: The languages of the app
+      description: "[ED-86, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`)."
+      security: []
+      responses:
+        "200":
+          description: The languages, in a fixed order (English first).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguageList"
+              example:
+                data:
+                  - code: en
+                    name: Deutsch
+                    english_name: German
+                    dir: ltr
+                    default_locale: de-DE
+                    available: true
+                    beta: true
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: curl -X GET "$AT_BASE_URL/v1/languages"
   /v1/licenses:
     get:
       tags:
@@ -22851,6 +22913,7 @@ paths:
               - operator.billing.provider_removed
               - operator.billing.routing_updated
               - operator.billing.payment_refunded
+              - operator.language.updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23038,6 +23101,7 @@ paths:
               - operator.billing.provider_removed
               - operator.billing.routing_updated
               - operator.billing.payment_refunded
+              - operator.language.updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23529,6 +23593,226 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/operator/funnel" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/languages:
+    get:
+      tags:
+        - Operator
+      operationId: listOperatorLanguages
+      summary: Languages
+      description: "[ED-86, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The languages.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorLanguageList"
+              example:
+                data:
+                  - code: en
+                    name: Deutsch
+                    english_name: German
+                    dir: ltr
+                    default_locale: de-DE
+                    available: true
+                    beta: true
+                    updated_at: "2026-12-08T09:30:00Z"
+                    updated_by: Oak Valley School updated by
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/languages" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/languages/{code}:
+    patch:
+      tags:
+        - Operator
+      operationId: updateOperatorLanguage
+      summary: Switch a language on or off
+      description: "[ED-86, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - en
+              - hi
+              - es
+              - fr
+              - de
+              - ar
+          description: The language.
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorLanguageUpdate"
+            example:
+              available: true
+              beta: true
+      responses:
+        "200":
+          description: The language.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorLanguage"
+              example:
+                code: en
+                name: Deutsch
+                english_name: German
+                dir: ltr
+                default_locale: de-DE
+                available: true
+                beta: true
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: Oak Valley School updated by
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Not a language of the product, or the operator console is off. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "English switched off or marked beta (`source-language`), or a malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PATCH "$AT_BASE_URL/v1/operator/languages/en" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"available":true,"beta":true}'
   /v1/operator/operators:
     get:
       tags:
@@ -32015,6 +32299,8 @@ paths:
                 name: Oak Valley School
                 base_currency: USD
                 time_zone: Asia/Kolkata
+                language: en
+                locale: en-IN
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -32033,11 +32319,11 @@ paths:
       tags:
         - Organisation
       operationId: putOrganisationSettings
-      summary: Change the organisation's name, currency and time zone
+      summary: Change the organisation's name, currency, time zone, language and regional format
       description: |-
         Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
 
-        Requires permission `organisation:manage`.
+        Requires permission `organisation:manage`. Since 0.8.0 (ED-86) also the default language and regional format (each left out = unchanged); a person's own choices come first for them.
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -32077,6 +32363,8 @@ paths:
                 name: Oak Valley School
                 base_currency: USD
                 time_zone: Asia/Kolkata
+                language: en
+                locale: en-IN
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -32627,6 +32915,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 signup:
                   email: maria.lopez@example.org
                   email_verified: true
@@ -32890,6 +33179,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 signup:
                   email: maria.lopez@example.org
                   email_verified: true
@@ -33093,6 +33383,7 @@ paths:
                   mfa_enabled: true
                   last_login_at: "2026-12-08T09:30:00Z"
                   person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
                 signup:
                   email: maria.lopez@example.org
                   email_verified: true
@@ -35782,6 +36073,7 @@ paths:
                     mfa_enabled: true
                     last_login_at: "2026-12-08T09:30:00Z"
                     person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                    language: de
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -35867,6 +36159,7 @@ paths:
                 mfa_enabled: true
                 last_login_at: "2026-12-08T09:30:00Z"
                 person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                language: de
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -35956,6 +36249,7 @@ paths:
                 mfa_enabled: true
                 last_login_at: "2026-12-08T09:30:00Z"
                 person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                language: de
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -36035,6 +36329,7 @@ paths:
                 mfa_enabled: true
                 last_login_at: "2026-12-08T09:30:00Z"
                 person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                language: de
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -36538,6 +36833,7 @@ paths:
                 mfa_enabled: true
                 last_login_at: "2026-12-08T09:30:00Z"
                 person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                language: de
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -36648,6 +36944,7 @@ paths:
                 mfa_enabled: true
                 last_login_at: "2026-12-08T09:30:00Z"
                 person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                language: de
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -44534,6 +44831,21 @@ components:
             slug:
               type: string
               description: "[ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation)."
+            language:
+              type: string
+              enum:
+                - en
+                - hi
+                - es
+                - fr
+                - de
+                - ar
+              description: "[ED-86, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available."
+            locale:
+              type: string
+              examples:
+                - en-IN
+              description: "[ED-86, 0.8.0] The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's."
           required:
             - id
             - name
@@ -44541,6 +44853,8 @@ components:
             - time_zone
             - branding
             - slug
+            - language
+            - locale
         default_company_id:
           type: string
           format: uuid
@@ -44628,6 +44942,21 @@ components:
             - $ref: "#/components/schemas/SupportPrincipal"
             - type: "null"
           description: "[ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator (\"<name> (support)\", the operator's email) and `permissions` leave out everything a support session may never do."
+        effective_language:
+          type: string
+          enum:
+            - en
+            - hi
+            - es
+            - fr
+            - de
+            - ar
+          description: "[ED-86, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's."
+        effective_locale:
+          type: string
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`."
       required:
         - user
         - tenant
@@ -44638,6 +44967,8 @@ components:
         - session
         - mfa_policy
         - location_scope
+        - effective_language
+        - effective_locale
     SessionExpiry:
       type: object
       properties:
@@ -45015,6 +45346,7 @@ components:
           type:
             - string
             - "null"
+          description: "The person's own regional format (BCP 47, ED-86): how dates and numbers are shown to them; `null` = the organisation's. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation's is used)."
         timezone:
           type:
             - string
@@ -45043,6 +45375,15 @@ components:
             - "null"
           format: uuid
           description: "[M2-USR-03] The person record of this login account (every login has exactly one; see `POST /v1/people/{id}/link-user`). Filled by `/v1/users` and `/v1/me`; null in login responses."
+          readOnly: true
+        language:
+          type:
+            - string
+            - "null"
+          maxLength: 10
+          examples:
+            - de
+          description: "[ED-86, 0.8.0] The person's own language; `null` = the organisation's. Set by the person with `PATCH /v1/auth/me`."
           readOnly: true
       required:
         - id
@@ -45422,6 +45763,22 @@ components:
           examples:
             - Europe/London
           description: Your own time zone for how times are shown to you; `null` = the organisation's. An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name or another letter case is stored under the current name; anything else is `422` at `/timezone`.
+        language:
+          type:
+            - string
+            - "null"
+          maxLength: 10
+          examples:
+            - de
+          description: "[ED-86, 0.8.0] Your own language; `null` = the organisation's (\"Same as the organisation\"). A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`."
+        locale:
+          type:
+            - string
+            - "null"
+          maxLength: 35
+          examples:
+            - en-GB
+          description: "[ED-86, 0.8.0] Your own regional format; `null` = the organisation's. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown."
       additionalProperties: false
       description: Your own preferences. Leave a field out to keep it.
     PersonLinkUserRequest:
@@ -46559,6 +46916,13 @@ components:
           maxItems: 60
           default: []
           description: "[M5-RPT-02] Report exports only (`422` otherwise): the columns to write, in this order; empty = every column. A money column always comes with the `currency` column."
+        value_format:
+          type: string
+          enum:
+            - iso
+            - regional
+          default: iso
+          description: "[ED-86, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation's regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC."
       required:
         - resource
       additionalProperties: false
@@ -46651,6 +47015,12 @@ components:
           items:
             type: string
           description: The report columns asked for (empty = every column; always empty for a list export).
+        value_format:
+          type: string
+          enum:
+            - iso
+            - regional
+          description: "[ED-86, 0.8.0] The value format the export was requested with."
       required:
         - id
         - resource
@@ -49800,10 +50170,27 @@ components:
           examples:
             - Asia/Kolkata
           description: "[ED-84, 0.6.9] The organisation's IANA time zone: its day (\"today\", overdue, due today, expiry and warranty alerts, the days, weeks and months of reports and date filters, the dates of exports) and the hour of its daily mails (about 08:00 there). Organisations from before 0.6.9 start on `Asia/Kolkata`; a new one takes the creating browser's zone."
+        language:
+          type: string
+          enum:
+            - en
+            - hi
+            - es
+            - fr
+            - de
+            - ar
+          description: "[ED-86, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`."
+        locale:
+          type: string
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`."
       required:
         - name
         - base_currency
         - time_zone
+        - language
+        - locale
     OrganisationSettingsUpdate:
       type: object
       properties:
@@ -49822,6 +50209,18 @@ components:
           examples:
             - Asia/Kolkata
           description: "[ED-84, 0.6.9] Optional: left out, the zone is unchanged (a client written before 0.6.9 keeps working). An IANA name of the shared list (`@assettracker/schemas` `TIME_ZONES`); an older name (`Asia/Calcutta`) or another letter case is stored under the current name; anything else is `422` at `/time_zone`. Stored times are never changed: only how they are read as days."
+        language:
+          type: string
+          maxLength: 10
+          examples:
+            - en
+          description: "[ED-86, 0.8.0] Optional: left out, unchanged. A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`."
+        locale:
+          type: string
+          maxLength: 35
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] Optional: left out, unchanged. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown."
       required:
         - name
         - base_currency
@@ -50317,6 +50716,18 @@ components:
           examples:
             - Asia/Kolkata
           description: "[ED-84, 0.6.9] The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation."
+        language:
+          type: string
+          maxLength: 35
+          examples:
+            - en
+          description: "[ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`."
+        locale:
+          type: string
+          maxLength: 35
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`."
       required:
         - name
         - owner_email
@@ -50385,6 +50796,7 @@ components:
             - operator.billing.provider_removed
             - operator.billing.routing_updated
             - operator.billing.payment_refunded
+            - operator.language.updated
         outcome:
           type: string
           enum:
@@ -52869,6 +53281,18 @@ components:
           examples:
             - Asia/Kolkata
           description: "[ED-84, 0.6.9] The browser's time zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`): the new organisation's day and mail hour follow it. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. Changed later in Settings > Organisation."
+        language:
+          type: string
+          maxLength: 35
+          examples:
+            - en
+          description: "[ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`."
+        locale:
+          type: string
+          maxLength: 35
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`."
       required:
         - token
         - organisation_name
@@ -52967,6 +53391,18 @@ components:
             - card
             - upi
           description: "How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`."
+        language:
+          type: string
+          maxLength: 35
+          examples:
+            - en
+          description: "[ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`."
+        locale:
+          type: string
+          maxLength: 35
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`."
       required:
         - token
         - plan
@@ -53130,6 +53566,18 @@ components:
             - card
             - upi
           description: "How the first payment sets up the saved payment method (0.7.1): `card` (a card e-mandate; needs the payer's mobile number: `phone`, or the billing details' `phone`) or `upi` (UPI AutoPay: renewals are approved in the payer's UPI app). One of `payment_methods`; left out: the provider's default (a provider restricted to one method uses it). A method the provider does not offer is `422` at `/method`; `card` without a mobile number `422` at `/phone`."
+        language:
+          type: string
+          maxLength: 35
+          examples:
+            - en
+          description: "[ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`."
+        locale:
+          type: string
+          maxLength: 35
+          examples:
+            - en-IN
+          description: "[ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`."
       required:
         - organisation_name
       additionalProperties: false
@@ -55704,6 +56152,142 @@ components:
         - refund
         - payment
         - replayed
+    Language:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - en
+            - hi
+            - es
+            - fr
+            - de
+            - ar
+          description: "ISO 639-1 code: the value stored and the name of the clients' message file."
+        name:
+          type: string
+          examples:
+            - Deutsch
+          description: The language's name in itself (pickers show it, so a person finds their own language).
+        english_name:
+          type: string
+          examples:
+            - German
+        dir:
+          type: string
+          enum:
+            - ltr
+            - rtl
+          description: "`rtl` for Arabic: the web sets `<html dir>` from it."
+        default_locale:
+          type: string
+          examples:
+            - de-DE
+          description: The regional format a person of this language most likely uses (a starting point when nothing better is known).
+        available:
+          type: boolean
+          description: "Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts."
+        beta:
+          type: boolean
+          description: 'A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is.'
+      required:
+        - code
+        - name
+        - english_name
+        - dir
+        - default_locale
+        - available
+        - beta
+      description: "[ED-86] One of the product's languages."
+    LanguageList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Language"
+      required:
+        - data
+    OperatorLanguage:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+            - en
+            - hi
+            - es
+            - fr
+            - de
+            - ar
+          description: "ISO 639-1 code: the value stored and the name of the clients' message file."
+        name:
+          type: string
+          examples:
+            - Deutsch
+          description: The language's name in itself (pickers show it, so a person finds their own language).
+        english_name:
+          type: string
+          examples:
+            - German
+        dir:
+          type: string
+          enum:
+            - ltr
+            - rtl
+          description: "`rtl` for Arabic: the web sets `<html dir>` from it."
+        default_locale:
+          type: string
+          examples:
+            - de-DE
+          description: The regional format a person of this language most likely uses (a starting point when nothing better is known).
+        available:
+          type: boolean
+          description: "Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts."
+        beta:
+          type: boolean
+          description: 'A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is.'
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The last change of the switches (null: never changed)."
+        updated_by:
+          type:
+            - string
+            - "null"
+          description: The email of the operator who made it.
+      required:
+        - code
+        - name
+        - english_name
+        - dir
+        - default_locale
+        - available
+        - beta
+        - updated_at
+        - updated_by
+    OperatorLanguageList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperatorLanguage"
+      required:
+        - data
+    OperatorLanguageUpdate:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: "Offer the language to customers (English: always `true`, `false` is `422`)."
+        beta:
+          type: boolean
+          description: 'Show it as "beta" (a machine translation not yet reviewed; English: never, `true` is `422`).'
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:

@@ -5,16 +5,17 @@ import type { AppConfig } from '../config/env.js';
 import { PLANS, type CardPlanKey } from '../control-plane/index.js';
 import { IdentityDb, type IdentityTx } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
+import { mailDate, mailMoney, mailText } from '../mail/index.js';
 import { problem } from '../platform/index.js';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
 import { Prisma } from '../tenancy/index.js';
+import { invoiceTexts } from './invoice-texts.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
 import {
   documentNumber,
   financialYear,
   GST_STATES,
   indianDay,
-  money,
   splitTax,
   supplyOf,
   type SupplyType,
@@ -297,7 +298,8 @@ export class InvoiceService {
   }
 
   private async store(inv: InvoiceRow): Promise<Buffer> {
-    const pdf = await renderInvoicePdf(inv);
+    // ED-86: in the organisation's language and regional format at the time it is first rendered (then stored)
+    const pdf = await renderInvoicePdf(inv, await this.mailer.regionalFor(inv.tenant_id));
     const key = `tenants/${BILLING_DOCUMENTS_OWNER}/${inv.issued_on.toISOString().slice(0, 4)}/${inv.id}.pdf`;
     await this.storage.write(key, pdf, { contentType: 'application/pdf' });
     await this.identity.tx(
@@ -322,13 +324,20 @@ export class InvoiceService {
     }
     if (inv.emailed_at || !inv.customer.email) return;
     const credit = inv.kind === 'credit_note';
+    // ED-86: the organisation's language and regional format
+    const regional = await this.mailer.regionalFor(inv.tenant_id);
+    const t = mailText(regional.language);
+    const vars = {
+      number: inv.number,
+      amount: mailMoney(n(inv.amount_total), inv.currency, regional.locale),
+      description: inv.description,
+    };
     const sent = await this.mailer.send(inv.customer.email, {
-      title: credit ? `Credit note ${inv.number}` : `Invoice ${inv.number}`,
-      body: credit
-        ? `We issued credit note ${inv.number} of ${money(n(inv.amount_total), inv.currency)} for a refund. The refund reaches your account in 5-7 working days. Your invoices and credit notes are in Settings > Plan and billing > Invoices.`
-        : `Thank you for your payment of ${money(n(inv.amount_total), inv.currency)} for ${inv.description}. Your GST tax invoice ${inv.number} is in Settings > Plan and billing > Invoices (PDF).`,
+      title: t(credit ? 'billing.credit-note.title' : 'billing.invoice.title', vars),
+      body: t(credit ? 'billing.credit-note.body' : 'billing.invoice.body', vars),
       url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/settings/plan`,
-      ctaLabel: 'Open invoices',
+      ctaLabel: t('billing.cta.invoices'),
+      language: regional.language,
     });
     if (sent) {
       await this.identity.tx(
@@ -353,13 +362,19 @@ export class InvoiceService {
 }
 
 /** The GST tax invoice (or credit note) as a one-page A4 PDF. Pure apart from pdfkit; standard fonts (WinAnsi). */
-export async function renderInvoicePdf(inv: InvoiceRow): Promise<Buffer> {
+export async function renderInvoicePdf(
+  inv: InvoiceRow,
+  regional: { language?: string | null; locale?: string | null } = {},
+): Promise<Buffer> {
+  // ED-86: the texts in the organisation's language, days and amounts in its regional format
+  const t = invoiceTexts(regional.language);
+  const money = (minor: number, currency: string) => mailMoney(minor, currency, regional.locale);
   const doc = new PDFDocument({
     size: 'A4',
     margin: 50,
     compress: true,
     info: {
-      Title: `${inv.kind === 'credit_note' ? 'Credit note' : 'Tax invoice'} ${inv.number}`,
+      Title: t(inv.kind === 'credit_note' ? 'meta.credit' : 'meta.invoice', { number: inv.number }),
       Producer: 'Asset Tracker',
       Creator: 'Asset Tracker',
     },
@@ -372,26 +387,33 @@ export async function renderInvoicePdf(inv: InvoiceRow): Promise<Buffer> {
   });
   const credit = inv.kind === 'credit_note';
   const ascii = (s: string | null | undefined) => (s ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
-  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : '');
+  const day = (d: Date | null) => (d ? mailDate(d, regional.locale) : '');
   doc
     .font('Helvetica-Bold')
     .fontSize(16)
-    .text(credit ? 'CREDIT NOTE' : 'TAX INVOICE', { align: 'right' });
-  doc.font('Helvetica').fontSize(9).text('Original for recipient', { align: 'right' });
+    .text(t(credit ? 'title.credit' : 'title.invoice'), { align: 'right' });
+  doc.font('Helvetica').fontSize(9).text(t('original'), { align: 'right' });
   doc.moveDown();
   doc.font('Helvetica-Bold').fontSize(11).text(ascii(inv.supplier.legal_name));
   doc.font('Helvetica').fontSize(9).text(ascii(inv.supplier.address));
-  doc.text(`GSTIN: ${inv.supplier.gstin ?? 'not set'}`);
+  doc.text(t('gstin', { gstin: inv.supplier.gstin ?? t('gstin.unset') }));
   if (inv.supplier.state_code) {
-    doc.text(`State: ${GST_STATES[inv.supplier.state_code] ?? ''} (${inv.supplier.state_code})`);
+    doc.text(
+      t('state', {
+        name: GST_STATES[inv.supplier.state_code] ?? '',
+        code: inv.supplier.state_code,
+      }),
+    );
   }
   doc.moveDown();
-  doc.font('Helvetica-Bold').text(`${credit ? 'Credit note' : 'Invoice'} number: ${inv.number}`);
-  doc.font('Helvetica').text(`Date of issue: ${day(inv.issued_on)}`);
-  doc.text(`Place of supply: ${ascii(inv.place_of_supply)}`);
-  doc.text('Reverse charge: No');
+  doc
+    .font('Helvetica-Bold')
+    .text(t(credit ? 'number.credit' : 'number.invoice', { number: inv.number }));
+  doc.font('Helvetica').text(t('issued', { day: day(inv.issued_on) }));
+  doc.text(t('place-of-supply', { place: ascii(inv.place_of_supply) }));
+  doc.text(t('reverse-charge'));
   doc.moveDown();
-  doc.font('Helvetica-Bold').text('Bill to');
+  doc.font('Helvetica-Bold').text(t('bill-to'));
   const c = inv.customer;
   doc.font('Helvetica').text(ascii(c.legal_name));
   for (const line of [
@@ -401,24 +423,25 @@ export async function renderInvoicePdf(inv: InvoiceRow): Promise<Buffer> {
   ]) {
     if (line) doc.text(ascii(line));
   }
-  if (c.state_code) doc.text(`State: ${GST_STATES[c.state_code] ?? ''} (${c.state_code})`);
-  if (c.country && c.country !== 'IN') doc.text(`Country: ${c.country}`);
-  doc.text(`GSTIN: ${c.gstin ?? 'Unregistered'}`);
+  if (c.state_code)
+    doc.text(t('state', { name: GST_STATES[c.state_code] ?? '', code: c.state_code }));
+  if (c.country && c.country !== 'IN') doc.text(t('country', { country: c.country }));
+  doc.text(t('gstin', { gstin: c.gstin ?? t('gstin.unregistered') }));
   doc.moveDown();
   const rows: Array<[string, string]> = [
-    [`${ascii(inv.description)}  (SAC ${inv.sac})`, money(n(inv.amount_taxable), inv.currency)],
+    [
+      t('line', { description: ascii(inv.description), sac: inv.sac }),
+      money(n(inv.amount_taxable), inv.currency),
+    ],
   ];
   const rate = inv.tax_rate_bp / 100;
   if (inv.supply_type === 'intra_state') {
-    rows.push([`CGST @ ${rate / 2}%`, money(n(inv.cgst), inv.currency)]);
-    rows.push([`SGST @ ${rate / 2}%`, money(n(inv.sgst), inv.currency)]);
+    rows.push([t('cgst', { rate: rate / 2 }), money(n(inv.cgst), inv.currency)]);
+    rows.push([t('sgst', { rate: rate / 2 }), money(n(inv.sgst), inv.currency)]);
   } else if (inv.supply_type === 'inter_state') {
-    rows.push([`IGST @ ${rate}%`, money(n(inv.igst), inv.currency)]);
+    rows.push([t('igst', { rate }), money(n(inv.igst), inv.currency)]);
   } else {
-    rows.push([
-      'IGST @ 0% (export of services under LUT, without payment of IGST)',
-      money(0, inv.currency),
-    ]);
+    rows.push([t('igst.export'), money(0, inv.currency)]);
   }
   const x = 50;
   const w = doc.page.width - 100;
@@ -435,24 +458,19 @@ export async function renderInvoicePdf(inv: InvoiceRow): Promise<Buffer> {
     .stroke();
   doc.moveDown(0.6);
   const ty = doc.y;
-  doc.font('Helvetica-Bold').text(credit ? 'Total credited' : 'Total', x, ty, { width: w - 130 });
+  doc
+    .font('Helvetica-Bold')
+    .text(t(credit ? 'total.credit' : 'total.invoice'), x, ty, { width: w - 130 });
   doc.text(money(n(inv.amount_total), inv.currency), x + w - 130, ty, {
     width: 130,
     align: 'right',
   });
   doc.moveDown(2);
   doc.font('Helvetica').fontSize(8);
-  doc.text(
-    credit
-      ? 'Issued for a refund of the payment of the original invoice.'
-      : 'Paid online. This is a computer-generated invoice.',
-    x,
-    doc.y,
-    { width: w },
-  );
+  doc.text(t(credit ? 'note.credit' : 'note.invoice'), x, doc.y, { width: w });
   doc.moveDown(2);
-  doc.text(`For ${ascii(inv.supplier.legal_name)}`, { width: w, align: 'right' });
-  doc.text('Authorised signatory', { width: w, align: 'right' });
+  doc.text(t('for', { supplier: ascii(inv.supplier.legal_name) }), { width: w, align: 'right' });
+  doc.text(t('signatory'), { width: w, align: 'right' });
   doc.end();
   await finished;
   return Buffer.concat(chunks);

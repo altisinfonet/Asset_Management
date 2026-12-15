@@ -48,6 +48,8 @@ export const OPERATOR_ACTIONS = [
   'operator.billing.routing_updated',
   // 0.7.2 (ED-85 phase 2): an operator's refund of a paid payment, with its reason and credit note
   'operator.billing.payment_refunded',
+  // ED-86 (0.8.0): a language switched on or off, or marked beta
+  'operator.language.updated',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

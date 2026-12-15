@@ -11,6 +11,8 @@ import {
   type TenantStatus,
 } from '../control-plane/index.js';
 import { generateToken, hashToken, IdentityDb } from '../identity/index.js';
+import { recipientRegional } from '../languages/index.js';
+import { mailTime } from '../mail/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import {
   ApiProblem,
@@ -24,7 +26,15 @@ import {
 } from '../platform/index.js';
 import type { GuideStatus } from '../onboarding/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
-import { afterTenantCommit, asBytes, Prisma, TenancyService, type Tx } from '../tenancy/index.js';
+import {
+  afterTenantCommit,
+  asBytes,
+  currentTenantTx,
+  Prisma,
+  TenancyService,
+  tenantTimeZone,
+  type Tx,
+} from '../tenancy/index.js';
 import { type OperatorAction, OperatorAuditService } from './operator-audit.service.js';
 import type { OperatorContext } from './operator-context.js';
 import { operatorPlanDto, OperatorPlansService } from './operator-plans.service.js';
@@ -80,6 +90,9 @@ export interface CreateOrganisationInput {
   slug?: string;
   base_currency?: string;
   time_zone?: string;
+  /** ED-86 */
+  language?: string;
+  locale?: string;
 }
 
 type DirectoryRow = {
@@ -481,6 +494,8 @@ export class OperatorOrganisationsService {
             slug,
             baseCurrency: input.base_currency,
             timeZone: input.time_zone ?? null,
+            language: input.language ?? null,
+            locale: input.locale ?? null,
           },
           {
             // Inside the bootstrap transaction (ADR 0004): the invitation mail exists iff the organisation does.
@@ -686,7 +701,8 @@ export class OperatorOrganisationsService {
     return this.get(tenantId);
   }
 
-  private sendInvitation(input: {
+  /** In the new organisation's transaction: its language, regional format and zone (ED-84, ED-86). */
+  private async sendInvitation(input: {
     to: string;
     tenantName: string;
     inviteeName: string;
@@ -694,14 +710,17 @@ export class OperatorOrganisationsService {
     expiresAt: Date;
   }): Promise<void> {
     const base = this.config.WEB_BASE_URL.replace(/\/+$/, '');
+    const trx = currentTenantTx();
+    const regional = await recipientRegional(trx, { email: input.to });
     return this.mail.send({
       to: input.to,
       template: 'auth.invitation',
+      locale: regional.language,
       data: {
         tenantName: input.tenantName.slice(0, 120),
         inviteeName: input.inviteeName.slice(0, 120),
         acceptUrl: `${base}/invitation?token=${encodeURIComponent(input.token)}`,
-        expiresAt: input.expiresAt.toISOString(),
+        expiresAt: mailTime(input.expiresAt, await tenantTimeZone(trx), regional.locale),
       },
     });
   }

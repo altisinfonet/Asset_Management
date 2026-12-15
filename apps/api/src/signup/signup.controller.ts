@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Header, HttpCode, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, Headers, HttpCode, Post, Res } from '@nestjs/common';
+import { LANGUAGE_CODES, regionalDefaults } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -26,6 +27,26 @@ const invitationId = z.uuid();
  * of the list is used (under its current IANA name), anything else gives `Asia/Kolkata`.
  */
 const browserTimeZone = z.string().max(100).optional();
+/**
+ * [LOCALE] ED-86: the new organisation's language and regional format, as the sign-up page chose them; left out, the
+ * browser's `Accept-Language`. Never refused: what is not of the lists (or a language not switched on) gives English
+ * and `en-IN`.
+ */
+const browserLanguage = z.string().max(35).optional();
+const browserLocale = z.string().max(35).optional();
+const regional = { language: browserLanguage, locale: browserLocale };
+
+/** ED-86: the body's choice, else the browser's `Accept-Language` (the bootstrap keeps only what is valid and on). */
+export function regionalChoice(
+  body: { language?: string | undefined; locale?: string | undefined },
+  acceptLanguage: string | undefined,
+): { language: string; locale: string } {
+  const fromBrowser = regionalDefaults(acceptLanguage, LANGUAGE_CODES);
+  return {
+    language: body.language ?? fromBrowser.language,
+    locale: body.locale ?? fromBrowser.locale,
+  };
+}
 
 export const signupSchema = z.strictObject({
   display_name: z.string().trim().min(1).max(200),
@@ -40,6 +61,7 @@ export const signupOrganisationSchema = z.strictObject({
   token,
   organisation_name: organisationName,
   time_zone: browserTimeZone,
+  ...regional,
 });
 export const signupPasswordSchema = z.strictObject({
   token,
@@ -116,6 +138,7 @@ export const signupCheckoutSchema = z
     plan: z.enum(['starter', 'pro']),
     organisation_name: organisationName.optional(),
     time_zone: browserTimeZone,
+    ...regional,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -124,6 +147,7 @@ export const newOrganisationSchema = z
     organisation_name: organisationName,
     plan: z.enum(['free', 'starter', 'pro']).optional(),
     time_zone: browserTimeZone,
+    ...regional,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
@@ -223,12 +247,14 @@ export class SignupController {
     body: z.infer<typeof signupOrganisationSchema>,
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
     const result = await this.signups.createOrganisation(
       body.token,
       body.organisation_name,
       client,
       body.time_zone,
+      regionalChoice(body, acceptLanguage),
     );
     withCookie(reply, result.cookie);
     return result.body;
@@ -256,6 +282,7 @@ export class SignupController {
     @Body(new ZodValidationPipe(signupCheckoutSchema)) body: z.infer<typeof signupCheckoutSchema>,
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
     const result = await this.signups.checkout(
       body.token,
@@ -267,6 +294,7 @@ export class SignupController {
         ...(body.phone ? { phone: body.phone } : {}),
         ...(body.method ? { method: body.method } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
+        regional: regionalChoice(body, acceptLanguage),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },
     );
@@ -303,8 +331,13 @@ export class NewOrganisationController {
     @Client() client: ClientInfo,
     @Body(new ZodValidationPipe(newOrganisationSchema)) body: z.infer<typeof newOrganisationSchema>,
     @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    const result = await this.signups.createInApp(auth, body, client);
+    const result = await this.signups.createInApp(
+      auth,
+      { ...body, ...regionalChoice(body, acceptLanguage) },
+      client,
+    );
     if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);
     withCookie(reply, result.cookie);
     return result.body;

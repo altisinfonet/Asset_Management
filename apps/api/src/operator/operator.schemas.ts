@@ -101,6 +101,9 @@ export const createOrganisationSchema = z
       .optional(),
     /** ED-84: the creating browser's zone; a name not in the list gives Asia/Kolkata (never refused). */
     time_zone: z.string().max(100).optional(),
+    /** ED-86: the language and regional format; not of the lists (or a language not switched on): en, en-IN. */
+    language: z.string().max(35).optional(),
+    locale: z.string().max(35).optional(),
   })
   .strict();
 export type CreateOrganisationBody = z.infer<typeof createOrganisationSchema>;
@@ -239,3 +242,10 @@ export type UnfinishedResolveBody = z.infer<typeof unfinishedResolveSchema>;
 export const funnelQuery = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
+
+/** ED-86: `PATCH /v1/operator/languages/{code}`: switch a language on or off, mark it beta (both optional). */
+export const operatorLanguageUpdateSchema = z
+  .object({ available: z.boolean().optional(), beta: z.boolean().optional() })
+  .strict();
+export type OperatorLanguageUpdateBody = z.infer<typeof operatorLanguageUpdateSchema>;
+export const languageCodeParam = z.object({ code: z.string().regex(/^[a-z]{2,3}$/) }).strict();

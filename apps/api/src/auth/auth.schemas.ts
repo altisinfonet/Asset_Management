@@ -1,4 +1,4 @@
-import { normaliseTimeZone } from '@assettracker/schemas';
+import { normaliseLanguage, normaliseLocale, normaliseTimeZone } from '@assettracker/schemas';
 import { z } from 'zod';
 
 /** Request bodies of the auth and access endpoints (openapi `components.schemas`). Strict: unknown fields are a 422. */
@@ -75,9 +75,35 @@ const timezoneField = z
   .transform((v) => normaliseTimeZone(v)!)
   .nullable();
 
-/** `PATCH /v1/auth/me` (ED-84): the signed-in person's own preferences. */
+/**
+ * ED-86: a language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; whether it is switched on is checked against the
+ * database by the service) and a regional format of the list (`en-IN`, `de-DE`...), stored under its canonical case.
+ */
+export const languageField = z
+  .string()
+  .trim()
+  .max(10)
+  .refine(
+    (v) => normaliseLanguage(v) !== null,
+    'This is not a language of the app: use en, hi, es, fr, de or ar.',
+  )
+  .transform((v) => normaliseLanguage(v)!);
+export const regionalFormatField = z
+  .string()
+  .trim()
+  .max(35)
+  .refine(
+    (v) => normaliseLocale(v) !== null,
+    'This is not a regional format we know: use one of the list, such as en-IN, en-GB or de-DE.',
+  )
+  .transform((v) => normaliseLocale(v)!);
+
+/** `PATCH /v1/auth/me` (ED-84, ED-86): the signed-in person's own preferences. */
 export const meUpdateSchema = z.strictObject({
   timezone: timezoneField.optional(),
+  // ED-86: null = the organisation's
+  language: languageField.nullable().optional(),
+  locale: regionalFormatField.nullable().optional(),
 });
 export type MeUpdateBody = z.output<typeof meUpdateSchema>;
 

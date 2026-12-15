@@ -1886,7 +1886,7 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
       expect(soon).toHaveLength(1);
       expect(soon[0]!.title).toBe(`Due back soon: ${devs[0]!.tag}`);
       // the date as the screens write it ("Dec 10, 2026", B.64), never the ISO day
-      expect(soon[0]!.body).toContain(formatDay(due, 'en'));
+      expect(soon[0]!.body).toContain(formatDay(due, 'en-IN'));
       expect(soon[0]!.body).not.toContain(due);
       // extending the loan moves the due date: the reminder fires again for the new date
       const ext = await alert.admin.post(`/v1/loans/${l.body.assignment.id}/extend`, {

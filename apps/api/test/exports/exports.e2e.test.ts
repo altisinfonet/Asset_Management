@@ -401,6 +401,46 @@ describe.skipIf(!dbEnabled)(`exports (${mode})`, () => {
     expect((await manager.client.get('/v1/exports/not-a-uuid')).status).toBe(400);
   });
 
+  it("ED-86: value_format regional writes the organisation's day order and decimal comma (; between columns); text never changes", async () => {
+    await ownerTenantSql(t.tenantId, `update app.tenant set locale = 'de-DE'`);
+    try {
+      const tag = `REG-${unique('x').slice(-6)}`;
+      await newAsset(a(), b.categoryId, {
+        asset_tag: tag,
+        // a serial that looks like a number stays exactly as written
+        serial: '10.5',
+        purchase_cost: { amount_minor: 123450, currency: 'EUR' },
+        purchase_date: '2026-03-04',
+      });
+      const regional = await request(a(), {
+        resource: 'assets',
+        filters: { q: tag },
+        value_format: 'regional',
+      });
+      expect((await a().get(`/v1/exports/${regional.id}`)).body.value_format).toBe('regional');
+      await runJob(regional.id);
+      const text = (await download(a(), regional.id)).raw.body.toString('utf8');
+      const [header, row] = text.replace(/^﻿/, '').split('\r\n');
+      expect(header!.split(';')).toContain('purchase_cost');
+      const cells = row!.split(';');
+      const at = (name: string) => cells[header!.split(';').indexOf(name)];
+      expect(at('purchase_date')).toBe('04.03.2026');
+      expect(at('purchase_cost')).toBe('1234,50');
+      expect(at('serial')).toBe('10.5');
+
+      // the machine format (the default) is unchanged
+      const iso = await request(a(), { resource: 'assets', filters: { q: tag } });
+      await runJob(iso.id);
+      const { rows } = await download(a(), iso.id);
+      const col = (name: string) => rows[1]![rows[0]!.indexOf(name)];
+      expect(col('purchase_date')).toBe('2026-03-04');
+      expect(col('purchase_cost')).toBe('1234.50');
+      expect((await a().get(`/v1/exports/${iso.id}`)).body.value_format).toBe('iso');
+    } finally {
+      await ownerTenantSql(t.tenantId, `update app.tenant set locale = 'en-IN'`);
+    }
+  });
+
   it('records a sentence when the filters stop being valid, writes no file and does not retry', async () => {
     const category = (await a().post('/v1/categories', { name: unique('Cat'), tag_prefix: 'GON-' }))
       .body;

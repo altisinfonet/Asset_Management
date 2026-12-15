@@ -109,6 +109,51 @@ export const en: Catalogue = {
   'support.request-received.reply':
     'We reply by email to this address. If you write to us about it again, please mention {reference}.',
   'support.request-received.copy': 'A copy of your message:',
+
+  // ED-86: the control-plane mails (rendered with `notification.message`): the sign-up's confirmation link and the
+  // payer's billing mails. `{amount}` and `{day}` values are formatted in the recipient's regional format first.
+  'signup.verify.title': 'Confirm your email for {product}',
+  'signup.verify.body':
+    'Hello {name}, confirm your email address to finish signing up to {product}. Then create your organisation, or join one that invited you. The link works for {hours} hours. If you did not sign up, ignore this email.',
+  'signup.verify.cta': 'Confirm your email',
+  'billing.cta.plan': 'Open Plan and billing',
+  'billing.cta.pay': 'Pay now',
+  'billing.cta.choose': 'Choose a plan',
+  'billing.cta.approve': 'Approve your renewal',
+  'billing.cta.invoices': 'Open invoices',
+  'billing.cta.signup': 'Sign up again',
+  'billing.payment-failed.title': 'The payment of your {plan} plan failed',
+  'billing.payment-failed.body':
+    'We could not charge {amount} to your saved payment method ({reason}). {retry} You can pay now in Settings > Plan and billing. The plan keeps working until {graceEnd}; after that the Free limits apply.',
+  'billing.payment-failed.retry': 'We will try again on {day}.',
+  'billing.payment-failed.no-retry': 'We will not try again automatically.',
+  'billing.ended.title': 'Your {plan} plan has ended',
+  'billing.ended.body':
+    'The renewal of your {plan} plan was not paid, so the organisation is on the Free limits now. Nothing was deleted. Choose a plan again in Settings > Plan and billing at any time.',
+  'billing.approve.title': 'Approve your renewal',
+  'billing.approve.body':
+    'Your {plan} plan renews on {day} for {amount} (GST included where it applies). {why} Approve and pay the renewal in Settings > Plan and billing before {day} to keep the plan without a break.',
+  'billing.approve.why.limit':
+    'Indian card and UPI rules need your own approval for an automatic payment above INR 15,000, so we do not charge your saved payment method.',
+  'billing.approve.why.cannot': 'Your saved payment method cannot be charged.',
+  'billing.renews.title': 'Your {plan} plan renews on {day}',
+  'billing.renews.body':
+    'We have asked for {amount} to be charged to your saved payment method ({method}) for the period from {day}. Your bank or UPI app sends a notice at least 24 hours before the debit. To stop it, cancel the subscription in Settings > Plan and billing.',
+  'billing.renews.method': 'card or UPI',
+  'billing.grace.title': 'Your {plan} plan is in its grace period',
+  'billing.grace.body':
+    'The renewal due on {day} is not paid yet. The plan keeps working until {graceEnd}; after that the Free limits apply (nothing is deleted). Pay now in Settings > Plan and billing.',
+  'billing.invoice.title': 'Invoice {number}',
+  'billing.invoice.body':
+    'Thank you for your payment of {amount} for {description}. Your GST tax invoice {number} is in Settings > Plan and billing > Invoices (PDF).',
+  'billing.credit-note.title': 'Credit note {number}',
+  'billing.credit-note.body':
+    'We issued credit note {number} of {amount} for a refund. The refund reaches your account in 5-7 working days. Your invoices and credit notes are in Settings > Plan and billing > Invoices.',
+  'billing.unfinished.title': 'We cancelled your {product} subscription',
+  'billing.unfinished.body.refunded':
+    'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and refunded the payment in full; your bank shows it within 5-7 working days. A credit note follows by mail. To start again, sign up once more.',
+  'billing.unfinished.body.manual':
+    'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and will refund the payment in full within a few working days. To start again, sign up once more.',
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */
@@ -131,6 +176,15 @@ export type Translator = (
   key: string,
   vars?: Record<string, string | number | undefined>,
 ) => string;
+
+/**
+ * ED-86: the texts of a mail built in code (the control-plane mails) in a recipient's language: `{product}` is filled
+ * in; any other value is given already formatted (in the recipient's regional format).
+ */
+export function mailText(language: string | null | undefined): Translator {
+  const t = translator(resolveLocale(language ?? undefined));
+  return (key, vars = {}) => t(key, { product: 'Asset Tracker', ...vars });
+}
 
 /** A translator bound to `locale`; a missing key falls back to English, then to the key itself. */
 export function translator(locale: string): Translator {

@@ -1,4 +1,4 @@
-import { normaliseTimeZone } from '@assettracker/schemas';
+import { normaliseLanguage, normaliseLocale, normaliseTimeZone } from '@assettracker/schemas';
 import { z } from 'zod';
 
 /** The steps of the first-run set-up guide, in the order the web shows them (M4-TOPS-03, ED-60). */
@@ -58,6 +58,27 @@ export const timeZoneSchema = z
   )
   .transform((v) => normaliseTimeZone(v)!);
 
+// [LOCALE] ED-86: the organisation's default language (a code of the list; the service checks it is switched on) and
+// regional format (a BCP 47 tag of the list, stored under its canonical case); anything else is a `422`.
+export const organisationLanguageSchema = z
+  .string()
+  .trim()
+  .max(10)
+  .refine(
+    (v) => normaliseLanguage(v) !== null,
+    'This is not a language of the app: use en, hi, es, fr, de or ar.',
+  )
+  .transform((v) => normaliseLanguage(v)!);
+export const organisationLocaleSchema = z
+  .string()
+  .trim()
+  .max(35)
+  .refine(
+    (v) => normaliseLocale(v) !== null,
+    'This is not a regional format we know: use one of the list, such as en-IN, en-GB or de-DE.',
+  )
+  .transform((v) => normaliseLocale(v)!);
+
 /**
  * `PUT /v1/settings/organisation`: the organisation's name and currency (both required) and, since 0.6.9, its time
  * zone (optional: left out = unchanged, so a client written before 0.6.9 keeps working).
@@ -69,5 +90,8 @@ export const organisationSettingsSchema = z.strictObject({
     .regex(/^[A-Z]{3}$/, 'Use a three-letter ISO 4217 code in capitals, for example USD.')
     .refine(isKnownCurrency, 'This is not a currency code we know (ISO 4217).'),
   time_zone: timeZoneSchema.optional(),
+  // ED-86 (0.8.0): optional, left out = unchanged
+  language: organisationLanguageSchema.optional(),
+  locale: organisationLocaleSchema.optional(),
 });
 export type OrganisationSettingsInput = z.output<typeof organisationSettingsSchema>;

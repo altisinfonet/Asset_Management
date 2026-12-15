@@ -135,6 +135,19 @@ describe('handler registry', () => {
     expect(r.forRunner('worker').map((h) => h.queue)).toEqual(['mail.send']);
     expect(r.forRunner('scheduler')).toEqual([]);
   });
+
+  it('a queue that opens its own transactions (webhook.deliver) takes registerTenantSteps only', () => {
+    const r = new JobHandlerRegistry();
+    expect(QUEUES['webhook.deliver']).toMatchObject({ tenantScoped: true, ownTransactions: true });
+    expect(() => r.registerTenant('webhook.deliver', async () => undefined)).toThrow(
+      /registerTenantSteps/,
+    );
+    expect(() => r.registerTenantSteps('mail.send', async () => undefined)).toThrow(
+      HandlerRegistrationError,
+    );
+    r.registerTenantSteps('webhook.deliver', async () => undefined);
+    expect(r.get('webhook.deliver')).toMatchObject({ tenantScoped: true, ownTransactions: true });
+  });
 });
 
 describe('transactional enqueue plumbing', () => {

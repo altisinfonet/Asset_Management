@@ -6,7 +6,8 @@ import { BlockList, isIP } from 'node:net';
  * A URL may be `http` or `https` only, carries no user name or password, and every address its host resolves to
  * must be public: loopback, private (RFC 1918, ULA), carrier-grade NAT, link-local (which holds the cloud metadata
  * service 169.254.169.254 / fd00:ec2::254), multicast, reserved, documentation and "this network" ranges are refused,
- * IPv4-mapped IPv6 included. The check runs on the address the socket is about to CONNECT to (the request's own
+ * IPv4-mapped IPv6 included, and the IPv4-compatible (`::/96`) and IPv4-translated (`::ffff:0:0:0/96`) forms refused
+ * whole. The check runs on the address the socket is about to CONNECT to (the request's own
  * DNS lookup, see `outbound.ts`), so a name that resolves to a public address when checked and to a private one when
  * used (DNS rebinding) is refused too.
  *
@@ -34,6 +35,10 @@ const BLOCKED_V4 = [
 const BLOCKED_V6 = [
   ['::', 128], // unspecified
   ['::1', 128], // loopback
+  // IPv4-compatible (deprecated, RFC 4291 2.5.5.1: ::7f00:1 = ::127.0.0.1) and IPv4-translated (RFC 2765:
+  // ::ffff:0:7f00:1) addresses embed an IPv4 address some stacks route to it (security review 2026-12-16)
+  ['::', 96],
+  ['::ffff:0:0:0', 96],
   ['64:ff9b::', 96], // NAT64 (can reach IPv4 private space)
   ['64:ff9b:1::', 48],
   ['100::', 64], // discard

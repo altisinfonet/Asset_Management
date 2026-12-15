@@ -67,7 +67,7 @@ describe('notification types and texts (M2-NOT-01)', () => {
   });
 
   it('fills placeholders, renders a missing variable as empty and falls back to English', () => {
-    const t = renderNotification('attachment.infected', 'fr-CA', {
+    const t = renderNotification('attachment.infected', 'ja-JP', {
       filename: 'invoice.pdf',
       signature: 'Eicar',
     });
@@ -76,7 +76,11 @@ describe('notification types and texts (M2-NOT-01)', () => {
     expect(t.body).toContain('Eicar');
     const blank = renderNotification('asset.checked_out', 'en', { asset: 'LAP-1' });
     expect(blank.body).toBe('LAP-1 is now assigned to you.');
-    expect(Object.keys(CATALOGUES)).toEqual(['en']);
+    expect(Object.keys(CATALOGUES)).toContain('en');
+    // German (0.8.1, beta): its own texts, the same placeholders
+    expect(renderNotification('asset.checked_out', 'de-AT', { asset: 'LAP-1' }).title).toBe(
+      'LAP-1 wurde an Sie ausgegeben',
+    );
     expect(renderMore('en', 12)).toContain('12 more');
   });
 

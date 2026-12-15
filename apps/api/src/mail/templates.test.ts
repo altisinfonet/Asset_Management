@@ -185,7 +185,8 @@ describe('i18n mechanism', () => {
   it('falls back from exact tag to language to English', () => {
     expect(resolveLocale('en')).toBe('en');
     expect(resolveLocale('en-GB')).toBe('en');
-    expect(resolveLocale('de-DE')).toBe('en'); // no German catalogue yet
+    expect(resolveLocale('de-DE')).toBe('de'); // the German catalogue (0.8.1)
+    expect(resolveLocale('ja-JP')).toBe('en'); // no Japanese catalogue
     expect(resolveLocale(undefined)).toBe('en');
     expect(resolveLocale('x; drop table')).toBe('en');
   });

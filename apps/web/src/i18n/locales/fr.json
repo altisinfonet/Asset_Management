@@ -5641,6 +5641,7 @@
       "cancelled": "Cet import a été annulé. Tout ce qui a été importé avant l'arrêt est conservé.",
       "failedHeading": "L'import s'est arrêté",
       "failedUnknown": "Un problème est survenu pendant l'import.",
+      "stagingLimit": "L'import s'est arrêté : Snipe-IT a envoyé plus de données qu'un import ne peut en contenir avec votre formule. Annulez-le et importez les données par parties (moins de types de données par import), ou passez à une formule supérieure.",
       "failedPhase": "Il s'est arrêté pendant {phase}.",
       "phases": {
         "fetching": "la lecture depuis Snipe-IT",

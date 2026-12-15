@@ -5507,6 +5507,7 @@
       "cancelled": "Dieser Import wurde abgebrochen. Alles, was vor dem Abbruch importiert wurde, bleibt erhalten.",
       "failedHeading": "Der Import wurde angehalten",
       "failedUnknown": "Beim Importieren ist ein Fehler aufgetreten.",
+      "stagingLimit": "Der Import wurde angehalten: Snipe-IT hat mehr Daten gesendet, als ein Import in Ihrem Tarif aufnehmen kann. Brechen Sie ihn ab und importieren Sie die Daten in Teilen (weniger Datenarten pro Import), oder wechseln Sie zu einem größeren Tarif.",
       "failedPhase": "Er wurde angehalten beim {phase}.",
       "phases": {
         "fetching": "Lesen aus Snipe-IT",

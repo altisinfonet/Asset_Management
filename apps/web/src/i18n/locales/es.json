@@ -5641,6 +5641,7 @@
       "cancelled": "Esta importación se canceló. Lo que se importó antes de que se detuviera se conserva.",
       "failedHeading": "La importación se detuvo",
       "failedUnknown": "Algo salió mal durante la importación.",
+      "stagingLimit": "La importación se detuvo: Snipe-IT envió más datos de los que admite una importación en su plan. Cancélela e importe los datos por partes (menos tipos de datos en cada importación), o cambie a un plan superior.",
       "failedPhase": "Se detuvo durante {phase}.",
       "phases": {
         "fetching": "la lectura de Snipe-IT",

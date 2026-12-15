@@ -147,6 +147,8 @@ export const MOCK_OPERATOR = {
  */
 export const MOCK_SNIPE_TOKEN = 'DEMO-SNIPE-TOKEN';
 export const MOCK_SNIPE_FLAKY_TOKEN = 'DEMO-SNIPE-FLAKY';
+/** A source that sends more than one import may hold (security review 2026-12-16): the run fails at the limit. */
+export const MOCK_SNIPE_FLOOD_TOKEN = 'DEMO-SNIPE-FLOOD';
 
 /**
  * M5-HOOK (ED-74): the seeded webhook endpoints (stable ids, so specs can open them): Helpdesk sync

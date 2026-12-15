@@ -23,6 +23,8 @@ export const KEYS = {
   accent: 'at.accent.v1',
   /** The newest app release whose "A newer version is available" banner was dismissed (ED-56). */
   updateDismissed: 'at.update-dismissed.v1',
+  /** The layout direction the app last reloaded for, and when (the loop guard of `@/i18n/direction`). */
+  directionReload: 'at.direction-reload.v1',
 } as const;
 
 export interface StoredTokens {

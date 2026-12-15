@@ -317,7 +317,7 @@ function ValueGroup({
         <Select
           size="sm"
           variant="ghost"
-          className="-ml-2 min-w-44"
+          className="-ms-2 min-w-44"
           aria-label={t('importValues.choose', { value: row.value })}
           value={actionOf(row)}
           options={[
@@ -374,7 +374,7 @@ function ValueGroup({
           <Select
             size="sm"
             variant="ghost"
-            className="-ml-2 min-w-44"
+            className="-ms-2 min-w-44"
             aria-label={t('importValues.pickExisting', { value: row.value })}
             placeholder={t('importValues.pickPlaceholder')}
             value={id}
@@ -500,7 +500,7 @@ function IssueReason({ message }: { message: string }) {
         <Button
           variant="link"
           size="sm"
-          className="-ml-1 h-auto px-1 py-0"
+          className="-ms-1 h-auto px-1 py-0"
           aria-expanded={open}
           onClick={() => setOpen((current) => !current)}
         >

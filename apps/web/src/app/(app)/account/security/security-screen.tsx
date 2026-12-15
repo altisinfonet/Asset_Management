@@ -216,17 +216,17 @@ export function SecurityScreen() {
 
           {load.kind === 'ready' ? (
             <div className="relative overflow-x-auto">
-              <table className="w-full text-left text-base">
+              <table className="w-full text-start text-base">
                 <caption className="sr-only">{t('security.sessionsLabel')}</caption>
                 <thead>
                   <tr className="border-b border-border text-sm text-muted">
-                    <th scope="col" className="py-2 pr-4 font-medium">
+                    <th scope="col" className="py-2 pe-4 font-medium">
                       {t('security.device')}
                     </th>
-                    <th scope="col" className="py-2 pr-4 font-medium">
+                    <th scope="col" className="py-2 pe-4 font-medium">
                       {t('security.ip')}
                     </th>
-                    <th scope="col" className="py-2 pr-4 font-medium">
+                    <th scope="col" className="py-2 pe-4 font-medium">
                       {t('security.lastActive')}
                     </th>
                     <th scope="col" className="py-2 font-medium">
@@ -237,19 +237,19 @@ export function SecurityScreen() {
                 <tbody>
                   {load.sessions.map((session) => (
                     <tr key={session.id} className="border-b border-border last:border-b-0">
-                      <th scope="row" className="py-2 pr-4 font-normal">
-                        <span className="mr-2" data-testid="session-device">
+                      <th scope="row" className="py-2 pe-4 font-normal">
+                        <span className="me-2" data-testid="session-device">
                           {sessionDeviceLabel(session, t, '')}
                         </span>
                         {session.current ? (
                           <Badge tone="primary">{t('security.current')}</Badge>
                         ) : null}
                       </th>
-                      <td className="py-2 pr-4 font-tag text-sm">{session.ip}</td>
-                      <td className="py-2 pr-4 whitespace-nowrap">
+                      <td className="py-2 pe-4 font-tag text-sm">{session.ip}</td>
+                      <td className="py-2 pe-4 whitespace-nowrap">
                         {formatDateTime(session.last_seen_at)}
                       </td>
-                      <td className="py-2 text-right">
+                      <td className="py-2 text-end">
                         {session.current ? null : (
                           <Button
                             size="sm"
@@ -296,7 +296,7 @@ export function SecurityScreen() {
         title={t('security.offTitle')}
         description={t('security.offDescription')}
         details={
-          <ul className="list-disc pl-5 text-base text-muted">
+          <ul className="list-disc ps-5 text-base text-muted">
             <li>{t('security.offImpactCodes')}</li>
             <li>{t('security.offImpactDevices')}</li>
           </ul>

@@ -140,7 +140,7 @@ function Row({
         {aside ? (
           <span
             className={cn(
-              'shrink-0 text-right text-sm font-medium tabular-nums',
+              'shrink-0 text-end text-sm font-medium tabular-nums',
               tone === 'danger'
                 ? 'text-danger-text'
                 : tone === 'warning'

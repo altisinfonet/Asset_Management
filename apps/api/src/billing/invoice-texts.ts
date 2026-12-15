@@ -6,9 +6,9 @@ import de from './locales/de.json' with { type: 'json' };
 /**
  * ED-87: the texts of our GST tax invoice and credit note PDFs, a catalogue per language like the mails'
  * (`mail/i18n.ts`). English is the only one for now; a missing key falls back to English. A new language is a new
- * catalogue in {@link INVOICE_CATALOGUES}, no code change. (0.8.1: the PDF embeds Noto Sans and Noto Sans Devanagari,
- * pdf-fonts.ts, so Hindi prints; Arabic still needs its font and right-to-left reordering; see
- * docs/engineering/translations.md.)
+ * catalogue in {@link INVOICE_CATALOGUES}, no code change. (The PDF embeds Noto Sans, Noto Sans Devanagari (0.8.1) and
+ * Noto Sans Arabic (0.8.2), pdf-fonts.ts: Hindi prints; Arabic is laid out right to left on a mirrored page, waiting for
+ * its catalogue; see docs/engineering/translations.md.)
  */
 import es from './locales/es.json' with { type: 'json' };
 

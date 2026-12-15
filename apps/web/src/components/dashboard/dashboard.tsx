@@ -873,7 +873,7 @@ function Panel({
           <>
             {title}
             {hasTotal ? (
-              <span className="ml-2 rounded-full bg-sunken px-2 py-0.5 align-middle text-xs font-medium text-muted tabular-nums">
+              <span className="ms-2 rounded-full bg-sunken px-2 py-0.5 align-middle text-xs font-medium text-muted tabular-nums">
                 {formatNumber(total)}
               </span>
             ) : null}
@@ -1044,7 +1044,7 @@ function CardRow({
           <span className="truncate text-sm text-muted">{secondary}</span>
         </span>
         {aside ? (
-          <span className={cn('max-w-[45%] text-right text-sm font-medium', TONE[tone].text)}>
+          <span className={cn('max-w-[45%] text-end text-sm font-medium', TONE[tone].text)}>
             {aside}
           </span>
         ) : null}

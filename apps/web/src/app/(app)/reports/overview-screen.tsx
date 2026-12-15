@@ -452,7 +452,7 @@ function AllReports({ reports, failed }: { reports: ReportDefinition[] | null; f
                   <h3 id={headingId} className="text-base font-semibold text-text">
                     {t(`reports.overview.all.groups.${group}`)}
                   </h3>
-                  <span className="ml-auto text-sm text-muted">
+                  <span className="ms-auto text-sm text-muted">
                     {t('reports.overview.all.count', { count: inGroup.length })}
                   </span>
                 </div>

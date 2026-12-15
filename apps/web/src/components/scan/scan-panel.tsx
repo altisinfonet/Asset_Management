@@ -128,7 +128,7 @@ export function ScanPanel() {
             <div className="relative flex min-w-0 flex-1 basis-56 items-center">
               <ScanLine
                 aria-hidden
-                className="pointer-events-none absolute left-2.5 size-4 text-muted"
+                className="pointer-events-none absolute start-2.5 size-4 text-muted"
               />
               <Input
                 ref={input}
@@ -139,7 +139,7 @@ export function ScanPanel() {
                 value={text}
                 placeholder={t('topbar.scanPlaceholder')}
                 onChange={(event) => setText(event.target.value)}
-                className="pl-8 font-tag"
+                className="ps-8 font-tag"
               />
             </div>
             {/* M3-WEB-01: a camera read takes the same path as a code typed here */}

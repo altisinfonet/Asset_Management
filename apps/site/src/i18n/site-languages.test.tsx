@@ -20,6 +20,8 @@ import { LANGUAGES } from '../../../../packages/schemas/src/languages';
 import {
   getTranslator,
   LANGUAGE_NAMES,
+  languageDirection,
+  RTL_LANGUAGES,
   localePath,
   pathInLanguage,
   SITE_LANGUAGES,
@@ -124,7 +126,7 @@ describe('the website in every language (0.8.1)', () => {
           <p>page</p>
         </SiteShell>,
       );
-      expect(html).toContain(`<html lang="${lang}"`);
+      expect(html).toContain(`<html lang="${lang}" dir="ltr"`);
       expect(html).toContain('data-testid="language-menu"');
       for (const other of SITE_LANGUAGES) {
         expect(html).toContain(`hrefLang="${other}"`);
@@ -217,5 +219,27 @@ describe('the translator', () => {
   it('formats numbers and rupees per language', () => {
     expect(getTranslator('en').inr(109990)).toBe('₹1,09,990');
     expect(getTranslator('de').number(2500)).toBe('2.500');
+  });
+});
+
+describe('right to left (step 3)', () => {
+  it('knows the same right-to-left languages as the product', () => {
+    expect([...RTL_LANGUAGES].sort()).toEqual(
+      LANGUAGES.filter((l) => l.dir === 'rtl')
+        .map((l) => l.code)
+        .sort(),
+    );
+    expect(languageDirection('ar')).toBe('rtl');
+    expect(languageDirection('en')).toBe('ltr');
+  });
+
+  it('a right-to-left page says <html dir="rtl"> (Arabic pages: once `ar` is in SITE_LANGUAGES)', () => {
+    // a stand-in: the shell rendered for a right-to-left language; no Arabic page is built yet
+    const html = renderToStaticMarkup(
+      <SiteShell lang={'ar' as SiteLanguage}>
+        <p>page</p>
+      </SiteShell>,
+    );
+    expect(html).toContain('<html lang="ar" dir="rtl"');
   });
 });

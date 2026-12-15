@@ -81,7 +81,7 @@ export function NotificationRulesScreen() {
         ) : null}
         {rules.data && rules.data.length > 0 ? (
           <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-            <table className="w-full min-w-[40rem] text-left text-base">
+            <table className="w-full min-w-[40rem] text-start text-base">
               <caption className="sr-only">{t('notifications.rules.table')}</caption>
               <thead>
                 <tr className="border-b border-border text-sm text-muted">

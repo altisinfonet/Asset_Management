@@ -187,7 +187,7 @@ export function EnrolScreen() {
                   autoComplete="one-time-code"
                   inputMode="numeric"
                   spellCheck={false}
-                  className="h-12 pl-[calc(0.75rem+0.5em)] text-center font-tag text-2xl tracking-[0.5em] sm:text-2xl"
+                  className="h-12 ps-[calc(0.75rem+0.5em)] text-center font-tag text-2xl tracking-[0.5em] sm:text-2xl"
                   {...control}
                 />
               )}

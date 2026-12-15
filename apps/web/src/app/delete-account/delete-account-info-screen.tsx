@@ -50,7 +50,7 @@ export function DeleteAccountInfoScreen() {
         {section(
           'delete-how',
           t('deleteAccountInfo.howHeading'),
-          <ul className="list-disc pl-5 text-base">
+          <ul className="list-disc ps-5 text-base">
             <li>{t('deleteAccountInfo.howApp')}</li>
             <li>{t('deleteAccountInfo.howWeb')}</li>
             <li>{t('deleteAccountInfo.howOthers')}</li>
@@ -64,7 +64,7 @@ export function DeleteAccountInfoScreen() {
         {section(
           'delete-deleted',
           t('deleteAccountInfo.deletedHeading'),
-          <ul className="list-disc pl-5 text-base">
+          <ul className="list-disc ps-5 text-base">
             <li>{t('deleteAccountInfo.deletedNow')}</li>
             <li>{t('deleteAccountInfo.deletedLater', { days: GRACE_DAYS })}</li>
           </ul>,

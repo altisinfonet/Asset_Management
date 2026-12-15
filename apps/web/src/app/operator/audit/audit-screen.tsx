@@ -288,7 +288,7 @@ export function OperatorAuditScreen() {
         header: t('operator.audit.columns.whenWho'),
         cell: (line) =>
           line.kind === 'status' ? null : (
-            <span className={cn('flex flex-col py-1', line.kind === 'child' && 'pl-6')}>
+            <span className={cn('flex flex-col py-1', line.kind === 'child' && 'ps-6')}>
               <time dateTime={line.event.at} className={cn(line.kind === 'child' && 'text-muted')}>
                 {formatDateTime(
                   line.event.at,
@@ -401,13 +401,13 @@ export function OperatorAuditScreen() {
     if (line.kind === 'status') {
       const group = groupOf(line.groupId);
       if (line.state === 'loading')
-        return <span className="pl-6 text-muted">{t('operator.audit.group.loading')}</span>;
+        return <span className="ps-6 text-muted">{t('operator.audit.group.loading')}</span>;
       if (line.state === 'failed')
         return (
-          <span className="pl-6 text-danger-text">{t('operator.audit.group.loadFailed')}</span>
+          <span className="ps-6 text-danger-text">{t('operator.audit.group.loadFailed')}</span>
         );
       return group ? (
-        <span className="pl-6">
+        <span className="ps-6">
           <Button
             size="sm"
             variant="link"
@@ -428,7 +428,7 @@ export function OperatorAuditScreen() {
         </span>
       );
     return (
-      <span className={cn(line.kind === 'child' && 'pl-6')}>
+      <span className={cn(line.kind === 'child' && 'ps-6')}>
         {actionLabel(t, line.event.action, line.event)}
       </span>
     );

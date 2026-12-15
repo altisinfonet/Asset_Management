@@ -23,7 +23,7 @@ export function FormError({
     <Banner tone="danger">
       {message}
       {details && details.length > 0 ? (
-        <ul className="mt-1 list-disc pl-5">
+        <ul className="mt-1 list-disc ps-5">
           {details.map((line) => (
             <li key={line}>{line}</li>
           ))}

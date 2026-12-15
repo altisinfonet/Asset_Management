@@ -93,7 +93,7 @@ export function HelpScreen() {
         <Section id="help-guides" icon={BookOpen} title={t('help.guides.title')}>
           <p className="text-base text-muted">{t('help.guides.intro')}</p>
           <ul
-            className="list-disc space-y-1 pl-5 text-base text-text"
+            className="list-disc space-y-1 ps-5 text-base text-text"
             data-testid="help-guide-list"
           >
             {GUIDES.map((guide) => (

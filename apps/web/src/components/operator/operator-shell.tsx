@@ -77,7 +77,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only z-(--z-toast) rounded-md bg-primary px-3 py-2 text-primary-on focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-(--z-toast) rounded-md bg-primary px-3 py-2 text-primary-on focus:not-sr-only focus:fixed focus:top-2 focus:start-2"
       >
         {t('common.skipToContent')}
       </a>
@@ -87,7 +87,7 @@ export function OperatorShell({ children }: { children: ReactNode }) {
           {t('operator.consoleName')}
         </span>
         <nav aria-label={t('operator.nav.label')}>
-          <ul className="flex items-center gap-1">
+          <ul className="flex flex-wrap items-center gap-1">
             {nav.map((item) => {
               const current = samePath(pathname, item.href);
               return (

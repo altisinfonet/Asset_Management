@@ -366,7 +366,7 @@ export function StepMapping({
           <Select
             size="sm"
             variant="ghost"
-            className="-ml-2 min-w-48"
+            className="-ms-2 min-w-48"
             aria-label={t('importMapping.chooseFor', { name: row.header })}
             value={targetOfColumn(mapping, row.index) || NONE}
             options={targetSelectOptions}
@@ -984,7 +984,7 @@ export function StepMapping({
 
       {problems.length > 0 ? (
         <Banner tone="warning" className="max-w-3xl">
-          <ul className="list-disc pl-5">
+          <ul className="list-disc ps-5">
             {problems.map((problem) => {
               const line = problemLine(problem);
               return <li key={line}>{line}</li>;

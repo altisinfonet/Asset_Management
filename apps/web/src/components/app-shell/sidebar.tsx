@@ -1,5 +1,6 @@
 'use client';
 
+import { useDirection } from '@radix-ui/react-direction';
 import { PanelLeftClose, PanelLeftOpen, Package } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -85,6 +86,8 @@ function NavLabel({ label }: { label: string }) {
 export function SidebarNav({ collapsed = false, onNavigate, items = NAV_ITEMS }: SidebarNavProps) {
   const t = useT();
   const pathname = normalizePathname(usePathname());
+  // the icon rail's tooltips open towards the page: to the right in English, to the left in Arabic
+  const dir = useDirection();
 
   return (
     <nav aria-label={t('nav.primary')} className="flex flex-col gap-1 px-3">
@@ -109,7 +112,7 @@ export function SidebarNav({ collapsed = false, onNavigate, items = NAV_ITEMS }:
               {active ? (
                 <span
                   aria-hidden
-                  className="absolute top-2 bottom-2 -left-3 w-[3px] rounded-r-full bg-primary"
+                  className="absolute top-2 bottom-2 -start-3 w-[3px] rounded-e-full bg-primary"
                 />
               ) : null}
               <item.icon aria-hidden className={cn('size-5 shrink-0', active && 'text-primary')} />
@@ -117,7 +120,7 @@ export function SidebarNav({ collapsed = false, onNavigate, items = NAV_ITEMS }:
             </Link>
           );
           return collapsed ? (
-            <Tooltip key={item.id} content={label} side="right">
+            <Tooltip key={item.id} content={label} side={dir === 'rtl' ? 'left' : 'right'}>
               {link}
             </Tooltip>
           ) : (

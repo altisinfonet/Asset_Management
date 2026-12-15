@@ -67,7 +67,7 @@ export function NotificationBell() {
           <span
             aria-hidden
             data-testid="notification-count"
-            className="pointer-events-none absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-danger px-1 text-xs font-semibold text-danger-on"
+            className="pointer-events-none absolute -top-1 -end-1 flex min-w-5 items-center justify-center rounded-full bg-danger px-1 text-xs font-semibold text-danger-on"
           >
             {badgeCount(unread)}
           </span>
@@ -146,7 +146,7 @@ function NotificationsPanel({
         {/* On a phone, or a window less than 32rem tall (a phone on its side), the header, rows and
             footer are tighter and the description is for screen readers only, so several
             notifications fit on the screen at once (AT-042). */}
-        <DrawerHeader className="max-sm:p-3 max-sm:pr-12 [@media(max-height:32rem)]:p-3 [@media(max-height:32rem)]:pr-12">
+        <DrawerHeader className="max-sm:p-3 max-sm:pe-12 [@media(max-height:32rem)]:p-3 [@media(max-height:32rem)]:pe-12">
           <DrawerTitle>{t('notifications.panelTitle')}</DrawerTitle>
           <DrawerDescription className="max-sm:sr-only [@media(max-height:32rem)]:sr-only">
             {t('notifications.panelDescription')}
@@ -164,7 +164,7 @@ function NotificationsPanel({
                   aria-pressed={onlyUnread === value}
                   onClick={() => setOnlyUnread(value)}
                   className={cn(
-                    'min-h-(--size-control-dense) px-3 text-sm font-medium first:rounded-l-md last:rounded-r-md',
+                    'min-h-(--size-control-dense) px-3 text-sm font-medium first:rounded-s-md last:rounded-e-md',
                     onlyUnread === value
                       ? 'bg-primary-subtle text-primary-text'
                       : 'text-text hover:bg-sunken',

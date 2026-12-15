@@ -72,12 +72,12 @@ export function Select({
       value={option.value}
       disabled={option.disabled}
       className={cn(
-        'relative flex min-h-(--size-control-dense) cursor-pointer items-center rounded-md py-1 pr-3 pl-8 text-base select-none',
+        'relative flex min-h-(--size-control-dense) cursor-pointer items-center rounded-md py-1 pe-3 ps-8 text-base select-none',
         'data-[highlighted]:bg-sunken data-[highlighted]:outline-none',
         'data-[disabled]:cursor-not-allowed data-[disabled]:text-muted',
       )}
     >
-      <SelectPrimitive.ItemIndicator className="absolute left-2 inline-flex items-center">
+      <SelectPrimitive.ItemIndicator className="absolute start-2 inline-flex items-center">
         <Check aria-hidden className="size-4 text-primary-text" />
       </SelectPrimitive.ItemIndicator>
       <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>

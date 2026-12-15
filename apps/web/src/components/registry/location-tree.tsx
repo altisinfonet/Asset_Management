@@ -157,9 +157,9 @@ export function LocationTree({
               onSelect(id);
             }}
             onKeyDown={(event) => onKeyDown(event, row, index)}
-            style={{ paddingLeft: `${(row.level - 1) * 16 + 8}px` }}
+            style={{ paddingInlineStart: `${(row.level - 1) * 16 + 8}px` }}
             className={cn(
-              'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md py-1 pr-2 text-base',
+              'flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md py-1 pe-2 text-base',
               selected ? 'bg-primary-subtle font-medium text-primary-text' : 'hover:bg-sunken',
               highlight?.has(id) && !selected ? 'bg-warning-subtle' : null,
             )}

@@ -212,7 +212,7 @@ export function OperatorAuditDrawer({
                   <div className="overflow-x-auto rounded-md border border-border">
                     <table className="w-full table-fixed text-sm" data-testid="op-audit-diff">
                       <thead>
-                        <tr className="border-b border-border bg-sunken text-left text-muted">
+                        <tr className="border-b border-border bg-sunken text-start text-muted">
                           <th scope="col" className="w-1/3 px-2 py-1.5 font-semibold">
                             {t('operator.audit.drawer.field')}
                           </th>
@@ -229,7 +229,7 @@ export function OperatorAuditDrawer({
                           <tr key={row.field} className="border-b border-border last:border-b-0">
                             <th
                               scope="row"
-                              className="px-2 py-1.5 text-left align-top font-normal break-words"
+                              className="px-2 py-1.5 text-start align-top font-normal break-words"
                             >
                               {name(row.field)}
                             </th>

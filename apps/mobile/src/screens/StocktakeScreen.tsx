@@ -1204,8 +1204,8 @@ function UnexpectedSheet({
           testID="unexpected-sheet"
           style={{
             backgroundColor: t.colors.sunken,
-            borderTopLeftRadius: t.radius.sheet,
-            borderTopRightRadius: t.radius.sheet,
+            borderTopStartRadius: t.radius.sheet,
+            borderTopEndRadius: t.radius.sheet,
             borderTopWidth: 1,
             borderColor: t.colors.border,
             paddingHorizontal: t.space[5],

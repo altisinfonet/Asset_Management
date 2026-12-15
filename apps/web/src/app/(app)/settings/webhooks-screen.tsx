@@ -82,7 +82,7 @@ export function WebhooksScreen() {
             data-testid="webhook-table-box"
           >
             <table
-              className="w-full table-fixed text-left text-sm"
+              className="w-full table-fixed text-start text-sm"
               aria-label={t('webhooks.tableLabel')}
             >
               <colgroup>
@@ -102,7 +102,7 @@ export function WebhooksScreen() {
                   <th scope="col" className="px-3 py-2 font-semibold">
                     {t('webhooks.columns.lastDelivery')}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className="px-3 py-2 text-end font-semibold">
                     {t('webhooks.columns.failures')}
                   </th>
                 </tr>
@@ -135,7 +135,7 @@ export function WebhooksScreen() {
                     <td className="px-3 py-2.5">
                       <LastDelivery endpoint={endpoint} stacked />
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">
+                    <td className="px-3 py-2.5 text-end tabular-nums">
                       {formatNumber(endpoint.consecutive_failures)}
                     </td>
                   </tr>

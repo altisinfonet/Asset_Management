@@ -1,0 +1,160 @@
+import type { Page } from '@playwright/test';
+import { LANGUAGES } from '@assettracker/schemas';
+import { MOCK_ACCOUNTS, MOCK_OPERATOR } from '../src/mocks/fixtures';
+import { violations } from './axe';
+import { assetId, expect, gotoApp, settled, test } from './fixtures';
+import { readyAsset } from './m2-helpers';
+
+/**
+ * Right to left (step 3 of plan decision 37) against the mock API. Arabic has no translation yet, so this spec offers
+ * `ar` in the mock only (never in the product) and the screens show the English catalogue as a stand-in, laid out
+ * right to left: `<html dir="rtl">`, the sidebar on the right, the start side of every row on the right. Axe runs on
+ * each screen. Review screenshots (1280 and 375 wide, light) go to `PW_SHOTS_DIR` when it is set.
+ */
+
+/** The mock's language state (src/mocks/language-handlers.ts): Arabic offered, the owner reading it. */
+async function seedArabic(page: Page): Promise<void> {
+  const switches = Object.fromEntries(
+    LANGUAGES.map((l) => [
+      l.code,
+      { available: l.code === 'en' || l.code === 'ar', beta: l.code !== 'en', updated_at: null },
+    ]),
+  );
+  await page.addInitScript(
+    ({ state }) => {
+      try {
+        if (!window.localStorage.getItem('at-mock-languages'))
+          window.localStorage.setItem('at-mock-languages', JSON.stringify(state));
+        // the signed-out pages (sign-in, the operator console) read the language chosen on the sign-in page
+        window.localStorage.setItem('assettracker.language', 'ar');
+      } catch {
+        // storage unavailable
+      }
+    },
+    {
+      state: {
+        switches,
+        organisations: {},
+        people: { [MOCK_ACCOUNTS.owner.toLowerCase()]: { language: 'ar', locale: 'ar-AE' } },
+      },
+    },
+  );
+}
+
+async function shots(page: Page, name: string): Promise<void> {
+  const dir = process.env.PW_SHOTS_DIR;
+  if (!dir) return;
+  await page.emulateMedia({ colorScheme: 'light' });
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: width > 400 ? 900 : 812 });
+    await settled(page);
+    await page.screenshot({ path: `${dir}/${name}-${width}.png`, fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+}
+
+async function rtl(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+}
+
+/** The start side is on the right: `box` sits in the right half of the page. */
+async function onTheRight(page: Page, selector: string): Promise<void> {
+  const box = await page.locator(selector).first().boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThan(1280 / 2);
+}
+
+test.describe('right to left (English texts as a stand-in for Arabic)', () => {
+  test.beforeEach(async ({ page }) => {
+    await seedArabic(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  test('the dashboard and the assets list mirror', async ({ page }) => {
+    await gotoApp(page, '/');
+    await rtl(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    // the sidebar moves to the right
+    await onTheRight(page, 'nav[aria-label="Primary"]');
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'dashboard');
+
+    await gotoApp(page, '/assets');
+    await expect(page.getByRole('heading', { level: 1, name: 'Assets' })).toBeVisible();
+    await settled(page);
+    // the first column (sticky) is on the right
+    const first = await page.getByRole('columnheader').first().boundingBox();
+    const last = await page.getByRole('columnheader').last().boundingBox();
+    expect(first!.x).toBeGreaterThan(last!.x);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'assets-list');
+  });
+
+  test('an asset page and its check-out dialog mirror', async ({ page }) => {
+    await gotoApp(page, `/assets/view?id=${assetId(124)}`);
+    await rtl(page);
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'asset-page');
+
+    const asset = await readyAsset(page);
+    await gotoApp(page, `/assets/view?id=${asset.id}`);
+    await expect(page.getByTestId('asset-tag')).toHaveText(asset.asset_tag);
+    await page.getByRole('button', { name: 'Check out', exact: true }).click();
+    // in a right-to-left language the tag in the title is isolated (U+2068 ... U+2069)
+    const dialog = page.getByRole('dialog', {
+      name: new RegExp(`^Check out \\W?${asset.asset_tag}\\W?$`),
+    });
+    await expect(dialog).toBeVisible();
+    // the close button sits at the dialog's start-of-reading end: the top left
+    const box = await dialog.boundingBox();
+    const close = await dialog.getByRole('button', { name: 'Close' }).first().boundingBox();
+    expect(close!.x).toBeLessThan(box!.x + box!.width / 2);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'check-out-dialog');
+  });
+
+  test('Settings and Plan and billing mirror', async ({ page }) => {
+    await gotoApp(page, '/settings/organisation');
+    await rtl(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'settings-organisation');
+
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByRole('heading', { name: 'Plan and billing' }).first()).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'plan-and-billing');
+  });
+
+  test.describe('before sign-in', () => {
+    test.use({ session: 'none' });
+
+    test('the sign-in page mirrors', async ({ page }) => {
+      await page.goto('/login');
+      await rtl(page);
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      await settled(page);
+      expect(await violations(page)).toEqual([]);
+      await shots(page, 'sign-in');
+    });
+
+    test('the operator console mirrors', async ({ page }) => {
+      await page.goto('/operator/login');
+      await rtl(page);
+      await page.getByLabel(/^Email/).fill(MOCK_OPERATOR.email);
+      await page.getByLabel(/^Password/).fill(MOCK_OPERATOR.password);
+      await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
+      await rtl(page);
+      await settled(page);
+      expect(await violations(page)).toEqual([]);
+      await shots(page, 'operator-console');
+    });
+  });
+});

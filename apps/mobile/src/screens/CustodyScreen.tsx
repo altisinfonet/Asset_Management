@@ -842,8 +842,8 @@ export function SheetScreen({ children, testID }: { children: ReactNode; testID?
           flex: 1,
           marginTop: t.space[2],
           backgroundColor: t.colors.sunken,
-          borderTopLeftRadius: t.radius.sheet,
-          borderTopRightRadius: t.radius.sheet,
+          borderTopStartRadius: t.radius.sheet,
+          borderTopEndRadius: t.radius.sheet,
           borderWidth: 1,
           borderBottomWidth: 0,
           borderColor: t.colors.borderStrong,
@@ -1155,7 +1155,7 @@ export function DoneGlow() {
       pointerEvents="none"
       accessible={false}
       importantForAccessibility="no-hide-descendants"
-      style={{ position: 'absolute', left: -24, right: -24, top: -48, height: 320 }}
+      style={{ position: 'absolute', start: -24, end: -24, top: -48, height: 320 }}
     >
       <Svg width="100%" height="100%">
         <Defs>
@@ -1353,8 +1353,8 @@ function UndoPill({
         alignItems: 'center',
         gap: 10,
         minHeight: t.size.touch,
-        paddingLeft: t.space[2],
-        paddingRight: 18,
+        paddingStart: t.space[2],
+        paddingEnd: 18,
         borderRadius: t.radius.full,
         borderWidth: 1.5,
         borderColor: t.colors.borderStrong,

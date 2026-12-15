@@ -64,7 +64,7 @@ return t('custody.failure.notFound');
 A language the phone has no texts for yet shows English. The regional format still follows the person's `effective_locale`;
 from the device it is used whole only when its language is the one shown (a German phone gets English texts with
 `en-DE` formats, not German month names in English sentences). `useI18n().dir` says `ltr` or `rtl`; mirroring the
-layout for Arabic (`I18nManager`) is step 3 of the plan.
+layout for Arabic (`I18nManager`) is section 7 (step 3 of the plan, 0.8.2).
 
 The jest setup pins the device to `en-IN` (`jest.setup.js`), so tests read `18 Dec 2026` on any machine.
 
@@ -98,7 +98,7 @@ are shown to people only where a screen displays them.
    sign-in when the server chose it (`Me.effective_language`, always a language the operator switched on). Leave
    `available` false: `available: true` also shows the language from the phone's own language before sign-in, when
    the phone cannot know whether the operator offers it (since 0.8.1; German is `catalogue: de`, `available: false`).
-   For Arabic (`rtl`) only after step 3 (the mirrored layout).
+   For Arabic (`rtl`) the mirrored layout exists since 0.8.2 (section 7): try it on a real Android and iPhone first.
 3. Add a test that the catalogue has no key English lacks and the same placeholders as English.
 4. The native permission texts (section 6) for the stores.
 5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
@@ -134,3 +134,35 @@ which also tells iOS the app's languages so the per-app language setting appears
 shows its own system texts for permissions; only `app_name` is in the file. `expo-localization` is not a
 dependency in 0.8.0; it is added then. The in-app texts around the permissions (the "Allow camera" screens and their
 "Open settings" buttons) are already in the catalogue.
+
+## 7. Right to left (step 3, 0.8.2)
+
+- **Direction and reload.** `src/i18n/direction.ts` makes the native layout follow the language's direction. When a
+  `Me` arrives (from `applyMe`), or the phone is really signed out (English, left to right), and the direction
+  differs from `I18nManager.isRTL`, it calls `I18nManager.allowRTL(rtl)` and `forceRTL(rtl)` and restarts the app once
+  with `reloadAppAsync` from `expo` (already a dependency; it works in Expo Go, development and store builds, unlike
+  `DevSettings.reload()`; `expo-updates` is not installed). React Native applies the native direction only after a
+  reload. `allowRTL(rtl)` rather than `allowRTL(true)`: an English reader on a phone set to Arabic stays left to right.
+  It never runs while loading or switching organisation, so an Arabic reader is not reloaded twice on every start.
+- **Loop guard.** Before reloading it saves `{dir, at}` in the secure store (`KEYS.directionReload`); if the direction
+  still does not match after that reload it gives up for 10 minutes, so a phone that ignores the setting stays usable.
+  The note is cleared once the direction matches; a flag stops two reloads at once. `app.json` is unchanged
+  (`expo-localization`'s `supportsRTL` would need the package and would follow the phone's language, not the server's).
+- **Styles use logical sides only:** `marginStart`/`End`, `paddingStart`/`End`, `start`/`end`, `borderStart*`/`End*`,
+  `borderTopStartRadius`..., and `textAlign: 'start'`/`'end'` (React Native swaps `'left'`/`'right'` under RTL too,
+  but the intent must be clear). `flexDirection: 'row'` mirrors by itself. `node scripts/check-rtl.mjs`, part of
+  `lint`, refuses physical keys (`left:`/`right:` only inside a style object); a deliberate one gets
+  `// rtl-ignore: <reason>` (the scan frame over the camera, which never mirrors). Its test runs it on
+  `scripts/fixtures/rtl/Bad.tsx`. 0.8.2 converted 46 keys.
+- **Icons.** `Icon` (`src/ui/kit.tsx`) mirrors the Feather icons that point along the reading direction
+  (`DIRECTIONAL_ICONS`: chevrons, arrows, corner arrows, sign in and out, send, external link) with `scaleX: -1` in
+  RTL. Checks, crosses, clocks, circular arrows (refresh, undo), media controls, the camera, search and the scan and
+  QR shapes never mirror; nor do the decorative gradients.
+- **Tab bar.** It is a row of three groups, so under RTL it mirrors by itself: Home and Assets on the right, Me on
+  the left, Scan in the middle. The test ids `tabbar-left` / `tabbar-right` mean first and last group in reading order.
+- **Values in sentences.** In an `rtl` language the translator wraps each text value of a sentence in FIRST STRONG
+  ISOLATE ... POP DIRECTIONAL ISOLATE (numbers are left as they are), as the web does. Left-to-right content shown on
+  its own (e-mails, phone numbers, the server address) uses `ltrIsolate()`.
+- **Not yet proven on a device.** Arabic has no catalogue and stays `available: false`; jest covers the direction
+  sync (with a fake `I18nManager`), the icon list and the check. Test the reload and the mirrored screens on a real
+  Android and iPhone before switching Arabic on.

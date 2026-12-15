@@ -115,7 +115,7 @@ export function NotificationSettingsScreen() {
           <>
             <p className="text-base text-muted">{t('notifications.settings.hint')}</p>
             <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-              <table className="w-full min-w-[36rem] text-left text-base">
+              <table className="w-full min-w-[36rem] text-start text-base">
                 <caption className="sr-only">{t('notifications.settings.table')}</caption>
                 <thead>
                   <tr className="border-b border-border text-sm text-muted">
@@ -157,7 +157,7 @@ export function NotificationSettingsScreen() {
                           <Select
                             size="sm"
                             variant="ghost"
-                            className="-ml-2"
+                            className="-ms-2"
                             aria-label={t('notifications.settings.emailNamed', {
                               event: pref.label,
                             })}

@@ -276,7 +276,7 @@ function UsersTable({
                   options={roles.map((r) => ({ value: r.id, label: r.name }))}
                   size="sm"
                   variant="ghost"
-                  className="-ml-2 min-w-40"
+                  className="-ms-2 min-w-40"
                 />
                 {place ? (
                   <span className="text-sm text-muted" data-testid="role-scope">

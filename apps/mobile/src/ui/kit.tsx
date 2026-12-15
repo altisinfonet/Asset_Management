@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
+import { iconMirror } from '@/i18n/direction';
 import { type Theme, type Tone, useTheme } from './theme';
 
 /**
@@ -28,7 +29,11 @@ import { type Theme, type Tone, useTheme } from './theme';
 
 export type IconName = ComponentProps<typeof Feather>['name'];
 
-/** A line icon (Feather, in Expo Go). Decorative: the control around it carries the label. */
+/**
+ * A line icon (Feather, in Expo Go). Decorative: the control around it carries the label. An icon that points
+ * along the reading direction (a chevron, an arrow, sign in/out) is mirrored in a right-to-left layout
+ * (`iconMirror` of `@/i18n/direction`); checks, clocks, the camera and the scan shapes are not.
+ */
 export function Icon({
   name,
   size = 20,
@@ -46,7 +51,7 @@ export function Icon({
       name={name}
       size={size}
       color={color ?? t.colors.text}
-      style={style}
+      style={[iconMirror(name), style]}
       // Icons grow with the phone's text size like the labels next to them.
       allowFontScaling
       accessible={false}
@@ -375,7 +380,7 @@ export function HeroCard({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          right: -30,
+          end: -30,
           top: -40,
           width: 140,
           aspectRatio: 1,

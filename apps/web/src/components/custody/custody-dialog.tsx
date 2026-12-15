@@ -551,7 +551,7 @@ function Footer({
   const { t } = useI18n();
   return (
     <DialogFooter className="items-center">
-      {hint ? <p className="mr-auto text-sm text-muted">{hint}</p> : null}
+      {hint ? <p className="me-auto text-sm text-muted">{hint}</p> : null}
       <Button onClick={onCancel}>{t('common.cancel')}</Button>
       <Button type="submit" variant="primary" loading={busy} disabled={disabled}>
         {label}

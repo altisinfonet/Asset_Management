@@ -152,14 +152,14 @@ export function DeleteAccountScreen() {
               <h2 id="delete-what" className="text-lg font-semibold">
                 {t('accountDeletion.deletedHeading')}
               </h2>
-              <ul className="mt-2 list-disc pl-5 text-base text-muted">
+              <ul className="mt-2 list-disc ps-5 text-base text-muted">
                 <li>{t('accountDeletion.deleted.signIn')}</li>
                 <li>{t('accountDeletion.deleted.personal', { days })}</li>
               </ul>
             </div>
             <div>
               <h2 className="text-lg font-semibold">{t('accountDeletion.keptHeading')}</h2>
-              <ul className="mt-2 list-disc pl-5 text-base text-muted">
+              <ul className="mt-2 list-disc ps-5 text-base text-muted">
                 <li>{t('accountDeletion.kept.records')}</li>
                 <li>{t('accountDeletion.kept.audit')}</li>
               </ul>
@@ -253,14 +253,14 @@ export function DeleteAccountScreen() {
                     label={t('accountDeletion.allOrganisations')}
                   />
                   {reachable.length > 0 ? (
-                    <p className="pl-6 text-sm text-muted">
+                    <p className="ps-6 text-sm text-muted">
                       {t('accountDeletion.allOrganisationsHint', {
                         names: reachable.map((o) => o.name).join(', '),
                       })}
                     </p>
                   ) : null}
                   {blocked.map((o) => (
-                    <p key={o.slug} className="pl-6 text-sm text-muted">
+                    <p key={o.slug} className="ps-6 text-sm text-muted">
                       {t('accountDeletion.otherLastAdmin', { name: o.name })}
                     </p>
                   ))}

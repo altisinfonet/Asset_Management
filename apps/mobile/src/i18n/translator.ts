@@ -23,7 +23,10 @@ export interface I18nConfig {
   timeZone?: string;
   /** ISO 4217 currency `formatCurrency` uses when none is given. */
   currency: string;
-  /** Writing direction of the language (`rtl` for Arabic). Mirroring the layout is step 3 of the plan. */
+  /**
+   * Writing direction of the language (`rtl` for Arabic): placeholders are isolated in `rtl` (see `interpolate`);
+   * the layout itself is mirrored by ./direction (step 3 of the plan).
+   */
   dir: 'ltr' | 'rtl';
 }
 
@@ -56,11 +59,25 @@ function lookup(messages: unknown, path: string): string | undefined {
   return typeof cursor === 'string' ? cursor : undefined;
 }
 
-function interpolate(template: string, values: TranslationValues | undefined): string {
+/**
+ * A value inside a right-to-left sentence is wrapped in Unicode's FIRST STRONG ISOLATE ... POP DIRECTIONAL
+ * ISOLATE (step 3 of the plan): an asset tag, a phone number or an e-mail keeps its left-to-right order inside
+ * Arabic text, and an Arabic name inside it keeps its own (a number is left as it is). Left-to-right languages get
+ * the value as it is.
+ */
+function interpolate(
+  template: string,
+  values: TranslationValues | undefined,
+  dir: I18nConfig['dir'] = 'ltr',
+): string {
   if (!values) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in values ? String(values[name]) : match,
-  );
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+    if (!(name in values)) return match;
+    const raw = values[name];
+    const value = String(raw);
+    // a bare number (a count) reads correctly inside right-to-left text by itself
+    return dir === 'rtl' && typeof raw === 'string' && value ? `\u2068${value}\u2069` : value;
+  });
 }
 
 /**
@@ -82,10 +99,10 @@ export function createTranslator(
       if (typeof count === 'number') {
         const found =
           lookup(catalogue, `${key}_${plural(count)}`) ?? lookup(catalogue, `${key}_other`);
-        if (found !== undefined) return interpolate(found, values);
+        if (found !== undefined) return interpolate(found, values, cfg.dir);
       }
       const direct = lookup(catalogue, key);
-      if (direct !== undefined) return interpolate(direct, values);
+      if (direct !== undefined) return interpolate(direct, values, cfg.dir);
     }
     return undefined;
   };

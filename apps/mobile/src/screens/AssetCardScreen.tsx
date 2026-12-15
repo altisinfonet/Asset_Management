@@ -658,7 +658,7 @@ function Detail({
         style={[
           t.text.body,
           mono ? t.font.monoSemibold : t.font.semibold,
-          { color: t.colors.text, fontSize: 14, textAlign: 'right', flexShrink: 1 },
+          { color: t.colors.text, fontSize: 14, textAlign: 'end', flexShrink: 1 },
         ]}
       >
         {value}

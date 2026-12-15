@@ -80,14 +80,17 @@ export function OrganisationFilterBar({
       <div role="search" className="max-w-sm">
         <label className="relative flex items-center">
           <span className="sr-only">{t('operator.organisations.search')}</span>
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-muted" />
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute start-2.5 size-4 text-muted"
+          />
           <Input
             type="search"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder={t('operator.organisations.searchPlaceholder')}
             maxLength={200}
-            className="pl-8"
+            className="ps-8"
           />
         </label>
       </div>

@@ -179,7 +179,7 @@ export function OperatorAuditFilters({
         <div className="flex flex-wrap items-center gap-2">
           {view.session ? (
             <span
-              className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary-subtle py-0.5 pr-0.5 pl-2 text-sm text-primary-text"
+              className="inline-flex max-w-full items-center gap-1 rounded-md bg-primary-subtle py-0.5 pe-0.5 ps-2 text-sm text-primary-text"
               data-testid="op-audit-session-chip"
             >
               <span className="truncate">

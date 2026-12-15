@@ -258,7 +258,7 @@ export function NewRun({ preselected }: { preselected: string | null }) {
                 onCheckedChange={(value) => setHistory(value === true)}
                 aria-describedby="snipeit-history-hint"
               />
-              <p id="snipeit-history-hint" className="pl-6 text-sm text-muted">
+              <p id="snipeit-history-hint" className="ps-6 text-sm text-muted">
                 {estimate
                   ? t('snipeit.choose.historyHint', {
                       duration: durationText(t, estimate.history_minutes),
@@ -273,7 +273,7 @@ export function NewRun({ preselected }: { preselected: string | null }) {
                 onCheckedChange={(value) => setFiles(value === true)}
                 aria-describedby="snipeit-files-hint"
               />
-              <p id="snipeit-files-hint" className="pl-6 text-sm text-muted">
+              <p id="snipeit-files-hint" className="ps-6 text-sm text-muted">
                 {estimate
                   ? t('snipeit.choose.filesHint', {
                       duration: durationText(t, estimate.files_minutes),
@@ -431,7 +431,7 @@ export function NewRun({ preselected }: { preselected: string | null }) {
                 onCheckedChange={(value) => setSave(value === true)}
                 aria-describedby="snipeit-save-hint"
               />
-              <p id="snipeit-save-hint" className="pl-6 text-sm text-muted">
+              <p id="snipeit-save-hint" className="ps-6 text-sm text-muted">
                 {t('snipeit.connect.saveHint')}
               </p>
             </div>

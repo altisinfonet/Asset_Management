@@ -170,6 +170,11 @@ The lawyer and the pictures take the longest.
 
 ### International product (plan decision 37, [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md))
 
+- [ ] **Switch Hindi, Spanish, French and German on as beta in the operator console after 0.8.1 is deployed:**
+      operator console, **Languages**, tick **Offer** for each (leave **Beta** ticked). Customers then see them in the
+      language lists as "Deutsch (beta)" and so on. The website needs nothing: its `/hi/`, `/es/`, `/fr/` and `/de/`
+      pages are part of the build and say they are machine translations until each language is reviewed.
+
 - [ ] **Native-speaker reviewers** for Hindi, Spanish, French and German (step 2) and Arabic (step 3): each reviews the
       machine draft of the app, the e-mails and the website before that language is switched on (a freelancer or a
       partner school or company in that country).

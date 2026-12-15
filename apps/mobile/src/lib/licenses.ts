@@ -1,4 +1,5 @@
 import { ApiError, type components, type TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { explainFailure } from './custody';
 import { withTimeout, REQUEST_TIMEOUT_MS } from './custody-api';
@@ -65,14 +66,14 @@ export function expiryState(
 export function expiryBadge(
   state: ExpiryState,
 ): { label: string; tone: 'danger' | 'warning' } | null {
-  if (state === 'expired') return { label: 'Expired', tone: 'danger' };
-  if (state === 'soon') return { label: 'Expiring soon', tone: 'warning' };
+  if (state === 'expired') return { label: t('licences.expiry.expired'), tone: 'danger' };
+  if (state === 'soon') return { label: t('licences.expiry.soon'), tone: 'warning' };
   return null;
 }
 
 /** "40 of 60 seats used" ("1 of 1 seat used"). */
 export function seatsText(license: Pick<License, 'seats' | 'seats_used'>): string {
-  return `${license.seats_used} of ${license.seats} ${license.seats === 1 ? 'seat' : 'seats'} used`;
+  return t('licences.seatsUsed', { used: license.seats_used, count: license.seats });
 }
 
 /**
@@ -84,11 +85,10 @@ export function pickable(
   license: License,
   heldIds: ReadonlySet<string> = new Set(),
 ): { ok: true } | { ok: false; reason: string } {
-  if (heldIds.has(license.id)) return { ok: false, reason: 'Already holds a seat' };
-  if (license.archived_at) return { ok: false, reason: 'Archived' };
-  if (license.over_assigned)
-    return { ok: false, reason: 'Over-assigned: more seats in use than it has' };
-  if (license.seats_available <= 0) return { ok: false, reason: 'Full: every seat is in use' };
+  if (heldIds.has(license.id)) return { ok: false, reason: t('licences.pickable.alreadyHolds') };
+  if (license.archived_at) return { ok: false, reason: t('licences.pickable.archived') };
+  if (license.over_assigned) return { ok: false, reason: t('licences.pickable.overAssigned') };
+  if (license.seats_available <= 0) return { ok: false, reason: t('licences.pickable.full') };
   return { ok: true };
 }
 
@@ -190,7 +190,7 @@ export function assignDraft(
     assetTag: holder.label,
     labelCode: holder.labelCode ?? null,
     ref: license.id,
-    summary: `Give a seat of ${license.name} to ${holder.label}`,
+    summary: t('licences.summary.assign', { licence: license.name, holder: holder.label }),
     body: holder.type === 'asset' ? { asset_id: holder.id } : { person_id: holder.id },
     key,
     ifMatch: null,
@@ -207,7 +207,7 @@ export function freeDraft(seat: LicenseSeat, holder: Holder, key: string): Draft
     labelCode: holder.labelCode ?? null,
     ref: seat.license_id,
     ref2: seat.id,
-    summary: `Free the seat of ${seat.license_name} held by ${holder.label}`,
+    summary: t('licences.summary.free', { licence: seat.license_name, holder: holder.label }),
     body: {},
     key,
     ifMatch: null,
@@ -247,7 +247,8 @@ export async function undoSeat(
     what.kind === 'license-assign'
       ? post('/v1/licenses/{id}/seats/{seat_id}/unassign', {
           params: { path: { id: what.seat.license_id, seat_id: what.seat.id }, header },
-          body: { note: 'Undone on the phone' },
+          // The note is written into the licence's history for everyone, so it stays in English.
+          body: { note: 'Undone on the phone' }, // i18n-ignore: stored in the server's history, not shown on the phone
           signal,
         })
       : post('/v1/licenses/{id}/seats', {
@@ -277,42 +278,45 @@ export function explainLicenseFailure(err: unknown): {
   conflict?: boolean;
 } {
   if (err instanceof NetworkError) return { ...OFFLINE_TEXT };
-  if (!(err instanceof ApiError)) return { title: 'Something went wrong', body: 'Try again.' };
+  if (!(err instanceof ApiError)) {
+    return { title: t('licences.failure.generic.title'), body: t('licences.failure.generic.body') };
+  }
   if (err.code === 'no-free-seat') {
     return {
-      title: 'No free seat',
-      body: detailOf(err) ?? 'Every seat of this licence is in use.',
+      title: t('licences.failure.noFreeSeat.title'),
+      body: detailOf(err) ?? t('licences.failure.noFreeSeat.body'),
       conflict: true,
     };
   }
   if (err.status === 409 && err.code === 'conflict') {
     return {
-      title: 'Not possible now',
-      body:
-        detailOf(err) ??
-        'It already holds a seat of this licence, the seat was already freed, or the licence is archived.',
+      title: t('licences.failure.conflict.title'),
+      body: detailOf(err) ?? t('licences.failure.conflict.body'),
       conflict: true,
     };
   }
   switch (err.status) {
     case 403:
       return {
-        title: 'Not allowed',
-        body: 'Your role does not allow giving or freeing licence seats. Ask an administrator if you need it.',
+        title: t('licences.failure.forbidden.title'),
+        body: t('licences.failure.forbidden.body'),
       };
     case 404:
       return {
-        title: 'Not found',
-        body: 'This licence, seat, asset or person does not exist or is outside your locations.',
+        title: t('licences.failure.notFound.title'),
+        body: t('licences.failure.notFound.body'),
       };
     case 412:
       return {
-        title: 'Changed meanwhile',
-        body: 'Someone changed this meanwhile. The list has been read again; try again.',
+        title: t('licences.failure.changed.title'),
+        body: t('licences.failure.changed.body'),
         conflict: true,
       };
     case 422:
-      return { title: 'Not possible', body: detailOf(err) ?? 'The server could not do this.' };
+      return {
+        title: t('licences.failure.unprocessable.title'),
+        body: detailOf(err) ?? t('licences.failure.unprocessable.body'),
+      };
     default: {
       const plain = explainFailure(err);
       return { title: plain.title, body: plain.body, conflict: plain.conflict };
@@ -322,13 +326,14 @@ export function explainLicenseFailure(err: unknown): {
 
 /** Why an Undo of a seat did not work. */
 export function undoSeatFailureText(err: unknown): string {
-  if (err instanceof NetworkError)
-    return 'Could not reach the server, so this was not undone. Undo it in the web app if needed.';
+  if (err instanceof NetworkError) return t('licences.undo.offline');
   if (err instanceof ApiError) {
     const detail = detailOf(err);
     if (err.code === 'no-free-seat')
-      return `Could not be undone: ${detail ?? 'every seat of this licence is in use now.'}`;
-    if (detail) return `Could not be undone: ${detail}`;
+      return t('licences.undo.failedWith', {
+        detail: detail ?? t('licences.undo.noFreeSeat'),
+      });
+    if (detail) return t('licences.undo.failedWith', { detail });
   }
-  return 'Could not be undone.';
+  return t('licences.undo.failed');
 }

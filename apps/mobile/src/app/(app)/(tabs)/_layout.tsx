@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useI18n } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { TabBar, visibleTabs } from '@/ui/TabBar';
 import { useTheme } from '@/ui/theme';
@@ -13,6 +14,7 @@ import { useTheme } from '@/ui/theme';
 export default function TabsLayout() {
   const { check, me } = useSession();
   const t = useTheme();
+  const i18n = useI18n();
   const tabs = visibleTabs(me?.permissions ?? []);
   const shown = new Set(tabs.map((tab) => tab.name));
   return (
@@ -44,17 +46,23 @@ export default function TabsLayout() {
         );
       }}
     >
-      <Tabs.Screen name="home" options={{ title: 'Home' }} />
+      <Tabs.Screen name="home" options={{ title: i18n.t('app.tabs.home') }} />
       <Tabs.Screen
         name="assets"
-        options={{ title: 'Assets', ...(shown.has('assets') ? {} : { href: null }) }}
+        options={{
+          title: i18n.t('app.tabs.assets'),
+          ...(shown.has('assets') ? {} : { href: null }),
+        }}
       />
-      <Tabs.Screen name="scan" options={{ title: 'Scan' }} />
+      <Tabs.Screen name="scan" options={{ title: i18n.t('app.tabs.scan') }} />
       <Tabs.Screen
         name="loaners"
-        options={{ title: 'Loaners', ...(shown.has('loaners') ? {} : { href: null }) }}
+        options={{
+          title: i18n.t('app.tabs.loaners'),
+          ...(shown.has('loaners') ? {} : { href: null }),
+        }}
       />
-      <Tabs.Screen name="me" options={{ title: 'Me' }} />
+      <Tabs.Screen name="me" options={{ title: i18n.t('app.tabs.me') }} />
     </Tabs>
   );
 }

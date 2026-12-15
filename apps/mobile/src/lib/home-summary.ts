@@ -1,4 +1,5 @@
 import type { components, TypedClient } from '@assettracker/api-client';
+import { i18n } from '@/i18n';
 
 export type AssetSummary = components['schemas']['AssetSummary'];
 
@@ -55,9 +56,14 @@ export function initialSummary(key: string): SummaryState {
   return kept ? { kind: 'stale', summary: kept } : { kind: 'loading' };
 }
 
-/** 1248 -> "1,248" (grouping without Intl, which some Android builds lack). */
+/** 1248 -> "1,248" (grouped as the person's regional format does: 12,34,567 in en-IN). */
 export function formatCount(n: number): string {
-  return String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  try {
+    return i18n().formatNumber(Math.trunc(n));
+  } catch {
+    // an engine without Intl number formatting: the grouping of 0.3.6
+    return String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   useAppUpdate,
 } from '@/lib/app-update';
 import type { AppVersionGate } from '@/lib/app-version';
+import { useI18n } from '@/i18n';
 import { APP_LINKS, type AppLinks, IN_EXPO_GO } from '@/lib/config';
 import { useOutbox } from '@/lib/outbox-context';
 import { fetchCapabilities } from '@/lib/server';
@@ -97,6 +98,7 @@ export function UpdateAvailableBanner({
   store?: KeyValueStore;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const state = useAppUpdate(gate);
   const [dismissed, setDismissed] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -114,34 +116,35 @@ export function UpdateAvailableBanner({
   return (
     <Banner
       tone="info"
-      title="A newer version is available"
+      title={i18n.t('app.update.available.title')}
       icon="download"
       testID="update-available"
     >
       <View style={{ gap: 8 }}>
         <RNText style={[t.text.body, t.font.regular, { color: t.colors.info.text }]}>
-          {`Version ${latest} is out; this phone has ${state.appVersion}.${
-            url ? '' : inExpoGo ? ' Load the newer version of the project in Expo Go.' : ''
-          }`}
+          {i18n.t(
+            !url && inExpoGo ? 'app.update.available.bodyExpoGo' : 'app.update.available.body',
+            { latest, current: state.appVersion },
+          )}
         </RNText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {url ? (
             <Button
-              label="Update"
+              label={i18n.t('app.update.available.update')}
               size="regular"
               onPress={() => void Linking.openURL(url).catch(() => undefined)}
               testID="update-available-open"
             />
           ) : null}
           <Button
-            label="Not now"
+            label={i18n.t('app.update.available.notNow')}
             size="regular"
             variant="ghost"
             onPress={() => {
               setDismissed(latest);
               void saveDismissedVersion(latest, store);
             }}
-            accessibilityHint={`Hides this until a version newer than ${latest} is out`}
+            accessibilityHint={i18n.t('app.update.available.notNowHint', { latest })}
             testID="update-available-dismiss"
           />
         </View>

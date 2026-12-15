@@ -4,12 +4,12 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { isOtherDone } from '@/lib/actions';
-import { formatDay } from '@/lib/asset-card';
+import { useI18n } from '@/i18n';
 import { type Choice, searchPeople } from '@/lib/custody-api';
 import {
   defaultDueDate,
   dueDateProblem,
-  duePresets,
+  duePresetChips,
   lateDays,
   lentText,
   type Loan,
@@ -36,6 +36,7 @@ import {
 import type { DraftAction, OutboxEntry, SubmitOutcome } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { problemText, resolveCode } from '@/lib/scan';
+import { dayText } from '@/lib/time-zone';
 import { Chip, Segmented } from '@/ui/controls';
 import { BackLink, Badge, Banner, Button, Card, ListItem, Screen, Text, TextField } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
@@ -117,6 +118,7 @@ export function LoanDeskScreen({
   feedback?: Feedback;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [mode, setMode] = useState<Mode>(poolId ? initialMode : 'return');
   const [pool, setPool] = useState<LoanerPool | null>(null);
   const [poolMissing, setPoolMissing] = useState(false);
@@ -229,10 +231,7 @@ export function LoanDeskScreen({
       add('success', words.done(isOtherDone(outcome.done) ? outcome.done.data : null));
       reload();
     } else if (outcome.status === 'queued') {
-      const line = add(
-        'warning',
-        `No connection. Saved, will send: ${draft.summary}. Nothing is applied twice.`,
-      );
+      const line = add('warning', i18n.t('loans.desk.queued', { summary: draft.summary }));
       saved.current.set(draft.key, { line, words });
     } else {
       add('danger', words.refused(outcome.error));
@@ -250,7 +249,7 @@ export function LoanDeskScreen({
 
   const scanBorrower = async (code: string) => {
     if (!api) {
-      setBorrowerNote('No connection to the server: the borrower cannot be looked up now.');
+      setBorrowerNote(i18n.t('loans.desk.borrower.offline'));
       feedback.warn();
       return;
     }
@@ -262,13 +261,13 @@ export function LoanDeskScreen({
         feedback.ok();
       } else if (found.candidates.length > 0) {
         setCandidates(found.candidates);
-        setBorrowerNote('More than one person matches. Choose the borrower.');
+        setBorrowerNote(i18n.t('loans.desk.borrower.several'));
       } else {
-        setBorrowerNote(`Nobody matches "${code}".`);
+        setBorrowerNote(i18n.t('loans.desk.borrower.nobody', { code }));
         feedback.warn();
       }
     } catch {
-      setBorrowerNote('The borrower could not be looked up. Try again or search by name.');
+      setBorrowerNote(i18n.t('loans.desk.borrower.lookupFailed'));
       feedback.warn();
     }
   };
@@ -287,7 +286,7 @@ export function LoanDeskScreen({
     if (!checkDue()) return;
     let device: DeviceRef = scannedDevice(code);
     // A typed code is quoted as typed; a label code reads "the scanned label" (B.51).
-    const named = device.tag === code ? `"${code}"` : deviceName(device);
+    const named = device.tag === code ? i18n.t('loans.quoted', { code }) : deviceName(device);
     let statusName: string | null = null;
     let sendCode = code;
     if (api) {
@@ -299,20 +298,29 @@ export function LoanDeskScreen({
         if (blocked) {
           add(
             'danger',
-            `${asset.asset_tag} is ${blocked} and cannot be lent. Choose another device.`,
+            i18n.t('loans.refusal.notDeployableStatus', {
+              code: asset.asset_tag,
+              status: blocked,
+            }),
           );
           return;
         }
         device = { id: asset.id, tag: asset.asset_tag, labelCode: asset.label_code ?? null };
         sendCode = asset.asset_tag;
       } else if (outcome.kind === 'not-found') {
-        add('danger', `No device matches ${named}.`);
+        add('danger', i18n.t('loans.refusal.noMatch', { code: named }));
         return;
       } else if (outcome.kind === 'ambiguous') {
-        add('danger', `Several devices share ${named}. Scan the label or type the asset tag.`);
+        add('danger', i18n.t('loans.refusal.ambiguous', { code: named }));
         return;
       } else if (outcome.kind !== 'offline') {
-        add('danger', `${sentenceStart(deviceName(device))}: ${problemText(outcome).title}.`);
+        add(
+          'danger',
+          i18n.t('loans.desk.lookupFailed', {
+            device: sentenceStart(deviceName(device)),
+            problem: problemText(outcome).title,
+          }),
+        );
         return;
       }
     }
@@ -334,7 +342,7 @@ export function LoanDeskScreen({
           return lentText(
             lent?.asset.asset_tag ?? sentenceStart(deviceName(device)),
             borrower.label,
-            formatDay(lent?.assignment.expected_return ?? due),
+            dayText(lent?.assignment.expected_return ?? due),
           );
         },
         refused: (err) =>
@@ -368,8 +376,12 @@ export function LoanDeskScreen({
               asset?: { asset_tag?: string };
               assignment?: { expected_return?: string | null };
             };
-            const tag = r.asset?.asset_tag ?? 'A device';
-            return `${tag} is the next available device: lent to ${borrower.label}, due ${formatDay(r.assignment?.expected_return ?? due)}. Hand over ${tag}.`;
+            const tag = r.asset?.asset_tag ?? i18n.t('loans.desk.aDevice');
+            return i18n.t('loans.desk.nextDone', {
+              tag,
+              name: borrower.label,
+              due: dayText(r.assignment?.expected_return ?? due),
+            });
           },
           refused: (err) => loanRefusalText('loan-next', err, pool.name, borrower.label),
         },
@@ -407,9 +419,14 @@ export function LoanDeskScreen({
 
   const header = (
     <View style={{ gap: t.space[1] }}>
-      <BackLink label="Back" accessibilityLabel="Back" onPress={onBack} testID="desk-back" />
+      <BackLink
+        label={i18n.t('common.back')}
+        accessibilityLabel={i18n.t('common.back')}
+        onPress={onBack}
+        testID="desk-back"
+      />
       <Text variant="heading" testID="desk-title">
-        {poolId ? (pool?.name ?? 'Loaner pool') : 'Bulk check-in'}
+        {poolId ? (pool?.name ?? i18n.t('loans.desk.poolFallback')) : i18n.t('loans.desk.bulk')}
       </Text>
     </View>
   );
@@ -432,8 +449,12 @@ export function LoanDeskScreen({
             gap: t.space[2],
           }}
         >
-          <Text variant="title">This session</Text>
-          <Chip label="Clear list" onPress={() => setResults([])} testID="desk-clear" />
+          <Text variant="title">{i18n.t('loans.desk.session')}</Text>
+          <Chip
+            label={i18n.t('loans.desk.clear')}
+            onPress={() => setResults([])}
+            testID="desk-clear"
+          />
         </View>
         <View accessibilityLiveRegion="polite" style={{ gap: t.space[2] }}>
           {results.map((r) => (
@@ -459,17 +480,27 @@ export function LoanDeskScreen({
       />
 
       {poolMissing ? (
-        <Banner tone="warning" title="Pool not found" testID="desk-pool-missing">
-          This pool does not exist, is switched off, or is outside your locations.
+        <Banner
+          tone="warning"
+          title={i18n.t('loans.desk.poolMissing.title')}
+          testID="desk-pool-missing"
+        >
+          {i18n.t('loans.desk.poolMissing.body')}
         </Banner>
       ) : null}
 
       {pool ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-          <Badge label={`Available ${pool.available_count}`} tone="success" />
-          <Badge label={`On loan ${pool.checked_out_count}`} tone="info" />
           <Badge
-            label={`Overdue ${pool.overdue_count}`}
+            label={i18n.t('loans.pools.available', { count: pool.available_count })}
+            tone="success"
+          />
+          <Badge
+            label={i18n.t('loans.pools.onLoan', { count: pool.checked_out_count })}
+            tone="info"
+          />
+          <Badge
+            label={i18n.t('loans.pools.overdue', { count: pool.overdue_count })}
             tone={pool.overdue_count > 0 ? 'danger' : 'neutral'}
           />
         </View>
@@ -477,10 +508,10 @@ export function LoanDeskScreen({
 
       {poolId ? (
         <Segmented
-          label="What are you doing"
+          label={i18n.t('loans.desk.mode.label')}
           options={[
-            { value: 'lend', label: 'Quick check-out' },
-            { value: 'return', label: 'Bulk check-in' },
+            { value: 'lend', label: i18n.t('loans.desk.mode.lend') },
+            { value: 'return', label: i18n.t('loans.desk.mode.return') },
           ]}
           value={mode}
           onChange={setMode}
@@ -495,9 +526,9 @@ export function LoanDeskScreen({
               <ScanStrip
                 key="borrower"
                 step={1}
-                label="The borrower"
-                hint="Scan the borrower's badge (or type their email or badge number), or search below."
-                manualLabel="Badge number or email"
+                label={i18n.t('loans.desk.borrower.label')}
+                hint={i18n.t('loans.desk.borrower.hint')}
+                manualLabel={i18n.t('loans.desk.borrower.manual')}
                 onCode={scanBorrower}
                 active={active}
                 testID="borrower-strip"
@@ -512,20 +543,20 @@ export function LoanDeskScreen({
                   key={p.id}
                   title={p.display_name}
                   subtitle={p.email ?? p.employee_ref ?? null}
-                  trailing="Choose"
+                  trailing={i18n.t('loans.desk.borrower.choose')}
                   onPress={() => choosePerson(p)}
                   testID={`borrower-candidate-${p.id}`}
                 />
               ))}
               <SearchPicker
-                label="Or search people"
+                label={i18n.t('loans.desk.borrower.search')}
                 value={null}
                 onChange={(v) => {
                   if (v) setBorrower(v);
                 }}
                 search={(q) => (api ? searchPeople(api, q) : Promise.reject(new Error('offline')))}
                 recent={outbox.recentPeople().map((p) => ({ id: p.id, label: p.label }))}
-                placeholder="Search people by name or email"
+                placeholder={i18n.t('loans.desk.borrower.searchPlaceholder')}
                 testID="borrower-search"
               />
             </Card>
@@ -536,50 +567,52 @@ export function LoanDeskScreen({
                   <StepNumber n={1} state="done" />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text muted variant="caption">
-                      1. The borrower
+                      {i18n.t('loans.desk.borrower.step')}
                     </Text>
                     <Text testID="desk-borrower" style={{ ...t.font.semibold, fontSize: 15 }}>
-                      {`Borrower: ${borrower.label}`}
+                      {i18n.t('loans.desk.borrower.current', { name: borrower.label })}
                     </Text>
                   </View>
                   <Button
-                    label="Change"
+                    label={i18n.t('common.change')}
                     variant="ghost"
                     size="regular"
                     onPress={() => setBorrower(null)}
-                    accessibilityHint="Choose another borrower"
+                    accessibilityHint={i18n.t('loans.desk.borrower.changeHint')}
                     testID="desk-borrower-change"
                   />
                   {onOpenPerson ? (
                     <Button
-                      label="Licences"
+                      label={i18n.t('licences.title')}
                       variant="ghost"
                       size="regular"
                       onPress={() => onOpenPerson(borrower.id, borrower.label)}
-                      accessibilityHint={`Opens ${borrower.label} and the licences they hold`}
+                      accessibilityHint={i18n.t('loans.desk.borrower.licencesHint', {
+                        name: borrower.label,
+                      })}
                       testID="desk-borrower-licences"
                     />
                   ) : null}
                 </View>
                 <TextField
-                  label="Due date"
-                  hint={`The pool lends for ${pool.effective_default_loan_days} days. YYYY-MM-DD.`}
+                  label={i18n.t('loans.desk.due.label')}
+                  hint={i18n.t('loans.desk.due.hint', { count: pool.effective_default_loan_days })}
                   value={due}
                   onChangeText={(v) => {
                     dueTouched.current = true;
                     setDue(v);
                     setDueError('');
                   }}
-                  placeholder="YYYY-MM-DD"
+                  placeholder={i18n.t('loans.desk.due.placeholder')}
                   keyboardType="numbers-and-punctuation"
                   autoCorrect={false}
                   error={dueError || null}
                   testID="desk-due"
                 />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-                  {duePresets(pool).map((p) => (
+                  {duePresetChips(pool).map((p) => (
                     <Chip
-                      key={p.label}
+                      key={p.id}
                       label={p.label}
                       selected={due === p.value}
                       onPress={() => {
@@ -587,28 +620,32 @@ export function LoanDeskScreen({
                         setDue(p.value);
                         setDueError('');
                       }}
-                      testID={`desk-due-${p.label.replace(/\s+/g, '-').toLowerCase()}`}
+                      testID={`desk-due-${p.id}`}
                     />
                   ))}
                 </View>
-                {due ? <Text muted variant="caption">{`Due ${formatDay(due)}`}</Text> : null}
+                {due ? (
+                  <Text muted variant="caption">
+                    {i18n.t('loans.desk.due.shown', { date: dayText(due) })}
+                  </Text>
+                ) : null}
               </Card>
               <Card style={currentStep}>
                 <ScanStrip
                   key="devices"
                   step={2}
-                  label="Scan the devices"
-                  hint="Each device is lent as soon as it is scanned."
-                  manualLabel="Device tag"
+                  label={i18n.t('loans.desk.lend.label')}
+                  hint={i18n.t('loans.desk.lend.hint')}
+                  manualLabel={i18n.t('loans.desk.lend.manual')}
                   onCode={lend}
                   active={active}
                   testID="lend-strip"
                 />
                 <Button
-                  label="Lend next available device"
+                  label={i18n.t('loans.desk.lend.next')}
                   loading={nextBusy}
                   onPress={() => void lendNext()}
-                  accessibilityHint="The pool picks the device idle the longest and lends it at once"
+                  accessibilityHint={i18n.t('loans.desk.lend.nextHint')}
                   testID="desk-next"
                 />
               </Card>
@@ -621,9 +658,9 @@ export function LoanDeskScreen({
         <Card style={currentStep}>
           <ScanStrip
             key="returns"
-            label="Scan each device as it comes back"
-            hint="Every scan returns the device at once. Problems are listed below."
-            manualLabel="Device tag"
+            label={i18n.t('loans.desk.return.label')}
+            hint={i18n.t('loans.desk.return.hint')}
+            manualLabel={i18n.t('loans.desk.lend.manual')}
             onCode={(code) => giveBack(code)}
             active={active}
             testID="return-strip"
@@ -635,13 +672,13 @@ export function LoanDeskScreen({
 
       {pending.length > 0 ? (
         <Text muted testID="desk-pending">
-          {`${pending.length} ${pending.length === 1 ? 'loan or return is' : 'loans or returns are'} waiting to send.`}
+          {i18n.t('loans.desk.pending', { count: pending.length })}
         </Text>
       ) : null}
 
       {poolId && loans && loans.length > 0 ? (
         <Card style={{ gap: 0 }}>
-          <Text variant="title">Out now</Text>
+          <Text variant="title">{i18n.t('loans.desk.out.title')}</Text>
           {loans.map((loan, i) => {
             const badge = loanBadge(loan);
             return (
@@ -675,13 +712,16 @@ export function LoanDeskScreen({
                       testID={`loan-${loan.asset_tag}-badge`}
                     />
                   </View>
-                  <Text
-                    muted
-                    variant="caption"
-                  >{`${loan.person_name ?? 'Not held by a person'} · due ${formatDay(loan.expected_return)} · ${badge.line}`}</Text>
+                  <Text muted variant="caption">
+                    {i18n.t('loans.desk.out.line', {
+                      person: loan.person_name ?? i18n.t('loans.desk.out.noPerson'),
+                      date: dayText(loan.expected_return),
+                      status: badge.line,
+                    })}
+                  </Text>
                 </View>
                 <Button
-                  label="Check in"
+                  label={i18n.t('loans.desk.out.checkIn')}
                   variant="secondary"
                   size="regular"
                   onPress={() =>
@@ -691,7 +731,7 @@ export function LoanDeskScreen({
                       labelCode: null,
                     })
                   }
-                  accessibilityHint={`Returns ${loan.asset_tag}`}
+                  accessibilityHint={i18n.t('loans.desk.out.checkInHint', { tag: loan.asset_tag })}
                   testID={`loan-${loan.asset_tag}-checkin`}
                 />
               </View>
@@ -700,7 +740,7 @@ export function LoanDeskScreen({
         </Card>
       ) : poolId && loans?.length === 0 ? (
         <Text muted testID="desk-none-out">
-          Nothing of this pool is out.
+          {i18n.t('loans.desk.out.none')}
         </Text>
       ) : null}
     </Screen>

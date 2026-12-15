@@ -1,4 +1,5 @@
 import type { TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { REQUEST_TIMEOUT_MS, withTimeout } from './custody-api';
 import type { DraftAction } from './outbox';
 import type { PhotoUpload } from './custody-api';
@@ -66,7 +67,10 @@ export function repairDraft(args: {
     assetId: args.asset.id,
     assetTag: args.asset.tag,
     labelCode: args.asset.labelCode,
-    summary: `Log a repair for ${args.asset.tag}: ${String(args.body.title ?? '')}`,
+    summary: t('repairs.summaryOpen', {
+      tag: args.asset.tag,
+      title: String(args.body.title ?? ''),
+    }),
     body: args.body,
     key: args.key,
     ifMatch: null,
@@ -88,7 +92,7 @@ export function closeDraft(args: {
     assetId: args.asset.id,
     assetTag: args.asset.tag,
     labelCode: args.asset.labelCode,
-    summary: `Close the repair of ${args.asset.tag}: ${args.repair.title}`,
+    summary: t('repairs.summaryClose', { tag: args.asset.tag, title: args.repair.title }),
     body: args.body,
     key: args.key,
     ifMatch: args.etag,

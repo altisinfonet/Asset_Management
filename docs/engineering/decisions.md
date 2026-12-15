@@ -4817,7 +4817,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 ## ED-88. The price list per currency in the operator console, and the customer chooses the payment provider (amends ED-85's routing)
 
 - **Context** (plan decision 37, founder 2026-12-15; [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.2 and 2.3, step
-  1 part C; unreleased, in 0.8.0, AUDIT B.98). Asset Tracker is sold worldwide. Until 0.7.2 the prices were written in
+  1 part C; unreleased, in 0.8.0, AUDIT B.99). Asset Tracker is sold worldwide. Until 0.7.2 the prices were written in
   `catalogue.ts` (INR only, plan decision 34; a change needed a release, ED-85 founder question 2) and the operator's
   routing rules sent a checkout to the FIRST matching provider ("the customer never chooses"). The founder decided: a
   price list per plan, billing period and currency kept in the console; the customer pays in the currency of the
@@ -4889,7 +4889,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   Create an organisation.
 - **Founder questions** (each with a recommendation; built as recommended):
   1. **USD, EUR and GBP prices**: none are set; customers abroad keep paying INR until the operator sets them.
-     Recommendation: the proposal in AUDIT B.98 and FOUNDER-TODO, set in the console before the Merchant of Record
+     Recommendation: the proposal in AUDIT B.99 and FOUNDER-TODO, set in the console before the Merchant of Record
      (step 4) goes live.
   2. **The INR fallback** for a currency without prices. Recommendation: keep until USD, EUR and GBP are priced; then
      it no longer applies to those countries.

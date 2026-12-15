@@ -11,11 +11,13 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { i18n as translator, useI18n } from '@/i18n';
 import {
   AuthError,
   type DeletionPreview,
   type DeletionResult,
   NetworkError,
+  tooManyAttempts,
 } from '@/lib/auth-client';
 import { alpha, Banner, Button, Icon, Text, TextField } from '@/ui/kit';
 import { useReducedMotion } from '@/ui/LaunchScreen';
@@ -29,47 +31,36 @@ const TARGET = 48;
 
 /** The sentence for a refused deletion. */
 export function deletionMessage(err: unknown): string {
-  if (err instanceof NetworkError) {
-    return 'No connection to the server. Deleting your account needs a connection.';
-  }
-  if (!(err instanceof AuthError)) return 'Something went wrong. Try again.';
+  if (err instanceof NetworkError) return translator().t('me.deleteAccount.problems.offline');
+  if (!(err instanceof AuthError)) return translator().t('auth.problems.generic');
   switch (err.code) {
     case 'reauth-failed':
-      return 'The password or code is incorrect.';
+      return translator().t('me.deleteAccount.problems.wrongPassword');
     case 'last-administrator':
-      return 'You are the only Administrator of this organisation. Make someone else Administrator first (in the web app: Settings > Users).';
+      return translator().t('me.deleteAccount.problems.lastAdministrator');
     case 'account-locked':
     case 'too-many-requests':
-      return `Too many attempts. Try again${err.retryAfterSeconds ? ` in ${Math.ceil(err.retryAfterSeconds / 60)} min` : ' later'}.`;
+      return tooManyAttempts(err);
     default:
-      return err.message || 'Deleting the account failed. Try again.';
+      return err.message || translator().t('me.deleteAccount.problems.failed');
   }
 }
 
 /**
  * `2026-12-17T10:00:00Z` -> `17 Dec 2026`: the person's day of that instant (ED-84: their effective zone; UTC before
- * the session loaded it). The phone's own words for the date would need Intl; keep it plain.
+ * the session loaded it), written in the person's language and regional format.
  */
 export function eraseDate(iso: string): string {
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'in a few days';
+  if (Number.isNaN(d.getTime())) return translator().t('me.deleteAccount.done.fewDays');
   const zone = effectiveZone();
   if (zone) return dayText(dayInZone(zone, d));
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return translator().formatDate(d, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 type Step =
@@ -117,6 +108,7 @@ export function DeleteAccountSheet({
   onClose: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -155,9 +147,9 @@ export function DeleteAccountSheet({
 
   const submit = async (preview: DeletionPreview) => {
     const found: typeof fieldError = {};
-    if (!password) found.password = 'Enter your password.';
+    if (!password) found.password = i18n.t('me.deleteAccount.enterPassword');
     if (preview.mfa_required && !/^\d{6}$/.test(code.replace(/\s+/g, '')))
-      found.code = 'Enter the 6-digit code from your authenticator app.';
+      found.code = i18n.t('me.deleteAccount.enterCode');
     setFieldError(found);
     if (found.password || found.code) return;
     setBusy(true);
@@ -175,7 +167,7 @@ export function DeleteAccountSheet({
       if (err instanceof AuthError && err.code === 'reauth-failed') {
         setFieldError({ password: deletionMessage(err) });
       } else if (err instanceof AuthError && err.status === 422) {
-        setFieldError({ code: 'Enter the 6-digit code from your authenticator app.' });
+        setFieldError({ code: i18n.t('me.deleteAccount.enterCode') });
       } else {
         setError(deletionMessage(err));
       }
@@ -197,7 +189,7 @@ export function DeleteAccountSheet({
     if (step.kind === 'loading') {
       return (
         <Text muted testID="delete-loading">
-          Loading what would be deleted...
+          {i18n.t('me.deleteAccount.loading')}
         </Text>
       );
     }
@@ -214,17 +206,13 @@ export function DeleteAccountSheet({
       ).length;
       return (
         <View style={{ gap: t.space[3] }} testID="delete-done">
-          <Banner tone="success" title="Your account is being deleted">
-            {`You are signed out everywhere. Your personal data is erased on ${eraseDate(step.result.erase_after)}. Until then you can cancel with the link in the email we sent you.`}
+          <Banner tone="success" title={i18n.t('me.deleteAccount.done.title')}>
+            {i18n.t('me.deleteAccount.done.body', { date: eraseDate(step.result.erase_after) })}
           </Banner>
           {sent > 0 ? (
-            <Text muted>
-              {sent === 1
-                ? 'We also emailed you a link to confirm deleting your account in 1 other organisation.'
-                : `We also emailed you links to confirm deleting your accounts in ${sent} other organisations.`}
-            </Text>
+            <Text muted>{i18n.t('me.deleteAccount.done.others', { count: sent })}</Text>
           ) : null}
-          <Button label="Done" onPress={onDone} testID="delete-finish" />
+          <Button label={i18n.t('common.done')} onPress={onDone} testID="delete-finish" />
         </View>
       );
     }
@@ -234,33 +222,27 @@ export function DeleteAccountSheet({
     return (
       <View style={{ gap: t.space[3] }}>
         <Text variant="title" style={{ fontSize: 16 }}>
-          What is deleted
+          {i18n.t('me.deleteAccount.deleted.title')}
         </Text>
-        {bullet(
-          'Now: you are signed out on every phone and browser, and your API keys stop working.',
-          'd1',
-        )}
-        {bullet(
-          `After ${days} days: your name, email address, phone number and other personal details, your notifications and saved views.`,
-          'd2',
-        )}
+        {bullet(i18n.t('me.deleteAccount.deleted.now'), 'd1')}
+        {bullet(i18n.t('me.deleteAccount.deleted.later', { days }), 'd2')}
         <Text variant="title" style={{ fontSize: 16 }}>
-          What is kept, without your details
+          {i18n.t('me.deleteAccount.kept.title')}
         </Text>
         {bullet(
-          `${organisation || 'The organisation'}'s records: which assets you had and when, stocktakes, repairs and the audit log show "Erased person".`,
+          i18n.t('me.deleteAccount.kept.records', {
+            organisation: organisation || i18n.t('me.deleteAccount.kept.theOrganisation'),
+          }),
           'k1',
         )}
         {preview.items_checked_out > 0 ? (
           <Banner tone="warning" testID="delete-items">
-            {preview.items_checked_out === 1
-              ? '1 item is still checked out to you. It stays recorded under "Erased person"; your administrators are told.'
-              : `${preview.items_checked_out} items are still checked out to you. They stay recorded under "Erased person"; your administrators are told.`}
+            {i18n.t('me.deleteAccount.kept.items', { count: preview.items_checked_out })}
           </Banner>
         ) : null}
         {onOpenInfo ? (
           <Button
-            label="How account deletion works"
+            label={i18n.t('me.deleteAccount.howItWorks')}
             variant="ghost"
             icon="external-link"
             onPress={onOpenInfo}
@@ -270,21 +252,20 @@ export function DeleteAccountSheet({
         {preview.last_administrator ? (
           <Banner
             tone="danger"
-            title={`You are the only Administrator of ${organisation || 'this organisation'}`}
+            title={i18n.t('me.deleteAccount.lastAdministrator', {
+              organisation: organisation || i18n.t('me.thisOrganisation'),
+            })}
             testID="delete-last-admin"
           >
-            An organisation needs at least one Administrator. Make someone else Administrator first
-            (in the web app: Settings &gt; Users), then delete your account. To close the whole
-            organisation, contact support.
+            {i18n.t('me.deleteAccount.lastAdministratorBody')}
           </Banner>
         ) : queued > 0 ? (
           <>
             <Banner tone="warning" title={queuedSentence(queued)} testID="delete-blocked">
-              Send them first (Retry now in the queue, or discard what failed): they would be lost
-              with your sign-in.
+              {i18n.t('me.deleteAccount.blocked')}
             </Banner>
             <Button
-              label="Open the queue"
+              label={i18n.t('common.openQueue')}
               variant="secondary"
               icon="upload-cloud"
               onPress={() => {
@@ -297,11 +278,11 @@ export function DeleteAccountSheet({
         ) : (
           <View style={{ gap: t.space[3] }}>
             <Text variant="title" style={{ fontSize: 16 }}>
-              Confirm it is you
+              {i18n.t('me.deleteAccount.confirmTitle')}
             </Text>
             <TextField
-              label="Password"
-              hint={`The password of ${email}`}
+              label={i18n.t('auth.fields.password')}
+              hint={i18n.t('me.deleteAccount.passwordHint', { email })}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -313,8 +294,8 @@ export function DeleteAccountSheet({
             />
             {preview.mfa_required ? (
               <TextField
-                label="Authenticator code"
-                hint="The 6-digit code from your authenticator app"
+                label={i18n.t('me.deleteAccount.codeLabel')}
+                hint={i18n.t('me.deleteAccount.codeHint')}
                 value={code}
                 onChangeText={setCode}
                 keyboardType="number-pad"
@@ -329,12 +310,14 @@ export function DeleteAccountSheet({
                 testID="delete-all-row"
               >
                 <Text style={{ flex: 1 }}>
-                  {`Also delete my accounts in ${reachable.map((o) => o.name).join(', ')} (we email you a link for each)`}
+                  {i18n.t('me.deleteAccount.all', {
+                    organisations: reachable.map((o) => o.name).join(', '),
+                  })}
                 </Text>
                 <Switch
                   value={all}
                   onValueChange={setAll}
-                  accessibilityLabel="Also delete my accounts in other organisations with this email"
+                  accessibilityLabel={i18n.t('me.deleteAccount.allLabel')}
                   testID="delete-all"
                 />
               </View>
@@ -345,7 +328,7 @@ export function DeleteAccountSheet({
               </Banner>
             ) : null}
             <Button
-              label="Delete my account"
+              label={i18n.t('me.deleteAccount.title')}
               variant="danger"
               icon="user-x"
               loading={busy}
@@ -376,8 +359,8 @@ export function DeleteAccountSheet({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Closes Delete my account"
+            accessibilityLabel={i18n.t('me.close')}
+            accessibilityHint={i18n.t('me.deleteAccount.closeHint')}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
             onPress={close}
@@ -427,11 +410,11 @@ export function DeleteAccountSheet({
                 testID="delete-title"
                 style={[t.text.title, t.font.semibold, { flex: 1, color: t.colors.text }]}
               >
-                Delete my account
+                {i18n.t('me.deleteAccount.title')}
               </RNText>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={i18n.t('me.close')}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 onPress={close}
@@ -461,13 +444,15 @@ export function DeleteAccountSheet({
             >
               {step.kind !== 'done' ? (
                 <Text muted variant="caption">
-                  {`Your account in ${organisation || 'this organisation'} is switched off at once; your personal data is erased a few days later.`}
+                  {i18n.t('me.deleteAccount.switchedOff', {
+                    organisation: organisation || i18n.t('me.thisOrganisation'),
+                  })}
                 </Text>
               ) : null}
               {body()}
               {step.kind !== 'done' ? (
                 <Button
-                  label="Keep my account"
+                  label={i18n.t('me.deleteAccount.keep')}
                   variant="ghost"
                   onPress={close}
                   disabled={busy}

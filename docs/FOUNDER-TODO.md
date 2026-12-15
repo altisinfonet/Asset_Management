@@ -181,7 +181,7 @@ The lawyer and the pictures take the longest.
 - [ ] **Prices in other currencies** (USD, EUR, GBP at least) for Starter and Pro, monthly and yearly (0.8.0, ED-88:
       you set them yourself in the operator console, **Prices**, with your authenticator code; nothing is set yet, and
       until a currency has prices its customers pay in INR). My proposal, before tax (reasons and sources in AUDIT
-      B.98): is it right, or what do you want instead?
+      B.99): is it right, or what do you want instead?
 
       | Plan and period | INR today | USD | EUR | GBP |
       | --- | --- | --- | --- | --- |

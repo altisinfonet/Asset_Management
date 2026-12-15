@@ -1,0 +1,119 @@
+# Translations: the phone app
+
+_Since 0.8.0 (step 1 of [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md), plan decision 37). The web's side, the language
+settings and the shared translator guide are in `translations.md` (same folder, written with the web part of step 1)._
+
+Every text the Expo app (`apps/mobile`) shows lives in a message file, the same system as the web: dotted keys,
+`{name}` placeholders, plural forms by `count`, `Intl` formatting in the person's locale and time zone. English is the
+only language in 0.8.0; adding one is adding its translation and flipping a switch, with no screen changes.
+
+## 1. Files
+
+| Path (under `apps/mobile`)        | What                                                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `src/i18n/messages/en.ts`         | The English catalogue: imports the area files and spreads them; the key types (`TranslationKey`, `Catalogue`)          |
+| `src/i18n/messages/<area>.ts`     | One area each, under its own top-level key: `common`, `app`, `auth`, `me` (account.ts), `home`, `help`, `queue`, `problems`, `ui`, `scan`, `assets`, `repairs`, `custody`, `photos`, `stocktakes`, `loans`, `licences` |
+| `src/i18n/translator.ts`          | `createTranslator`: lookup, English fallback, placeholders, plurals, number/money/date formatting                      |
+| `src/i18n/plural.ts`              | Plural categories; the phone's own CLDR rules for the six planned languages (Hermes has no `Intl.PluralRules`)         |
+| `src/i18n/languages.ts`           | The languages, their direction and the `available` switch                                                              |
+| `src/i18n/locale.ts`              | Which language and locale: the server's choice (`Me`), else the phone's, else English; the `Me` adapter               |
+| `src/i18n/index.ts`               | `useI18n()`, `t()`, `i18n()`, `applyMe()` (called by the session)                                                     |
+| `scripts/check-i18n.mjs`          | The check in `pnpm --filter @assettracker/mobile lint` (section 4)                                                    |
+| `scripts/i18n-allowlist.json`     | Literals the check accepts (empty in 0.8.0)                                                                            |
+
+The translator core is a copy of the web's (`apps/web/src/i18n/translator.ts`), not a shared package: the web's
+module carries its own catalogue type, Hermes needs the plural fallback, and the web's i18n changed in the same
+release. Both cores are small; moving them onto one `packages/i18n` later must keep the tests of both.
+
+## 2. Using texts in code
+
+```tsx
+// a component (`t` is usually the theme there, hence `i18n.t`)
+const i18n = useI18n();
+<Button label={i18n.t('common.done')} />
+<Text>{i18n.t('queue.waiting', { count: 3 })}</Text>   // "3 actions waiting to send"
+
+// outside React (src/lib: error mappings, notices, option labels)
+import { t } from '@/i18n';
+return t('custody.failure.notFound');
+```
+
+- **Keys** are typed: a missing key is a TypeScript error and a check error. A key built at run time (an API problem
+  code) uses `i18n().maybe(\`area.problems.${code}\`)`, which returns `undefined` when there is no such text.
+- **Never freeze a text at import.** A table of texts in `src/lib` is a function, a table of keys, or getters
+  (`get title() { return t('...'); }`, see `OFFLINE_TEXT` in `src/lib/problem.ts`, `TITLES` in `src/lib/custody.ts`).
+- **Whole sentences** with placeholders, never pieces glued together; plurals with `_one` / `_other` (and `_zero`,
+  `_two`, `_few`, `_many` where a language needs them) and `{count}`.
+- **Dates, times and numbers** go through the locale: `dayText`, `formatDateTime` and `instantTime` of
+  `src/lib/time-zone.ts` (the organisation's and the person's zones of ED-84), `i18n().formatNumber`,
+  `formatCurrency`, `formatDate`. No hard-coded `'en-US'`, no month names in code. Times stay on the 24-hour clock.
+- **API errors** stay English on the server with a stable `code`; the phone shows its own text for each code.
+- **What the server wrote** (a problem's `detail`, names, notes people typed) is shown as it came.
+- Texts written into the retry queue (an entry's title and body) keep the language they were saved in.
+
+## 3. Which language
+
+1. `effective_language` / `effective_locale` of `GET /v1/auth/me`, when the server sends them (the person's own
+   setting, else the organisation's default). `readMeLocale(me)` in `src/i18n/locale.ts` is the adapter: it
+   **feature-detects** the fields and takes `unknown`, so it works with a contract that has them or not. The session
+   calls `applyMe(me, effectiveZone())` together with the time zones whenever `Me` changes.
+2. Else the phone's language and region (the engine's default locale; no extra package in 0.8.0).
+3. Else English.
+
+A language the phone has no texts for yet shows English. The regional format still follows the person's `effective_locale`;
+from the device it is used whole only when its language is the one shown (a German phone gets English texts with
+`en-DE` formats, not German month names in English sentences). `useI18n().dir` says `ltr` or `rtl`; mirroring the
+layout for Arabic (`I18nManager`) is step 3 of the plan.
+
+The jest setup pins the device to `en-IN` (`jest.setup.js`), so tests read `18 Dec 2026` on any machine.
+
+## 4. The check (CI)
+
+`pnpm --filter @assettracker/mobile lint` runs ESLint and `node scripts/check-i18n.mjs`. It fails when:
+
+- a `t('key')` / `i18n.t('key')` names a key the English catalogue lacks, or a run-time key
+  (`` t(`problems.${code}`) ``) has a prefix no key starts with;
+- words are written in JSX (`<Text>Done</Text>`, `{'Done'}`, `{late ? 'Overdue' : ...}`);
+- words are written in a visible prop or object property: `label`, `title`, `subtitle`, `placeholder`, `hint`,
+  `message`, `body`, `text`, `caption`, `description`, `accessibilityLabel`, `accessibilityHint`, and any name ending
+  in `Label`, `Title`, `Text`, `Hint`, `Message`, `Body`, `Caption`, `Heading`, `Detail`, `Notice`;
+- words are passed to `Alert.alert`.
+
+It skips tests, `src/test`, `src/integration` and the catalogue. A literal that is not for people goes into
+`scripts/i18n-allowlist.json`, or gets `// i18n-ignore: <reason>` on its line or the line above. Run it on some files
+with `node scripts/check-i18n.mjs src/screens/Foo.tsx`. Its own test (`src/i18n/check-i18n.test.ts`) runs it on the
+failing fixture `scripts/fixtures/i18n/Bad.tsx`.
+
+Not covered by the check (review instead): a plain `return 'Some sentence'` in `src/lib`, and `Error` messages, which
+are shown to people only where a screen displays them.
+
+## 5. Adding a language
+
+1. Create `src/i18n/messages/<code>.ts` exporting a `Catalogue` (the English shape, every text optional; a missing
+   text shows in English). It may be split per area like English. Keep every `{placeholder}`; give the plural forms
+   the language has (Hindi and French: `_one` for 0 and 1; Arabic: `_zero`, `_one`, `_two`, `_few`, `_many`,
+   `_other`).
+2. In `src/i18n/languages.ts` set `catalogue` to it and `available: true`. For Arabic (`rtl`) only after step 3 (the
+   mirrored layout).
+3. Add a test that the catalogue has no key English lacks and the same placeholders as English.
+4. The native permission texts (section 6) for the stores.
+5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
+
+## 6. Native permission texts (English only, on purpose)
+
+The texts iOS and Android show in their own permission dialogs are not in the app's JavaScript; they are written in
+`apps/mobile/app.json` at build time and stay **English in 0.8.0**:
+
+| Where in `app.json`                          | Text                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------- |
+| `expo-camera` plugin, `cameraPermission`     | "Asset Tracker uses the camera to scan asset labels and to take photos ..." |
+| `expo-image-picker` plugin, `photosPermission` | "Asset Tracker lets you choose photos from your library ..."       |
+| `expo-image-picker` plugin, `cameraPermission` | "Asset Tracker uses the camera to take photos of assets ..."       |
+| `expo.name` (the name under the icon)        | "Asset Tracker"                                                      |
+
+Step 2 of the plan translates them per language with the store configuration of `expo-localization`
+(`expo.locales` in `app.json` pointing at one JSON file per language, for example `locales/de.json` with
+`{ "ios": { "NSCameraUsageDescription": "..." }, "android": { ... } }`, and `CFBundleAllowMixedLocalizations`),
+which also tells iOS the app's languages so the per-app language setting appears. `expo-localization` is not a
+dependency in 0.8.0; it is added then. The in-app texts around the permissions (the "Allow camera" screens and their
+"Open settings" buttons) are already in the catalogue.

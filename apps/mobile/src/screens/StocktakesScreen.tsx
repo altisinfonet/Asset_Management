@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { NetworkError } from '@/lib/auth-client';
 import type { OutboxSnapshot } from '@/lib/outbox';
 import { foundLine, isOpen, scopeLine, type Stocktake, statusLabel } from '@/lib/stocktake';
@@ -45,6 +46,7 @@ export function StocktakesScreen({
   reloadSignal?: number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [active, setActive] = useState<Stocktake[] | null>(null);
   const [closed, setClosed] = useState<Stocktake[] | null>(null);
   const [failed, setFailed] = useState<null | 'offline' | 'error'>(null);
@@ -78,8 +80,12 @@ export function StocktakesScreen({
     <Pressable
       key={s.id}
       accessibilityRole="button"
-      accessibilityLabel={`${s.name}: ${statusLabel(s)}, ${foundLine(s.counts)}`}
-      accessibilityHint="Opens the stocktake"
+      accessibilityLabel={i18n.t('stocktakes.list.rowLabel', {
+        name: s.name,
+        status: statusLabel(s),
+        found: foundLine(s.counts),
+      })}
+      accessibilityHint={i18n.t('stocktakes.list.openHint')}
       onPress={() => onOpen(s)}
       testID={`stocktake-${s.id}`}
       style={({ pressed }) => ({
@@ -136,19 +142,19 @@ export function StocktakesScreen({
     >
       <View style={{ gap: t.space[1] }}>
         <BackLink
-          label="Back"
-          accessibilityLabel="Back"
+          label={i18n.t('common.back')}
+          accessibilityLabel={i18n.t('common.back')}
           onPress={onBack}
           testID="stocktakes-back"
         />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           <View style={{ flex: 1 }}>
-            <Text variant="heading">Stocktakes</Text>
+            <Text variant="heading">{i18n.t('stocktakes.list.title')}</Text>
           </View>
           <Chip
-            label="+ New"
+            label={i18n.t('stocktakes.list.new')}
             onPress={onNew}
-            accessibilityHint="Starts a new stocktake"
+            accessibilityHint={i18n.t('stocktakes.list.newHint')}
             testID="stocktakes-new"
           />
         </View>
@@ -164,35 +170,43 @@ export function StocktakesScreen({
 
       {starting.length > 0 ? (
         <Banner tone="info" testID="stocktakes-starting">
-          {`${starting.length === 1 ? 'A stocktake starts' : `${starting.length} stocktakes start`} when the connection is back.`}
+          {i18n.t('stocktakes.list.starting', { count: starting.length })}
         </Banner>
       ) : null}
 
       {failed === 'offline' ? (
-        <Banner tone="warning" title="No connection to the server" testID="stocktakes-offline">
-          The stocktakes could not be read. Pull down to try again.
+        <Banner
+          tone="warning"
+          title={i18n.t('stocktakes.list.offline.title')}
+          testID="stocktakes-offline"
+        >
+          {i18n.t('stocktakes.list.offline.body')}
         </Banner>
       ) : failed ? (
-        <Banner tone="danger" title="Could not load the stocktakes" testID="stocktakes-error">
-          Pull down to try again.
+        <Banner
+          tone="danger"
+          title={i18n.t('stocktakes.list.error.title')}
+          testID="stocktakes-error"
+        >
+          {i18n.t('stocktakes.list.error.body')}
         </Banner>
       ) : null}
 
       {active === null && !failed ? (
         <ActivityIndicator
-          accessibilityLabel="Loading the stocktakes"
+          accessibilityLabel={i18n.t('stocktakes.list.loading')}
           color={t.colors.primary.solid}
         />
       ) : null}
 
       {active ? (
         <View style={{ gap: t.space[2] }}>
-          <SectionLabel>In progress</SectionLabel>
+          <SectionLabel>{i18n.t('stocktakes.list.inProgress')}</SectionLabel>
           <Card style={{ paddingVertical: t.space[1], gap: 0 }}>
             {active.length === 0 ? (
               <View style={{ paddingVertical: t.space[3] }}>
                 <Text muted testID="stocktakes-none-active">
-                  No stocktake is being counted. Start one with + New.
+                  {i18n.t('stocktakes.list.noneActive')}
                 </Text>
               </View>
             ) : (
@@ -204,7 +218,7 @@ export function StocktakesScreen({
 
       {closed && closed.length > 0 ? (
         <View style={{ gap: t.space[2] }}>
-          <SectionLabel>Completed</SectionLabel>
+          <SectionLabel>{i18n.t('stocktakes.list.completed')}</SectionLabel>
           <Card style={{ paddingVertical: t.space[1], gap: 0 }}>{closed.map(row)}</Card>
         </View>
       ) : null}

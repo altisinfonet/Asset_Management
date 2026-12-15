@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useI18n } from '@/i18n';
 import type { AppUpdateState } from '@/lib/app-version';
 import { Banner, Button, Card, IconTile, Screen, Text } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
@@ -29,11 +30,15 @@ export function UpdateRequiredScreen({
   onCheckAgain: () => Promise<void>;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [checking, setChecking] = useState(false);
   const store = !inExpoGo && storeUrl ? storeUrl : null;
   const needed = state.minVersion
-    ? `This phone has version ${state.appVersion}. The server needs version ${state.minVersion} or newer.`
-    : `This phone has version ${state.appVersion}, which the server no longer accepts.`;
+    ? i18n.t('auth.updateRequired.needed', {
+        appVersion: state.appVersion,
+        minVersion: state.minVersion,
+      })
+    : i18n.t('auth.updateRequired.neededNoMinimum', { appVersion: state.appVersion });
   return (
     <View
       accessibilityViewIsModal
@@ -44,44 +49,46 @@ export function UpdateRequiredScreen({
         <View style={{ alignItems: 'center', gap: t.space[3], marginTop: t.space[8] }}>
           <IconTile name="download-cloud" size={72} gradient />
           <Text variant="heading" style={{ textAlign: 'center' }}>
-            Update required
+            {i18n.t('auth.updateRequired.title')}
           </Text>
-          <Text style={{ textAlign: 'center' }}>
-            Your organisation&apos;s server needs a newer version of Asset Tracker.
-          </Text>
+          <Text style={{ textAlign: 'center' }}>{i18n.t('auth.updateRequired.body')}</Text>
           <Text muted style={{ textAlign: 'center' }} testID="update-versions">
             {needed}
           </Text>
         </View>
 
         {waiting > 0 ? (
-          <Banner tone="info" title="Nothing is lost" testID="update-queue">
-            {`${waiting} ${waiting === 1 ? 'action is' : 'actions are'} kept on this phone and will be sent after you update.`}
+          <Banner
+            tone="info"
+            title={i18n.t('auth.updateRequired.queueTitle')}
+            testID="update-queue"
+          >
+            {i18n.t('auth.updateRequired.queueBody', { count: waiting })}
           </Banner>
         ) : null}
 
         {store ? (
           <Button
-            label="Update the app"
+            label={i18n.t('auth.updateRequired.update')}
             icon="download"
             onPress={() => onOpenStore(store)}
-            accessibilityHint="Opens the app's page in the store"
+            accessibilityHint={i18n.t('auth.updateRequired.updateHint')}
             testID="update-open-store"
           />
         ) : (
           <Card style={{ gap: t.space[2] }}>
             <Text variant="title" style={{ fontSize: 16 }}>
-              Update the app
+              {i18n.t('auth.updateRequired.howTitle')}
             </Text>
             <Text testID="update-instructions">
               {inExpoGo
-                ? 'This app runs in Expo Go. Ask for the newer version of the project, then close Expo Go completely and open the project again (or shake the phone and choose Reload).'
-                : 'Install the newer version from the place you got the app (the App Store, Google Play or your organisation), then open it again.'}
+                ? i18n.t('auth.updateRequired.expoGo')
+                : i18n.t('auth.updateRequired.store')}
             </Text>
           </Card>
         )}
         <Button
-          label="Check again"
+          label={i18n.t('auth.updateRequired.checkAgain')}
           variant="secondary"
           icon="refresh-cw"
           loading={checking}
@@ -89,7 +96,7 @@ export function UpdateRequiredScreen({
             setChecking(true);
             void onCheckAgain().finally(() => setChecking(false));
           }}
-          accessibilityHint="Asks the server again which app version it needs"
+          accessibilityHint={i18n.t('auth.updateRequired.checkAgainHint')}
           testID="update-check-again"
         />
       </Screen>

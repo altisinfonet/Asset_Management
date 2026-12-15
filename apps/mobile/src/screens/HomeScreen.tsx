@@ -2,6 +2,7 @@ import type { components, TypedClient } from '@assettracker/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
+import { useI18n } from '@/i18n';
 import { stateTone } from '@/lib/asset-card';
 import type { CustodyKind } from '@/lib/custody';
 import { ACTIVE_ACTIONS, can, type HomeAction, homeActions, roleLabel } from '@/lib/home';
@@ -73,6 +74,7 @@ export function HomeScreen({
   onOpenAsset?: (code: string) => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [recent, setRecent] = useState<Asset[] | null>(null);
   const [recentError, setRecentError] = useState(false);
   const permissions = me?.permissions ?? [];
@@ -115,9 +117,8 @@ export function HomeScreen({
   if (!me) {
     return (
       <Screen testID="home-screen">
-        <Banner tone="warning" title="Offline">
-          Could not reach the server. Your sign-in is kept; pull down or reopen the app to try
-          again.
+        <Banner tone="warning" title={i18n.t('home.offline.title')}>
+          {i18n.t('home.offline.body')}
         </Banner>
       </Screen>
     );
@@ -149,19 +150,22 @@ export function HomeScreen({
         <Avatar name={me.user.display_name} size={46} ring />
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="title" style={{ fontSize: 18, lineHeight: 24 }}>
-            {`Hello, ${me.user.display_name}`}
+            {i18n.t('home.greeting', { name: me.user.display_name })}
           </Text>
-          <Text muted variant="caption">{`${me.tenant.name} · ${roleLabel(permissions)}`}</Text>
+          <Text muted variant="caption">
+            {i18n.t('home.identity', {
+              organisation: me.tenant.name,
+              role: roleLabel(permissions),
+            })}
+          </Text>
         </View>
         {onViewQueue ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              waiting > 0
-                ? `${waiting} ${waiting === 1 ? 'action' : 'actions'} waiting to send`
-                : 'Waiting to send'
+              waiting > 0 ? i18n.t('queue.waiting', { count: waiting }) : i18n.t('home.queue.none')
             }
-            accessibilityHint="Opens the retry queue"
+            accessibilityHint={i18n.t('home.queue.hint')}
             onPress={onViewQueue}
             testID="home-queue"
             style={({ pressed }) => ({
@@ -212,14 +216,18 @@ export function HomeScreen({
       ) : null}
 
       {canRead ? <Totals t={t} state={summary} scope={scope} /> : null}
-      {!canRead && scope ? <Text muted variant="caption">{`Scoped to: ${scope}`}</Text> : null}
+      {!canRead && scope ? (
+        <Text muted variant="caption">
+          {i18n.t('home.scopedTo', { scope })}
+        </Text>
+      ) : null}
 
       {onResumeStocktake ? (
         <Card>
-          <Text variant="title">Stocktake in progress</Text>
-          <Text muted>You were counting a stocktake on this phone.</Text>
+          <Text variant="title">{i18n.t('home.stocktake.title')}</Text>
+          <Text muted>{i18n.t('home.stocktake.body')}</Text>
           <Button
-            label="Continue the stocktake"
+            label={i18n.t('home.stocktake.resume')}
             icon="play"
             onPress={onResumeStocktake}
             testID="home-resume-stocktake"
@@ -228,31 +236,32 @@ export function HomeScreen({
       ) : null}
 
       {me.mfa_enrolment_required ? (
-        <Banner tone="warning" title="Two-step sign-in required">
-          Your organisation requires two-step sign-in. Turn it on in the web app (Account,
-          Security), then sign in again here.
+        <Banner tone="warning" title={i18n.t('home.mfa.title')}>
+          {i18n.t('home.mfa.body')}
         </Banner>
       ) : null}
 
       <View style={{ gap: t.space[3] }}>
         <Text variant="title" style={{ fontSize: 16, lineHeight: 22 }}>
-          What you can do
+          {i18n.t('home.actions.title')}
         </Text>
         {actions.length === 0 ? (
-          <Text muted>Your role has no field actions. Ask an administrator if you need them.</Text>
+          <Text muted>{i18n.t('home.actions.none')}</Text>
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space[4] }}>
             {actions.map((a) => {
               const active = ACTIVE_ACTIONS.includes(a.key);
               const onPress = press(a);
               const look = ACTION_LOOK[a.key];
-              const subtitle = active ? a.subtitle : `${a.subtitle} (coming in ${a.arrives})`;
+              const subtitle = active
+                ? a.subtitle
+                : i18n.t('home.actions.comingIn', { subtitle: a.subtitle, arrives: a.arrives });
               return (
                 <Pressable
                   key={a.key}
                   accessibilityRole="button"
-                  accessibilityLabel={`${a.title}, ${subtitle}`}
-                  accessibilityHint={onPress ? hintFor(a.key) : undefined}
+                  accessibilityLabel={i18n.t('home.actions.label', { title: a.title, subtitle })}
+                  accessibilityHint={onPress ? i18n.t(`home.actions.${a.key}.hint`) : undefined}
                   accessibilityState={{ disabled: !onPress }}
                   disabled={!onPress}
                   onPress={onPress}
@@ -290,11 +299,13 @@ export function HomeScreen({
       {canRead ? (
         <View style={{ gap: t.space[1] }}>
           <Text variant="title" style={{ fontSize: 16, lineHeight: 22 }}>
-            Recently changed
+            {i18n.t('home.recent.title')}
           </Text>
-          {recentError ? <Text muted>Could not load the assets.</Text> : null}
-          {recent === null && !recentError ? <Text muted>Loading…</Text> : null}
-          {recent?.length === 0 ? <Text muted>No assets yet.</Text> : null}
+          {recentError ? <Text muted>{i18n.t('home.recent.error')}</Text> : null}
+          {recent === null && !recentError ? (
+            <Text muted>{i18n.t('home.recent.loading')}</Text>
+          ) : null}
+          {recent?.length === 0 ? <Text muted>{i18n.t('home.recent.empty')}</Text> : null}
           {recent?.map((a, i) => {
             const tone = a.status ? stateTone(a.status.state_type) : 'neutral';
             const overdue = a.current_assignment?.overdue;
@@ -308,7 +319,7 @@ export function HomeScreen({
                 iconColor={t.colors[overdue ? 'danger' : tone].text}
                 badge={
                   overdue
-                    ? { label: 'Overdue', tone: 'danger' }
+                    ? { label: i18n.t('home.recent.overdue'), tone: 'danger' }
                     : a.status
                       ? { label: a.status.name, tone }
                       : null
@@ -317,7 +328,7 @@ export function HomeScreen({
                 {...(onOpenAsset && a.label_code
                   ? {
                       onPress: () => onOpenAsset(a.label_code!),
-                      accessibilityHint: 'Opens the asset card',
+                      accessibilityHint: i18n.t('home.recent.opensCard'),
                     }
                   : {})}
                 testID={`recent-${a.asset_tag}`}
@@ -340,35 +351,31 @@ const ACTION_LOOK: Record<HomeAction['key'], { icon: IconName; color: (t: Theme)
   stocktake: { icon: 'clipboard', color: (t) => t.colors.text },
 };
 
-function hintFor(key: HomeAction['key']): string {
-  if (key === 'scan') return 'Opens the scanner';
-  if (key === 'loaners') return 'Opens the loaner pools';
-  if (key === 'stocktake') return 'Opens the stocktakes';
-  return 'Opens the scanner; scan the asset next';
-}
-
 /** The highlight card with the total and its trend, and the four count tiles. */
 function Totals({ t, state, scope }: { t: Theme; state: SummaryState; scope: string | undefined }) {
+  const i18n = useI18n();
   const s = state.kind === 'fresh' || state.kind === 'stale' ? state.summary : null;
   const n = (v: number | undefined) => (v === undefined ? '–' : formatCount(v));
   const totals = s?.trend.points.map((p) => p.total) ?? [];
   const W = 300;
   const H = 44;
   const kpis: Array<[string, number | undefined, string, string]> = [
-    ['Available', s?.available, t.colors.success.text, 'available'],
-    ['On loan', s?.on_loan, t.colors.info.text, 'on-loan'],
-    ['Overdue', s?.overdue, t.colors.danger.text, 'overdue'],
-    ['Not deployable', s?.in_repair, t.colors.warning.text, 'in-repair'],
+    [i18n.t('home.totals.available'), s?.available, t.colors.success.text, 'available'],
+    [i18n.t('home.totals.onLoan'), s?.on_loan, t.colors.info.text, 'on-loan'],
+    [i18n.t('home.totals.overdue'), s?.overdue, t.colors.danger.text, 'overdue'],
+    [i18n.t('home.totals.notDeployable'), s?.in_repair, t.colors.warning.text, 'in-repair'],
   ];
   return (
     <>
       <HeroCard testID="home-total">
         <RNText style={[t.text.caption, t.font.medium, { color: t.colors.brand.onMuted }]}>
-          Assets in your scope
+          {i18n.t('home.totals.title')}
         </RNText>
         <RNText
           accessibilityLabel={
-            s ? `${formatCount(s.total)} assets in your scope` : 'Assets in your scope not known'
+            s
+              ? i18n.t('home.totals.total', { count: s.total, total: formatCount(s.total) })
+              : i18n.t('home.totals.unknown')
           }
           style={[
             t.font.bold,
@@ -380,7 +387,7 @@ function Totals({ t, state, scope }: { t: Theme; state: SummaryState; scope: str
         </RNText>
         {scope ? (
           <RNText style={[t.text.caption, t.font.regular, { color: t.colors.brand.onMuted }]}>
-            {`Scoped to: ${scope}`}
+            {i18n.t('home.scopedTo', { scope })}
           </RNText>
         ) : null}
         {state.kind === 'stale' ? (
@@ -388,7 +395,7 @@ function Totals({ t, state, scope }: { t: Theme; state: SummaryState; scope: str
             style={[t.text.caption, t.font.medium, { color: t.colors.brand.onMuted }]}
             testID="home-total-stale"
           >
-            Last known counts: the server cannot be reached.
+            {i18n.t('home.totals.stale')}
           </RNText>
         ) : null}
         {state.kind === 'unavailable' ? (
@@ -396,13 +403,16 @@ function Totals({ t, state, scope }: { t: Theme; state: SummaryState; scope: str
             style={[t.text.caption, t.font.medium, { color: t.colors.brand.onMuted }]}
             testID="home-total-unavailable"
           >
-            Counts not available: the server cannot be reached.
+            {i18n.t('home.totals.unavailable')}
           </RNText>
         ) : null}
         {totals.length > 1 ? (
           <View
             accessible
-            accessibilityLabel={`Last 12 weeks: from ${formatCount(totals[0]!)} to ${formatCount(totals[totals.length - 1]!)}`}
+            accessibilityLabel={i18n.t('home.totals.trend', {
+              from: formatCount(totals[0]!),
+              to: formatCount(totals[totals.length - 1]!),
+            })}
             style={{ marginTop: t.space[2] }}
             testID="home-trend"
           >
@@ -419,12 +429,18 @@ function Totals({ t, state, scope }: { t: Theme; state: SummaryState; scope: str
           </View>
         ) : null}
       </HeroCard>
-      <View accessibilityLabel="Status summary" style={{ flexDirection: 'row', gap: t.space[2] }}>
+      <View
+        accessibilityLabel={i18n.t('home.totals.summary')}
+        style={{ flexDirection: 'row', gap: t.space[2] }}
+      >
         {kpis.map(([label, value, color, key]) => (
           <View
             key={key}
             accessible
-            accessibilityLabel={`${label}: ${value === undefined ? 'not known' : formatCount(value)}`}
+            accessibilityLabel={i18n.t('home.totals.count', {
+              label,
+              value: value === undefined ? i18n.t('home.totals.notKnown') : formatCount(value),
+            })}
             testID={`home-count-${key}`}
             style={{
               flex: 1,

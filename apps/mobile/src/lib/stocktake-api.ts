@@ -1,4 +1,5 @@
 import type { TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { isLabelCode, knownTag, shownCode } from './label-names';
 import type { DraftAction } from './outbox';
 import type {
@@ -112,14 +113,15 @@ export function startBody(c: StartChoices): Record<string, unknown> {
 }
 
 export function startDraft(c: StartChoices, key: string): DraftAction {
-  const what = c.name?.trim() || c.locationName || c.savedViewName || 'a stocktake';
+  const what =
+    c.name?.trim() || c.locationName || c.savedViewName || t('stocktakes.queue.aStocktake');
   return {
     kind: 'stocktake-start',
     // Each start is its own line of the queue (it has no id yet).
     assetId: `stocktake:new:${key}`,
     assetTag: what,
     labelCode: null,
-    summary: `Start the stocktake ${what}`,
+    summary: t('stocktakes.queue.start', { what }),
     body: startBody(c),
     key,
     ifMatch: null,
@@ -142,7 +144,10 @@ export function scanDraft(args: {
     // A label code is not shown (B.51): its tag if an answer told it, else "the scanned label".
     assetTag: isLabelCode(args.code) ? (knownTag(args.code) ?? '') : args.code,
     labelCode: null,
-    summary: `Count ${shownCode(args.code)} in ${args.stocktakeName}`,
+    summary: t('stocktakes.queue.scan', {
+      code: shownCode(args.code),
+      stocktake: args.stocktakeName,
+    }),
     body: { code: args.code },
     key: args.key,
     ifMatch: null,
@@ -159,8 +164,12 @@ export function markDraft(args: {
   result: 'found' | 'missing' | 'pending';
   key: string;
 }): DraftAction {
-  const tag = args.item.asset_tag ?? args.item.code ?? 'an asset';
-  const words = { found: 'found', missing: 'missing', pending: 'not counted' }[args.result];
+  const tag = args.item.asset_tag ?? args.item.code ?? t('stocktakes.queue.anAsset');
+  const summaryKey = {
+    found: 'stocktakes.queue.markFound',
+    missing: 'stocktakes.queue.markMissing',
+    pending: 'stocktakes.queue.markPending',
+  } as const;
   return {
     kind: 'stocktake-mark',
     ref: args.stocktakeId,
@@ -168,7 +177,7 @@ export function markDraft(args: {
     assetId: stocktakeKey(args.stocktakeId),
     assetTag: tag,
     labelCode: null,
-    summary: `Mark ${tag} ${words} in ${args.stocktakeName}`,
+    summary: t(summaryKey[args.result], { tag, stocktake: args.stocktakeName }),
     body: { result: args.result },
     key: args.key,
     ifMatch: null,
@@ -188,7 +197,7 @@ export function flagDraft(args: {
   flagged: boolean;
   key: string;
 }): DraftAction {
-  const tag = args.item.asset_tag ?? args.item.code ?? 'an asset';
+  const tag = args.item.asset_tag ?? args.item.code ?? t('stocktakes.queue.anAsset');
   return {
     kind: 'stocktake-flag',
     ref: args.stocktakeId,
@@ -196,9 +205,10 @@ export function flagDraft(args: {
     assetId: stocktakeKey(args.stocktakeId),
     assetTag: tag,
     labelCode: null,
-    summary: args.flagged
-      ? `Flag ${tag} for review in ${args.stocktakeName}`
-      : `Clear the flag of ${tag} in ${args.stocktakeName}`,
+    summary: t(args.flagged ? 'stocktakes.queue.flag' : 'stocktakes.queue.clearFlag', {
+      tag,
+      stocktake: args.stocktakeName,
+    }),
     body: { flagged: args.flagged },
     key: args.key,
     ifMatch: null,
@@ -220,7 +230,7 @@ export function completeDraft(args: {
     assetId: stocktakeKey(args.stocktakeId),
     assetTag: args.stocktakeName,
     labelCode: null,
-    summary: `Complete the stocktake ${args.stocktakeName}`,
+    summary: t('stocktakes.queue.complete', { stocktake: args.stocktakeName }),
     body: args.body as Record<string, unknown>,
     key: args.key,
     ifMatch: null,
@@ -240,7 +250,7 @@ export function cancelDraft(args: {
     assetId: stocktakeKey(args.stocktakeId),
     assetTag: args.stocktakeName,
     labelCode: null,
-    summary: `Cancel the stocktake ${args.stocktakeName}`,
+    summary: t('stocktakes.queue.cancel', { stocktake: args.stocktakeName }),
     body: {},
     key: args.key,
     ifMatch: null,

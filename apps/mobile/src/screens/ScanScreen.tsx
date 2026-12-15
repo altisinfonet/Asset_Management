@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import { handOff } from '@/lib/asset-card';
 import { classifyScannedCode, LABEL_NOT_CREATABLE } from '@/lib/quick-create';
 import { BARCODE_TYPES, problemText, resolveCode, ScanGate, type ScanOutcome } from '@/lib/scan';
@@ -65,7 +66,7 @@ export function ScanScreen({
   api,
   active,
   onOpenAsset,
-  subtitle = 'Look up an asset',
+  subtitle,
   now = clock,
   timings = scanTimings,
   feedback = haptics,
@@ -76,7 +77,7 @@ export function ScanScreen({
   active: boolean;
   /** Opens the asset card for a label code (the scan was handed over with `handOff`). */
   onOpenAsset: (code: string) => void;
-  /** What a scan does now ("Look up an asset", or "Scan the asset to check out" from Home). */
+  /** What a scan does now ("Look up an asset" when omitted, or "Scan the asset to check out" from Home). */
   subtitle?: string;
   now?: () => number;
   timings?: ScanTimings;
@@ -85,6 +86,7 @@ export function ScanScreen({
   onCreate?: (raw: string) => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [manual, setManual] = useState(false);
   const [typed, setTyped] = useState('');
@@ -238,12 +240,10 @@ export function ScanScreen({
   if (manual) {
     return (
       <Screen testID="scan-manual">
-        <Text variant="heading">Enter a tag</Text>
-        <Text muted>
-          Type the asset tag (the text under the barcode) or the code under the QR code.
-        </Text>
+        <Text variant="heading">{i18n.t('scan.manual.title')}</Text>
+        <Text muted>{i18n.t('scan.manual.intro')}</Text>
         <TextField
-          label="Asset tag or label code"
+          label={i18n.t('scan.manual.fieldLabel')}
           style={t.font.mono}
           value={typed}
           onChangeText={setTyped}
@@ -257,7 +257,7 @@ export function ScanScreen({
           testID="manual-code"
         />
         <Button
-          label="Look up"
+          label={i18n.t('scan.manual.lookUp')}
           loading={busy}
           disabled={!typed.trim()}
           icon="search"
@@ -274,7 +274,7 @@ export function ScanScreen({
         ) : null}
         {permission?.granted ? (
           <Button
-            label="Back to the camera"
+            label={i18n.t('scan.manual.backToCamera')}
             variant="ghost"
             icon="camera"
             onPress={() => {
@@ -293,9 +293,9 @@ export function ScanScreen({
   if (!permission) {
     return (
       <Screen testID="scan-starting">
-        <Text variant="heading">Scan</Text>
+        <Text variant="heading">{i18n.t('scan.title')}</Text>
         <ActivityIndicator
-          accessibilityLabel="Starting the camera"
+          accessibilityLabel={i18n.t('scan.starting')}
           color={t.colors.primary.solid}
         />
       </Screen>
@@ -306,24 +306,21 @@ export function ScanScreen({
     const blocked = !permission.canAskAgain;
     return (
       <Screen testID="scan-permission">
-        <Text variant="heading">Scan</Text>
+        <Text variant="heading">{i18n.t('scan.title')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
           <IconTile name="camera" gradient size={48} />
           <Text variant="title" style={{ flex: 1 }}>
-            Camera access
+            {i18n.t('scan.permission.title')}
           </Text>
         </View>
-        <Text muted>
-          The camera reads asset labels: QR codes and barcodes. Nothing is recorded or uploaded.
-        </Text>
+        <Text muted>{i18n.t('scan.permission.intro')}</Text>
         {blocked ? (
           <>
             <Banner tone="warning" testID="camera-blocked">
-              Camera access is turned off for this app, or restricted on this phone. Turn it on in
-              the phone&apos;s settings, or enter the tag by hand.
+              {i18n.t('scan.permission.blocked')}
             </Banner>
             <Button
-              label="Open settings"
+              label={i18n.t('common.openSettings')}
               icon="settings"
               onPress={() => void Linking.openSettings()}
               testID="open-settings"
@@ -332,17 +329,17 @@ export function ScanScreen({
         ) : (
           <>
             {permission.status === 'denied' ? (
-              <Banner tone="warning">Camera access was not allowed.</Banner>
+              <Banner tone="warning">{i18n.t('scan.permission.denied')}</Banner>
             ) : null}
             <Button
-              label="Allow camera"
+              label={i18n.t('scan.permission.allow')}
               onPress={() => void requestPermission()}
               testID="allow-camera"
             />
           </>
         )}
         <Button
-          label="Enter tag manually"
+          label={i18n.t('scan.manual.enterTag')}
           variant="secondary"
           icon="type"
           onPress={openManual}
@@ -365,8 +362,8 @@ export function ScanScreen({
           enableTorch={torch}
           barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
           onBarcodeScanned={problem || busy ? undefined : ({ data }) => void lookUp(data, 'camera')}
-          onMountError={(e) => setCameraError(e.message || 'The camera could not start.')}
-          accessibilityLabel="Camera viewfinder"
+          onMountError={(e) => setCameraError(e.message || i18n.t('scan.camera.startFailed'))}
+          accessibilityLabel={i18n.t('scan.camera.viewfinder')}
         />
       ) : null}
 
@@ -379,19 +376,19 @@ export function ScanScreen({
           />
           <View style={{ flex: 1 }}>
             <RNText accessibilityRole="header" style={[t.text.title, t.font.bold, overlayText]}>
-              Scan
+              {i18n.t('scan.title')}
             </RNText>
             <RNText
               style={[t.text.caption, t.font.regular, { color: CAMERA.neutral.text, fontSize: 14 }]}
               testID="scan-subtitle"
             >
-              {subtitle}
+              {subtitle ?? i18n.t('scan.subtitle.lookUp')}
             </RNText>
           </View>
           <Pressable
             accessibilityRole="switch"
-            accessibilityLabel="Torch"
-            accessibilityHint="Turns the phone's light on or off"
+            accessibilityLabel={i18n.t('scan.camera.torch')}
+            accessibilityHint={i18n.t('scan.camera.torchHint')}
             accessibilityState={{ checked: torch }}
             onPress={() => setTorch((on) => !on)}
             testID="torch"
@@ -412,7 +409,7 @@ export function ScanScreen({
               color={torch ? '#000000' : '#FFFFFF'}
             />
             <RNText style={[t.text.caption, t.font.semibold, { color: torch ? '#000' : '#FFF' }]}>
-              {torch ? 'Light on' : 'Light'}
+              {torch ? i18n.t('scan.camera.lightOn') : i18n.t('scan.camera.light')}
             </RNText>
           </Pressable>
         </View>
@@ -420,14 +417,14 @@ export function ScanScreen({
         <View style={styles.center} pointerEvents="none">
           <CameraFrame />
           <RNText style={[t.text.body, t.font.medium, overlayText, styles.hint]}>
-            {busy ? 'Looking up…' : 'Point at a QR code or barcode'}
+            {busy ? i18n.t('scan.camera.lookingUp') : i18n.t('scan.camera.point')}
           </RNText>
         </View>
 
         <View style={{ padding: t.space[4], gap: t.space[3] }}>
           {cameraError ? (
-            <Banner tone="danger" title="The camera could not start">
-              {`${cameraError} Enter the tag by hand instead.`}
+            <Banner tone="danger" title={i18n.t('scan.camera.errorTitle')}>
+              {i18n.t('scan.camera.errorBody', { error: cameraError })}
             </Banner>
           ) : null}
           {problem ? (
@@ -439,15 +436,23 @@ export function ScanScreen({
               {...(onCreate ? { onCreate } : {})}
             />
           ) : null}
-          {busy ? <ActivityIndicator accessibilityLabel="Looking up" color="#FFFFFF" /> : null}
+          {busy ? (
+            <ActivityIndicator
+              accessibilityLabel={i18n.t('scan.camera.lookingUpLabel')}
+              color="#FFFFFF"
+            />
+          ) : null}
           {last ? (
             // The icons sit beside the pressable line (decorative, outside it), so the line reads
             // and is tested as its text alone.
             <View style={[styles.cameraCard, { borderRadius: t.radius.card }]}>
               <Pressable
                 accessibilityRole={last.kind === 'asset' ? 'button' : 'text'}
-                accessibilityLabel={`Last: ${last.kind === 'asset' ? `${last.tag}, ${last.title}` : `${last.code}, ${last.title}`}`}
-                accessibilityHint={last.kind === 'asset' ? 'Opens the asset' : undefined}
+                accessibilityLabel={i18n.t('scan.last.label', {
+                  item: last.kind === 'asset' ? last.tag : last.code,
+                  title: last.title,
+                })}
+                accessibilityHint={last.kind === 'asset' ? i18n.t('scan.last.hint') : undefined}
                 accessibilityLiveRegion="polite"
                 disabled={last.kind !== 'asset' || busy}
                 onPress={openLast}
@@ -463,7 +468,9 @@ export function ScanScreen({
                 })}
               >
                 <RNText style={[t.text.body, t.font.regular, overlayText, { fontSize: 14 }]}>
-                  <RNText style={{ color: CAMERA.muted }}>{'Last: '}</RNText>
+                  <RNText
+                    style={{ color: CAMERA.muted }}
+                  >{`${i18n.t('scan.last.prefix')} `}</RNText>
                   <RNText style={t.font.monoSemibold}>
                     {last.kind === 'asset' ? last.tag : last.code}
                   </RNText>
@@ -508,14 +515,14 @@ export function ScanScreen({
             ]}
           >
             <RNText style={[t.text.body, t.font.medium, overlayText, { flex: 1, fontSize: 14 }]}>
-              {'Continuous scan '}
+              {`${i18n.t('scan.continuous.label')} `}
               <RNText style={[t.font.regular, { color: CAMERA.muted }]}>
-                (stay on the camera)
+                {i18n.t('scan.continuous.note')}
               </RNText>
             </RNText>
             <Switch
-              accessibilityLabel="Continuous scan"
-              accessibilityHint="Keeps the camera open and shows each result in the Last line"
+              accessibilityLabel={i18n.t('scan.continuous.label')}
+              accessibilityHint={i18n.t('scan.continuous.hint')}
               value={continuous}
               onValueChange={setContinuous}
               trackColor={{ false: CAMERA.borderStrong, true: CAMERA.primary.solid }}
@@ -525,7 +532,7 @@ export function ScanScreen({
             />
           </View>
           <CameraButton
-            label="Enter tag manually"
+            label={i18n.t('scan.manual.enterTag')}
             icon="type"
             onPress={openManual}
             testID="enter-manually"
@@ -615,6 +622,7 @@ function ProblemCard({
   raw?: string;
   onCreate?: (raw: string) => void;
 }) {
+  const i18n = useI18n();
   const text = problemText(outcome);
   // Quick-create (M3-FLOW-06, ED-50): only for an unknown code, only for roles that create assets,
   // never for an Asset Tracker label (its code is the server's; decided from the text alone).
@@ -630,26 +638,29 @@ function ProblemCard({
       </Banner>
       {scanned?.kind === 'label' ? (
         <Text muted testID="scan-label-not-creatable">
-          {`${LABEL_NOT_CREATABLE.title}. ${LABEL_NOT_CREATABLE.body}`}
+          {i18n.t('scan.problem.labelNotCreatable', {
+            title: LABEL_NOT_CREATABLE.title,
+            body: LABEL_NOT_CREATABLE.body,
+          })}
         </Text>
       ) : null}
       {scanned?.kind === 'code' && raw ? (
         <Button
-          label="Create asset"
+          label={i18n.t('scan.problem.createAsset')}
           onPress={() => onCreate?.(raw)}
-          accessibilityHint="Creates a new asset with this code"
+          accessibilityHint={i18n.t('scan.problem.createAssetHint')}
           testID="create-asset"
         />
       ) : null}
       <Button
-        label="Try again"
+        label={i18n.t('common.retry')}
         variant={scanned?.kind === 'code' ? 'secondary' : 'primary'}
         onPress={onTryAgain}
         testID="try-again"
       />
       {onManual ? (
         <Button
-          label="Enter manually"
+          label={i18n.t('scan.manual.enterManually')}
           variant="secondary"
           onPress={onManual}
           testID="problem-manual"

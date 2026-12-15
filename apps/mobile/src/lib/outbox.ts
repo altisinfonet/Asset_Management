@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { AuthError, NetworkError, UpdateRequiredError } from './auth-client';
 import { type ActionBody, type ActionDone, type ActionKind, explainAction } from './actions';
 import { isTransientRefusal, onlyPhotosRefused, refusedPhotoIndexes } from './custody';
@@ -289,8 +290,8 @@ export class Outbox {
         // Behind an earlier action of the same assetId: kept, never sent before it (sent by a drain).
         entry.state = 'waiting';
         entry.error = {
-          title: 'Waiting for the action before it',
-          body: 'Sent as soon as the earlier action has reached the server. Nothing is applied twice.',
+          title: t('queue.entry.behind.title'),
+          body: t('queue.entry.behind.body'),
           code: 'behind',
         };
         await this.persist();
@@ -434,8 +435,8 @@ export class Outbox {
     if (err instanceof UpdateRequiredError) {
       // Refused before anything was done (ED-56): kept with its key and body, sent after the update.
       entry.error = {
-        title: 'Waiting for the app update',
-        body: 'This server needs a newer version of the app. The action is kept on this phone and sent after you update.',
+        title: t('queue.entry.updateRequired.title'),
+        body: t('queue.entry.updateRequired.body'),
         status: 426,
         code: 'app-update-required',
       };
@@ -478,8 +479,8 @@ export class Outbox {
           photo.dropped = err instanceof Error ? err.message : 'refused';
           entry.notes.push(
             reason === 'rejected'
-              ? 'A photo was rejected by the file check and was left out.'
-              : 'A photo could not be uploaded and was left out.',
+              ? t('queue.note.photoRejected')
+              : t('queue.note.photoNotUploaded'),
           );
           await this.persist();
         }
@@ -527,7 +528,7 @@ export class Outbox {
             const photo = entry.photos.find((p) => p.attachmentId === ids[index]);
             if (photo) photo.dropped = 'refused by the server';
           }
-          entry.notes.push('A photo was refused by the server and was left out.');
+          entry.notes.push(t('queue.note.photoRefused'));
           entry.key = this.deps.newKey();
           this.freeze(entry);
           await this.persist();
@@ -570,5 +571,5 @@ function errCode(err: unknown): string | undefined {
 
 /** "1 action waiting to send" (MOB-10). */
 export function waitingText(count: number): string {
-  return `${count} ${count === 1 ? 'action' : 'actions'} waiting to send`;
+  return t('queue.waiting', { count });
 }

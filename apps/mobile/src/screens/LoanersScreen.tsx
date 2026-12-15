@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { NetworkError } from '@/lib/auth-client';
 import type { LoanerPool } from '@/lib/loans';
 import { listPools } from '@/lib/loans-api';
@@ -32,6 +33,7 @@ export function LoanersScreen({
   onViewQueue?: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [pools, setPools] = useState<LoanerPool[] | null>(null);
   const [failed, setFailed] = useState<null | 'offline' | 'error'>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,11 +64,13 @@ export function LoanersScreen({
         void load().finally(() => setRefreshing(false));
       }}
     >
-      {onBack ? <BackLink label="Back" onPress={onBack} testID="loaners-back" /> : null}
+      {onBack ? (
+        <BackLink label={i18n.t('common.back')} onPress={onBack} testID="loaners-back" />
+      ) : null}
       <View style={{ gap: 2 }}>
-        <Text variant="heading">Loaner pools</Text>
+        <Text variant="heading">{i18n.t('loans.pools.title')}</Text>
         <Text muted variant="caption">
-          Quick loans and returns
+          {i18n.t('loans.pools.subtitle')}
         </Text>
       </View>
 
@@ -79,33 +83,34 @@ export function LoanersScreen({
       ) : null}
 
       <Button
-        label="Bulk check-in: scan returns"
+        label={i18n.t('loans.pools.bulkReturn')}
         variant="secondary"
         icon="maximize"
         onPress={onBulkReturn}
-        accessibilityHint="Scan each device as it comes back"
+        accessibilityHint={i18n.t('loans.pools.bulkReturnHint')}
         testID="loaners-bulk-return"
       />
 
       {failed === 'offline' ? (
-        <Banner tone="warning" title="No connection to the server" testID="loaners-offline">
-          The pools could not be read. Pull down to try again. Returns can still be scanned: they
-          are saved and sent when the connection is back.
+        <Banner tone="warning" title={i18n.t('loans.pools.offline.title')} testID="loaners-offline">
+          {i18n.t('loans.pools.offline.body')}
         </Banner>
       ) : failed ? (
-        <Banner tone="danger" title="Could not load the pools" testID="loaners-error">
-          Pull down to try again.
+        <Banner tone="danger" title={i18n.t('loans.pools.error.title')} testID="loaners-error">
+          {i18n.t('loans.pools.error.body')}
         </Banner>
       ) : null}
 
       {pools === null && !failed ? (
-        <ActivityIndicator accessibilityLabel="Loading the pools" color={t.colors.primary.solid} />
+        <ActivityIndicator
+          accessibilityLabel={i18n.t('loans.pools.loading')}
+          color={t.colors.primary.solid}
+        />
       ) : null}
       {pools?.length === 0 ? (
         <Card>
           <Text muted testID="loaners-empty">
-            There is no active loaner pool you can lend from. Pools are set up in the web app
-            (Loaners, Pools).
+            {i18n.t('loans.pools.empty')}
           </Text>
         </Card>
       ) : null}
@@ -114,8 +119,13 @@ export function LoanersScreen({
         <Pressable
           key={pool.id}
           accessibilityRole="button"
-          accessibilityLabel={`${pool.name}: ${pool.available_count} available, ${pool.checked_out_count} on loan, ${pool.overdue_count} overdue`}
-          accessibilityHint="Opens the quick check-out of this pool"
+          accessibilityLabel={i18n.t('loans.pools.poolLabel', {
+            name: pool.name,
+            available: pool.available_count,
+            onLoan: pool.checked_out_count,
+            overdue: pool.overdue_count,
+          })}
+          accessibilityHint={i18n.t('loans.pools.poolHint')}
           onPress={() => onOpenPool(pool)}
           testID={`pool-${pool.id}`}
         >
@@ -127,7 +137,7 @@ export function LoanersScreen({
                   {pool.name}
                 </Text>
                 <Text muted variant="caption">
-                  {`${pool.member_count} ${pool.member_count === 1 ? 'device' : 'devices'}`}
+                  {i18n.t('loans.pools.devices', { count: pool.member_count })}
                 </Text>
               </View>
               <Icon name="chevron-right" size={20} color={t.colors.muted} />
@@ -135,10 +145,20 @@ export function LoanersScreen({
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', gap: t.space[2] }}>
               {(
                 [
-                  ['Available', pool.available_count, t.colors.success.text, 'available'],
-                  ['On loan', pool.checked_out_count, t.colors.info.text, 'on-loan'],
                   [
-                    'Overdue',
+                    i18n.t('loans.pools.available', { count: pool.available_count }),
+                    pool.available_count,
+                    t.colors.success.text,
+                    'available',
+                  ],
+                  [
+                    i18n.t('loans.pools.onLoan', { count: pool.checked_out_count }),
+                    pool.checked_out_count,
+                    t.colors.info.text,
+                    'on-loan',
+                  ],
+                  [
+                    i18n.t('loans.pools.overdue', { count: pool.overdue_count }),
                     pool.overdue_count,
                     pool.overdue_count > 0 ? t.colors.danger.text : t.colors.neutral.text,
                     'overdue',
@@ -151,7 +171,7 @@ export function LoanersScreen({
                     testID={`pool-${pool.id}-${key}`}
                     style={[t.text.caption, t.font.semibold, { color: t.colors.text }]}
                   >
-                    {`${label} ${n}`}
+                    {label}
                   </RNText>
                 </View>
               ))}
@@ -165,11 +185,27 @@ export function LoanersScreen({
                 paddingTop: t.space[3],
               }}
             >
-              {`Lends for ${pool.effective_default_loan_days} ${pool.effective_default_loan_days === 1 ? 'day' : 'days'}${pool.max_loan_days ? `, ${pool.max_loan_days} at most` : ''}${pool.max_loans_per_person ? `; up to ${pool.max_loans_per_person} per borrower` : ''}`}
+              {lendsLine(i18n, pool)}
             </Text>
           </Card>
         </Pressable>
       ))}
     </Screen>
   );
+}
+
+/** "Lends for 7 days, 14 at most; up to 3 per borrower" (the last two parts only when the pool sets them). */
+function lendsLine(i18n: ReturnType<typeof useI18n>, pool: LoanerPool): string {
+  const key = pool.max_loan_days
+    ? pool.max_loans_per_person
+      ? 'loans.pools.lendsMaxPer'
+      : 'loans.pools.lendsMax'
+    : pool.max_loans_per_person
+      ? 'loans.pools.lendsPer'
+      : 'loans.pools.lends';
+  return i18n.t(key, {
+    count: pool.effective_default_loan_days,
+    max: pool.max_loan_days ?? 0,
+    perPerson: pool.max_loans_per_person ?? 0,
+  });
 }

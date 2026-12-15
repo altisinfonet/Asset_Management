@@ -1,0 +1,4 @@
+{
+  "$comment": "Literals scripts/check-i18n.mjs accepts in the code: not words for people, or names that stay as they are in every language. Keep it short; a text people read belongs in src/i18n/messages.",
+  "literals": []
+}

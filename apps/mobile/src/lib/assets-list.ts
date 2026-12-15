@@ -1,4 +1,5 @@
 import type { components, TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 
 export type ListedAsset = components['schemas']['Asset'];
 
@@ -10,12 +11,38 @@ export type ListedAsset = components['schemas']['Asset'];
  */
 export type AssetFilter = 'all' | 'ready' | 'out' | 'overdue' | 'repair';
 
-export const ASSET_FILTERS: ReadonlyArray<{ key: AssetFilter; label: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'ready', label: 'Available' },
-  { key: 'out', label: 'On loan' },
-  { key: 'overdue', label: 'Overdue' },
-  { key: 'repair', label: 'Not deployable' },
+export const ASSET_FILTERS: ReadonlyArray<{ key: AssetFilter; readonly label: string }> = [
+  // getters: the label is read in the language of the moment, never frozen at import (0.8.0)
+  {
+    key: 'all',
+    get label() {
+      return t('assets.filter.all');
+    },
+  },
+  {
+    key: 'ready',
+    get label() {
+      return t('assets.filter.ready');
+    },
+  },
+  {
+    key: 'out',
+    get label() {
+      return t('assets.filter.out');
+    },
+  },
+  {
+    key: 'overdue',
+    get label() {
+      return t('assets.filter.overdue');
+    },
+  },
+  {
+    key: 'repair',
+    get label() {
+      return t('assets.filter.repair');
+    },
+  },
 ];
 
 export const PAGE_SIZE = 25;

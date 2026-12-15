@@ -5128,7 +5128,40 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   UPI too; the sign-up step says `phone_required` and the number is kept); mock Playwright (routing warnings, Refund...,
   the sign-up's mobile number), screenshots light and dark.
 
-### B.98 Prices per currency in the operator console, the customer chooses the payment provider - 2026-12-15 (unreleased, in 0.8.0)
+### B.98 The phone's texts in message files (i18n) - 2026-12-15 (unreleased, in 0.8.0)
+
+- **Scope:** plan decision 37, INTERNATIONAL-PLAN step 1 part D. An i18n system for `apps/mobile` with the web's
+  design (`src/i18n`: translator, plural rules, languages, locale choice, `useI18n()` / `t()`), every text of the app
+  moved into 17 area files (about 1,175 English texts; 861 literals the new check found in 45 files before the move,
+  plus texts in `src/lib` the check cannot see: error mappings, retry-queue notices, option labels). No API or
+  contract change.
+- **Decisions:** the translator core is a copy of the web's, not a shared package (the web's i18n changed in the same
+  release; Hermes has no `Intl.PluralRules`, so the phone carries the CLDR rules of the six planned languages, tested
+  against `Intl.PluralRules`). No new package: the device locale comes from the engine's default locale;
+  `expo-localization` arrives with step 2 (per-language store texts). The `Me` adapter (`readMeLocale`) takes
+  `unknown` and feature-detects `effective_language` / `effective_locale`, so it needs no change when the contract
+  gains them. Texts outside React are read when needed (getters or functions, never frozen at import). Times stay
+  24-hour; dates and numbers follow the locale (a US-English phone now reads `Dec 18, 2026`, Indian grouping
+  `12,34,567` on Home; English (India) dates unchanged).
+- **English only on purpose:** the native permission texts in `app.json` (camera, photo library) and the app name
+  (step 2, `expo-localization` `locales`); texts the server sends (`detail`, names); texts saved in a retry-queue
+  entry keep the language they were saved in; a stocktake's unexpected-asset sheet still shows the due date as
+  `YYYY-MM-DD` (pinned by its tests; to be formatted when that sheet is next changed); internal `Error` messages
+  never shown; one history note sent to the server (`'Undone on the phone'`, `// i18n-ignore`).
+- **Fixed on the way:** "1 assets in your scope" on Home for a single asset; the "sign-in took too long" detection
+  matched the English message, now the error code.
+- **Check (CI):** `scripts/check-i18n.mjs` in the mobile `lint`: unknown keys and run-time key prefixes; words in
+  JSX, in visible props (`label`, `title`, `placeholder`, `accessibilityLabel`, `...Label`, `...Text` ...), in object
+  properties of those names and in `Alert.alert`; allowlist file and `// i18n-ignore`. Its test runs it on a failing
+  fixture (8 expected findings) and on the app (none).
+- **Tests:** mobile jest 461 -> 485 (50 suites): translator (lookup, placeholders, English fallback, plural forms
+  including Arabic's six, formatting by locale and zone, a calendar day never shifted), the phone's plural rules
+  against `Intl.PluralRules` for en/hi/es/fr/de/ar, the locale choice and the `Me` adapter with and without the new
+  fields, `useI18n()` re-rendering on `applyMe`, the catalogue (no empty text, every plural with `_other`), the check.
+  Existing screen tests unchanged except one `formatCount` expectation (`12,34,567` under the pinned `en-IN`). Jest
+  pins the device locale to `en-IN`. No screenshots: the English screens are unchanged.
+
+### B.99 Prices per currency in the operator console, the customer chooses the payment provider - 2026-12-15 (unreleased, in 0.8.0)
 
 - **Scope:** plan decision 37 (founder 2026-12-15), [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md) step 1 part C, ED-88
   (amends ED-85's routing). (1) **The price list** moves from `catalogue.ts` into `identity.plan_price` (migration

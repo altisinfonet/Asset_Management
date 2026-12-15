@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { Button, Screen, Text } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
@@ -10,14 +11,15 @@ import { useTheme } from '@/ui/theme';
  */
 export function WorkspaceInactiveScreen({ onSignOut }: { onSignOut: () => Promise<void> }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [busy, setBusy] = useState(false);
   return (
     <Screen scroll={false} testID="workspace-inactive">
       <View style={{ flex: 1, justifyContent: 'center', gap: t.space[4] }}>
-        <Text variant="heading">This workspace is not active</Text>
-        <Text muted>Contact your administrator.</Text>
+        <Text variant="heading">{i18n.t('auth.workspaceInactive.title')}</Text>
+        <Text muted>{i18n.t('auth.workspaceInactive.body')}</Text>
         <Button
-          label="Sign out"
+          label={i18n.t('common.signOut')}
           icon="log-out"
           loading={busy}
           onPress={() => {

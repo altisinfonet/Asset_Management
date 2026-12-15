@@ -12,9 +12,10 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
+import { useI18n } from '@/i18n';
 import { isOtherDone } from '@/lib/actions';
 import { NetworkError } from '@/lib/auth-client';
-import { rememberLabel, SCANNED_LABEL, sentenceStart, shownCode } from '@/lib/label-names';
+import { isScannedLabel, rememberLabel, sentenceStart, shownCode } from '@/lib/label-names';
 import type { OutboxEntry, SubmitOutcome } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { problemOf } from '@/lib/problem';
@@ -141,12 +142,8 @@ interface Last {
   detail?: string | null;
 }
 
-const COUNTERS: Array<{ key: ListKey; label: string }> = [
-  { key: 'pending', label: 'Expected' },
-  { key: 'found', label: 'Found' },
-  { key: 'missing', label: 'Missing' },
-  { key: 'unexpected', label: 'Unexp.' },
-];
+/** The four counters that switch the list, in order (their words are `stocktakes.count.counter.<key>`). */
+const COUNTERS: ListKey[] = ['pending', 'found', 'missing', 'unexpected'];
 
 const counterValue = (c: StocktakeCounts, key: ListKey) =>
   key === 'unexpected' ? c.unexpected + c.unknown : c[key];
@@ -182,6 +179,7 @@ export function StocktakeScreen({
   feedback?: Haptic;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [stocktake, setStocktake] = useState<Stocktake | null>(null);
   const [loadError, setLoadError] = useState<null | 'offline' | 'gone' | 'error'>(null);
   const [counts, setCounts] = useState<StocktakeCounts>(EMPTY_COUNTS);
@@ -395,8 +393,8 @@ export function StocktakeScreen({
       const s = stocktakeRef.current;
       if (closed || (s && !isOpen(s))) {
         setNotice({
-          title: 'Stocktake closed',
-          body: 'This stocktake was completed or cancelled; nothing more can be counted in it.',
+          title: i18n.t('stocktakes.problems.closed.title'),
+          body: i18n.t('stocktakes.problems.closed.body'),
         });
         feedbackRef.current.error();
         return;
@@ -404,29 +402,36 @@ export function StocktakeScreen({
       // Until the answer names it, a label code reads "the scanned label" (or the tag an earlier
       // answer told); a typed tag or a barcode stays as is (B.51).
       const label = shownCode(code);
-      const plain = label === SCANNED_LABEL;
+      const plain = isScannedLabel(label);
       const start = sentenceStart(label);
       if (inFlight.current.has(code)) {
         setLast({
           label,
           plain,
-          word: 'Already saved',
+          word: i18n.t('stocktakes.count.scan.alreadySaved'),
           tone: 'info',
           code: null,
-          text: `${start} is already saved and is counted when it reaches the server.`,
+          text: i18n.t('stocktakes.count.scan.alreadySavedText', { start }),
         });
         feedbackRef.current.warning();
         return;
       }
       inFlight.current.add(code);
-      setLast({ label, plain, word: 'Sending…', tone: 'info', code: null, text: `${start} sent.` });
+      setLast({
+        label,
+        plain,
+        word: i18n.t('stocktakes.count.scan.sending'),
+        tone: 'info',
+        code: null,
+        text: i18n.t('stocktakes.count.scan.sent', { start }),
+      });
       void (async () => {
         let outcome: SubmitOutcome;
         try {
           outcome = await outboxRef.current.submit(
             scanDraft({
               stocktakeId,
-              stocktakeName: s?.name ?? 'the stocktake',
+              stocktakeName: s?.name ?? i18n.t('stocktakes.queue.theStocktake'),
               code,
               key: Crypto.randomUUID(),
             }),
@@ -449,10 +454,10 @@ export function StocktakeScreen({
           setLast({
             label,
             plain,
-            word: 'Saved',
+            word: i18n.t('stocktakes.count.scan.saved'),
             tone: 'warning',
             code: null,
-            text: `No connection: ${label} is saved and will be counted when back online.`,
+            text: i18n.t('stocktakes.count.scan.savedText', { label }),
           });
           feedbackRef.current.warning();
           if (outcome.entry.error?.code === 'behind') kickDrain();
@@ -466,13 +471,13 @@ export function StocktakeScreen({
             word: explained.title,
             tone: 'danger',
             code: null,
-            text: `${start}: ${explained.body}`,
+            text: i18n.t('stocktakes.count.scan.failedText', { start, body: explained.body }),
           });
           refused(outcome.error);
         }
       })();
     },
-    [closed, stocktakeId, onScanAnswer, refused, kickDrain],
+    [closed, stocktakeId, onScanAnswer, refused, kickDrain, i18n],
   );
 
   // ---- marks ----------------------------------------------------------------------------------------
@@ -488,7 +493,7 @@ export function StocktakeScreen({
           outcome = await outboxRef.current.submit(
             markDraft({
               stocktakeId,
-              stocktakeName: s?.name ?? 'the stocktake',
+              stocktakeName: s?.name ?? i18n.t('stocktakes.queue.theStocktake'),
               item,
               result,
               key: Crypto.randomUUID(),
@@ -511,8 +516,8 @@ export function StocktakeScreen({
           }
         } else if (outcome.status === 'queued') {
           setNotice({
-            title: 'Saved on this phone',
-            body: `${itemLabel(item)} is marked when the connection is back. Nothing is applied twice.`,
+            title: i18n.t('stocktakes.count.markedLater.title'),
+            body: i18n.t('stocktakes.count.markedLater.body', { label: itemLabel(item) }),
           });
           if (outcome.entry.error?.code === 'behind') kickDrain();
         } else {
@@ -521,7 +526,7 @@ export function StocktakeScreen({
         }
       })();
     },
-    [stocktakeId, placeRow, refused, kickDrain],
+    [stocktakeId, placeRow, refused, kickDrain, i18n],
   );
 
   const openSheet = useCallback((item: StocktakeItem) => setSheet(item), []);
@@ -537,7 +542,7 @@ export function StocktakeScreen({
           outcome = await outboxRef.current.submit(
             flagDraft({
               stocktakeId,
-              stocktakeName: s?.name ?? 'the stocktake',
+              stocktakeName: s?.name ?? i18n.t('stocktakes.queue.theStocktake'),
               item,
               flagged,
               key: Crypto.randomUUID(),
@@ -562,7 +567,7 @@ export function StocktakeScreen({
         }
       })();
     },
-    [stocktakeId, placeRow, refused, kickDrain],
+    [stocktakeId, placeRow, refused, kickDrain, i18n],
   );
 
   const decide = (item: StocktakeItem, action: Decision) => {
@@ -589,7 +594,12 @@ export function StocktakeScreen({
 
   const backBar = (title: string, onPress: () => void, testID: string) => (
     <View style={{ gap: t.space[1] }}>
-      <BackLink label="Back" accessibilityLabel="Back" onPress={onPress} testID={testID} />
+      <BackLink
+        label={i18n.t('common.back')}
+        accessibilityLabel={i18n.t('common.back')}
+        onPress={onPress}
+        testID={testID}
+      />
       <Text variant="heading" testID="stocktake-title">
         {title}
       </Text>
@@ -605,29 +615,41 @@ export function StocktakeScreen({
   if (loadError && !stocktake) {
     return (
       <Screen testID="stocktake-screen">
-        {backBar('Stocktake', leave, 'stocktake-back')}
+        {backBar(i18n.t('stocktakes.count.titleFallback'), leave, 'stocktake-back')}
         {loadError === 'offline' ? (
-          <Banner tone="warning" title="No connection to the server" testID="stocktake-offline">
-            The stocktake could not be read. Try again when the connection is back.
+          <Banner
+            tone="warning"
+            title={i18n.t('stocktakes.count.loadFailed.offline.title')}
+            testID="stocktake-offline"
+          >
+            {i18n.t('stocktakes.count.loadFailed.offline.body')}
           </Banner>
         ) : loadError === 'gone' ? (
-          <Banner tone="warning" title="Stocktake not found" testID="stocktake-gone">
-            This stocktake does not exist, or it is outside your locations.
+          <Banner
+            tone="warning"
+            title={i18n.t('stocktakes.count.loadFailed.gone.title')}
+            testID="stocktake-gone"
+          >
+            {i18n.t('stocktakes.count.loadFailed.gone.body')}
           </Banner>
         ) : (
-          <Banner tone="danger" title="Could not load the stocktake" testID="stocktake-error">
-            Try again.
+          <Banner
+            tone="danger"
+            title={i18n.t('stocktakes.count.loadFailed.error.title')}
+            testID="stocktake-error"
+          >
+            {i18n.t('stocktakes.count.loadFailed.error.body')}
           </Banner>
         )}
         <Button
-          label="Try again"
+          label={i18n.t('common.retry')}
           variant="secondary"
           onPress={() => void loadStocktake()}
           testID="stocktake-retry"
         />
         {loadError === 'gone' ? (
           <Button
-            label="Forget it on this phone"
+            label={i18n.t('stocktakes.count.loadFailed.forget')}
             variant="ghost"
             onPress={() => {
               void forget(stocktakeId);
@@ -662,17 +684,24 @@ export function StocktakeScreen({
 
   const header = (
     <View style={{ gap: t.space[3], paddingBottom: t.space[3] }}>
-      {backBar(stocktake?.name ?? 'Stocktake', leave, 'stocktake-back')}
+      {backBar(
+        stocktake?.name ?? i18n.t('stocktakes.count.titleFallback'),
+        leave,
+        'stocktake-back',
+      )}
       {stocktake ? (
         <Card style={{ gap: t.space[2] }}>
           <View
             accessible
-            accessibilityLabel={`${progress} percent. ${foundLine(counts)}.`}
+            accessibilityLabel={i18n.t('stocktakes.count.progressLabel', {
+              percent: progress,
+              line: foundLine(counts),
+            })}
             style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.space[2] }}
             testID="stocktake-progress"
           >
             <RNText style={[t.text.heading, t.font.bold, { color: t.colors.text }]}>
-              {`${progress}%`}
+              {i18n.t('stocktakes.progress.percent', { percent: progress })}
             </RNText>
             <RNText style={[t.text.body, t.font.medium, { color: t.colors.muted }]}>
               {foundLine(counts)}
@@ -687,7 +716,7 @@ export function StocktakeScreen({
         </Card>
       ) : (
         <ActivityIndicator
-          accessibilityLabel="Loading the stocktake"
+          accessibilityLabel={i18n.t('stocktakes.count.loading')}
           color={t.colors.primary.solid}
         />
       )}
@@ -696,21 +725,21 @@ export function StocktakeScreen({
         accessibilityRole="tablist"
         style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}
       >
-        {COUNTERS.map((c) => (
+        {COUNTERS.map((key) => (
           <Counter
-            key={c.key}
+            key={key}
             t={t}
-            label={c.label}
-            value={counterValue(counts, c.key)}
-            selected={list === c.key}
+            label={i18n.t(`stocktakes.count.counter.${key}`)}
+            value={counterValue(counts, key)}
+            selected={list === key}
             onPress={() => {
-              if (list !== c.key) {
+              if (list !== key) {
                 setItems([]);
                 setNext(null);
-                setList(c.key);
+                setList(key);
               }
             }}
-            testID={`count-${c.key}`}
+            testID={`count-${key}`}
           />
         ))}
       </View>
@@ -723,19 +752,25 @@ export function StocktakeScreen({
       />
 
       {closed ? (
-        <Banner tone="info" title="This stocktake is closed" testID="stocktake-closed">
-          {stocktake?.status === 'cancelled'
-            ? 'It was cancelled. Nothing more can be counted in it.'
-            : 'It was completed. Nothing more can be counted in it.'}
+        <Banner
+          tone="info"
+          title={i18n.t('stocktakes.count.closed.title')}
+          testID="stocktake-closed"
+        >
+          {i18n.t(
+            stocktake?.status === 'cancelled'
+              ? 'stocktakes.count.closed.cancelled'
+              : 'stocktakes.count.closed.completed',
+          )}
         </Banner>
       ) : null}
 
       {counting ? (
         <Card>
           <ScanStrip
-            label="Scan the labels"
-            hint="Each label is counted as soon as it is read. Keep scanning."
-            manualLabel="Tag or code"
+            label={i18n.t('stocktakes.count.strip.label')}
+            hint={i18n.t('stocktakes.count.strip.hint')}
+            manualLabel={i18n.t('stocktakes.count.strip.manualLabel')}
             onCode={scan}
             active={active && phase === 'count' && !sheet}
             testID="stocktake-strip"
@@ -743,8 +778,12 @@ export function StocktakeScreen({
           {last ? (
             <Pressable
               accessibilityRole={last.code && onOpenAsset ? 'button' : 'text'}
-              accessibilityLabel={`Last: ${last.label} ${last.word}. ${last.text}`}
-              accessibilityHint={last.code ? 'Opens the asset card' : undefined}
+              accessibilityLabel={i18n.t('stocktakes.count.last.accessibilityLabel', {
+                label: last.label,
+                word: last.word,
+                text: last.text,
+              })}
+              accessibilityHint={last.code ? i18n.t('stocktakes.count.last.openHint') : undefined}
               accessibilityLiveRegion="polite"
               disabled={!last.code || !onOpenAsset}
               onPress={() => last.code && onOpenAsset?.(last.code)}
@@ -758,7 +797,7 @@ export function StocktakeScreen({
               }}
             >
               <RNText style={[t.text.body, t.font.regular, { color: t.colors.text }]}>
-                {'Last: '}
+                {`${i18n.t('stocktakes.count.last.prefix')} `}
                 <RNText style={last.plain ? t.font.semibold : t.font.monoSemibold}>
                   {last.label}
                 </RNText>
@@ -773,7 +812,7 @@ export function StocktakeScreen({
           ) : null}
           {waiting > 0 ? (
             <Text muted variant="caption" testID="stocktake-waiting">
-              {`${waiting} ${waiting === 1 ? 'scan' : 'scans'} saved on this phone: counted when back online.`}
+              {i18n.t('stocktakes.count.waiting', { count: waiting })}
             </Text>
           ) : null}
         </Card>
@@ -787,24 +826,15 @@ export function StocktakeScreen({
 
       {stocktake ? (
         <Button
-          label={counting ? 'Finish…' : 'Summary'}
+          label={i18n.t(counting ? 'stocktakes.count.finish' : 'stocktakes.count.summary')}
           variant="secondary"
           onPress={() => setPhase('finish')}
-          accessibilityHint="Shows what was found and missing before submitting"
+          accessibilityHint={i18n.t('stocktakes.count.finishHint')}
           testID="stocktake-finish"
         />
       ) : null}
 
-      <SectionLabel>
-        {
-          {
-            pending: 'Expected, not yet scanned',
-            found: 'Found',
-            missing: 'Missing',
-            unexpected: 'Unexpected and unknown',
-          }[list]
-        }
-      </SectionLabel>
+      <SectionLabel>{i18n.t(`stocktakes.count.section.${list}`)}</SectionLabel>
     </View>
   );
 
@@ -850,31 +880,23 @@ export function StocktakeScreen({
         ListEmptyComponent={
           listState === 'loading' ? (
             <ActivityIndicator
-              accessibilityLabel="Loading the list"
+              accessibilityLabel={i18n.t('stocktakes.count.loadingList')}
               color={t.colors.primary.solid}
             />
           ) : listState === 'failed' ? (
             <Text muted testID="stocktake-list-failed">
-              The list could not be read. Scanning still works: scans are saved and counted when the
-              connection is back.
+              {i18n.t('stocktakes.count.listFailed')}
             </Text>
           ) : (
             <Text muted testID="stocktake-list-empty">
-              {
-                {
-                  pending: 'Every expected asset has been counted.',
-                  found: 'Nothing found yet.',
-                  missing: 'Nothing marked missing.',
-                  unexpected: 'Nothing unexpected so far.',
-                }[list]
-              }
+              {i18n.t(`stocktakes.count.empty.${list}`)}
             </Text>
           )
         }
         ListFooterComponent={
           next && listState === 'ready' ? (
             <ActivityIndicator
-              accessibilityLabel="Loading more"
+              accessibilityLabel={i18n.t('stocktakes.count.loadingMore')}
               color={t.colors.primary.solid}
               style={{ margin: t.space[3] }}
             />
@@ -990,13 +1012,6 @@ function Counter({
 
 // ---- one row ------------------------------------------------------------------------------------------
 
-const DECISION_WORDS: Record<Decision, string> = {
-  move: 'To move',
-  check_in: 'To check in',
-  ignore: 'Ignored',
-  flag: 'Flagged',
-};
-
 /**
  * The choice a row shows: the one made on this phone when the item allows it (a Move remembered
  * before the item read as checked out is not shown), else Flagged when it is flagged on the server.
@@ -1023,18 +1038,24 @@ const ItemRow = memo(function ItemRow({
   onOpen: (item: StocktakeItem) => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const label = itemLabel(item);
+  const decisionWord = decision ? i18n.t(`stocktakes.decision.${decision}`) : null;
   const detail =
     item.result === 'unknown'
-      ? 'No asset you can see has this code'
+      ? i18n.t('stocktakes.count.row.unknownCode')
       : [
           item.asset_name,
           item.result === 'unexpected' && item.unexpected_reason === 'checked_out'
-            ? `checked out to ${item.checked_out?.holder_name ?? 'someone'}`
+            ? i18n.t('stocktakes.count.row.checkedOutTo', {
+                name: item.checked_out?.holder_name ?? i18n.t('stocktakes.holder.someone'),
+              })
             : item.result === 'unexpected' && item.expected_location_name
-              ? `registered in ${item.expected_location_name}`
+              ? i18n.t('stocktakes.count.row.registeredIn', { place: item.expected_location_name })
               : null,
-          item.result === 'found' && item.counted_by_name ? `by ${item.counted_by_name}` : null,
+          item.result === 'found' && item.counted_by_name
+            ? i18n.t('stocktakes.count.row.countedBy', { name: item.counted_by_name })
+            : null,
         ]
           .filter(Boolean)
           .join(' · ');
@@ -1046,15 +1067,19 @@ const ItemRow = memo(function ItemRow({
         <RNText style={[t.text.body, t.font.monoSemibold, { color: t.colors.text, fontSize: 15 }]}>
           {label}
         </RNText>
-        {item.result === 'unknown' ? <Badge label="Unknown" tone="danger" /> : null}
+        {item.result === 'unknown' ? (
+          <Badge label={i18n.t('stocktakes.words.unknown')} tone="danger" />
+        ) : null}
         {item.result === 'unexpected' ? (
           <Badge
-            label={decision ? DECISION_WORDS[decision] : 'Choose'}
+            label={decisionWord ?? i18n.t('stocktakes.count.row.choose')}
             tone={decision ? 'neutral' : 'warning'}
             testID={`item-${item.id}-decision`}
           />
         ) : null}
-        {item.method === 'manual' ? <Badge label="By hand" tone="neutral" /> : null}
+        {item.method === 'manual' ? (
+          <Badge label={i18n.t('stocktakes.count.row.byHand')} tone="neutral" />
+        ) : null}
       </View>
       {detail ? (
         <RNText style={[t.text.caption, t.font.regular, { color: t.colors.muted }]}>
@@ -1073,8 +1098,12 @@ const ItemRow = memo(function ItemRow({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}, unexpected${decision ? `, ${DECISION_WORDS[decision]}` : ''}`}
-        accessibilityHint="Choose what to do with it"
+        accessibilityLabel={
+          decisionWord
+            ? i18n.t('stocktakes.count.row.unexpectedDecided', { label, decision: decisionWord })
+            : i18n.t('stocktakes.count.row.unexpected', { label })
+        }
+        accessibilityHint={i18n.t('stocktakes.count.row.chooseHint')}
         onPress={() => onOpen(item)}
         testID={`item-${item.id}`}
         style={({ pressed }) => [style, { minHeight: t.size.touch, opacity: pressed ? 0.7 : 1 }]}
@@ -1086,13 +1115,29 @@ const ItemRow = memo(function ItemRow({
   const buttons =
     counting && list === 'pending'
       ? [
-          { result: 'found' as const, label: 'Found', variant: 'primary' as const },
-          { result: 'missing' as const, label: 'Missing', variant: 'secondary' as const },
+          {
+            result: 'found' as const,
+            text: i18n.t('stocktakes.words.found'),
+            variant: 'primary' as const,
+          },
+          {
+            result: 'missing' as const,
+            text: i18n.t('stocktakes.words.missing'),
+            variant: 'secondary' as const,
+          },
         ]
       : counting && list === 'missing'
         ? [
-            { result: 'found' as const, label: 'Found', variant: 'primary' as const },
-            { result: 'pending' as const, label: 'Not counted', variant: 'secondary' as const },
+            {
+              result: 'found' as const,
+              text: i18n.t('stocktakes.words.found'),
+              variant: 'primary' as const,
+            },
+            {
+              result: 'pending' as const,
+              text: i18n.t('stocktakes.words.notCounted'),
+              variant: 'secondary' as const,
+            },
           ]
         : [];
   return (
@@ -1103,11 +1148,11 @@ const ItemRow = memo(function ItemRow({
           {buttons.map((b) => (
             <View key={b.result} style={{ flex: 1 }}>
               <Button
-                label={b.label}
+                label={b.text}
                 variant={b.variant}
                 icon={b.result === 'found' ? 'check' : b.result === 'missing' ? 'x' : 'rotate-ccw'}
                 onPress={() => onMark(item, b.result)}
-                accessibilityHint={`Marks ${label} ${b.result === 'pending' ? 'not counted' : b.result}`}
+                accessibilityHint={i18n.t(`stocktakes.count.row.markHint.${b.result}`, { label })}
                 testID={`item-${item.id}-${b.result}`}
               />
             </View>
@@ -1138,11 +1183,13 @@ function UnexpectedSheet({
   onClose: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const offered = decisionsFor(item.unexpected_reason);
   const moving = offered.includes('move') && canMove(permissions, stocktake);
   const checkIn = checkInState(permissions, stocktake);
   const out = item.unexpected_reason === 'checked_out' ? item.checked_out : null;
   const chosen = decided && offered.includes(decided.action) ? decided.action : null;
+  const placeName = stocktake.location_name ?? i18n.t('stocktakes.sheet.thisPlace');
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
       <View
@@ -1188,7 +1235,11 @@ function UnexpectedSheet({
             />
             <View style={{ flex: 1 }}>
               <Text variant="title">
-                {item.unexpected_reason === 'checked_out' ? 'Checked out' : 'Unexpected'}
+                {i18n.t(
+                  item.unexpected_reason === 'checked_out'
+                    ? 'stocktakes.sheet.checkedOut'
+                    : 'stocktakes.sheet.unexpected',
+                )}
               </Text>
             </View>
           </View>
@@ -1198,29 +1249,40 @@ function UnexpectedSheet({
               style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}
               testID="unexpected-due"
             >
-              <Badge label="Overdue" tone="danger" testID="unexpected-overdue" />
-              {out.due_on ? <Text muted>{`Was due ${out.due_on}`}</Text> : null}
+              <Badge
+                label={i18n.t('stocktakes.sheet.overdue')}
+                tone="danger"
+                testID="unexpected-overdue"
+              />
+              {out.due_on ? (
+                <Text muted>{i18n.t('stocktakes.sheet.wasDue', { date: out.due_on })}</Text>
+              ) : null}
             </View>
           ) : out?.due_on ? (
-            <Text muted testID="unexpected-due">{`Due ${out.due_on}`}</Text>
+            <Text muted testID="unexpected-due">
+              {i18n.t('stocktakes.sheet.due', { date: out.due_on })}
+            </Text>
           ) : null}
           {item.asset_name ? <Text muted>{item.asset_name}</Text> : null}
           {chosen ? (
-            <Text muted variant="caption">{`Chosen: ${DECISION_WORDS[chosen]}`}</Text>
+            <Text muted variant="caption">
+              {i18n.t('stocktakes.sheet.chosen', {
+                decision: i18n.t(`stocktakes.decision.${chosen}`),
+              })}
+            </Text>
           ) : item.flagged ? (
             <Text muted variant="caption">
-              Flagged for review
+              {i18n.t('stocktakes.sheet.flagged')}
             </Text>
           ) : null}
           {offered.includes('check_in') ? (
             <>
               <Button
-                label="Check in here"
+                label={i18n.t('stocktakes.sheet.checkIn')}
                 onPress={() => onDecide('check_in')}
                 disabled={!checkIn.enabled}
                 accessibilityHint={
-                  checkIn.reason ??
-                  `Checks it in at ${stocktake.location_name ?? 'this place'} when the stocktake is submitted`
+                  checkIn.reason ?? i18n.t('stocktakes.sheet.checkInHint', { place: placeName })
                 }
                 testID="unexpected-checkin"
               />
@@ -1233,37 +1295,37 @@ function UnexpectedSheet({
           ) : null}
           {moving ? (
             <Button
-              label={`Move to ${stocktake.location_name ?? 'this place'}`}
+              label={i18n.t('stocktakes.sheet.move', { place: placeName })}
               onPress={() => onDecide('move')}
-              accessibilityHint="Moves it here when the stocktake is submitted"
+              accessibilityHint={i18n.t('stocktakes.sheet.moveHint')}
               testID="unexpected-move"
             />
           ) : null}
           <Button
-            label="Ignore"
+            label={i18n.t('stocktakes.sheet.ignore')}
             variant="secondary"
             onPress={() => onDecide('ignore')}
-            accessibilityHint="It stays registered where it is"
+            accessibilityHint={i18n.t('stocktakes.sheet.ignoreHint')}
             testID="unexpected-ignore"
           />
           <Button
-            label="Flag for review"
+            label={i18n.t('stocktakes.sheet.flag')}
             variant="secondary"
             icon="flag"
             onPress={() => onDecide('flag')}
-            accessibilityHint="Flags it at once; someone decides on the web"
+            accessibilityHint={i18n.t('stocktakes.sheet.flagHint')}
             testID="unexpected-flag"
           />
           {onOpenAsset ? (
             <Button
-              label="Open the asset"
+              label={i18n.t('stocktakes.sheet.openAsset')}
               variant="ghost"
               onPress={onOpenAsset}
               testID="unexpected-open"
             />
           ) : null}
           <Button
-            label="Decide later"
+            label={i18n.t('stocktakes.sheet.later')}
             variant="ghost"
             onPress={onClose}
             testID="unexpected-close"
@@ -1316,6 +1378,7 @@ function FinishView({
   const live = useRef(true);
   const open = isOpen(stocktake);
   const t = useTheme();
+  const i18n = useI18n();
 
   useEffect(() => {
     live.current = true;
@@ -1433,31 +1496,41 @@ function FinishView({
         <Text variant="heading">{stocktake.name}</Text>
         {result.kind === 'done' ? (
           <>
-            <Banner tone="success" title="Submitted" testID="stocktake-done-text">
+            <Banner
+              tone="success"
+              title={i18n.t('stocktakes.done.submitted')}
+              testID="stocktake-done-text"
+            >
               {completedText(result.data)}
             </Banner>
             {result.data.failures.length > 0 ? (
               <Card>
-                <Text variant="title">Not applied</Text>
+                <Text variant="title">{i18n.t('stocktakes.done.notApplied')}</Text>
                 {result.data.failures.map((f) => (
                   <Text key={f.item_id} muted>
                     {f.detail}
                   </Text>
                 ))}
                 <Text muted variant="caption">
-                  The web app's stocktake lists them; they can be fixed there.
+                  {i18n.t('stocktakes.done.notAppliedHelp')}
                 </Text>
               </Card>
             ) : null}
           </>
         ) : (
-          <Banner tone="warning" title="Saved on this phone" testID="stocktake-done-text">
-            {result.what === 'complete'
-              ? 'No connection: the stocktake is completed when the connection is back, after the scans waiting before it. Nothing is applied twice.'
-              : 'No connection: the stocktake is cancelled when the connection is back. Nothing is applied twice.'}
+          <Banner
+            tone="warning"
+            title={i18n.t('stocktakes.done.savedTitle')}
+            testID="stocktake-done-text"
+          >
+            {i18n.t(
+              result.what === 'complete'
+                ? 'stocktakes.done.completeLater'
+                : 'stocktakes.done.cancelLater',
+            )}
           </Banner>
         )}
-        <Button label="Done" onPress={onDone} testID="stocktake-done-button" />
+        <Button label={i18n.t('common.done')} onPress={onDone} testID="stocktake-done-button" />
       </Screen>
     );
   }
@@ -1465,7 +1538,7 @@ function FinishView({
   const line = (label: string, value: number, testID: string) => (
     <View
       accessible
-      accessibilityLabel={`${label}: ${value}`}
+      accessibilityLabel={i18n.t('stocktakes.finish.lineLabel', { label, value })}
       style={{
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -1486,58 +1559,83 @@ function FinishView({
     <Screen testID="stocktake-finish-screen">
       {header}
       <Card style={{ gap: t.space[1] }}>
-        <Text variant="title">{open ? 'Before you submit' : 'Summary'}</Text>
+        <Text variant="title">
+          {i18n.t(open ? 'stocktakes.finish.beforeSubmit' : 'stocktakes.finish.summary')}
+        </Text>
         <View style={{ paddingVertical: t.space[1] }}>
           <ProgressBar percent={progressOf(counts)} />
         </View>
-        {line('Found', counts.found, 'finish-found')}
-        {line('Missing', counts.missing, 'finish-missing')}
-        {counts.pending > 0 ? line('Not counted yet', counts.pending, 'finish-pending') : null}
-        {line('Unexpected', counts.unexpected, 'finish-unexpected')}
-        {counts.checked_out > 0
-          ? line('Checked out, found here', counts.checked_out, 'finish-checked-out')
+        {line(i18n.t('stocktakes.words.found'), counts.found, 'finish-found')}
+        {line(i18n.t('stocktakes.words.missing'), counts.missing, 'finish-missing')}
+        {counts.pending > 0
+          ? line(i18n.t('stocktakes.finish.notCountedYet'), counts.pending, 'finish-pending')
           : null}
-        {line('Unknown codes', counts.unknown, 'finish-unknown')}
+        {line(i18n.t('stocktakes.words.unexpected'), counts.unexpected, 'finish-unexpected')}
+        {counts.checked_out > 0
+          ? line(
+              i18n.t('stocktakes.finish.checkedOutHere'),
+              counts.checked_out,
+              'finish-checked-out',
+            )
+          : null}
+        {line(i18n.t('stocktakes.finish.unknownCodes'), counts.unknown, 'finish-unknown')}
         {counts.misplaced > 0
-          ? line('Found at another place', counts.misplaced, 'finish-misplaced')
+          ? line(i18n.t('stocktakes.finish.foundElsewhere'), counts.misplaced, 'finish-misplaced')
           : null}
         {counts.pending > 0 && open ? (
           <Text muted variant="caption">
-            Assets not counted yet count as missing when the stocktake is submitted.
+            {i18n.t('stocktakes.finish.pendingNote')}
           </Text>
         ) : null}
       </Card>
 
       {open && counts.unexpected > 0 ? (
         <Card>
-          <Text variant="title">Unexpected assets</Text>
+          <Text variant="title">{i18n.t('stocktakes.finish.unexpectedTitle')}</Text>
           <Text testID="finish-decisions">
             {[
-              decided.move > 0 ? `${decided.move} to move here` : null,
-              decided.check_in > 0 ? `${decided.check_in} to check in here` : null,
-              decided.ignore > 0 ? `${decided.ignore} ignored` : null,
-              decided.flag > 0 ? `${decided.flag} flagged` : null,
-              undecided > 0 ? `${undecided} without a choice (left where they are)` : null,
+              decided.move > 0
+                ? i18n.t('stocktakes.finish.decisions.move', { count: decided.move })
+                : null,
+              decided.check_in > 0
+                ? i18n.t('stocktakes.finish.decisions.checkIn', { count: decided.check_in })
+                : null,
+              decided.ignore > 0
+                ? i18n.t('stocktakes.finish.decisions.ignore', { count: decided.ignore })
+                : null,
+              decided.flag > 0
+                ? i18n.t('stocktakes.finish.decisions.flag', { count: decided.flag })
+                : null,
+              undecided > 0
+                ? i18n.t('stocktakes.finish.decisions.undecided', { count: undecided })
+                : null,
             ]
               .filter(Boolean)
-              .join(', ') || 'None chosen.'}
+              .join(', ') || i18n.t('stocktakes.finish.decisions.none')}
           </Text>
         </Card>
       ) : null}
 
       {open && flagged > 0 ? (
-        <Banner tone="warning" title="Flagged for review" testID="finish-flagged">
-          {`${flagged} ${flagged === 1 ? 'item is' : 'items are'} flagged for review. ${flagged === 1 ? 'It stays' : 'They stay'} flagged after you submit and can be decided on the web; nothing is changed for ${flagged === 1 ? 'it' : 'them'} now.`}
+        <Banner
+          tone="warning"
+          title={i18n.t('stocktakes.finish.flaggedTitle')}
+          testID="finish-flagged"
+        >
+          {i18n.t('stocktakes.finish.flagged', { count: flagged })}
         </Banner>
       ) : null}
 
       {open && mayChange && missing > 0 ? (
         <Card>
           <Segmented
-            label={`The ${missing} missing ${missing === 1 ? 'asset' : 'assets'}`}
+            label={i18n.t('stocktakes.finish.lost.label', { count: missing })}
             options={[
-              { value: 'keep', label: 'Leave as they are' },
-              { value: 'lost', label: `Mark the ${missing} missing as lost` },
+              { value: 'keep', label: i18n.t('stocktakes.finish.lost.keep') },
+              {
+                value: 'lost',
+                label: i18n.t('stocktakes.finish.lost.markLost', { count: missing }),
+              },
             ]}
             value={lost}
             onChange={setLost}
@@ -1548,7 +1646,7 @@ function FinishView({
 
       {open && waiting > 0 ? (
         <Banner tone="info" testID="finish-waiting">
-          {`${waiting} ${waiting === 1 ? 'scan is' : 'scans are'} still saved on this phone: they are sent before the stocktake is completed.`}
+          {i18n.t('stocktakes.finish.waiting', { count: waiting })}
         </Banner>
       ) : null}
 
@@ -1561,39 +1659,39 @@ function FinishView({
       {open ? (
         <>
           <TextField
-            label="Note (optional)"
+            label={i18n.t('stocktakes.finish.note')}
             value={note}
             onChangeText={setNote}
             maxLength={2000}
             testID="finish-note"
           />
           <Button
-            label="Submit"
+            label={i18n.t('stocktakes.finish.submit')}
             icon="send"
             onPress={() => void submit()}
             loading={busy}
-            accessibilityHint="Completes the stocktake with these choices"
+            accessibilityHint={i18n.t('stocktakes.finish.submitHint')}
             testID="finish-submit"
           />
           <Button
-            label="Keep open"
+            label={i18n.t('stocktakes.finish.keepOpen')}
             variant="secondary"
             onPress={() => setPhase('count')}
-            accessibilityHint="Back to counting; the stocktake stays open"
+            accessibilityHint={i18n.t('stocktakes.finish.keepOpenHint')}
             testID="finish-keep-open"
           />
           {confirmCancel ? (
             <Card style={{ gap: t.space[3], borderColor: alpha(t.colors.danger.text, 0.45) }}>
-              <Text>Cancel this stocktake? Its counts are kept but nothing is applied.</Text>
+              <Text>{i18n.t('stocktakes.finish.cancelAsk')}</Text>
               <Button
-                label="Yes, cancel the stocktake"
+                label={i18n.t('stocktakes.finish.cancelYes')}
                 variant="danger"
                 onPress={() => void cancel()}
                 loading={busy}
                 testID="finish-cancel-confirm"
               />
               <Button
-                label="No"
+                label={i18n.t('stocktakes.finish.cancelNo')}
                 variant="ghost"
                 onPress={() => setConfirmCancel(false)}
                 testID="finish-cancel-no"
@@ -1601,7 +1699,7 @@ function FinishView({
             </Card>
           ) : (
             <Button
-              label="Cancel the stocktake"
+              label={i18n.t('stocktakes.finish.cancel')}
               variant="ghost"
               onPress={() => setConfirmCancel(true)}
               testID="finish-cancel"
@@ -1609,7 +1707,11 @@ function FinishView({
           )}
         </>
       ) : (
-        <Button label="Back to the list" onPress={onDone} testID="finish-close" />
+        <Button
+          label={i18n.t('stocktakes.finish.backToList')}
+          onPress={onDone}
+          testID="finish-close"
+        />
       )}
     </Screen>
   );

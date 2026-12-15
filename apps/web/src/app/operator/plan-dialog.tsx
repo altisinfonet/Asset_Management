@@ -360,19 +360,17 @@ export function PlanDialog({
                     {effective.storage_bytes === null
                       ? t('operatorPlan.usageUnlimited', {
                           used: storageSize(detail.usage.storage_bytes, locale),
-                          months: t('plan.months', { count: effective.audit_retention_months }),
+                          count: effective.audit_retention_months,
                         })
                       : t('operatorPlan.usage', {
                           used: storageSize(detail.usage.storage_bytes, locale),
                           limit: storageSize(effective.storage_bytes, locale),
-                          months: t('plan.months', { count: effective.audit_retention_months }),
+                          count: effective.audit_retention_months,
                         })}
                     {detail.usage.audit_retention_pending ? (
                       <span className="block">
                         {t('operatorPlan.usagePending', {
-                          months: t('plan.months', {
-                            count: detail.usage.audit_retention_pending.months,
-                          }),
+                          count: detail.usage.audit_retention_pending.months,
                           date: detail.usage.audit_retention_pending.purge_from,
                         })}
                       </span>
@@ -507,7 +505,7 @@ export function PlanDialog({
               <Field
                 label={t('operatorPlan.retentionMonths')}
                 hint={t('operatorPlan.retentionMonthsHint', {
-                  months: t('plan.months', { count: PLAN_RETENTION[form.plan_key] }),
+                  count: PLAN_RETENTION[form.plan_key],
                 })}
                 error={errors.audit_retention_months}
               >

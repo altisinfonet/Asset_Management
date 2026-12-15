@@ -165,7 +165,7 @@ export function planWarningLines(
           tone: 'info',
           text: t('plan.warnings.audit_retention_reducing', {
             date: pending ? formatDate(pending.purge_from) : '',
-            months: pending ? t('plan.months', { count: pending.months }) : '',
+            count: pending?.months ?? 0,
             plan: plan.plan.name,
           }),
         });

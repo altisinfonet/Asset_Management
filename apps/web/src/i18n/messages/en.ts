@@ -319,7 +319,8 @@ export const en = {
       lowLeft_other: 'Low stock: {count} left, minimum {min}',
       outLeft_one: 'Out of stock: {count} left, minimum {min}',
       outLeft_other: 'Out of stock: {count} left, minimum {min}',
-      inStock: '{count} in stock (minimum {min})',
+      inStock_one: '{count} in stock (minimum {min})',
+      inStock_other: '{count} in stock (minimum {min})',
       kind: { accessory: 'Accessory', consumable: 'Consumable', model: 'Model' },
     },
     repairsPanel: {

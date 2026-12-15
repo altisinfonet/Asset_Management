@@ -110,13 +110,240 @@ keep their choice for when it comes back.
 | `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
 | `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
 | `de` German | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/de.json`) | [glossary-de.md](../translations/glossary-de.md) | waiting for a native speaker: offer as beta only |
-| `ar` Arabic | layout mirrors (0.8.2), no texts yet | PDF font and right-to-left layout (0.8.2), no texts yet | layout mirrors after a reload (0.8.2), no texts yet | | | translation next (step 3) |
+| `ar` Arabic | draft (0.8.2), layout mirrors | draft (0.8.2); the PDF embeds Noto Sans Arabic, laid out right to left | draft (0.8.2), layout mirrors after one reload | iOS (`apps/mobile/locales/ar.json`) | [glossary-ar.md](../translations/glossary-ar.md) | waiting for a native speaker: offer as beta only, after the phone is tried on a device |
 
 ### The website
 
 | Area | Hindi | Spanish | French | German | Arabic |
 | --- | --- | --- | --- | --- | --- |
-| Public website | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | step 3 |
+| Public website | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.2), beta note, `/ar/` right to left |
+
+## The public website
+
+The website (`apps/site`) has the same pages in every language of `SITE_LANGUAGES` (`apps/site/src/i18n/languages.ts`):
+English at `/`, the others under their code (`/hi/pricing/`). Its catalogue follows the web's conventions (nested
+keys, `{placeholder}`, `_one` / `_other`); a list (the points of a feature, the sections of a legal draft) is an
+object whose keys keep their order (`p1`, `p2`, ... or `i1`, `i2`, ...), because a catalogue holds only texts. Texts
+may use `{product}` (the product name, never translated nor written out), `{email}`, `{company}`, `{address}`,
+`{region}` (the hosting country, named by the browser's `Intl` in each language) and `{siteUrl}`. `{contactLink}` and
+`{appHelpLink}` are replaced by a link whose words are another key: put them where the sentence needs them.
+
+- **Check:** `node scripts/ci/i18n-check.mjs --set site` (also `pnpm --filter @assettracker/site lint`).
+- **A new language on the site:** its file in `locales/`, its code in `SITE_LANGUAGES` and `LANGUAGE_NAMES`
+  (`languages.ts`) and in `CATALOGUES` (`index.ts`); the build then makes its pages, sitemap entries and `hreflang`
+  links. The site has no operator switch: a language is live with the deploy, so it stays in `BETA_LANGUAGES`
+  (a note on each page, with a link to the English page) until its review is done.
+- **Not translated:** the help guides (`docs/guides`, English until the app's translations are reviewed; the guide
+  list says so), the plan names (Free, Starter, Pro, Enterprise), the product name.
+- **Prices are not fixed texts** (0.8.1): the pricing page and the home page's plans show the app's prices, read by
+  the visitor's browser from the API's public price list (`GET /v1/public/prices`) and shown in the visitor's currency
+  (`src/lib/live-prices.ts`, `src/components/live-prices.tsx`), formatted by `Intl` in the page language
+  (`NUMBER_LOCALES` of `languages.ts`: `₹3,499` in English, `39 €` in German). The words around them are texts:
+  `pricing.table.perMonth` / `perYear` ("a month"), `prices.plusGst` ("+ GST", only after an INR price), the notes
+  `pricing.gstNote` / `pricing.taxNoteLocal` and `prices.noteGst` / `prices.noteLocal` (GST for INR, the local tax for
+  any other currency), `prices.currency` (the switcher's label) and `prices.notAvailable`. Never write an amount or a
+  currency into a text. The build-time rupee prices (`PRICES_INR`) are only the fallback.
+- **Legal drafts** (privacy, terms, delete account) are translated with their "draft for the lawyer" banner; the
+  lawyer's final English text will be translated again.
+
+## Fonts in the PDFs
+
+The invoice and credit note PDFs (`apps/api/src/billing`) embed **Noto Sans** (Latin, Greek, Cyrillic) and **Noto
+Sans Devanagari** (`apps/api/assets/fonts`, SIL Open Font License; shipped in the image through `files` of the API's
+`package.json`). `pdf-fonts.ts` cuts every text into runs by script (spaces, digits and punctuation stay in the run
+around them) and writes each run in its font on the same baseline; the document's language only decides the font of
+a text without letters. A character neither font has prints as `?`.
+
+Devanagari shaping: pdfkit lays text out with fontkit, whose Indic shaper reorders the short i (ि), places the reph
+(र्) and forms the conjuncts (क्ष, त्र, ज्ञ, श्र, द्ध, स्त्र...). Checked against Chrome (HarfBuzz) with the same font:
+the glyphs match (AUDIT B.102). One limit: the PDF's text layer is in glyph order, so text **copied** out of a Hindi
+PDF has the ि and र् in the wrong place; the printed and displayed page is right.
+
+**Arabic (step 3, 0.8.2):** the PDFs also embed **Noto Sans Arabic** 2.013 (Regular and Bold, `OFL-NotoSansArabic.txt`)
+with a run class `arab` (Arabic, Arabic Supplement, Arabic Extended-A, Presentation Forms A and B). Noto Sans Arabic
+has no `₹`, brackets, `%`, `/`, `;` or quotes: those stay in Noto Sans runs between Arabic words. A text with Arabic
+letters, and every text of a right-to-left document (`languageDirection(language) === 'rtl'`), takes a separate path
+in `pdf-fonts.ts`: `bidi-js` (1.1.0) computes the Unicode bidi levels with the document's direction as the paragraph
+direction, the text is wrapped at spaces in typed order, each line is cut where the level or the script changes, and
+the pieces are put in visual order (rule L2) and placed one by one on the same baseline. fontkit reverses and joins
+an Arabic run itself, so Arabic runs go to pdfkit in typed order and only the other right-to-left pieces are reversed
+(and their brackets mirrored) by us; `features: []` makes pdfkit shape a run as one string (without it, pdfkit
+shapes word by word and glues the words left to right). A right-to-left document mirrors its page: text right-aligned,
+the title and signature on the left, descriptions in the right column and amounts in the left. A left-to-right
+document without Arabic takes the old path unchanged (36 en/hi/de/fr/es invoices and credit notes were byte-for-byte
+identical before and after). Checked against Chrome with the same font (AUDIT B.106): the same order, joining and
+lam-alef ligatures. Limits: text copied out of the PDF is in glyph order (as for Hindi); a single word wider than its
+column overflows; `CGST بنسبة 9%` shows `%9` exactly as Chrome does, so the Arabic translation writes `٪` (0.8.2).
+Since the Arabic translation (0.8.2, AUDIT B.108), a line without Arabic letters in a right-to-left document (an
+English address, "1 Park Street, Kolkata 700016") keeps a left-to-right paragraph, still aligned right
+(`paragraphDirection` of `pdf-fonts.ts`); before, its house number moved to the end.
+
+## Right to left (step 3)
+
+Arabic is written right to left. The web app, the website, the phone app and the invoice PDFs mirror for it; the
+English texts stay as they are. Rules for developers:
+
+**Web app and website (`apps/web`, `apps/site`).**
+
+- `<html dir>` follows the language (`DocumentLanguage` in `apps/web/src/i18n/index.tsx`; `languageDirection()` of
+  `apps/site/src/i18n/languages.ts`, whose `RTL_LANGUAGES` already lists `ar` so an Arabic site is only its file and
+  its code in `SITE_LANGUAGES`). Radix (menus, selects, tabs, tooltips, focus keys) gets the direction from
+  `DirectionProvider` in `SessionI18n` (`components/providers.tsx`); below it read it with `useDirection()` from
+  `@radix-ui/react-direction`, above it (the toasts) with `useDocumentDirection()` of `@/i18n`.
+- **Logical directions only.** Tailwind: `ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`/`text-end`,
+  `border-s`/`border-e`, `rounded-s`/`rounded-e`/`rounded-ss`/`rounded-se`/`rounded-es`/`rounded-ee`,
+  `scroll-ms`..., `float-start`. CSS: `margin-inline-start`, `padding-inline-end`, `inset-inline-start`,
+  `border-inline-start`, `text-align: start`. Style objects: `paddingInlineStart`. `flex`, `grid`, `gap`,
+  `space-x-*` and `justify-start` follow the direction by themselves. `node scripts/ci/rtl-check.mjs` (CI step "Layouts
+  use logical directions", and the `lint` of both apps) fails on a physical one (`ml-2`, `pr-4`, `left-0`,
+  `text-right`, `border-l`, `rounded-tr`, `marginLeft`, `padding-left:`...) and names its twin; `--fix` rewrites the
+  class names. A deliberate physical one gets `rtl-ignore: <reason>` in a comment on its line or the line above.
+  Utilities without a twin (`translate-x-*`, `space-x-reverse`, `bg-linear-to-r`, `origin-left`) are reported too: use
+  an `rtl:` variant (`rtl:-rotate-90`) or `rtl-ignore`.
+- A component's own sides are logical: `DrawerContent side="end"` (the detail drawer) or `"start"` (the phone
+  navigation); the slide-in keyframes are `at-slide-in-end` / `at-slide-in-start`, signed by `--at-inline-sign`.
+- **Icons:** icons that point along the reading direction mirror, by their Lucide class, in one CSS rule at the end of
+  `apps/web/src/app/globals.css`: chevrons left/right, arrows left/right/up-right/down-left, corner arrows, sign in and
+  sign out, send, undo/redo, the sidebar's panel icons, list indent. A new directional icon goes into that list.
+  A chevron that rotates when a section opens also needs `rtl:-rotate-90` next to `rotate-90`.
+- **What does not mirror:** numbers (Arabic keeps digits left to right), asset tags and other codes (`.font-tag`,
+  `.font-mono`, `code`, `kbd` are bidi-isolated), e-mail addresses, phone numbers and web addresses (`mailto:`/`tel:`
+  links and `email`/`tel`/`url`/`number`/numeric inputs are typed left to right, aligned to the start side), checks,
+  clocks, the camera, search, the scan and QR shapes, media icons, the circular dashboard gauges, the product logo, and
+  **charts' time axis**: the activity charts run left to right (oldest on the left) in every language, the SVG pinned
+  with `direction="ltr"` so its labels stay anchored. Why: numbers and dates are written left to right in Arabic too,
+  a chart reads the same in an exported report, a screenshot or a printed page whatever the reader's language, and
+  many Arabic business tools keep the time axis left to right; the readout and the data table under each chart are
+  mirrored with the page. Centred overlays (`left-1/2 -translate-x-1/2` of dialogs and the command palette) are the
+  same both ways and carry `rtl-ignore`.
+- **Texts with values:** in a right-to-left language the web's and the phone's translators wrap every text value of a
+  sentence (`{tag}`, `{name}`, `{email}`) in FIRST STRONG ISOLATE ... POP DIRECTIONAL ISOLATE (U+2068 ... U+2069), so a
+  tag keeps its order inside Arabic and an Arabic name inside a Latin text; numbers (`{count}`) are left as they are.
+  Tests that match such a text by its exact name allow the marks.
+- **Tables:** the first (sticky) column is at the right, the pinned row actions at the left; a table that is too wide
+  scrolls from its right edge.
+- **Cut-off values** (`truncate`): on a right-to-left page each one takes its own direction (`unicode-bidi:
+  plaintext`, aligned to the right), so an English name in an Arabic row loses its end, not its beginning (one rule in
+  `globals.css`, 0.8.2).
+- **Amounts:** `Intl` writes Arabic amounts as `289.00 US# Translations: how texts are organised and how a language is added
+
+_ED-87 (0.8.0, plan decision 37). For translators, reviewers and developers._
+
+Asset Tracker is written in English. Every other language is a **translation file** next to the English source, and a
+language is offered to customers only after the operator **switches it on** in the operator console. Adding a language
+therefore needs no code change: add the files, let CI check them, deploy, switch it on.
+
+The six languages of the product: `en` English (the source), `hi` Hindi, `es` Spanish, `fr` French, `de` German and
+`ar` Arabic (right to left; the layouts mirror for it since 0.8.2, see "Right to left" below). The list is
+`packages/schemas/src/languages.ts` (`LANGUAGES`); a seventh language is one more entry there, then files as below.
+
+The phone shows the language the server chose (`Me.effective_language` is always a language the operator switched
+on), else English; the phone's own language never picks the texts (signed out: English), only the regional format.
+
+## Where the texts are
+
+| Texts | English source | Translations | Loaded |
+| --- | --- | --- | --- |
+| Web app | `apps/web/src/i18n/messages/en.ts` (and the files it imports) | `apps/web/src/i18n/locales/<code>.json` | on demand, when a person's language needs it |
+| E-mails (sign-in, invitations, billing, sign-up) | `apps/api/src/mail/i18n.ts` (`en`) | `apps/api/src/mail/locales/<code>.json` | registered in `CATALOGUES` of that file |
+| Notifications (bell and e-mail) | `apps/api/src/notifications/templates.ts` (`en`) | `apps/api/src/notifications/locales/<code>.json` | registered in `CATALOGUES` of that file |
+| Invoice and credit note PDF | `apps/api/src/billing/invoice-texts.ts` (`en`) | `apps/api/src/billing/locales/<code>.json` | registered in `INVOICE_CATALOGUES` |
+| Phone app | its own message files (step 1 of the plan, see its README) | | |
+| Public website (`apps/site`) | `apps/site/src/i18n/messages/en.ts` | `apps/site/src/i18n/locales/<code>.json` | imported by `apps/site/src/i18n/index.ts` (`CATALOGUES`) and `languages.ts` (`SITE_LANGUAGES`) |
+
+The web's translation file has the same nesting as the English catalogue (`{"nav": {"assets": "..."}}`); the API's
+catalogues are flat (`{"auth.invitation.subject": "..."}`). A key missing from a translation is always shown in
+English, never as a key or an empty text.
+
+**API error messages stay in English** with a stable `code` (`docs/developers/errors.md`); the apps show their own
+words for each code, which are part of the apps' catalogues.
+
+## Placeholders
+
+A text may contain placeholders in braces: `Hello {name}`. A translation keeps **every** placeholder of the English
+text, spelled exactly the same, and adds none; it may move them anywhere in the sentence. Values come already
+formatted (a date in the reader's regional format, an amount with its currency), so a translation never formats them.
+
+## Whole sentences
+
+A text is a whole sentence: never glue a translated piece, a label and a colon, or a value and a unit together in
+code, because word order, punctuation and agreement differ per language. Found by the translators in 0.8.1 (fixed in
+0.8.2):
+
+| Not this | But this |
+| --- | --- |
+| `` `${t('loan')}: ${holder}` `` | `dashboard.overduePanel.loanHolder`: "Loan: {name}" |
+| `{count}` + `t('left')` | `lowLeft_one` / `_other`: "Low stock: {count} left, minimum {min}" |
+| "{tag} marked {result}." with a translated `{result}` | one sentence per result |
+| "Create one ... or under" + a separate link | "Create one with New category, or under {link}." (the link's words are another key) |
+| "... (in 10 days)" built in English by the API | `notification.when.in_days_one` / `_other`, written per recipient |
+| "payments above ₹15,000", "18 % GST", "3 months" | `{limit}`, `{rate}`, `{count}` filled from the real values, formatted by `Intl` |
+
+Typed numbers follow the person's regional format too: `apps/web/src/lib/number-input.ts` (and the phone's
+`src/lib/amount.ts`) read the locale's decimal separator and grouping and refuse input that could be read two ways;
+an example in a text is a placeholder (`{example}`), never a fixed "1250.00".
+
+## Plurals
+
+A text that depends on a number has one key per plural form: `selected_one` ("1 row selected") and `selected_other`
+("{count} rows selected"). A translation has exactly the forms its language uses, as defined by the Unicode CLDR
+plural rules (`Intl.PluralRules`):
+
+| Language | Forms |
+| --- | --- |
+| English, German, Hindi | `_one`, `_other` |
+| Spanish, French | `_one`, `_many` (large round numbers: "1 million"), `_other` |
+| Arabic | `_zero`, `_one`, `_two`, `_few`, `_many`, `_other` |
+
+`{count}` may be left out of a form where the number is implied ("one row", "two rows" in Arabic); every other
+placeholder stays. **ICU message syntax** (`{count, plural, one {...} other {...}}`) is not used and is refused.
+
+## The CI check
+
+`node scripts/ci/i18n-check.mjs` (CI step "Translation catalogues are complete", and part of the web's `lint`) compares
+every translation file with its English source and fails when one
+
+- misses a key of the English text, or leaves one empty;
+- has a key English does not have (removed or renamed in English: remove or rename it too);
+- loses a placeholder or invents one;
+- has a plural form its language does not use, misses one it uses, or uses ICU syntax.
+
+It passes when only English exists. Run it locally after editing a file; `--set web` checks the web only, and
+`--source <file> --export en --dir <dir>` checks any pair (the phone app can use it too). When the English text of a key
+changes meaning, change the key (or delete the translations of it) so the check asks for a new translation.
+
+## Adding a language
+
+1. **Draft**: machine-translate the English sources into the new files (`<code>.json` in each folder above), keeping
+   the keys, the placeholders and the plural forms. Run the check until it is green.
+2. **Register the API catalogues**: in `mail/i18n.ts`, `notifications/templates.ts` and `billing/invoice-texts.ts`,
+   import the JSON file and add it to the map (one line each). The invoice PDF has fonts for Latin, Greek, Cyrillic,
+   Devanagari and Arabic (see "Fonts in the PDFs" below); another script needs its font first.
+3. **Deploy** (the web, the API and a phone release with its files). Nothing is visible yet: the language is off.
+4. **Switch it on as beta**: operator console, **Languages**, **Offer** (and **Beta** stays ticked). Customers see it in
+   the language lists as "Deutsch (beta)"; nothing needs a release.
+5. **Review**: a native speaker reviews the texts in the app; corrections are edits of the files and a deploy.
+6. **Untick Beta** once reviewed.
+
+Switching a language off hides it at once; people who chose it read their organisation's language (else English) and
+keep their choice for when it comes back.
+
+## Status of the languages
+
+| Language | Web | E-mails, notifications, invoices | Phone | Phone permission texts | Glossary | Native review |
+| --- | --- | --- | --- | --- | --- | --- |
+| `en` English | source | source | source | source | | |
+| `hi` Hindi | draft (0.8.1) | draft (0.8.1); the PDF embeds Noto Sans Devanagari | draft (0.8.1) | iOS (`apps/mobile/locales/hi.json`) | [glossary-hi.md](../translations/glossary-hi.md) | waiting for a native speaker: offer as beta only |
+| `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
+| `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
+| `de` German | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/de.json`) | [glossary-de.md](../translations/glossary-de.md) | waiting for a native speaker: offer as beta only |
+| `ar` Arabic | draft (0.8.2), layout mirrors | draft (0.8.2); the PDF embeds Noto Sans Arabic, laid out right to left | draft (0.8.2), layout mirrors after one reload | iOS (`apps/mobile/locales/ar.json`) | [glossary-ar.md](../translations/glossary-ar.md) | waiting for a native speaker: offer as beta only, after the phone is tried on a device |
+
+### The website
+
+| Area | Hindi | Spanish | French | German | Arabic |
+| --- | --- | --- | --- | --- | --- |
+| Public website | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.2), beta note, `/ar/` right to left |
 
 ## The public website
 
@@ -220,11 +447,17 @@ English texts stay as they are. Rules for developers:
   Tests that match such a text by its exact name allow the marks.
 - **Tables:** the first (sticky) column is at the right, the pinned row actions at the left; a table that is too wide
   scrolls from its right edge.
-- **Testing without Arabic texts:** `apps/web/e2e/rtl.spec.ts` offers `ar` in the mock API only and signs the owner in
-  with it: the English catalogue is the stand-in (no `ar.json` exists, so English shows), laid out right to left. It
-  checks the sidebar on the right, the first column on the right, the dialog's close button on the left, and axe on
-  the dashboard, the assets list, an asset page, the check-out dialog, Settings, Plan and billing, the sign-in page and
-  the operator console; with `PW_SHOTS_DIR` it saves each at 1280 and 375 wide. Never ship a fake language.
+; inside right-to-left text the bidi algorithm would show
+  `$US`, so a currency symbol with letters is isolated left to right (`formatCurrencyText` of `packages/schemas`, used
+  by the translator's `formatCurrency` and `formatPrice`; `currencyText` on the website). Format amounts through them.
+- **A label before a number:** a text that starts with a Latin word and a colon followed by a number ("API: 600
+  requests") makes one left-to-right run of "API: 600" inside the Arabic; the Arabic draft puts an Arabic word first
+  ("طلبات API في الدقيقة: 600").
+- **Testing:** `apps/web/e2e/rtl.spec.ts` offers `ar` in the mock API and signs the owner in with it, in the real Arabic
+  catalogue (0.8.2; the English stand-in of B.106 is gone). It checks the sidebar on the right, the first column on the
+  right, the dialog's close button on the left, and axe on the dashboard, the assets list, an asset page, the
+  check-out dialog, Settings, Account > Preferences, Plan and billing, the sign-in page and the operator console; with
+  `PW_SHOTS_DIR` it saves each at 1280 and 375 wide.
 
 **Phone app:** [translations-mobile.md](translations-mobile.md), section 7. **Invoice PDFs:** "Fonts in the PDFs" above.
 

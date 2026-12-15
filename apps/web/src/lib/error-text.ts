@@ -65,11 +65,20 @@ export function planLimitText(t: Translator['t'], error: UiError): string | null
   if (!plan) return null;
   if (plan.code === 'plan-feature') return t('plan.refused.feature');
   if (plan.limit === undefined) return error.detail ?? t('plan.refused.generic');
-  // ED-81: "Your plan includes 1 GB of files. Delete files or upgrade."
+  // ED-81: "Your plan includes 1 GB of files. Delete files or upgrade." (the size in the reader's regional format)
   if (plan.limitType === 'storage')
-    return t('plan.refused.storage', { size: storageSize(plan.limit) });
+    return t('plan.refused.storage', { size: storageSize(plan.limit, t.locale) });
   const type = plan.limitType ?? 'assets';
-  return t(`plan.refused.${type}`, { limit: plan.limit });
+  return t(`plan.refused.${type}`, { limit: countText(plan.limit, t.locale) });
+}
+
+/** A count in the reader's regional format ("2,500", "2.500"); English when the format is unknown. */
+function countText(value: number, locale = 'en'): string {
+  try {
+    return new Intl.NumberFormat(locale).format(value);
+  } catch {
+    return new Intl.NumberFormat('en').format(value);
+  }
 }
 
 /**

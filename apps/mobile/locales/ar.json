@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Asset Tracker",
+    "NSCameraUsageDescription": "يستخدم Asset Tracker الكاميرا لمسح ملصقات الأصول ولالتقاط صور للأصول ترفقها بعملية تسليم أو إرجاع أو إصلاح أو بأصل جديد.",
+    "NSPhotoLibraryUsageDescription": "يتيح لك Asset Tracker اختيار صور من مكتبة الصور لإرفاقها بعملية تسليم أو إرجاع أو إصلاح أو بأصل جديد. لا تُرسَل إلا الصور التي تختارها."
+  },
+  "android": {
+    "app_name": "Asset Tracker"
+  }
+}

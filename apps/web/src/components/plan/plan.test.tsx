@@ -216,6 +216,26 @@ describe('plan limits (ED-81)', () => {
         planLimit: { code: 'storage-limit-reached', limitType: 'storage', limit: 1024 ** 3 },
       }),
     ).toBe('Your plan includes 1 GB of files. Delete files or upgrade.');
+    // the size and the limit follow the reader's regional format, which `t` carries (0.8.2)
+    const german = createTranslator({ locale: 'de-DE' }).t;
+    const storage = (limit: number) =>
+      planLimitText(german, {
+        kind: 'forbidden',
+        messageKey: 'error.forbidden',
+        fieldErrors: [],
+        planLimit: { code: 'storage-limit-reached', limitType: 'storage', limit },
+      })!.replace(/\s/g, ' ');
+    expect(storage(1.5 * 1024 ** 3)).toBe(
+      'Your plan includes 1,5 GB of files. Delete files or upgrade.',
+    );
+    expect(
+      planLimitText(german, {
+        kind: 'forbidden',
+        messageKey: 'error.forbidden',
+        fieldErrors: [],
+        planLimit: { code: 'plan-limit-reached', limitType: 'assets', limit: 2500 },
+      }),
+    ).toBe('Your plan allows 2.500 active assets. Retire assets or upgrade.');
   });
 
   it('prices: no ".00" on whole rupees, Indian grouping, paise only when there are some', () => {

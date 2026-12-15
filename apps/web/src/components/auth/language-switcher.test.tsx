@@ -40,7 +40,7 @@ describe('the language of the pages before sign-in (ED-87)', () => {
     expect(storedLanguage()).toBe('ar');
     await waitFor(() => expect(document.documentElement.lang).toBe('ar'));
     expect(document.documentElement.dir).toBe('rtl');
-    // no Arabic catalogue yet: every text is still in English
-    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    // the Arabic catalogue (0.8.2) loads on demand
+    expect(await screen.findByRole('heading', { level: 1, name: 'تسجيل الدخول' })).toBeVisible();
   });
 });

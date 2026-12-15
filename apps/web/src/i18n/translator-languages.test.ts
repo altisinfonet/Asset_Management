@@ -66,7 +66,11 @@ describe('another language (ED-87)', () => {
   it('a language without a catalogue in this build loads nothing (English shows)', async () => {
     expect(await loadCatalogue('en')).toBeNull();
     expect(await loadCatalogue('xx')).toBeNull();
-    expect(await loadCatalogue('ar')).toBeNull(); // Arabic is step 3 of the plan
+  });
+
+  it('Arabic (0.8.2, beta) has its catalogue', async () => {
+    const ar = (await loadCatalogue('ar')) as { nav?: { locations?: string } } | null;
+    expect(ar?.nav?.locations).toBe('المواقع');
   });
 
   it('German (0.8.1, beta) has its catalogue', async () => {

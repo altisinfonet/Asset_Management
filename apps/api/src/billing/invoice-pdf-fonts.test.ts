@@ -5,6 +5,7 @@ import { en, INVOICE_CATALOGUES, type InvoiceCatalogue } from './invoice-texts.j
 import { renderInvoicePdf, type InvoiceRow } from './invoices.js';
 import {
   bidiLevels,
+  paragraphDirection,
   pdfString,
   printable,
   scriptOfLanguage,
@@ -44,27 +45,6 @@ const HI: InvoiceCatalogue = {
   'note.credit': 'मूल बीजक के भुगतान की वापसी के लिए जारी किया गया।',
   for: '{supplier} के लिए',
   signatory: 'अधिकृत हस्ताक्षरकर्ता',
-};
-
-/**
- * Arabic (right to left): a test-only sample of the texts, NOT a translation (the product has no Arabic catalogue
- * yet; it is registered only for the duration of the tests below).
- */
-const AR: InvoiceCatalogue = {
-  ...en,
-  'title.invoice': 'فاتورة ضريبية',
-  'title.credit': 'إشعار دائن',
-  original: 'النسخة الأصلية للمستلم',
-  gstin: 'رقم GSTIN: {gstin}',
-  'gstin.unregistered': 'غير مسجل',
-  state: 'الولاية: {name} ({code})',
-  'number.invoice': 'رقم الفاتورة: {number}',
-  issued: 'تاريخ الإصدار: {day}',
-  'bill-to': 'فاتورة إلى',
-  cgst: 'CGST بنسبة {rate}%',
-  'total.invoice': 'الإجمالي',
-  for: 'عن {supplier}',
-  signatory: 'المفوض بالتوقيع',
 };
 
 function invoice(over: Partial<InvoiceRow> = {}): InvoiceRow {
@@ -242,11 +222,10 @@ async function pageItems(pdf: Buffer): Promise<Array<{ str: string; x: number }>
 }
 
 describe('Arabic, right to left (step 3)', () => {
-  beforeAll(() => {
-    INVOICE_CATALOGUES.ar = AR;
-  });
-  afterAll(() => {
-    delete INVOICE_CATALOGUES.ar;
+  // 0.8.2: the real Arabic catalogue (locales/ar.json), registered in INVOICE_CATALOGUES
+  it('has the Arabic texts registered', () => {
+    expect(INVOICE_CATALOGUES.ar?.['title.invoice']).toBe('فاتورة ضريبية');
+    expect(INVOICE_CATALOGUES.ar?.cgst).toContain('٪');
   });
 
   it('writes Arabic runs in Noto Sans Arabic; neutrals it lacks (brackets, ₹) stay in Noto Sans', () => {
@@ -261,6 +240,15 @@ describe('Arabic, right to left (step 3)', () => {
       { script: 'latin', text: ') ₹' },
     ]);
     expect(printable('مدرسة ﻻ 学')).toBe('مدرسة ﻻ ?');
+  });
+
+  it('a line without Arabic letters keeps its own order in a right-to-left document (0.8.2)', () => {
+    const address = '1 Park Street, Kolkata 700016';
+    expect(paragraphDirection(address, 'rtl')).toBe('ltr');
+    expect(paragraphDirection('شارع الملك فهد 12', 'rtl')).toBe('rtl');
+    expect(paragraphDirection(address, 'ltr')).toBe('ltr');
+    const runs = visualRuns(address, bidiLevels(address, paragraphDirection(address, 'rtl')));
+    expect(runs.map((r) => r.text).join('')).toBe(address);
   });
 
   it('orders a mixed right-to-left line visually: numbers, codes and amounts stay left to right', () => {

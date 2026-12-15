@@ -18,6 +18,7 @@ import { SecurityView, securityMetadata } from '@/views/security';
 // the languages of the product (packages/schemas): the site offers each one it has a translation for
 import { LANGUAGES } from '../../../../packages/schemas/src/languages';
 import {
+  BETA_LANGUAGES,
   getTranslator,
   LANGUAGE_NAMES,
   languageDirection,
@@ -115,6 +116,7 @@ describe('the website in every language (0.8.1)', () => {
           es: `${siteUrl}/es${page.path}`,
           fr: `${siteUrl}/fr${page.path}`,
           de: `${siteUrl}/de${page.path}`,
+          ar: `${siteUrl}/ar${page.path}`,
           'x-default': `${siteUrl}${page.path}`,
         });
       },
@@ -126,7 +128,7 @@ describe('the website in every language (0.8.1)', () => {
           <p>page</p>
         </SiteShell>,
       );
-      expect(html).toContain(`<html lang="${lang}" dir="ltr"`);
+      expect(html).toContain(`<html lang="${lang}" dir="${languageDirection(lang)}"`);
       expect(html).toContain('data-testid="language-menu"');
       for (const other of SITE_LANGUAGES) {
         expect(html).toContain(`hrefLang="${other}"`);
@@ -233,10 +235,11 @@ describe('right to left (step 3)', () => {
     expect(languageDirection('en')).toBe('ltr');
   });
 
-  it('a right-to-left page says <html dir="rtl"> (Arabic pages: once `ar` is in SITE_LANGUAGES)', () => {
-    // a stand-in: the shell rendered for a right-to-left language; no Arabic page is built yet
+  it('the Arabic pages (0.8.2) say <html dir="rtl"> and are marked beta', () => {
+    expect(SITE_LANGUAGES).toContain('ar');
+    expect(BETA_LANGUAGES).toContain('ar');
     const html = renderToStaticMarkup(
-      <SiteShell lang={'ar' as SiteLanguage}>
+      <SiteShell lang="ar">
         <p>page</p>
       </SiteShell>,
     );

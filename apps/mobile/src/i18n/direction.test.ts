@@ -55,11 +55,12 @@ function phone(startRTL = false) {
 }
 
 describe('the layout direction (step 3: Arabic mirrors the layout)', () => {
-  it('Arabic is right to left in the languages table and is not offered yet', () => {
+  it('Arabic is right to left in the languages table and has its texts (0.8.2)', () => {
     expect(directionOf('ar')).toBe('rtl');
     expect(directionOf('ar-EG')).toBe('rtl');
     const ar = LANGUAGES.find((l) => l.code === 'ar');
-    expect(ar?.available).toBe(false);
+    expect(ar?.available).toBe(true);
+    expect(ar?.catalogue).toBeDefined();
     expect(LANGUAGES.filter((l) => l.code !== 'ar').every((l) => l.dir === 'ltr')).toBe(true);
   });
 

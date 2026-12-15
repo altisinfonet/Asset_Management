@@ -4,8 +4,17 @@ import { FakeNotifier } from '../ports/fakes.js';
 import type { Tx } from '../tenancy/index.js';
 import { payloadUser } from './recipients.js';
 import { NotificationSubscribers } from './subscribers.js';
-import { NOTIFICATION_SUBSCRIPTIONS, type Subscription, sizeText } from './subscriptions.js';
-import { CATALOGUES, en, formatDay, renderMore, renderNotification } from './templates.js';
+import { NOTIFICATION_SUBSCRIPTIONS, type Subscription } from './subscriptions.js';
+import {
+  CATALOGUES,
+  en,
+  fileSizeText,
+  formatDay,
+  formatInstantUtc,
+  renderMore,
+  renderNotification,
+  storageText,
+} from './templates.js';
 import { NOTIFICATION_TYPES, NOTIFICATION_TYPE_KEYS, isNotificationType } from './types.js';
 
 const EVENT_TYPE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
@@ -29,7 +38,11 @@ describe('notification types and texts (M2-NOT-01)', () => {
     for (const type of NOTIFICATION_TYPE_KEYS) {
       expect(type, type).toMatch(EVENT_TYPE);
       expect(en[`notification.${type}.title`], `${type} title`).toBeTruthy();
-      expect(en[`notification.${type}.body`], `${type} body`).toBeTruthy();
+      // a body that depends on a number has plural forms instead (0.8.2)
+      expect(
+        en[`notification.${type}.body`] ?? en[`notification.${type}.body_other`],
+        `${type} body`,
+      ).toBeTruthy();
       const def = NOTIFICATION_TYPES[type];
       expect(def.label.length).toBeGreaterThan(3);
       expect(['immediate', 'digest', 'off']).toContain(def.defaults.email);
@@ -156,12 +169,20 @@ describe('the storage-over-the-plan reminder (ED-81, 2026-12-10)', () => {
       {} as Tx,
     );
     expect(described).toMatchObject({
-      vars: { plan: 'Free', used: '10 GB', limit: '1 GB', date: '2026-12-10' },
+      vars: { plan: 'Free', used_bytes: 10 * GB, limit_bytes: GB, date: '2026-12-10' },
       entity: { type: 'tenant' },
       link: '/settings/plan',
     });
     const text = renderNotification('plan.storage_over_limit', 'en', described!.vars);
     expect(text.body).toContain('since Dec 10, 2026');
+    expect(text.body).toContain('stores 10 GB of files and the Free plan includes 1 GB');
+    // the sizes in the recipient's regional format (0.8.2)
+    const german = renderNotification(
+      'plan.storage_over_limit',
+      { language: 'de', locale: 'de-DE' },
+      { ...described!.vars, used_bytes: 1.5 * GB },
+    );
+    expect(german.body.replace(/\s/g, ' ')).toContain('1,5 GB');
   });
 });
 
@@ -289,15 +310,23 @@ describe('NotificationSubscribers.handle', () => {
 });
 
 describe('sizes in mails and the bell (B.60)', () => {
-  it('uses the decimal units and rounding of the web, so one file reads one size everywhere', () => {
-    expect(sizeText(null)).toBe('0 B');
-    expect(sizeText(512n)).toBe('512 B');
-    expect(sizeText(1500n)).toBe('1.5 KB');
-    // the archive of the checklist run: 150 KB on the screen, so 150 KB in the mail (it said 147 KB)
-    expect(sizeText(150_233n)).toBe('150 KB');
-    expect(sizeText(2_400_000n)).toBe('2.4 MB');
-    expect(sizeText(125_000_000n)).toBe('125 MB');
-    expect(sizeText(3_900_000_000n)).toBe('3.9 GB');
+  it('uses the decimal units, rounding and unit names of the web, so one file reads one size everywhere', () => {
+    const sp = (text: string) => text.replace(/\s/g, ' ');
+    expect(fileSizeText(0, 'en')).toBe('0 bytes');
+    expect(fileSizeText(512, 'en')).toBe('512 bytes');
+    expect(fileSizeText(1500, 'en')).toBe('1.5 kB');
+    // the archive of the checklist run: 150 kB on the screen, so 150 kB in the mail (it said 147 KB)
+    expect(fileSizeText(150_233, 'en')).toBe('150 kB');
+    expect(fileSizeText(2_400_000, 'en')).toBe('2.4 MB');
+    expect(fileSizeText(125_000_000, 'en')).toBe('125 MB');
+    expect(fileSizeText(3_900_000_000, 'en')).toBe('3.9 GB');
+    // 0.8.2: in the recipient's regional format
+    expect(sp(fileSizeText(2_400_000, 'de-DE'))).toBe('2,4 MB');
+    expect(sp(fileSizeText(2_400_000, 'fr-FR'))).toBe('2,4 Mo');
+    // storage of the plan: binary units, like the web's plan pages
+    expect(storageText(1024 ** 3, 'en')).toBe('1 GB');
+    expect(sp(storageText(1.5 * 1024 ** 3, 'de-DE'))).toBe('1,5 GB');
+    expect(storageText(512 * 1024 ** 2, 'en-IN')).toBe('512 MB');
   });
 });
 
@@ -444,5 +473,91 @@ describe('phrases with a number or a day are written per recipient (0.8.1)', () 
       renderNotification('export.completed', de, { filename: 'a.csv', rows: 12345 }).body,
     ).toContain('(12.345 Zeilen)');
     expect(renderMore(en_IN, 123456)).toContain('1,23,456 more');
+  });
+
+  it('a title or body with a number has plural forms (0.8.2): labels, days overdue, items, rows, the digest', () => {
+    expect(renderNotification('label.batch.ready', 'en', { count: 1 }).body).toBe(
+      'Your batch of 1 label is ready to print. The file is removed after it expires.',
+    );
+    expect(renderNotification('label.batch.ready', en_IN, { count: 1200 }).body).toContain(
+      'Your batch of 1,200 labels is ready',
+    );
+    const loan = { asset: 'LAP-1', due_date: '2026-12-01', borrower: 'Ada' };
+    expect(renderNotification('loan.overdue', 'en', { ...loan, days_overdue: 1 }).body).toBe(
+      'LAP-1 was due back on Dec 1, 2026 and is 1 day overdue. Borrower: Ada.',
+    );
+    expect(renderNotification('loan.overdue', 'en', { ...loan, days_overdue: 3 }).body).toContain(
+      'is 3 days overdue',
+    );
+    expect(renderNotification('loan.overdue', fr, { ...loan, days_overdue: 3 }).body).toContain(
+      '3 jours de retard',
+    );
+    const gone = { name: 'Ada', erase_on: '2027-01-01' };
+    expect(renderNotification('user.account_deleted', 'en', { ...gone, items: 1 }).body).toContain(
+      '1 item is still checked out to them',
+    );
+    expect(renderNotification('user.account_deleted', de, { ...gone, items: 2 }).body).toContain(
+      '2 Assets sind noch',
+    );
+    expect(renderNotification('export.completed', 'en', { filename: 'a.csv', rows: 1 }).body).toBe(
+      'a.csv (1 row) is ready to download. The file is removed after 24 hours.',
+    );
+    expect(renderNotification('digest', 'en', { count: 1 }).title).toBe(
+      'Your daily digest: 1 notification',
+    );
+    expect(renderNotification('digest', es, { count: 5 }).title).toBe(
+      'Su resumen diario: 5 notificaciones',
+    );
+    expect(
+      renderNotification('webhook_endpoint.paused', 'en', { url: 'u', failures: 1, error: 'e' })
+        .body,
+    ).toContain('(1 failed attempt in a row');
+    // a caller of before that passes the number as text still gets a sentence
+    expect(renderNotification('label.batch.ready', 'en', { count: '7' }).body).toContain(
+      'Your batch of 7 labels',
+    );
+  });
+
+  it("the support session's level and end, and the sizes, in the recipient's words and format (0.8.2)", () => {
+    const vars = { operator: 'Sam', reason: 'Ticket 42', ends_at_iso: '2026-12-17T14:30:00.000Z' };
+    const english = renderNotification('support.session_started', 'en', {
+      ...vars,
+      access: 'read_only',
+    });
+    expect(english.body).toContain('a support session (read-only)');
+    expect(english.body).toContain('It ends at Dec 17, 2026, 14:30 UTC at the latest.');
+    const german = renderNotification('support.session_started', de, {
+      ...vars,
+      access: 'allow_changes',
+    });
+    expect(german.body).toContain('(mit Änderungen)');
+    expect(german.body).toContain('17.12.2026, 14:30 UTC');
+    expect(formatInstantUtc('not a time', 'en')).toBe('not a time');
+    expect(
+      renderNotification('data_export.ready', fr, {
+        organisation: 'Acme',
+        size_bytes: 2_400_000,
+        days: 7,
+      }).body.replace(/\s/g, ' '),
+    ).toContain('(2,4 Mo)');
+  });
+
+  it("a value the record no longer has is worded in the recipient's language (0.8.2)", () => {
+    expect(renderNotification('attachment.infected', 'en', {}).body).toBe(
+      '"the file" was removed because the virus scan found a virus. Nothing was attached to your record.',
+    );
+    expect(renderNotification('data_export.failed', fr, {}).body).toContain(
+      'Une erreur inattendue',
+    );
+    expect(
+      renderNotification('loan.overdue', 'en', {
+        asset: 'LAP-1',
+        due_date: '2026-12-01',
+        days_overdue: 2,
+      }).body,
+    ).toContain('Borrower: unknown.');
+    expect(renderNotification('plan.payment_failed', 'en', { plan: '' }).body).toContain(
+      'The card payment of the plan did not go through. The plan keeps working until the end of the grace period;',
+    );
   });
 });

@@ -5594,14 +5594,15 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/settings/support-access', 'post', {
     tag: 'Organisation', id: 'grantSupportAccess', summary: 'Grant support access', perm: ADMIN, hasId: false, conflict: false,
-    description: 'Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`); never a support session.',
+    description: 'Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`) signed in to the web app (a browser session); never an API key, the phone app\'s sign-in nor a support session (`403`, since 0.8.2).',
     body: jsonBody(S('SupportGrantCreate'), true, { duration: '24h', level: 'read_only', note: 'HD-2291: labels print blank' }),
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `' + ADMIN + '` (also a location-scoped administrator), or not a browser session: an API key or the phone app\'s sign-in never grants support access.' } },
     success: { 201: okResp(201, 'Granted.', S('SupportGrant')) },
   });
   addOp('/v1/settings/support-access', 'delete', {
     tag: 'Organisation', id: 'revokeSupportAccess', summary: 'Revoke support access', perm: ADMIN, hasId: false, conflict: false,
-    description: 'Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.',
-    problems: { 404: { codes: ['not-found'], text: 'No grant is in force.' } },
+    description: 'Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force. Only an organisation-wide Administrator signed in to the web app (a browser session); an API key or the phone app\'s sign-in gets `403` (since 0.8.2).',
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `' + ADMIN + '` (also a location-scoped administrator), or not a browser session: an API key or the phone app\'s sign-in never revokes support access.' }, 404: { codes: ['not-found'], text: 'No grant is in force.' } },
     success: { 204: okResp(204, 'Revoked.') },
   });
   addOp('/v1/settings/support-access/sessions/{id}/activity', 'get', {

@@ -21,6 +21,7 @@ import {
   unique,
 } from '../registry/support.js';
 import { dbEnabled } from '../auth/support.js';
+import { mobileSignIn } from '../auth/mobile-support.js';
 import {
   grantSupport,
   newOperatorBrowser,
@@ -557,6 +558,42 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       expect((await manager.client.post('/v1/settings/support-access', {})).status).toBe(403);
       const bad = await A.admin.post('/v1/settings/support-access', { duration: '2d' });
       expect(bad.status).toBe(422);
+    });
+
+    // security review 2026-12-16 (AUDIT B.109): an API key with organisation:manage granted allow_changes for 7 days
+    it('an API key or the phone app never grants nor revokes support access (403); the web app does', async () => {
+      const key = await A.admin.post('/v1/api-keys', {
+        name: unique('support'),
+        scopes: ['organisation:manage'],
+      });
+      expect(key.status, key.raw).toBe(201);
+      const bearer = {
+        headers: { authorization: `Bearer ${key.body.secret}` },
+        cookie: false,
+        csrf: false,
+      } as const;
+      const viaKey = new Client(app);
+      const granted = await viaKey.post(
+        '/v1/settings/support-access',
+        { duration: '7d', level: 'allow_changes' },
+        bearer,
+      );
+      expect(granted.status, granted.raw).toBe(403);
+      const phone = await mobileSignIn(app, A.adminEmail, A.adminPassword);
+      const viaPhone = await phone.client.post('/v1/settings/support-access', {
+        duration: '7d',
+        level: 'allow_changes',
+      });
+      expect(viaPhone.status, viaPhone.raw).toBe(403);
+
+      // a grant made in the web app is not revoked by either
+      const web = await grantSupport(A.admin, { note: 'web' });
+      expect((await viaKey.del('/v1/settings/support-access', undefined, bearer)).status).toBe(403);
+      expect((await phone.client.del('/v1/settings/support-access')).status).toBe(403);
+      const page = await A.admin.get('/v1/settings/support-access');
+      expect(page.body.active?.id).toBe(web.body.id);
+      expect(page.body.active?.level).toBe('read_only');
+      expect((await A.admin.del('/v1/settings/support-access')).status).toBe(204);
     });
   },
 );

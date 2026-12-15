@@ -6,7 +6,7 @@ import fr from './locales/fr.json';
 import hi from './locales/hi.json';
 import { en } from './messages/en';
 
-import { localePath, type SiteLanguage } from './languages';
+import { localePath, NUMBER_LOCALES, type SiteLanguage } from './languages';
 
 export * from './languages';
 
@@ -15,15 +15,6 @@ export * from './languages';
  * by scripts/ci/i18n-check.mjs, set `site`). Server side only (every catalogue is imported). A new language: its
  * file in locales/, one entry in CATALOGUES here and in `./languages.ts` (docs/engineering/translations.md).
  */
-
-/** The locale numbers are written in (English keeps the Indian grouping the prices always had: ₹1,09,990). */
-const NUMBER_LOCALES: Record<SiteLanguage, string> = {
-  en: 'en-IN',
-  hi: 'hi-IN',
-  es: 'es',
-  fr: 'fr',
-  de: 'de',
-};
 
 /** Open Graph locales. */
 const OG_LOCALES: Record<SiteLanguage, string> = {
@@ -65,7 +56,7 @@ export interface SiteTranslator {
   keys: (key: string) => string[];
   /** A number in the language's format. */
   number: (n: number) => string;
-  /** Rupees, no paise on a whole amount (the site's prices are in rupees: site.config.ts PRICES_INR). */
+  /** Rupees, no paise on a whole amount (the build-time fallback prices are in rupees: site.config.ts PRICES_INR). */
   inr: (rupees: number) => string;
   /** A site path in this language. */
   path: (path: string) => string;

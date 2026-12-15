@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { appLinks } from '@site/config';
+import { appLinks, siteConfig } from '@site/config';
 import { Faq } from '@/components/faq';
+import { LivePrices, PlanPrice, TaxNote } from '@/components/live-prices';
 import { Container, buttonClass } from '@/components/ui';
 import { getTranslator, type SiteLanguage, type SiteTranslator } from '@/i18n';
-import { SITE_PLANS } from '@/lib/plans';
+import { fallbackPriceList, SITE_PLANS } from '@/lib/plans';
 import { pageMetadata } from '@/lib/seo';
 
 export function homeMetadata(lang: SiteLanguage) {
@@ -57,7 +58,7 @@ function HeroCard({ t }: { t: SiteTranslator['t'] }) {
 
 export function HomeView({ lang }: { lang: SiteLanguage }) {
   const tr = getTranslator(lang);
-  const { t, keys, number, inr, path } = tr;
+  const { t, keys, number, path } = tr;
   return (
     <>
       <section className="hero-glow border-b border-border" aria-labelledby="hero-title">
@@ -143,31 +144,44 @@ export function HomeView({ lang }: { lang: SiteLanguage }) {
             {t('home.plansTitle')}
           </h2>
           <p className="mt-3 max-w-2xl text-muted">{t('home.plansLead')}</p>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {SITE_PLANS.map((plan) => (
-              <li key={plan.key} className="rounded-xl border border-border bg-surface p-5">
-                <h3 className="font-semibold">{t(`plans.${plan.key}.name`)}</h3>
-                <p className="mt-2 text-2xl font-semibold">
-                  {plan.byAgreement
-                    ? t('common.contactUs')
-                    : plan.price
-                      ? inr(plan.price.monthly)
-                      : inr(0)}
-                  {plan.price ? (
-                    <span className="text-base font-normal text-muted">
-                      {' '}
-                      {t('home.perMonthGst')}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mt-1 text-base text-muted">
-                  {plan.byAgreement
-                    ? t('home.assetsOrMore', { assets: number(plan.assets) })
-                    : t('home.assetsUpTo', { assets: number(plan.assets) })}
-                </p>
-              </li>
-            ))}
-          </ul>
+          {/* the app's prices in the visitor's currency (0.8.1), the build-time rupee prices until they arrive */}
+          <LivePrices lang={lang} apiUrl={siteConfig.apiUrl} fallback={fallbackPriceList()}>
+            <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {SITE_PLANS.map((plan) => (
+                <li key={plan.key} className="rounded-xl border border-border bg-surface p-5">
+                  <h3 className="font-semibold">{t(`plans.${plan.key}.name`)}</h3>
+                  <p className="mt-2 text-2xl font-semibold" data-testid={`home-price-${plan.key}`}>
+                    {plan.byAgreement ? (
+                      t('common.contactUs')
+                    ) : (
+                      <PlanPrice
+                        plan={plan.key === 'starter' || plan.key === 'pro' ? plan.key : 'free'}
+                        interval="monthly"
+                        labels={{
+                          perMonth: t('home.perMonth'),
+                          perYear: t('pricing.table.perYear'),
+                          plusGst: t('prices.plusGst'),
+                          notAvailable: t('prices.notAvailable'),
+                        }}
+                        amountClassName=""
+                        suffixClassName="text-base font-normal text-muted"
+                      />
+                    )}
+                  </p>
+                  <p className="mt-1 text-base text-muted">
+                    {plan.byAgreement
+                      ? t('home.assetsOrMore', { assets: number(plan.assets) })
+                      : t('home.assetsUpTo', { assets: number(plan.assets) })}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <TaxNote
+              gst={t('prices.noteGst')}
+              local={t('prices.noteLocal')}
+              className="mt-4 text-sm text-muted"
+            />
+          </LivePrices>
           <p className="mt-6">
             <Link
               href={path('/pricing/')}

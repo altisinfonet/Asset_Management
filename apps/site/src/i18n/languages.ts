@@ -26,6 +26,18 @@ export const LANGUAGE_NAMES: Record<SiteLanguage, string> = {
   de: 'Deutsch',
 };
 
+/**
+ * The locale numbers and prices are written in, per page language (English keeps the Indian grouping the prices
+ * always had: ₹1,09,990). Client components format the live prices with it (src/lib/live-prices.ts).
+ */
+export const NUMBER_LOCALES: Record<SiteLanguage, string> = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  es: 'es',
+  fr: 'fr',
+  de: 'de',
+};
+
 export function isSiteLanguage(value: string | undefined): value is SiteLanguage {
   return (SITE_LANGUAGES as readonly string[]).includes(value ?? '');
 }

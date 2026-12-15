@@ -1,8 +1,10 @@
+import { siteConfig } from '@site/config';
 import { Faq } from '@/components/faq';
+import { CurrencySwitcher, LivePrices, TaxNote } from '@/components/live-prices';
 import { PricingTable } from '@/components/pricing-table';
 import { Container, PageHeader } from '@/components/ui';
 import { getTranslator, type SiteLanguage } from '@/i18n';
-import { pricingTableProps } from '@/lib/plans';
+import { fallbackPriceList, pricingTableProps } from '@/lib/plans';
 import { pageMetadata } from '@/lib/seo';
 
 export function pricingMetadata(lang: SiteLanguage) {
@@ -16,8 +18,9 @@ export function pricingMetadata(lang: SiteLanguage) {
 }
 
 /**
- * The plans and prices. The prices are the site's own copy in rupees before GST (site.config.ts PRICES_INR) in every
- * language: the site does not read the operator's price list (plan decision 37 step 2 keeps it so).
+ * The plans and prices. The prices are the app's (0.8.1): the visitor's browser reads the operator's price list from
+ * the API and shows it in the visitor's currency, with a currency switcher; the static page carries the build-time
+ * rupee prices (site.config.ts PRICES_INR) until the answer arrives, and keeps them when the API cannot be reached.
  */
 export function PricingView({ lang }: { lang: SiteLanguage }) {
   const tr = getTranslator(lang);
@@ -34,8 +37,17 @@ export function PricingView({ lang }: { lang: SiteLanguage }) {
           <h2 id="plans-heading" className="sr-only">
             {t('pricing.plansHeading')}
           </h2>
-          <PricingTable {...pricingTableProps(tr)} />
-          <p className="mt-6 text-center text-sm text-muted">{t('pricing.gstNote')}</p>
+          <LivePrices lang={lang} apiUrl={siteConfig.apiUrl} fallback={fallbackPriceList()}>
+            <div className="mb-6 flex justify-center">
+              <CurrencySwitcher label={t('prices.currency')} />
+            </div>
+            <PricingTable {...pricingTableProps(tr)} />
+            <TaxNote
+              gst={t('pricing.gstNote')}
+              local={t('pricing.taxNoteLocal')}
+              className="mt-6 text-center text-sm text-muted"
+            />
+          </LivePrices>
         </Container>
       </section>
       <section

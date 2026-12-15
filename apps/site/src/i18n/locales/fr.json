@@ -83,7 +83,7 @@
     },
     "plansTitle": "Des formules qui ne comptent que les équipements actifs",
     "plansLead": "Utilisateurs illimités et API dans toutes les formules. Les équipements retirés du service, cédés et archivés ne comptent jamais.",
-    "perMonthGst": "par mois + GST",
+    "perMonth": "par mois",
     "assetsUpTo": "Jusqu’à {assets} équipements actifs",
     "assetsOrMore": "{assets} équipements actifs et plus",
     "comparePlans": "Comparer les formules",
@@ -119,8 +119,8 @@
         "a": "Oui. L’API REST et les webhooks sont inclus dans toutes les formules, y compris Free ; seul le nombre de requêtes par minute augmente avec la formule."
       },
       "gst": {
-        "q": "Les prix incluent-ils la GST ?",
-        "a": "Non. Les prix sont en roupies indiennes hors GST, qui est ajoutée au moment du paiement. Le paiement annuel coûte environ dix mois du prix mensuel."
+        "q": "Les prix incluent-ils les taxes ?",
+        "a": "Non. Les prix sont affichés hors taxes : en Inde, la GST (18 %) est ajoutée au moment du paiement ; ailleurs, la taxe locale applicable. Le paiement annuel coûte environ dix mois du prix mensuel."
       }
     }
   },
@@ -251,12 +251,13 @@
   },
   "pricing": {
     "metaTitle": "Tarifs",
-    "metaDescription": "Formules Free, Starter, Pro et Enterprise selon le nombre d’équipements actifs, avec utilisateurs illimités et API dans toutes les formules. Prix en roupies hors GST.",
+    "metaDescription": "Formules Free, Starter, Pro et Enterprise selon le nombre d’équipements actifs, avec utilisateurs illimités et API dans toutes les formules. Prix hors taxes, dans votre devise.",
     "eyebrow": "Tarifs",
     "title": "Des formules simples selon les équipements actifs",
-    "lead": "Commencez gratuitement et passez à la formule supérieure quand vous avez plus d’appareils. Les prix sont en roupies indiennes, hors GST.",
+    "lead": "Commencez gratuitement et passez à la formule supérieure quand vous avez plus d’appareils. Les prix sont affichés dans votre devise, hors taxes.",
     "plansHeading": "Formules",
     "gstNote": "La GST (18 %) est ajoutée au moment du paiement. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
+    "taxNoteLocal": "Les prix sont hors taxes ; les taxes locales sont ajoutées au moment du paiement. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
     "includedHeading": "Dans toutes les formules",
     "points": {
       "active": {
@@ -282,11 +283,18 @@
       "yearly": "Annuel",
       "yearlyNote": "Annuel : environ deux mois offerts.",
       "switchNote": "Passez à l’annuel pour environ deux mois offerts.",
-      "perMonth": "par mois + GST",
-      "perYear": "par an + GST",
+      "perMonth": "par mois",
+      "perYear": "par an",
       "forever": "pour toujours",
       "choose": "Choisir {plan}"
     }
+  },
+  "prices": {
+    "currency": "Devise",
+    "plusGst": "+ GST",
+    "notAvailable": "Non disponible dans cette devise",
+    "noteGst": "Prix hors GST ; la GST (18 %) est ajoutée au moment du paiement.",
+    "noteLocal": "Prix hors taxes ; les taxes locales sont ajoutées au moment du paiement."
   },
   "plans": {
     "free": {

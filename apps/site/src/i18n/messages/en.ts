@@ -97,7 +97,7 @@ export const en = {
     plansTitle: 'Plans that count only active assets',
     plansLead:
       'Unlimited users and the API on every plan. Retired, disposed and archived assets never count.',
-    perMonthGst: 'a month + GST',
+    perMonth: 'a month',
     assetsUpTo: 'Up to {assets} active assets',
     assetsOrMore: '{assets}+ active assets',
     comparePlans: 'Compare the plans',
@@ -134,8 +134,8 @@ export const en = {
         a: 'Yes. The REST API and webhooks are on every plan, including Free; only the number of requests a minute grows with the plan.',
       },
       gst: {
-        q: 'Do the prices include GST?',
-        a: 'No. Prices are in Indian rupees before GST, which is added at checkout. Paying yearly costs about ten months of the monthly price.',
+        q: 'Do the prices include tax?',
+        a: 'No. Prices are shown before tax: in India GST (18 %) is added at checkout, elsewhere any local tax. Paying yearly costs about ten months of the monthly price.',
       },
     },
   },
@@ -271,13 +271,15 @@ export const en = {
   pricing: {
     metaTitle: 'Pricing',
     metaDescription:
-      'Free, Starter, Pro and Enterprise plans by active assets, with unlimited users and the API on every plan. Prices in rupees before GST.',
+      'Free, Starter, Pro and Enterprise plans by active assets, with unlimited users and the API on every plan. Prices before tax, in your currency.',
     eyebrow: 'Pricing',
     title: 'Simple plans by active assets',
-    lead: 'Start free and move up when you have more devices. Prices are in Indian rupees, before GST.',
+    lead: 'Start free and move up when you have more devices. Prices are shown in your currency, before tax.',
     plansHeading: 'Plans',
     gstNote:
       'GST (18 %) is added at checkout. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
+    taxNoteLocal:
+      'Prices are before tax; local taxes are added at checkout. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
     includedHeading: 'On every plan',
     points: {
       active: {
@@ -303,11 +305,19 @@ export const en = {
       yearly: 'Yearly',
       yearlyNote: 'Yearly: about two months free.',
       switchNote: 'Switch to yearly for about two months free.',
-      perMonth: 'a month + GST',
-      perYear: 'a year + GST',
+      perMonth: 'a month',
+      perYear: 'a year',
       forever: 'forever',
       choose: 'Choose {plan}',
     },
+  },
+  /** The live prices (0.8.1): the visitor's currency and the tax added on top. */
+  prices: {
+    currency: 'Currency',
+    plusGst: '+ GST',
+    notAvailable: 'Not available in this currency',
+    noteGst: 'Prices before GST; GST (18 %) is added at checkout.',
+    noteLocal: 'Prices before tax; local taxes are added at checkout.',
   },
   plans: {
     free: { name: 'Free', summary: 'For a small school or team getting started.' },

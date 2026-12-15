@@ -4,6 +4,8 @@
  * catalogue in {@link INVOICE_CATALOGUES}, no code change. (The PDF uses the standard PDF fonts, Latin-1 only: Hindi
  * and Arabic need an embedded font before their catalogues are added; see docs/engineering/translations.md.)
  */
+import es from './locales/es.json' with { type: 'json' };
+
 export type InvoiceCatalogue = Record<string, string>;
 
 export const en: InvoiceCatalogue = {
@@ -37,7 +39,7 @@ export const en: InvoiceCatalogue = {
 };
 
 /** Language code -> catalogue. */
-export const INVOICE_CATALOGUES: Record<string, InvoiceCatalogue> = { en };
+export const INVOICE_CATALOGUES: Record<string, InvoiceCatalogue> = { en, es };
 
 /** The invoice texts in `language` (falls back to English key by key, then to the key itself). */
 export function invoiceTexts(

@@ -4,6 +4,8 @@
  * `{name}` placeholders. Adding a language is a new catalogue object plus an entry in
  * {@link CATALOGUES}; no template code changes.
  */
+import es from './locales/es.json' with { type: 'json' };
+
 export type Catalogue = Record<string, string>;
 
 export const en: Catalogue = {
@@ -162,7 +164,7 @@ export const en: Catalogue = {
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */
-export const CATALOGUES: Record<string, Catalogue> = { en };
+export const CATALOGUES: Record<string, Catalogue> = { en, es };
 
 export const DEFAULT_LOCALE = 'en';
 

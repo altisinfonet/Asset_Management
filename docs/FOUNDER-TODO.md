@@ -173,6 +173,11 @@ The lawyer and the pictures take the longest.
 - [ ] **Native-speaker reviewers** for Hindi, Spanish, French and German (step 2) and Arabic (step 3): each reviews the
       machine draft of the app, the e-mails and the website before that language is switched on (a freelancer or a
       partner school or company in that country).
+  - **Spanish** (draft ready, unreleased 0.8.1): a native speaker (ideally one from Spain and one from Latin America,
+    or one used to neutral Spanish) reads the [glossary](translations/glossary-es.md) first, especially its
+    "Points for the reviewer" (check out = "asignar", stocktake = "inventario", seat = "puesto", "Añadir" vs
+    "Agregar", "costo" vs "coste"), then the web app with Spanish switched on as beta, the e-mails and a test invoice
+    PDF, and the phone app. Corrections go into the glossary and the files; then untick **Beta**.
 - [ ] **A Paddle account** (step 4, Merchant of Record for customers outside India). Paddle approves only a live
       public website with prices, terms of service, a privacy policy and a refund policy: open it once the website is
       online.

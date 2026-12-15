@@ -270,7 +270,8 @@
       "lowLeft_other": "Niedriger Bestand: {count} übrig, Minimum {min}",
       "outLeft_one": "Nicht vorrätig: {count} übrig, Minimum {min}",
       "outLeft_other": "Nicht vorrätig: {count} übrig, Minimum {min}",
-      "inStock": "{count} auf Lager (Minimum {min})",
+      "inStock_one": "{count} auf Lager (Minimum {min})",
+      "inStock_other": "{count} auf Lager (Minimum {min})",
       "kind": {
         "accessory": "Zubehör",
         "consumable": "Verbrauchsmaterial",
@@ -6063,8 +6064,6 @@
       "none": "Nichts zu bezahlen",
       "free": "Kostenlos"
     },
-    "months_one": "{count} Monat",
-    "months_other": "{count} Monate",
     "summary": {
       "label": "Ihr Tarif",
       "contract": "Vertrag {start} bis {end}",
@@ -6092,7 +6091,8 @@
     "retention": {
       "kept_one": "Audit-Protokoll: mit Ihrem Tarif {count} Monat lang aufbewahrt",
       "kept_other": "Audit-Protokoll: mit Ihrem Tarif {count} Monate lang aufbewahrt",
-      "pending": "Ab {date} bewahrt Ihr Tarif das Audit-Protokoll {months} lang auf; ältere Einträge werden dann gelöscht. Wechseln Sie zu einem größeren Tarif, um sie zu behalten, oder exportieren Sie das Audit-Protokoll vorher.",
+      "pending_one": "Ab {date} bewahrt Ihr Tarif das Audit-Protokoll {count} Monat lang auf; ältere Einträge werden dann gelöscht. Wechseln Sie zu einem größeren Tarif, um sie zu behalten, oder exportieren Sie das Audit-Protokoll vorher.",
+      "pending_other": "Ab {date} bewahrt Ihr Tarif das Audit-Protokoll {count} Monate lang auf; ältere Einträge werden dann gelöscht. Wechseln Sie zu einem größeren Tarif, um sie zu behalten, oder exportieren Sie das Audit-Protokoll vorher.",
       "settings": "Einstellungen des Audit-Protokolls"
     },
     "includes": "Was Ihr Tarif umfasst",
@@ -6139,7 +6139,8 @@
       "storage": "{size} für Dateien und Fotos",
       "storageAgreement": "Dateien und Fotos nach Vereinbarung ({size} zu Beginn)",
       "storageUnlimited": "Keine Begrenzung bei Dateien und Fotos",
-      "auditRetention": "Audit-Protokoll {months} lang aufbewahrt",
+      "auditRetention_one": "Audit-Protokoll {count} Monat lang aufbewahrt",
+      "auditRetention_other": "Audit-Protokoll {count} Monate lang aufbewahrt",
       "switchInterval": "Stattdessen {interval} zahlen"
     },
     "interval": {
@@ -6296,7 +6297,8 @@
       "storage_at_limit": "Ihr Tarif umfasst {limit} an Dateien. Löschen Sie Dateien oder wechseln Sie zu einem größeren Tarif.",
       "storage_over_limit": "Seit {date} über dem Dateispeicher Ihres Tarifs: {used} der {limit}, die der Tarif {plan} umfasst. Es wird nichts gelöscht, aber neue Dateien können nicht hochgeladen werden. Löschen Sie Dateien oder wechseln Sie zu einem größeren Tarif.",
       "storage_over_limit_short": "Ihre Organisation liegt seit {date} über dem Dateispeicher ihres Tarifs. Neue Dateien können nicht hochgeladen werden. Bitten Sie einen Administrator, Dateien zu löschen oder zu einem größeren Tarif zu wechseln.",
-      "audit_retention_reducing": "Ab {date} bewahrt Ihr Tarif {plan} das Audit-Protokoll {months} lang auf; ältere Einträge werden dann gelöscht.",
+      "audit_retention_reducing_one": "Ab {date} bewahrt Ihr Tarif {plan} das Audit-Protokoll {count} Monat lang auf; ältere Einträge werden dann gelöscht.",
+      "audit_retention_reducing_other": "Ab {date} bewahrt Ihr Tarif {plan} das Audit-Protokoll {count} Monate lang auf; ältere Einträge werden dann gelöscht.",
       "assets_near_limit_short": "Ihre Organisation ist nahe an den {limit} aktiven Assets, die ihr Tarif {plan} erlaubt.",
       "users_near_limit_short": "Ihre Organisation ist nahe an den {limit} Benutzern, die ihr Tarif {plan} erlaubt.",
       "licenses_near_limit_short": "Ihre Organisation ist nahe an den {limit} Softwarelizenzen, die ihr Tarif {plan} erlaubt.",
@@ -6517,10 +6519,14 @@
     "storageLimit": "Dateispeicher (GB)",
     "storageLimitHint": "Leer lassen für den Wert des Tarifs ({size}).",
     "retentionMonths": "Längste Audit-Aufbewahrung (Monate)",
-    "retentionMonthsHint": "Leer lassen für den Wert des Tarifs ({months}).",
-    "usage": "Dateien: {used} von {limit}. Audit-Protokoll bis zu {months} aufbewahrt.",
-    "usageUnlimited": "Dateien: {used} (keine Grenze). Audit-Protokoll bis zu {months} aufbewahrt.",
-    "usagePending": "Ab {date} gilt eine kürzere Audit-Aufbewahrung ({months}).",
+    "retentionMonthsHint_one": "Leer lassen für den Wert des Tarifs ({count} Monat).",
+    "retentionMonthsHint_other": "Leer lassen für den Wert des Tarifs ({count} Monate).",
+    "usage_one": "Dateien: {used} von {limit}. Audit-Protokoll bis zu {count} Monat aufbewahrt.",
+    "usage_other": "Dateien: {used} von {limit}. Audit-Protokoll bis zu {count} Monaten aufbewahrt.",
+    "usageUnlimited_one": "Dateien: {used} (keine Grenze). Audit-Protokoll bis zu {count} Monat aufbewahrt.",
+    "usageUnlimited_other": "Dateien: {used} (keine Grenze). Audit-Protokoll bis zu {count} Monaten aufbewahrt.",
+    "usagePending_one": "Ab {date} gilt eine kürzere Audit-Aufbewahrung ({count} Monat).",
+    "usagePending_other": "Ab {date} gilt eine kürzere Audit-Aufbewahrung ({count} Monate).",
     "gbInvalid": "Geben Sie eine Anzahl GB ein (bis {max}) oder lassen Sie das Feld leer.",
     "monthsInvalid": "Geben Sie 1 bis 120 Monate ein oder lassen Sie das Feld leer.",
     "subscription": {

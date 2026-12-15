@@ -672,7 +672,7 @@ function UsageCard({ plan }: { plan: OrganisationPlan }) {
           >
             {t('plan.retention.pending', {
               date: formatDate(retention.pending.purge_from),
-              months: t('plan.months', { count: retention.pending.months }),
+              count: retention.pending.months,
             })}
           </Banner>
         </div>
@@ -1192,11 +1192,7 @@ function offerFeatures(
         }),
   );
   if (offer.quotas) {
-    lines.push(
-      t('plan.offer.auditRetention', {
-        months: t('plan.months', { count: offer.quotas.audit_retention_months }),
-      }),
-    );
+    lines.push(t('plan.offer.auditRetention', { count: offer.quotas.audit_retention_months }));
   }
   if (offer.features.location_scoping) lines.push(t('plan.offer.siteRoles'));
   if (offer.features.saml) lines.push(t('plan.offer.samlIncluded'));

@@ -26,12 +26,16 @@ export const en: Catalogue = {
   'notification.asset.checked_out.due': 'Expected back by {date}.',
 
   'notification.export.completed.title': 'Your export is ready',
-  'notification.export.completed.body':
-    '{filename} ({rows} rows) is ready to download. The file is removed after 24 hours.',
+  'notification.export.completed.body_one':
+    '{filename} ({count} row) is ready to download. The file is removed after 24 hours.',
+  'notification.export.completed.body_other':
+    '{filename} ({count} rows) is ready to download. The file is removed after 24 hours.',
 
   'notification.data_export.ready.title': 'Your data export is ready',
-  'notification.data_export.ready.body':
-    "The export of all of {organisation}'s data ({size}) is ready. Download it from Settings > Data export; it is deleted after {days} days.",
+  'notification.data_export.ready.body_one':
+    "The export of all of {organisation}'s data ({size}) is ready. Download it from Settings > Data export; it is deleted after {count} day.",
+  'notification.data_export.ready.body_other':
+    "The export of all of {organisation}'s data ({size}) is ready. Download it from Settings > Data export; it is deleted after {count} days.",
   'notification.data_export.failed.title': 'Your data export could not be made',
   'notification.data_export.failed.body':
     "The export of all of {organisation}'s data failed: {reason} Try again from Settings > Data export.",
@@ -69,12 +73,16 @@ export const en: Catalogue = {
     'The batch of labels failed ({reason}). Nothing was printed; start the batch again.',
 
   'notification.label.batch.ready.title': 'Your labels are ready',
-  'notification.label.batch.ready.body':
-    'Your batch of {count} label(s) is ready to print. The file is removed after it expires.',
+  'notification.label.batch.ready.body_one':
+    'Your batch of {count} label is ready to print. The file is removed after it expires.',
+  'notification.label.batch.ready.body_other':
+    'Your batch of {count} labels is ready to print. The file is removed after it expires.',
 
   'notification.loan.overdue.title': 'Overdue: {asset}',
-  'notification.loan.overdue.body':
-    '{asset} was due back on {due_date} and is {days_overdue} day(s) overdue. Borrower: {borrower}. {escalation}',
+  'notification.loan.overdue.body_one':
+    '{asset} was due back on {due_date} and is {count} day overdue. Borrower: {borrower}. {escalation}',
+  'notification.loan.overdue.body_other':
+    '{asset} was due back on {due_date} and is {count} days overdue. Borrower: {borrower}. {escalation}',
   'notification.loan.overdue.escalation.week':
     'It is more than a week overdue: please return it as soon as you can.',
   'notification.loan.overdue.escalation.two_weeks':
@@ -84,8 +92,10 @@ export const en: Catalogue = {
   'notification.loan.due_soon.body': '{asset} is due back on {due_date}.',
 
   'notification.webhook_endpoint.paused.title': 'Webhook paused: {url}',
-  'notification.webhook_endpoint.paused.body':
-    'Events could not be delivered to {url} ({failures} failed attempts in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
+  'notification.webhook_endpoint.paused.body_one':
+    'Events could not be delivered to {url} ({count} failed attempt in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
+  'notification.webhook_endpoint.paused.body_other':
+    'Events could not be delivered to {url} ({count} failed attempts in a row; last error: {error}). Sending is paused. Fix the receiver, then resume it in Settings > Webhooks.',
 
   'notification.plan.payment_failed.title': 'Payment of your {plan} plan failed',
   'notification.plan.payment_failed.body':
@@ -103,20 +113,38 @@ export const en: Catalogue = {
     'Your organisation stores {used} of files and the {plan} plan includes {limit}. It has been over the limit since {date}. Nothing is deleted, but new files cannot be uploaded until you are back under the limit. To fix it, delete files you no longer need, or upgrade in Settings > Plan and billing. If your organisation stays over the limit for a long time, older files may be removed after advance warning. You can always download everything with Settings > Data export.',
 
   'notification.user.account_deleted.title': '{name} deleted their account',
-  'notification.user.account_deleted.body':
-    '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {items} item(s) are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',
+  'notification.user.account_deleted.body_one':
+    '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {count} item is still checked out to them: the custody stays recorded under "Erased person". Check it in or transfer it.',
+  'notification.user.account_deleted.body_other':
+    '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {count} items are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',
 
   'notification.support.session_started.title': 'Support session started by {operator}',
   'notification.support.session_started.body':
     '{operator} from the Asset Tracker team started a support session ({level}) with the support access your organisation granted. Reason: {reason}. It ends at {ends_at} at the latest. Everything they look at or do is in the audit log; you can revoke support access at any time in Settings > Support access.',
+  // {level} of the support session: what the operator may do
+  'notification.support.session_started.level.read_only': 'read-only',
+  'notification.support.session_started.level.allow_changes': 'changes allowed',
 
   'notification.import.completed.title': 'Import finished',
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',
 
-  'notification.digest.title': 'Your daily digest: {count} notification(s)',
+  'notification.digest.title_one': 'Your daily digest: {count} notification',
+  'notification.digest.title_other': 'Your daily digest: {count} notifications',
   'notification.digest.body': 'Here is what happened since the last digest.',
-  'notification.digest.more': '...and {count} more. Open the notification bell to see them all.',
+  'notification.digest.more_one':
+    '...and {count} more. Open the notification bell to see them all.',
+  'notification.digest.more_other':
+    '...and {count} more. Open the notification bell to see them all.',
+
+  // 0.8.2: what a text says when the record no longer has the value (a deleted file, an unknown borrower)
+  'notification.fallback.unknown': 'unknown',
+  'notification.fallback.file': 'the file',
+  'notification.fallback.virus': 'a virus',
+  'notification.fallback.organisation': 'your organisation',
+  'notification.fallback.export_error': 'An unexpected error occurred.',
+  'notification.fallback.grace_end': 'the end of the grace period',
+  'notification.fallback.notice_end': 'the end of the notice period',
 };
 
 export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de };
@@ -192,6 +220,80 @@ export function formatNumber(value: number, locale: string | null | undefined): 
   } catch {
     return new Intl.NumberFormat(DEFAULT_LOCALE).format(value);
   }
+}
+
+type ByteUnit = 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte';
+
+/** A value in a byte unit, written as the regional format writes it ("1.5 kB", "1,5 Mo"), like the web's `lib/bytes`. */
+function byteUnit(value: number, unit: ByteUnit, locale: string, fractionDigits: number): string {
+  const options: Intl.NumberFormatOptions = {
+    style: 'unit',
+    unit,
+    unitDisplay: unit === 'byte' ? 'long' : 'short',
+    maximumFractionDigits: fractionDigits,
+    numberingSystem: 'latn',
+  };
+  try {
+    return new Intl.NumberFormat(
+      locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE,
+      options,
+    ).format(value);
+  } catch {
+    return new Intl.NumberFormat(DEFAULT_LOCALE, options).format(value);
+  }
+}
+
+/**
+ * A file's size: decimal units (1 kB = 1000 bytes), one decimal under 10, as the web's `formatBytes` of the files
+ * screens (B.60), in the recipient's regional format (0.8.2: "150 kB", "2,4 MB", "1,5 Go").
+ */
+export function fileSizeText(bytes: number, locale: string | null | undefined): string {
+  const tag = locale ?? DEFAULT_LOCALE;
+  const n = Math.max(0, bytes);
+  if (n < 1000) return byteUnit(n, 'byte', tag, 0);
+  const units: ByteUnit[] = ['kilobyte', 'megabyte', 'gigabyte'];
+  let value = n;
+  let unit = -1;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  return byteUnit(value, units[unit]!, tag, value < 10 ? 1 : 0);
+}
+
+/**
+ * A storage size as the plan pages say it (ED-81): binary units ("1 GB" = 1024^3 bytes), at most one decimal, as the
+ * web's `storageSize`, in the recipient's regional format.
+ */
+export function storageText(bytes: number, locale: string | null | undefined): string {
+  const tag = locale ?? DEFAULT_LOCALE;
+  const KB = 1024;
+  const MB = KB * 1024;
+  const GB = MB * 1024;
+  if (bytes >= GB) return byteUnit(bytes / GB, 'gigabyte', tag, 1);
+  if (bytes >= MB) return byteUnit(bytes / MB, 'megabyte', tag, 1);
+  if (bytes >= KB) return byteUnit(bytes / KB, 'kilobyte', tag, 0);
+  return byteUnit(Math.max(0, bytes), 'byte', tag, 0);
+}
+
+/** An instant with its time in UTC, in the regional format ("Dec 17, 2026, 14:30 UTC"), on the 24-hour clock. */
+export function formatInstantUtc(iso: string, locale: string | null | undefined): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const options: Intl.DateTimeFormatOptions = {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+    timeZone: 'UTC',
+  };
+  const tag = locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE;
+  let text: string;
+  try {
+    text = new Intl.DateTimeFormat(tag, options).format(date);
+  } catch {
+    text = new Intl.DateTimeFormat(DEFAULT_LOCALE, options).format(date);
+  }
+  return `${text} UTC`;
 }
 
 /** How a recipient's texts are written: the catalogue, its language (plural rules) and the regional format. */
@@ -288,6 +390,65 @@ const DERIVED: Partial<
         ? plural(w, 'notification.plan.audit_retention_reduced.months', vars.months)
         : undefined,
   },
+  // 0.8.2: sizes, the support session's level and end, in the recipient's words and format
+  'data_export.ready': {
+    size: (w, vars) =>
+      isNumber(vars.size_bytes) ? fileSizeText(vars.size_bytes, w.locale) : undefined,
+  },
+  'plan.storage_over_limit': {
+    used: (w, vars) =>
+      isNumber(vars.used_bytes) ? storageText(vars.used_bytes, w.locale) : undefined,
+    limit: (w, vars) =>
+      isNumber(vars.limit_bytes) ? storageText(vars.limit_bytes, w.locale) : undefined,
+  },
+  'support.session_started': {
+    level: (w, vars) =>
+      vars.access === 'allow_changes' || vars.access === 'read_only'
+        ? phrase(w, `notification.support.session_started.level.${vars.access}`)
+        : undefined,
+    ends_at: (w, vars) =>
+      typeof vars.ends_at_iso === 'string'
+        ? formatInstantUtc(vars.ends_at_iso, w.locale)
+        : undefined,
+  },
+};
+
+/**
+ * 0.8.2: a title or body that depends on a number has plural forms (`..._one`, `..._other`, the six of Arabic), picked
+ * by the named variable; the number is the text's `{count}`, written in the regional format.
+ */
+const PLURAL_BY: Partial<
+  Record<NotificationType | 'digest', Partial<Record<'title' | 'body', string>>>
+> = {
+  'export.completed': { body: 'rows' },
+  'data_export.ready': { body: 'days' },
+  'label.batch.ready': { body: 'count' },
+  'loan.overdue': { body: 'days_overdue' },
+  'webhook_endpoint.paused': { body: 'failures' },
+  'user.account_deleted': { body: 'items' },
+  digest: { title: 'count' },
+};
+
+/**
+ * 0.8.2: the words for a value the record no longer has (a deleted file's name, an unknown borrower), in the
+ * recipient's language; a subscription leaves such a variable out.
+ */
+const FALLBACKS: Partial<Record<NotificationType, Record<string, string>>> = {
+  'attachment.infected': {
+    filename: 'notification.fallback.file',
+    signature: 'notification.fallback.virus',
+  },
+  'export.completed': { filename: 'notification.fallback.file' },
+  'import.completed': { filename: 'notification.fallback.file' },
+  'data_export.ready': { organisation: 'notification.fallback.organisation' },
+  'data_export.failed': {
+    organisation: 'notification.fallback.organisation',
+    reason: 'notification.fallback.export_error',
+  },
+  'webhook_endpoint.paused': { error: 'notification.fallback.unknown' },
+  'loan.overdue': { borrower: 'notification.fallback.unknown' },
+  'plan.payment_failed': { grace_ends_on: 'notification.fallback.grace_end' },
+  'plan.audit_retention_reduced': { purge_from: 'notification.fallback.notice_end' },
 };
 
 /** The title and body of `type` for the recipient (unknown languages fall back to English). */
@@ -324,10 +485,24 @@ export function renderNotification(
       const value = derive(writer, vars);
       if (value !== undefined) formatted[name] = value;
     }
+    for (const [name, key] of Object.entries(FALLBACKS[type] ?? {})) {
+      const value = formatted[name] ?? vars[name];
+      if (value === undefined || value === '') formatted[name] = phrase(writer, key);
+    }
   }
   const filled = { ...vars, ...formatted };
   const text = (part: 'title' | 'body') => {
     const key = `notification.${type}.${part}`;
+    const by = PLURAL_BY[type]?.[part];
+    if (by) {
+      const n = vars[by];
+      if (isNumber(n)) return plural(writer, key, n, filled);
+      // not a number (a caller of before): the general form with the value as it came
+      return fill(catalogue[`${key}_other`] ?? en[`${key}_other`] ?? key, {
+        ...filled,
+        count: n === undefined ? '' : String(n),
+      });
+    }
     return fill(catalogue[key] ?? en[key] ?? key, filled);
   };
   return { title: text('title').slice(0, 300), body: text('body').slice(0, 2000) };
@@ -335,16 +510,21 @@ export function renderNotification(
 
 /** A line of the digest footer ("...and 12 more"). */
 export function renderMore(recipient: Recipient, count: number): string {
-  const catalogue = catalogueFor(
-    typeof recipient === 'object' && recipient ? recipient.language : recipient,
-  );
+  const language = typeof recipient === 'object' && recipient ? recipient.language : recipient;
+  const catalogue = catalogueFor(language);
   const locale =
     typeof recipient === 'object' && recipient
       ? recipient.locale
       : catalogue === en
         ? DEFAULT_LOCALE
-        : recipient;
-  return fill(catalogue['notification.digest.more'] ?? en['notification.digest.more']!, {
-    count: formatNumber(count, locale),
-  });
+        : (recipient ?? DEFAULT_LOCALE);
+  return plural(
+    {
+      catalogue,
+      language: catalogue === en ? DEFAULT_LOCALE : (language ?? DEFAULT_LOCALE).split('-')[0]!,
+      locale,
+    },
+    'notification.digest.more',
+    count,
+  );
 }

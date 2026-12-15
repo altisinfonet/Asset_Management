@@ -16,8 +16,6 @@ export const planMessages = {
       none: 'Nothing to pay',
       free: 'Free',
     },
-    months_one: '{count} month',
-    months_other: '{count} months',
     summary: {
       label: 'Your plan',
       contract: 'Contract {start} to {end}',
@@ -45,8 +43,10 @@ export const planMessages = {
     retention: {
       kept_one: 'Audit log: kept for {count} month on your plan',
       kept_other: 'Audit log: kept for {count} months on your plan',
-      pending:
-        'From {date} your plan keeps the audit log for {months}; older entries are then deleted. Upgrade to keep them, or export the audit log first.',
+      pending_one:
+        'From {date} your plan keeps the audit log for {count} month; older entries are then deleted. Upgrade to keep them, or export the audit log first.',
+      pending_other:
+        'From {date} your plan keeps the audit log for {count} months; older entries are then deleted. Upgrade to keep them, or export the audit log first.',
       settings: 'Audit log settings',
     },
     includes: 'What your plan includes',
@@ -95,7 +95,8 @@ export const planMessages = {
       storage: '{size} of files and photos',
       storageAgreement: 'Files and photos by agreement ({size} to start)',
       storageUnlimited: 'No limit on files and photos',
-      auditRetention: 'Audit log kept for {months}',
+      auditRetention_one: 'Audit log kept for {count} month',
+      auditRetention_other: 'Audit log kept for {count} months',
       switchInterval: 'Pay {interval} instead',
     },
     interval: {
@@ -287,8 +288,10 @@ export const planMessages = {
         "Over your plan's file storage since {date}: {used} of the {limit} the {plan} plan includes. Nothing is deleted, but new files cannot be uploaded. Delete files or upgrade.",
       storage_over_limit_short:
         "Your organisation has been over its plan's file storage since {date}. New files cannot be uploaded. Ask an Administrator to delete files or upgrade.",
-      audit_retention_reducing:
-        'From {date} your {plan} plan keeps the audit log for {months}; older entries are then deleted.',
+      audit_retention_reducing_one:
+        'From {date} your {plan} plan keeps the audit log for {count} month; older entries are then deleted.',
+      audit_retention_reducing_other:
+        'From {date} your {plan} plan keeps the audit log for {count} months; older entries are then deleted.',
       // for people who are not administrators: the plan answers without the counts (ED-77)
       assets_near_limit_short:
         'Your organisation is close to the {limit} active assets its {plan} plan allows.',
@@ -539,10 +542,14 @@ export const planMessages = {
     storageLimit: 'Storage for files (GB)',
     storageLimitHint: "Leave blank for the plan's own ({size}).",
     retentionMonths: 'Longest audit retention (months)',
-    retentionMonthsHint: "Leave blank for the plan's own ({months}).",
-    usage: 'Files: {used} of {limit}. Audit log kept up to {months}.',
-    usageUnlimited: 'Files: {used} (no limit). Audit log kept up to {months}.',
-    usagePending: 'A shorter audit retention ({months}) applies from {date}.',
+    retentionMonthsHint_one: "Leave blank for the plan's own ({count} month).",
+    retentionMonthsHint_other: "Leave blank for the plan's own ({count} months).",
+    usage_one: 'Files: {used} of {limit}. Audit log kept up to {count} month.',
+    usage_other: 'Files: {used} of {limit}. Audit log kept up to {count} months.',
+    usageUnlimited_one: 'Files: {used} (no limit). Audit log kept up to {count} month.',
+    usageUnlimited_other: 'Files: {used} (no limit). Audit log kept up to {count} months.',
+    usagePending_one: 'A shorter audit retention ({count} month) applies from {date}.',
+    usagePending_other: 'A shorter audit retention ({count} months) applies from {date}.',
     gbInvalid: 'Enter a number of GB (up to {max}), or leave it blank.',
     monthsInvalid: 'Enter 1 to 120 months, or leave it blank.',
     subscription: {

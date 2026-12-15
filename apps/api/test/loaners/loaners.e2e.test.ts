@@ -1792,7 +1792,7 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
       const forBorrower = sent.filter((n) => n.user_id === borrower.id);
       expect(forBorrower).toHaveLength(1);
       expect(forBorrower[0]!.title).toBe(`Overdue: ${devs[0]!.tag}`);
-      expect(forBorrower[0]!.body).toContain('3 day(s) overdue');
+      expect(forBorrower[0]!.body).toContain('3 days overdue');
       expect(forBorrower[0]!.link).toBe(`/assets/view?id=${devs[0]!.id}`);
       // managers (the pool has no owner: the holders of loaner:manage) get both loans, the borrower's login only its own
       const manager = sent.filter((n) => n.user_id === owner.id);
@@ -1818,7 +1818,7 @@ describe.skipIf(!dbEnabled)(`loaner pools (${mode})`, () => {
       await runJob(week);
       await relay();
       const late = (await notes('loan.overdue')).filter((n) => n.user_id === borrower.id).at(-1)!;
-      expect(late.body).toContain('10 day(s) overdue');
+      expect(late.body).toContain('10 days overdue');
       expect(late.body).toContain('more than a week overdue');
       // a returned loan is not alerted again
       await alert.admin.post('/v1/loans/return', { codes: [devs[0]!.tag] }, keyed());

@@ -26,7 +26,11 @@ export interface I18nConfig {
 
 export interface Translator extends I18nConfig {
   language: string;
-  t: (key: TranslationKey, values?: TranslationValues) => string;
+  /**
+   * A text of the catalogue. It carries the regional format it writes for (`t.locale`, 0.8.2), so a helper that is
+   * handed only `t` (`uiErrorText`) can still format a value in the reader's locale; a plain function has none.
+   */
+  t: ((key: TranslationKey, values?: TranslationValues) => string) & { readonly locale?: string };
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
   formatCurrency: (value: number, currency?: string) => string;
   formatDate: (value: Date | string | number, options?: Intl.DateTimeFormatOptions) => string;
@@ -93,7 +97,7 @@ export function createTranslator(
   const englishPlurals = pluralRules('en');
   const rtl = languageDirection(language) === 'rtl';
 
-  const t: Translator['t'] = (key, values) => {
+  const text = (key: TranslationKey, values?: TranslationValues): string => {
     const count = values?.count;
     if (typeof count === 'number') {
       const found =
@@ -106,6 +110,7 @@ export function createTranslator(
     const direct = lookup(messages, key) ?? lookup(en, key);
     return direct === undefined ? key : interpolate(direct, values, rtl);
   };
+  const t: Translator['t'] = Object.assign(text, { locale: cfg.locale });
 
   const toDate = (v: Date | string | number) => (v instanceof Date ? v : new Date(v));
   /** `YYYY-MM-DD`: a calendar day, shown as it is (UTC midnight read in UTC). */

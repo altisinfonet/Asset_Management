@@ -92,7 +92,8 @@ export function Select({
         aria-required={ariaRequired || undefined}
         aria-invalid={invalid || undefined}
         className={cn(
-          'flex items-center justify-between rounded-md border text-text',
+          // text-start: a choice that wraps on a phone stays aligned with the field, not centred
+          'flex items-center justify-between rounded-md border text-start text-text',
           size === 'sm'
             ? 'min-h-(--size-control-dense) gap-1.5 px-2 text-sm in-data-[density=compact]:min-h-6'
             : 'min-h-(--size-control) gap-2 px-3 text-md sm:text-base',

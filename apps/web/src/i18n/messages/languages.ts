@@ -17,6 +17,11 @@ export const languageMessages = {
       'How dates and numbers are written for everyone who has not chosen their own, and the starting point of imports and exports. Stored data never changes.',
     onlyEnglish: 'More languages are coming. For now everything is in English.',
     sameAsOrganisation: 'Same as the organisation ({name})',
+    /**
+     * The first option of a person's date and number format ("Organisation: English (US)"), with the short name of
+     * the organisation's format: under the label "Date and number format" it reads in full even on a phone.
+     */
+    organisationFormat: 'Organisation: {name}',
     account: {
       heading: 'Language and regional format',
       description:

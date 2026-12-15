@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SecurityScreen } from '@/app/(app)/account/security/security-screen';
+import { PreferencesScreen } from '@/app/(app)/account/preferences/preferences-screen';
 import { useI18n } from '@/i18n';
 import { authApi } from '@/lib/auth/auth-api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
@@ -31,7 +31,7 @@ describe('Account: your own time zone (ED-84)', () => {
     const user = userEvent.setup();
     const { container } = renderApp(
       <>
-        <SecurityScreen />
+        <PreferencesScreen />
         <Probe />
       </>,
     );
@@ -64,7 +64,7 @@ describe('Account: your own time zone (ED-84)', () => {
   it("goes back to the organisation's zone (stored as null)", async () => {
     const user = userEvent.setup();
     await authApi.updateMe({ timezone: 'Europe/London' });
-    renderApp(<SecurityScreen />);
+    renderApp(<PreferencesScreen />);
     const zone = await screen.findByRole('combobox', { name: /^Time zone/ });
     await waitFor(() => expect(zone).toHaveValue('(UTC+00:00) Europe/London'));
     await user.clear(zone);

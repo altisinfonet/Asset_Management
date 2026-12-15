@@ -38,9 +38,11 @@ changes until you press it and save.
 
 ## Your own language and regional format
 
-On the web open the user menu (your name, top right), **Account**, **Security**, **Language and regional format**; on
-the phone, the **Me** tab. The first choice of each, **Same as the organisation**, follows the organisation; it is the
-default (guide [7](07-people-and-logins.md), "Your own settings").
+On the web open the user menu (your name, top right), **Preferences**, **Language and regional format** (until 0.8.0
+this was under **Account**, **Security**); on the phone, the **Me** tab. The first choice of each follows the
+organisation and is the default: **Same as the organisation** for the language, **Organisation:** and the
+organisation's format (such as "Organisation: English (US)") for the date and number format (guide
+[7](07-people-and-logins.md), "Your own settings").
 
 Your choice changes, for you only:
 

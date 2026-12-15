@@ -85,6 +85,7 @@
     "profile": "Profil",
     "signedInAs": "Angemeldet als {name}",
     "security": "Sicherheit",
+    "preferences": "Persönliche Einstellungen",
     "notificationSettings": "Benachrichtigungseinstellungen",
     "shortcuts": "Tastenkombinationen"
   },
@@ -112,6 +113,7 @@
     "importSnipeit": "Aus Snipe-IT importieren",
     "loanerDesk": "Ausleihschalter: Geräte verleihen und zurücknehmen",
     "security": "Kontosicherheit",
+    "preferences": "Persönliche Einstellungen des Kontos",
     "notificationSettings": "Benachrichtigungseinstellungen",
     "shortcuts": "Tastenkombinationen",
     "signOut": "Abmelden",
@@ -432,7 +434,7 @@
   },
   "security": {
     "title": "Sicherheit",
-    "description": "Wählen Sie Ihre Zeitzone, verwalten Sie die zweistufige Verifizierung und sehen Sie, wo Sie angemeldet sind.",
+    "description": "Verwalten Sie die zweistufige Verifizierung und sehen Sie, wo Sie angemeldet sind.",
     "mfaHeading": "Zweistufige Verifizierung",
     "mfaOn": "Ein",
     "mfaOff": "Aus",
@@ -487,6 +489,10 @@
     "revokedOthers": "Alle anderen Geräte sind abgemeldet.",
     "loading": "Geräte werden geladen",
     "loadFailed": "Ihre Geräte konnten nicht geladen werden."
+  },
+  "accountPreferences": {
+    "title": "Persönliche Einstellungen",
+    "description": "Wählen Sie Ihre Sprache, wie Datumsangaben und Zahlen für Sie geschrieben werden, und Ihre Zeitzone."
   },
   "access": {
     "deniedTitle": "Sie haben keinen Zugriff auf diese Seite",
@@ -7040,6 +7046,7 @@
     "organisationLocaleHint": "Wie Datumsangaben und Zahlen für alle geschrieben werden, die kein eigenes Format gewählt haben, und der Ausgangspunkt für Importe und Exporte. Gespeicherte Daten ändern sich nie.",
     "onlyEnglish": "Weitere Sprachen folgen. Vorerst ist alles auf Englisch.",
     "sameAsOrganisation": "Wie die Organisation ({name})",
+    "organisationFormat": "Organisation: {name}",
     "account": {
       "heading": "Sprache und Regionalformat",
       "description": "Die Sprache der App und der E-Mails an Sie sowie die Schreibweise von Datumsangaben und Zahlen für Sie. Es ändert sich nur die Anzeige, nie die Daten.",

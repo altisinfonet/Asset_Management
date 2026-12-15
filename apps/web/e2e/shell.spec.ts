@@ -83,6 +83,7 @@ test.describe('responsive layout (375, 768, 1440)', () => {
       '/settings/models',
       '/settings/status',
       '/account/security',
+      '/account/preferences',
     ]) {
       test(`${url} has no horizontal page scroll at ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });

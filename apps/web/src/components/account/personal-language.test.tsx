@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SecurityScreen } from '@/app/(app)/account/security/security-screen';
+import { PreferencesScreen } from '@/app/(app)/account/preferences/preferences-screen';
 import { useI18n } from '@/i18n';
 import { authApi } from '@/lib/auth/auth-api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
@@ -31,7 +31,7 @@ describe('Account: your own language and regional format (ED-87)', () => {
     const user = userEvent.setup();
     const { container } = renderApp(
       <>
-        <SecurityScreen />
+        <PreferencesScreen />
         <Probe />
       </>,
     );
@@ -40,7 +40,7 @@ describe('Account: your own language and regional format (ED-87)', () => {
       'Same as the organisation (English)',
     );
     const format = screen.getByRole('combobox', { name: /^Date and number format/ });
-    expect(format).toHaveValue('Same as the organisation (English (United States))');
+    expect(format).toHaveValue('Organisation: English (US)');
     // only English is switched on: the person is told more languages are coming
     expect(section).toHaveTextContent('More languages are coming.');
     await waitFor(() =>
@@ -68,11 +68,11 @@ describe('Account: your own language and regional format (ED-87)', () => {
   it("goes back to the organisation's format (stored as null)", async () => {
     const user = userEvent.setup();
     await authApi.updateMe({ locale: 'en-GB' });
-    renderApp(<SecurityScreen />);
+    renderApp(<PreferencesScreen />);
     const format = await screen.findByRole('combobox', { name: /^Date and number format/ });
     await waitFor(() => expect(format).toHaveValue('English (United Kingdom)'));
     await user.clear(format);
-    await user.type(format, 'Same as');
+    await user.type(format, 'Organisation:');
     await user.keyboard('{ArrowDown}{Enter}');
     await user.click(screen.getByRole('button', { name: 'Save language and format' }));
     expect(await screen.findByText('Language and format saved')).toBeVisible();

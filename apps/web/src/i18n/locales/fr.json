@@ -85,6 +85,7 @@
     "profile": "Profil",
     "signedInAs": "Connecté en tant que {name}",
     "security": "Sécurité",
+    "preferences": "Préférences",
     "notificationSettings": "Paramètres de notification",
     "shortcuts": "Raccourcis clavier"
   },
@@ -112,6 +113,7 @@
     "importSnipeit": "Importer depuis Snipe-IT",
     "loanerDesk": "Guichet de prêt : prêter et reprendre des équipements",
     "security": "Sécurité du compte",
+    "preferences": "Préférences du compte",
     "notificationSettings": "Paramètres de notification",
     "shortcuts": "Raccourcis clavier",
     "signOut": "Se déconnecter",
@@ -448,7 +450,7 @@
   },
   "security": {
     "title": "Sécurité",
-    "description": "Choisissez votre fuseau horaire, gérez la vérification en deux étapes et consultez les appareils sur lesquels votre compte est connecté.",
+    "description": "Gérez la vérification en deux étapes et consultez les appareils sur lesquels votre compte est connecté.",
     "mfaHeading": "Vérification en deux étapes",
     "mfaOn": "Activée",
     "mfaOff": "Désactivée",
@@ -504,6 +506,10 @@
     "revokedOthers": "Tous les autres appareils sont déconnectés.",
     "loading": "Chargement des appareils",
     "loadFailed": "Impossible de charger vos appareils."
+  },
+  "accountPreferences": {
+    "title": "Préférences",
+    "description": "Choisissez votre langue, la façon dont les dates et les nombres s'affichent pour vous, et votre fuseau horaire."
   },
   "access": {
     "deniedTitle": "Vous n'avez pas accès à cette page",
@@ -7186,6 +7192,7 @@
     "organisationLocaleHint": "La façon d'écrire les dates et les nombres pour toutes les personnes qui n'ont pas choisi la leur, et le point de départ des importations et des exportations. Les données enregistrées ne changent jamais.",
     "onlyEnglish": "D'autres langues arrivent. Pour l'instant, tout est en anglais.",
     "sameAsOrganisation": "Identique à l'organisation ({name})",
+    "organisationFormat": "Organisation : {name}",
     "account": {
       "heading": "Langue et format régional",
       "description": "La langue de l'application et des e-mails qui vous sont adressés, et la façon d'écrire les dates et les nombres pour vous. Seul l'affichage change, jamais les données.",

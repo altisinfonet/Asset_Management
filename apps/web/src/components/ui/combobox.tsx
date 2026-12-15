@@ -232,7 +232,10 @@ export function Combobox({
         }}
         onKeyDown={onKeyDown}
         className={cn(
-          'min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface py-0 pr-16 pl-3 text-md text-text sm:text-base',
+          'min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface py-0 pl-3 text-md text-text sm:text-base',
+          // room on the right for the chevron, and for the clear button or the spinner only when they can show:
+          // a long choice ("Organisation: English (US)") then reads in full on a phone
+          clearLabel || loading ? 'pr-16' : 'pr-9',
           'placeholder:text-muted disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted',
           'aria-invalid:border-danger aria-invalid:border-2',
         )}

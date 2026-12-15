@@ -107,6 +107,13 @@ Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and 
   outside India (as Razorpay, Cashfree or PayU report it) is an export: a payment in rupees is taken with GST and the
   GST part is refunded at once with a credit note; the renewals on that card are charged without GST. Guide 21, "GST
   and payments from outside India".
+- **Account > Preferences** (web): a person's own **Language and regional format** and **Time zone** moved from
+  Account > Security to a new page, Account > Preferences (user menu > **Preferences**, the command palette's
+  "Account preferences"), language first; they work as before. Security keeps two-step verification, the signed-in
+  devices and Delete my account; an old link to Security's time zone or language section opens Preferences. The first
+  choice of the date and number format is shorter and reads in full on a phone too: "Organisation: English (US)"
+  (the format's short name) instead of "Same as the organisation (English (United States))". Texts in Hindi, Spanish,
+  French and German; guides 7, 26 and 28.
 
 ### Security
 

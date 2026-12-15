@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { PersonalLanguage } from '@/components/account/personal-language';
-import { PersonalTimeZone } from '@/components/account/personal-time-zone';
 import { AccessDenied } from '@/components/auth/access-denied';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
@@ -31,7 +30,7 @@ type Load =
 type OpenDialog = 'off' | 'codes' | 'others' | null;
 
 /**
- * Account security: whether two-step verification is on, with "Turn off" and "New recovery codes"
+ * Account security (the time zone and the language are on Account > Preferences since 0.8.1): whether two-step verification is on, with "Turn off" and "New recovery codes"
  * (each re-authenticates with the password or an authenticator code) or "Set up" when it is off,
  * and the list of signed-in devices with a revoke button each (M1-WEB-03). Revoked sessions fail on
  * their next request (M1-AUTH-03). The current device is signed out with "Sign out", not revoked here.
@@ -53,6 +52,15 @@ export function SecurityScreen() {
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const [policyLocked, setPolicyLocked] = useState(false);
   const [justTurnedOff, setJustTurnedOff] = useState(false);
+  const router = useRouter();
+
+  // 0.8.1: the time zone and the language moved to Account > Preferences; an old link to their section follows them
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash === '#account-time-zone' || hash === '#account-language') {
+      router.replace(`${routes.preferences}${hash}`);
+    }
+  }, [router]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,8 +135,6 @@ export function SecurityScreen() {
       <PageHeader title={t('security.title')} description={t('security.description')} />
 
       <div className="flex max-w-3xl flex-col gap-6">
-        <PersonalTimeZone />
-        <PersonalLanguage />
         <section
           aria-labelledby="security-mfa"
           className="rounded-lg border border-border bg-surface p-4"

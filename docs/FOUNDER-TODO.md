@@ -204,7 +204,7 @@ The lawyer and the pictures take the longest.
       German in the operator console (**Languages**). What to review, in this order: (1) the glossary
       [translations/glossary-de.md](translations/glossary-de.md) and its "For the reviewer" points (Asset vs.
       Inventargegenstand, ausgeben/zurücknehmen, Besitzer/Inhaber, Tarif, Gutschrift, Lizenzplatz, Verwahrung, Testlauf);
-      (2) the web app in German (switch German on as beta, choose Deutsch on Account > Security): dashboard, assets,
+      (2) the web app in German (switch German on as beta, choose Deutsch on Account > Preferences): dashboard, assets,
       an asset, check-out, stocktakes, Settings, Plan and billing, the sign-in and sign-up pages; (3) the e-mails and
       notifications (`apps/api/src/mail/locales/de.json`, `apps/api/src/notifications/locales/de.json`); (4) the
       invoice PDF texts (`apps/api/src/billing/locales/de.json`; the titles keep "(TAX INVOICE)" because it is an

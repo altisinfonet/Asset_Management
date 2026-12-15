@@ -7,11 +7,17 @@
     "scheme": "assettracker",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
+    "locales": {
+      "de": "./locales/de.json"
+    },
     "ios": {
       "bundleIdentifier": "app.assettracker.mobile",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {

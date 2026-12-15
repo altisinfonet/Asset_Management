@@ -1,3 +1,4 @@
+import { de } from './messages/de';
 import { en, type Catalogue } from './messages/en';
 
 /**
@@ -14,7 +15,12 @@ export interface Language {
   name: string;
   /** Writing direction; `rtl` needs the mirrored layout (step 3 of the plan) before it is switched on. */
   dir: 'ltr' | 'rtl';
-  /** Shown to people: only when true and a catalogue is set. */
+  /**
+   * Chosen from the phone's own language (before sign-in, or without a server choice): only when true and a
+   * catalogue is set. The server's choice (`Me.effective_language`) needs only the catalogue: it is always a
+   * language the operator switched on. A language stays `false` here while the operator may still have it off
+   * (the phone cannot know that before sign-in).
+   */
   available: boolean;
   catalogue?: Catalogue;
 }
@@ -24,7 +30,7 @@ export const LANGUAGES: readonly Language[] = [
   { code: 'hi', name: 'Hindi', dir: 'ltr', available: false },
   { code: 'es', name: 'Spanish', dir: 'ltr', available: false },
   { code: 'fr', name: 'French', dir: 'ltr', available: false },
-  { code: 'de', name: 'German', dir: 'ltr', available: false },
+  { code: 'de', name: 'German', dir: 'ltr', available: false, catalogue: de },
   { code: 'ar', name: 'Arabic', dir: 'rtl', available: false },
 ];
 
@@ -40,6 +46,16 @@ export function availableLanguage(tag: string | null | undefined): Language | un
   if (!tag) return undefined;
   const code = baseLanguage(tag);
   return LANGUAGES.find((l) => l.code === code && l.available && l.catalogue);
+}
+
+/**
+ * The language of a tag that the phone has texts for, switched on or not: for the server's choice
+ * (`Me.effective_language`), which is always one the operator switched on (GET /v1/languages).
+ */
+export function cataloguedLanguage(tag: string | null | undefined): Language | undefined {
+  if (!tag) return undefined;
+  const code = baseLanguage(tag);
+  return LANGUAGES.find((l) => l.code === code && l.catalogue);
 }
 
 /** Writing direction of any language code, available or not (`ltr` when unknown). */

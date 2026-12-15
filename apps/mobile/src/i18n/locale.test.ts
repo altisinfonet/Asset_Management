@@ -1,4 +1,4 @@
-import { availableLanguage, directionOf, LANGUAGES } from './languages';
+import { availableLanguage, cataloguedLanguage, directionOf, LANGUAGES } from './languages';
 import { readMeLocale, resolveLocale, validLocale } from './locale';
 
 /** A `Me` as the contract of 0.7.2 has it: no language fields. */
@@ -49,10 +49,23 @@ describe('resolveLocale', () => {
     ).toEqual({ language: 'en', locale: 'en-GB', dir: 'ltr' });
   });
 
-  it('a server language that is not switched on yet falls back to English texts', () => {
+  it('a server language the phone has no texts for falls back to English texts', () => {
     expect(
-      resolveLocale({ effective_language: 'hi', effective_locale: 'hi-IN' }, ['en-IN']),
-    ).toEqual({ language: 'en', locale: 'hi-IN', dir: 'ltr' });
+      resolveLocale({ effective_language: 'ar', effective_locale: 'ar-EG' }, ['en-IN']),
+    ).toEqual({ language: 'en', locale: 'ar-EG', dir: 'ltr' });
+  });
+
+  it('German (beta): shown when the server chose it, never from the phone alone', () => {
+    // the server only answers a language the operator switched on
+    expect(
+      resolveLocale({ effective_language: 'de', effective_locale: 'de-AT' }, ['en-IN']),
+    ).toEqual({ language: 'de', locale: 'de-AT', dir: 'ltr' });
+    // signed out: the phone cannot know whether the operator offers German, so English texts
+    expect(resolveLocale(null, ['de-DE'])).toEqual({ language: 'en', locale: 'en-DE', dir: 'ltr' });
+    // the server chose English although the phone is German (German switched off)
+    expect(
+      resolveLocale({ effective_language: 'en', effective_locale: 'de-DE' }, ['de-DE']),
+    ).toEqual({ language: 'en', locale: 'de-DE', dir: 'ltr' });
   });
 });
 
@@ -62,6 +75,8 @@ describe('languages', () => {
     expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toEqual(['en']);
     expect(availableLanguage('en-GB')?.code).toBe('en');
     expect(availableLanguage('fr')).toBeUndefined();
+    expect(availableLanguage('de-DE')).toBeUndefined();
+    expect(cataloguedLanguage('de-DE')?.code).toBe('de');
   });
 
   it('exposes the writing direction (Arabic right to left)', () => {

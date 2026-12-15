@@ -10,10 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TimeZoneSelect } from '@/components/time-zone-select';
+import { LanguageSelect, RegionalFormatSelect } from '@/components/language-select';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
+import { useLanguages } from '@/lib/languages';
 import { currencyCodes, organisationSettingsApi } from '@/lib/onboarding/api';
 import { ORGANISATION_SETTINGS_KEY, useOrganisationSettings } from '@/lib/onboarding/queries';
 
@@ -37,7 +39,7 @@ export function OrganisationForm({
   /** More buttons next to Save (the guide's Skip). */
   extraActions?: ReactNode;
 }) {
-  const { t, locale } = useI18n();
+  const { t, language: displayLanguage } = useI18n();
   const { refresh } = useAuth();
   const client = useQueryClient();
   const settings = useOrganisationSettings();
@@ -45,7 +47,17 @@ export function OrganisationForm({
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [timeZone, setTimeZone] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; currency?: string; timeZone?: string }>({});
+  // [LOCALE] ED-86: the organisation's language and regional format (with the time zone)
+  const languages = useLanguages();
+  const [language, setLanguage] = useState('en');
+  const [locale, setLocale] = useState('en-IN');
+  const [errors, setErrors] = useState<{
+    name?: string;
+    currency?: string;
+    timeZone?: string;
+    language?: string;
+    locale?: string;
+  }>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -55,12 +67,14 @@ export function OrganisationForm({
     setName(loaded.value.name);
     setCurrency(loaded.value.base_currency);
     setTimeZone(loaded.value.time_zone);
+    setLanguage(loaded.value.language ?? 'en');
+    setLocale(loaded.value.locale ?? 'en-IN');
   }, [loaded]);
 
   const options = useMemo(() => {
     let names: Intl.DisplayNames | undefined;
     try {
-      names = new Intl.DisplayNames([locale], { type: 'currency' });
+      names = new Intl.DisplayNames([displayLanguage], { type: 'currency' });
     } catch {
       names = undefined;
     }
@@ -71,7 +85,7 @@ export function OrganisationForm({
       const label = names?.of(code);
       return { value: code, label: label && label !== code ? `${code} - ${label}` : code };
     });
-  }, [locale, loaded]);
+  }, [displayLanguage, loaded]);
 
   const showName = fields !== 'currency';
   const showCurrency = fields !== 'name';
@@ -94,6 +108,7 @@ export function OrganisationForm({
           name: showName ? trimmed : loaded.value.name,
           base_currency: showCurrency ? currency : loaded.value.base_currency,
           ...(showTimeZone && timeZone ? { time_zone: timeZone } : {}),
+          ...(showTimeZone ? { language, locale } : {}),
         },
         loaded.etag,
       );
@@ -107,11 +122,19 @@ export function OrganisationForm({
         setFormError({ ...ui, detail: t('organisationEdit.changedElsewhere') });
         return;
       }
-      const byField: { name?: string; currency?: string; timeZone?: string } = {};
+      const byField: {
+        name?: string;
+        currency?: string;
+        timeZone?: string;
+        language?: string;
+        locale?: string;
+      } = {};
       for (const fe of ui.fieldErrors) {
         if (fe.pointer === '/name') byField.name = fe.message;
         if (fe.pointer === '/base_currency') byField.currency = fe.message;
         if (fe.pointer === '/time_zone') byField.timeZone = fe.message;
+        if (fe.pointer === '/language') byField.language = fe.message;
+        if (fe.pointer === '/locale') byField.locale = fe.message;
       }
       setErrors(byField);
       setFormError(
@@ -188,6 +211,47 @@ export function OrganisationForm({
             </div>
           )}
         </Field>
+      ) : null}
+      {showTimeZone ? (
+        <>
+          <Field
+            label={t('language.label')}
+            required
+            hint={t('language.organisationLanguageHint')}
+            error={errors.language}
+          >
+            {(control) => (
+              <div data-testid="org-language">
+                <LanguageSelect
+                  id={control.id}
+                  aria-describedby={control['aria-describedby']}
+                  languages={languages}
+                  value={language}
+                  invalid={!!errors.language}
+                  onChange={setLanguage}
+                />
+              </div>
+            )}
+          </Field>
+          <Field
+            label={t('language.regionalFormat')}
+            required
+            hint={t('language.organisationLocaleHint')}
+            error={errors.locale}
+          >
+            {(control) => (
+              <div data-testid="org-locale">
+                <RegionalFormatSelect
+                  id={control.id}
+                  aria-describedby={control['aria-describedby']}
+                  value={locale}
+                  invalid={!!errors.locale}
+                  onChange={setLocale}
+                />
+              </div>
+            )}
+          </Field>
+        </>
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" loading={saving}>

@@ -64,6 +64,8 @@ export function OperatorShell({ children }: { children: ReactNode }) {
     { href: routes.operatorSignups, label: t('operatorPlan.signups.nav') },
     // ED-85: the payment providers and the routing rules
     { href: routes.operatorPaymentProviders, label: t('operatorPayments.nav') },
+    // ED-86: the languages customers may choose
+    { href: routes.operatorLanguages, label: t('operatorLanguages.title') },
     // ED-83: the Contact support messages of every organisation
     { href: routes.operatorSupportRequests(), label: t('operatorSupportRequests.nav') },
     { href: routes.operatorAudit(), label: t('operator.nav.audit') },

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { PersonalLanguage } from '@/components/account/personal-language';
 import { PersonalTimeZone } from '@/components/account/personal-time-zone';
 import { AccessDenied } from '@/components/auth/access-denied';
 import { PageHeader } from '@/components/page-header';
@@ -127,6 +128,7 @@ export function SecurityScreen() {
 
       <div className="flex max-w-3xl flex-col gap-6">
         <PersonalTimeZone />
+        <PersonalLanguage />
         <section
           aria-labelledby="security-mfa"
           className="rounded-lg border border-border bg-surface p-4"

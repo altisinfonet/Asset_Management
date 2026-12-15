@@ -194,6 +194,8 @@ export const routes = {
   operatorSignups: '/operator/signups',
   /** ED-85: the payment providers (keys, test, enable) and the routing rules of new checkouts. */
   operatorPaymentProviders: '/operator/payment-providers',
+  /** ED-86: the languages customers may choose. */
+  operatorLanguages: '/operator/languages',
   /** The organisations list, optionally searched (`?q=`: name, slug or owner email). */
   operatorOrganisations: (q?: string) => (q ? `/operator?q=${encodeURIComponent(q)}` : '/operator'),
   /** ED-83: the Contact support messages of every organisation, optionally of one (`?organisation=`). */

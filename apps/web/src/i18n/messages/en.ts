@@ -36,6 +36,7 @@ import { accountDeletionMessages } from './account-deletion';
 import { supportMessages } from './support';
 import { helpMessages } from './help';
 import { timeZoneMessages } from './time-zones';
+import { languageMessages } from './languages';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -615,6 +616,7 @@ export const en = {
   ...supportMessages,
   ...helpMessages,
   ...timeZoneMessages,
+  ...languageMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

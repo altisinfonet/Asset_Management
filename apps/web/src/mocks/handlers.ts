@@ -41,6 +41,13 @@ import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
 import { operatorSupportRequestHandlers } from './operator-support-requests';
 import { operatorPaymentProviderHandlers } from './operator-payment-providers';
+import {
+  checkRegional,
+  languageHandlers,
+  meRegional,
+  personalRegional,
+  setPersonalRegional,
+} from './language-handlers';
 import { pendingSignupLogin, planHandlers } from './plan-handlers';
 import {
   currentOrganisationKey,
@@ -107,6 +114,9 @@ function toUser(user: MockUser): User {
     display_name: user.display_name,
     status: 'active',
     timezone: personalZone(user.email),
+    // ED-86: the person's own language and regional format (null = the organisation's)
+    language: personalRegional(user.email).language,
+    locale: personalRegional(user.email).locale,
     role_assignments: assignmentsOf(user),
     mfa_enabled: user.mfa,
   };
@@ -123,8 +133,12 @@ function buildMe(account: MockUser): Me {
   const key = currentOrganisationKey();
   const override = key ? organisationOverride(key) : undefined;
   const organisationZone = override?.time_zone ?? DEFAULT_TIME_ZONE;
+  const regional = meRegional(user.email, key);
   return {
     user: toUser(user),
+    // ED-86: the language and regional format the app shows (own, else the organisation's)
+    effective_language: regional.effective_language as Me['effective_language'],
+    effective_locale: regional.effective_locale,
     // ED-84: the zone the app shows times in (the person's own, else the organisation's)
     effective_time_zone: effectiveTimeZone(personalZone(user.email), organisationZone),
     tenant: {
@@ -134,6 +148,8 @@ function buildMe(account: MockUser): Me {
       name: override?.name ?? organisation?.name ?? user.tenantName,
       base_currency: override?.base_currency ?? 'USD',
       time_zone: organisationZone,
+      language: regional.organisation.language as Me['tenant']['language'],
+      locale: regional.organisation.locale,
       branding: { logo_url: null, accent_color: null },
     },
     permissions: user.permissions,
@@ -373,6 +389,7 @@ export const handlers: HttpHandler[] = [
   ...operatorSupportRequestHandlers,
   // ED-85: the payment providers and the routing rules of the operator console
   ...operatorPaymentProviderHandlers,
+  ...languageHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,
   // M5-LIC: software licences and the expiry alert settings
@@ -515,7 +532,9 @@ export const handlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body !== 'object') return problem(400, 'bad-request', 'Malformed JSON');
-    const unknown = Object.keys(body).filter((k) => k !== 'timezone');
+    const unknown = Object.keys(body).filter(
+      (k) => k !== 'timezone' && k !== 'language' && k !== 'locale',
+    );
     if (unknown.length > 0) {
       return problem(422, 'validation', 'Validation failed', {
         errors: unknown.map((k) => ({ pointer: `/${k}`, message: 'Unrecognized key' })),
@@ -543,6 +562,15 @@ export const handlers: HttpHandler[] = [
         state.timezones = { ...state.timezones, [guard.user.email.toLowerCase()]: zone };
       });
     }
+    // ED-86: the person's own language and regional format
+    const regional = checkRegional(body, true);
+    if (regional.errors.length > 0) {
+      return problem(422, 'validation', 'Validation failed', { errors: regional.errors });
+    }
+    setPersonalRegional(guard.user.email, {
+      ...(regional.language !== undefined ? { language: regional.language } : {}),
+      ...(regional.locale !== undefined ? { locale: regional.locale } : {}),
+    });
     return HttpResponse.json(buildMe(guard.user));
   }),
 

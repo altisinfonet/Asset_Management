@@ -50,7 +50,7 @@ export function AttachmentsPanel({
   kind = 'document',
   pictureId,
 }: AttachmentsPanelProps) {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, locale } = useI18n();
   const { toast } = useToast();
   const client = useQueryClient();
   const [removing, setRemoving] = useState<Attachment | null>(null);
@@ -154,7 +154,7 @@ export function AttachmentsPanel({
                   ) : null}
                 </p>
                 <p className="text-sm text-muted">
-                  {formatBytes(file.size_bytes)}
+                  {formatBytes(file.size_bytes, locale)}
                   {' - '}
                   {t(`files.kinds.${file.kind}`)}
                   {' - '}

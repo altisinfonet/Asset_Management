@@ -1298,7 +1298,20 @@ const exportHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const body = await readBody(request);
     if (!body) return fail('bad-request', { detail: 'Malformed JSON body' });
-    const errors = rejectUnknown(body, ['resource', 'format', 'filters', 'columns']);
+    const errors = rejectUnknown(body, [
+      'resource',
+      'format',
+      'filters',
+      'columns',
+      'value_format',
+    ]);
+    // ED-86: iso (default) or regional
+    if (
+      body.value_format !== undefined &&
+      !['iso', 'regional'].includes(String(body.value_format))
+    ) {
+      errors.push({ pointer: '/value_format', message: 'Invalid option', code: 'invalid_value' });
+    }
     const resource = String(body.resource);
     if (!(resource in READ_PERMISSION)) {
       errors.push({ pointer: '/resource', message: 'Invalid option', code: 'invalid_value' });

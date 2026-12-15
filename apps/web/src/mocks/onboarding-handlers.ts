@@ -2,6 +2,7 @@ import type { components } from '@assettracker/api-client';
 import { DEFAULT_TIME_ZONE, initialTimeZone, normaliseTimeZone } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_FRESH_TENANT } from './fixtures';
+import { checkRegional, organisationRegional, setOrganisationRegional } from './language-handlers';
 import { checkIfMatch, etagOf, problem, requireSession } from './http';
 import { sessionOrganisation } from './org-switch-handlers';
 import { findUser, loadState, onMockReset } from './state';
@@ -195,9 +196,16 @@ export const onboardingHandlers: HttpHandler[] = [
   http.get('/v1/settings/organisation', ({ request }) => {
     const guard = requireSession(request, { permission: PERMISSION });
     if (!guard.ok) return guard.response;
-    const record = recordOf(currentOrganisation()!);
+    const org = currentOrganisation()!;
+    const record = recordOf(org);
     return HttpResponse.json(
-      { name: record.name, base_currency: record.base_currency, time_zone: zoneOf(record) },
+      {
+        name: record.name,
+        base_currency: record.base_currency,
+        time_zone: zoneOf(record),
+        // ED-86
+        ...organisationRegional(org.key),
+      },
       { headers: { etag: etagOf(record.version) } },
     );
   }),
@@ -205,7 +213,8 @@ export const onboardingHandlers: HttpHandler[] = [
   http.put('/v1/settings/organisation', async ({ request }) => {
     const guard = requireSession(request, { mutation: true, permission: PERMISSION });
     if (!guard.ok) return guard.response;
-    const record = recordOf(currentOrganisation()!);
+    const org = currentOrganisation()!;
+    const record = recordOf(org);
     const stale = checkIfMatch(request, record.version);
     if (stale) return stale;
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -234,16 +243,32 @@ export const onboardingHandlers: HttpHandler[] = [
         });
       } else zone = normalised;
     }
+    // ED-86: optional; left out = unchanged
+    const regional = checkRegional(body ?? {}, false);
+    errors.push(...regional.errors);
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
-    if (name !== record.name || currency !== record.base_currency || zone !== zoneOf(record)) {
+    const before = organisationRegional(org.key);
+    const nextRegional = {
+      language: regional.language ?? before.language,
+      locale: regional.locale ?? before.locale,
+    };
+    const regionalChanged =
+      nextRegional.language !== before.language || nextRegional.locale !== before.locale;
+    if (
+      name !== record.name ||
+      currency !== record.base_currency ||
+      zone !== zoneOf(record) ||
+      regionalChanged
+    ) {
       record.name = name;
       record.base_currency = currency;
       record.time_zone = zone;
       record.version += 1;
+      if (regionalChanged) setOrganisationRegional(org.key, nextRegional);
       save();
     }
     return HttpResponse.json(
-      { name: record.name, base_currency: record.base_currency, time_zone: zone },
+      { name: record.name, base_currency: record.base_currency, time_zone: zone, ...nextRegional },
       { headers: { etag: etagOf(record.version) } },
     );
   }),

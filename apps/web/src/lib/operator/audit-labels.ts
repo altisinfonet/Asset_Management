@@ -41,6 +41,8 @@ export const OPERATOR_ACTION_GROUPS = {
     // 0.7.2: an operator's refund of a paid payment
     'operator.billing.payment_refunded',
   ],
+  // ED-86: a language switched on or off
+  languages: ['operator.language.updated'],
   support: [
     'operator.support.session_started',
     'operator.support.request',

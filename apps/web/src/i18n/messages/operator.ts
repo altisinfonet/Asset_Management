@@ -223,6 +223,8 @@ export const operatorMessages = {
         billing_routing_updated: 'Changed the payment routing rules',
         billing_payment_refunded: 'Refunded a payment',
         billing_payment_refunded_failed: 'Refund not made',
+        // ED-86
+        language_updated: 'Changed a language',
         support_session_started: 'Started support session',
         support_session_started_failed: 'Support session refused',
         support_session_ended: 'Support session ended',
@@ -238,6 +240,7 @@ export const operatorMessages = {
         organisations: 'Organisations',
         plans: 'Plans and billing',
         payments: 'Payment providers',
+        languages: 'Languages',
         support: 'Support',
         data: 'Data retention',
       },

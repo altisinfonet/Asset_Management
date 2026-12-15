@@ -2,7 +2,8 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import { I18nProvider } from '@/i18n';
+import { DocumentLanguage, I18nProvider } from '@/i18n';
+import { sessionRegional, useAnonymousRegional } from '@/lib/languages';
 import { sessionZones } from '@/lib/time-zone';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
 import { createQueryClient } from '@/lib/query-client';
@@ -37,13 +38,21 @@ export function Providers({ children }: { children: ReactNode }) {
 
 /**
  * ED-84: times are shown in the signed-in person's effective zone (their own, else the organisation's), not the
- * browser's; before sign-in, the browser's.
+ * browser's; before sign-in, the browser's. ED-86: texts in the person's effective language and dates and numbers in
+ * their effective regional format (`Me`); before sign-in, the language chosen on the sign-in page or the browser's.
  */
 export function SessionI18n({ children }: { children: ReactNode }) {
   const { me } = useAuth();
-  const timeZone = me ? sessionZones(me).effective : undefined;
+  // the list of languages is read only while nobody is signed in (`Me` decides afterwards)
+  const anonymous = useAnonymousRegional(!me);
+  const regional = me ? sessionRegional(me) : anonymous;
   return (
-    <I18nProvider locale="en" timeZone={timeZone}>
+    <I18nProvider
+      locale={regional.locale}
+      language={regional.language}
+      timeZone={me ? sessionZones(me).effective : undefined}
+    >
+      <DocumentLanguage language={regional.language} />
       {children}
     </I18nProvider>
   );

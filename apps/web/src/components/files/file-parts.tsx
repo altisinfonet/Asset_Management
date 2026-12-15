@@ -189,7 +189,7 @@ export function UploadList({
   /** The organisation's upload cap, to word a "too large" refusal. */
   limit?: number;
 }) {
-  const { t, formatNumber } = useI18n();
+  const { t, formatNumber, locale } = useI18n();
   if (items.length === 0) return null;
   return (
     <ul
@@ -221,7 +221,7 @@ export function UploadList({
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-base font-medium">{item.file.name}</p>
-                <p className="text-sm text-muted">{formatBytes(item.file.size)}</p>
+                <p className="text-sm text-muted">{formatBytes(item.file.size, locale)}</p>
               </div>
               <StatusText item={item} formatNumber={formatNumber} />
               {active ? (

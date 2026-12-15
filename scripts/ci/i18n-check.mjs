@@ -49,6 +49,13 @@ export const SETS = [
     exportName: 'en',
     dir: 'apps/api/src/billing/locales',
   },
+  {
+    // the public website (apps/site): its pages in every language (0.8.1)
+    name: 'site',
+    source: 'apps/site/src/i18n/messages/en.ts',
+    exportName: 'en',
+    dir: 'apps/site/src/i18n/locales',
+  },
 ];
 
 const PLURAL_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];
@@ -188,6 +195,11 @@ function hookTypeScript() {
         }
       }
       return next(specifier, context);
+    },
+    // an ES module also in a package without `"type": "module"` (apps/site), without Node's reparse warning
+    load(url, context, next) {
+      if (url.endsWith('.ts')) return next(url, { ...context, format: 'module-typescript' });
+      return next(url, context);
     },
   });
 }

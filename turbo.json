@@ -48,7 +48,8 @@
         "$TURBO_ROOT$/docs/guides/**",
         "$TURBO_ROOT$/docs/02_product_plan.md",
         "$TURBO_ROOT$/apps/api/src/control-plane/plans.ts",
-        "$TURBO_ROOT$/apps/web/src/i18n/messages/account-deletion.ts"
+        "$TURBO_ROOT$/apps/web/src/i18n/messages/account-deletion.ts",
+        "$TURBO_ROOT$/packages/schemas/src/languages.ts"
       ]
     },
     "test:e2e": {

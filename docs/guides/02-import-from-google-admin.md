@@ -19,7 +19,7 @@ category (needs permission to manage the catalogue) and the departments of new o
   and the dry run lists those rows under **Errors** with "No person named ...". Choose **Leave it empty** for an address
   to import that device without an assignee. Import your students and staff
   first (see [Schools (K-12)](08-schools-k12-mapping.md); use the **People** kind in the same wizard), matched by their
-  e-mail address.
+  email address.
 - **Know what it will create.** The first import creates the **Chromebook** category and a set of custom fields for it
   (OS version, platform version, firmware version, last sync, annotated location, organisational unit, MAC address,
   Ethernet MAC address, IP address, boot mode, auto-update expiration). Models are created as needed, and each
@@ -35,7 +35,7 @@ category (needs permission to manage the catalogue) and the departments of new o
 1. Sign in to the Google Admin console as an administrator.
 2. Open **Devices**, then **Chrome**, then **Devices**.
 3. Narrow the list if you want only some devices (for example one organisational unit), then use the **Export**
-   button above the list and choose the CSV download. Google may send the file to your Google Drive or by e-mail.
+   button above the list and choose the CSV download. Google may send the file to your Google Drive or by email.
    (Google changes the wording of its console from time to time. What you need is the device list as a CSV file.)
 4. Do not edit the file. The tracker reads Google's own column titles, such as **Serial number**, **Status**, **Model**
    and **Org unit path**.
@@ -130,7 +130,7 @@ updated. An asset that is checked out to somebody keeps its status. When no devi
 | What you see                                                                                            | What to do                                                                                                                                            |
 | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Starting this import creates the Chromebook category … That needs permission to manage the catalogue." | Ask an Administrator or an Asset manager to run the first import (a site-limited role cannot create the category).                                                              |
-| A row says "No person named ..." for the **User** (an error)                                            | That person is not in **People** yet, or the e-mail address is different. Import the people first, or fix the address, and run the import again; or choose **Leave it empty** for that address on **Match values**. |
+| A row says "No person named ..." for the **User** (an error)                                            | That person is not in **People** yet, or the email address is different. Import the people first, or fix the address, and run the import again; or choose **Leave it empty** for that address on **Match values**. |
 | A device shows **Retired**                                                                              | It was **DISABLED** or **DEPROVISIONED** in Google. Re-enable it in Google and import again, or change its status in the register.                    |
 | Devices have no asset tag you recognise                                                                 | Their **Asset ID** was empty in Google. The tracker gave them the next number of your tag numbering. Fill in the Asset ID in Google and import again. |
 | New departments such as **Students / Grade 9** or **Staff** appeared                                    | They come from the **Org unit path**. Rename or merge them under **Departments**, or map the units to existing departments in **Match values**.       |

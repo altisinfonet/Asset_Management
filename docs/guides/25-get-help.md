@@ -21,7 +21,7 @@ The page has four parts: **Contact support**, **Email us**, **If we need to look
 1. Choose the **Subject**: **Question**, **Something is not working**, **Billing** or **Other**.
 2. Write your **Message**: what you were doing, what you expected and what happened. At least 10 and at most 5,000
    characters. If an asset, a person or a page is involved, name it (an asset tag, a person's name).
-3. **You may reply to** shows the email address you sign in with: that is where we answer.
+3. **Your email address** shows the address you sign in with: that is where we reply.
 4. Press **Send message** (on the phone **Send**).
 
 The page then says **We received your message SR-XXXXXXXX** and **We reply by email to** your address. You also get an

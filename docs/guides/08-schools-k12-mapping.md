@@ -11,7 +11,7 @@ where, how to set it up, and how it looks at the loaner desk.
 
 | In the school                            | In the Asset Tracker                                                                                                                                                                                               |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Student ID** (the number on the badge) | The person's **Employee or student number** (the **Number** column in People). The loaner desk finds the student when you scan or type it. The e-mail address works too. Set the person's **Kind** to **Student**. |
+| **Student ID** (the number on the badge) | The person's **Employee or student number** (the **Number** column in People). The loaner desk finds the student when you scan or type it. The email address works too. Set the person's **Kind** to **Student**. |
 | **Homeroom or class**                    | The person's **Department** (one department per homeroom, or per grade), or the person's **Home location** (the room).                                                                                             |
 | **Device number**                        | The asset's **Asset tag** (for example `CB-014`). The tag is what the label shows and what the desk scans.                                                                                                         |
 | **Cart number**                          | A **custom field** on the device category (Settings, **Custom fields**), or simply the **name of the loaner pool** ("Cart 3").                                                                                     |
@@ -27,12 +27,12 @@ page](../getting-started.md#loaner-pools-in-a-school-m2-wave-3-loaners-menu).
 ## Before you start
 
 - **Your student list** as a spreadsheet, with a student number and a homeroom for everyone. An export from your student
-  information system is fine. If you do not want the e-mail addresses of children in the tracker, leave the column out:
+  information system is fine. If you do not want the email addresses of children in the tracker, leave the column out:
   people are told apart by their number then.
 - **Your device list** with a tag for every device. A tag such as `CB-014` is easy to read on a label. See
   [Import your spreadsheet](01-import-your-spreadsheet.md), or
   [Import from Google Admin](02-import-from-google-admin.md) for Chromebooks.
-- **Decide on the privacy rule.** The tracker never e-mails students unless you say so (see step 5).
+- **Decide on the privacy rule.** The tracker never emails students unless you say so (see step 5).
 
 ## Steps
 
@@ -56,7 +56,7 @@ Put your columns like this in step 3 of the wizard ("Match columns"):
 | Homeroom                                                        | Department      |
 | (a column that says "student" on every row, or set the default) | Kind            |
 
-Students are matched by e-mail address first and by number second, so running the import again later updates them
+Students are matched by email address first and by number second, so running the import again later updates them
 instead of making doubles. Departments that do not exist are created. **Run the dry run, read it, then import.** The
 wizard is the same as in [Import your spreadsheet](01-import-your-spreadsheet.md).
 
@@ -89,16 +89,16 @@ are:
 - **Who may borrow**: tick **Students** (and **Employees** if teachers may borrow from the same cart). Only people whose
   **Kind** is among those can borrow.
 
-### 5. Decide who gets reminder e-mails
+### 5. Decide who gets reminder emails
 
-Students have no login, so they cannot see the bell in the tracker. The pool's setting **E-mail borrowers who have no
-login** decides whether they get an e-mail instead:
+Students have no login, so they cannot see the bell in the tracker. The pool's setting **Email borrowers who have no
+login** decides whether they get an email instead:
 
-- **Automatic** (the default): staff, contractors and external people are e-mailed, **students are not**.
-- **Always, students too**: students are e-mailed if they have an address on file.
+- **Automatic** (the default): staff, contractors and external people are emailed, **students are not**.
+- **Always, students too**: students are emailed if they have an address on file.
 - **Never**: nobody without a login.
 
-![A cart that lends to students only, and does not e-mail them](img/08-pool-students.png)
+![A cart that lends to students only, and does not email them](img/08-pool-students.png)
 
 Overdue loans always also go to the pool's **Owner**, or if there is none to the people who manage loaners, whatever you
 choose here. So a teacher can call the student.
@@ -118,7 +118,7 @@ name). The due date comes from the pool.
 | "… is not one of the people this pool lends to." | The student's **Kind** is not **Student**, or the pool's **Who may borrow** does not include students.                        |
 | The import says "not found" for the department   | In the wizard, set **When a department matches nothing** to **Create it**, or add the department first.                       |
 | Two students share a number                      | A number must be unique in your organisation, so the second student is refused. Fix the list.                                 |
-| A parent asks why their child gets mail          | Open the cart under **Loaners**, **Pools**, **Edit**, and set **E-mail borrowers who have no login** to **Never**.            |
+| A parent asks why their child gets mail          | Open the cart under **Loaners**, **Pools**, **Edit**, and set **Email borrowers who have no login** to **Never**.            |
 | A student left the school                        | Open them in **People**, **Edit**, and set **Status** to **Inactive**. They can no longer borrow; the history stays.          |
 | New school year: new homerooms                   | Rename the departments, or add new ones and change each student's **Department**, or re-run the import: it updates by number. |
 

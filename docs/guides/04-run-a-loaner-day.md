@@ -12,7 +12,7 @@ open to Technicians. Everybody else can look at the dashboard.
 
 - **The devices are in the register, with tags and labels.** See [Import your spreadsheet](01-import-your-spreadsheet.md)
   and [Print and apply labels](03-print-and-apply-labels.md). The desk finds a device by the tag (or the label's code).
-- **The borrowers are in People.** The desk finds a person by a scanned card or by typing a name, an e-mail address or a
+- **The borrowers are in People.** The desk finds a person by a scanned card or by typing a name, an email address or a
   number. For students the number is the **Employee or student number**; see
   [Schools (K-12)](08-schools-k12-mapping.md).
 - **A device that is not deployable cannot be lent.** A device that is **In repair**, **Broken** or **Retired** is
@@ -49,7 +49,7 @@ Press **New pool** and fill in the window **New loaner pool**:
 - **Who may borrow**: tick the kinds of people (**Employees**, **Students**, **Contractors**, **External people**) the pool
   lends to. Tick none to lend to everyone.
 - **Owner**: the person who is also told about overdue loans of this pool.
-- **E-mail borrowers who have no login**: see "Reminders" below.
+- **Email borrowers who have no login**: see "Reminders" below.
 - **Lend devices from this pool**: untick to pause the pool.
 
 Press **Create pool**.
@@ -94,7 +94,7 @@ the window shows what each did; **Close** when you are done. The camera needs th
 1. Choose the pool in **Lend from**.
 2. **Scan each device** (or type its tag and press Enter). The devices appear in a list. Remove a wrong one with the
    **x** next to it.
-3. **Scan the borrower's card**, or type a name, e-mail address or number in **Borrower** and press Enter. If several
+3. **Scan the borrower's card**, or type a name, email address or number in **Borrower** and press Enter. If several
    people match, choose from the list. **Change borrower** starts again.
 4. Check the **Due date**. It is already filled in from the pool ("The pool lends for 3 days. The latest date the pool
    allows is Dec 5, 2026."). Change it with the date box or the buttons.
@@ -142,7 +142,7 @@ The device goes back to the pool's **Home location**.
 Open **Loaners**. At the top, the numbers for all pools together: **In pools**, **Available**, **On loan** and
 **Overdue loans**. Each pool has a card with its own **Available**, **On loan**, **Overdue loans** and **Due today**.
 
-Under it, **Overdue loans** lists every overdue device with the borrower, how to reach them (e-mail and number) and **how
+Under it, **Overdue loans** lists every overdue device with the borrower, how to reach them (email and number) and **how
 late** it is. Use the list above the table to look at one pool. **Recent activity** shows the last loans and returns.
 
 ![The loaner dashboard](img/04-dashboard.png)
@@ -167,7 +167,7 @@ Once a day, at about 08:00 in your organisation's time zone, the tracker looks a
 - **Overdue**: sent every day while the device is out, with firmer words after 7 and 14 days. It goes to the borrower
   **and** to the pool's owner (or, if the pool has no owner, to everybody who may manage loaners).
 
-Where the reminders show up: in the **bell** at the top of the page, and by e-mail. Each person chooses in the **User
+Where the reminders show up: in the **bell** at the top of the page, and by email. Each person chooses in the **User
 menu** (their name, top right), **Notification settings**, whether **Loan overdue** and **Loan due soon** arrive **Right
 away**, as a **Daily summary**, or **Off**.
 
@@ -175,16 +175,16 @@ away**, as a **Daily summary**, or **Off**.
 
 ![Notification settings](img/04-notification-settings.png)
 
-**Borrowers who have no login** (most students) cannot see the bell, so they can only get an e-mail. Whether they do is
-decided per pool, under **E-mail borrowers who have no login**:
+**Borrowers who have no login** (most students) cannot see the bell, so they can only get an email. Whether they do is
+decided per pool, under **Email borrowers who have no login**:
 
-| Choice                                                              | Who is e-mailed                                                                     |
+| Choice                                                              | Who is emailed                                                                     |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Automatic: employees, contractors and external people, not students | Everyone with an e-mail address, **except students**. This is the default.          |
-| Always, students too                                                | Every borrower who has an e-mail address, students included.                        |
+| Automatic: employees, contractors and external people, not students | Everyone with an email address, **except students**. This is the default.          |
+| Always, students too                                                | Every borrower who has an email address, students included.                        |
 | Never                                                               | Nobody without a login. Overdue loans still go to the owner or the loaner managers. |
 
-The mail has no link (they cannot sign in) and says the same as the bell message. Someone without an e-mail address is
+The mail has no link (they cannot sign in) and says the same as the bell message. Someone without an email address is
 simply not mailed. The default protects pupils' and parents' mailboxes; choose **Always** only when the school has agreed
 to it.
 
@@ -203,7 +203,7 @@ to it.
 | "This pool is switched off and lends nothing."              | Edit the pool and tick **Lend devices from this pool**.                                                                             |
 | "No device of this pool is free."                           | Everything is out. Check **Overdue loans** and call the borrowers.                                                                  |
 | "The new date must be later than the current one."          | Choose a later date when extending.                                                                                                 |
-| Nobody got a reminder                                       | Check that the borrower has an e-mail address, that the pool's e-mail setting allows it, and that **Remind the borrower** is not 0. |
+| Nobody got a reminder                                       | Check that the borrower has an email address, that the pool's email setting allows it, and that **Remind the borrower** is not 0. |
 
 ## Related guides
 

@@ -37,6 +37,25 @@ A text may contain placeholders in braces: `Hello {name}`. A translation keeps *
 text, spelled exactly the same, and adds none; it may move them anywhere in the sentence. Values come already
 formatted (a date in the reader's regional format, an amount with its currency), so a translation never formats them.
 
+## Whole sentences
+
+A text is a whole sentence: never glue a translated piece, a label and a colon, or a value and a unit together in
+code, because word order, punctuation and agreement differ per language. Found by the translators in 0.8.1 (fixed in
+0.8.2):
+
+| Not this | But this |
+| --- | --- |
+| `` `${t('loan')}: ${holder}` `` | `dashboard.overduePanel.loanHolder`: "Loan: {name}" |
+| `{count}` + `t('left')` | `lowLeft_one` / `_other`: "Low stock: {count} left, minimum {min}" |
+| "{tag} marked {result}." with a translated `{result}` | one sentence per result |
+| "Create one ... or under" + a separate link | "Create one with New category, or under {link}." (the link's words are another key) |
+| "... (in 10 days)" built in English by the API | `notification.when.in_days_one` / `_other`, written per recipient |
+| "payments above ₹15,000", "18 % GST", "3 months" | `{limit}`, `{rate}`, `{count}` filled from the real values, formatted by `Intl` |
+
+Typed numbers follow the person's regional format too: `apps/web/src/lib/number-input.ts` (and the phone's
+`src/lib/amount.ts`) read the locale's decimal separator and grouping and refuse input that could be read two ways;
+an example in a text is a placeholder (`{example}`), never a fixed "1250.00".
+
 ## Plurals
 
 A text that depends on a number has one key per plural form: `selected_one` ("1 row selected") and `selected_other`

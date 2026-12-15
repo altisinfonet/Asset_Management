@@ -109,6 +109,18 @@ While that currency has **no price at all**, the customer pays in **INR** (`FALL
 has some, a plan or period without a price in it is not available (`checkout-unavailable` before anything is recorded;
 the plan page says "Not available in your currency"). `GET /v1/plan` answers the `currency` and the prices in it.
 
+**The public price list** (0.8.1, `billing/public-prices.controller.ts`): `GET /v1/public/prices` (tag Billing, no
+sign-in, no private data) answers every priced currency (INR first) with its four list prices in minor units before
+tax and `tax` (`gst` for INR, `local` otherwise), and the `currency` a country pays in (`?country=DE`; left out:
+`BILLING_DEFAULT_COUNTRY`), worked out by the checkout's own `resolveCurrency` over the same rows and exceptions, so
+the INR fallback is the same. The public website reads it in the visitor's browser (the region of the browser
+language is the country) and shows those prices in that currency, with a currency switcher; so the website shows what
+a checkout charges. `Cache-Control: public, max-age=300` and a weak `ETag` (`If-None-Match`: `304`): a change in the
+console reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` only for the origins of `SITE_URL`
+(the website, comma-separated; default the site's dev server `http://localhost:3005`; a simple GET, no preflight).
+Limited per address: `BILLING_PUBLIC_MAX_PER_IP` in a throttle window, its own count (`public-prices:ip:`), `429`
+with `Retry-After` (the CORS header is on the `429` too, so the website sees it and keeps its fallback).
+
 **Price changes** (`priceChange`, `renewalAmount`, pure, the clock injected in the tests). New checkouts pay the list
 price at once. Measured against what existing subscriptions pay today:
 
@@ -306,7 +318,7 @@ paying country, an increase's notice then the renewals with the clock injected, 
 provider, an approval through another provider, Create an organisation; it prices only XTS, ISO 4217's test code, and
 its own test countries, so the suites running beside it keep paying INR),
 `apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`),
-`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment); unit tests `engine.test.ts`, `prices.test.ts` (currency resolution, notice timing, the provider chosen),
+`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment), `apps/api/test/billing/public-prices.e2e.test.ts` (0.8.1, AUDIT B.104: the public price list, the currency of a country as the checkout's, cache headers and ETag, CORS, the per-address limit; it prices only XBB and its own countries) and unit `public-prices.test.ts`; unit tests `engine.test.ts`, `prices.test.ts` (currency resolution, notice timing, the provider chosen),
 `razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.

@@ -5065,3 +5065,13 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      increase is debited automatically.
   4. **Provider logos** at checkout. Recommendation: names only until the providers' brand guidelines are checked.
 - **Milestone.** International plan step 1 (unreleased, in 0.8.0).
+- **Amendment 2026-12-15 (0.8.1): the website shows the price list.** The founder saw the web app charge ₹3,491 (the
+  console's price) while the website said ₹3,499 (its own `PRICES_INR`). The website (a static export with no server)
+  now reads the same list in the visitor's browser: `GET /v1/public/prices` (tag Billing, public, read-only; every
+  priced currency with its list prices before tax and `tax` `gst` or `local`, and the currency of `?country=` by the
+  checkout's own `resolveCurrency`, the INR fallback included; `Cache-Control: public, max-age=300`, a weak ETag,
+  CORS only for `SITE_URL`'s origins, `BILLING_PUBLIC_MAX_PER_IP` per address). The visitor's country is the region of
+  the browser language (`en-IN` IN, `de-DE` DE); a currency switcher offers every priced currency and is remembered in
+  the browser; "+ GST" only for INR, a neutral "local taxes are added at checkout" otherwise. `PRICES_INR` stays as the
+  fallback in the static HTML (shown first, kept when the API cannot be reached). Rejected: fetching at build time
+  only (prices would lag the console until the next deploy) and a website server (the site stays static). AUDIT B.104.

@@ -115,8 +115,15 @@ may use `{product}` (the product name, never translated nor written out), `{emai
   links. The site has no operator switch: a language is live with the deploy, so it stays in `BETA_LANGUAGES`
   (a note on each page, with a link to the English page) until its review is done.
 - **Not translated:** the help guides (`docs/guides`, English until the app's translations are reviewed; the guide
-  list says so), the plan names (Free, Starter, Pro, Enterprise), the product name. Prices stay in rupees before GST in
-  every language (the site does not read the operator's price list).
+  list says so), the plan names (Free, Starter, Pro, Enterprise), the product name.
+- **Prices are not fixed texts** (0.8.1): the pricing page and the home page's plans show the app's prices, read by
+  the visitor's browser from the API's public price list (`GET /v1/public/prices`) and shown in the visitor's currency
+  (`src/lib/live-prices.ts`, `src/components/live-prices.tsx`), formatted by `Intl` in the page language
+  (`NUMBER_LOCALES` of `languages.ts`: `₹3,499` in English, `39 €` in German). The words around them are texts:
+  `pricing.table.perMonth` / `perYear` ("a month"), `prices.plusGst` ("+ GST", only after an INR price), the notes
+  `pricing.gstNote` / `pricing.taxNoteLocal` and `prices.noteGst` / `prices.noteLocal` (GST for INR, the local tax for
+  any other currency), `prices.currency` (the switcher's label) and `prices.notAvailable`. Never write an amount or a
+  currency into a text. The build-time rupee prices (`PRICES_INR`) are only the fallback.
 - **Legal drafts** (privacy, terms, delete account) are translated with their "draft for the lawyer" banner; the
   lawyer's final English text will be translated again.
 

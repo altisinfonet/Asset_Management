@@ -88,6 +88,15 @@ Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and 
   note on the translated pages says they are machine translations being reviewed, with a link to the English page.
   The legal drafts are translated and keep their draft banner. The help guides stay in English (their list is
   translated and says so). Prices stay in rupees before GST, as before, in each language's number format.
+- **The website shows the prices the app charges, in the visitor's currency** (ED-88 amendment, AUDIT B.104): the
+  pricing page and the home page's plans read the operator's price list (console > **Prices**) through the new public
+  `GET /v1/public/prices` instead of the website's own rupee prices (before: the app charged ₹3,491, the site said
+  ₹3,499). The currency is the one the visitor's country pays in at checkout (the region of the browser language:
+  India INR, the euro countries EUR ...; INR while a currency has no price), with a **Currency** switcher remembered in
+  the browser; "+ GST" only for rupees, "local taxes are added at checkout" for the others; numbers in the page
+  language's format. A price change in the console reaches the website within 5 minutes. When the API cannot be
+  reached the page keeps the build-time rupee prices (`PRICES_INR`). New settings: `SITE_URL` (API, the website's
+  origin for CORS) and `NEXT_PUBLIC_SITE_API_URL` (website, default the app's URL).
 - **Invoices and credit notes print Hindi** (AUDIT B.102): the PDFs embed Noto Sans and Noto Sans Devanagari instead
   of the standard PDF fonts, so a Hindi invoice prints its text, and a customer name in Devanagari, Greek, Cyrillic or
   with accents prints as written (before: `?` for anything outside Latin-1).

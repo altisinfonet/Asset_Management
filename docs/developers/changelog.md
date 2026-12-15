@@ -10,6 +10,17 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.1) - The public price list
+
+369 operations (one added). All changes are additive.
+
+- **Added:** `GET /v1/public/prices` (tag Billing, `getPublicPrices`, no authentication): the list prices per plan
+  (Starter, Pro) and billing period for every priced currency, in minor units before tax, with `tax` (`gst` for INR:
+  GST is added at checkout; `local`: the local tax), and the `currency` a country pays in (`?country=DE`; left out:
+  the server's default country), the same as a checkout works it out. `Cache-Control: public, max-age=300`, a weak
+  `ETag` (`If-None-Match`: `304`), `Access-Control-Allow-Origin` for the public website's origins only, limited per
+  address (`429` with `Retry-After`). Schemas `PublicPrices`, `PublicCurrencyPrices`.
+
 ## 0.8.0 - 2026-12-15 - The organisation's country, billing details for any country
 
 ED-86, plan decision 37. No operation added (365 with the prices of ED-88). All changes are additive.

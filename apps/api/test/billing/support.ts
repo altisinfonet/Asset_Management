@@ -8,7 +8,124 @@ import {
   OPERATOR_COOKIE,
 } from '../../src/operator/index.js';
 import { observe } from '../support/contract-observer.js';
-import { awayFromStepEnd, env, freshIp, testPorts, uniq } from '../auth/support.js';
+import { awayFromStepEnd, env, freshIp, testPorts, uniq, withClient } from '../auth/support.js';
+
+/**
+ * The payment routing of the billing suites (AUDIT B.102). The rules (`identity.payment_route`) are ONE table for the
+ * whole deployment and the suites run side by side on one database, so:
+ *  - each rule a suite adds names a country of its own, listed here: a rule matches every checkout of its country,
+ *    and two suites routing the same country took each other's checkouts (the refund test of payments.e2e and the
+ *    Razorpay suite both used XR: the refund's checkout went to Razorpay, 502). Never reuse a code; add a new one;
+ *  - rules are added, and a suite's providers retired, under one advisory lock (`withRoutingLock`), which the
+ *    payments routing test also holds while it reads, replaces and restores the whole list through the API.
+ * ISO 3166 user-assigned codes (XA-XZ), never a real country: real ones route the other suites' checkouts.
+ */
+export const ROUTING_COUNTRY = {
+  /** payments.e2e: the suite's default (BILLING_DEFAULT_COUNTRY) */
+  payments: 'XP',
+  /** payments.e2e: the routing test (rules replaced through the API) */
+  paymentsRouting: 'XQ',
+  /** payments.e2e: the routing test's "another country" (no rule may ever name it) */
+  paymentsUnrouted: 'XZ',
+  /** payments.e2e: a checkout through the routed provider */
+  paymentsInUse: 'XU',
+  /** payments.e2e: the unused provider that is removed */
+  paymentsSpare: 'XV',
+  /** payments.e2e: webhooks */
+  paymentsWebhooks: 'XW',
+  /** payments.e2e: a refund's state follows the provider */
+  paymentsRefunds: 'XS',
+  /** cashfree.e2e */
+  cashfree: 'XC',
+  /** payu.e2e */
+  payu: 'XY',
+  /** razorpay.e2e */
+  razorpay: 'XR',
+  /** prices.e2e: the paying country (its currency the test currency XTS) */
+  pricesPaying: 'XG',
+  /** prices.e2e: the choice of provider (BILLING_DEFAULT_COUNTRY) */
+  pricesChoosing: 'XH',
+  /** payments-review.e2e: the built-in fake's country (no console provider routes it) */
+  review: 'XN',
+  /** payments-review.e2e: its own console providers (webhooks) */
+  reviewRouted: 'XO',
+} as const;
+{
+  const codes = Object.values(ROUTING_COUNTRY);
+  if (new Set(codes).size !== codes.length)
+    throw new Error(`a routing country is used twice: ${codes}`);
+}
+
+/** Advisory lock key of the routing table in the e2e suites (any constant no other test uses). */
+const ROUTING_LOCK = 8_510_102;
+
+/**
+ * Runs `fn` while holding the e2e routing lock (a session advisory lock on its own owner connection): no other suite
+ * adds or removes a rule meanwhile. For a test that reads and writes the whole list (GET, PUT, PUT back).
+ */
+export async function withRoutingLock<T>(fn: () => Promise<T>): Promise<T> {
+  return withClient(env.migratorUrl!, async (c) => {
+    await c.query('select pg_advisory_lock($1)', [ROUTING_LOCK]);
+    try {
+      return await fn();
+    } finally {
+      await c.query('select pg_advisory_unlock($1)', [ROUTING_LOCK]);
+    }
+  });
+}
+
+/** One owner transaction holding the routing lock until it commits. */
+async function routingTx(statements: Array<[string, unknown[]]>): Promise<void> {
+  await withClient(env.migratorUrl!, async (c) => {
+    await c.query('begin');
+    try {
+      await c.query('select pg_advisory_xact_lock($1)', [ROUTING_LOCK]);
+      for (const [sql, params] of statements) await c.query(sql, params);
+      await c.query('commit');
+    } catch (err) {
+      await c.query('rollback');
+      throw err;
+    }
+  });
+}
+
+/**
+ * Adds a routing rule for `providerId` at the end of the list (once: an identical rule is not added again). Under the
+ * routing lock, so two suites adding rules at once never take the same position (the unique `position` failed a
+ * suite's beforeAll with payment_route_position_key).
+ */
+export async function addRoute(
+  providerId: string,
+  rule: { country: string; currency?: string | null },
+): Promise<void> {
+  await routingTx([
+    [
+      `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
+       select gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, $2, $3, 'test'
+        where not exists (select 1 from identity.payment_route where provider_id = $1 and country is not distinct from $3
+                            and currency is not distinct from $2)`,
+      [providerId, rule.currency ?? null, rule.country],
+    ],
+  ]);
+}
+
+/**
+ * A suite's provider leaves with it: DISABLED FIRST, then its rules deleted (with `remove`, also removed and its
+ * secrets erased). The other order left an enabled provider without a rule for a moment, and a table without any rule
+ * offers every enabled provider: the other suites' checkouts could go to it.
+ */
+export async function retireProvider(providerId: string, opts: { remove?: boolean } = {}) {
+  await routingTx([
+    [
+      opts.remove
+        ? `update identity.payment_provider set status = 'disabled', secret_ciphertext = null, removed_at = now()
+            where id = $1`
+        : `update identity.payment_provider set status = 'disabled' where id = $1`,
+      [providerId],
+    ],
+    [`delete from identity.payment_route where provider_id = $1`, [providerId]],
+  ]);
+}
 
 export interface Resp {
   status: number;

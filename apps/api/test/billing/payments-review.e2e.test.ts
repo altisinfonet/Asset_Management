@@ -28,14 +28,21 @@ import {
   type TenantFixture,
   uniq,
 } from '../auth/support.js';
-import { type OperatorClient, operatorCode, signedInOperator } from './support.js';
+import {
+  addRoute,
+  type OperatorClient,
+  operatorCode,
+  retireProvider,
+  ROUTING_COUNTRY,
+  signedInOperator,
+} from './support.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 /** The built-in fake's country (no console provider routes it). */
-const COUNTRY = 'XN';
+const COUNTRY = ROUTING_COUNTRY.review;
 /** The country this suite routes to its own console providers (webhooks). */
-const ROUTED = 'XO';
+const ROUTED = ROUTING_COUNTRY.reviewRouted;
 /** The suite's limit of public billing requests per address and throttle window (the default is far higher). */
 const PUBLIC_LIMIT = 6;
 
@@ -85,10 +92,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
 
   afterAll(async () => {
     for (const id of ownProviders) {
-      await ownerSql(`update identity.payment_provider set status = 'disabled' where id = $1`, [
-        id,
-      ]);
-      await ownerSql(`delete from identity.payment_route where provider_id = $1`, [id]);
+      await retireProvider(id);
     }
     vi.restoreAllMocks();
     await app?.close();
@@ -127,19 +131,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     expect(res.status, res.raw).toBe(201);
     ownProviders.push(res.body.id);
     await op.post(`/v1/operator/payment-providers/${res.body.id}/test`);
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await ownerSql(
-          `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
-           values (gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, null, $2, 'test')`,
-          [res.body.id, ROUTED],
-        );
-        break;
-      } catch (err) {
-        if (attempt >= 10 || !/payment_route_position_key/.test(String(err))) throw err;
-        await new Promise((r) => setTimeout(r, 50 + attempt * 50));
-      }
-    }
+    await addRoute(res.body.id, { country: ROUTED });
     const enabled = await op.post(`/v1/operator/payment-providers/${res.body.id}/enable`);
     expect(enabled.status, enabled.raw).toBe(200);
     return { id: res.body.id as string, webhookSecret };
@@ -161,12 +153,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
   async function routedOrg(label: string) {
     // the payments suite PUTs the whole routing list back at one point: our rules are put back when missing
     for (const p of await routedProviders()) {
-      await ownerSql(
-        `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
-         select gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, null, $2, 'test'
-          where not exists (select 1 from identity.payment_route where provider_id = $1 and country = $2)`,
-        [p.id, ROUTED],
-      ).catch(() => undefined);
+      await addRoute(p.id, { country: ROUTED });
     }
     const t = await freeOrg(label);
     const det = await t.admin.put('/v1/plan/billing-details', {

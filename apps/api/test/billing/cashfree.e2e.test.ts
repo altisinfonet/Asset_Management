@@ -20,12 +20,18 @@ import {
   type TenantFixture,
   uniq,
 } from '../auth/support.js';
-import { operatorCode, signedInOperator } from './support.js';
+import {
+  addRoute,
+  operatorCode,
+  retireProvider,
+  ROUTING_COUNTRY,
+  signedInOperator,
+} from './support.js';
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 /** This suite's routing country (its rule never matches the other suites' checkouts). */
-const COUNTRY = 'XC';
+const COUNTRY = ROUTING_COUNTRY.cashfree;
 const PHONE = '+919000090000';
 
 /**
@@ -81,11 +87,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       providerId = added.body.id;
       const tested = await op.post(`/v1/operator/payment-providers/${providerId}/test`);
       if (!tested.body.last_test?.ok) throw new Error(`connection test failed: ${tested.raw}`);
-      await ownerSql(
-        `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
-       values (gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, null, $2, 'test')`,
-        [providerId, COUNTRY],
-      );
+      await addRoute(providerId, { country: COUNTRY });
       const enabled = await op.post(`/v1/operator/payment-providers/${providerId}/enable`);
       if (enabled.status !== 200) throw new Error(`not enabled: ${enabled.raw}`);
     });
@@ -93,12 +95,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     afterAll(async () => {
       // the provider leaves with the suite (the next run, and the other suites' routing, never see it)
       if (providerId) {
-        await ownerSql(`delete from identity.payment_route where provider_id = $1`, [providerId]);
-        await ownerSql(
-          `update identity.payment_provider set status = 'disabled', secret_ciphertext = null, removed_at = now()
-          where id = $1`,
-          [providerId],
-        );
+        // disabled first, then its rule (support.ts)
+        await retireProvider(providerId, { remove: true });
       }
       vi.restoreAllMocks();
       await app?.close();

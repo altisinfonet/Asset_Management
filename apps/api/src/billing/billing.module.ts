@@ -11,6 +11,7 @@ import { BillingEngine } from './engine.service.js';
 import { InvoiceService } from './invoices.js';
 import { PlanService } from './plan.service.js';
 import { ProviderRegistry } from './providers.service.js';
+import { RefundService } from './refunds.js';
 import { PaymentWebhookController } from './razorpay-webhook.controller.js';
 import { UNFINISHED_SIGNUPS_JOB, UnfinishedSignupsSweep } from './unfinished-signups.js';
 
@@ -30,6 +31,7 @@ export const RENEWALS_JOB = 'billing.renewals';
     PlanService,
     ProviderRegistry,
     InvoiceService,
+    RefundService,
     BillingEngine,
     ControlPlaneMailer,
     UnfinishedSignupsSweep,
@@ -38,6 +40,7 @@ export const RENEWALS_JOB = 'billing.renewals';
     PlanService,
     ProviderRegistry,
     InvoiceService,
+    RefundService,
     BillingEngine,
     ControlPlaneMailer,
     UnfinishedSignupsSweep,

@@ -8,6 +8,7 @@ export {
   PRICE_CATALOGUE,
   addInterval,
   currencyFor,
+  pricedCurrencies,
   priceOf,
   pricesIn,
 } from './catalogue.js';
@@ -18,6 +19,8 @@ export {
   type CheckoutOutcome,
   type CheckoutOwner,
   mandateMethodsOf,
+  phoneAlwaysRequired,
+  phoneRequired,
   pricesNotSet,
   type ProviderCheckoutDto as ProviderCheckout,
   renewalSchedule,
@@ -59,6 +62,13 @@ export {
   sealSecrets,
 } from './providers.service.js';
 export { InvoiceService, renderInvoicePdf } from './invoices.js';
+export {
+  type PaymentDto as OperatorPaymentDto,
+  refundAmount,
+  refundReference,
+  type RefundDto,
+  RefundService,
+} from './refunds.js';
 export {
   documentNumber,
   financialYear,

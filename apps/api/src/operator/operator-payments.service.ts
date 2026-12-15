@@ -7,8 +7,10 @@ import {
   lastFour,
   modeOfKeyId,
   openSecrets,
+  pricedCurrencies,
   PROVIDER_KINDS,
   type ProviderKind,
+  RefundService,
   sealSecrets,
 } from '../billing/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
@@ -24,6 +26,7 @@ import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
 import type {
   PaymentProviderCreateBody,
   PaymentProviderUpdateBody,
+  PaymentRefundBody,
   PaymentRoutingBody,
 } from './operator.schemas.js';
 
@@ -73,6 +76,7 @@ export class OperatorPaymentsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly auth: OperatorAuthService,
     private readonly audit: OperatorAuditService,
+    private readonly refunds: RefundService,
   ) {}
 
   private webhookUrl(id: string): string {
@@ -171,9 +175,13 @@ export class OperatorPaymentsService {
   private async assertCode(
     operator: OperatorContext,
     code: string | undefined,
-    action: 'operator.billing.provider_added' | 'operator.billing.provider_keys_changed',
+    action:
+      | 'operator.billing.provider_added'
+      | 'operator.billing.provider_keys_changed'
+      | 'operator.billing.payment_refunded',
     client: ClientInfo,
     subject: string | null,
+    tenantId: string | null = null,
   ): Promise<void> {
     const windowMinutes = this.config.AUTH_THROTTLE_WINDOW_MINUTES;
     const [row] = await operatorTx(
@@ -181,7 +189,8 @@ export class OperatorPaymentsService {
       (trx) =>
         trx.$queryRaw<Array<{ n: number }>>`
           select count(*)::int as n from identity.operator_audit
-           where action in ('operator.billing.provider_added', 'operator.billing.provider_keys_changed')
+           where action in ('operator.billing.provider_added', 'operator.billing.provider_keys_changed',
+                            'operator.billing.payment_refunded')
              and outcome = 'failed' and operator_id = ${operator.operatorId}::uuid and detail ->> 'reason' = 'code'
              and at > now() - make_interval(mins => ${windowMinutes}::int)`,
     );
@@ -194,7 +203,7 @@ export class OperatorPaymentsService {
         outcome: 'failed',
         operatorId: operator.operatorId,
         subject: subject ?? operator.email,
-        tenantId: null,
+        tenantId,
         client: { ip: client.ip, userAgent: client.userAgent },
         detail: { reason: 'code' },
       });
@@ -516,8 +525,98 @@ export class OperatorPaymentsService {
         })),
         updated_at: updated?.at?.toISOString() ?? null,
         updated_by: updated?.by ?? null,
+        // 0.7.2: the currencies the catalogue has prices in (the page warns about a rule for another one)
+        priced_currencies: pricedCurrencies(),
       };
     });
+  }
+
+  /**
+   * `POST /v1/operator/organisations/{id}/payments/{paymentId}/refund` (0.7.2): refunds a paid payment of the
+   * organisation, in full or in part, through the provider that took it, with a GST credit note (`RefundService`).
+   * Asks for the operator's authenticator code again (wrong codes count like failed sign-ins); the reason is required
+   * and kept in the audit log. A repeat with the same `idempotency_key` answers the first refund (no new code is
+   * checked, nothing is sent again, no second audit entry). The subscription is not changed.
+   */
+  async refund(
+    tenantId: string,
+    paymentId: string,
+    body: PaymentRefundBody,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    const info = { ip: client.ip, userAgent: client.userAgent };
+    const subject = await operatorTx(this.db, async (trx) => {
+      const rows = await trx.$queryRaw<Array<{ name: string }>>`
+        select coalesce(o.name, d.slug) as name from identity.tenant_directory d
+          left join identity.tenant_overview o on o.tenant_id = d.tenant_id
+         where d.tenant_id = ${tenantId}::uuid`;
+      if (!rows[0]) throw problem.notFound('Organisation not found.');
+      return rows[0].name;
+    });
+    const earlier = await this.refunds.peek(body.idempotency_key, tenantId, paymentId);
+    if (!earlier) {
+      await this.assertCode(
+        operator,
+        body.code,
+        'operator.billing.payment_refunded',
+        client,
+        subject,
+        tenantId,
+      );
+    }
+    let out;
+    try {
+      out = await this.refunds.refund({
+        tenantId,
+        paymentId,
+        amount: body.amount ?? null,
+        reason: body.reason,
+        idempotencyKey: body.idempotency_key,
+        requestedBy: operator.email,
+      });
+    } catch (err) {
+      if (err instanceof ApiProblem && err.code === 'payment-provider-error') {
+        await this.audit.record({
+          action: 'operator.billing.payment_refunded',
+          outcome: 'failed',
+          operatorId: operator.operatorId,
+          subject,
+          tenantId,
+          client: info,
+          detail: {
+            payment_id: paymentId,
+            amount: body.amount ?? null,
+            reason: body.reason,
+            error: err.detail ?? null,
+          },
+        });
+      }
+      throw err;
+    }
+    if (!out.replayed) {
+      await this.audit.record({
+        action: 'operator.billing.payment_refunded',
+        operatorId: operator.operatorId,
+        subject,
+        tenantId,
+        client: info,
+        detail: {
+          payment_id: paymentId,
+          refund_id: out.refund.id,
+          subscription_id: out.payment.subscription_id,
+          provider: out.payment.provider,
+          amount: out.refund.amount,
+          currency: out.refund.currency,
+          full: out.refund.amount === out.payment.amount,
+          reason: out.refund.reason,
+          status: out.refund.status,
+          credit_note: out.refund.credit_note_number,
+          refunded_total: out.payment.refunded_amount,
+        },
+      });
+    }
+    return { refund: out.refund, payment: out.payment, replayed: out.replayed };
   }
 
   /** `PUT /v1/operator/payment-routing`: replaces the rules (ordered; the first match takes a new checkout). */

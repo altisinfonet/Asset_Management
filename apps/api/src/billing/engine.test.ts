@@ -6,10 +6,13 @@ import { ApiProblem } from '../platform/index.js';
 import {
   checkMandateMethod,
   mandateMethodsOf,
+  phoneAlwaysRequired,
+  phoneRequired,
   renewalSchedule,
   retryHours,
   subscriptionReference,
 } from './engine.service.js';
+import { refundAmount, refundReference } from './refunds.js';
 import {
   documentNumber,
   financialYear,
@@ -163,5 +166,96 @@ describe('card or UPI AutoPay, chosen before the checkout (0.7.1)', () => {
     expect(r?.errors).toEqual([
       expect.objectContaining({ pointer: '/phone', code: 'phone-required' }),
     ]);
+  });
+});
+
+describe("the payer's mobile number, asked before the checkout (0.7.2)", () => {
+  const adapter = (o: {
+    methods?: Array<'card' | 'upi'>;
+    requiresPhone?: (m: 'card' | 'upi' | null) => boolean;
+  }) =>
+    ({
+      ...(o.methods ? { mandateMethods: () => o.methods } : {}),
+      ...(o.requiresPhone ? { requiresPhone: o.requiresPhone } : {}),
+    }) as unknown as PaymentProviderAdapter;
+  const always = adapter({ requiresPhone: () => true });
+  const razorpay = adapter({ methods: ['card', 'upi'], requiresPhone: (m) => m === 'card' });
+  const cardOnly = adapter({ methods: ['card'], requiresPhone: (m) => (m ?? 'card') === 'card' });
+  const firstError = (fn: () => void) => {
+    try {
+      fn();
+    } catch (err) {
+      return (err as ApiProblem).errors?.[0] ?? null;
+    }
+    return null;
+  };
+
+  it('Cashfree and PayU need it whatever is chosen; Razorpay only for a card (or restricted to cards)', () => {
+    expect(phoneRequired(always, null)).toBe(true);
+    expect(phoneRequired(always, 'upi')).toBe(true);
+    expect(phoneRequired(razorpay, 'upi')).toBe(false);
+    expect(phoneRequired(razorpay, null)).toBe(false);
+    expect(phoneRequired(razorpay, 'card')).toBe(true);
+    // an adapter that does not say: a card only
+    expect(phoneRequired(adapter({}), 'card')).toBe(true);
+    expect(phoneRequired(adapter({}), null)).toBe(false);
+    expect(phoneRequired(null, 'card')).toBe(false);
+    expect(phoneAlwaysRequired(always)).toBe(true);
+    expect(
+      phoneAlwaysRequired(adapter({ methods: ['card', 'upi'], requiresPhone: () => true })),
+    ).toBe(true);
+    expect(phoneAlwaysRequired(razorpay)).toBe(false);
+    expect(phoneAlwaysRequired(cardOnly)).toBe(true);
+    expect(phoneAlwaysRequired(new FakeAdapter(null, 1_500_000))).toBe(false);
+    expect(phoneAlwaysRequired(null)).toBe(false);
+  });
+
+  it('refuses a checkout without it (422 phone-required at /phone), before anything is recorded', () => {
+    expect(firstError(() => checkMandateMethod(always, null, null))).toMatchObject({
+      pointer: '/phone',
+      code: 'phone-required',
+    });
+    expect(firstError(() => checkMandateMethod(always, null, null))?.message).toContain(
+      'every payment',
+    );
+    expect(firstError(() => checkMandateMethod(always, null, '+919000090000'))).toBeNull();
+    expect(firstError(() => checkMandateMethod(razorpay, 'upi', null))).toBeNull();
+    expect(firstError(() => checkMandateMethod(razorpay, 'card', null))?.message).toContain('card');
+  });
+});
+
+describe("an operator's refund (0.7.2)", () => {
+  const paid = { status: 'paid', amount_total: 412_882, refunded_amount: 0, currency: 'INR' };
+  const problemOf = (fn: () => void) => {
+    try {
+      fn();
+    } catch (err) {
+      return { status: (err as ApiProblem).getStatus(), errors: (err as ApiProblem).errors };
+    }
+    return null;
+  };
+
+  it('refunds all that is left when no amount is given, or a part of it', () => {
+    expect(refundAmount(paid, undefined)).toBe(412_882);
+    expect(refundAmount(paid, 100_000)).toBe(100_000);
+    expect(refundAmount({ ...paid, refunded_amount: 400_000 }, null)).toBe(12_882);
+  });
+
+  it('never more than is left, never a payment that is not paid or already refunded in full', () => {
+    const tooMuch = problemOf(() => refundAmount({ ...paid, refunded_amount: 400_000 }, 12_883));
+    expect(tooMuch?.status).toBe(422);
+    expect(tooMuch?.errors?.[0]).toMatchObject({ pointer: '/amount', code: 'too-large' });
+    expect(tooMuch?.errors?.[0]?.message).toContain('128.82');
+    expect(problemOf(() => refundAmount({ ...paid, status: 'pending' }, 1))?.status).toBe(409);
+    expect(problemOf(() => refundAmount({ ...paid, refunded_amount: 412_882 }, 1))?.status).toBe(
+      409,
+    );
+    expect(problemOf(() => refundAmount(paid, 0))?.status).toBe(422);
+  });
+
+  it("names a refund at the provider by OUR reference (23 characters: PayU's limit)", () => {
+    const ref = refundReference('0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f');
+    expect(ref).toBe('atr7c3d8e4f5a6b7c8d9e0f');
+    expect(ref).toHaveLength(23);
   });
 });

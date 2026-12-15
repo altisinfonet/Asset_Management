@@ -2274,6 +2274,7 @@ model billing_payment {
   updated_at          DateTime          @default(now()) @db.Timestamptz(6)
   payment_provider    payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   plan_subscription   plan_subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  billing_refund      billing_refund[]
 
   @@unique([provider_id, provider_order_id], map: "billing_payment_order_idx", where: raw("(provider_order_id IS NOT NULL)"))
   @@unique([subscription_id, period_start], map: "billing_payment_period_open_idx", where: raw("((status = ANY (ARRAY['created'::text, 'pending'::text, 'requires_approval'::text, 'paid'::text])) AND (period_start IS NOT NULL))"))
@@ -2301,6 +2302,36 @@ model billing_profile {
   phone            String?
   tenant_directory tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_refund {
+  id                 String            @id @db.Uuid
+  payment_id         String            @db.Uuid
+  tenant_id          String?           @db.Uuid
+  provider_id        String?           @db.Uuid
+  provider_kind      String
+  currency           String
+  amount             BigInt
+  reason             String
+  status             String            @default("requested")
+  provider_refund_id String?
+  failure_reason     String?
+  credit_note_id     String?           @db.Uuid
+  idempotency_key    String            @unique
+  requested_by       String
+  processed_at       DateTime?         @db.Timestamptz(6)
+  failed_at          DateTime?         @db.Timestamptz(6)
+  created_at         DateTime          @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime          @default(now()) @db.Timestamptz(6)
+  billing_payment    billing_payment   @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  payment_provider   payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([provider_id, provider_refund_id], map: "billing_refund_provider_idx", where: raw("(provider_refund_id IS NOT NULL)"))
+  @@index([payment_id, created_at], map: "billing_refund_payment_idx")
+  @@index([tenant_id], map: "billing_refund_tenant_idx", where: raw("(tenant_id IS NOT NULL)"))
   @@schema("identity")
 }
 
@@ -2674,6 +2705,7 @@ model payment_provider {
   removed_at        DateTime?           @db.Timestamptz(6)
   removed_by        String?
   billing_payment   billing_payment[]
+  billing_refund    billing_refund[]
   payment_event     payment_event[]
   payment_mandate   payment_mandate[]
   payment_route     payment_route[]

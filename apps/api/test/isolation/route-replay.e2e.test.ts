@@ -1411,6 +1411,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
     'put /v1/operator/payment-routing':
       'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+    'post /v1/operator/organisations/:id/payments/:paymentId/refund':
+      "operator console (ED-58, ED-85): no tenant credential is accepted; the payment must be the named organisation's (test/billing/payments)",
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
@@ -1784,6 +1786,17 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
           `evt_replay_${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`,
           billingA.paymentId,
           A.tenantId,
+        ],
+      );
+      // 0.7.2: an operator's refund of A's payment
+      await ownerSql(
+        `insert into identity.billing_refund
+           (id, payment_id, tenant_id, provider_kind, currency, amount, reason, status, idempotency_key, requested_by)
+         values (gen_random_uuid(), $1, $2, 'fake', 'INR', 1000, 'replay', 'processed', $3, 'replay')`,
+        [
+          billingA.paymentId,
+          A.tenantId,
+          `rf-replay-${marker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60)}`,
         ],
       );
     }

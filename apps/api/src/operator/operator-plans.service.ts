@@ -14,6 +14,7 @@ import {
   resolveEntitlements,
   type TenantPlanRow,
 } from '../control-plane/index.js';
+import { RefundService } from '../billing/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { auditRetentionView, readRetentionState } from '../plan-limits/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
@@ -142,6 +143,7 @@ export class OperatorPlansService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly audit: OperatorAuditService,
     private readonly tenancy: TenancyService,
+    private readonly refunds: RefundService,
   ) {}
 
   /**
@@ -251,7 +253,11 @@ export class OperatorPlansService {
         sub: await newestSubscription(trx, tenantId),
       };
     });
-    return this.detail(tenantId, row, sub, await this.usage(tenantId, row));
+    return {
+      ...this.detail(tenantId, row, sub, await this.usage(tenantId, row)),
+      // 0.7.2: the paid payments with their refunds (the console's Payments and its Refund...)
+      payments: await this.refunds.paymentsOf(tenantId),
+    };
   }
 
   /** Field errors of a plan update the schema cannot see (combinations). */
@@ -350,7 +356,10 @@ export class OperatorPlansService {
       void before;
       this.source.invalidate(tenantId);
       const sub = await operatorTx(this.db, (trx) => newestSubscription(trx, tenantId));
-      return this.detail(tenantId, after, sub, await this.usage(tenantId, after));
+      return {
+        ...this.detail(tenantId, after, sub, await this.usage(tenantId, after)),
+        payments: await this.refunds.paymentsOf(tenantId),
+      };
     } catch (err) {
       await this.audit
         .record({

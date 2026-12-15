@@ -42,6 +42,13 @@ export const PRICE_CATALOGUE: Readonly<Record<string, PlanPrices>> = {
 /** The currencies a checkout can be made in today. */
 export const CURRENCIES = Object.keys(PRICE_CATALOGUE);
 
+/** The currencies with prices (0.7.2: the operator's routing page warns about a rule for any other). */
+export function pricedCurrencies(): string[] {
+  return CURRENCIES.filter((c) =>
+    Object.values(PRICE_CATALOGUE[c]!).some((p) => p.monthly || p.yearly),
+  );
+}
+
 /** The prices in `currency` (every price `null` when the catalogue has none in it). */
 export function pricesIn(currency: string): PlanPrices {
   return PRICE_CATALOGUE[currency] ?? NO_PRICES;

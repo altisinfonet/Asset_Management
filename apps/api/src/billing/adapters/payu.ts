@@ -157,6 +157,11 @@ export class PayuAdapter implements PaymentProviderAdapter {
     return this.opts.method ? [this.opts.method] : MANDATE_METHODS;
   }
 
+  /** PayU marks the customer's mobile number mandatory on its checkout (and its UPI AutoPay needs one). */
+  requiresPhone(): boolean {
+    return true;
+  }
+
   /** PayU debits only after OUR pre-debit notification (`pre_debit_SI`), at least 48 hours before. */
   preDebitNoticeHours(): number {
     return PAYU_PRE_DEBIT_LEAD_MS / HOUR;
@@ -515,9 +520,13 @@ export class PayuAdapter implements PaymentProviderAdapter {
   async refund(
     providerPaymentId: string,
     amount: number,
-    _notes: Record<string, string>,
+    notes: Record<string, string>,
   ): Promise<RefundResult> {
-    const token = newTxnid('rf').slice(0, 23);
+    // 0.7.2: OUR refund reference (an operator's refund, 23 characters) is the token PayU keeps unique; else a new one
+    const token =
+      notes.refund && /^[A-Za-z0-9]{1,23}$/.test(notes.refund)
+        ? notes.refund
+        : newTxnid('rf').slice(0, 23);
     const r = await this.api.refund(providerPaymentId, token, rupees(amount));
     return { refundId: (r.requestId ?? token).slice(0, 100), status: 'pending' };
   }

@@ -122,6 +122,11 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
     this.now = opts.now ?? Date.now;
   }
 
+  /** Cashfree requires the customer's mobile number for every subscription checkout (card or UPI AutoPay). */
+  requiresPhone(): boolean {
+    return true;
+  }
+
   autoDebitLimit(currency: string): number | null {
     // RBI's e-mandate rules are for Indian cards and UPI in INR
     return currency === 'INR' ? this.opts.inrAutoDebitLimit : null;
@@ -447,6 +452,10 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
         payment_type?: unknown;
         subscription_details?: { subscription_id?: unknown; subscription_status?: unknown };
         subscription_status?: unknown;
+        refund_id?: unknown;
+        cf_refund_id?: unknown;
+        refund_status?: unknown;
+        refund_details?: { refund_id?: unknown; cf_refund_id?: unknown; refund_status?: unknown };
       };
     };
     try {
@@ -499,6 +508,18 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
     } else if (event === 'SUBSCRIPTION_REFUND_STATUS') {
       fact.kind = 'refund';
       fact.providerOrderId = null;
+      // 0.7.2: our refund_id (an operator's refund sends ours) and its state, from the signed event
+      const r = data.refund_details ?? data;
+      fact.refundId = str(r.refund_id) ?? str(data.refund_id) ?? str(r.cf_refund_id);
+      const rs = typeof r.refund_status === 'string' ? r.refund_status.toUpperCase() : '';
+      fact.refundStatus =
+        rs === 'SUCCESS'
+          ? 'processed'
+          : ['FAILED', 'CANCELLED', 'USER_ABORTED'].includes(rs)
+            ? 'failed'
+            : rs
+              ? 'pending'
+              : null;
     }
     return fact;
   }
@@ -510,7 +531,11 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
   ): Promise<RefundResult> {
     const m = COMPOSITE.exec(providerPaymentId);
     if (!m) throw new ProviderError(400, 'not a Cashfree payment reference');
-    const refundId = `atr_${randomBytes(12).toString('hex')}`;
+    // 0.7.2: OUR refund reference (an operator's refund) is the refund_id and the idempotency key; else a new one
+    const refundId =
+      notes.refund && CF_ID.test(notes.refund)
+        ? notes.refund
+        : `atr_${randomBytes(12).toString('hex')}`;
     const r = await this.api.createRefund(
       m[1]!,
       {

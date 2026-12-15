@@ -160,6 +160,14 @@ export interface WebhookFact {
   tokenId: string | null;
   /** For a mandate event: its new state as the provider reported it. */
   mandateStatus: 'active' | 'paused' | 'cancelled' | 'rejected' | null;
+  /**
+   * For a refund event (0.7.2): the refund's id as the provider knows it (ours where the provider takes ours, e.g.
+   * Cashfree's `refund_id`) and its new state, from the SIGNED event; null/absent when the event does not say.
+   */
+  refundId?: string | null;
+  /** OUR refund reference when the event carries it (Razorpay: the refund's `notes.refund`). */
+  refundReference?: string | null;
+  refundStatus?: 'pending' | 'processed' | 'failed' | null;
 }
 
 export interface RefundResult {
@@ -178,6 +186,14 @@ export interface PaymentProviderAdapter {
    * created (`CheckoutRequest.method`). Absent or empty: the provider's own checkout offers what it allows (no choice).
    */
   mandateMethods?(): readonly MandateMethod[];
+  /**
+   * Whether the first payment needs the payer's mobile number (0.7.2) for this method (`null`: the customer chose
+   * none, the adapter's default). Cashfree requires one for every subscription checkout and PayU marks it mandatory:
+   * always true; Razorpay only for a card e-mandate (UPI AutoPay works without). Absent: only `card` needs one. The
+   * engine refuses a checkout without it (`422 phone-required` at `/phone`) before anything is recorded, and the
+   * sign-up step answers it as `phone_required`.
+   */
+  requiresPhone?(method: MandateMethod | null): boolean;
   /**
    * Hours between our charge request and the actual debit that the provider needs for a pre-debit notification it
    * makes US send first (PayU: `pre_debit_SI` at least 48 hours before `si_transaction`), or null/absent: the provider
@@ -206,6 +222,12 @@ export interface PaymentProviderAdapter {
     rawBody: string,
     headers: Record<string, string | string[] | undefined>,
   ): WebhookFact;
+  /**
+   * Refunds `amount` (minor units, full or partial) of a paid payment. `notes.refund` (0.7.2): OUR refund reference
+   * (`atr` + 32 hex, unique per refund): the adapter sends it where the provider takes a reference of ours (Cashfree's
+   * `refund_id` and idempotency key, PayU's token, Razorpay's `receipt`), so a repeated request is recognised by the
+   * provider too. Never retried blindly.
+   */
   refund(
     providerPaymentId: string,
     amount: number,

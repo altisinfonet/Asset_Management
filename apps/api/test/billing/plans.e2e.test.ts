@@ -223,6 +223,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`plans and entitlements (ED-77; 
       checkout_available: true,
       checkout_placeholder: true,
       payment_methods: ['card', 'upi'],
+      phone_required: false,
       limits: { assets: 250, users: null, licenses: 25 },
       usage: { active_assets: 0, users: 1, licenses: 0 },
       warnings: [],

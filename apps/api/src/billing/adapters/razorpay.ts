@@ -98,6 +98,14 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     return this.opts.method ? [this.opts.method] : MANDATE_METHODS;
   }
 
+  /**
+   * A card e-mandate needs the payer's mobile number ("The contact field is required for recurring links"); UPI
+   * AutoPay works without. No method chosen: the console's card-only setting makes it a card.
+   */
+  requiresPhone(method: MandateMethod | null): boolean {
+    return (method ?? this.opts.method) === 'card';
+  }
+
   async createCheckout(req: CheckoutRequest): Promise<CheckoutStart> {
     let customerId = req.customerId;
     if (!customerId && req.mandate) {
@@ -285,7 +293,7 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
         payment?: { entity?: { id?: unknown; order_id?: unknown; token_id?: unknown } };
         order?: { entity?: { id?: unknown } };
         token?: { entity?: { id?: unknown; recurring_details?: { status?: unknown } } };
-        refund?: { entity?: { payment_id?: unknown } };
+        refund?: { entity?: { id?: unknown; payment_id?: unknown; notes?: { refund?: unknown } } };
       };
     };
     try {
@@ -329,6 +337,15 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       )[event.slice('token.'.length) as 'confirmed' | 'rejected' | 'paused' | 'cancelled'];
     } else if (/^refund\.(processed|failed|created)$/.test(event)) {
       fact.kind = 'refund';
+      // 0.7.2: the refund's id and its new state, from the signed event (an operator's refund follows it)
+      fact.refundId = str(body.payload?.refund?.entity?.id, /^rfnd_[A-Za-z0-9]{1,40}$/);
+      fact.refundReference = str(body.payload?.refund?.entity?.notes?.refund, /^atr[0-9a-f]{20}$/);
+      fact.refundStatus =
+        event === 'refund.processed'
+          ? 'processed'
+          : event === 'refund.failed'
+            ? 'failed'
+            : 'pending';
     }
     return fact;
   }

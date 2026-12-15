@@ -439,6 +439,10 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         'card',
         'upi',
       ]);
+      // (0.7.2: the number given at the first checkout is used when the billing details hold none; without any)
+      await ownerSql(`update identity.plan_subscription set customer_phone = null where id = $1`, [
+        sub.id,
+      ]);
       const noPhone = await t.admin.post('/v1/plan/subscription/approve-renewal', {
         method: 'card',
       });

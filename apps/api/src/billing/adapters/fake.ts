@@ -8,6 +8,7 @@ import {
   MANDATE_METHODS,
   type MandateMethod,
   type PaymentProviderAdapter,
+  ProviderError,
   type ProviderPayment,
   type RefundResult,
   VerificationError,
@@ -21,19 +22,23 @@ import {
  */
 export const fakeProviderControl: {
   charge: 'paid' | 'pending' | 'failed';
-  refund: 'processed' | 'failed';
+  /** A refund: processed at once, pending (a webhook settles it), refused, or the provider unreachable. */
+  refund: 'processed' | 'pending' | 'failed' | 'unreachable';
   connection: 'ok' | 'failed';
+  /** 0.7.2: which checkouts need the payer's mobile number: a card only (Razorpay), or always (Cashfree, PayU). */
+  phone: 'card' | 'always';
   /** Payments the fake knows (pending ones until settled). */
   payments: Map<string, ProviderPayment>;
   /** Every charge asked for, in order (the tests check amounts and timing). */
   charges: Array<{ amount: number; currency: string; at: Date; subscriptionRef: string }>;
-  /** Every refund asked for. */
-  refunds: Array<{ providerPaymentId: string; amount: number }>;
+  /** Every refund asked for (with our refund reference when one was sent). */
+  refunds: Array<{ providerPaymentId: string; amount: number; reference?: string }>;
   cancelledMandates: string[];
 } = {
   charge: 'paid',
   refund: 'processed',
   connection: 'ok',
+  phone: 'card',
   payments: new Map(),
   charges: [],
   refunds: [],
@@ -79,6 +84,11 @@ export class FakeAdapter implements PaymentProviderAdapter {
   /** Both, like Razorpay without a restriction: the page asks card or UPI AutoPay. */
   mandateMethods(): readonly MandateMethod[] {
     return MANDATE_METHODS;
+  }
+
+  /** Like Razorpay (a card needs the mobile number), or like Cashfree and PayU (always) when a test says so. */
+  requiresPhone(method: MandateMethod | null): boolean {
+    return fakeProviderControl.phone === 'always' || method === 'card';
   }
 
   async createCheckout(req: CheckoutRequest): Promise<CheckoutStart> {
@@ -176,7 +186,13 @@ export class FakeAdapter implements PaymentProviderAdapter {
     ) {
       throw new VerificationError('webhook_signature');
     }
-    let body: { id?: unknown; event?: unknown; payment_id?: unknown; token_id?: unknown };
+    let body: {
+      id?: unknown;
+      event?: unknown;
+      payment_id?: unknown;
+      token_id?: unknown;
+      refund_id?: unknown;
+    };
     try {
       body = JSON.parse(rawBody);
     } catch {
@@ -195,20 +211,43 @@ export class FakeAdapter implements PaymentProviderAdapter {
         ? 'payment'
         : event.startsWith('mandate.')
           ? 'mandate'
-          : 'ignored',
+          : event.startsWith('refund.')
+            ? 'refund'
+            : 'ignored',
       providerPaymentId: str(body.payment_id),
       providerOrderId: null,
       tokenId: str(body.token_id),
       mandateStatus: event === 'mandate.cancelled' ? 'cancelled' : null,
+      // 0.7.2: `refund.processed` / `refund.failed` with the refund's id (ours or the fake's)
+      ...(event.startsWith('refund.')
+        ? {
+            refundId: str(body.refund_id),
+            refundStatus:
+              event === 'refund.processed'
+                ? ('processed' as const)
+                : event === 'refund.failed'
+                  ? ('failed' as const)
+                  : ('pending' as const),
+          }
+        : {}),
     };
   }
 
-  async refund(providerPaymentId: string, amount: number): Promise<RefundResult> {
+  async refund(
+    providerPaymentId: string,
+    amount: number,
+    notes: Record<string, string> = {},
+  ): Promise<RefundResult> {
     if (fakeProviderControl.refund === 'failed') throw new VerificationError('refund_failed');
-    fakeProviderControl.refunds.push({ providerPaymentId, amount });
+    if (fakeProviderControl.refund === 'unreachable') throw new ProviderError(0, 'unreachable');
+    fakeProviderControl.refunds.push({
+      providerPaymentId,
+      amount,
+      ...(notes.refund ? { reference: notes.refund } : {}),
+    });
     return {
       refundId: `fakerfnd_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
-      status: 'processed',
+      status: fakeProviderControl.refund === 'pending' ? 'pending' : 'processed',
     };
   }
 

@@ -127,6 +127,20 @@ describe('mail templates (M1-PLAT-09)', () => {
     expect(mail.locale).toBe('en');
   });
 
+  it("MFA turned on: the time is a placeholder of a whole sentence in the reader's language, never glued on", () => {
+    const at = '18.11.2026, 10:00 (Europe/Berlin)';
+    const en = renderTemplate('auth.mfa-enabled', 'en', { method: 'totp', occurredAt: at });
+    expect(en.text).toContain(
+      `Two-factor authentication (authenticator app) was turned on for your Asset Tracker account on ${at}.`,
+    );
+    const de = renderTemplate('auth.mfa-enabled', 'de', { method: 'totp', occurredAt: at });
+    expect(de.text).toContain(`wurde am ${at} für Ihr Asset Tracker-Konto aktiviert.`);
+    const without = renderTemplate('auth.mfa-enabled', 'en', { method: 'passkey' });
+    expect(without.text).toContain(
+      'Two-factor authentication (passkey) was turned on for your Asset Tracker account.',
+    );
+  });
+
   it('an account deletion by an administrator has no cancel link and says whom to ask (ED-80)', () => {
     const mail = renderTemplate(
       'auth.account-deletion-scheduled',

@@ -328,3 +328,121 @@ describe('notification dates (B.64): written as the screens write them', () => {
     expect(loan.body).toBe('LAP-1 is due back on Dec 1, 2026.');
   });
 });
+
+describe('phrases with a number or a day are written per recipient (0.8.1)', () => {
+  const en_IN = { language: 'en', locale: 'en-IN' };
+  const de = { language: 'de', locale: 'de-DE' };
+  const fr = { language: 'fr', locale: 'fr-FR' };
+  const es = { language: 'es', locale: 'es-ES' };
+  const hi = { language: 'hi', locale: 'hi-IN' };
+
+  it('licence expiry: {when} and {seats} from days_left, seats_used and seats_total, with plural forms', () => {
+    const vars = {
+      name: 'Zoom Pro',
+      date: '2026-12-17',
+      days_left: 10,
+      seats_used: 0,
+      seats_total: 5,
+    };
+    expect(renderNotification('license.expiring', en_IN, vars).body).toBe(
+      'Zoom Pro ends on 17 Dec 2026 (in 10 days). 0 of 5 seats are in use. Renew it or plan the change.',
+    );
+    const one = renderNotification('license.expiring', 'en', {
+      ...vars,
+      days_left: 1,
+      seats_used: 1,
+      seats_total: 1,
+    });
+    expect(one.body).toContain('(tomorrow). 1 of 1 seat is in use.');
+    expect(renderNotification('license.expiring', 'en', { ...vars, days_left: 0 }).body).toContain(
+      '(today)',
+    );
+    const german = renderNotification('license.expiring', de, { ...vars, seats_total: 1200 });
+    expect(german.body).toBe(
+      'Zoom Pro endet am 17.12.2026 (in 10 Tagen). 0 von 1.200 Lizenzplätzen belegt. Verlängern Sie sie oder planen Sie den Wechsel.',
+    );
+    expect(renderNotification('license.expiring', hi, vars).body).toContain('(10 दिनों में)');
+    expect(
+      renderNotification('asset.warranty_expiring', es, {
+        asset: 'MON-1',
+        date: '2026-12-27',
+        days_left: 1,
+      }).body,
+    ).toContain('(mañana)');
+  });
+
+  it("checked out: {due} from the expected return day, in the reader's words and format", () => {
+    expect(
+      renderNotification('asset.checked_out', 'en', { asset: 'LAP-1', due_on: '2026-12-20' }).body,
+    ).toBe('LAP-1 is now assigned to you. Expected back by Dec 20, 2026.');
+    expect(
+      renderNotification('asset.checked_out', de, { asset: 'LAP-1', due_on: '2026-12-20' }).body,
+    ).toBe('LAP-1 ist Ihnen jetzt zugewiesen. Rückgabe erwartet bis 20.12.2026.');
+    // no day: nothing about a return
+    expect(renderNotification('asset.checked_out', 'en', { asset: 'LAP-1' }).body).toBe(
+      'LAP-1 is now assigned to you.',
+    );
+  });
+
+  it('low stock: {detail} from quantity and minimum (the three kinds), Spanish one and other', () => {
+    expect(
+      renderNotification('consumable.low_stock', 'en', { name: 'Toner', quantity: 5, minimum: 5 })
+        .body,
+    ).toContain('5 left (minimum 5).');
+    expect(
+      renderNotification('accessory.low_stock', 'en', { name: 'Mouse', quantity: 2, minimum: 2 })
+        .body,
+    ).toContain('2 available (minimum 2).');
+    expect(
+      renderNotification('asset_model.low_stock', 'en', { name: 'X1', quantity: 2, minimum: 2 })
+        .body,
+    ).toContain('2 in stock (minimum 2).');
+    expect(
+      renderNotification('consumable.low_stock', es, { name: 'Tóner', quantity: 1, minimum: 5 })
+        .body,
+    ).toContain('Queda 1 (mínimo 5).');
+    expect(
+      renderNotification('consumable.low_stock', es, { name: 'Tóner', quantity: 3, minimum: 5 })
+        .body,
+    ).toContain('Quedan 3 (mínimo 5).');
+  });
+
+  it('overdue: {escalation} from days_overdue (none under a week)', () => {
+    const vars = { asset: 'LAP-1', due_date: '2026-12-01', borrower: 'Ada' };
+    expect(renderNotification('loan.overdue', 'en', { ...vars, days_overdue: 3 }).body).toMatch(
+      /Borrower: Ada\.$/,
+    );
+    expect(renderNotification('loan.overdue', 'en', { ...vars, days_overdue: 8 }).body).toContain(
+      'more than a week overdue',
+    );
+    expect(renderNotification('loan.overdue', 'en', { ...vars, days_overdue: 15 }).body).toContain(
+      'more than two weeks overdue: please return it now.',
+    );
+    expect(renderNotification('loan.overdue', fr, { ...vars, days_overdue: 15 }).body).toContain(
+      'deux semaines de retard',
+    );
+  });
+
+  it('audit retention: {months_text} from months, and the notice day in the regional format', () => {
+    const vars = { plan: 'Free', months: 1, purge_from: '2027-01-15' };
+    expect(renderNotification('plan.audit_retention_reduced', 'en', vars).title).toBe(
+      'Your audit log will be kept for 1 month from Jan 15, 2027',
+    );
+    expect(
+      renderNotification('plan.audit_retention_reduced', de, { ...vars, months: 12 }).title,
+    ).toBe('Ihr Audit-Protokoll wird ab 15.01.2027 für 12 Monate aufbewahrt');
+  });
+
+  it('a phrase given as text (a caller of before) is kept as it is', () => {
+    expect(
+      renderNotification('consumable.low_stock', 'en', { name: 'Toner', detail: '3 left.' }).body,
+    ).toBe('Toner is at or below its reorder level. 3 left.');
+  });
+
+  it('numbers are written in the regional format', () => {
+    expect(
+      renderNotification('export.completed', de, { filename: 'a.csv', rows: 12345 }).body,
+    ).toContain('(12.345 Zeilen)');
+    expect(renderMore(en_IN, 123456)).toContain('1,23,456 more');
+  });
+});

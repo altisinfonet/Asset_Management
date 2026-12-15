@@ -219,11 +219,15 @@ function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Trans
           greeting(t, d.userName as string | undefined),
           {
             type: 'p',
-            text: t('auth.mfa-enabled.intro', {
-              product,
-              method,
-              when: d.occurredAt ? ` (${String(d.occurredAt)})` : '',
-            }),
+            // the time (already in the recipient's time zone and regional format, `mailTime`) is a placeholder of a
+            // whole sentence; without one, the sentence without a time
+            text: d.occurredAt
+              ? t('auth.mfa-enabled.intro.at', {
+                  product,
+                  method,
+                  occurredAt: String(d.occurredAt),
+                })
+              : t('auth.mfa-enabled.intro', { product, method }),
           },
           { type: 'p', text: t('auth.mfa-enabled.warning') },
           ...(d.securityUrl

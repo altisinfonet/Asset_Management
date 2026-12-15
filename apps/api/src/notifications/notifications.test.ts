@@ -67,7 +67,7 @@ describe('notification types and texts (M2-NOT-01)', () => {
   });
 
   it('fills placeholders, renders a missing variable as empty and falls back to English', () => {
-    const t = renderNotification('attachment.infected', 'fr-CA', {
+    const t = renderNotification('attachment.infected', 'ja-JP', {
       filename: 'invoice.pdf',
       signature: 'Eicar',
     });
@@ -76,7 +76,14 @@ describe('notification types and texts (M2-NOT-01)', () => {
     expect(t.body).toContain('Eicar');
     const blank = renderNotification('asset.checked_out', 'en', { asset: 'LAP-1' });
     expect(blank.body).toBe('LAP-1 is now assigned to you.');
-    expect(Object.keys(CATALOGUES)).toEqual(['en']);
+    expect(Object.keys(CATALOGUES)).toContain('en');
+    // a language with a catalogue (fr-CA reads fr): its own words, the same placeholders
+    const fr = renderNotification('attachment.infected', 'fr-CA', {
+      filename: 'facture.pdf',
+      signature: 'Eicar',
+    });
+    expect(fr.title).toBe('Un fichier que vous avez envoyé a été bloqué');
+    expect(fr.body).toContain('facture.pdf');
     expect(renderMore('en', 12)).toContain('12 more');
   });
 
@@ -285,7 +292,7 @@ describe('notification dates (B.64): written as the screens write them', () => {
     expect(formatDay('2026-12-17', 'en')).toBe('Dec 17, 2026');
     expect(formatDay('2026-01-01', null)).toBe('Jan 1, 2026');
     expect(formatDay('not a day', 'en')).toBe('not a day');
-    const lic = renderNotification('license.expiring', 'fr-CA', {
+    const lic = renderNotification('license.expiring', 'ja-JP', {
       name: 'Zoom Pro',
       date: '2026-12-17',
       when: 'in 10 days',

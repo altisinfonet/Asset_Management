@@ -1,4 +1,5 @@
 import { en, type Catalogue } from './messages/en';
+import { fr } from './messages/fr';
 
 /**
  * The languages of plan decision 37 and what the phone has of each. Adding a language to the phone is:
@@ -23,7 +24,7 @@ export const LANGUAGES: readonly Language[] = [
   { code: 'en', name: 'English', dir: 'ltr', available: true, catalogue: en },
   { code: 'hi', name: 'Hindi', dir: 'ltr', available: false },
   { code: 'es', name: 'Spanish', dir: 'ltr', available: false },
-  { code: 'fr', name: 'French', dir: 'ltr', available: false },
+  { code: 'fr', name: 'French', dir: 'ltr', available: false, catalogue: fr },
   { code: 'de', name: 'German', dir: 'ltr', available: false },
   { code: 'ar', name: 'Arabic', dir: 'rtl', available: false },
 ];

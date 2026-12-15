@@ -78,6 +78,13 @@ changes meaning, change the key (or delete the translations of it) so the check 
 Switching a language off hides it at once; people who chose it read their organisation's language (else English) and
 keep their choice for when it comes back.
 
+## Status of the languages
+
+| Language | Web | E-mails, notifications, invoices | Phone | Phone permission texts | Glossary | Native review |
+| --- | --- | --- | --- | --- | --- | --- |
+| `en` English | source | source | source | source | | |
+| `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1; catalogue set, `available` false) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
+
 ## Regional formats are not languages
 
 How dates and numbers are written follows the **regional format** (a BCP 47 tag such as `en-IN`, `de-DE`; the list is

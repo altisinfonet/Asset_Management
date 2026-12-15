@@ -44,6 +44,21 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.1)
+
+### Added
+
+- **French (fr), a first draft shown as beta** (step 2 of the international plan, plan decision 37): the web app
+  (`apps/web/src/i18n/locales/fr.json`), the e-mails, the notifications and the invoice and credit note PDFs
+  (`apps/api/src/{mail,notifications,billing}/locales/fr.json`, registered in their catalogues), the phone's texts
+  (`apps/mobile/src/i18n/messages/fr.ts`, with its test) and the iOS permission texts (`apps/mobile/locales/fr.json`
+  via `expo.locales`). Standard French, vous form, French typography; the terms are in
+  [translations/glossary-fr.md](translations/glossary-fr.md). Nothing changes for customers until the operator offers
+  French (console > Languages, beta ticked). On the phone the catalogue is set but `available` stays false: before
+  sign-in the phone would follow the device's language whether or not the operator switched French on.
+
+---
+
 ## 0.8.0 - 2026-12-15 - International foundations
 
 ### Added

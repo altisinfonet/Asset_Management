@@ -114,6 +114,9 @@ The texts iOS and Android show in their own permission dialogs are not in the ap
 Step 2 of the plan translates them per language with the store configuration of `expo-localization`
 (`expo.locales` in `app.json` pointing at one JSON file per language, for example `locales/de.json` with
 `{ "ios": { "NSCameraUsageDescription": "..." }, "android": { ... } }`, and `CFBundleAllowMixedLocalizations`),
-which also tells iOS the app's languages so the per-app language setting appears. `expo-localization` is not a
+which also tells iOS the app's languages so the per-app language setting appears. French is the first (0.8.1):
+`expo.locales.fr` points at `locales/fr.json` (camera and photo library texts, the name kept "Asset Tracker") and
+`ios.infoPlist.CFBundleAllowMixedLocalizations` is true; the core `locales` field needs no extra package. Android
+shows its own system texts for permissions; only `app_name` is in the file. `expo-localization` is not a
 dependency in 0.8.0; it is added then. The in-app texts around the permissions (the "Allow camera" screens and their
 "Open settings" buttons) are already in the catalogue.

@@ -111,9 +111,10 @@ describe('the translation check (ED-87)', () => {
     expect(bad.out).toContain('fr.json files.count_one: lost the placeholder {owner}');
   });
 
-  it('passes on the repository as it is (English only)', () => {
+  it('passes on the repository as it is (every translation complete)', () => {
     const repo = run([]);
     expect(repo.code).toBe(0);
-    expect(repo.out).toContain('web: English only');
+    expect(repo.out).toContain('i18n-check: web: ');
+    expect(repo.out).not.toMatch(/: [1-9]\d* problem/);
   });
 });

@@ -9,6 +9,14 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 
 ## 1. Now: testing and small things (no deadline)
 
+- [ ] **A native French reviewer** (0.8.1, plan step 2): French is a careful first draft, shown as "Français (beta)"
+      once you offer it (operator console > Languages). Ask a French speaker (France, Belgium, Switzerland, Canada or
+      Africa) to check, in this order: the [French glossary](translations/glossary-fr.md) (asset = « équipement »,
+      check out / in = « attribuer / restituer », loaner pool = « réserve de prêt », plan = « formule », licence
+      seat = « poste »); then the web app in French (dashboard, assets, check-out, Settings, Plan and billing, sign-in
+      and sign-up); then the e-mails (invitation, password, billing) and an invoice PDF (whether the GST invoice title
+      stays « FACTURE » or must read "Tax invoice"); then the phone. Corrections are edits of the French files; send me
+      the list, I apply it and untick Beta.
 - [ ] **0.3.6 checklist steps 18-21** on the phone: the Update required screen
       ([m3-checklist.md, 0.3.6](acceptance/m3-checklist.md#036-checklist-the-app-redesigned)). You set
       `MOBILE_MIN_APP_VERSION` in `.env` and restart the API; the steps say how, and how to undo it.

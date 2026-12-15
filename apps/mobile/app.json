@@ -10,6 +10,9 @@
     "ios": {
       "bundleIdentifier": "app.assettracker.mobile",
       "supportsTablet": true,
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
+      },
       "config": {
         "usesNonExemptEncryption": false
       }
@@ -62,6 +65,9 @@
         }
       ]
     ],
+    "locales": {
+      "fr": "./locales/fr.json"
+    },
     "extra": {
       "links": {
         "storeIos": "",

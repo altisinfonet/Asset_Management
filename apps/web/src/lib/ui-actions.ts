@@ -1545,6 +1545,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/licenses/api.ts'],
   },
   {
+    operationId: 'refundOperatorOrganisationPayment',
+    method: 'POST',
+    path: '/v1/operator/organisations/{id}/payments/{paymentId}/refund',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'regenerateRecoveryCodes',
     method: 'POST',
     path: '/v1/auth/mfa/recovery-codes/regenerate',

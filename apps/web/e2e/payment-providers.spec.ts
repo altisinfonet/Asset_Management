@@ -186,3 +186,71 @@ test('the routing rules: reorder and save; the audit log names the change', asyn
   await page.getByRole('link', { name: 'Audit log' }).click();
   await expect(page.getByText('Changed the payment routing rules').first()).toBeVisible();
 });
+
+test('0.7.2: the routing rules warn as they are edited (a disabled provider, a currency without prices, INR only in IN, a rule never used); Save still works', async ({
+  page,
+}, info) => {
+  await openPage(page);
+  const routing = page.getByTestId('payment-routing');
+  const rules = routing.getByTestId('routing-rule');
+  // the seed: rule 2 names the disabled test provider; INR is then taken only in India
+  await expect(rules.nth(0).getByTestId('routing-rule-warnings')).toHaveCount(0);
+  await expect(rules.nth(1).getByTestId('routing-rule-warnings')).toContainText(
+    'Skipped: Razorpay India (test) is disabled',
+  );
+  await expect(routing.getByTestId('routing-warnings')).toContainText(
+    'Checkouts in INR are taken only for IN',
+  );
+  // a rule for USD: no prices in it
+  await routing.getByRole('button', { name: 'Add rule' }).click();
+  await routing.getByRole('combobox', { name: 'Currency, Rule 3' }).click();
+  await page.getByRole('option', { name: 'USD' }).click();
+  await expect(rules.nth(2).getByTestId('routing-rule-warnings')).toContainText(
+    'Never used: there are no prices in USD',
+  );
+  // INR in India again, below rule 1: never used
+  await routing.getByRole('button', { name: 'Add rule' }).click();
+  await routing.getByRole('combobox', { name: 'Currency, Rule 4' }).click();
+  await page.getByRole('option', { name: 'INR' }).click();
+  await routing.getByLabel('Country, Rule 4').fill('in');
+  await expect(rules.nth(3).getByTestId('routing-rule-warnings')).toContainText(
+    'Never used: rule 1 above it already takes every checkout this rule would match.',
+  );
+  await expect(routing.getByRole('button', { name: 'Save rules' })).toBeEnabled();
+  expect(await violations(page)).toEqual([]);
+  await shot(page, info, 'routing-warnings');
+  await routing.getByRole('button', { name: 'Save rules' }).click();
+  await expect(page.getByText('The routing rules were saved.').first()).toBeVisible();
+});
+
+test('0.7.2: Payments... and Refund...: partial, with a reason and the authenticator code; a credit note follows', async ({
+  page,
+}, info) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Actions for Acme Schools' }).click();
+  await page.getByRole('menuitem', { name: 'Payments...' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Payments of Acme Schools' });
+  await expect(dialog.getByTestId('operator-payment')).toHaveCount(2);
+  await expect(dialog.getByTestId('operator-refund')).toContainText('CN/2627/00003');
+  await dialog
+    .getByRole('button', { name: /Refund the payment/ })
+    .first()
+    .click();
+  // the dialog's title now names the refund
+  const form = page.getByRole('dialog').getByTestId('refund-form');
+  await form.getByLabel('Part of it').check();
+  await form.getByLabel(/^Amount/).fill('1750');
+  await form.getByLabel(/^Reason/).fill('Charged twice by mistake.');
+  await form.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
+  expect(await violations(page)).toEqual([]);
+  await shot(page, info, 'refund-dialog');
+  await form.getByRole('button', { name: /Refund ₹1,750/ }).click();
+  await expect(page.getByText(/Refunded ₹1,750\. Credit note CN\/2627\//).first()).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByTestId('operator-payment-refunded').first(),
+  ).toContainText('₹1,750 refunded');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('link', { name: 'Audit log' }).click();
+  await expect(page.getByText('Refunded a payment').first()).toBeVisible();
+});

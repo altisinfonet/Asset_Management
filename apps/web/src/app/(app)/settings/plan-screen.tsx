@@ -47,22 +47,24 @@ const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu'];
  * Card or UPI AutoPay before the payment page (0.7.1): the choice where the provider allows both, and the method to
  * send. A card e-mandate needs the payer's mobile number from the billing details: without one, UPI AutoPay only.
  */
-function useMethodChoice(methods: readonly PaymentMethod[] | undefined) {
+function useMethodChoice(methods: readonly PaymentMethod[] | undefined, phoneRequired = false) {
   const choose = needsMethodChoice(methods);
   const details = useQuery({
     queryKey: BILLING_KEY,
     queryFn: ({ signal }) => planApi.billingDetails(signal),
     retry: false,
-    enabled: choose,
+    enabled: choose || phoneRequired,
   });
   const phoneOnFile = Boolean(details.data?.phone);
+  /** 0.7.2: the provider needs the mobile number for every payment and none is on file (Billing details). */
+  const phoneMissing = phoneRequired && details.isSuccess && !phoneOnFile;
   const [chosen, setChosen] = useState<PaymentMethod | undefined>();
   const method = !choose
     ? undefined
     : chosen === 'card' && !phoneOnFile
       ? 'upi'
       : (chosen ?? defaultMethod(methods, phoneOnFile));
-  return { choose, method, setMethod: setChosen, phoneOnFile };
+  return { choose, method, setMethod: setChosen, phoneOnFile, phoneMissing };
 }
 
 /**
@@ -803,7 +805,10 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   const offers = plan.offers;
   const bothIntervals = razorpay && offers.some((o) => pricedIntervals(o).length === 2);
   const [interval, setBillingInterval] = useState<BillingInterval>(sub?.interval ?? 'monthly');
-  const payment = useMethodChoice(plan.checkout_available ? plan.payment_methods : undefined);
+  const payment = useMethodChoice(
+    plan.checkout_available ? plan.payment_methods : undefined,
+    plan.checkout_available && plan.phone_required === true,
+  );
 
   const choose = async (offer: PlanOffer, wanted?: BillingInterval) => {
     if (!CARD_PLANS.includes(offer.key)) return;
@@ -903,6 +908,11 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
           phone={{ kind: 'billing', onFile: payment.phoneOnFile }}
           disabled={busy !== null}
         />
+      ) : null}
+      {payment.phoneMissing ? (
+        <Banner tone="info">
+          <span data-testid="plan-phone-needed">{t('plan.method.phoneNeededAlways')}</span>
+        </Banner>
       ) : null}
       {dismissed ? (
         <Banner tone="info">

@@ -33,11 +33,18 @@ export interface PaymentMethodChoiceProps {
   onChange: (method: PaymentMethod) => void;
   /**
    * Where the mobile number a card needs comes from: `billing` (the organisation's billing details: without one,
-   * card is not offered and the hint says where to add it) or `input` (a sign-up: a field shows when card is chosen).
+   * card is not offered and the hint says where to add it) or `input` (a sign-up: a field shows when card is chosen,
+   * or always when the provider needs the number whatever is chosen: `always`, 0.7.2 `phone_required`).
    */
   phone:
     | { kind: 'billing'; onFile: boolean }
-    | { kind: 'input'; value: string; onChange: (value: string) => void; error?: string };
+    | {
+        kind: 'input';
+        value: string;
+        onChange: (value: string) => void;
+        error?: string;
+        always?: boolean;
+      };
   disabled?: boolean;
   className?: string;
 }
@@ -103,28 +110,60 @@ export function PaymentMethodChoice({
           {t('plan.method.phoneNeeded')}
         </p>
       ) : null}
-      {phone.kind === 'input' && value === 'card' ? (
-        <Field
-          label={t('plan.method.phone')}
-          hint={t('plan.method.phoneHint')}
-          required
+      {phone.kind === 'input' && (phone.always || value === 'card') ? (
+        <PayerPhoneField
+          value={phone.value}
+          onChange={phone.onChange}
           error={phone.error}
-        >
-          {(control) => (
-            <Input
-              name="payer_phone"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              maxLength={16}
-              value={phone.value}
-              disabled={disabled}
-              onChange={(e) => phone.onChange(e.target.value)}
-              {...control}
-            />
-          )}
-        </Field>
+          always={phone.always === true}
+          disabled={disabled}
+        />
       ) : null}
     </fieldset>
+  );
+}
+
+/**
+ * The payer's mobile number on a paid sign-up and "Create an organisation" (0.7.1 for a card; 0.7.2 whenever the
+ * routed provider needs it: Cashfree, PayU). Checked like Billing details (`MOBILE_NUMBER`); the page saves nothing
+ * itself: the API keeps it with the organisation's subscription and shows it in Billing details.
+ */
+export function PayerPhoneField({
+  value,
+  onChange,
+  error,
+  always = false,
+  disabled = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  /** The provider needs it for every payment (its hint says why); otherwise only a card needs it. */
+  always?: boolean;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <Field
+      label={t('plan.method.phone')}
+      hint={always ? t('plan.method.phoneHintRequired') : t('plan.method.phoneHint')}
+      required
+      error={error}
+    >
+      {(control) => (
+        <Input
+          name="payer_phone"
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          maxLength={16}
+          placeholder="+91 98765 43210"
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          {...control}
+        />
+      )}
+    </Field>
   );
 }

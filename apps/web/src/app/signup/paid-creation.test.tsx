@@ -113,6 +113,41 @@ describe('sign-up: a paid organisation with Razorpay (ED-79)', () => {
     expect(bodies[0]).not.toHaveProperty('method');
   });
 
+  it('0.7.2: a provider that needs the mobile number for every payment asks for it with UPI AutoPay too', async () => {
+    razorpay();
+    const stored = JSON.parse(window.localStorage.getItem('at-mock-plan')!);
+    stored.plan.phoneRequired = true;
+    window.localStorage.setItem('at-mock-plan', JSON.stringify(stored));
+    const bodies = recordBodies('/v1/signup/checkout');
+    await secondFreeStep();
+    // UPI AutoPay is chosen first, and the number is asked all the same, with why
+    const field = await screen.findByLabelText(/^Mobile number/);
+    expect(screen.getByText(/Needed for every payment/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    expect(await screen.findByText(/Enter your mobile number/)).toBeVisible();
+    expect(bodies).toHaveLength(0);
+    await userEvent.type(field, '+91 90000 90017');
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(bodies[0]).toMatchObject({ method: 'upi', phone: '+919000090017' });
+  });
+
+  it('0.7.2: with no method choice, the mobile number is still asked when the provider needs it', async () => {
+    razorpay();
+    const stored = JSON.parse(window.localStorage.getItem('at-mock-plan')!);
+    stored.plan.paymentMethods = ['upi'];
+    stored.plan.phoneRequired = true;
+    window.localStorage.setItem('at-mock-plan', JSON.stringify(stored));
+    const bodies = recordBodies('/v1/signup/checkout');
+    await secondFreeStep();
+    expect(screen.queryByTestId('payment-method-choice')).toBeNull();
+    await userEvent.type(await screen.findByLabelText(/^Mobile number/), '+919000090018');
+    await userEvent.click(screen.getByRole('button', { name: 'Create on Pro' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(bodies[0]).toMatchObject({ phone: '+919000090018' });
+    expect(bodies[0]).not.toHaveProperty('method');
+  });
+
   it('closing the payment page stays on the step with a note; nothing is created', async () => {
     razorpay();
     window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'dismiss');

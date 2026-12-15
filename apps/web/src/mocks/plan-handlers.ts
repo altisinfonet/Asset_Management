@@ -114,6 +114,8 @@ export interface MockPlan {
   auditPending?: boolean;
   /** 0.7.1: the methods the provider takes for the first payment (default both; `["upi"]`: restricted). */
   paymentMethods?: Array<'card' | 'upi'>;
+  /** 0.7.2: the provider needs the payer's mobile number for every payment (Cashfree, PayU): `phone_required`. */
+  phoneRequired?: boolean;
   /** 0.7.1: the saved payment method of the subscription (default a card). */
   mandateMethod?: 'card' | 'upi';
 }
@@ -207,6 +209,7 @@ export function pendingSignupLogin(email: string, password: string): Response | 
         approval_requested: false,
         checkout_available: !currentPlan().noCheckout,
         payment_methods: methodsOf(currentPlan()),
+        phone_required: phoneRequiredOf(currentPlan()),
         finish_by: new Date(Date.now() + 6 * 86_400_000).toISOString(),
         password_confirmed: true,
         invitations: [],
@@ -224,6 +227,7 @@ function linkStep() {
     approval_requested: false,
     checkout_available: !currentPlan().noCheckout,
     payment_methods: methodsOf(currentPlan()),
+    phone_required: phoneRequiredOf(currentPlan()),
     finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     password_confirmed: true,
     invitations: [],
@@ -511,6 +515,7 @@ export function planView(): OrganisationPlan {
     checkout_placeholder: checkout && !razorpay,
     payment_provider: provider,
     payment_methods: checkout ? methodsOf(plan) : [],
+    phone_required: checkout && phoneRequiredOf(plan),
     subscription,
     soft_limit: softLimit,
     storage_over_since:
@@ -582,12 +587,32 @@ function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
   return plan.paymentMethods ?? ['card', 'upi'];
 }
 
+/** 0.7.2: `phone_required` of the plan and the sign-up step. */
+function phoneRequiredOf(plan: MockPlan): boolean {
+  return !plan.noCheckout && plan.phoneRequired === true;
+}
+
 /**
  * 0.7.1: the method a checkout was started with, checked as the API does: one the provider takes (`422` at
  * `/method`), and a card only with a mobile number (the request's `phone`, else the billing details'; `422` at
  * `/phone`). Remembered for the Playwright tests.
  */
 function methodProblem(body: Body | null, billingPhone: string | null): Response | null {
+  const given = typeof body?.phone === 'string' && body.phone;
+  if (phoneRequiredOf(currentPlan()) && !given && !billingPhone) {
+    // 0.7.2: Cashfree and PayU need the number whatever the method
+    return problem(422, 'validation', 'Validation failed', {
+      detail: 'A mobile number is needed for this payment.',
+      errors: [
+        {
+          pointer: '/phone',
+          code: 'phone-required',
+          message:
+            "This payment provider needs the payer's mobile number for every payment (its notifications and the saved payment method): add one with the country code (phone, or Billing details).",
+        },
+      ],
+    });
+  }
   const method = body?.method;
   if (method === undefined || method === null) {
     save({ ...load(), lastMethod: null });
@@ -1559,6 +1584,7 @@ export const planHandlers: HttpHandler[] = [
       approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
       payment_methods: methodsOf(currentPlan()),
+      phone_required: phoneRequiredOf(currentPlan()),
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       password_confirmed:
         body?.token !== MOCK_SIGNUP_TOKENS.password || (state.linkPasswordConfirmed ?? false),
@@ -1677,6 +1703,7 @@ export const planHandlers: HttpHandler[] = [
       approval_requested: false,
       checkout_available: !currentPlan().noCheckout,
       payment_methods: methodsOf(currentPlan()),
+      phone_required: phoneRequiredOf(currentPlan()),
       finish_by: null,
       password_confirmed: true,
       invitations: state.inAppJoined ? [] : [OAK_INVITATION],

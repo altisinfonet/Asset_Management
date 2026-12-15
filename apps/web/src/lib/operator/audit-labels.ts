@@ -38,6 +38,8 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.billing.provider_disabled',
     'operator.billing.provider_removed',
     'operator.billing.routing_updated',
+    // 0.7.2: an operator's refund of a paid payment
+    'operator.billing.payment_refunded',
   ],
   support: [
     'operator.support.session_started',
@@ -118,6 +120,8 @@ export function actionLabel(
     if (action === 'operator.login') return t('operator.audit.actions.login_failed');
     if (action === 'operator.support.session_started')
       return t('operator.audit.actions.support_session_started_failed');
+    if (action === 'operator.billing.payment_refunded')
+      return t('operator.audit.actions.billing_payment_refunded_failed');
   }
   return t(actionKey(action));
 }

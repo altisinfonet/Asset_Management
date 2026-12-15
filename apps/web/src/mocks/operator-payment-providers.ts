@@ -186,6 +186,8 @@ function routingView() {
     }),
     updated_at: s.routingUpdatedAt,
     updated_by: s.routingUpdatedBy,
+    // 0.7.2: the currencies of the price catalogue (the page warns about a rule for another one)
+    priced_currencies: ['INR'],
   };
 }
 

@@ -438,7 +438,10 @@ describe('mock loans: list, extend, overdue', () => {
   });
 
   it('lists overdue check-outs with the new names', async () => {
-    const { data } = await getApi().http.GET('/v1/loans/overdue', { params: { query: {} } });
+    // the newest overdue first: the fixtures' fixed-date check-outs grow overdue as the calendar moves on
+    const { data } = await getApi().http.GET('/v1/loans/overdue', {
+      params: { query: { sort: ['-expected_return'] } },
+    });
     const row = data!.data.find((o) => o.pool_name)!;
     expect(row).toMatchObject({ pool_name: 'Student Chromebook loaners', days_overdue: 5 });
     expect(row.asset_tag).toMatch(/^AT-/);

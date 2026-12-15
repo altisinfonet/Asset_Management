@@ -1,6 +1,15 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Check, CreditCard, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  CreditCard,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
@@ -22,6 +31,7 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
+import { cn } from '@/lib/cn';
 import { uiErrorText } from '@/lib/error-text';
 import { toOperatorError } from '@/lib/operator/api';
 import {
@@ -31,6 +41,11 @@ import {
   type PaymentRouting,
   type PaymentRoutingRuleInput,
 } from '@/lib/operator/payment-providers';
+import {
+  routingWarnings,
+  type RoutingWarning,
+  type RuleWarning,
+} from '@/lib/operator/routing-warnings';
 import { useOperatorSession } from '@/lib/operator/session';
 import {
   AddProviderDialog,
@@ -544,6 +559,31 @@ function RoutingEditor({
     setErrors({});
   }
   const dirty = !same(draft, saved);
+  // 0.7.2: plain warnings as the rules are edited (never blocking Save)
+  const priced = routing.priced_currencies;
+  const warnings = useMemo(
+    () => routingWarnings(draft, providers, priced ?? []),
+    [draft, providers, priced],
+  );
+  const ruleWarningText = (w: RuleWarning): string => {
+    switch (w.kind) {
+      case 'unreachable':
+        return t('operatorPayments.routing.warnings.unreachable', { position: w.by + 1 });
+      case 'disabled':
+        return t('operatorPayments.routing.warnings.disabled', {
+          provider: w.provider ?? t('operatorPayments.routing.warnings.thisProvider'),
+        });
+      case 'unpriced':
+        return t('operatorPayments.routing.warnings.unpriced', { currency: w.currency });
+    }
+  };
+  const generalWarningText = (w: RoutingWarning): string =>
+    w.kind === 'uncovered'
+      ? t('operatorPayments.routing.warnings.uncovered', { currency: w.currency })
+      : t('operatorPayments.routing.warnings.partlyCovered', {
+          currency: w.currency,
+          countries: w.countries.join(', '),
+        });
 
   const update = (index: number, patch: Partial<PaymentRoutingRuleInput>) =>
     setDraft((rules) => rules.map((r, i) => (i === index ? { ...r, ...patch } : r)));
@@ -636,6 +676,7 @@ function RoutingEditor({
             const position = index + 1;
             const countryError = errors[`${index}.country`];
             const providerError = errors[`${index}.provider_id`];
+            const ruleWarnings = warnings.rules[index] ?? [];
             const currencyOptions = [
               { value: ANY, label: t('operatorPayments.routing.anyCurrency') },
               ...[...new Set([...CURRENCIES, ...(rule.currency ? [rule.currency] : [])])].map(
@@ -645,7 +686,10 @@ function RoutingEditor({
             return (
               <li
                 key={rule.key}
-                className="flex flex-col gap-2 rounded-md border border-border p-3 md:flex-row md:items-start md:gap-3"
+                className={cn(
+                  'flex flex-col gap-2 rounded-md border p-3 md:flex-row md:flex-wrap md:items-start md:gap-3',
+                  ruleWarnings.length > 0 ? 'border-warning' : 'border-border',
+                )}
                 data-testid="routing-rule"
               >
                 <span className="min-w-16 pt-2 text-sm font-medium text-muted">
@@ -708,11 +752,36 @@ function RoutingEditor({
                     onClick={() => setDraft((rules) => rules.filter((_, i) => i !== index))}
                   />
                 </div>
+                {ruleWarnings.length > 0 ? (
+                  <ul
+                    className="flex flex-col gap-1 md:basis-full"
+                    data-testid="routing-rule-warnings"
+                  >
+                    {ruleWarnings.map((w) => (
+                      <li
+                        key={w.kind}
+                        className="flex items-start gap-1.5 text-sm text-warning-text"
+                      >
+                        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                        <span>{ruleWarningText(w)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             );
           })}
         </ol>
       )}
+      {warnings.general.length > 0 ? (
+        <Banner tone="warning">
+          <span className="flex flex-col gap-1" data-testid="routing-warnings">
+            {warnings.general.map((w) => (
+              <span key={`${w.kind}:${w.currency}`}>{generalWarningText(w)}</span>
+            ))}
+          </span>
+        </Banner>
+      ) : null}
       {formError ? (
         <p role="alert" className="text-sm text-danger-text">
           {t('operatorPayments.routing.saveFailed')} {uiErrorText(t, formError)}

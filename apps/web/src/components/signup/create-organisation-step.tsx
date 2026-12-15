@@ -12,6 +12,7 @@ import {
   defaultMethod,
   MOBILE_NUMBER,
   needsMethodChoice,
+  PayerPhoneField,
   PaymentMethodChoice,
 } from '@/components/plan/payment-method-choice';
 import { useI18n } from '@/i18n';
@@ -120,6 +121,10 @@ export function CreateOrganisationStepView({
   );
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string>();
+  /** 0.7.2: the provider needs the mobile number whatever is chosen (Cashfree, PayU): asked with the plan. */
+  const phoneAlways = step.phone_required === true;
+  const phoneInvalid = () =>
+    t(phoneAlways ? 'plan.method.phoneInvalidRequired' : 'plan.method.phoneInvalid');
 
   const fail = (err: unknown, organisation: string) => {
     const refused = refusalOf(err, organisation);
@@ -130,7 +135,7 @@ export function CreateOrganisationStepView({
     if (onUnhandled?.(err)) return;
     const ui = toUiError(err);
     if (isStatus(err, 422) && ui.fieldErrors.some((f) => f.pointer === '/phone')) {
-      setPhoneError(t('plan.method.phoneInvalid'));
+      setPhoneError(phoneInvalid());
     } else if (isStatus(err, 429)) {
       setFormError({ message: t('signup.errors.tooManyOrganisations'), requestId: ui.requestId });
     } else if (err instanceof CheckoutLoadError) {
@@ -221,7 +226,19 @@ export function CreateOrganisationStepView({
                   setPhoneError(undefined);
                 },
                 error: phoneError,
+                always: phoneAlways,
               }}
+              disabled={disabled}
+            />
+          ) : phoneAlways ? (
+            <PayerPhoneField
+              value={phone}
+              onChange={(v) => {
+                setPhone(v);
+                setPhoneError(undefined);
+              }}
+              error={phoneError}
+              always
               disabled={disabled}
             />
           ) : null
@@ -230,14 +247,19 @@ export function CreateOrganisationStepView({
           setNotPaid(false);
           const chosen = needsMethodChoice(methods) ? method : undefined;
           const number = phone.replace(/[\s-]/g, '');
-          if (chosen === 'card' && !MOBILE_NUMBER.test(number)) {
-            setPhoneError(t('plan.method.phoneInvalid'));
+          const needsPhone = phoneAlways || chosen === 'card';
+          if (needsPhone && !MOBILE_NUMBER.test(number)) {
+            setPhoneError(phoneInvalid());
             document.querySelector<HTMLInputElement>('input[name="payer_phone"]')?.focus();
             return;
           }
-          const choice: PaymentChoice | undefined = chosen
-            ? { method: chosen, ...(chosen === 'card' ? { phone: number } : {}) }
-            : undefined;
+          const choice: PaymentChoice | undefined =
+            chosen || needsPhone
+              ? {
+                  ...(chosen ? { method: chosen } : {}),
+                  ...(needsPhone ? { phone: number } : {}),
+                }
+              : undefined;
           void run(plan, refusal.organisation, async () => {
             if ((await actions.checkout(refusal.organisation, plan, choice)) !== 'dismissed')
               return 'leave';

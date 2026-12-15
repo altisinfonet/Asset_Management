@@ -172,12 +172,12 @@ export const paymentProvidersMessages = {
       disableInstead: 'Disable instead',
     },
     routing: {
-      title: 'Routing rules',
+      title: 'Where each provider is offered',
       description:
-        'A new checkout goes through the first enabled provider whose currency and country match; the customer never chooses.',
+        'At checkout the customer chooses among every enabled provider whose rule matches their currency and country, in this order. The first is preselected; with only one there is nothing to choose. Renewals stay with the provider the customer chose.',
       noRules:
-        'No rule yet: new checkouts go through the oldest enabled provider. Add a rule to choose by currency or country.',
-      listLabel: 'Routing rules in order',
+        'No rule yet: every enabled provider is offered, the oldest first. Add rules to choose them by currency or country and to set their order.',
+      listLabel: 'Availability rules in order',
       position: 'Rule {position}',
       provider: 'Provider',
       currency: 'Currency',
@@ -192,25 +192,34 @@ export const paymentProvidersMessages = {
       remove: 'Remove rule {position}',
       add: 'Add rule',
       save: 'Save rules',
-      saved: 'The routing rules were saved.',
+      saved: 'The availability list was saved.',
       unsaved: 'Unsaved changes',
       reset: 'Undo changes',
       noProviders: 'Add a provider first.',
       updated: 'Last changed {date} by {who}',
-      saveFailed: 'We could not save the routing rules.',
+      saveFailed: 'We could not save the availability list.',
+      /** 0.8.0 (ED-88): what one customer would be offered, as the rules are edited. */
+      preview: {
+        title: 'Preview: what a customer is offered',
+        country: 'Paying country',
+        currency: 'Currency',
+        offered: 'is offered, in this order:',
+        preselected: '{provider} (preselected)',
+        none: 'No provider: this customer could not pay online.',
+      },
       /** 0.7.2: shown as the rules are edited; Save still works. */
       warnings: {
-        unreachable:
-          'Never used: rule {position} above it already takes every checkout this rule would match.',
+        redundant:
+          'Adds nothing: rule {position} above it already offers this provider for every checkout this rule matches.',
         disabled:
-          'Skipped: {provider} is disabled, so this rule takes no checkout until you enable it.',
+          'Skipped: {provider} is disabled, so it is not offered until you enable it.',
         thisProvider: 'this provider',
         unpriced:
           'Never used: there are no prices in {currency}, so no checkout is made in {currency}.',
         uncovered:
-          'No rule with an enabled provider takes checkouts in {currency}, the currency of our prices: every new checkout would be refused. Add a rule for {currency} or for any currency.',
+          'No enabled provider is offered for {currency}, a currency with prices: every new checkout in it would be refused. Add a rule for {currency} or for any currency.',
         partlyCovered:
-          'Checkouts in {currency} are taken only for {countries}: customers in other countries could not pay. Add a rule for {currency} with any country.',
+          'Providers are offered for {currency} only in {countries}: customers paying in {currency} elsewhere could not pay. Add a rule for {currency} with any country.',
       },
     },
   },

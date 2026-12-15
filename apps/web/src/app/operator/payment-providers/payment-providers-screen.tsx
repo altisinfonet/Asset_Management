@@ -42,6 +42,7 @@ import {
   type PaymentRoutingRuleInput,
 } from '@/lib/operator/payment-providers';
 import {
+  offeredFor,
   routingWarnings,
   type RoutingWarning,
   type RuleWarning,
@@ -499,7 +500,8 @@ function UsageText({ usage }: { usage: PaymentProvider['usage'] }) {
 }
 
 const ANY = '__any';
-const CURRENCIES = ['INR', 'USD'];
+/** The currencies of a rule's list besides the priced ones: the plans' default currencies (ED-88). */
+const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
 const COUNTRY = /^[A-Z]{2}$/;
 
 interface DraftRule extends PaymentRoutingRuleInput {
@@ -528,8 +530,9 @@ const same = (a: DraftRule[], b: DraftRule[]) =>
   );
 
 /**
- * The routing rules in order (ED-85): which provider takes a new checkout, by currency and country. Move up and
- * down, add, remove, then Save (the whole list is replaced). A disabled provider's rule is skipped when routing.
+ * The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, by
+ * currency and country, in this order (the first preselected). Move up and down, add, remove, then Save (the whole
+ * list is replaced). A disabled provider's rule is skipped. The preview shows what one customer would be offered.
  */
 function RoutingEditor({
   routing,
@@ -567,8 +570,8 @@ function RoutingEditor({
   );
   const ruleWarningText = (w: RuleWarning): string => {
     switch (w.kind) {
-      case 'unreachable':
-        return t('operatorPayments.routing.warnings.unreachable', { position: w.by + 1 });
+      case 'redundant':
+        return t('operatorPayments.routing.warnings.redundant', { position: w.by + 1 });
       case 'disabled':
         return t('operatorPayments.routing.warnings.disabled', {
           provider: w.provider ?? t('operatorPayments.routing.warnings.thisProvider'),
@@ -679,9 +682,13 @@ function RoutingEditor({
             const ruleWarnings = warnings.rules[index] ?? [];
             const currencyOptions = [
               { value: ANY, label: t('operatorPayments.routing.anyCurrency') },
-              ...[...new Set([...CURRENCIES, ...(rule.currency ? [rule.currency] : [])])].map(
-                (c) => ({ value: c, label: c }),
-              ),
+              ...[
+                ...new Set([
+                  ...(priced ?? []),
+                  ...CURRENCIES,
+                  ...(rule.currency ? [rule.currency] : []),
+                ]),
+              ].map((c) => ({ value: c, label: c })),
             ];
             return (
               <li
@@ -773,6 +780,7 @@ function RoutingEditor({
           })}
         </ol>
       )}
+      <OfferedPreview rules={draft} providers={providers} currencies={priced ?? []} />
       {warnings.general.length > 0 ? (
         <Banner tone="warning">
           <span className="flex flex-col gap-1" data-testid="routing-warnings">
@@ -819,5 +827,71 @@ function RoutingEditor({
         </Button>
       </div>
     </section>
+  );
+}
+
+/**
+ * What one customer would be offered (ED-88): the paying country and currency chosen here, the providers in the order
+ * the checkout lists them, the first preselected. Follows the unsaved draft.
+ */
+function OfferedPreview({
+  rules,
+  providers,
+  currencies,
+}: {
+  rules: readonly PaymentRoutingRuleInput[];
+  providers: PaymentProvider[];
+  currencies: readonly string[];
+}) {
+  const { t } = useI18n();
+  const [country, setCountry] = useState('IN');
+  const [currency, setCurrency] = useState(currencies[0] ?? 'INR');
+  const valid = COUNTRY.test(country);
+  const offered = valid ? offeredFor(rules, providers, currency, country) : [];
+  const options = [...new Set([...currencies, ...CURRENCIES])].map((c) => ({
+    value: c,
+    label: c,
+  }));
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-sunken p-3" data-testid="routing-preview">
+      <p className="text-sm font-medium text-text">{t('operatorPayments.routing.preview.title')}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          aria-label={t('operatorPayments.routing.preview.country')}
+          maxLength={2}
+          className="w-20 font-tag"
+          value={country}
+          onChange={(e) => setCountry(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+        />
+        <div className="w-32">
+          <Select
+            aria-label={t('operatorPayments.routing.preview.currency')}
+            value={currency}
+            onValueChange={setCurrency}
+            options={options}
+          />
+        </div>
+        <span className="text-sm text-muted">{t('operatorPayments.routing.preview.offered')}</span>
+      </div>
+      {offered.length === 0 ? (
+        <p className="text-sm text-warning-text" data-testid="routing-preview-none">
+          {valid
+            ? t('operatorPayments.routing.preview.none')
+            : t('operatorPayments.routing.countryInvalid')}
+        </p>
+      ) : (
+        <ol className="flex flex-wrap gap-2" data-testid="routing-preview-list">
+          {offered.map((p, i) => (
+            <li key={p.id}>
+              <Badge tone={i === 0 ? 'primary' : 'neutral'}>
+                {i === 0
+                  ? t('operatorPayments.routing.preview.preselected', { provider: p.label })
+                  : p.label}
+              </Badge>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }

@@ -401,6 +401,95 @@ test.describe('Plan and billing with Razorpay', () => {
     );
   });
 
+  // 0.8.0 (ED-88): several providers offered for the customer's currency and country: the customer chooses
+  test('the customer chooses the payment provider (the first preselected); its methods follow; the choice is sent', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'free',
+        provider: 'razorpay',
+        assetsInUse: 10,
+        providers: [
+          {
+            id: '0190a6b2-0000-7000-8000-00000000fa01',
+            kind: 'razorpay',
+            label: 'Razorpay',
+            methods: ['card', 'upi'],
+            phone_required: false,
+          },
+          {
+            id: '0190a6b2-0000-7000-8000-00000000fa12',
+            kind: 'cashfree',
+            label: 'Cashfree Payments',
+            methods: ['card', 'upi'],
+            phone_required: true,
+          },
+          {
+            id: '0190a6b2-0000-7000-8000-00000000fa13',
+            kind: 'payu',
+            label: 'PayU',
+            methods: ['upi'],
+            phone_required: true,
+          },
+        ],
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    const providers = page.getByTestId('payment-provider-choice');
+    await expect(providers.getByRole('radio', { name: /Razorpay/ })).toBeChecked();
+    await expect(page.getByTestId('payment-method-choice')).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    const dir = process.env.PW_SHOTS_DIR;
+    if (dir) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const mode of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: mode });
+        await settled(page);
+        await page.screenshot({
+          path: `${dir}/checkout-provider-choice-${mode}.png`,
+          fullPage: true,
+        });
+      }
+      await page.emulateMedia({ colorScheme: 'light' });
+    }
+    // PayU takes UPI AutoPay only: no card / UPI choice
+    await providers.getByText('PayU', { exact: true }).click();
+    await expect(page.getByTestId('payment-method-choice')).toHaveCount(0);
+    const sent = page.waitForRequest(
+      (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/v1/plan/checkout',
+    );
+    await page.getByRole('button', { name: 'Upgrade to Starter' }).click();
+    expect((await sent).postDataJSON()).toMatchObject({
+      plan: 'starter',
+      provider_id: '0190a6b2-0000-7000-8000-00000000fa13',
+    });
+  });
+
+  test("a plan without a price in the customer's currency is not available in it", async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'free',
+        provider: 'razorpay',
+        assetsInUse: 10,
+        currency: 'EUR',
+        razorpayPrices: {
+          starter: { monthly: 3900, yearly: 39000 },
+          pro: { monthly: null, yearly: null },
+        },
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-offer-pro').getByTestId('plan-offer-price')).toHaveText(
+      'Not available in your currency (EUR)',
+    );
+    await expect(page.getByRole('button', { name: 'Upgrade to Pro' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Upgrade to Starter' })).toBeEnabled();
+  });
+
   // 0.7.1: a recurring Razorpay order carries one method, so card or UPI AutoPay is chosen before the payment page
   for (const scheme of ['light', 'dark'] as const) {
     test(`card or UPI AutoPay before the payment page, then the plan paid by UPI AutoPay: ${scheme}`, async ({

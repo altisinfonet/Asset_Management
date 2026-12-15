@@ -14,7 +14,7 @@ import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
 import type { OperatorLanguageUpdateBody } from './operator.schemas.js';
 
 /**
- * The operator console's languages (ED-86, plan decision 37): which of the six languages are offered to customers
+ * The operator console's languages (ED-87, plan decision 37): which of the six languages are offered to customers
  * (`available`) and which are shown as "beta" (a machine translation not yet reviewed by a native speaker). Switching
  * a language on needs no release: the clients read `GET /v1/languages` and offer a language they carry the texts of.
  * English is the source language: always on, never beta. Every change is in the operator audit log.

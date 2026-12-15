@@ -148,7 +148,7 @@ export function formatDay(day: string, locale: string | null | undefined): strin
 }
 
 /**
- * ED-86: a recipient's effective language (the catalogue) and regional format (how the days are written), or, as
+ * ED-87: a recipient's effective language (the catalogue) and regional format (how the days are written), or, as
  * before 0.8.0, one locale tag for both (the days then follow the sentence's language).
  */
 export type Recipient = { language: string; locale: string } | string | null | undefined;
@@ -165,7 +165,7 @@ export function renderNotification(
   for (const name of DATE_VARS) {
     const value = vars[name];
     if (typeof value !== 'string') continue;
-    // ED-86: the recipient's regional format; a bare tag: the sentence's language (English without a catalogue)
+    // ED-87: the recipient's regional format; a bare tag: the sentence's language (English without a catalogue)
     days[name] =
       typeof recipient === 'object' && recipient
         ? formatDay(value, recipient.locale)

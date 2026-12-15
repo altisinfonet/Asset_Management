@@ -19,7 +19,7 @@ export interface ControlPlaneMail {
   items?: string[];
   url?: string;
   ctaLabel?: string;
-  /** ED-86: the language of the mail's frame (greeting, footer): the one its texts were written in. */
+  /** ED-87: the language of the mail's frame (greeting, footer): the one its texts were written in. */
   language?: string;
 }
 
@@ -31,7 +31,7 @@ export interface ControlPlaneMail {
  * committed. A failed delivery is logged and reported as `false`; nothing depends on it (the person can send the link
  * again; the reminder job runs the next day).
  *
- * ED-86: the texts come from the mail catalogue (`mail/i18n.ts`, `mailText(language)`) in the recipient's language:
+ * ED-87: the texts come from the mail catalogue (`mail/i18n.ts`, `mailText(language)`) in the recipient's language:
  * the organisation's for a billing mail ({@link regionalFor}), the browser's for a sign-up ({@link regionalOfBrowser}).
  */
 @Injectable()
@@ -45,7 +45,7 @@ export class ControlPlaneMailer {
   ) {}
 
   /**
-   * ED-86: the language and regional format of an organisation's billing mails (the organisation's own; English and
+   * ED-87: the language and regional format of an organisation's billing mails (the organisation's own; English and
    * en-IN for none, or when it cannot be read: a mail is never lost over its language). Never call it inside an
    * identity transaction (ED-61: an identity callback never opens a tenant one).
    */
@@ -59,7 +59,7 @@ export class ControlPlaneMailer {
     }
   }
 
-  /** ED-86: a sign-up's mails before any organisation exists: the browser's `Accept-Language` (English if none). */
+  /** ED-87: a sign-up's mails before any organisation exists: the browser's `Accept-Language` (English if none). */
   regionalOfBrowser(acceptLanguage: string | null | undefined): Regional {
     const browser = regionalDefaults(acceptLanguage, LANGUAGE_CODES);
     // only English texts exist until a language is switched on; the catalogue falls back by itself

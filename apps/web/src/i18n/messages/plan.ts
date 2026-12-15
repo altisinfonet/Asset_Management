@@ -85,6 +85,8 @@ export const planMessages = {
       overLicenses: 'You have {used} software licences; {plan} allows {limit}.',
       // ED-85: our catalogue's prices, before GST
       pricesNotSet: 'Prices are not set yet',
+      /** 0.8.0 (ED-88): the plan has no price in the customer's currency. */
+      notInCurrency: 'Not available in your currency ({currency})',
       plusGst: '+ GST',
       gstNote: 'Prices are before GST; 18 % GST is added for organisations in India.',
       perMonth: '{amount} a month',
@@ -124,6 +126,16 @@ export const planMessages = {
         'Enter your mobile number: digits, optionally with + and the country code, for example +919876543210.',
       phoneNeededAlways:
         'The payment provider needs your mobile number for every payment: add it in Billing details on this page first.',
+    },
+    /** 0.8.0 (ED-88): the customer chooses the payment provider where several are offered. */
+    provider: {
+      legend: 'Pay with',
+      suggested: 'Suggested',
+      cardOrUpi: 'Card or UPI AutoPay',
+      cardOnly: 'Card',
+      upiOnly: 'UPI AutoPay',
+      ownPage: 'The methods are shown on its payment page',
+      needsPhone: 'Needs your mobile number',
     },
     checkout: {
       loadFailed:
@@ -211,13 +223,13 @@ export const planMessages = {
     billing: {
       title: 'Billing details',
       description:
-        'Printed on your GST tax invoices. A change applies to the next invoice; issued ones keep their details.',
+        'Who pays for the plan, printed on your invoices. A change applies to the next invoice; issued ones keep their details.',
       loadFailed: 'We could not load the billing details.',
       legalName: 'Legal name',
       address1: 'Address',
       address2: 'Address line 2',
       city: 'City',
-      postalCode: 'PIN or postal code',
+      postalCode: 'PIN code',
       country: 'Country',
       state: 'State (place of supply)',
       statePlaceholder: 'Choose the state',

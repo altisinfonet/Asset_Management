@@ -5,7 +5,7 @@ import { parseDate, parseNumber } from './import-values.js';
 const value = <T>(r: { ok: true; value: T } | { ok: false }) => (r.ok ? r.value : null);
 const code = (r: { ok: boolean; code?: string }) => (r.ok ? null : r.code);
 
-describe('import dates in other orders (ED-86)', () => {
+describe('import dates in other orders (ED-87)', () => {
   it('reads each written order with the explicit choice', () => {
     expect(value(parseDate('15.12.2026', 'dmy'))).toBe('2026-12-15');
     expect(value(parseDate('15/12/2026', 'dmy'))).toBe('2026-12-15');

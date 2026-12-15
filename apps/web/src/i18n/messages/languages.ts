@@ -1,5 +1,5 @@
 /**
- * English messages of languages and regional formats (ED-86): the pickers of Settings > Organisation, the set-up
+ * English messages of languages and regional formats (ED-87): the pickers of Settings > Organisation, the set-up
  * guide, the Account page and the sign-in and sign-up pages, the import's format preview and the export's value
  * format, and the operator console's Languages page.
  */
@@ -26,6 +26,8 @@ export const languageMessages = {
       saveFailed: 'We could not save your language and format. Try again.',
       current: 'Dates and numbers look like this: {date}, {number}.',
     },
+    suggestion: 'The usual date and number format in {country} is {format}.',
+    useFormat: 'Use {format}',
     signIn: {
       label: 'Language',
     },

@@ -1,3 +1,4 @@
+import { defaultCurrency, initialCountry, isCountryCode } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_OPERATOR } from './fixtures';
 import { problem } from './http';
@@ -267,6 +268,9 @@ function view(org: MockOperatorOrganisation) {
     users: org.users,
     owner_email: org.owner_email,
     owner_status: org.owner_status,
+    // [ORG-INTL] ED-86
+    country: org.country ?? null,
+    paying_country: org.paying_country ?? null,
     created_at: org.created_at,
     counted_at: new Date().toISOString(),
     activation: org.activation ?? {
@@ -362,6 +366,27 @@ function listOrganisations(params: URLSearchParams): Response {
   if (days.created_from && days.created_to && days.created_from > days.created_to) {
     return bad('created_to', 'must not be before created_from');
   }
+  // [ORG-INTL] ED-86: the organisation's country and the paying country (`none`: not entered)
+  const countries: Record<'country' | 'paying_country', string[] | undefined> = {
+    country: undefined,
+    paying_country: undefined,
+  };
+  for (const name of ['country', 'paying_country'] as const) {
+    const raw = params.getAll(name);
+    if (raw.length === 0) continue;
+    const values = raw
+      .join(',')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (
+      values.length === 0 ||
+      values.some((v) => !(isCountryCode(v) || (name === 'paying_country' && v === 'none')))
+    ) {
+      return bad(name, 'ISO 3166-1 alpha-2 country codes in capitals');
+    }
+    countries[name] = values;
+  }
   const limit = Number(params.get('limit') ?? 50);
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) return bad('limit', '1 to 200');
   const q = params.get('q')?.trim().toLowerCase();
@@ -373,6 +398,7 @@ function listOrganisations(params: URLSearchParams): Response {
     lapsed.value ?? null,
     support.value ?? null,
     days,
+    countries,
     sortRaw,
   ]);
   let offset = 0;
@@ -413,7 +439,9 @@ function listOrganisations(params: URLSearchParams): Response {
       (!lists.setup_guide || lists.setup_guide.includes(guide)) &&
       (support.value === undefined || supportGranted(org) === (support.value === 'granted')) &&
       (!days.created_from || day >= days.created_from) &&
-      (!days.created_to || day <= days.created_to)
+      (!days.created_to || day <= days.created_to) &&
+      (!countries.country || (!!org.country && countries.country.includes(org.country))) &&
+      (!countries.paying_country || countries.paying_country.includes(org.paying_country ?? 'none'))
     );
   };
   const value = (org: MockOperatorOrganisation): string | number =>
@@ -695,7 +723,15 @@ export const operatorHandlers: HttpHandler[] = [
     if (denied) return denied;
     const body = await readBody(request);
     if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
-    const allowed = ['name', 'owner_email', 'owner_name', 'slug', 'base_currency', 'time_zone'];
+    const allowed = [
+      'name',
+      'owner_email',
+      'owner_name',
+      'slug',
+      'base_currency',
+      'time_zone',
+      'country',
+    ];
     const errors: FieldError[] = Object.keys(body)
       .filter((k) => !allowed.includes(k))
       .map((k) => ({ pointer: `/${k}`, message: 'Unrecognized key', code: 'unrecognized_keys' }));
@@ -727,6 +763,12 @@ export const operatorHandlers: HttpHandler[] = [
       (typeof body.base_currency !== 'string' || !/^[A-Z]{3}$/.test(body.base_currency))
     ) {
       errors.push({ pointer: '/base_currency', message: 'A three-letter ISO code' });
+    }
+    if (
+      body.country !== undefined &&
+      !(typeof body.country === 'string' && isCountryCode(body.country))
+    ) {
+      errors.push({ pointer: '/country', message: 'not an ISO 3166-1 alpha-2 country code' });
     }
     if (errors.length > 0) return validation(errors);
 
@@ -760,7 +802,13 @@ export const operatorHandlers: HttpHandler[] = [
       users: 1,
       owner_email: ownerEmail.toLowerCase(),
       owner_status: 'invited',
-      base_currency: typeof body.base_currency === 'string' ? body.base_currency : 'USD',
+      // ED-86: the country (else India) and its currency unless one is given
+      base_currency:
+        typeof body.base_currency === 'string'
+          ? body.base_currency
+          : defaultCurrency(initialCountry(typeof body.country === 'string' ? body.country : null)),
+      country: initialCountry(typeof body.country === 'string' ? body.country : null),
+      paying_country: null,
       created_at: new Date().toISOString(),
     };
     mutateOperator((state) => {

@@ -24,7 +24,7 @@ function signIn() {
   setOperatorCsrfToken(undefined);
 }
 
-describe('Operator console: Languages (ED-86)', () => {
+describe('Operator console: Languages (ED-87)', () => {
   beforeEach(() => {
     resetMockState();
     resetOperatorState();

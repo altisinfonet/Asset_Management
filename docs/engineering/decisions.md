@@ -4814,12 +4814,99 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      Recommendation: add an operator "Refund" action with the credit note in phase 2.
 - **Milestone.** M6 (unreleased, in 0.7.0).
 
-## ED-86. Language and regional format: the organisation's and each person's, languages switched on by the operator, every text through a catalogue
+## ED-86. The organisation's country and its defaults; billing details for any country (who pays, not where the organisation is)
+
+- **Context** (founder decision 2026-12-15, plan decision 37, [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.4-2.6).
+  Asset Tracker is sold worldwide. Until 0.7.2 everything assumed India: a new organisation was in USD whatever its
+  country, the weekly report buckets were ISO weeks (Monday), nothing knew a financial year, and the billing details
+  had a GST state and a GSTIN and nothing for anybody else. The research of 2.6 (Paddle, Stripe, Zoho, SmartSuite;
+  web.dev and W3C on international addresses) found the same pattern everywhere: **how the organisation works** (used
+  every day, by everybody) and **who pays** (used only for billing and tax) are two separate sets of details.
+- **Decision** (unreleased, in 0.8.0; AUDIT B.100; migration **0815**, expand-only).
+  - **The organisation's country** (`app.tenant.country`, ISO 3166-1 alpha-2): where it works. The starting point of
+    its defaults and shown to the operator; it never decides a price, a tax or a provider. Settings > Organisation and
+    the set-up guide's first step (a searchable list of the 249 codes, each named by `Intl.DisplayNames` in the
+    reader's language; names are never stored). `GET/PUT /v1/settings/organisation` and `Me.tenant` carry it (optional
+    in the `PUT`: left out = unchanged). An unassigned code is `422` at `/country`.
+  - **First day of the week** (`first_day_of_week`, ISO day 1 Monday ... 7 Sunday) and **financial year start**
+    (`financial_year_start_month`, 1-12), next to it. Changing the country in the web form sets both to the new
+    country's defaults at once (a note says so; nothing is saved until **Save**) and offers its currency (**Use EUR**;
+    in the guide the next step proposes it). The API never changes one setting because another changed.
+  - **Where they are used.** The weeks of the Reports overview (`date - ((isodow - first_day + 7) % 7)` in SQL, the
+    same in TypeScript; `first_day_of_week` in `ReportOverview`). The financial year: **Depreciated this financial year**
+    on an asset (`AssetDepreciation.financial_year_start`, `depreciated_this_financial_year`) and as an optional column
+    of the Depreciation report with its total (`app.straight_line_value()` at `app.tenant_financial_year_start()`
+    minus today's book value; the book value itself is unchanged), and the **This financial year** / **Last financial
+    year** periods of the Reports overview. No code used a financial year before (our own GST invoice series stay
+    April-March, India's, unrelated to this setting). Date pickers are the browser's own (`<input type="date">`): the
+    browser decides their first day. Changing any of these never changes stored data.
+  - **New organisations** take the country hint of the creating browser (the region of `navigator.languages`, sent as
+    `country` by the sign-up, Create an organisation and the operator's Create organisation; else the request's
+    `Accept-Language`: its first tag with a region, a bare language's same-language tag with a region, else the
+    language's likely region; else **IN**, the same choice as the default time zone, ED-84), and from it the **currency**
+    (before 0.8.0: always USD), the first day of the week and the financial year. A hint is never refused.
+  - **Existing organisations** (migration 0815): the country of their billing details when entered (one pass per
+    organisation under its own RLS context, only those outside India), else **IN**; the financial year of that country
+    (India: April); the first day of the week stays **Monday**, what their weekly buckets always were (an existing
+    customer's reports do not move; a new Indian organisation gets CLDR's Sunday).
+  - **Who pays** (`identity.billing_profile`, Settings > Plan and billing > Billing details): the payer's **country**
+    (may differ from the organisation's: a school paid by its head office abroad; it is what decides the plan's
+    currency, tax and providers), the address in that country's shape and a tax ID with its kind:
+    - **India unchanged** (ED-85): `state_code` (GST state, required, CGST+SGST or IGST), `gstin` (shape, mod-36 check
+      character, its state), the PIN code optional and unchecked. `region` mirrors `state_code` and `tax_id` /
+      `tax_id_type` `in_gstin` mirror `gstin` in the answer and may be sent instead; the old members are kept, not
+      deprecated (they are India's, not replaced).
+    - **Elsewhere:** `region` from the ISO 3166-2 list where the country's addresses need one (US 50 states + DC + 5
+      inhabited territories, CA 13, AU 8, BR 27, MX 32, JP 47; required), else optional free text; the postal code with
+      the country's word (ZIP code, postcode, CEP, Eircode, postal code) required and checked where the format is
+      published (US, CA, AU, BR, MX, JP, GB, DE, FR, ES, IT, NL, BE, AT, CH, DK, NO, SE, FI, PL, PT, NZ, SG, ZA), else
+      optional; any script (no Latin-only check). Tightening: a payer outside India now needs the state and postal code
+      where the country has them (`422` naming the member); India's rules did not change.
+    - **Tax IDs** (optional; `tax_id_type` + `tax_id`, normalised): `eu_vat` (EU-27 with the country prefix, Greece EL;
+      VIES formats), `gb_vat` (GB + 9/12 digits, GD/HA; HMRC VAT Notice 700/1), `au_abn` (11 digits with the ABN mod-89
+      check; ATO), `ca_gst_hst` (9-digit BN + RT + 4; CRA), `ch_vat` (CHE + 9 digits, optional MWST/TVA/IVA/TPV; CH and
+      LI), `no_vat` (9 digits + MVA), `sg_gst` (9-10 letters and digits only, the formats vary; IRAS), `ae_trn` (15
+      digits; FTA), `sa_vat` (15 digits, first and last 3; ZATCA), `us_ein` (9 digits, 12-3456789; IRS), `other` (any
+      1-50 characters). A kind of another country is `422` at `/tax_id_type`. Checksums only for the GSTIN (as before)
+      and the ABN; everything else is format only. The Merchant of Record (0.9.0) verifies VAT numbers.
+    - **Invoices unchanged:** India gets our GST tax invoice exactly as before; a payer outside India with an Indian
+      provider stays an export of services (no GST, `supplyOf`), until the Merchant of Record.
+  - **The operator** sees each organisation's country (copied into `identity.tenant_overview` with the counts) and its
+    paying country (a column grant `select (tenant_id, country)` on `identity.billing_profile` to `app_operator`,
+    in the schema lint's expected privileges; nothing else of the billing details), with filters `country` and
+    `paying_country` (`none`: no billing details).
+- **Defaults table and sources.**
+
+  | Setting | Default | Source |
+  | --- | --- | --- |
+  | First day of the week | Sunday: AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW; Saturday: AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY; Friday: MV; else Monday | Unicode CLDR 48 `supplementalData.xml` `weekData/firstDay`, as Node 24's ICU 78 reports it (`Intl.Locale.getWeekInfo()`); a unit test compares every country |
+  | Financial year start | April: IN (Income-tax Act 1961 s.3), GB (HMRC corporation tax financial year), JP (Public Finance Act art. 11), NZ (IRD standard income year), HK (Cap. 112 year of assessment), LK (Inland Revenue Act 2017); March: ZA (SARS tax year); July: AU (ATO income year), PK (Income Tax Ordinance 2001 s.74), BD (Income Tax Act 2023); else January | The tax or fiscal year most organisations there keep accounts for; US and CA file on the calendar year by default |
+  | Currency | ISO 4217 currency in general use (euro area incl. HR 2023 and BG 2026; CW/SX XCG 2025; ZW ZWG 2024; EC PA SV TL USD); AQ none: USD | ISO 4217; a unit test checks that the runtime knows every code |
+  | Country of a new organisation | browser hint, else `Accept-Language`, else IN | CLDR likely subtags (`Intl.Locale.maximize`) for a bare language |
+  | Address shape | `ADDRESS_FORMATS` (labels, required, formats, region lists) | Google's libaddressinput metadata (chromium-i18n.appspot.com/ssl-address), UPU addressing, ISO 3166-2 |
+
+- **Code.** `packages/schemas/src/countries.ts` (codes, defaults, `countryOfLanguages`, `financialYearOf`,
+  `weekStartOf`) and `billing-address.ts` (the GST states and the GSTIN check as in `apps/api/src/billing/gst.ts`, which is
+  unchanged; a test proves them equal; address formats; `normaliseTaxId`), shared by the API, the web and the mocks;
+  `apps/api/src/billing/billing-details.ts` (the update's checks), `organisation-settings.service.ts`,
+  `bootstrap-tenant.ts`, `reports/overview.ts`, `reports/definitions.ts`; web `components/onboarding/
+  organisation-intl-fields.tsx`, `components/country-select.tsx`, `settings/billing-details-card.tsx`.
+- **Rejected.** Deriving the country from the time zone (no reliable mapping; a zone spans countries); storing country
+  names (they are translations); making the first day of the week follow the country automatically (an organisation's
+  choice must stay); one combined "country" for the organisation and the payer (the plan's research: they differ for
+  head offices, groups and foundations); checking tax IDs against registries now (VIES, ABN Lookup: the Merchant of
+  Record does it from 0.9.0).
+- **Founder questions.** (1) New organisations without any browser hint fall back to **India** (as the time zone):
+  keep, or prefer no country ("choose your country" in the guide)? (2) Existing organisations keep **Monday** weeks
+  although CLDR says Sunday for India: keep (nothing moves for today's customers) or switch them to Sunday? (3) The
+  ED number may collide with the sibling 0.8.0 branches (language, prices): renumber at merge.
+- **Milestone.** 0.8.0 step 1 (unreleased).
+## ED-87. Language and regional format: the organisation's and each person's, languages switched on by the operator, every text through a catalogue
 
 - **Context** (founder decision 2026-12-15, plan decision 37, [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.1
   and 2.6). Asset Tracker is sold worldwide in six languages. Step 1 (0.8.0) builds the foundations with everything
   still in English, so that adding a language afterwards is adding translation files and switching it on.
-- **Decision** (unreleased, in 0.8.0; AUDIT B.99).
+- **Decision** (unreleased, in 0.8.0; AUDIT B.101).
   - **Two settings, kept apart.** The **language** of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`) and the
     **regional format** of dates and numbers (a BCP 47 tag of a fixed list, `REGIONAL_FORMATS` in
     `@assettracker/schemas`: `en-IN`, `en-US`, `en-GB`, `de-DE`... 47 tags), because a person may read English with
@@ -4838,6 +4925,10 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     `Accept-Language` (the first available language it names, the first listed format it names, else that language's
     usual format); never refused, a value not of the lists gives `en` / `en-IN`. The same for Create an organisation and
     the operator's Create organisation.
+  - **A country suggests its format** (with ED-86): choosing another country in Settings > Organisation or the set-up
+    guide shows its usual regional format (`suggestedLocale`: the person's language with that country when the list
+    has the pair, else the country's first format) with a **Use** button, as the country suggests its currency; never
+    applied silently. The server never derives the format from the country.
   - **The web.** `apps/web/src/i18n`: English is the source catalogue (`messages/en.ts`); another language is ONE file
     `locales/<code>.json`, nested like it, loaded on demand (`import()` of the file: its own chunk); a key it lacks is
     shown in English (plural forms by the language's own `Intl.PluralRules`, then its `_other`, then English). The
@@ -4877,3 +4968,88 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   grouping in every format (as decided for the plan page); confirm for readers abroad. (3) The 47 regional formats of
   the list; more are one line each.
 - **Milestone.** International step 1 (unreleased, in 0.8.0).
+
+## ED-88. The price list per currency in the operator console, and the customer chooses the payment provider (amends ED-85's routing)
+
+- **Context** (plan decision 37, founder 2026-12-15; [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.2 and 2.3, step
+  1 part C; unreleased, in 0.8.0, AUDIT B.99). Asset Tracker is sold worldwide. Until 0.7.2 the prices were written in
+  `catalogue.ts` (INR only, plan decision 34; a change needed a release, ED-85 founder question 2) and the operator's
+  routing rules sent a checkout to the FIRST matching provider ("the customer never chooses"). The founder decided: a
+  price list per plan, billing period and currency kept in the console; the customer pays in the currency of the
+  paying country; the customer chooses the provider from those the operator enabled for the country and currency,
+  the operator's preferred one first and preselected. The number ED-88 was taken because sibling changes of the same
+  step (the organisation's country, the language, the phone's texts) were written in parallel.
+- **Decision.**
+  - **The price list in the database** (`identity.plan_price`, migration 0798, expand-only, seeded with plan decision
+    34's INR prices so nothing changes for existing customers): plan (Starter, Pro), billing period, ISO 4217 currency,
+    the amount in minor units **before tax**. `PriceList` (`billing/prices.ts`) reads it on the sign-in pool for each
+    checkout, plan page, sign-up step and renewal (no cache: a change applies at once). `catalogue.ts` keeps only the
+    shapes and the calendar arithmetic. Operator operations: `GET /v1/operator/prices`,
+    `PUT /v1/operator/prices/{currency}` (the four prices of a currency; `null` removes one; the authenticator code
+    again, like provider keys; audited `operator.billing.prices_updated`).
+  - **The currency of a checkout** (`resolveCurrency`, pure): the paying country (the billing details' country, which
+    the sibling change keeps in `billing_profile.country`; else `BILLING_DEFAULT_COUNTRY`) maps to the operator's
+    exception (`identity.billing_currency_rule`, `PUT /v1/operator/country-currencies`, audited
+    `operator.billing.currency_rules_updated`), else to the default: India INR, the euro area (21 members since
+    Bulgaria joined on 2026-01-01) and the four states using the euro by agreement EUR, the United Kingdom GBP,
+    everyone else USD. **While that currency has no price at all, the customer pays in INR** (`FALLBACK_CURRENCY`, as in
+    0.7.x). Once it has some prices, a plan or period without one is "not available in your currency"
+    (`checkout-unavailable` before anything is recorded; the operator's pages warn). This fallback is our choice, not
+    the founder's: it keeps every existing customer abroad able to pay exactly as before until the operator prices
+    their currency, and keeps the e2e suites (which share one database and use made-up countries) independent; the
+    founder may prefer "not available" instead (FOUNDER-TODO).
+  - **Price changes** (`priceChange`, `renewalAmount`, pure; the clock injected in the tests). New checkouts pay the
+    list price at once. Against what existing subscriptions pay today: a **decrease** applies at each subscription's
+    next renewal; an **increase** reaches them only for renewals whose period starts on or after `existing_from` (the
+    change + 30 days): until then they pay `previous_amount`, and the payers of every live subscription it reaches
+    (not cancelled at the period end) are mailed the notice after the change committed
+    (`BillingEngine.noticePriceIncrease`). A subscription bought after the notice (`notice_at`) pays the new price. A
+    further increase during a notice starts a new 30 days; going back to or below the price in force ends the notice.
+    A price **removed** from the list: the subscription renews at the price it was bought at.
+  - **The availability list** (amends ED-85's routing): the rows of `identity.payment_route` are unchanged (no data
+    migration; only the table's comment). A new checkout offers every **enabled** provider whose rule matches the
+    currency and the country, in the order of the rules, each once (`ProviderRegistry.eligible`); no rule at all =
+    every enabled provider, oldest first; nothing = the built-in fake outside production. The first offered is
+    preselected and is what 0.7.x's "first match" chose, so customers see no change until the operator lists a second
+    provider for them. `route()` stays (the first offered).
+  - **The customer's choice in the API** (additive, contract block `[PRICES-CHOICE]`): `payment_providers`
+    (`id`, `kind`, the **public name** from `PROVIDER_NAMES`, never the operator's own label; `methods`;
+    `phone_required`) on `GET /v1/plan` (with its `currency`), on the subscription (for "Approve your renewal" and "Pay
+    now") and on the sign-up step; an optional `provider_id` on `POST /v1/plan/checkout`,
+    `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`.
+    Left out: the first. One not offered for this checkout: `422` at `/provider_id` (`provider-unavailable`), before
+    anything is recorded (`chooseProvider`). The card or UPI choice (AUDIT B.95) and the mobile number (`requiresPhone`)
+    follow the chosen provider. `payment_methods` and `phone_required` stay, describing the first provider. No logos
+    yet: the page shows the name and the methods.
+  - **Renewals and refunds stay with the provider that holds the mandate.** "Approve your renewal" and "Pay now" offer
+    the subscription's own provider first (enabled or not, as before), then the others offered for its currency and
+    the paying country. A renewal paid through another provider moves the subscription there when it is paid
+    (`markPaid`: `provider_id`, `provider_kind`, the new mandate); the old mandate is cancelled at ITS provider
+    (`stopMandate` now reads the mandate's own provider, not the subscription's). An approval started through another
+    provider and left unpaid goes back to the subscription's provider in the next run of the renewals.
+- **Rationale.** Keeping the routing rows and reading them as an ordered offer migrates every operator's set-up with
+  its meaning intact (the preselected provider is the old routed one). A price list in the database, read each time,
+  removes the release from a price change; the 30-day notice for increases follows common SaaS and consumer-law
+  practice, and measuring "increase" against what existing subscriptions pay (not the list price) makes repeated edits
+  during a notice safe.
+- **Consequences.** Migration 0798 (`identity.plan_price`, `identity.billing_currency_rule`; `app_identity` SELECT,
+  `app_operator` SELECT, INSERT, UPDATE, DELETE; the role audit and the table count updated). Contract: three operator
+  operations (365), two audit actions, `PaymentProviderOption`, `payment_providers`, `currency`, `provider_id`.
+  **Found by the e2e test:** a saved card or UPI AutoPay is set up for at most the first payment's amount, so after an
+  increase the first renewal above it waits for the customer's approval ("Approve your renewal", a new mandate for the
+  new amount); automatic debits resume after it. Tests: unit `prices.test.ts` (currency resolution, notice timing,
+  the provider chosen); e2e `test/billing/prices.e2e.test.ts` (direct and through PgBouncer; it prices only XTS, ISO
+  4217's test code, and its own countries). Web: the operator's Prices page and the availability list's wording and
+  warnings; the provider choice in Settings > Plan and billing, Approve your renewal / Pay now, the paid sign-up and
+  Create an organisation.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **USD, EUR and GBP prices**: none are set; customers abroad keep paying INR until the operator sets them.
+     Recommendation: the proposal in AUDIT B.99 and FOUNDER-TODO, set in the console before the Merchant of Record
+     (step 4) goes live.
+  2. **The INR fallback** for a currency without prices. Recommendation: keep until USD, EUR and GBP are priced; then
+     it no longer applies to those countries.
+  3. **The mandate's maximum** after an increase. Recommendation: accept the one approval for now; later set up new
+     mandates with a higher maximum (for example 1.5 times the amount, within the RBI and NPCI limits) so a modest
+     increase is debited automatically.
+  4. **Provider logos** at checkout. Recommendation: names only until the providers' brand guidelines are checked.
+- **Milestone.** International plan step 1 (unreleased, in 0.8.0).

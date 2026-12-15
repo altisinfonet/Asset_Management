@@ -220,10 +220,13 @@ export const operatorMessages = {
         billing_provider_enabled: 'Enabled a payment provider',
         billing_provider_disabled: 'Disabled a payment provider',
         billing_provider_removed: 'Removed a payment provider',
-        billing_routing_updated: 'Changed the payment routing rules',
+        billing_routing_updated: 'Changed where the payment providers are offered',
+        billing_prices_updated: 'Changed the prices',
+        billing_prices_updated_failed: 'Wrong authenticator code for a price change',
+        billing_currency_rules_updated: 'Changed the currency of paying countries',
         billing_payment_refunded: 'Refunded a payment',
         billing_payment_refunded_failed: 'Refund not made',
-        // ED-86
+        // ED-87
         language_updated: 'Changed a language',
         support_session_started: 'Started support session',
         support_session_started_failed: 'Support session refused',

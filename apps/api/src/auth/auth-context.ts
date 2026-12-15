@@ -93,7 +93,7 @@ export interface ClientInfo {
   userAgent: string | null;
   /** The Host header (tenant hostname hint), if any. */
   host: string | null;
-  /** ED-86: the browser's `Accept-Language` (a new organisation's defaults, the sign-up mail's language). */
+  /** ED-87: the browser's `Accept-Language` (a new organisation's defaults, the sign-up mail's language). */
   acceptLanguage?: string | null;
 }
 

@@ -15,6 +15,13 @@ import {
   PayerPhoneField,
   PaymentMethodChoice,
 } from '@/components/plan/payment-method-choice';
+import {
+  chosenProvider,
+  needsProviderChoice,
+  PaymentProviderChoice,
+  providerIdToSend,
+  providerKey,
+} from '@/components/plan/payment-provider-choice';
 import { useI18n } from '@/i18n';
 import { toUiError } from '@/lib/api';
 import { errorCode, isStatus } from '@/lib/auth/messages';
@@ -114,15 +121,22 @@ export function CreateOrganisationStepView({
   const [invitations, setInvitations] = useState(step.invitations);
   /** The payment page of a paid plan was closed without paying (ED-79). */
   const [notPaid, setNotPaid] = useState(false);
-  /** 0.7.1: card or UPI AutoPay before the payment page, and the mobile number a card needs. */
-  const methods = step.payment_methods ?? [];
-  const [method, setMethod] = useState<PaymentMethod | undefined>(() =>
+  /** 0.8.0 (ED-88): the payment provider, where several are offered (the first preselected). */
+  const providers = step.payment_providers ?? [];
+  const [providerChoice, setProviderChoice] = useState<string | undefined>();
+  const provider = chosenProvider(providers, providerChoice);
+  /** 0.7.1: card or UPI AutoPay before the payment page (the chosen provider's), and the mobile number a card needs. */
+  const methods = provider?.methods ?? step.payment_methods ?? [];
+  const [chosenMethod, setMethod] = useState<PaymentMethod | undefined>(() =>
     defaultMethod(methods, false),
   );
+  // a provider that does not take the method chosen with another one: its own default
+  const method =
+    chosenMethod && methods.includes(chosenMethod) ? chosenMethod : defaultMethod(methods, false);
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string>();
   /** 0.7.2: the provider needs the mobile number whatever is chosen (Cashfree, PayU): asked with the plan. */
-  const phoneAlways = step.phone_required === true;
+  const phoneAlways = (provider?.phone_required ?? step.phone_required) === true;
   const phoneInvalid = () =>
     t(phoneAlways ? 'plan.method.phoneInvalidRequired' : 'plan.method.phoneInvalid');
 
@@ -211,37 +225,50 @@ export function CreateOrganisationStepView({
         error={formError}
         notPaid={notPaid}
         choice={
-          needsMethodChoice(methods) ? (
-            <PaymentMethodChoice
-              value={method}
-              onChange={(m) => {
-                setMethod(m);
-                setPhoneError(undefined);
-              }}
-              phone={{
-                kind: 'input',
-                value: phone,
-                onChange: (v) => {
+          <>
+            {needsProviderChoice(providers) ? (
+              <PaymentProviderChoice
+                providers={providers}
+                value={provider ? providerKey(provider) : undefined}
+                onChange={(key) => {
+                  setProviderChoice(key);
+                  setPhoneError(undefined);
+                }}
+                disabled={disabled}
+              />
+            ) : null}
+            {needsMethodChoice(methods) ? (
+              <PaymentMethodChoice
+                value={method}
+                onChange={(m) => {
+                  setMethod(m);
+                  setPhoneError(undefined);
+                }}
+                phone={{
+                  kind: 'input',
+                  value: phone,
+                  onChange: (v) => {
+                    setPhone(v);
+                    setPhoneError(undefined);
+                  },
+                  error: phoneError,
+                  always: phoneAlways,
+                }}
+                disabled={disabled}
+              />
+            ) : phoneAlways ? (
+              <PayerPhoneField
+                value={phone}
+                onChange={(v) => {
                   setPhone(v);
                   setPhoneError(undefined);
-                },
-                error: phoneError,
-                always: phoneAlways,
-              }}
-              disabled={disabled}
-            />
-          ) : phoneAlways ? (
-            <PayerPhoneField
-              value={phone}
-              onChange={(v) => {
-                setPhone(v);
-                setPhoneError(undefined);
-              }}
-              error={phoneError}
-              always
-              disabled={disabled}
-            />
-          ) : null
+                }}
+                error={phoneError}
+                always
+                disabled={disabled}
+              />
+            ) : null}
+          </>
         }
         onCheckout={(plan) => {
           setNotPaid(false);
@@ -253,11 +280,13 @@ export function CreateOrganisationStepView({
             document.querySelector<HTMLInputElement>('input[name="payer_phone"]')?.focus();
             return;
           }
+          const providerId = providerIdToSend(providers, provider);
           const choice: PaymentChoice | undefined =
-            chosen || needsPhone
+            chosen || needsPhone || providerId
               ? {
                   ...(chosen ? { method: chosen } : {}),
                   ...(needsPhone ? { phone: number } : {}),
+                  ...(providerId ? { providerId } : {}),
                 }
               : undefined;
           void run(plan, refusal.organisation, async () => {

@@ -43,7 +43,7 @@ import { ApiProblem, problem } from '../platform/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import { asBytes, TenancyService } from '../tenancy/index.js';
 
-/** ED-86: the new organisation's language and regional format (the sign-up page's choice, else the browser's). */
+/** ED-87: the new organisation's language and regional format (the sign-up page's choice, else the browser's). */
 type RegionalChoice = { language?: string; locale?: string };
 
 const DAY_MS = 86_400_000;
@@ -778,6 +778,7 @@ export class SignupService implements SignupResumer {
     organisationName: string,
     client: ClientInfo,
     timeZone?: string,
+    country?: string,
     regional?: RegionalChoice,
   ) {
     this.assertEnabled();
@@ -795,7 +796,7 @@ export class SignupService implements SignupResumer {
       throw this.secondFree(row.email, name);
     }
     await this.assertCreateLimits(row.email, client);
-    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone, regional);
+    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone, country, regional);
   }
 
   /**
@@ -814,9 +815,12 @@ export class SignupService implements SignupResumer {
       interval?: BillingInterval;
       payment?: CheckoutPayment;
       timeZone?: string;
+      /** [ORG-INTL] ED-86: the creating browser's country hint. */
+      country?: string;
       regional?: RegionalChoice;
       phone?: string;
       method?: MandateMethod;
+      providerId?: string;
     } = {},
   ) {
     this.assertEnabled();
@@ -845,6 +849,7 @@ export class SignupService implements SignupResumer {
         customerName: name,
         createdBy: 'signup',
         method: opts.method ?? null,
+        providerId: opts.providerId ?? null,
       });
       if (started.status === 'pending') return { paymentRequired: started.checkout };
       paid = started.subscription;
@@ -860,6 +865,7 @@ export class SignupService implements SignupResumer {
         subscriptionRowId: paid.id,
       },
       opts.timeZone,
+      opts.country,
       opts.regional,
     );
   }
@@ -932,7 +938,9 @@ export class SignupService implements SignupResumer {
       plan?: 'free' | CardPlanKey;
       interval?: BillingInterval;
       time_zone?: string | undefined;
-      // ED-86: resolved by the controller (the body, else Accept-Language)
+      /** [ORG-INTL] ED-86: the creating browser's country hint. */
+      country?: string | undefined;
+      // ED-87: resolved by the controller (the body, else Accept-Language)
       language?: string | undefined;
       locale?: string | undefined;
       razorpay_payment_id?: string;
@@ -943,6 +951,7 @@ export class SignupService implements SignupResumer {
       provider_response?: Record<string, string>;
       phone?: string;
       method?: MandateMethod;
+      provider_id?: string;
     },
     client: ClientInfo,
   ) {
@@ -988,6 +997,7 @@ export class SignupService implements SignupResumer {
           customerName: name,
           createdBy: `in_app:${email}`,
           method: input.method ?? null,
+          providerId: input.provider_id ?? null,
         });
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         paid = started.subscription;
@@ -1033,6 +1043,7 @@ export class SignupService implements SignupResumer {
           signupId: id,
           plan,
           timeZone: input.time_zone,
+          country: input.country,
           language: input.language,
           locale: input.locale,
         },
@@ -1088,7 +1099,7 @@ export class SignupService implements SignupResumer {
     return `${base}/signup/verify?token=${encodeURIComponent(token)}`;
   }
 
-  /** ED-86: in the language of the browser that signed up (no organisation exists yet). */
+  /** ED-87: in the language of the browser that signed up (no organisation exists yet). */
   private async mailVerification(
     email: string,
     name: string,
@@ -1283,7 +1294,9 @@ export class SignupService implements SignupResumer {
       plan: PlanChoice;
       /** ED-84: the creating browser's zone (Asia/Kolkata when missing or unknown). */
       timeZone?: string | undefined;
-      /** ED-86: the language and regional format chosen or sent by the browser (English and en-IN otherwise). */
+      /** [ORG-INTL] ED-86: the creating browser's country (IN when missing or unknown). */
+      country?: string | undefined;
+      /** ED-87: the language and regional format chosen or sent by the browser (English and en-IN otherwise). */
       language?: string | undefined;
       locale?: string | undefined;
     },
@@ -1299,6 +1312,7 @@ export class SignupService implements SignupResumer {
           adminName: input.displayName,
           slug: await this.freeSlug(input.organisationName),
           timeZone: input.timeZone ?? null,
+          country: input.country ?? null,
           language: input.language ?? null,
           locale: input.locale ?? null,
         },
@@ -1353,6 +1367,7 @@ export class SignupService implements SignupResumer {
     client: ClientInfo,
     plan: PlanChoice,
     timeZone?: string,
+    country?: string,
     regional?: RegionalChoice,
   ) {
     const passwordHash = await this.claim(row.id, { organisationName, plan: plan.plan });
@@ -1367,6 +1382,7 @@ export class SignupService implements SignupResumer {
           signupId: row.id,
           plan,
           timeZone,
+          country,
           ...regional,
         },
         holder,

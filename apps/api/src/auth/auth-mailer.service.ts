@@ -36,7 +36,7 @@ export class AuthMailer {
   }
 
   /**
-   * ED-84, ED-86: the recipient's effective zone, language and regional format: their own (`user_account`), else the
+   * ED-84, ED-87: the recipient's effective zone, language and regional format: their own (`user_account`), else the
    * organisation's (else Asia/Kolkata, English, en-IN outside a tenant transaction).
    */
   private async recipientOf(
@@ -57,7 +57,7 @@ export class AuthMailer {
     return { zone: effectiveTimeZone(own?.timezone, organisation), ...regional };
   }
 
-  /** The mail in the recipient's language (`locale` of the outbox row = the catalogue's language, ED-86). */
+  /** The mail in the recipient's language (`locale` of the outbox row = the catalogue's language, ED-87). */
   private send(
     template: string,
     to: string,
@@ -92,7 +92,7 @@ export class AuthMailer {
     );
   }
 
-  /** `locale` of the callers is no longer used (ED-86: the recipient's own settings are read here). */
+  /** `locale` of the callers is no longer used (ED-87: the recipient's own settings are read here). */
   async passwordReset(input: {
     to: string;
     displayName: string;

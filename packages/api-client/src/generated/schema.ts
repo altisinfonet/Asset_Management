@@ -1014,7 +1014,7 @@ export interface paths {
         head?: never;
         /**
          * Change your own preferences (time zone, language, regional format)
-         * @description [ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-86) the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`).
+         * @description [ED-84, 0.6.9] The signed-in person's own preferences: the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-87) the language and the regional format of dates and numbers (`null` for any of them: the organisation's). A browser session (with `X-CSRF-Token`) or the phone app only: an API key or a support session gets `403 forbidden`. Audited (`user.updated`, the change of `timezone`, `language`, `locale`). Answers the new `Me` (with `effective_time_zone`, `effective_language`, `effective_locale`).
          */
         patch: operations["updateMe"];
         trace?: never;
@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -2793,7 +2793,7 @@ export interface paths {
         };
         /**
          * The languages of the app
-         * @description [ED-86, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
+         * @description [ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).
          */
         get: operations["listLanguages"];
         put?: never;
@@ -3858,6 +3858,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/country-currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the currency of paying countries
+         * @description Replaces the operator's exceptions to the default currency of a paying country (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). A country pays in its currency only while that currency has prices (else INR, as before); a plan without a price in it is not available there. Audited (`operator.billing.currency_rules_updated`, before and after).
+         */
+        put: operations["setOperatorCountryCurrencies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/funnel": {
         parameters: {
             query?: never;
@@ -3887,7 +3907,7 @@ export interface paths {
         };
         /**
          * Languages
-         * @description [ED-86, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.
+         * @description [ED-87, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.
          */
         get: operations["listOperatorLanguages"];
         put?: never;
@@ -3913,7 +3933,7 @@ export interface paths {
         head?: never;
         /**
          * Switch a language on or off
-         * @description [ED-86, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).
+         * @description [ED-87, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation's language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).
          */
         patch: operations["updateOperatorLanguage"];
         trace?: never;
@@ -3947,7 +3967,7 @@ export interface paths {
         };
         /**
          * List organisations (aggregate counts only)
-         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.
+         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.
          */
         get: operations["listOperatorOrganisations"];
         put?: never;
@@ -4207,14 +4227,54 @@ export interface paths {
         };
         /**
          * Payment routing rules
-         * @description The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country.
+         * @description The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).
          */
         get: operations["getOperatorPaymentRouting"];
         /**
          * Set the payment routing rules
-         * @description Replaces the routing rules, in the order given (a disabled provider is skipped when routing). Audited (`operator.billing.routing_updated`, before and after).
+         * @description Replaces the availability list, in the order given: every enabled provider of a matching rule is offered to the customer, in this order, the first preselected (a disabled provider is skipped). Audited (`operator.billing.routing_updated`, before and after).
          */
         put: operations["setOperatorPaymentRouting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The price list
+         * @description The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator's currency per paying country and the defaults.
+         */
+        get: operations["getOperatorPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/prices/{currency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the prices of a currency
+         * @description Sets the four prices of one currency (minor units, before tax; `null` removes that price; all `null` removes the currency). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). New checkouts use the new prices at once. A DECREASE applies to existing subscriptions at their next renewal; an INCREASE only to their renewals starting 30 days or more after it: the payers of every subscription it reaches are mailed the notice now (`notices`). A subscription whose price was removed renews at the price it was bought at. Audited (`operator.billing.prices_updated`, before and after).
+         */
+        put: operations["setOperatorCurrencyPrices"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4543,14 +4603,14 @@ export interface paths {
          * The billing details for invoices
          * @description The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).
          */
         get: operations["getOrganisationBillingDetails"];
         /**
          * Set the billing details for invoices
          * @description Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. **Any country since 0.8.0 (ED-86):** the address in the country's shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).
          */
         put: operations["setOrganisationBillingDetails"];
         post?: never;
@@ -4571,7 +4631,7 @@ export interface paths {
         put?: never;
         /**
          * Move to a paid plan by card
-         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["checkoutOrganisationPlan"];
         delete?: never;
@@ -4655,7 +4715,7 @@ export interface paths {
          * Approve and pay the renewal
          * @description "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
          *
-         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["approveOrganisationRenewal"];
         delete?: never;
@@ -5132,17 +5192,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get the organisation's name, currency and time zone
+         * Get the organisation's settings
          * @description The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).
          *
-         *     Requires permission `organisation:manage`.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).
          */
         get: operations["getOrganisationSettings"];
         /**
          * Change the organisation's name, currency, time zone, language and regional format
          * @description Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.
          *
-         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) also the default language and regional format (each left out = unchanged); a person's own choices come first for them.
+         *     Requires permission `organisation:manage`. Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed). Since 0.8.0 (ED-87) also the default language and regional format (each left out = unchanged); a person's own choices come first for them.
          */
         put: operations["putOrganisationSettings"];
         post?: never;
@@ -5243,7 +5303,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation on a paid plan
-         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own.
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -8750,12 +8810,27 @@ export interface components {
                 /** @description [ED-44] The organisation's short name (as in `tenant_slug` of the sign-in and of Switch organisation). */
                 slug: string;
                 /**
-                 * @description [ED-86, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available.
+                 * @description [ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
+                 * @example IN
+                 */
+                country: string;
+                /**
+                 * @description The first day of the organisation's weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country's (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.
+                 * @example 1
+                 */
+                first_day_of_week: number;
+                /**
+                 * @description The month (1-12) the organisation's financial year starts in: the year of the depreciation report's "Depreciated this financial year" and of the Reports overview's financial-year periods. A new organisation takes its country's usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.
+                 * @example 4
+                 */
+                financial_year_start_month: number;
+                /**
+                 * @description [ED-87, 0.8.0] The organisation's default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser's (`Accept-Language`) when available.
                  * @enum {string}
                  */
                 language: "en" | "hi" | "es" | "fr" | "de" | "ar";
                 /**
-                 * @description [ED-86, 0.8.0] The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's.
+                 * @description [ED-87, 0.8.0] The organisation's regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser's.
                  * @example en-IN
                  */
                 locale: string;
@@ -8805,12 +8880,12 @@ export interface components {
             /** @description [ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator's email) and `permissions` leave out everything a support session may never do. */
             support?: components["schemas"]["SupportPrincipal"] | null;
             /**
-             * @description [ED-86, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's.
+             * @description [ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's.
              * @enum {string}
              */
             effective_language: "en" | "hi" | "es" | "fr" | "de" | "ar";
             /**
-             * @description [ED-86, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.
+             * @description [ED-87, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation's (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.
              * @example en-IN
              */
             effective_locale: string;
@@ -8995,7 +9070,7 @@ export interface components {
             display_name: string;
             /** @enum {string} */
             status?: "invited" | "active" | "disabled";
-            /** @description The person's own regional format (BCP 47, ED-86): how dates and numbers are shown to them; `null` = the organisation's. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation's is used). */
+            /** @description The person's own regional format (BCP 47, ED-87): how dates and numbers are shown to them; `null` = the organisation's. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation's is used). */
             locale?: string | null;
             /**
              * @description [ED-84] The person's own time zone for how times are shown to them (the apps and their mails); `null` = the organisation's. An IANA name of the shared list; an older name or another letter case is stored under the current name; anything else is `422` (since 0.6.9; before, any text was taken).
@@ -9012,7 +9087,7 @@ export interface components {
              */
             readonly person_id?: string | null;
             /**
-             * @description [ED-86, 0.8.0] The person's own language; `null` = the organisation's. Set by the person with `PATCH /v1/auth/me`.
+             * @description [ED-87, 0.8.0] The person's own language; `null` = the organisation's. Set by the person with `PATCH /v1/auth/me`.
              * @example de
              */
             readonly language?: string | null;
@@ -9187,12 +9262,12 @@ export interface components {
              */
             timezone?: string | null;
             /**
-             * @description [ED-86, 0.8.0] Your own language; `null` = the organisation's ("Same as the organisation"). A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
+             * @description [ED-87, 0.8.0] Your own language; `null` = the organisation's ("Same as the organisation"). A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
              * @example de
              */
             language?: string | null;
             /**
-             * @description [ED-86, 0.8.0] Your own regional format; `null` = the organisation's. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
+             * @description [ED-87, 0.8.0] Your own regional format; `null` = the organisation's. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
              * @example en-GB
              */
             locale?: string | null;
@@ -9717,7 +9792,7 @@ export interface components {
              */
             columns?: string[];
             /**
-             * @description [ED-86, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation's regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.
+             * @description [ED-87, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation's regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.
              * @default iso
              * @enum {string}
              */
@@ -9764,7 +9839,7 @@ export interface components {
             /** @description The report columns asked for (empty = every column; always empty for a list export). */
             columns: string[];
             /**
-             * @description [ED-86, 0.8.0] The value format the export was requested with.
+             * @description [ED-87, 0.8.0] The value format the export was requested with.
              * @enum {string}
              */
             value_format?: "iso" | "regional";
@@ -11064,12 +11139,27 @@ export interface components {
              */
             time_zone: string;
             /**
-             * @description [ED-86, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.
+             * @description [ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Organisations from before 0.8.0 took the country of their billing details, else `IN`; a new one takes the creating browser's. Not the paying country (Billing details).
+             * @example IN
+             */
+            country: string;
+            /**
+             * @description The first day of the organisation's weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country's (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.
+             * @example 1
+             */
+            first_day_of_week: number;
+            /**
+             * @description The month (1-12) the organisation's financial year starts in: the year of the depreciation report's "Depreciated this financial year" and of the Reports overview's financial-year periods. A new organisation takes its country's usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.
+             * @example 4
+             */
+            financial_year_start_month: number;
+            /**
+             * @description [ED-87, 0.8.0] The organisation's default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.
              * @enum {string}
              */
             language: "en" | "hi" | "es" | "fr" | "de" | "ar";
             /**
-             * @description [ED-86, 0.8.0] The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.
+             * @description [ED-87, 0.8.0] The organisation's regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import's date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.
              * @example en-IN
              */
             locale: string;
@@ -11085,12 +11175,27 @@ export interface components {
              */
             time_zone?: string;
             /**
-             * @description [ED-86, 0.8.0] Optional: left out, unchanged. A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged (a client written before 0.8.0 keeps working). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. A code that is not assigned is `422` at `/country`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.
+             * @example IN
+             */
+            country?: string;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged. 1 Monday ... 7 Sunday.
+             * @example 1
+             */
+            first_day_of_week?: number;
+            /**
+             * @description [ED-86, 0.8.0] Optional: left out, unchanged. 1 January ... 12 December.
+             * @example 4
+             */
+            financial_year_start_month?: number;
+            /**
+             * @description [ED-87, 0.8.0] Optional: left out, unchanged. A language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; `@assettracker/schemas` `LANGUAGES`) that the operator switched on (`GET /v1/languages`, `available`): another code is `422 validation` at the field, a language that is not available `422` with the field code `language-not-available`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-86, 0.8.0] Optional: left out, unchanged. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
+             * @description [ED-87, 0.8.0] Optional: left out, unchanged. A regional format: a BCP 47 tag of the shared list (`@assettracker/schemas` `REGIONAL_FORMATS`: `en-IN`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ar-AE`...), how dates and numbers are written (15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50); another letter case or `_` is stored under the canonical tag, anything else is `422`. It never changes a stored value, only how it is shown.
              * @example en-IN
              */
             locale?: string;
@@ -11309,6 +11414,16 @@ export interface components {
                 /** Format: date-time */
                 dismissed_at: string | null;
             };
+            /**
+             * @description [ED-86, 0.8.0] The organisation's country (Settings > Organisation), as of the last count. ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null` before its first count of 0.8.0.
+             * @example IN
+             */
+            country: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The country of its billing details (who pays; may differ from `country`). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null`: no billing details entered yet.
+             * @example IN
+             */
+            paying_country: string | null;
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
@@ -11325,7 +11440,10 @@ export interface components {
             owner_name?: string;
             /** @description Default: derived from the name. */
             slug?: string;
-            /** @default USD */
+            /**
+             * @description ISO 4217. **Changed in 0.8.0 (ED-86):** left out, the country's usual currency (INR for India, EUR for the euro countries ...); before, always USD.
+             * @example INR
+             */
             base_currency?: string;
             /**
              * @description [ED-84, 0.6.9] The organisation's time zone: the console sends the operator's browser zone. Never refused: a zone of the list is stored under its current IANA name, anything else (or none) gives `Asia/Kolkata`. The owner changes it in Settings > Organisation.
@@ -11333,12 +11451,17 @@ export interface components {
              */
             time_zone?: string;
             /**
-             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @description [ED-86, 0.8.0] The organisation's country (the console sends the operator's browser's). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. Left out: `IN`. The currency (unless `base_currency` is given), the first day of the week and the financial year start follow from it.
+             * @example IN
+             */
+            country?: string;
+            /**
+             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -11361,7 +11484,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.language.updated";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -11421,6 +11544,14 @@ export interface components {
             /** Format: date */
             fully_depreciated_on: string | null;
             fully_depreciated: boolean | null;
+            /**
+             * Format: date
+             * @description [ED-86, 0.8.0] The first day of the organisation's current financial year (Settings > Organisation, `financial_year_start_month`).
+             * @example 2026-04-01
+             */
+            financial_year_start: string | null;
+            /** @description [ED-86, 0.8.0] What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today's): the year's depreciation so far. `null` without a period, a cost or a purchase date. */
+            depreciated_this_financial_year: components["schemas"]["Money"] | null;
         };
         ReportColumn: {
             key: string;
@@ -11706,7 +11837,7 @@ export interface components {
             previous_to: string;
             days: number;
             /**
-             * @description The bucket size. Weeks start on Monday.
+             * @description The bucket size. Weeks start on `first_day_of_week` (Monday before 0.8.0, and for every organisation created before it).
              * @enum {string}
              */
             interval: "day" | "week" | "month";
@@ -11732,6 +11863,11 @@ export interface components {
                 key: "assets" | "people" | "stock" | "licenses";
                 series: components["schemas"]["ReportOverviewSeries"][];
             }[];
+            /**
+             * @description [ED-86, 0.8.0] The day the weeks start on (the organisation's setting; 1 Monday ... 7 Sunday).
+             * @example 1
+             */
+            first_day_of_week: number;
         };
         WebhookEndpoint: {
             /** Format: uuid */
@@ -12163,6 +12299,13 @@ export interface components {
             payment_methods: ("card" | "upi")[];
             /** @description 0.7.2: `true` when the provider of a new checkout (the operator's routing today; a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
             phone_required: boolean;
+            /** @description ED-88 (0.8.0): the payment providers the customer may choose for a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            payment_providers: components["schemas"]["PaymentProviderOption"][];
+            /**
+             * @description ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country's (the billing details' country, else the server's default) as the operator's price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator's exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.
+             * @example INR
+             */
+            currency: string | null;
         };
         PlanCheckout: {
             /**
@@ -12185,6 +12328,11 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+            /**
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
         };
         OperatorPlanDetail: {
             /** Format: uuid */
@@ -12360,12 +12508,17 @@ export interface components {
              */
             time_zone?: string;
             /**
-             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @example IN
+             */
+            country?: string;
+            /**
+             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -12437,12 +12590,22 @@ export interface components {
              */
             method?: "card" | "upi";
             /**
-             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
+            /**
+             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @example IN
+             */
+            country?: string;
+            /**
+             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -12496,6 +12659,8 @@ export interface components {
             payment_methods: ("card" | "upi")[];
             /** @description 0.7.2: `true` when the provider of a paid plan of this step needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
             phone_required: boolean;
+            /** @description ED-88 (0.8.0): the payment providers the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`), in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            payment_providers: components["schemas"]["PaymentProviderOption"][];
         };
         NewOrganisationCreate: {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
@@ -12556,12 +12721,22 @@ export interface components {
              */
             method?: "card" | "upi";
             /**
-             * @description [ED-86, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
+            /**
+             * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
+             * @example IN
+             */
+            country?: string;
+            /**
+             * @description [ED-87, 0.8.0] The new organisation's language (what the sign-up page shows). Left out: the first available language of the browser's `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.
              * @example en
              */
             language?: string;
             /**
-             * @description [ED-86, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
+             * @description [ED-87, 0.8.0] The new organisation's regional format. Left out: the first format of the list that the browser's `Accept-Language` names, else its language's usual one. Never refused: a value not of the list gives `en-IN`.
              * @example en-IN
              */
             locale?: string;
@@ -12573,7 +12748,7 @@ export interface components {
              */
             invitation_id: string;
         };
-        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). */
+        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). ED-88 (0.8.0): from the operator's price list, before tax (GST is added in India). */
         PlanPrice: {
             /**
              * @description In minor units (paise for INR).
@@ -12583,7 +12758,7 @@ export interface components {
             /** @example INR */
             currency: string;
         };
-        /** @description The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet"). */
+        /** @description The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet"). ED-88 (0.8.0): the operator's price list in the customer's currency (`currency`), before tax; `null`: not available in this currency. */
         PlanOfferPrices: {
             monthly: components["schemas"]["PlanPrice"] | null;
             yearly: components["schemas"]["PlanPrice"] | null;
@@ -12791,6 +12966,8 @@ export interface components {
              *     ]
              */
             payment_methods: ("card" | "upi")[];
+            /** @description ED-88 (0.8.0): the payment providers the customer may choose for "Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription's own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            payment_providers: components["schemas"]["PaymentProviderOption"][];
         };
         /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
         PlanSoftLimit: {
@@ -13553,7 +13730,7 @@ export interface components {
             data: components["schemas"]["OperatorSupportRequest"][];
             page: components["schemas"]["PageInfo"];
         };
-        /** @description The organisation's billing details for its GST tax invoices (ED-85). Every member but `country` is `null` until they are entered. */
+        /** @description The organisation's billing details (ED-85; any country since 0.8.0, ED-86): who pays, printed on our invoices. Every member but `country` is `null` until they are entered. */
         BillingDetails: {
             /**
              * @description The customer's legal name on the invoices.
@@ -13565,20 +13742,23 @@ export interface components {
             address_line2: string | null;
             /** @example Kolkata */
             city: string | null;
-            /** @example 700016 */
+            /**
+             * @description [ED-86] The postal code as entered (capitals where the country's format is checked): PIN code, ZIP code, postcode ...
+             * @example 700016
+             */
             postal_code: string | null;
             /**
-             * @description GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST.
+             * @description India only: the GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST. Also given as `region`.
              * @example 19
              */
             state_code: string | null;
             /**
-             * @description ISO country; outside India the service is an export (no GST).
+             * @description [ED-86] The paying entity's country (ISO 3166-1 alpha-2; may differ from the organisation's). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).
              * @example IN
              */
             country: string;
             /**
-             * @description The customer's GSTIN (optional; its first two digits are the state code).
+             * @description India only: the customer's GSTIN (optional; its first two digits are the state code). Also given as `tax_id` with `tax_id_type` `in_gstin`.
              * @example 19AAACR5055K1Z4
              */
             gstin: string | null;
@@ -13595,18 +13775,35 @@ export interface components {
             phone: string | null;
             /** Format: date-time */
             updated_at: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.
+             * @example 19
+             */
+            region: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The kind of `tax_id`: `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). `null`: none.
+             * @example in_gstin
+             * @enum {string|null}
+             */
+            tax_id_type: "in_gstin" | "eu_vat" | "gb_vat" | "au_abn" | "ca_gst_hst" | "ch_vat" | "no_vat" | "sg_gst" | "ae_trn" | "sa_vat" | "us_ein" | "other" | null;
+            /**
+             * @description [ED-86, 0.8.0] The customer's tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).
+             * @example 19AAACR5055K1Z4
+             */
+            tax_id: string | null;
         };
         BillingDetailsUpdate: {
             legal_name: string;
             address_line1: string;
             address_line2?: string | null;
             city: string;
+            /** @description [ED-86] Required and checked where the country's format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked). */
             postal_code?: string | null;
-            /** @description Required when `country` is `IN`. */
+            /** @description India: the GST state code, required (or give it as `region`). */
             state_code?: string | null;
             /** @default IN */
             country?: string;
-            /** @description Checked: 15 characters, the check character, the state code of `state_code`. */
+            /** @description India: checked (15 characters, the check character, the state code of `state_code`). Or give it as `tax_id` with `tax_id_type` `in_gstin`. */
             gstin?: string | null;
             /** Format: email */
             email?: string | null;
@@ -13615,6 +13812,21 @@ export interface components {
              * @example +919000090000
              */
             phone?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.
+             * @example CA
+             */
+            region?: string | null;
+            /**
+             * @description [ED-86, 0.8.0] Optional; with `tax_id`. `in_gstin` India's GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all). A kind of another country than `country` is `422` at `/tax_id_type`.
+             * @enum {string|null}
+             */
+            tax_id_type?: "in_gstin" | "eu_vat" | "gb_vat" | "au_abn" | "ca_gst_hst" | "ch_vat" | "no_vat" | "sg_gst" | "ae_trn" | "sa_vat" | "us_ein" | "other" | null;
+            /**
+             * @description [ED-86, 0.8.0] Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).
+             * @example DE123456789
+             */
+            tax_id?: string | null;
         };
         PaymentProviderSecret: {
             /**
@@ -13770,14 +13982,14 @@ export interface components {
             /** @example IN */
             country: string | null;
         };
-        /** @description The routing rules in order: a new checkout goes through the first ENABLED provider whose currency and country match (`null` = any). No rule: the oldest enabled provider. */
+        /** @description The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first. */
         PaymentRouting: {
             rules: components["schemas"]["PaymentRoutingRule"][];
             /** Format: date-time */
             updated_at: string | null;
             updated_by: string | null;
             /**
-             * @description 0.7.2: the currencies our price catalogue has prices in; a checkout in another currency is refused, so a rule for one is never used (the console warns).
+             * @description 0.7.2: the currencies with prices; ED-88: the operator's price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).
              * @example [
              *       "INR"
              *     ]
@@ -13799,6 +14011,11 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+            /**
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
         };
         /** @description A refund an operator made (0.7.2). */
         OperatorRefund: {
@@ -13901,7 +14118,197 @@ export interface components {
             /** @description `true`: this key was used before; the first refund is answered as it is now. */
             replayed: boolean;
         };
-        /** @description [ED-86] One of the product's languages. */
+        /** @description A payment provider the customer may choose (ED-88). */
+        PaymentProviderOption: {
+            /**
+             * Format: uuid
+             * @description The provider to send as `provider_id`; `null`: the built-in test provider of a development server (leave `provider_id` out).
+             */
+            id: string | null;
+            /** @enum {string} */
+            kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
+            /**
+             * @description The provider's public name, to show the customer.
+             * @example Razorpay
+             */
+            label: string;
+            /**
+             * @description The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).
+             * @example [
+             *       "card",
+             *       "upi"
+             *     ]
+             */
+            methods: ("card" | "upi")[];
+            /** @description It needs the payer's mobile number whatever method is chosen (Cashfree, PayU): send `phone`. */
+            phone_required: boolean;
+        };
+        /** @description One price of the list (ED-88). */
+        OperatorPrice: {
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /** @enum {string} */
+            interval: "monthly" | "yearly";
+            /** @example INR */
+            currency: string;
+            /**
+             * @description Minor units (paise, cents), BEFORE tax: what new checkouts pay.
+             * @example 349900
+             */
+            amount: number;
+            /**
+             * @description Always `before_tax`: GST is added in India; outside India the Merchant of Record adds its tax (step 4).
+             * @enum {string}
+             */
+            tax: "before_tax";
+            /**
+             * @description An increase under notice: what EXISTING subscriptions keep paying for the renewals that start before `existing_from`. `null`: no notice running.
+             * @example null
+             */
+            existing_amount: number | null;
+            /**
+             * Format: date-time
+             * @description The end of the 30-day notice: renewals starting on or after it pay `amount`.
+             */
+            existing_from: string | null;
+            /**
+             * Format: date-time
+             * @description When the notice e-mails went out.
+             */
+            notice_sent_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @example ops@assettracker.example */
+            updated_by: string;
+        };
+        /** @description The operator's exception: this paying country pays in this currency. */
+        OperatorCountryCurrency: {
+            /** @example DE */
+            country: string;
+            /** @example EUR */
+            currency: string;
+            /** Format: date-time */
+            updated_at: string;
+            updated_by: string;
+        };
+        /** @description The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37). */
+        OperatorPriceList: {
+            prices: components["schemas"]["OperatorPrice"][];
+            /**
+             * @description The currencies with at least one price (INR first).
+             * @example [
+             *       "INR"
+             *     ]
+             */
+            currencies: string[];
+            country_currencies: components["schemas"]["OperatorCountryCurrency"][];
+            /** @description The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD. */
+            default_currencies: {
+                /** @example INR */
+                currency: string;
+                /** @description The paying countries (ISO 3166-1 alpha-2); `null`: every other country. */
+                countries: string[] | null;
+            }[];
+            /**
+             * @description While a country's currency has no price at all its customers pay in this one (INR, as in 0.7.x).
+             * @example INR
+             */
+            fallback_currency: string;
+            /**
+             * @description The notice before an increase reaches existing subscriptions.
+             * @example 30
+             */
+            notice_days: number;
+        };
+        /** @description The 30-day notice of an increase, mailed to the payers of the subscriptions it reaches. */
+        OperatorPriceNotice: {
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /** @enum {string} */
+            interval: "monthly" | "yearly";
+            /** @example INR */
+            currency: string;
+            /**
+             * @description What existing subscriptions paid (before tax).
+             * @example 349900
+             */
+            from: number;
+            /**
+             * @description The new price (before tax).
+             * @example 399900
+             */
+            to: number;
+            /**
+             * Format: date-time
+             * @description Renewals starting on or after this pay `to`.
+             */
+            existing_from: string;
+            /** @description Subscriptions told. */
+            subscriptions: number;
+            /** @description Notice e-mails delivered to the mail server. */
+            mailed: number;
+        };
+        /** @description The price list after the change, and the notices sent. */
+        OperatorPriceChangeResult: {
+            prices: components["schemas"]["OperatorPrice"][];
+            /**
+             * @description The currencies with at least one price (INR first).
+             * @example [
+             *       "INR"
+             *     ]
+             */
+            currencies: string[];
+            country_currencies: components["schemas"]["OperatorCountryCurrency"][];
+            /** @description The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD. */
+            default_currencies: {
+                /** @example INR */
+                currency: string;
+                /** @description The paying countries (ISO 3166-1 alpha-2); `null`: every other country. */
+                countries: string[] | null;
+            }[];
+            /**
+             * @description While a country's currency has no price at all its customers pay in this one (INR, as in 0.7.x).
+             * @example INR
+             */
+            fallback_currency: string;
+            /**
+             * @description The notice before an increase reaches existing subscriptions.
+             * @example 30
+             */
+            notice_days: number;
+            /** @description The increases of this change and their notices (`[]`: none). */
+            notices: components["schemas"]["OperatorPriceNotice"][];
+        };
+        OperatorCurrencyPricesUpdate: {
+            prices: {
+                starter: {
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    monthly: number | null;
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    yearly: number | null;
+                };
+                pro: {
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    monthly: number | null;
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    yearly: number | null;
+                };
+            };
+            /**
+             * @description The operator's authenticator code, asked again for a price change.
+             * @example 123456
+             */
+            code: string;
+        };
+        OperatorCountryCurrenciesUpdate: {
+            rules: {
+                /** @example DE */
+                country: string;
+                /** @example EUR */
+                currency: string;
+            }[];
+        };
+        /** @description [ED-87] One of the product's languages. */
         Language: {
             /**
              * @description ISO 639-1 code: the value stored and the name of the clients' message file.
@@ -16567,7 +16974,12 @@ export interface operations {
                      *         "currency": "EUR"
                      *       },
                      *       "fully_depreciated_on": "2026-12-08",
-                     *       "fully_depreciated": true
+                     *       "fully_depreciated": true,
+                     *       "financial_year_start": "2026-04-01",
+                     *       "depreciated_this_financial_year": {
+                     *         "amount_minor": 129900,
+                     *         "currency": "EUR"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["AssetDepreciation"];
@@ -19550,7 +19962,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -19752,7 +20176,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -19914,6 +20350,9 @@ export interface operations {
                      *           "accent_color": "#0F766E"
                      *         },
                      *         "slug": "oak-valley",
+                     *         "country": "IN",
+                     *         "first_day_of_week": 1,
+                     *         "financial_year_start_month": 4,
                      *         "language": "en",
                      *         "locale": "en-IN"
                      *       },
@@ -20087,6 +20526,9 @@ export interface operations {
                      *           "accent_color": "#0F766E"
                      *         },
                      *         "slug": "oak-valley",
+                     *         "country": "IN",
+                     *         "first_day_of_week": 1,
+                     *         "financial_year_start_month": 4,
                      *         "language": "en",
                      *         "locale": "en-IN"
                      *       },
@@ -20945,7 +21387,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -21717,7 +22171,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -21910,7 +22376,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`. */
+            /** @description No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -35191,7 +35657,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.language.updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35309,7 +35775,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.language.updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35659,6 +36125,148 @@ export interface operations {
                      *       "title": "not found",
                      *       "status": 404,
                      *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOperatorCountryCurrencies: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "rules": [
+                 *         {
+                 *           "country": "CH",
+                 *           "currency": "EUR"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorCountryCurrenciesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The price list. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "amount": 349900,
+                     *           "tax": "before_tax",
+                     *           "existing_amount": null,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "notice_sent_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "ops@assettracker.example"
+                     *         }
+                     *       ],
+                     *       "currencies": [
+                     *         "INR"
+                     *       ],
+                     *       "country_currencies": [
+                     *         {
+                     *           "country": "DE",
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ],
+                     *       "default_currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "countries": [
+                     *             "DE"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "fallback_currency": "INR",
+                     *       "notice_days": 30
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorPriceList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed country or currency, or a country listed twice. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -36062,6 +36670,10 @@ export interface operations {
                 created_from?: string;
                 /** @description Created on or before this day (UTC); not before `created_from`. */
                 created_to?: string;
+                /** @description [ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count). */
+                country?: string[];
+                /** @description [ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet. */
+                paying_country?: string[];
                 /** @description One sort key, `-` = descending (the id is the tiebreaker). */
                 sort?: "created_at" | "-created_at" | "name" | "-name" | "active_assets" | "-active_assets" | "users" | "-users";
             };
@@ -36112,7 +36724,9 @@ export interface operations {
                      *             "started_at": "2026-12-08T09:30:00Z",
                      *             "completed_at": null,
                      *             "dismissed_at": null
-                     *           }
+                     *           },
+                     *           "country": "IN",
+                     *           "paying_country": "IN"
                      *         }
                      *       ],
                      *       "page": {
@@ -36232,7 +36846,9 @@ export interface operations {
                      *         "started_at": "2026-12-08T09:30:00Z",
                      *         "completed_at": null,
                      *         "dismissed_at": null
-                     *       }
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -37009,7 +37625,9 @@ export interface operations {
                      *         "started_at": "2026-12-08T09:30:00Z",
                      *         "completed_at": null,
                      *         "dismissed_at": null
-                     *       }
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -37447,7 +38065,9 @@ export interface operations {
                      *         "started_at": "2026-12-08T09:30:00Z",
                      *         "completed_at": null,
                      *         "dismissed_at": null
-                     *       }
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN"
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -38771,6 +39391,277 @@ export interface operations {
             };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getOperatorPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The price list. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "amount": 349900,
+                     *           "tax": "before_tax",
+                     *           "existing_amount": null,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "notice_sent_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "ops@assettracker.example"
+                     *         }
+                     *       ],
+                     *       "currencies": [
+                     *         "INR"
+                     *       ],
+                     *       "country_currencies": [
+                     *         {
+                     *           "country": "DE",
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ],
+                     *       "default_currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "countries": [
+                     *             "DE"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "fallback_currency": "INR",
+                     *       "notice_days": 30
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorPriceList"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOperatorCurrencyPrices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description ISO 4217 currency (a new one adds it). */
+                currency: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "prices": {
+                 *         "starter": {
+                 *           "monthly": 1900,
+                 *           "yearly": 19000
+                 *         },
+                 *         "pro": {
+                 *           "monthly": 5900,
+                 *           "yearly": 59000
+                 *         }
+                 *       },
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorCurrencyPricesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The price list and the notices sent. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "amount": 349900,
+                     *           "tax": "before_tax",
+                     *           "existing_amount": null,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "notice_sent_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "ops@assettracker.example"
+                     *         }
+                     *       ],
+                     *       "currencies": [
+                     *         "INR"
+                     *       ],
+                     *       "country_currencies": [
+                     *         {
+                     *           "country": "DE",
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ],
+                     *       "default_currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "countries": [
+                     *             "DE"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "fallback_currency": "INR",
+                     *       "notice_days": 30,
+                     *       "notices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "from": 349900,
+                     *           "to": 399900,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "subscriptions": 1,
+                     *           "mailed": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorPriceChangeResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed currency or amount, or a wrong authenticator code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listOperatorSupportGrants: {
@@ -40306,6 +41197,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -40371,7 +41274,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40414,7 +41330,10 @@ export interface operations {
                      *       "gstin": "19AAACR5055K1Z4",
                      *       "email": "accounts@example.org",
                      *       "phone": "+919000090000",
-                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "region": "19",
+                     *       "tax_id_type": "in_gstin",
+                     *       "tax_id": "19AAACR5055K1Z4"
                      *     }
                      */
                     "application/json": components["schemas"]["BillingDetails"];
@@ -40476,7 +41395,10 @@ export interface operations {
                      *       "gstin": "19AAACR5055K1Z4",
                      *       "email": "accounts@example.org",
                      *       "phone": "+919000090000",
-                     *       "updated_at": "2026-12-08T09:30:00Z"
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "region": "19",
+                     *       "tax_id_type": "in_gstin",
+                     *       "tax_id": "19AAACR5055K1Z4"
                      *     }
                      */
                     "application/json": components["schemas"]["BillingDetails"];
@@ -40485,7 +41407,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            /** @description A member is missing or invalid (the state in India, a GSTIN whose check character or state does not match). Codes: `validation`. */
+            /** @description A member is missing or invalid: the state in India, a GSTIN whose check character or state does not match; outside India the region or postal code the country needs, or a tax ID of another country or format (`errors[].pointer` names the member). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -40657,6 +41579,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -40722,7 +41656,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40944,6 +41891,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -41009,7 +41968,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -41335,6 +42307,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -41400,7 +42384,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -41445,7 +42442,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Codes: `validation`. */
+            /** @description A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -41627,6 +42624,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -41692,7 +42701,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -42577,7 +43599,8 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
-                     *       ]
+                     *       ],
+                     *       "first_day_of_week": 1
                      *     }
                      */
                     "application/json": components["schemas"]["ReportOverview"];
@@ -43900,6 +44923,9 @@ export interface operations {
                      *       "name": "Oak Valley School",
                      *       "base_currency": "USD",
                      *       "time_zone": "Asia/Kolkata",
+                     *       "country": "IN",
+                     *       "first_day_of_week": 1,
+                     *       "financial_year_start_month": 4,
                      *       "language": "en",
                      *       "locale": "en-IN"
                      *     }
@@ -43957,6 +44983,9 @@ export interface operations {
                      *       "name": "Oak Valley School",
                      *       "base_currency": "USD",
                      *       "time_zone": "Asia/Kolkata",
+                     *       "country": "IN",
+                     *       "first_day_of_week": 1,
+                     *       "financial_year_start_month": 4,
                      *       "language": "en",
                      *       "locale": "en-IN"
                      *     }
@@ -44511,7 +45540,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -44648,7 +45689,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`. */
+            /** @description No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44804,7 +45845,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -45025,7 +46078,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -45204,7 +46269,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -45381,7 +46458,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -45677,7 +46766,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];

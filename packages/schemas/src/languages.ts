@@ -1,5 +1,5 @@
 /**
- * Languages and regional formats (ED-86, plan decision 37), shared by the API, the web app and the phone app.
+ * Languages and regional formats (ED-87, plan decision 37), shared by the API, the web app and the phone app.
  *
  * Two separate settings, each kept by the organisation (its default) and by each person (their own choice, `null` =
  * the organisation's), like the time zone (ED-84):
@@ -140,6 +140,27 @@ const BY_LOWER = new Map(REGIONAL_FORMATS.map((tag) => [tag.toLowerCase(), tag])
 export function normaliseLocale(value: string | null | undefined): string | null {
   if (typeof value !== 'string') return null;
   return BY_LOWER.get(value.trim().replace(/_/g, '-').toLowerCase()) ?? null;
+}
+
+/**
+ * ED-87: the regional format usual for a country (ISO 3166-1 alpha-2), in the given language when the list has that
+ * pair (`de` + `CH` -> `de-CH`), else the first format of the country (`DE` -> `de-DE`), else null (a country without
+ * a format of the list). A suggestion only: the clients offer it, never apply it silently.
+ */
+export function suggestedLocale(
+  country: string | null | undefined,
+  language?: string | null,
+): string | null {
+  const region = country?.trim().toUpperCase();
+  if (!region || !/^[A-Z]{2}$/.test(region)) return null;
+  const lang = normaliseLanguage(language);
+  if (lang) {
+    const exact = normaliseLocale(`${lang}-${region}`);
+    if (exact) return exact;
+  }
+  const ofCountry = REGIONAL_FORMATS.filter((tag) => tag.endsWith(`-${region}`));
+  // the country's own language first (`en-IN` before `hi-IN`: the list is sorted by tag)
+  return ofCountry[0] ?? null;
 }
 
 /** The regional format a person sees: their own, else the organisation's, else {@link DEFAULT_LOCALE}. */

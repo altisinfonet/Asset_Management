@@ -1842,82 +1842,85 @@ model support_session {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model tenant {
-  id                      String                    @id @db.Uuid
-  name                    String
-  plan                    String                    @default("free")
-  status                  String                    @default("active")
-  cell                    String                    @default("us-1")
-  base_currency           String                    @default("USD")
-  settings                Json                      @default("{}")
-  created_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  updated_at              DateTime                  @default(now()) @db.Timestamptz(6)
-  version                 Int                       @default(1)
-  time_zone               String                    @default("Asia/Kolkata")
-  language                String                    @default("en")
-  locale                  String                    @default("en-IN")
-  accessory               accessory[]
-  api_key                 api_key[]
-  asset                   asset[]
-  asset_history           asset_history[]
-  asset_model             asset_model[]
-  asset_model_stock_alert asset_model_stock_alert[]
-  asset_receipt           asset_receipt[]
-  asset_tag_counter       asset_tag_counter[]
-  assignment              assignment[]
-  attachment              attachment[]
-  category                category[]
-  company                 company?
-  consumable              consumable[]
-  custom_field_def        custom_field_def[]
-  daily_job_run           daily_job_run[]
-  data_export             data_export[]
-  department              department[]
-  expiry_alert            expiry_alert[]
-  export_job              export_job[]
-  external_ref            external_ref[]
-  idempotency_key         idempotency_key[]
-  import_job              import_job[]
-  import_row              import_row[]
-  import_template         import_template[]
-  integration_connection  integration_connection[]
-  invitation              invitation[]
-  label_batch             label_batch[]
-  label_template          label_template[]
-  license                 license[]
-  license_seat            license_seat[]
-  loan_alert              loan_alert[]
-  loaner_pool             loaner_pool[]
-  loaner_pool_member      loaner_pool_member[]
-  location                location[]
-  mail_outbox             mail_outbox[]
-  maintenance_record      maintenance_record[]
-  manufacturer            manufacturer[]
-  notification            notification[]
-  notification_delivery   notification_delivery[]
-  notification_preference notification_preference[]
-  notification_rule       notification_rule[]
-  outbox_event            outbox_event[]
-  person                  person[]
-  plan_usage              plan_usage?
-  role                    role[]
-  role_assignment         role_assignment[]
-  saved_view              saved_view[]
-  snipeit_record          snipeit_record[]
-  snipeit_run             snipeit_run[]
-  status_label            status_label?
-  stock_movement          stock_movement[]
-  stocktake               stocktake[]
-  stocktake_item          stocktake_item[]
-  support_grant           support_grant[]
-  support_request         support_request[]
-  support_session         support_session[]
-  tenant_onboarding       tenant_onboarding?
-  transfer                transfer[]
-  user_account            user_account[]
-  vendor                  vendor[]
-  webhook_delivery        webhook_delivery[]
-  webhook_endpoint        webhook_endpoint[]
-  tenant_directory        tenant_directory?
+  id                         String                    @id @db.Uuid
+  name                       String
+  plan                       String                    @default("free")
+  status                     String                    @default("active")
+  cell                       String                    @default("us-1")
+  base_currency              String                    @default("USD")
+  settings                   Json                      @default("{}")
+  created_at                 DateTime                  @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                  @default(now()) @db.Timestamptz(6)
+  version                    Int                       @default(1)
+  time_zone                  String                    @default("Asia/Kolkata")
+  country                    String                    @default("IN")
+  first_day_of_week          Int                       @default(1) @db.SmallInt
+  financial_year_start_month Int                       @default(4) @db.SmallInt
+  language                   String                    @default("en")
+  locale                     String                    @default("en-IN")
+  accessory                  accessory[]
+  api_key                    api_key[]
+  asset                      asset[]
+  asset_history              asset_history[]
+  asset_model                asset_model[]
+  asset_model_stock_alert    asset_model_stock_alert[]
+  asset_receipt              asset_receipt[]
+  asset_tag_counter          asset_tag_counter[]
+  assignment                 assignment[]
+  attachment                 attachment[]
+  category                   category[]
+  company                    company?
+  consumable                 consumable[]
+  custom_field_def           custom_field_def[]
+  daily_job_run              daily_job_run[]
+  data_export                data_export[]
+  department                 department[]
+  expiry_alert               expiry_alert[]
+  export_job                 export_job[]
+  external_ref               external_ref[]
+  idempotency_key            idempotency_key[]
+  import_job                 import_job[]
+  import_row                 import_row[]
+  import_template            import_template[]
+  integration_connection     integration_connection[]
+  invitation                 invitation[]
+  label_batch                label_batch[]
+  label_template             label_template[]
+  license                    license[]
+  license_seat               license_seat[]
+  loan_alert                 loan_alert[]
+  loaner_pool                loaner_pool[]
+  loaner_pool_member         loaner_pool_member[]
+  location                   location[]
+  mail_outbox                mail_outbox[]
+  maintenance_record         maintenance_record[]
+  manufacturer               manufacturer[]
+  notification               notification[]
+  notification_delivery      notification_delivery[]
+  notification_preference    notification_preference[]
+  notification_rule          notification_rule[]
+  outbox_event               outbox_event[]
+  person                     person[]
+  plan_usage                 plan_usage?
+  role                       role[]
+  role_assignment            role_assignment[]
+  saved_view                 saved_view[]
+  snipeit_record             snipeit_record[]
+  snipeit_run                snipeit_run[]
+  status_label               status_label?
+  stock_movement             stock_movement[]
+  stocktake                  stocktake[]
+  stocktake_item             stocktake_item[]
+  support_grant              support_grant[]
+  support_request            support_request[]
+  support_session            support_session[]
+  tenant_onboarding          tenant_onboarding?
+  transfer                   transfer[]
+  user_account               user_account[]
+  vendor                     vendor[]
+  webhook_delivery           webhook_delivery[]
+  webhook_endpoint           webhook_endpoint[]
+  tenant_directory           tenant_directory?
 
   @@schema("app")
 }
@@ -2190,6 +2193,17 @@ model auth_throttle {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model billing_currency_rule {
+  country    String   @id
+  currency   String
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model billing_event {
   event_id         String    @id
   provider         String
@@ -2305,6 +2319,9 @@ model billing_profile {
   updated_at       DateTime         @default(now()) @db.Timestamptz(6)
   updated_by       String
   phone            String?
+  region           String?
+  tax_id_type      String?
+  tax_id           String?
   tenant_directory tenant_directory @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 
   @@schema("identity")
@@ -2736,6 +2753,23 @@ model payment_route {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plan_price {
+  plan_key         String
+  billing_interval String
+  currency         String
+  amount           BigInt
+  previous_amount  BigInt?
+  existing_from    DateTime? @db.Timestamptz(6)
+  notice_at        DateTime? @db.Timestamptz(6)
+  updated_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_by       String
+
+  @@id([plan_key, billing_interval, currency])
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model plan_subscription {
   id                      String              @id @db.Uuid
   reference               String              @unique
@@ -3020,6 +3054,7 @@ model tenant_overview {
   guide_started_at       DateTime?         @db.Timestamptz(6)
   guide_completed_at     DateTime?         @db.Timestamptz(6)
   guide_dismissed_at     DateTime?         @db.Timestamptz(6)
+  country                String?
   operator_account       operator_account? @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
   tenant_directory       tenant_directory  @relation(fields: [tenant_id], references: [tenant_id], onDelete: NoAction, onUpdate: NoAction)
 

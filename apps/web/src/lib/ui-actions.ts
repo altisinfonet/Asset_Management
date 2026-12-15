@@ -915,6 +915,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/payment-providers.ts'],
   },
   {
+    operationId: 'getOperatorPrices',
+    method: 'GET',
+    path: '/v1/operator/prices',
+    usedIn: ['lib/operator/prices.ts'],
+  },
+  {
     operationId: 'getOrganisationBillingDetails',
     method: 'GET',
     path: '/v1/plan/billing-details',
@@ -1741,6 +1747,18 @@ export const UI_ACTIONS = [
     method: 'PUT',
     path: '/v1/onboarding/steps/{step}',
     usedIn: ['lib/onboarding/api.ts'],
+  },
+  {
+    operationId: 'setOperatorCountryCurrencies',
+    method: 'PUT',
+    path: '/v1/operator/country-currencies',
+    usedIn: ['lib/operator/prices.ts'],
+  },
+  {
+    operationId: 'setOperatorCurrencyPrices',
+    method: 'PUT',
+    path: '/v1/operator/prices/{currency}',
+    usedIn: ['lib/operator/prices.ts'],
   },
   {
     operationId: 'setOperatorOrganisationPlan',

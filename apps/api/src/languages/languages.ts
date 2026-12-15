@@ -11,7 +11,7 @@ import {
 import type { Tx } from '../tenancy/index.js';
 
 /**
- * Languages and regional formats on the server (ED-86, plan decision 37). The six languages and their names are the
+ * Languages and regional formats on the server (ED-87, plan decision 37). The six languages and their names are the
  * shared list of `@assettracker/schemas`; whether the operator switched each on (`available`) and marks it `beta` is
  * `identity.platform_language` (migration 0830), readable by the runtime role (api, worker, scheduler) and the
  * operator's. English is always available. A language that is not available is never offered and never used: a
@@ -80,7 +80,7 @@ export function regionalOf(
 }
 
 /**
- * The effective language and regional format of a mail's recipient (ED-86), in the caller's tenant transaction: the
+ * The effective language and regional format of a mail's recipient (ED-87), in the caller's tenant transaction: the
  * login's own choices (found by its email, as the time zone of ED-84), else the organisation's, else English and
  * `en-IN`. An address without a login (a borrower) gets the organisation's.
  */

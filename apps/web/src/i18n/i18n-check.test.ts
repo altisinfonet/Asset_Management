@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-// the CI check of the translation catalogues (scripts/ci/i18n-check.mjs, ED-86)
+// the CI check of the translation catalogues (scripts/ci/i18n-check.mjs, ED-87)
 import { checkCatalogue, pluralForms } from '../../../../scripts/ci/i18n-check.mjs';
 
 const ROOT = path.resolve(__dirname, '../../../..');
@@ -25,7 +25,7 @@ const english = {
   table: { selected_one: '1 row selected', selected_other: '{count} rows selected' },
 };
 
-describe('the translation check (ED-86)', () => {
+describe('the translation check (ED-87)', () => {
   it('knows the plural forms of each language', () => {
     expect([...pluralForms('de')].sort()).toEqual(['one', 'other']);
     expect([...pluralForms('ar')].sort()).toEqual(['few', 'many', 'one', 'other', 'two', 'zero']);

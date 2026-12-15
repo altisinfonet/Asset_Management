@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { importFormatsFor, previewDates, previewNumbers } from './formats';
 
-describe('import formats from the regional format (ED-86)', () => {
+describe('import formats from the regional format (ED-87)', () => {
   it('suggests the day order and the decimal separator of the organisation', () => {
     expect(importFormatsFor('en-IN')).toEqual({ date_format: 'dmy', number_format: 'dot' });
     expect(importFormatsFor('en-US')).toEqual({ date_format: 'mdy', number_format: 'dot' });

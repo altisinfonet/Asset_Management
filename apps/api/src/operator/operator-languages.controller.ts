@@ -10,7 +10,7 @@ import {
 } from './operator.schemas.js';
 
 /**
- * `/v1/operator/languages` (tag Operator, ED-86): the operator switches the product's languages on and off and marks
+ * `/v1/operator/languages` (tag Operator, ED-87): the operator switches the product's languages on and off and marks
  * them beta. Operator cookie only (`@OperatorOnly()`).
  */
 @Controller('operator/languages')

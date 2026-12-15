@@ -21,6 +21,9 @@ export interface MockOperatorOrganisation {
   owner_status: 'invited' | 'active' | 'disabled' | null;
   base_currency: string;
   created_at: string;
+  /** [ORG-INTL] ED-86: the organisation's country (null: not counted yet) and the paying country (none entered). */
+  country?: string | null;
+  paying_country?: string | null;
   /** M4-TOPS-03 (ED-60): activation timestamps and the set-up guide (absent: none yet, guide open). */
   activation?: {
     first_asset_at: string | null;
@@ -135,6 +138,8 @@ function seed(): OperatorMockState {
       active_assets: 0,
       users: 1,
       owner_email: 'peter@initech.example',
+      country: 'US',
+      paying_country: null,
       owner_status: 'invited',
       base_currency: 'USD',
       created_at: daysAgo(2),
@@ -147,6 +152,8 @@ function seed(): OperatorMockState {
       active_assets: 48,
       users: 5,
       owner_email: 'hank@globex.example',
+      country: 'DE',
+      paying_country: 'DE',
       owner_status: 'active',
       base_currency: 'EUR',
       created_at: daysAgo(40),
@@ -170,6 +177,8 @@ function seed(): OperatorMockState {
       active_assets: 212,
       users: 14,
       owner_email: 'alice@example.org',
+      country: 'IN',
+      paying_country: 'IN',
       owner_status: 'active',
       base_currency: 'USD',
       created_at: daysAgo(90),
@@ -194,6 +203,8 @@ function seed(): OperatorMockState {
       active_assets: 640,
       users: 52,
       owner_email: 'gavin@hooli.example',
+      country: 'US',
+      paying_country: 'US',
       owner_status: 'active',
       base_currency: 'USD',
       created_at: daysAgo(400),
@@ -219,6 +230,8 @@ function seed(): OperatorMockState {
       users: 0,
       owner_email: null,
       owner_status: null,
+      country: null,
+      paying_country: null,
       base_currency: 'USD',
       created_at: daysAgo(500),
       setup_guide: {
@@ -237,6 +250,8 @@ function seed(): OperatorMockState {
       active_assets: 330,
       users: 18,
       owner_email: 'pepper@stark.example',
+      country: 'IN',
+      paying_country: 'GB',
       owner_status: 'disabled',
       base_currency: 'USD',
       created_at: daysAgo(75),

@@ -1,4 +1,4 @@
--- 0830_language_and_regional_format [ED-86; plan decision 37 (founder 2026-12-15), INTERNATIONAL-PLAN 2.1 and 2.6]:
+-- 0830_language_and_regional_format [ED-87; plan decision 37 (founder 2026-12-15), INTERNATIONAL-PLAN 2.1 and 2.6]:
 -- the organisation's language and regional format, a person's own language, the languages the operator switched on,
 -- and the value format of list exports.
 --
@@ -30,15 +30,15 @@ alter table app.tenant
     check (length(locale) between 2 and 35 and locale ~ '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$');
 
 comment on column app.tenant.language is
-  'ED-86: the organisation''s default language (texts of the apps, mails, invoices); each person may choose their own.';
+  'ED-87: the organisation''s default language (texts of the apps, mails, invoices); each person may choose their own.';
 comment on column app.tenant.locale is
-  'ED-86: the organisation''s regional format (BCP 47), how dates and numbers are written; each person may override.';
+  'ED-87: the organisation''s regional format (BCP 47), how dates and numbers are written; each person may override.';
 
 alter table app.user_account
   add column language text check (language is null or language ~ '^[a-z]{2,3}$');
 
 comment on column app.user_account.language is
-  'ED-86: the person''s own language; null = the organisation''s. Their own regional format is `locale`.';
+  'ED-87: the person''s own language; null = the organisation''s. Their own regional format is `locale`.';
 
 alter table app.export_job
   add column value_format text not null default 'iso' check (value_format in ('iso', 'regional'));
@@ -51,7 +51,7 @@ create table identity.platform_language (
   updated_by  text check (updated_by is null or length(updated_by) <= 320)
 );
 comment on table identity.platform_language is
-  'non-tenant: the languages of the product and whether the operator switched each on (ED-86); the same for every organisation';
+  'non-tenant: the languages of the product and whether the operator switched each on (ED-87); the same for every organisation';
 
 insert into identity.platform_language (code, available, beta) values
   ('en', true, false),

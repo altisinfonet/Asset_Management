@@ -249,6 +249,10 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
         name: t.name,
         base_currency: 'USD',
         time_zone: 'UTC',
+        // ED-86 (0.8.0): a fixture without a country hint is in India
+        country: 'IN',
+        first_day_of_week: 7,
+        financial_year_start_month: 4,
         language: 'en',
         locale: 'en-IN',
       });
@@ -288,6 +292,9 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
         name: body.name.trim(),
         base_currency: 'INR',
         time_zone: 'UTC',
+        country: 'IN',
+        first_day_of_week: 7,
+        financial_year_start_month: 4,
         language: 'en',
         locale: 'en-IN',
       });

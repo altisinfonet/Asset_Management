@@ -16,9 +16,10 @@ import {
   normaliseLocale,
   regionalDefaults,
   regionalFormatSample,
+  suggestedLocale,
 } from './languages.js';
 
-describe('languages (ED-86)', () => {
+describe('languages (ED-87)', () => {
   it('has the six languages of plan decision 37, English first, Arabic right to left', () => {
     expect(LANGUAGE_CODES).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar']);
     expect(DEFAULT_LANGUAGE).toBe('en');
@@ -48,7 +49,7 @@ describe('languages (ED-86)', () => {
   });
 });
 
-describe('regional formats (ED-86)', () => {
+describe('regional formats (ED-87)', () => {
   it('lists sorted, unique BCP 47 tags that Intl knows, with en-IN as the default', () => {
     expect([...REGIONAL_FORMATS].sort()).toEqual(REGIONAL_FORMATS);
     expect(new Set(REGIONAL_FORMATS).size).toBe(REGIONAL_FORMATS.length);
@@ -122,6 +123,16 @@ describe('regional formats (ED-86)', () => {
     expect(formatNumberForFile('1234.50', 'de-DE')).toBe('1234,50');
     expect(formatNumberForFile(1234.5, 'en-IN')).toBe('1234.5');
     expect(formatNumberForFile(-7, 'fr-FR')).toBe('-7');
+  });
+
+  it('suggests the regional format of a country, in the given language when the list has it (ED-87)', () => {
+    expect(suggestedLocale('DE', 'en')).toBe('de-DE');
+    expect(suggestedLocale('GB', 'en')).toBe('en-GB');
+    expect(suggestedLocale('CH', 'fr')).toBe('fr-CH');
+    expect(suggestedLocale('AE', 'en')).toBe('en-AE');
+    expect(suggestedLocale('in', null)).toBe('en-IN');
+    expect(suggestedLocale('IS', 'en')).toBeNull();
+    expect(suggestedLocale('x', 'en')).toBeNull();
   });
 
   it('shows a sample of each format', () => {

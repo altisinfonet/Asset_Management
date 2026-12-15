@@ -347,12 +347,17 @@ export class ReportsService extends RegistryBase {
    */
   overview(auth: AuthContext, query: OverviewQuery) {
     return this.tx(auth, async (trx) => {
-      const [clock] = await trx.$queryRaw<Array<{ now: Date; zone: string }>>`
-        select now() as now, ${TENANT_ZONE} as zone`;
+      const [clock] = await trx.$queryRaw<
+        Array<{ now: Date; zone: string; first_day: number | null }>
+      >`
+        select now() as now, ${TENANT_ZONE} as zone,
+               (select t.first_day_of_week from app.tenant t
+                 where t.id = nullif(current_setting('app.tenant_id', true), '')::uuid) as first_day`;
       const now = clock!.now;
-      // ED-84: the days of the period are the organisation's days
+      // ED-84: the days of the period are the organisation's days; ED-86: its weeks start on its first day
       const zone = clock!.zone;
-      const period = resolvePeriod(query, dayInZone(zone, now), zone);
+      const firstDay = clock!.first_day ?? 1;
+      const period = resolvePeriod(query, dayInZone(zone, now), zone, firstDay);
       const scoped = <T>(permission: string, fn: () => Promise<T>): Promise<T> =>
         runWithLocationScope(locationScopeFor(auth.grants, permission), fn);
       return withHashJoins(trx, async () => {
@@ -381,6 +386,8 @@ export class ReportsService extends RegistryBase {
           days: period.days,
           interval: period.interval,
           time_zone: zone,
+          // [ORG-INTL] ED-86
+          first_day_of_week: firstDay,
           as_of: now.toISOString(),
           buckets: period.buckets.map((b) => ({ start: b.start, end: b.end })),
           cards,
@@ -441,13 +448,18 @@ export class ReportsService extends RegistryBase {
           elapsed_months: number | null;
           current_value_minor: bigint | null;
           fully_depreciated_on: Date | null;
+          fy_start: Date | null;
+          fy_start_value_minor: bigint | null;
         }>
       >`
         select a.purchase_cost_minor as cost_minor, a.currency, a.purchase_date, a.dep_months as months,
                a.dep_months_source as months_source, a.dep_residual_minor as residual_minor,
                a.dep_elapsed_months as elapsed_months, a.dep_value_minor as current_value_minor,
-               a.dep_end_date as fully_depreciated_on
+               a.dep_end_date as fully_depreciated_on, fy.start as fy_start,
+               app.straight_line_value(a.purchase_cost_minor, a.dep_residual_minor, a.dep_months, a.purchase_date,
+                                       fy.start) as fy_start_value_minor
           from app.v_asset_depreciation a
+          cross join (select app.tenant_financial_year_start() as start) fy
          where a.id = ${id}::uuid and ${assetScopeSql()}`;
       if (!row) throw problem.notFound('Asset not found.');
       const money = (v: bigint | null) =>
@@ -473,6 +485,12 @@ export class ReportsService extends RegistryBase {
             ? row.fully_depreciated_on.toISOString().slice(0, 10)
             : null,
         fully_depreciated: schedule ? (row.elapsed_months ?? 0) >= (row.months ?? 0) : null,
+        // [ORG-INTL] ED-86: the organisation's financial year (its start month) and this year's depreciation so far
+        financial_year_start: row.fy_start ? row.fy_start.toISOString().slice(0, 10) : null,
+        depreciated_this_financial_year:
+          schedule && row.fy_start_value_minor !== null && row.current_value_minor !== null
+            ? money(row.fy_start_value_minor - row.current_value_minor)
+            : null,
       };
     });
   }

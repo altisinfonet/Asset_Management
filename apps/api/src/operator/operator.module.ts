@@ -14,6 +14,7 @@ import { OperatorLanguagesController } from './operator-languages.controller.js'
 import { OperatorLanguagesService } from './operator-languages.service.js';
 import { OperatorPaymentsService } from './operator-payments.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
+import { OperatorPricesService } from './operator-prices.service.js';
 import { SupportAccessModule } from '../support-access/index.js';
 import { OperatorSupportController } from './operator-support.controller.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
@@ -57,6 +58,7 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorPlansService,
     OperatorPaymentsService,
     OperatorLanguagesService,
+    OperatorPricesService,
     OperatorSupportService,
     OperatorSupportRequestsService,
     { provide: APP_GUARD, useClass: OperatorGuard },

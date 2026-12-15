@@ -11,7 +11,7 @@ import { stripFormulaGuard } from '../exports/index.js';
  * Parsing of the text cells of an import into typed values (M2-IMP-03): dates, numbers, money, booleans
  * and text. Pure functions; every failure carries a message the user can act on. A spreadsheet cell is
  * always text here (the XLSX reader already turned typed dates into ISO text). Dates and numbers are read by the
- * shared parsers of `@assettracker/schemas` (ED-86: the web's preview of the format step uses the same code).
+ * shared parsers of `@assettracker/schemas` (ED-87: the web's preview of the format step uses the same code).
  */
 
 export {

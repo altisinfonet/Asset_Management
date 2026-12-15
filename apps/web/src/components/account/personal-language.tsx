@@ -17,7 +17,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { offeredLanguages, sessionRegional, useLanguages } from '@/lib/languages';
 
 /**
- * Account: the person's own language and regional format (ED-86, `PATCH /v1/auth/me`), like their own time zone
+ * Account: the person's own language and regional format (ED-87, `PATCH /v1/auth/me`), like their own time zone
  * (ED-84). "Same as the organisation (...)" stores `null`. The answer is the new `Me`, so the app changes at once.
  */
 export function PersonalLanguage() {

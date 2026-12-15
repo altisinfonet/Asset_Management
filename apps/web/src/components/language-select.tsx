@@ -16,7 +16,7 @@ import {
 export const SAME_AS_ORGANISATION = '__organisation';
 
 /**
- * A language select (ED-86): the languages the operator switched on, each in its own name ("Deutsch"), "(beta)"
+ * A language select (ED-87): the languages the operator switched on, each in its own name ("Deutsch"), "(beta)"
  * while not reviewed. The current value stays listed even if it was switched off since. With `organisationLanguage`
  * the first option is "Same as the organisation (English)".
  */
@@ -78,7 +78,7 @@ export function LanguageSelect({
 }
 
 /**
- * A searchable regional format select (ED-86): "English (India)" with a sample ("15/12/2026 · 1,234.50"), named in
+ * A searchable regional format select (ED-87): "English (India)" with a sample ("15/12/2026 · 1,234.50"), named in
  * the language the person reads. With `organisationLocale` the first option is "Same as the organisation (...)".
  */
 export function RegionalFormatSelect({

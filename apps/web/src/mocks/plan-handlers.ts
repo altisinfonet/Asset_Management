@@ -1,4 +1,11 @@
 import type { components } from '@assettracker/api-client';
+import {
+  TAX_ID_TYPES,
+  addressFormat,
+  normaliseTaxId,
+  postalCodeRequired,
+  type TaxIdType,
+} from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   MOCK_BREACHED_PASSWORD,
@@ -118,7 +125,42 @@ export interface MockPlan {
   phoneRequired?: boolean;
   /** 0.7.1: the saved payment method of the subscription (default a card). */
   mandateMethod?: 'card' | 'upi';
+  /**
+   * 0.8.0 (ED-88): the providers offered at checkout, in order (default: the one provider of `provider`). Their
+   * `methods` and `phone_required` decide the card / UPI choice and the mobile number once one is chosen.
+   */
+  providers?: MockProviderOption[];
+  /** 0.8.0 (ED-88): the currency of the prices and of a new checkout (default INR). */
+  currency?: string;
 }
+
+/** A payment provider offered at checkout (`PaymentProviderOption`). */
+export type MockProviderOption = components['schemas']['PaymentProviderOption'];
+
+/** MOCK: the console's providers the scenarios offer (operator-payment-providers.ts has the same ids). */
+export const MOCK_CHOICE_PROVIDERS: MockProviderOption[] = [
+  {
+    id: '0190a6b2-0000-7000-8000-00000000fa01',
+    kind: 'razorpay',
+    label: 'Razorpay',
+    methods: ['card', 'upi'],
+    phone_required: false,
+  },
+  {
+    id: '0190a6b2-0000-7000-8000-00000000fa12',
+    kind: 'cashfree',
+    label: 'Cashfree Payments',
+    methods: ['card', 'upi'],
+    phone_required: true,
+  },
+  {
+    id: '0190a6b2-0000-7000-8000-00000000fa13',
+    kind: 'payu',
+    label: 'PayU',
+    methods: ['upi'],
+    phone_required: true,
+  },
+];
 
 type Interval = 'monthly' | 'yearly';
 
@@ -164,6 +206,8 @@ interface MockPlanState {
   >;
   /** 0.7.1: the method the last checkout was started with (the Playwright tests read it). */
   lastMethod?: 'card' | 'upi' | null;
+  /** 0.8.0: the provider the last checkout or approval was started with (`provider_id`; null: the first). */
+  lastProvider?: string | null;
   /** ED-85: the billing details entered (absent: the seed's; `"empty"`: none yet). */
   billing?: components['schemas']['BillingDetails'] | 'empty';
   /** Razorpay: how many mock subscriptions were created (their ids count up). */
@@ -210,6 +254,7 @@ export function pendingSignupLogin(email: string, password: string): Response | 
         checkout_available: !currentPlan().noCheckout,
         payment_methods: methodsOf(currentPlan()),
         phone_required: phoneRequiredOf(currentPlan()),
+        payment_providers: providersOf(currentPlan()),
         finish_by: new Date(Date.now() + 6 * 86_400_000).toISOString(),
         password_confirmed: true,
         invitations: [],
@@ -228,6 +273,7 @@ function linkStep() {
     checkout_available: !currentPlan().noCheckout,
     payment_methods: methodsOf(currentPlan()),
     phone_required: phoneRequiredOf(currentPlan()),
+    payment_providers: providersOf(currentPlan()),
     finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     password_confirmed: true,
     invitations: [],
@@ -516,6 +562,8 @@ export function planView(): OrganisationPlan {
     payment_provider: provider,
     payment_methods: checkout ? methodsOf(plan) : [],
     phone_required: checkout && phoneRequiredOf(plan),
+    payment_providers: checkout ? providersOf(plan) : [],
+    currency: plan.currency ?? 'INR',
     subscription,
     soft_limit: softLimit,
     storage_over_since:
@@ -584,12 +632,66 @@ const isOnline = (provider: OrganisationPlan['payment_provider']) =>
 /** 0.7.1: the methods the customer may choose before the payment page (none without a checkout). */
 function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
   if (plan.noCheckout) return [];
+  if (plan.providers?.[0]) return [...plan.providers[0].methods];
   return plan.paymentMethods ?? ['card', 'upi'];
 }
 
 /** 0.7.2: `phone_required` of the plan and the sign-up step. */
 function phoneRequiredOf(plan: MockPlan): boolean {
-  return !plan.noCheckout && plan.phoneRequired === true;
+  if (plan.noCheckout) return false;
+  if (plan.providers?.[0]) return plan.providers[0].phone_required;
+  return plan.phoneRequired === true;
+}
+
+/** 0.8.0 (ED-88): the providers offered (the scenario's list, else the one provider of the mock). */
+function providersOf(plan: MockPlan): MockProviderOption[] {
+  if (plan.noCheckout) return [];
+  if (plan.providers) return plan.providers.map((p) => ({ ...p, methods: [...p.methods] }));
+  const kind = providerOf(plan);
+  if (kind === 'none') return [];
+  return [
+    {
+      id: kind === 'fake' ? null : MOCK_PROVIDER_ID,
+      kind,
+      label:
+        kind === 'fake'
+          ? 'Test payment provider'
+          : kind === 'payu'
+            ? 'PayU'
+            : kind === 'cashfree'
+              ? 'Cashfree Payments'
+              : 'Razorpay',
+      methods: methodsOf(plan),
+      phone_required: phoneRequiredOf(plan),
+    },
+  ];
+}
+
+/**
+ * 0.8.0: the provider a request chose (`provider_id`), checked as the API does: one of those offered, else `422` at
+ * `/provider_id`; absent: the first.
+ */
+function chosenProviderOf(
+  body: Body | null,
+): { provider: MockProviderOption | undefined } | { problem: Response } {
+  const offered = providersOf(currentPlan());
+  const id = body?.provider_id;
+  if (id === undefined || id === null) return { provider: offered[0] };
+  const found = offered.find((p) => p.id === id);
+  if (found) return { provider: found };
+  return {
+    problem: problem(422, 'validation', 'Validation failed', {
+      detail: 'This payment provider is not offered for this payment.',
+      errors: [
+        {
+          pointer: '/provider_id',
+          code: 'provider-unavailable',
+          message:
+            'This payment provider is not offered for this payment: choose one of payment_providers, or leave provider_id out.',
+        },
+      ],
+    }),
+  };
 }
 
 /**
@@ -598,8 +700,18 @@ function phoneRequiredOf(plan: MockPlan): boolean {
  * `/phone`). Remembered for the Playwright tests.
  */
 function methodProblem(body: Body | null, billingPhone: string | null): Response | null {
+  const chosen = chosenProviderOf(body);
+  if ('problem' in chosen) return chosen.problem;
+  save({
+    ...load(),
+    lastProvider: typeof body?.provider_id === 'string' ? body.provider_id : null,
+  });
+  const methods = chosen.provider ? chosen.provider.methods : methodsOf(currentPlan());
+  const phoneNeeded = chosen.provider
+    ? chosen.provider.phone_required
+    : phoneRequiredOf(currentPlan());
   const given = typeof body?.phone === 'string' && body.phone;
-  if (phoneRequiredOf(currentPlan()) && !given && !billingPhone) {
+  if (phoneNeeded && !given && !billingPhone) {
     // 0.7.2: Cashfree and PayU need the number whatever the method
     return problem(422, 'validation', 'Validation failed', {
       detail: 'A mobile number is needed for this payment.',
@@ -623,7 +735,7 @@ function methodProblem(body: Body | null, billingPhone: string | null): Response
       errors: [{ pointer: '/method', message: 'Choose card or upi.', code: 'enum' }],
     });
   }
-  if (!methodsOf(currentPlan()).includes(method)) {
+  if (!methods.includes(method)) {
     return problem(422, 'validation', 'Validation failed', {
       detail: 'This payment method is not offered for this payment.',
       errors: [
@@ -662,7 +774,9 @@ function pricesOf(plan: MockPlan, key: 'starter' | 'pro'): NonNullable<PlanOffer
   const price = (interval: Interval) => {
     const set = plan.razorpayPrices?.[key];
     const amount = set && interval in set ? set[interval] : MOCK_PRICES[key][interval];
-    return amount === null || amount === undefined ? null : { amount, currency: 'INR' };
+    return amount === null || amount === undefined
+      ? null
+      : { amount, currency: plan.currency ?? 'INR' };
   };
   return { monthly: price('monthly'), yearly: price('yearly') };
 }
@@ -689,6 +803,7 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
     payment_method:
       plan.mandateMethod === 'upi' ? 'UPI AutoPay (success@razorpay)' : 'Visa ending 1111',
     payment_methods: methodsOf(plan),
+    payment_providers: providersOf(plan),
     renewal_in_progress: false,
     grace_ends_on: null,
   };
@@ -759,6 +874,7 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
         renewal_amount: null,
         payment_method: null,
         payment_methods: [],
+        payment_providers: [],
       };
     default:
       return {
@@ -938,6 +1054,10 @@ const SEED_BILLING: components['schemas']['BillingDetails'] = {
   state_code: '19',
   country: 'IN',
   gstin: '19AAACR5055K1Z4',
+  // ED-86: India's state and GSTIN, also as the region and the tax ID with its kind
+  region: '19',
+  tax_id_type: 'in_gstin',
+  tax_id: '19AAACR5055K1Z4',
   email: 'accounts@oakvalley.example.org',
   phone: '+919000090000',
   updated_at: new Date(Date.now() - 40 * DAY).toISOString(),
@@ -951,6 +1071,9 @@ const EMPTY_BILLING: components['schemas']['BillingDetails'] = {
   state_code: null,
   country: 'IN',
   gstin: null,
+  region: null,
+  tax_id_type: null,
+  tax_id: null,
   email: null,
   phone: null,
   updated_at: null,
@@ -1118,6 +1241,45 @@ function billingErrors(body: Body): Array<{ pointer: string; message: string; co
         code: 'custom',
       });
   }
+  // [ORG-INTL] ED-86: outside India the region, the postal code and a tax ID of the country (billing-details.ts)
+  if (country !== 'IN') {
+    const format = addressFormat(country);
+    const region = text('region');
+    if (format.regions && !(region.toUpperCase() in format.regions))
+      errors.push({
+        pointer: '/region',
+        message: `Choose the ${format.regionLabel}.`,
+        code: 'custom',
+      });
+    const postal = text('postal_code');
+    if (postalCodeRequired(country) && !postal)
+      errors.push({
+        pointer: '/postal_code',
+        message: 'Enter the postal code: addresses in this country have one.',
+        code: 'custom',
+      });
+    else if (postal && format.postalPattern && !format.postalPattern.test(postal))
+      errors.push({
+        pointer: '/postal_code',
+        message: `Not a postal code of this country (for example ${format.postalExample}).`,
+        code: 'custom',
+      });
+  }
+  const taxType = text('tax_id_type');
+  if (taxType) {
+    const checked = (TAX_ID_TYPES as readonly string[]).includes(taxType)
+      ? normaliseTaxId(taxType as TaxIdType, text('tax_id'), country)
+      : ({ problem: 'country' } as const);
+    if ('problem' in checked)
+      errors.push({
+        pointer: checked.problem === 'country' ? '/tax_id_type' : '/tax_id',
+        message:
+          checked.problem === 'country'
+            ? 'This kind of tax ID is not for the country of the billing details.'
+            : 'Not a valid tax ID of this kind.',
+        code: 'custom',
+      });
+  }
   const email = text('email');
   if (email && !EMAIL.test(email))
     errors.push({ pointer: '/email', message: 'Invalid email address', code: 'invalid' });
@@ -1177,9 +1339,10 @@ function createOrganisation(
   organisationName: string,
   joined = false,
   timeZone?: unknown,
+  country?: unknown,
 ) {
   const state = load();
-  if (!joined) markNewOrganisation(organisationName, timeZone);
+  if (!joined) markNewOrganisation(organisationName, timeZone, country);
   save({ ...state, usedSignupTokens: [...(state.usedSignupTokens ?? []), token] });
   const user: MockUser = {
     id: newId('user'),
@@ -1471,15 +1634,31 @@ export const planHandlers: HttpHandler[] = [
       const v = typeof body[k] === 'string' ? (body[k] as string).trim() : '';
       return v === '' ? null : k === 'gstin' ? v.toUpperCase() : v;
     };
+    const country = value('country') ?? 'IN';
+    const india = country === 'IN';
+    const taxType = value('tax_id_type') as TaxIdType | null;
+    const taxChecked = taxType ? normaliseTaxId(taxType, value('tax_id') ?? '', country) : null;
+    const taxId = taxChecked && 'value' in taxChecked ? taxChecked.value : null;
+    const gstin = value('gstin') ?? (taxType === 'in_gstin' ? taxId : null);
+    const stateCode = india ? (value('state_code') ?? value('region')) : value('state_code');
+    const region = value('region');
     const saved: components['schemas']['BillingDetails'] = {
       legal_name: value('legal_name'),
       address_line1: value('address_line1'),
       address_line2: value('address_line2'),
       city: value('city'),
       postal_code: value('postal_code'),
-      state_code: value('state_code'),
-      country: value('country') ?? 'IN',
-      gstin: value('gstin'),
+      state_code: stateCode,
+      country,
+      gstin,
+      // ED-86: as the API answers them (India: the GST state and the GSTIN)
+      region: india
+        ? stateCode
+        : addressFormat(country).regions && region
+          ? region.toUpperCase()
+          : region,
+      tax_id_type: gstin ? 'in_gstin' : taxType,
+      tax_id: gstin ?? taxId,
       email: value('email'),
       phone: value('phone'),
       updated_at: new Date().toISOString(),
@@ -1585,6 +1764,7 @@ export const planHandlers: HttpHandler[] = [
       checkout_available: !currentPlan().noCheckout,
       payment_methods: methodsOf(currentPlan()),
       phone_required: phoneRequiredOf(currentPlan()),
+      payment_providers: providersOf(currentPlan()),
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       password_confirmed:
         body?.token !== MOCK_SIGNUP_TOKENS.password || (state.linkPasswordConfirmed ?? false),
@@ -1642,7 +1822,7 @@ export const planHandlers: HttpHandler[] = [
       save({ ...load(), secondName: name });
       return secondFree(name);
     }
-    return createOrganisation(String(body?.token), name, false, body?.time_zone);
+    return createOrganisation(String(body?.token), name, false, body?.time_zone, body?.country);
   }),
 
   http.post('/v1/signup/join', async ({ request }) => {
@@ -1684,7 +1864,7 @@ export const planHandlers: HttpHandler[] = [
       const paid = paymentOf(body, body.plan, SIGNUP_EMAIL, 'Ana Silva');
       if (paid) return paid;
     }
-    return createOrganisation(String(body.token), name, false, body.time_zone);
+    return createOrganisation(String(body.token), name, false, body.time_zone, body.country);
   }),
 
   // ---- a signed-in person's Create an organisation (ED-78, 2026-12-09)
@@ -1704,6 +1884,7 @@ export const planHandlers: HttpHandler[] = [
       checkout_available: !currentPlan().noCheckout,
       payment_methods: methodsOf(currentPlan()),
       phone_required: phoneRequiredOf(currentPlan()),
+      payment_providers: providersOf(currentPlan()),
       finish_by: null,
       password_confirmed: true,
       invitations: state.inAppJoined ? [] : [OAK_INVITATION],
@@ -1739,7 +1920,7 @@ export const planHandlers: HttpHandler[] = [
       const paid = paymentOf(body, plan, email, findUser(email)?.display_name ?? null);
       if (paid) return paid;
     }
-    markNewOrganisation(name, body?.time_zone);
+    markNewOrganisation(name, body?.time_zone, body?.country);
     return switchTo(loadState().session!.email, name, 201);
   }),
 

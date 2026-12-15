@@ -15,6 +15,17 @@ export interface CreateOrganisationStepDto {
    * the step asks for it with the plan. False: only a card needs one (where `payment_methods` offers the choice).
    */
   phone_required: boolean;
+  /**
+   * ED-88: the payment providers the customer chooses from for a paid plan (the first preselected; one: nothing to
+   * choose), each with its methods and whether it needs the mobile number.
+   */
+  payment_providers: Array<{
+    id: string | null;
+    kind: 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
+    label: string;
+    methods: Array<'card' | 'upi'>;
+    phone_required: boolean;
+  }>;
   finish_by: string | null;
   /** The holder of the link confirmed (or set) the sign-up's password; always true in the app and after signing in. */
   password_confirmed: boolean;

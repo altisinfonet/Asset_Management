@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Translation catalogue check (ED-86, plan decision 37). Every language other than English is a file next to the
+// Translation catalogue check (ED-87, plan decision 37). Every language other than English is a file next to the
 // English source catalogue, nested exactly like it (docs/engineering/translations.md). This check fails when such
 // a catalogue
 //   - misses a key of the English catalogue (or leaves it empty),

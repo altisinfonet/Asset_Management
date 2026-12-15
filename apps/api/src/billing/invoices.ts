@@ -298,7 +298,7 @@ export class InvoiceService {
   }
 
   private async store(inv: InvoiceRow): Promise<Buffer> {
-    // ED-86: in the organisation's language and regional format at the time it is first rendered (then stored)
+    // ED-87: in the organisation's language and regional format at the time it is first rendered (then stored)
     const pdf = await renderInvoicePdf(inv, await this.mailer.regionalFor(inv.tenant_id));
     const key = `tenants/${BILLING_DOCUMENTS_OWNER}/${inv.issued_on.toISOString().slice(0, 4)}/${inv.id}.pdf`;
     await this.storage.write(key, pdf, { contentType: 'application/pdf' });
@@ -324,7 +324,7 @@ export class InvoiceService {
     }
     if (inv.emailed_at || !inv.customer.email) return;
     const credit = inv.kind === 'credit_note';
-    // ED-86: the organisation's language and regional format
+    // ED-87: the organisation's language and regional format
     const regional = await this.mailer.regionalFor(inv.tenant_id);
     const t = mailText(regional.language);
     const vars = {
@@ -366,7 +366,7 @@ export async function renderInvoicePdf(
   inv: InvoiceRow,
   regional: { language?: string | null; locale?: string | null } = {},
 ): Promise<Buffer> {
-  // ED-86: the texts in the organisation's language, days and amounts in its regional format
+  // ED-87: the texts in the organisation's language, days and amounts in its regional format
   const t = invoiceTexts(regional.language);
   const money = (minor: number, currency: string) => mailMoney(minor, currency, regional.locale);
   const doc = new PDFDocument({

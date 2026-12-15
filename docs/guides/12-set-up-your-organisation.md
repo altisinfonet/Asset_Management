@@ -45,14 +45,24 @@ soon loans, ending licences and warranties, the daily summary) arrive at about *
 without a time, such as a due date, never move. Everybody can also show times in their own time zone (guide
 [7](07-people-and-logins.md), "Your own time zone"); the organisation's day stays the same for everybody.
 
+**Country, first day of the week and financial year** (since 0.8.0). Check the **Country**: a new organisation starts
+in the country of the browser it was created in (India when the browser says nothing). Choosing another country sets
+**First day of the week** and **Financial year starts in** to that country's usual values at once (a blue note says so,
+for example "Monday" and "January to December" for Germany, "Sunday" and "April to March" for India) and proposes
+its currency for the next step. Change any of them if yours differ; nothing is saved until **Save and continue**. The
+week is used by the weekly reports, the financial year by "Depreciated this financial year" and the financial-year
+periods of **Reports**. Guide [27](27-country-week-and-financial-year.md) explains all three.
 Below it (since 0.8.0) choose the organisation's **Language** (English for now) and **Date and number format**, for
 example **English (India)** (15/12/2026, 1,234.50) or **German (Germany)** (15.12.2026, 1.234,50). A new organisation
 starts on those of the browser it was created in. They are the defaults for everybody; each person can choose their
-own, and imports and list exports start from the format. See guide [27](27-language-and-regional-format.md).
+own, and imports and list exports start from the format. See guide [28](28-language-and-regional-format.md). Choosing a
+new **Country** also suggests its usual date and number format (a blue note with a **Use** button; nothing changes until
+you press it).
 
 ### 3. Currency
 
-Choose the currency you buy things in, for example **INR - Indian Rupee**, and choose **Save and continue**. New costs
+Choose the currency you buy things in, for example **INR - Indian Rupee**, and choose **Save and continue**. If you
+chose a country in the first step, its usual currency is already chosen here (EUR for Germany). New costs
 and imports use it unless you say otherwise. Amounts you already entered keep their own currency; nothing is
 converted.
 
@@ -85,7 +95,8 @@ When every step is done or skipped the guide says **Your organisation is set up*
 - **Hide the guide** (or **Hide** on the dashboard card) takes the card off the dashboard. Nothing is lost.
 - **Settings**, **Set-up guide** opens the guide at any time. When it is hidden, **Show it on the dashboard again**
   brings the card back.
-- The name, the currency and the time zone can also be changed later in **Settings**, **Organisation** (Administrators).
+- The name, the currency, the time zone, the country, the first day of the week and the financial year can also be
+  changed later in **Settings**, **Organisation** (Administrators).
   Organisations created before version 0.6.9 start on **Asia/Kolkata**: change it there if you are elsewhere.
 - The guide is shared by all Administrators of the organisation: a step one of them finishes is finished for everybody.
 

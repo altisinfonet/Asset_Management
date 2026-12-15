@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalogue } from './catalogues';
 import { createTranslator } from './translator';
 
-describe('another language (ED-86)', () => {
+describe('another language (ED-87)', () => {
   // a translation that has only some keys, nested like the English catalogue
   const german = {
     nav: { assets: 'Inventar' },

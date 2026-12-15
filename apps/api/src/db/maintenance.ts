@@ -190,6 +190,9 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   // which provider each organisation's subscription, mandate and payments use (and the counts that refuse a removal)
   'identity.payment_provider': ['SELECT', 'INSERT', 'UPDATE'],
   'identity.payment_route': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  // plan decision 37 (ED-88, migration 0798): the Prices page writes the price list and the currency of a paying country
+  'identity.plan_price': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.billing_currency_rule': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   'identity.plan_subscription': ['SELECT'],
   'identity.payment_mandate': ['SELECT'],
   'identity.billing_payment': ['SELECT'],
@@ -198,7 +201,7 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.support_session_lookup': ['SELECT', 'INSERT', 'UPDATE'],
   // M6-TOPS-06 follow-up (ED-83, migration 0700): the Support requests page reads the copy of each message
   'identity.support_request_lookup': ['SELECT'],
-  // ED-86 (migration 0830): the operator switches the languages on and off (and their "beta" mark)
+  // ED-87 (migration 0830): the operator switches the languages on and off (and their "beta" mark)
   'identity.platform_language': ['SELECT'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
@@ -215,9 +218,14 @@ const OPERATOR_PRIVILEGES: RolePrivileges = {
     'identity.plan_subscription': {
       UPDATE: ['refund_status', 'resolved_at', 'resolved_by'],
     },
-    // ED-86 (migration 0830): a language's switches
+    // ED-87 (migration 0830): a language's switches
     'identity.platform_language': {
       UPDATE: ['available', 'beta', 'updated_at', 'updated_by'],
+    },
+    // ED-86 (migration 0815): each organisation's paying country (the console's column and filter), nothing else of
+    // the billing details
+    'identity.billing_profile': {
+      SELECT: ['tenant_id', 'country'],
     },
   },
 };
@@ -269,6 +277,9 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // mandates, payments, webhook events, billing profiles, invoice series and invoices are written
     'identity.payment_provider': ['SELECT'],
     'identity.payment_route': ['SELECT'],
+    // plan decision 37 (ED-88, migration 0798): checkouts, the plan page and the renewals read the price list
+    'identity.plan_price': ['SELECT'],
+    'identity.billing_currency_rule': ['SELECT'],
     'identity.plan_subscription': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.payment_mandate': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.billing_payment': ['SELECT', 'INSERT', 'UPDATE'],
@@ -302,7 +313,7 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
 export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
   tables: {
     'identity.tenant_directory': ['SELECT', 'INSERT'],
-    // ED-86 (migration 0830): which languages the operator switched on (a person's effective language, a mail's)
+    // ED-87 (migration 0830): which languages the operator switched on (a person's effective language, a mail's)
     'identity.platform_language': ['SELECT'],
   },
   // M6-BILL-02 (ED-77, migration 0510): every role reads its organisation's plan (entitlements), like the status;

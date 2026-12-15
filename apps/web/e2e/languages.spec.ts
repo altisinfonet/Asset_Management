@@ -5,7 +5,7 @@ import { expect, gotoApp, settled, test } from './fixtures';
 import { importAt, loadApp } from './w3-helpers';
 
 /**
- * ED-86: language and regional format against the mock API: the organisation's (Settings > Organisation), a person's
+ * ED-87: language and regional format against the mock API: the organisation's (Settings > Organisation), a person's
  * own (Account > Security) changing how dates and numbers are shown, the sign-in page's language list, the operator's
  * Languages page, and an import that starts from the organisation's format with its preview.
  */

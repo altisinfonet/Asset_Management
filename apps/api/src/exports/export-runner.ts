@@ -76,7 +76,7 @@ export function datetimeCell(
   if (Number.isNaN(d.getTime())) return null;
   const wall = new Date(d.getTime() + utcOffsetMinutes(zone, d) * 60_000);
   if (xlsx) return { date: wall, dateOnly: false };
-  // ED-86: the regional format's day and a 24-hour time, in the organisation's zone (`15.12.2026 23:30`)
+  // ED-87: the regional format's day and a 24-hour time, in the organisation's zone (`15.12.2026 23:30`)
   if (values.regional) {
     const iso = wall.toISOString();
     return { raw: `${formatDayForFile(iso.slice(0, 10), values.locale)} ${iso.slice(11, 16)}` };
@@ -97,7 +97,7 @@ function customValue(value: unknown): Cell {
 const day = (v: unknown): string | null => (typeof v === 'string' ? v.slice(0, 10) : null);
 
 /**
- * ED-86: how a CSV export writes dates and numbers: machine format (ISO 8601 days, a decimal point, as before 0.8.0)
+ * ED-87: how a CSV export writes dates and numbers: machine format (ISO 8601 days, a decimal point, as before 0.8.0)
  * or the organisation's regional format (its day order and separator, its decimal separator, never a thousands
  * separator; Latin digits). XLSX cells are typed and are never affected. Text is never touched (a serial number that
  * looks like a number stays as it is).
@@ -180,7 +180,7 @@ export class ExportRunner {
     const filters = job.filters as Record<string, string>;
     const report = job.resource === 'report' ? (reportByKey(filters.report ?? '') ?? null) : null;
     const zone = await tenantTimeZone(tx);
-    // ED-86: the regional value format applies to CSV only (XLSX cells are typed)
+    // ED-87: the regional value format applies to CSV only (XLSX cells are typed)
     const tenantRow = await tx.tenant.findFirst({ select: { locale: true } });
     const values: CsvValues = {
       regional: format === 'csv' && (job.value_format as ExportValueFormat) === 'regional',

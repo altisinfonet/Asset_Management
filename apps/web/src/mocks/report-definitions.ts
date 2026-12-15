@@ -482,7 +482,7 @@ const depreciation: MockReportDefinition = {
   key: 'depreciation',
   name: 'Depreciation',
   description:
-    "Today's book value of every asset with a cost, a purchase date and a depreciation period (its own or its model's): straight line from the cost to the residual value over the months.",
+    "Today's book value of every asset with a cost, a purchase date and a depreciation period (its own or its model's): straight line from the cost to the residual value over the months. Optional: what each asset lost in the organisation's current financial year (Settings > Organisation).",
   requires: ['asset:read'],
   columns: [
     text('asset_tag', 'Asset tag', { nullable: false }),
@@ -500,6 +500,11 @@ const depreciation: MockReportDefinition = {
     col('current_value', 'Book value', 'money', { sortable: true }),
     col('fully_depreciated_on', 'Fully depreciated on', 'date', { sortable: true }),
     col('fully_depreciated', 'Fully depreciated', 'boolean', { optional: true }),
+    // ED-86
+    col('depreciated_this_year', 'Depreciated this financial year', 'money', {
+      optional: true,
+      sortable: true,
+    }),
   ],
   filters: [
     ...ASSET_FILTERS,
@@ -507,7 +512,13 @@ const depreciation: MockReportDefinition = {
     { key: 'months_source', label: 'Period from', type: 'enum', options: SOURCES },
   ],
   defaultSort: 'asset_tag',
-  totalColumns: ['assets', 'purchase_cost', 'depreciated', 'current_value'],
+  totalColumns: [
+    'assets',
+    'purchase_cost',
+    'depreciated',
+    'current_value',
+    'depreciated_this_year',
+  ],
 };
 
 /** The eleven standard reports, in the API's catalogue order. */

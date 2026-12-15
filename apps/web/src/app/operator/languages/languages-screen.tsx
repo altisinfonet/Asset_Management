@@ -16,7 +16,7 @@ import { operatorLanguagesApi, type OperatorLanguage } from '@/lib/operator/lang
 import { useOperatorSession } from '@/lib/operator/session';
 
 /**
- * Operator console -> Languages (ED-86, plan decision 37): the six languages of the product. Switching one on offers
+ * Operator console -> Languages (ED-87, plan decision 37): the six languages of the product. Switching one on offers
  * it to every customer at once (the web and the phone carry the translations; no release); "beta" marks a machine
  * translation a native speaker has not reviewed yet. English is the source language: always on, never beta.
  */

@@ -10,9 +10,53 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.0) - The organisation's country, billing details for any country
+
+ED-86, plan decision 37. No operation added (365 with the prices of ED-88). All changes are additive.
+
+- **Added:** `country`, `first_day_of_week` (ISO day 1-7) and `financial_year_start_month` (1-12) on
+  `OrganisationSettings` (`GET/PUT /v1/settings/organisation`; optional in the update, left out = unchanged) and on
+  `Me.tenant` (`GET /v1/auth/me`). An unknown country is `422` at `/country`.
+- **Added:** an optional `country` hint on `SignupOrganisationCreate`, `SignupCheckout`, `NewOrganisationCreate` and
+  `OperatorOrganisationCreate` (never refused; without it the request's `Accept-Language`, else IN). **Changed:** a new
+  organisation's `base_currency` is its country's usual currency when none is given (before: always USD).
+- **Added:** `region`, `tax_id_type` and `tax_id` on `BillingDetails` and `BillingDetailsUpdate`
+  (`/v1/plan/billing-details`). India: `region` is the GST state (`state_code`) and `tax_id` the GSTIN (`gstin`,
+  `tax_id_type` `in_gstin`); both old fields keep working and are not deprecated. **Changed:** outside India the update
+  needs the region and the postal code where the country has them (`422` at `/region`, `/postal_code`).
+- **Added:** `financial_year_start` and `depreciated_this_financial_year` on `AssetDepreciation`; the optional
+  `depreciated_this_year` column of the `depreciation` report; `first_day_of_week` on `ReportOverview` (weeks start on
+  it; Monday for organisations from before 0.8.0).
+- **Added (operator):** `country` and `paying_country` on `OperatorOrganisation`; the `country` and `paying_country`
+  filters of `GET /v1/operator/organisations` (ISO codes; `none`: no billing details).
+
+## Unreleased (in 0.8.0) - Prices per currency, the customer chooses the payment provider
+
+Plan decision 37, ED-88. 365 operations (three added, all for the operator). All changes are additive.
+
+- **Added:** `payment_providers` (`PaymentProviderOption[]`: `id`, `kind`, `label`, `methods`, `phone_required`) on
+  `OrganisationPlan` (`GET /v1/plan`, a new checkout), on `CardSubscription` (for `POST
+  /v1/plan/subscription/approve-renewal`: the subscription's own provider first) and on `CreateOrganisationStep`: the
+  payment providers the customer may choose, in the operator's order; preselect the first; with one there is nothing
+  to choose. `payment_methods` and `phone_required` stay and describe the first.
+- **Added:** `currency` on `OrganisationPlan`: the currency of `offers[].prices` and of a new checkout (the paying
+  country's: India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator's exception; INR
+  while that currency has no price). A price `null` in it: not available in this currency.
+- **Added:** the optional `provider_id` (one of `payment_providers[].id`) on `POST /v1/plan/checkout`, `POST
+  /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`; left out,
+  the first offered. One not offered for this checkout answers `422 validation` at `/provider_id` with the code
+  `provider-unavailable`, before anything is recorded.
+- **Changed, compatible:** prices come from the operator's price list (before tax), no longer from the code; the
+  amounts are unchanged for INR.
+- **Added (operator):** `GET /v1/operator/prices` (`getOperatorPrices`, `OperatorPriceList`), `PUT
+  /v1/operator/prices/{currency}` (`setOperatorCurrencyPrices`, the authenticator code again,
+  `OperatorPriceChangeResult` with the `notices` of an increase) and `PUT /v1/operator/country-currencies`
+  (`setOperatorCountryCurrencies`); the audit actions `operator.billing.prices_updated` and
+  `operator.billing.currency_rules_updated`. `PaymentRouting` is now described as the availability list (same
+  fields); its `priced_currencies` come from the price list.
 ## Unreleased (in 0.8.0) - Language and regional format
 
-ED-86 (plan decision 37). 365 operations (three added). All changes are additive.
+ED-87 (plan decision 37). Three operations added (368 with those of ED-88). All changes are additive.
 
 - **Added:** `GET /v1/languages` (`listLanguages`, public, `LanguageList`): the six languages (`en`, `hi`, `es`, `fr`,
   `de`, `ar`) with `name` (in the language itself), `english_name`, `dir` (`ltr` / `rtl`), `default_locale`,

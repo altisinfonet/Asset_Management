@@ -74,7 +74,7 @@ describe('Operator console: Payment providers (ED-85)', () => {
     // the routing rules, in order, and the one-line rule
     const routing = screen.getByTestId('payment-routing');
     expect(routing).toHaveTextContent(
-      'A new checkout goes through the first enabled provider whose currency and country match; the customer never chooses.',
+      'At checkout the customer chooses among every enabled provider whose rule matches their currency and country, in this order. The first is preselected; with only one there is nothing to choose.',
     );
     expect(within(routing).getAllByTestId('routing-rule')).toHaveLength(2);
     await expectNoA11yViolations(container);
@@ -339,7 +339,7 @@ describe('Operator console: Payment providers (ED-85)', () => {
     await userEvent.click(within(routing).getByRole('button', { name: 'Remove rule 3' }));
     expect(within(routing).getAllByTestId('routing-rule')).toHaveLength(2);
     await userEvent.click(save);
-    expect(await screen.findByText('The routing rules were saved.')).toBeVisible();
+    expect(await screen.findByText('The availability list was saved.')).toBeVisible();
     const after = (lastAudit().detail as { after: unknown }).after;
     expect(lastAudit().action).toBe('operator.billing.routing_updated');
     expect(after).toEqual([

@@ -38,6 +38,7 @@ interface Overview {
   days: number;
   interval: 'day' | 'week' | 'month';
   time_zone: string;
+  first_day_of_week: number;
   buckets: Array<{ start: string; end: string }>;
   cards: Array<{ key: string; kind: string; value: number; previous: number }>;
   charts: Array<{
@@ -369,7 +370,7 @@ describe.skipIf(!dbEnabled)(`reports overview (${mode})`, () => {
     expect(theirs.total + theirs.previous_total).toBe(0);
   });
 
-  it('buckets by week (Monday first) and by month, the first and last cut to the period', async () => {
+  it("buckets by week (on the organisation's first day, ED-86) and by month, the first and last cut to the period", async () => {
     for (const interval of ['week', 'month'] as const) {
       const o = await overview(a(), `from=${day(-9)}&to=${day(-3)}&interval=${interval}`);
       expect(o.interval).toBe(interval);
@@ -377,7 +378,9 @@ describe.skipIf(!dbEnabled)(`reports overview (${mode})`, () => {
       expect(o.buckets.at(-1)!.end).toBe(day(-3));
       for (let i = 1; i < o.buckets.length; i++) {
         expect(Date.parse(o.buckets[i]!.start) - Date.parse(o.buckets[i - 1]!.end)).toBe(DAY);
-        if (interval === 'week') expect(new Date(o.buckets[i]!.start).getUTCDay()).toBe(1);
+        // ISO day number of the bucket's start: the organisation's first day of the week
+        const isoDay = ((new Date(o.buckets[i]!.start).getUTCDay() + 6) % 7) + 1;
+        if (interval === 'week') expect(isoDay).toBe(o.first_day_of_week);
         else expect(o.buckets[i]!.start.slice(8)).toBe('01');
       }
       const created = series(o, 'new_assets')!;

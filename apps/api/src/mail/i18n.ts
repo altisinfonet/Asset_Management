@@ -110,7 +110,7 @@ export const en: Catalogue = {
     'We reply by email to this address. If you write to us about it again, please mention {reference}.',
   'support.request-received.copy': 'A copy of your message:',
 
-  // ED-86: the control-plane mails (rendered with `notification.message`): the sign-up's confirmation link and the
+  // ED-87: the control-plane mails (rendered with `notification.message`): the sign-up's confirmation link and the
   // payer's billing mails. `{amount}` and `{day}` values are formatted in the recipient's regional format first.
   'signup.verify.title': 'Confirm your email for {product}',
   'signup.verify.body':
@@ -143,6 +143,11 @@ export const en: Catalogue = {
   'billing.grace.title': 'Your {plan} plan is in its grace period',
   'billing.grace.body':
     'The renewal due on {day} is not paid yet. The plan keeps working until {graceEnd}; after that the Free limits apply (nothing is deleted). Pay now in Settings > Plan and billing.',
+  'billing.price-increase.title': 'The price of your {plan} plan changes on {day}',
+  'billing.price-increase.body.monthly':
+    'The monthly price of the {plan} plan changes from {from} to {to} (before tax). Your renewals that start before {day} keep the current price; the new price applies from the first renewal on or after that day. Nothing else changes. You can change or cancel the plan at any time in Settings > Plan and billing.',
+  'billing.price-increase.body.yearly':
+    'The yearly price of the {plan} plan changes from {from} to {to} (before tax). Your renewals that start before {day} keep the current price; the new price applies from the first renewal on or after that day. Nothing else changes. You can change or cancel the plan at any time in Settings > Plan and billing.',
   'billing.invoice.title': 'Invoice {number}',
   'billing.invoice.body':
     'Thank you for your payment of {amount} for {description}. Your GST tax invoice {number} is in Settings > Plan and billing > Invoices (PDF).',
@@ -178,7 +183,7 @@ export type Translator = (
 ) => string;
 
 /**
- * ED-86: the texts of a mail built in code (the control-plane mails) in a recipient's language: `{product}` is filled
+ * ED-87: the texts of a mail built in code (the control-plane mails) in a recipient's language: `{product}` is filled
  * in; any other value is given already formatted (in the recipient's regional format).
  */
 export function mailText(language: string | null | undefined): Translator {

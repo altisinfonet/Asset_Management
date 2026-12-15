@@ -11,7 +11,7 @@ import { SettingsSectionScreen } from './settings-section';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
-describe("Settings > Organisation: the organisation's language and regional format (ED-86)", () => {
+describe("Settings > Organisation: the organisation's language and regional format (ED-87)", () => {
   beforeEach(() => {
     resetRouter();
     seedSession(MOCK_ACCOUNTS.owner);
@@ -51,6 +51,35 @@ describe("Settings > Organisation: the organisation's language and regional form
     const me = await authApi.getMe();
     expect(me.tenant.locale).toBe('en-IN');
     expect(me.effective_locale).toBe('en-IN');
+  });
+
+  it('a new country suggests its date and number format; it is used only when chosen (ED-87)', async () => {
+    const user = userEvent.setup();
+    renderApp(<SettingsSectionScreen section="organisation" />);
+    const country = await screen.findByRole('combobox', { name: /^Country/ });
+    await waitFor(() => expect(country).toHaveValue('India'));
+    expect(screen.queryByTestId('org-locale-suggestion')).not.toBeInTheDocument();
+    await user.clear(country);
+    await user.type(country, 'Germany');
+    await user.keyboard('{ArrowDown}{Enter}');
+    const suggestion = await screen.findByTestId('org-locale-suggestion');
+    expect(suggestion).toHaveTextContent(
+      'The usual date and number format in Germany is German (Germany) (15.12.2026, 1.234,50).',
+    );
+    const format = screen.getByRole('combobox', { name: /^Date and number format/ });
+    // a suggestion, not a silent change
+    expect(format).toHaveValue('English (United States)');
+    await user.click(screen.getByRole('button', { name: 'Use German (Germany)' }));
+    expect(format).toHaveValue('German (Germany)');
+    expect(screen.queryByTestId('org-locale-suggestion')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Organisation saved')).toBeVisible();
+    await waitFor(async () =>
+      expect((await organisationSettingsApi.get()).value).toMatchObject({
+        country: 'DE',
+        locale: 'de-DE',
+      }),
+    );
   });
 
   it('the API refuses a language that is not switched on and a format not of the list', async () => {

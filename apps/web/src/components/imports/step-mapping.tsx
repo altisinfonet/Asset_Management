@@ -88,7 +88,7 @@ const currencyCodes: readonly string[] = (() => {
 })();
 
 const currencyNames = new Map<string, Intl.DisplayNames | null>();
-/** "EUR - Euro", the name in the language the person reads (ED-86). */
+/** "EUR - Euro", the name in the language the person reads (ED-87). */
 const currencyLabel = (code: string, language = 'en'): string => {
   if (!currencyNames.has(language)) {
     try {
@@ -102,7 +102,7 @@ const currencyLabel = (code: string, language = 'en'): string => {
 };
 
 /**
- * ED-86: a new import (its mapping never saved) whose dates and numbers are still on "Work it out" starts from the
+ * ED-87: a new import (its mapping never saved) whose dates and numbers are still on "Work it out" starts from the
  * organisation's regional format: day first or month first, decimal point or comma. The person can change both.
  */
 function withRegionalDefaults(
@@ -237,7 +237,7 @@ export function StepMapping({
       };
     }),
   }));
-  // ED-86: the organisation's regional format suggests the date and number formats of a new import
+  // ED-87: the organisation's regional format suggests the date and number formats of a new import
   const organisationLocale = me ? sessionRegional(me).organisationLocale : 'en-IN';
   const [regionalStart] = useState(() =>
     withRegionalDefaults(editableOf(job.options), job, organisationLocale),

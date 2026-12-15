@@ -591,7 +591,7 @@ describe('import: match the columns', () => {
     });
   });
 
-  it("starts the dates and numbers from the organisation's regional format and previews how they read (ED-86)", async () => {
+  it("starts the dates and numbers from the organisation's regional format and previews how they read (ED-87)", async () => {
     const job = await analysed(
       // both dates fit day/month AND month/day: the file alone cannot say
       'Serial,Category,Purchase date,Purchase cost\nS-1,Chromebook,03/04/2024,"1,234.50"\nS-2,Chromebook,05/06/2024,12',

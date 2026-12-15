@@ -58,7 +58,7 @@ export const FACADE_MODULES = [
   'support-access',
   // M6 Help and support (ED-83)
   'support',
-  // ED-86 languages and regional formats (kernel: auth and mail use it)
+  // ED-87 languages and regional formats (kernel: auth and mail use it)
   'languages',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */

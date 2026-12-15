@@ -899,6 +899,13 @@ function depreciationWhere(f: DepreciationFilters): Prisma.Sql {
   ]);
 }
 
+/**
+ * [ORG-INTL] ED-86: what an asset lost since the start of the organisation's financial year (its book value then, or
+ * its cost when bought later, minus today's): the year's depreciation charge so far.
+ */
+const DEPRECIATED_THIS_YEAR = Prisma.sql`(app.straight_line_value(a.purchase_cost_minor, a.dep_residual_minor,
+    a.dep_months, a.purchase_date, (select app.tenant_financial_year_start())) - a.dep_value_minor)`;
+
 function depreciationSelect(f: DepreciationFilters): Prisma.Sql {
   return Prisma.sql`
     select a.id::text as row_key, a.id as ref_id, a.asset_tag, a.name, c.name as category, m.name as model,
@@ -907,7 +914,8 @@ function depreciationSelect(f: DepreciationFilters): Prisma.Sql {
            a.dep_elapsed_months as elapsed_months,
            (a.purchase_cost_minor - a.dep_value_minor) as depreciated,
            a.dep_value_minor as current_value, a.dep_end_date as fully_depreciated_on,
-           (a.dep_elapsed_months >= a.dep_months) as fully_depreciated
+           (a.dep_elapsed_months >= a.dep_months) as fully_depreciated,
+           ${DEPRECIATED_THIS_YEAR} as depreciated_this_year
       from app.v_asset_depreciation a
       join app.category c on c.tenant_id = a.tenant_id and c.id = a.category_id
       left join app.asset_model m on m.tenant_id = a.tenant_id and m.id = a.model_id
@@ -918,7 +926,7 @@ const depreciation: ReportDefinition<DepreciationFilters> = {
   key: 'depreciation',
   name: 'Depreciation',
   description:
-    "Today's book value of every asset with a cost, a purchase date and a depreciation period (its own or its model's): straight line from the cost to the residual value over the months.",
+    "Today's book value of every asset with a cost, a purchase date and a depreciation period (its own or its model's): straight line from the cost to the residual value over the months. Optional: what each asset lost in the organisation's current financial year (Settings > Organisation).",
   requires: ['asset:read'],
   ref: 'asset',
   columns: [
@@ -937,6 +945,11 @@ const depreciation: ReportDefinition<DepreciationFilters> = {
     col('current_value', 'Book value', 'money', { sortable: true }),
     col('fully_depreciated_on', 'Fully depreciated on', 'date', { sortable: true }),
     col('fully_depreciated', 'Fully depreciated', 'boolean', { optional: true }),
+    // [ORG-INTL] ED-86
+    col('depreciated_this_year', 'Depreciated this financial year', 'money', {
+      optional: true,
+      sortable: true,
+    }),
   ],
   filters: [
     ...ASSET_FILTERS,
@@ -946,14 +959,21 @@ const depreciation: ReportDefinition<DepreciationFilters> = {
   schema: depreciationSchema,
   defaultSort: 'asset_tag',
   select: depreciationSelect,
-  totalColumns: ['assets', 'purchase_cost', 'depreciated', 'current_value'],
+  totalColumns: [
+    'assets',
+    'purchase_cost',
+    'depreciated',
+    'current_value',
+    'depreciated_this_year',
+  ],
   // the totals read the rows of `select` (same WHERE; its category join never drops an asset: category_id is not null
   // with a foreign key), so their `assets` add up to the report's row count
   countColumn: 'assets',
   totals: (f) => Prisma.sql`
     select a.currency, count(*) as assets, sum(a.purchase_cost_minor) as purchase_cost,
            sum(a.purchase_cost_minor - a.dep_value_minor) as depreciated,
-           sum(a.dep_value_minor) as current_value
+           sum(a.dep_value_minor) as current_value,
+           sum(${DEPRECIATED_THIS_YEAR}) as depreciated_this_year
       from app.v_asset_depreciation a
      where ${depreciationWhere(f)}
      group by a.currency order by a.currency`,

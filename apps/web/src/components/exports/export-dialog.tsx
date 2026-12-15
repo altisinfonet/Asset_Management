@@ -33,7 +33,7 @@ import {
 
 const POLL_MS = 1500;
 
-/** ED-86: how a CSV writes dates and numbers; the last choice is remembered in this browser. */
+/** ED-87: how a CSV writes dates and numbers; the last choice is remembered in this browser. */
 type ValueFormat = 'regional' | 'iso';
 const VALUE_FORMAT_KEY = 'assettracker.exportValueFormat';
 
@@ -87,7 +87,7 @@ export function ExportDialog({
   const [error, setError] = useState<UiError | null>(null);
   const [attempt, setAttempt] = useState(0);
   const { me } = useAuth();
-  // ED-86: a CSV in the organisation's regional format (default) or in machine format (ISO)
+  // ED-87: a CSV in the organisation's regional format (default) or in machine format (ISO)
   const [valueFormat, setValueFormat] = useState<ValueFormat>(storedValueFormat);
   const latest = useRef({ query, resource, format, columns, valueFormat });
   useEffect(() => {

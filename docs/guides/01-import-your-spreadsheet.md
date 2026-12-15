@@ -93,7 +93,7 @@ at a glance.
    - **When the record exists already**: **Leave it as it is**, **Update it with the file**, or **Report an error**.
    - **Dates in the file are written**: day first (`15.12.2026`, `15/12/2026`), month first (`12/15/2026`) or year
      first (`2026-12-15`). Since 0.8.0 it starts from your organisation's date and number format (guide
-     [27](27-language-and-regional-format.md)), and the line above the preview says so; change it if the file is
+     [28](28-language-and-regional-format.md)), and the line above the preview says so; change it if the file is
      written another way. With **Work it out** a date such as `03/11/2025` that can be read two ways is reported,
      never guessed.
    - **Numbers in the file are written**: with a decimal point (`1,234.50`) or a decimal comma (`1.234,50`), also

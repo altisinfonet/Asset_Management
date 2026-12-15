@@ -1,5 +1,5 @@
 /**
- * Reading the dates and numbers of an import file (M2-IMP-03; ED-86: the formats of other regions), shared by the API
+ * Reading the dates and numbers of an import file (M2-IMP-03; ED-87: the formats of other regions), shared by the API
  * (the dry run and the commit) and the web app (the preview of the format step), so both read a cell the same way.
  * Pure functions; every failure carries a message the user can act on. An ambiguous day/month date is never guessed:
  * with the format `auto`, `03/04/2026` is an `ambiguous-date` error until the import says how its dates are written.

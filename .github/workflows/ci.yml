@@ -71,7 +71,7 @@ jobs:
           node docs/engineering/tools/gen-dev-docs.mjs --check
           node scripts/ci/ui-api-parity.mjs
 
-      # ED-86: every translation catalogue (web, API mails, notifications, invoices) has every English key, no extra
+      # ED-87: every translation catalogue (web, API mails, notifications, invoices) has every English key, no extra
       # key, the same placeholders and the plural forms of its language; passes with English alone.
       # docs/engineering/translations.md.
       - name: Translation catalogues are complete

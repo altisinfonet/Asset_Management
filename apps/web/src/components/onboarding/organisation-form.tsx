@@ -11,11 +11,21 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TimeZoneSelect } from '@/components/time-zone-select';
 import { LanguageSelect, RegionalFormatSelect } from '@/components/language-select';
+// [ORG-INTL] ED-86
+import {
+  INTL_POINTERS,
+  OrganisationIntlFields,
+  intlOf,
+  type OrganisationIntl,
+  type OrganisationIntlErrors,
+} from '@/components/onboarding/organisation-intl-fields';
+import { defaultCurrency, regionalFormatSample, suggestedLocale } from '@assettracker/schemas';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
-import { useLanguages } from '@/lib/languages';
+import { regionalFormatLabel, useLanguages } from '@/lib/languages';
+import { countryName } from '@/lib/country';
 import { currencyCodes, organisationSettingsApi } from '@/lib/onboarding/api';
 import { ORGANISATION_SETTINGS_KEY, useOrganisationSettings } from '@/lib/onboarding/queries';
 
@@ -47,7 +57,7 @@ export function OrganisationForm({
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [timeZone, setTimeZone] = useState('');
-  // [LOCALE] ED-86: the organisation's language and regional format (with the time zone)
+  // [LOCALE] ED-87: the organisation's language and regional format (with the time zone)
   const languages = useLanguages();
   const [language, setLanguage] = useState('en');
   const [locale, setLocale] = useState('en-IN');
@@ -58,6 +68,9 @@ export function OrganisationForm({
     language?: string;
     locale?: string;
   }>({});
+  // [ORG-INTL] the country, first day of the week and financial year start (ED-86)
+  const [intl, setIntl] = useState<OrganisationIntl | null>(null);
+  const [intlErrors, setIntlErrors] = useState<OrganisationIntlErrors>({});
   const [formError, setFormError] = useState<UiError | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -69,7 +82,24 @@ export function OrganisationForm({
     setTimeZone(loaded.value.time_zone);
     setLanguage(loaded.value.language ?? 'en');
     setLocale(loaded.value.locale ?? 'en-IN');
+    setIntl(intlOf(loaded.value));
   }, [loaded]);
+
+  // [LOCALE] ED-87: a country chosen here suggests its regional format (as it suggests its currency); never applied
+  // silently, the Administrator chooses
+  const formatSuggestion = useMemo(() => {
+    if (!loaded || !intl || intl.country === loaded.value.country) return null;
+    const suggested = suggestedLocale(intl.country, language);
+    if (!suggested || suggested === locale) return null;
+    const sample = regionalFormatSample(suggested);
+    const name = regionalFormatLabel(suggested, displayLanguage);
+    return {
+      locale: suggested,
+      name,
+      country: countryName(intl.country, displayLanguage),
+      label: `${name} (${sample.date}, ${sample.number})`,
+    };
+  }, [loaded, intl, language, locale, displayLanguage]);
 
   const options = useMemo(() => {
     let names: Intl.DisplayNames | undefined;
@@ -90,6 +120,12 @@ export function OrganisationForm({
   const showName = fields !== 'currency';
   const showCurrency = fields !== 'name';
   const showTimeZone = fields !== 'currency';
+  // [ORG-INTL] with the name: the guide's first step and Settings > Organisation
+  const showIntl = fields !== 'currency';
+  // the guide's first step: a new country also proposes its currency for the next step
+  const countryChanged = !!intl && !!loaded && intl.country !== loaded.value.country;
+  const guideCurrency =
+    fields === 'name' && countryChanged && intl ? defaultCurrency(intl.country) : null;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -106,9 +142,10 @@ export function OrganisationForm({
       await organisationSettingsApi.put(
         {
           name: showName ? trimmed : loaded.value.name,
-          base_currency: showCurrency ? currency : loaded.value.base_currency,
+          base_currency: showCurrency ? currency : (guideCurrency ?? loaded.value.base_currency),
           ...(showTimeZone && timeZone ? { time_zone: timeZone } : {}),
           ...(showTimeZone ? { language, locale } : {}),
+          ...(showIntl && intl ? intl : {}),
         },
         loaded.etag,
       );
@@ -129,16 +166,21 @@ export function OrganisationForm({
         language?: string;
         locale?: string;
       } = {};
+      const byIntl: OrganisationIntlErrors = {};
       for (const fe of ui.fieldErrors) {
         if (fe.pointer === '/name') byField.name = fe.message;
         if (fe.pointer === '/base_currency') byField.currency = fe.message;
         if (fe.pointer === '/time_zone') byField.timeZone = fe.message;
         if (fe.pointer === '/language') byField.language = fe.message;
         if (fe.pointer === '/locale') byField.locale = fe.message;
+        const intlKey = INTL_POINTERS[fe.pointer];
+        if (intlKey) byIntl[intlKey] = fe.message;
       }
       setErrors(byField);
+      setIntlErrors(byIntl);
       setFormError(
-        Object.keys(byField).length === ui.fieldErrors.length && ui.fieldErrors.length > 0
+        Object.keys(byField).length + Object.keys(byIntl).length === ui.fieldErrors.length &&
+          ui.fieldErrors.length > 0
           ? null
           : ui,
       );
@@ -212,6 +254,15 @@ export function OrganisationForm({
           )}
         </Field>
       ) : null}
+      {showIntl && intl ? (
+        <OrganisationIntlFields
+          value={intl}
+          onChange={setIntl}
+          errors={intlErrors}
+          {...(showCurrency ? { currency, onUseCurrency: setCurrency } : {})}
+          guideCurrency={fields === 'name'}
+        />
+      ) : null}
       {showTimeZone ? (
         <>
           <Field
@@ -251,6 +302,21 @@ export function OrganisationForm({
               </div>
             )}
           </Field>
+          {formatSuggestion ? (
+            <div data-testid="org-locale-suggestion">
+              <Banner tone="info">
+                <span className="flex flex-wrap items-center gap-2">
+                  {t('language.suggestion', {
+                    country: formatSuggestion.country,
+                    format: formatSuggestion.label,
+                  })}
+                  <Button size="sm" onClick={() => setLocale(formatSuggestion.locale)}>
+                    {t('language.useFormat', { format: formatSuggestion.name })}
+                  </Button>
+                </span>
+              </Banner>
+            </div>
+          ) : null}
         </>
       ) : null}
       <div className="flex flex-wrap gap-2">

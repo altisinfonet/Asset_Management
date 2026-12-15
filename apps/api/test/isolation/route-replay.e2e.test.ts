@@ -1413,6 +1413,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
     'post /v1/operator/organisations/:id/payments/:paymentId/refund':
       "operator console (ED-58, ED-85): no tenant credential is accepted; the payment must be the named organisation's (test/billing/payments)",
+    'get /v1/operator/prices':
+      'operator console (ED-58, ED-88): no tenant credential is accepted, control-plane rows only (test/billing/prices)',
+    'put /v1/operator/prices/:currency':
+      'operator console (ED-58, ED-88): no tenant credential is accepted, control-plane rows only (test/billing/prices)',
+    'put /v1/operator/country-currencies':
+      'operator console (ED-58, ED-88): no tenant credential is accepted, control-plane rows only (test/billing/prices)',
     'get /healthz': 'probe: no tenant data',
     'get /readyz': 'probe: no tenant data',
     'get /v1/health': 'probe: no tenant data',
@@ -1433,11 +1439,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'post /v1/auth/password/reset': 'pre-tenant: the single-use token is the credential',
     'get /v1/auth/password-policy': 'public: static policy',
     'get /v1/languages':
-      'public: the languages of the product and their switches, no tenant data (ED-86)',
+      'public: the languages of the product and their switches, no tenant data (ED-87)',
     'get /v1/operator/languages':
-      'operator console (ED-58, ED-86): no tenant credential is accepted, control-plane rows only (test/languages)',
+      'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
     'patch /v1/operator/languages/:code':
-      'operator console (ED-58, ED-86): no tenant credential is accepted, control-plane rows only (test/languages)',
+      'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
     'get /v1/auth/invitations/:token': 'pre-tenant: the single-use token is the credential',
     'post /v1/auth/invitations/accept': 'pre-tenant: the single-use token is the credential',
     'put /v1/files/:token':

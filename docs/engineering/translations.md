@@ -1,6 +1,6 @@
 # Translations: how texts are organised and how a language is added
 
-_ED-86 (0.8.0, plan decision 37). For translators, reviewers and developers._
+_ED-87 (0.8.0, plan decision 37). For translators, reviewers and developers._
 
 Asset Tracker is written in English. Every other language is a **translation file** next to the English source, and a
 language is offered to customers only after the operator **switches it on** in the operator console. Adding a language

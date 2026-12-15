@@ -17,7 +17,7 @@ import { getApi } from '@/lib/api';
 import type { Me } from '@/lib/auth/types';
 
 /**
- * Languages and regional formats on the web (ED-86). The signed-in person's effective language and regional format
+ * Languages and regional formats on the web (ED-87). The signed-in person's effective language and regional format
  * come from `Me` (`effective_language`, `effective_locale`); before sign-in, the language chosen on the sign-in page
  * (remembered in this browser), else the browser's own, if the operator switched it on (`GET /v1/languages`).
  */
@@ -144,7 +144,7 @@ const LANGUAGE_EVENT = 'assettracker:language';
 
 // ------------------------------------------------------------------------------------------- the session
 
-/** The session's language and regional format (`Me`); ED-86 fields may be missing from an older server. */
+/** The session's language and regional format (`Me`); ED-87 fields may be missing from an older server. */
 export function sessionRegional(me: Pick<Me, 'tenant' | 'user'> & Partial<Me>) {
   const tenant = me.tenant as Me['tenant'] & { language?: string; locale?: string };
   return {

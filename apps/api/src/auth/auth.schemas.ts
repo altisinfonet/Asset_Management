@@ -76,7 +76,7 @@ const timezoneField = z
   .nullable();
 
 /**
- * ED-86: a language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; whether it is switched on is checked against the
+ * ED-87: a language of the list (`en`, `hi`, `es`, `fr`, `de`, `ar`; whether it is switched on is checked against the
  * database by the service) and a regional format of the list (`en-IN`, `de-DE`...), stored under its canonical case.
  */
 export const languageField = z
@@ -98,10 +98,10 @@ export const regionalFormatField = z
   )
   .transform((v) => normaliseLocale(v)!);
 
-/** `PATCH /v1/auth/me` (ED-84, ED-86): the signed-in person's own preferences. */
+/** `PATCH /v1/auth/me` (ED-84, ED-87): the signed-in person's own preferences. */
 export const meUpdateSchema = z.strictObject({
   timezone: timezoneField.optional(),
-  // ED-86: null = the organisation's
+  // ED-87: null = the organisation's
   language: languageField.nullable().optional(),
   locale: regionalFormatField.nullable().optional(),
 });

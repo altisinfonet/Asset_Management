@@ -14,7 +14,7 @@ import { audit, guard } from './operator-handlers';
 import { onMockReset } from './state';
 
 /**
- * ED-86 in the mock API: the languages the operator switched on (`GET /v1/languages`, the operator's
+ * ED-87 in the mock API: the languages the operator switched on (`GET /v1/languages`, the operator's
  * `GET`/`PATCH /v1/operator/languages`), each organisation's language and regional format and each person's own.
  * The mock organisations use `en-US` (the formats the mock screens and their tests were written with); a real
  * organisation from before 0.8.0 starts on `en-IN`.
@@ -113,7 +113,7 @@ export function personalRegional(email: string): {
   return memory.people[email.toLowerCase()] ?? { language: null, locale: null };
 }
 
-/** `Me`'s ED-86 fields for a person of an organisation. */
+/** `Me`'s ED-87 fields for a person of an organisation. */
 export function meRegional(email: string, organisationKey: string | undefined) {
   const organisation = organisationRegional(organisationKey);
   const own = personalRegional(email);

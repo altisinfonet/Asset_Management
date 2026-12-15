@@ -114,7 +114,7 @@ export class OperatorController {
     @Client() client: ClientInfo,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
-    // ED-86: left out, the language and regional format of the operator's browser
+    // ED-87: left out, the language and regional format of the operator's browser
     const browser = regionalDefaults(acceptLanguage, LANGUAGE_CODES);
     return this.organisations.create(
       {

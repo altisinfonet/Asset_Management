@@ -101,7 +101,7 @@ export class SupportRequestMailer implements OnModuleInit {
         sentAt: r.created_at.toISOString(),
       },
     });
-    // ED-86: the support team reads English (above); the person their own language (else the organisation's)
+    // ED-87: the support team reads English (above); the person their own language (else the organisation's)
     const regional = await recipientRegional(tx, { userId: r.user_id });
     await this.mail.send({
       to: r.user_email,

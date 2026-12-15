@@ -5161,9 +5161,124 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   Existing screen tests unchanged except one `formatCount` expectation (`12,34,567` under the pinned `en-IN`). Jest
   pins the device locale to `en-IN`. No screenshots: the English screens are unchanged.
 
-### B.99 Language and regional format, web i18n plumbing, mails and PDFs by language, import and export formats - 2026-12-15 (unreleased, in 0.8.0)
+### B.99 Prices per currency in the operator console, the customer chooses the payment provider - 2026-12-15 (unreleased, in 0.8.0)
 
-- **Scope:** international step 1 part B (plan decision 37, ED-86). The organisation's language and regional format
+- **Scope:** plan decision 37 (founder 2026-12-15), [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md) step 1 part C, ED-88
+  (amends ED-85's routing). (1) **The price list** moves from `catalogue.ts` into `identity.plan_price` (migration
+  **0798**, expand-only, seeded with the INR prices of decision 34): per plan, billing period and ISO 4217 currency,
+  minor units before tax; the console's **Prices** page edits it with the authenticator code again; an increase reaches
+  existing subscriptions only for renewals 30 days after a notice e-mail, a decrease at the next renewal. (2) **The
+  currency of the paying country** (`billing_profile.country`, else `BILLING_DEFAULT_COUNTRY`): the operator's
+  exception (`identity.billing_currency_rule`), else IN INR, the euro countries EUR, GB GBP, else USD; INR while that
+  currency has no price at all; a plan without a price in it is "not available in your currency". (3) **The
+  availability list**: the routing rules offer every enabled matching provider in order (the first preselected = the
+  provider 0.7.x routed to); `payment_providers` on the plan, the subscription and the sign-up step; `provider_id` on
+  the four checkout-starting operations (`422 provider-unavailable` at `/provider_id`). Card or UPI and the mobile
+  number follow the chosen provider. Contract +3 operator operations (365), two audit actions, all additive
+  (`[PRICES-CHOICE]`).
+- **Decisions:** (a) The routing rows are kept and read as an ordered offer (no data migration): what customers see
+  preselected is what they were routed to. (b) **INR fallback** while a currency has no price at all (ours, not the
+  founder's: existing customers abroad keep paying as before; the shared e2e database stays independent of other
+  suites); FOUNDER-TODO asks whether to keep it. (c) An increase is measured against what existing subscriptions pay
+  now (`previous_amount` during a notice), so repeated edits never shorten a running notice; a subscription bought
+  after the notice pays the new price; a removed price renews at the price bought. (d) Notices are mailed after the
+  change committed, by the payments engine, to the payer of every live subscription in that plan, period and currency
+  that is not cancelled at its period end; a failed delivery is logged and counted (`notices[].mailed`). (e) Customers
+  see the providers' public names (`PROVIDER_NAMES`), never the operator's labels; no logos yet. (f) "Approve your
+  renewal" and "Pay now" offer the subscription's own provider first, then the others; paying through another one moves
+  the subscription and its mandate there (the old mandate is cancelled at its own provider); an abandoned approval goes
+  back to the subscription's provider at the next renewal run. (g) Found by the e2e test: a mandate covers at most the
+  first payment's amount, so after an increase the first renewal waits for the customer's approval once.
+- **Security review:** (1) changing prices asks for the authenticator code again (TOTP replay-protected; wrong codes
+  count with the provider-key and refund actions towards `account-locked`) and is audited before and after; the
+  country exceptions are audited (no code: no amount changes). (2) The new operations are operator-only (role matrix,
+  route-rules count 35, route and scope replay registries). (3) `provider_id` is checked against the providers offered
+  for this checkout's currency and country before anything is recorded: a customer cannot pick a disabled provider,
+  another country's or a removed one. (4) Grants: `app_identity` SELECT only on the new tables; `app_operator` SELECT,
+  INSERT, UPDATE, DELETE; no tenant role; the role audit checks the exact sets. (5) Amounts are integers within
+  1 to 100,000,000,000 minor units (schema and table checks). (6) No secrets in tests or contract examples.
+- **Tests:** unit `prices.test.ts` (currency defaults incl. Bulgaria, exceptions and the INR fallback; increase,
+  decrease, a second change during a notice, unchanged saves, the clock injected; the provider chosen and the 422),
+  `engine.test.ts`, migrations table count, role matrix, route rules; e2e `prices.e2e.test.ts` (5: the list seeded,
+  the code, audit, a currency added and removed; the paying country's currency, "not available" refused before
+  anything is recorded, an export invoice in XTS; an increase mailed, the renewal inside the notice at the old price,
+  the one after it at the new price through an approval, a decrease charged automatically; the choice in order,
+  `provider_id` checked, an approval through another provider moving the subscription and cancelling the old mandate
+  at its provider; Create an organisation with `provider_id`), the existing payments, Razorpay, Cashfree and PayU
+  suites unchanged; web unit tests, mock Playwright and screenshots light and dark of the Prices page, the
+  availability list and the checkout's provider choice.
+- **Price proposal for the founder** (not set; researched 2026-12-15; before tax; FOUNDER-TODO asks):
+
+| Plan and period | INR today (decision 34) | USD | EUR | GBP |
+| --- | --- | --- | --- | --- |
+| Starter, monthly | 3,499 | 39 | 39 | 33 |
+| Starter, yearly | 34,990 | 390 | 390 | 330 |
+| Pro, monthly | 10,999 | 119 | 119 | 99 |
+| Pro, yearly | 1,09,990 | 1,190 | 1,190 | 990 |
+
+
+  - The INR prices are about USD 40 (Starter) and USD 125 (Pro) a month at about INR 85-90 to the dollar: the proposal
+    keeps that level instead of a lower purchasing-power price, since customers abroad pay more for software than India.
+  - It sits inside the market for similar limits: Sortly Advanced USD 49 list (500 items, 2 users), Ultra USD 149 list
+    (2,000 items, 5 users) ([Sortly](https://www.sortly.com/pricing/)); Reftab Starter USD 31.25 a month billed yearly (250 assets)
+    ([Reftab](https://www.reftab.com/pricing)); Snipe-IT hosted USD 39.99 and 99.99 a month ([Snipe-IT](https://snipeitapp.com/pricing)); itemit Starter GBP 33,
+    Pro GBP 133 a month (up to 1,000 assets) ([itemit](https://www.itemit.com/pricing)); EZOfficeInventory from USD 81.41 a month
+    ([EZO](https://ezo.io/ezofficeinventory/pricing/)). Our plans have unlimited users, which most of these charge for.
+  - The same number in USD and EUR (EUR prices before VAT; the Merchant of Record adds the local VAT), GBP a little
+    lower (Paddle's own examples set per-currency overrides rather than converting:
+    [Paddle, localized pricing](https://developer.paddle.com/build/products/offer-localized-pricing/)).
+  - Yearly = 10 times monthly (two months free), as in INR.
+  - Set in the console as minor units: USD and EUR 3900 / 39000 / 11900 / 119000; GBP 3300 / 33000 / 9900 / 99000.
+
+### B.100 The organisation's country, week and financial year; billing details for any country - 2026-12-15 (unreleased, in 0.8.0)
+
+- **Scope:** plan decision 37, step 1 part A ([INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md) 2.6; ED-86). (1) The
+  organisation's **country**, **first day of the week** and **financial year start** (`app.tenant`), in Settings >
+  Organisation, the set-up guide's first step, `GET/PUT /v1/settings/organisation` and `Me.tenant`; a new organisation
+  starts in the creating browser's country (else `Accept-Language`, else IN) with its CLDR week, its usual financial
+  year and its currency. (2) What they change: the weekly buckets of the Reports overview; **Depreciated this financial
+  year** on an asset and as an optional column of the Depreciation report (with its total); **This / Last financial
+  year** periods. (3) **Billing details for any country**: `region`, a tax ID with its kind (12 kinds), the address in
+  the country's shape (region lists for US, CA, AU, BR, MX, JP; postal code formats for 24 countries); India unchanged.
+  (4) The operator console's country and paying-country column and filters. (5) The phone shows the country on Me.
+  Migration **0815** (expand-only; one DO block, marked compatible, fills the new columns of organisations whose billing
+  country is not India). Contract: no operation added (365 with ED-88), all changes additive; the shared data and checks in
+  `@assettracker/schemas` (`countries.ts`, `billing-address.ts`).
+- **Decisions:** (a) the organisation's country and the paying country are **separate** (who works vs who pays); the
+  country only suggests defaults, the API never changes one setting because another changed. (b) Existing
+  organisations keep **Monday** weeks (their reports do not move) and get their country's financial year (nothing used
+  one before). (c) No hint at all gives **India**, like the default time zone (founder question in ED-86). (d) A payer
+  outside India now needs the state and postal code where the country has them (a tightening of
+  `PUT /v1/plan/billing-details` for non-India payers only). (e) Tax ID checks: format only, checksums for the GSTIN
+  (as before) and the ABN; registry checks are the Merchant of Record's (0.9.0). (f) The old `state_code` and `gstin`
+  members stay (India's own), not deprecated; `region` / `tax_id` mirror them.
+- **Security review:** (1) The operator role gets a **column** grant only (`tenant_id`, `country` of
+  `identity.billing_profile`), listed in the schema lint's expected privileges (`OPERATOR_PRIVILEGES.columns`); the
+  paying-country filter is a parameterised `exists` on that column; the organisation's country reaches the console
+  through the system's count (`tenant_overview.country`), never by an operator query of tenant data. (2) Every new
+  value is checked server side (ISO 3166-1 list, 1-7, 1-12, ISO 3166-2 lists, formats, tax ID kinds per country), with
+  `422` naming the member; the country hint of a creation is never refused and never stored unchecked. (3) The audit
+  entries: `tenant.updated` carries the changed members; `plan.billing_details_updated` the country, region and tax ID
+  kind, the tax ID itself only as `set`. (4) No secret or realistic key in tests or examples (example tax IDs are the
+  authorities' published samples or obviously fake).
+- **Tests:** unit `packages/schemas` `countries.test.ts` (7: 249 codes with names, CLDR week for every country against
+  ICU, financial years, currencies all known to ICU, `Accept-Language`, defaults) and `billing-address.test.ts` (5:
+  India unchanged, formats and examples, region lists, tax ID kinds, normalisation of every kind); API
+  `billing-details.test.ts` (7: India exactly ED-85, the new members for India, US, DE, any script, the shared GST data
+  equals the API's, the migration's financial-year CASE equals the shared table), `overview.test.ts` (weeks on the
+  organisation's day); web `organisation-country.test.tsx` (7: fields and defaults, a new country proposes its week,
+  year and currency, saving, read-only, the set-up guide step, billing details for US and DE), operator filters (the
+  column and both filters, the address), overview presets, operator mock filters; mobile `organisation-country.test.tsx`;
+  API e2e `onboarding/organisation-country.e2e.test.ts` (11: settings, audit, 422s, defaults of new organisations,
+  migration ranges, weeks starting Sunday then Monday, the year's depreciation of an asset and the report total,
+  billing details for IN, US, DE and AE with the export kept), `signup.e2e.test.ts` (2: the browser's country and
+  `Accept-Language`; a bad hint ignored), `organisation-filters.e2e.test.ts` (country and paying-country filters, bad
+  values); mock Playwright `organisation-country.spec.ts` (6, light and dark at 1280: Settings > Organisation, the
+  set-up guide's first step, Billing details for IN, US, DE; axe clean; screenshots).
+
+### B.101 Language and regional format, web i18n plumbing, mails and PDFs by language, import and export formats - 2026-12-15 (unreleased, in 0.8.0)
+
+- **Scope:** international step 1 part B (plan decision 37, ED-87). The organisation's language and regional format
   and each person's own (settings, `Me` with `effective_language` / `effective_locale`, `PATCH /v1/auth/me`, audit),
   new organisations from the body or `Accept-Language`; the operator's language switches (`identity.platform_language`,
   public `GET /v1/languages`, console page, operator audit); the web's on-demand catalogues with English fallback,

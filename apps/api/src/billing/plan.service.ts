@@ -25,18 +25,14 @@ import { problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
 import type { CheckoutResponse, MandateMethod, ProviderKind } from './adapters/adapter.js';
-import {
-  type BillingInterval,
-  currencyFor,
-  NO_PRICES,
-  type PlanPrices,
-  pricesIn,
-} from './catalogue.js';
+import { type BillingInterval, NO_PRICES, type PlanPrices } from './catalogue.js';
 import {
   BillingEngine,
   checkoutUnavailable,
   mandateMethodsOf,
   phoneAlwaysRequired,
+  providerOption,
+  type ProviderOption,
 } from './engine.service.js';
 import type { InvoiceRow } from './invoices.js';
 type Warning =
@@ -193,22 +189,30 @@ export class PlanService {
     return this.tenancy.withTenantTx({ tenantId: auth.tenantId, actorId: auth.principalId }, fn);
   }
 
-  /** The provider a checkout of this organisation goes through today (or its subscription's), and its currency. */
+  /**
+   * What a new checkout of this organisation offers (ED-88): the currency of its paying country (billing details,
+   * else `BILLING_DEFAULT_COUNTRY`) and the prices in it, the providers the customer may choose (the first
+   * preselected: its kind, methods and mobile-number need are 0.7.x's single answers).
+   */
   private async payingWith(tenantId: string): Promise<{
     kind: ProviderKind | 'none';
+    currency: string | null;
     prices: PlanPrices;
     methods: MandateMethod[];
     phoneRequired: boolean;
+    providers: ProviderOption[];
   }> {
     const profile = await this.engine.profile(tenantId);
     const country = profile?.country ?? this.config.BILLING_DEFAULT_COUNTRY;
-    const currency = currencyFor(country);
-    const route = await this.engine.registry.route(currency, country).catch(() => null);
+    const { currency, prices, providers } = await this.engine.checkoutContext(country);
+    const first = providers[0];
     return {
-      kind: route?.kind ?? 'none',
-      prices: pricesIn(currency),
-      methods: mandateMethodsOf(route?.adapter),
-      phoneRequired: phoneAlwaysRequired(route?.adapter),
+      kind: first?.kind ?? 'none',
+      currency,
+      prices,
+      methods: mandateMethodsOf(first?.adapter),
+      phoneRequired: phoneAlwaysRequired(first?.adapter),
+      providers: providers.map(providerOption),
     };
   }
 
@@ -243,9 +247,11 @@ export class PlanService {
     const [paying, subscription] = await Promise.all([
       this.payingWith(auth.tenantId).catch(() => ({
         kind: 'none' as const,
+        currency: null,
         prices: NO_PRICES,
         methods: [] as MandateMethod[],
         phoneRequired: false,
+        providers: [] as ProviderOption[],
       })),
       admin ? this.engine.view(auth.tenantId) : Promise.resolve(null),
     ]);
@@ -280,11 +286,15 @@ export class PlanService {
     const methods = dto.checkout_available ? paying.methods : [];
     // 0.7.2: the routed provider needs the payer's mobile number whatever is chosen (Cashfree, PayU)
     const phoneRequired = dto.checkout_available && paying.phoneRequired;
+    // ED-88: the providers the customer chooses from (the first preselected) and the currency of the prices
+    const providers = dto.checkout_available ? paying.providers : [];
     return admin
       ? {
           ...dto,
           payment_methods: methods,
           phone_required: phoneRequired,
+          payment_providers: providers,
+          currency: paying.currency,
           subscription,
           soft_limit: softLimit,
         }
@@ -292,6 +302,8 @@ export class PlanService {
           ...dto,
           payment_methods: methods,
           phone_required: phoneRequired,
+          payment_providers: providers,
+          currency: paying.currency,
           usage: null,
           contract: null,
           subscription: null,
@@ -350,8 +362,8 @@ export class PlanService {
   }
 
   /**
-   * Card checkout (ED-77, ED-85): our subscription and its first payment, through the provider the operator's routing
-   * chooses (the customer never chooses). The fake provider pays at once; a real one answers `checkout` and the plan
+   * Card checkout (ED-77, ED-85): our subscription and its first payment, through the provider the customer chose
+   * among `payment_providers` (ED-88; absent: the first offered). The fake provider pays at once; a real one answers `checkout` and the plan
    * changes when the payment is verified (`confirm`, or the provider's signed webhook). Change plan (Starter <-> Pro,
    * or the interval) is a new subscription that replaces the current one once paid (no proration, ED-79). Refused
    * without a provider, for an invoiced plan, without a price, and for a plan smaller than the active assets in use.
@@ -362,6 +374,7 @@ export class PlanService {
     interval: BillingInterval = 'monthly',
     phone?: string,
     method?: MandateMethod,
+    providerId?: string,
   ) {
     if (!(await this.engine.available())) throw checkoutUnavailable();
     const current = await this.source.entitlementsFor(auth.tenantId);
@@ -410,6 +423,7 @@ export class PlanService {
       replaces: live ? card!.id : null,
       actorId: auth.principalId,
       method: method ?? null,
+      providerId: providerId ?? null,
     });
     this.source.invalidate(auth.tenantId);
     this.rateLimit.forget(auth.tenantId);
@@ -437,7 +451,7 @@ export class PlanService {
   }
 
   /** "Approve your renewal" / "Pay now": a checkout for the renewal waiting for the customer (ED-85). */
-  async approveRenewal(auth: AuthContext, method?: MandateMethod) {
+  async approveRenewal(auth: AuthContext, method?: MandateMethod, providerId?: string) {
     const started = await this.engine.approveRenewal(
       auth.tenantId,
       {
@@ -447,6 +461,7 @@ export class PlanService {
       },
       auth.principalId,
       method ?? null,
+      providerId ?? null,
     );
     this.source.invalidate(auth.tenantId);
     if (started.status === 'pending')
@@ -485,6 +500,10 @@ export class PlanService {
       state_code: p?.state_code ?? null,
       country: p?.country ?? 'IN',
       gstin: p?.gstin ?? null,
+      // [ORG-INTL] ED-86: the region (India: the GST state) and the tax ID with its kind (India: the GSTIN)
+      region: p ? (p.country === 'IN' ? p.state_code : p.region) : null,
+      tax_id_type: p?.gstin ? 'in_gstin' : (p?.tax_id_type ?? null),
+      tax_id: p?.gstin ?? p?.tax_id ?? null,
       email: p?.email ?? null,
       phone,
       updated_at: p?.updated_at.toISOString() ?? null,
@@ -503,6 +522,10 @@ export class PlanService {
           country: body.country,
           state_code: body.state_code ?? null,
           gstin: body.gstin ? 'set' : null,
+          // [ORG-INTL] ED-86
+          region: body.region ?? null,
+          tax_id_type: body.tax_id_type ?? null,
+          tax_id: body.tax_id ? 'set' : null,
         },
         meta: {},
       }),

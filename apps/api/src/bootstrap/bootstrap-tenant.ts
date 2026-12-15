@@ -1,9 +1,11 @@
 import {
   DEFAULT_LANGUAGE,
   DEFAULT_LOCALE,
+  initialCountry,
   initialTimeZone,
   normaliseLanguage,
   normaliseLocale,
+  organisationDefaults,
 } from '@assettracker/schemas';
 import { z } from 'zod';
 import { generateToken, hashToken, type IdentityDb } from '../identity/index.js';
@@ -37,10 +39,21 @@ const inputSchema = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, 'slug must be 3-40 chars of a-z, 0-9 and -')
     .optional(),
+  /** Left out: the country's usual currency (ED-86; it was always USD before 0.8.0). */
   baseCurrency: z
     .string()
     .regex(/^[A-Z]{3}$/)
-    .default('USD'),
+    .optional(),
+  /**
+   * [ORG-INTL] ED-86: the organisation's country, usually from the creating browser (`navigator.languages`, else its
+   * `Accept-Language`). Any value is accepted: an ISO 3166-1 code is used, anything else (or none) gives IN. The
+   * currency (unless given), the first day of the week and the financial year start follow from it.
+   */
+  country: z
+    .string()
+    .max(10)
+    .nullish()
+    .transform((v) => initialCountry(v)),
   /**
    * ED-84: the organisation's time zone, usually the creating browser's (`Intl...resolvedOptions().timeZone`). Any
    * value is accepted: a zone of the list is stored under its current IANA name, anything else (or none) gives
@@ -52,7 +65,7 @@ const inputSchema = z.object({
     .nullish()
     .transform((v) => initialTimeZone(v)),
   /**
-   * ED-86: the organisation's language and regional format, usually from the creating browser (`Accept-Language`,
+   * ED-87: the organisation's language and regional format, usually from the creating browser (`Accept-Language`,
    * or what the person chose on the sign-up page). Never refused: a language that is not of the list or not switched
    * on gives English, a format not of the list gives `en-IN`.
    */
@@ -163,11 +176,19 @@ async function bootstrapOnce(
   const created = !existing;
 
   return tenancy.withTenantTx({ tenantId }, async (trx) => {
+    // [ORG-INTL] ED-86: the country's currency, first day of the week and financial year start
+    const defaults = organisationDefaults(input.country);
+    const baseCurrency = input.baseCurrency ?? defaults.base_currency;
     if (created) {
-      await trx.$executeRaw`select app.provision_tenant(${tenantId}::uuid, ${input.name}, ${slug}, ${input.baseCurrency}, 'us-1')`;
-      // ED-84: the new organisation's day and mail hour follow its zone
-      await trx.$executeRaw`update app.tenant set time_zone = ${input.timeZone} where id = ${tenantId}::uuid`;
-      // ED-86: its language (only one the operator switched on) and regional format
+      await trx.$executeRaw`select app.provision_tenant(${tenantId}::uuid, ${input.name}, ${slug}, ${baseCurrency}, 'us-1')`;
+      // ED-84: the new organisation's day and mail hour follow its zone; ED-86: its country and what follows from it
+      await trx.$executeRaw`
+        update app.tenant
+           set time_zone = ${input.timeZone}, country = ${defaults.country},
+               first_day_of_week = ${defaults.first_day_of_week}::smallint,
+               financial_year_start_month = ${defaults.financial_year_start_month}::smallint
+         where id = ${tenantId}::uuid`;
+      // ED-87: its language (only one the operator switched on) and regional format
       const language = (await availableLanguages(trx)).includes(input.language)
         ? input.language
         : DEFAULT_LANGUAGE;
@@ -193,6 +214,11 @@ async function bootstrapOnce(
           adminEmail: input.adminEmail,
           time_zone: input.timeZone,
           locale: input.locale,
+          // [ORG-INTL] ED-86
+          country: defaults.country,
+          base_currency: baseCurrency,
+          first_day_of_week: defaults.first_day_of_week,
+          financial_year_start_month: defaults.financial_year_start_month,
         },
       });
       await trx.$executeRaw`

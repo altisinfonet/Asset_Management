@@ -14,7 +14,7 @@ export { createTranslator } from './translator';
 const I18nContext = createContext<Translator>(createTranslator());
 
 /**
- * ED-86: the language (texts) and the regional format (`locale`: dates and numbers) of everything below. A language
+ * ED-87: the language (texts) and the regional format (`locale`: dates and numbers) of everything below. A language
  * other than English loads its catalogue on demand; until it is there, and for any key it lacks, English shows.
  */
 export function I18nProvider({
@@ -41,7 +41,7 @@ export function I18nProvider({
 }
 
 /**
- * ED-86: `<html lang dir>` of the page follow the language shown (`dir="rtl"` for Arabic; its mirrored layout is a
+ * ED-87: `<html lang dir>` of the page follow the language shown (`dir="rtl"` for Arabic; its mirrored layout is a
  * later step). The static export ships `lang="en"`; this sets it once the language is known.
  */
 export function DocumentLanguage({ language }: { language: string }) {

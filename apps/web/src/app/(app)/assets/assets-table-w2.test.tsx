@@ -370,7 +370,7 @@ describe('AssetsTable: CSV export and labels', () => {
     );
     expect(within(dialog).getByTestId('export-status')).toHaveTextContent('10 rows exported.');
     // the list's filters as flat members, never its paging or presentation
-    // ED-86: a CSV in the organisation's regional format unless the person chose the machine format
+    // ED-87: a CSV in the organisation's regional format unless the person chose the machine format
     expect(sent).toEqual({
       resource: 'assets',
       filters: { q: 'PRJ-', archived: 'exclude' },

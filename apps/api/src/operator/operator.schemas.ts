@@ -1,3 +1,4 @@
+import { isCountryCode } from '@assettracker/schemas';
 import { z } from 'zod';
 import { OPERATOR_ACTIONS } from './operator-actions.js';
 
@@ -101,9 +102,15 @@ export const createOrganisationSchema = z
       .optional(),
     /** ED-84: the creating browser's zone; a name not in the list gives Asia/Kolkata (never refused). */
     time_zone: z.string().max(100).optional(),
-    /** ED-86: the language and regional format; not of the lists (or a language not switched on): en, en-IN. */
+    /** ED-87: the language and regional format; not of the lists (or a language not switched on): en, en-IN. */
     language: z.string().max(35).optional(),
     locale: z.string().max(35).optional(),
+    /** [ORG-INTL] ED-86: the organisation's country (the console sends the operator's browser's); else IN. */
+    country: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .refine(isCountryCode, 'not an ISO 3166-1 alpha-2 country code')
+      .optional(),
   })
   .strict();
 export type CreateOrganisationBody = z.infer<typeof createOrganisationSchema>;
@@ -128,6 +135,32 @@ const csvOf = <const T extends readonly [string, ...string[]]>(values: T) =>
             .map((s) => s.trim())
             .filter(Boolean),
     z.array(z.enum(values)).min(1).max(values.length).optional(),
+  );
+
+/** [ORG-INTL] A comma-separated list of ISO 3166-1 alpha-2 codes (at most 50), optionally with `none`. */
+const countryList = (withNone: boolean) =>
+  z.preprocess(
+    (v) =>
+      v === undefined
+        ? undefined
+        : (Array.isArray(v) ? v.join(',') : String(v))
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+    z
+      .array(
+        z
+          .string()
+          .refine(
+            (c) => isCountryCode(c) || (withNone && c === 'none'),
+            withNone
+              ? 'an ISO 3166-1 alpha-2 country code in capitals, or none'
+              : 'an ISO 3166-1 alpha-2 country code in capitals',
+          ),
+      )
+      .min(1)
+      .max(50)
+      .optional(),
   );
 
 export const ORGANISATION_SORTS = [
@@ -160,6 +193,9 @@ export const organisationListQuery = z
     payment: csvOf(['card', 'invoiced', 'none']),
     owner: csvOf(['pending', 'joined']),
     setup_guide: csvOf(['not_offered', 'open', 'completed', 'dismissed']),
+    // [ORG-INTL] ED-86: the organisation's country and the paying country (`none`: no billing details yet)
+    country: countryList(false),
+    paying_country: countryList(true),
     support: z.enum(['granted', 'none']).optional(),
     created_from: z.iso.date().optional(),
     created_to: z.iso.date().optional(),
@@ -243,9 +279,40 @@ export const funnelQuery = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
 
-/** ED-86: `PATCH /v1/operator/languages/{code}`: switch a language on or off, mark it beta (both optional). */
+/** ED-87: `PATCH /v1/operator/languages/{code}`: switch a language on or off, mark it beta (both optional). */
 export const operatorLanguageUpdateSchema = z
   .object({ available: z.boolean().optional(), beta: z.boolean().optional() })
   .strict();
 export type OperatorLanguageUpdateBody = z.infer<typeof operatorLanguageUpdateSchema>;
 export const languageCodeParam = z.object({ code: z.string().regex(/^[a-z]{2,3}$/) }).strict();
+// ---- plan decision 37 (ED-88): the price list per currency and the currency of a paying country
+const PRICE = z.number().int().min(1).max(100_000_000_000).nullable();
+export const currencyParam = z.object({ currency: z.string().regex(/^[A-Z]{3}$/) }).strict();
+export const currencyPricesSchema = z
+  .object({
+    /** Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+    prices: z
+      .object({
+        starter: z.object({ monthly: PRICE, yearly: PRICE }).strict(),
+        pro: z.object({ monthly: PRICE, yearly: PRICE }).strict(),
+      })
+      .strict(),
+    code: z.string().regex(/^\d{6}$/, 'a 6-digit code'),
+  })
+  .strict();
+export type CurrencyPricesBody = z.infer<typeof currencyPricesSchema>;
+export const countryCurrenciesSchema = z
+  .object({
+    rules: z
+      .array(
+        z
+          .object({
+            country: z.string().regex(/^[A-Z]{2}$/),
+            currency: z.string().regex(/^[A-Z]{3}$/),
+          })
+          .strict(),
+      )
+      .max(250),
+  })
+  .strict();
+export type CountryCurrenciesBody = z.infer<typeof countryCurrenciesSchema>;

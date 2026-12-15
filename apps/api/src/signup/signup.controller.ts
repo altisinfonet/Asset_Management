@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Header, Headers, HttpCode, Post, Res } from '@nestjs/common';
-import { LANGUAGE_CODES, regionalDefaults } from '@assettracker/schemas';
+import { LANGUAGE_CODES, countryOfLanguages, regionalDefaults } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
@@ -27,8 +27,18 @@ const invitationId = z.uuid();
  * of the list is used (under its current IANA name), anything else gives `Asia/Kolkata`.
  */
 const browserTimeZone = z.string().max(100).optional();
+// [ORG-INTL] BEGIN ED-86
 /**
- * [LOCALE] ED-86: the new organisation's language and regional format, as the sign-up page chose them; left out, the
+ * The creating browser's country (the region of `navigator.languages`). Never refused: an ISO 3166-1 code is used,
+ * anything else is ignored; without one the request's `Accept-Language`, else IN.
+ */
+const browserCountry = z.string().max(10).optional();
+/** The country hint of a request that creates an organisation: the body's, else its `Accept-Language`'s. */
+const countryHint = (body: { country?: string | undefined }, acceptLanguage?: string) =>
+  body.country ?? countryOfLanguages(acceptLanguage ?? null) ?? undefined;
+// [ORG-INTL] END
+/**
+ * [LOCALE] ED-87: the new organisation's language and regional format, as the sign-up page chose them; left out, the
  * browser's `Accept-Language`. Never refused: what is not of the lists (or a language not switched on) gives English
  * and `en-IN`.
  */
@@ -36,7 +46,7 @@ const browserLanguage = z.string().max(35).optional();
 const browserLocale = z.string().max(35).optional();
 const regional = { language: browserLanguage, locale: browserLocale };
 
-/** ED-86: the body's choice, else the browser's `Accept-Language` (the bootstrap keeps only what is valid and on). */
+/** ED-87: the body's choice, else the browser's `Accept-Language` (the bootstrap keeps only what is valid and on). */
 export function regionalChoice(
   body: { language?: string | undefined; locale?: string | undefined },
   acceptLanguage: string | undefined,
@@ -61,6 +71,7 @@ export const signupOrganisationSchema = z.strictObject({
   token,
   organisation_name: organisationName,
   time_zone: browserTimeZone,
+  country: browserCountry,
   ...regional,
 });
 export const signupPasswordSchema = z.strictObject({
@@ -83,6 +94,8 @@ const payment = {
     .optional(),
   /** Card (card e-mandate) or UPI AutoPay for the first payment (0.7.1): one of `payment_methods` of the step. */
   method: z.enum(['card', 'upi']).optional(),
+  /** The payment provider the customer chose (ED-88): the `id` of one of `payment_providers` of the step. */
+  provider_id: z.uuid().optional(),
   checkout_id: z.uuid().optional(),
   razorpay_payment_id: z
     .string()
@@ -138,6 +151,7 @@ export const signupCheckoutSchema = z
     plan: z.enum(['starter', 'pro']),
     organisation_name: organisationName.optional(),
     time_zone: browserTimeZone,
+    country: browserCountry,
     ...regional,
     ...payment,
   })
@@ -147,6 +161,7 @@ export const newOrganisationSchema = z
     organisation_name: organisationName,
     plan: z.enum(['free', 'starter', 'pro']).optional(),
     time_zone: browserTimeZone,
+    country: browserCountry,
     ...regional,
     ...payment,
   })
@@ -254,6 +269,7 @@ export class SignupController {
       body.organisation_name,
       client,
       body.time_zone,
+      countryHint(body, acceptLanguage),
       regionalChoice(body, acceptLanguage),
     );
     withCookie(reply, result.cookie);
@@ -284,6 +300,7 @@ export class SignupController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
+    const country = countryHint(body, acceptLanguage);
     const result = await this.signups.checkout(
       body.token,
       body.plan,
@@ -293,7 +310,9 @@ export class SignupController {
         ...(body.interval ? { interval: body.interval } : {}),
         ...(body.phone ? { phone: body.phone } : {}),
         ...(body.method ? { method: body.method } : {}),
+        ...(body.provider_id ? { providerId: body.provider_id } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
+        ...(country ? { country } : {}),
         regional: regionalChoice(body, acceptLanguage),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
       },
@@ -335,7 +354,11 @@ export class NewOrganisationController {
   ) {
     const result = await this.signups.createInApp(
       auth,
-      { ...body, ...regionalChoice(body, acceptLanguage) },
+      {
+        ...body,
+        country: countryHint(body, acceptLanguage),
+        ...regionalChoice(body, acceptLanguage),
+      },
       client,
     );
     if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);

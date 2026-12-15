@@ -201,7 +201,7 @@ export class UnfinishedSignupsSweep {
     if (!email && c.created_by.startsWith('in_app:')) email = c.created_by.slice('in_app:'.length);
     if (!email) return false;
     const plan = PLANS[c.plan_key]?.name ?? c.plan_key;
-    // ED-86: no organisation exists: English and en-IN (the catalogue's fallback) until a sign-up keeps its language
+    // ED-87: no organisation exists: English and en-IN (the catalogue's fallback) until a sign-up keeps its language
     const regional = await this.mailer.regionalFor(null);
     const t = mailText(regional.language);
     const vars = { plan, day: mailDate(c.activated_at, regional.locale) };

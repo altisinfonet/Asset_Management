@@ -1,9 +1,10 @@
-# Payments: providers, routing, renewals, invoices and GST
+# Payments: providers, the availability list, prices, renewals, invoices and GST
 
-The payments engine of 0.7.0 (ED-85, plan decision 36). Payment providers **only receive payments** (and give them back
+The payments engine of 0.7.0 (ED-85, plan decision 36), with the price list per currency and the customer's choice of
+provider of 0.8.0 (ED-88, plan decision 37). Payment providers **only receive payments** (and give them back
 for a refund); plans, prices, subscriptions, renewals, dunning, the grace and the invoices are ours. Code:
 `apps/api/src/billing/` (engine `engine.service.ts`, providers and routing `providers.service.ts`, adapters
-`adapters/`, catalogue `catalogue.ts`, GST `gst.ts`, invoices `invoices.ts`), operator side
+`adapters/`, prices `prices.ts` (the shapes in `catalogue.ts`), GST `gst.ts`, invoices `invoices.ts`), operator side
 `apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md); Cashfree (0.7.1):
 [section 9](#9-cashfree-071); PayU (0.7.1): [section 10](#10-payu-india-071-ed-85-phase-2) below.
 
@@ -30,7 +31,8 @@ counts); the secrets are erased, the row kept for history. Each provider has its
 without `method` offers cards only), so the customer chooses in OUR page before the checkout exists. The adapter says
 which methods it takes (`mandateMethods()`: Razorpay both, or the one of its "First payment by" setting; the fake
 both; an adapter without it: none, its own checkout decides) and receives the choice as `CheckoutRequest.method`. The
-API answers them as `payment_methods` (`GET /v1/plan` for a new checkout through the routed provider,
+API answers them as `payment_methods` (`GET /v1/plan` for a new checkout through the first offered provider; since 0.8.0
+each offered provider's own in `payment_providers[].methods`,
 `subscription.payment_methods` for "Approve your renewal" through the subscription's provider, the sign-up step) and
 takes `method` on `POST /v1/plan/checkout`, `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout`
 and `POST /v1/auth/new-organisation`. The engine checks it before recording anything (`checkMandateMethod`): another
@@ -42,20 +44,39 @@ Environment: no provider keys. `PAYMENT_PROVIDER=none` switches online checkout 
 `fake`) adds the built-in fake provider when no console provider routes. `cli billing:provider-import-env` (development)
 copies `RAZORPAY_*` into a console provider.
 
-## 2. Routing
+## 2. The availability list and the customer's choice (0.8.0, ED-88)
 
-`identity.payment_route`: an ordered list of `(provider, currency | any, country | any)`. A new checkout goes through
-the **first enabled** provider whose currency and country match; with no rule at all, the oldest enabled provider. The
-country is the organisation's billing details' (else `BILLING_DEFAULT_COUNTRY`, IN); the currency follows from it (INR
-for India and while no other currency has prices). The customer never chooses. A subscription is always charged by the
-provider that took its first payment.
+`identity.payment_route`: an ordered list of `(provider, currency | any, country | any)`. Since 0.8.0 it is the
+**availability list** (the rows are unchanged; only their meaning): a new checkout in a currency and country OFFERS
+every **enabled** provider whose rule matches, in the order of the rules, each once (`ProviderRegistry.eligible`); with
+no rule at all, every enabled provider, oldest first; nothing in development and tests = the built-in fake. The
+**first** offered is preselected: it is the provider 0.7.x's "first match" chose, so nothing changes for the customer
+until a second provider matches. The country is the organisation's billing details' (else `BILLING_DEFAULT_COUNTRY`,
+IN); the currency follows from it (section 3).
 
-**Warnings (0.7.2).** `GET /v1/operator/payment-routing` answers `priced_currencies` (the catalogue's); the console
-checks the rules as they are edited (`apps/web/src/lib/operator/routing-warnings.ts`, pure, unit-tested) and warns,
-never blocking Save, about: a rule never reached (an earlier rule with an ENABLED provider and the same or a broader
-currency AND country matches everything it matches; a disabled provider's rule hides nothing, it is skipped), a rule
-naming a disabled provider, a rule for a currency without prices, and, while rules exist, a priced currency (INR) that
-no enabled rule takes (its checkouts are refused) or takes only for some countries.
+The API answers the offered providers as `payment_providers` (`GET /v1/plan`, the sign-up step and Create an
+organisation; `subscription.payment_providers` for "Approve your renewal" and "Pay now"): `id`, `kind`, the provider's
+**public name** (`PROVIDER_NAMES`: Razorpay, Cashfree Payments, PayU; never the operator's own label), `methods`
+(`mandateMethods()`) and `phone_required`. `payment_methods` and `phone_required` at the top stay the first provider's
+(0.7.x clients). The customer's choice is `provider_id` on `POST /v1/plan/checkout`,
+`POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`; left out,
+the first; one not offered for this checkout (unknown, disabled, not in the list for the currency and country) is
+`422` at `/provider_id` (`provider-unavailable`) before anything is recorded (`chooseProvider`). The card or UPI choice
+(`checkMandateMethod`) and the mobile number follow the chosen provider.
+
+A subscription is always charged by the provider that holds its mandate. **Approve your renewal** and **Pay now** offer
+the subscription's own provider first (enabled or not), then the others the list offers for its currency and the
+paying country. Paying the renewal through another one moves the subscription there when it is paid (`markPaid`: its
+`provider_id`, the new mandate); the old mandate is cancelled at ITS provider (`stopMandate` reads the mandate's own
+provider). An approval started through another provider and left unpaid goes back to the subscription's provider at
+the next run of the renewals. Refunds always go through the provider that took the payment.
+
+**Warnings (0.7.2, updated in 0.8.0).** `GET /v1/operator/payment-routing` answers `priced_currencies` (the price list's,
+section 3); the console checks the rules as they are edited (`apps/web/src/lib/operator/routing-warnings.ts`, pure,
+unit-tested) and warns, never blocking Save, about: a rule that adds nothing (its provider is already offered by an
+earlier rule with the same or a broader currency AND country), a rule naming a disabled provider (skipped), a rule for a
+currency without prices, and, while rules exist, a priced currency that no enabled rule offers (its checkouts are
+refused) or offers only for some countries.
 
 ## 2a. The payer's mobile number (0.7.2)
 
@@ -64,17 +85,45 @@ PayU always; Razorpay for a card, or always when the console restricts it to car
 `checkMandateMethod` refuses a checkout without one (`422 phone-required` at `/phone`) before anything is recorded;
 the number is the request's `phone`, else the billing details', else the one given at the organisation's newest paid
 checkout (`BillingEngine.payerPhone`; "Approve your renewal" and the renewals use the same). The sign-up step
-(`CreateOrganisationStep`) and `GET /v1/plan` answer `phone_required` (true when the routed provider needs it whatever
-the method); the paid sign-up and Create an organisation then ask for it with the plan. The number of a paid sign-up is
+(`CreateOrganisationStep`) and `GET /v1/plan` answer `phone_required` (true when the first offered provider needs it
+whatever the method; since 0.8.0 each offered provider says it in `payment_providers[].phone_required`, and the page asks
+for the number when the CHOSEN one needs it); the paid sign-up and Create an organisation then ask for it with the plan. The number of a paid sign-up is
 kept on the subscription (`customer_phone`), not in a billing profile: Billing details need a legal name and an
 address for the invoice that the sign-up does not ask; `GET /v1/plan/billing-details` shows the number until the
 details are saved.
 
-## 3. Prices
+## 3. Prices (0.8.0, ED-88)
 
-`catalogue.ts` (plan decision 34, before GST): Starter INR 3,499 a month / 34,990 a year; Pro INR 10,999 / 1,09,990.
-Minor units (paise). A subscription records the price it was bought at; a renewal is charged at the catalogue's price of
-the renewal day. A currency without prices cannot be bought.
+The operator keeps the **price list** in the console (**Prices**; `GET /v1/operator/prices`,
+`PUT /v1/operator/prices/{currency}` with the authenticator code again): `identity.plan_price` (migration 0798), one row
+per plan (Starter, Pro), billing period (monthly, yearly) and ISO 4217 currency, the amount in minor units **before
+tax**. Seeded with plan decision 34's INR prices (Starter INR 3,499 a month / 34,990 a year; Pro INR 10,999 / 1,09,990),
+so nothing changed for existing customers. `PriceList` (`prices.ts`) reads it on the sign-in pool each time (a change
+applies at once, without a release). `catalogue.ts` keeps only the shapes and `addInterval`.
+
+**The currency of a checkout** (`resolveCurrency`, pure): the paying country (billing details, else
+`BILLING_DEFAULT_COUNTRY`) maps to the operator's exception (`identity.billing_currency_rule`,
+`PUT /v1/operator/country-currencies`), else the default: India INR, the euro countries EUR (the 21 euro-area members,
+Bulgaria since 2026-01-01, and Andorra, Monaco, San Marino, Vatican City), the United Kingdom GBP, everyone else USD.
+While that currency has **no price at all**, the customer pays in **INR** (`FALLBACK_CURRENCY`, as in 0.7.x); once it
+has some, a plan or period without a price in it is not available (`checkout-unavailable` before anything is recorded;
+the plan page says "Not available in your currency"). `GET /v1/plan` answers the `currency` and the prices in it.
+
+**Price changes** (`priceChange`, `renewalAmount`, pure, the clock injected in the tests). New checkouts pay the list
+price at once. Measured against what existing subscriptions pay today:
+
+- a **decrease** (or the same) applies at each subscription's next renewal;
+- an **increase** reaches existing subscriptions only for renewals whose period starts on or after `existing_from`
+  (the change + `PRICE_NOTICE_DAYS`, 30): until then they pay `previous_amount`. The payers of every live subscription
+  in that plan, period and currency (not cancelled at the period end) are mailed the notice once the change committed
+  (`BillingEngine.noticePriceIncrease`, answered as `notices`). A subscription bought after the notice (`notice_at`)
+  pays the new price. A second increase during a notice starts a new 30 days; bringing the price back down ends it.
+- a price **removed** from the list: its subscriptions renew at the price they were bought at.
+
+**The mandate's maximum.** A card e-mandate or UPI AutoPay is set up for at most the first payment's amount
+(`maxAmount`). After an increase the renewal is above it, so the renewal waits for the customer's approval once
+("Approve your renewal", a new mandate for the new amount); automatic debits resume after it. Found by the e2e test;
+a higher maximum at the first checkout would avoid it (FOUNDER-TODO).
 
 ## 4. Subscriptions and their states
 
@@ -130,7 +179,9 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
 - **Supplier**: `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE` (placeholders until set:
   FOUNDER-TODO). **Customer**: the billing details (Settings > Plan and billing > Billing details: legal name, address,
   GST state, optional GSTIN checked with its check character and state, invoice email, mobile number), else the name and
-  email of the checkout. Both are copied onto the invoice as issued.
+  email of the checkout. Both are copied onto the invoice as issued. Since 0.8.0 (ED-86) the billing details work for a
+  payer in any country (`region`, `tax_id_type`, `tax_id`; the address in the country's shape); the invoice reads only
+  the members it always read, so India's GST invoice is unchanged and a payer outside India stays an export.
 - **Place of supply** (IGST Act s.12(2)): the customer's state when on record, else the supplier's. Same state as the
   supplier: **CGST + SGST** (9 % + 9 %; the odd paisa on SGST); another state: **IGST** 18 %; outside India: an
   **export** without tax (LUT). SAC `BILLING_SAC_CODE` (998314), rate `BILLING_GST_RATE_BP` (1800). The amount charged
@@ -178,8 +229,12 @@ per provider (`identity.payment_event`, no payload); the payment found by the pr
 GST split, numbering under concurrency, renewals with an injected clock, approval, dunning, grace, lapse, cancel,
 change plan, refund and credit note, webhook de-duplication per provider, isolation) and
 `apps/api/test/billing/razorpay.e2e.test.ts` (Razorpay against `test/support/fake-razorpay.ts`),
+`apps/api/test/billing/prices.e2e.test.ts` (0.8.0: the price list with the code and the audit log, the currency of a
+paying country, an increase's notice then the renewals with the clock injected, a decrease, the customer's choice of
+provider, an approval through another provider, Create an organisation; it prices only XTS, ISO 4217's test code, and
+its own test countries, so the suites running beside it keep paying INR),
 `apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`),
-`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`); unit tests `engine.test.ts`,
+`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`); unit tests `engine.test.ts`, `prices.test.ts` (currency resolution, notice timing, the provider chosen),
 `razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.
@@ -253,7 +308,8 @@ refused).
 4. Merchant Dashboard > **Developers > Webhooks > Subscriptions**: add that URL, version **2025-01-01**, with the
    subscription events (authorisation status, payment success / failed / cancelled, status changed, refund status).
    Cashfree signs with the secret key you entered; there is nothing else to copy.
-5. **Test connection**, then a routing rule (for example INR / IN to Cashfree, or another country) and **Enable**.
+5. **Test connection**, then a rule in the availability list (for example INR / IN to Cashfree, or another country)
+   and **Enable**.
 6. Try it in **test mode**: a Starter checkout with a mobile number, Cashfree's sandbox simulator on the hosted page,
    **I have paid**; the plan changes and the invoice is issued. Run the live check (below) once with the sandbox keys.
 7. Live: generate the production keys, add a second provider with Account **Live**, its webhook on the production
@@ -274,7 +330,7 @@ CASHFREE_LIVE_TEST=1 CASHFREE_APP_ID=TEST... CASHFREE_SECRET_KEY=... node apps/a
 (`payment_method.card` with a masked number); that the authorisation amount of a kept (non-refunded) card or UPI
 mandate is collected as a payment; Cashfree's answer to cancelling a never-authorised subscription.
 
-**Mobile number** (0.7.2, section 2a): the paid sign-up and Create organisation ask for it when Cashfree is routed
+**Mobile number** (0.7.2, section 2a): the paid sign-up and Create organisation ask for it when Cashfree is chosen
 (`phone_required`); in the app, the number in **Billing details** (else the one given at the paid sign-up) is used. The
 approval of a renewal falls back to the number given at the first checkout.
 
@@ -351,7 +407,7 @@ AutoPay)** switched on by PayU. (2) Dashboard > Test mode > Developer > API keys
 the live ones (Merchant Salt version 1, the 32-character salt). (3) Console > Payment providers > Add provider >
 PayU, mode **Test**, the key and the salt, the authenticator code; set the webhook URL it shows on the PayU dashboard
 (Developer > Webhooks, payment success and failure); ask PayU support to send the card and UPI mandate notifications
-to the same URL. (4) Test connection, a routing rule, Enable. (5) Pay once on the test page (test card
+to the same URL. (4) Test connection, a rule in the availability list, Enable. (5) Pay once on the test page (test card
 5123456789012346, 05/30, CVV 123, OTP 123456; or `test@upi`). Live: add a second provider with mode **Live** and the
 live keys, then route to it.
 

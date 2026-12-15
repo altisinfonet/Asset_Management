@@ -1305,7 +1305,7 @@ const exportHandlers: HttpHandler[] = [
       'columns',
       'value_format',
     ]);
-    // ED-86: iso (default) or regional
+    // ED-87: iso (default) or regional
     if (
       body.value_format !== undefined &&
       !['iso', 'regional'].includes(String(body.value_format))

@@ -645,7 +645,7 @@ export class AuthService {
                   })
                 )?.id ?? null),
           scope: await this.locationScopeOf(trx, auth),
-          // ED-84, ED-86: read again, so a PATCH /v1/auth/me in this request's transaction is seen; a support
+          // ED-84, ED-87: read again, so a PATCH /v1/auth/me in this request's transaction is seen; a support
           // session sees the organisation's settings (it is not the Administrator who granted access)
           own:
             auth.method === 'support'
@@ -690,9 +690,13 @@ export class AuthService {
         base_currency: tenant.base_currency,
         // ED-84: the organisation's day and the hour of its daily mails
         time_zone: tenant.time_zone,
-        // ED-86: the organisation's default language and regional format
+        // ED-87: the organisation's default language and regional format
         language: tenant.language,
         locale: tenant.locale,
+        // [ORG-INTL] ED-86: the country, the first day of its weeks and the start of its financial year
+        country: tenant.country,
+        first_day_of_week: tenant.first_day_of_week,
+        financial_year_start_month: tenant.financial_year_start_month,
         cell: tenant.cell,
         branding: { logo_url: null, accent_color: null },
       },
@@ -700,7 +704,7 @@ export class AuthService {
       // ED-84: the zone the clients show times in: the person's own, else the organisation's (a support session:
       // the organisation's)
       effective_time_zone: effectiveTimeZone(ownZone, tenant.time_zone),
-      // ED-86: the language the clients show texts in (own, else the organisation's, else English; only a language the
+      // ED-87: the language the clients show texts in (own, else the organisation's, else English; only a language the
       // operator switched on) and the regional format of dates and numbers (own, else the organisation's)
       effective_language: regional.language,
       effective_locale: regional.locale,
@@ -769,7 +773,7 @@ export class AuthService {
           select: { id: true, timezone: true, language: true, locale: true },
         });
         if (!user) throw problem.notFound('User not found.');
-        // ED-86: a language is chosen only when the operator switched it on (it is not offered otherwise)
+        // ED-87: a language is chosen only when the operator switched it on (it is not offered otherwise)
         if (body.language && !(await availableLanguages(trx)).includes(body.language)) {
           throw problem.validation([
             {

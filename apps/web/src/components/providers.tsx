@@ -38,7 +38,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
 /**
  * ED-84: times are shown in the signed-in person's effective zone (their own, else the organisation's), not the
- * browser's; before sign-in, the browser's. ED-86: texts in the person's effective language and dates and numbers in
+ * browser's; before sign-in, the browser's. ED-87: texts in the person's effective language and dates and numbers in
  * their effective regional format (`Me`); before sign-in, the language chosen on the sign-in page or the browser's.
  */
 export function SessionI18n({ children }: { children: ReactNode }) {

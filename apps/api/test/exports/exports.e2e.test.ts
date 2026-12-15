@@ -401,7 +401,7 @@ describe.skipIf(!dbEnabled)(`exports (${mode})`, () => {
     expect((await manager.client.get('/v1/exports/not-a-uuid')).status).toBe(400);
   });
 
-  it("ED-86: value_format regional writes the organisation's day order and decimal comma (; between columns); text never changes", async () => {
+  it("ED-87: value_format regional writes the organisation's day order and decimal comma (; between columns); text never changes", async () => {
     await ownerTenantSql(t.tenantId, `update app.tenant set locale = 'de-DE'`);
     try {
       const tag = `REG-${unique('x').slice(-6)}`;

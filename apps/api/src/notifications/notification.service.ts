@@ -77,7 +77,7 @@ export class NotificationService implements Notifier {
       where: { id: { in: recipients }, status: 'active', archived_at: null },
       select: { id: true, email: true, locale: true, language: true },
     });
-    // ED-86: each recipient reads their own language and regional format, else the organisation's
+    // ED-87: each recipient reads their own language and regional format, else the organisation's
     const organisation = await tx.tenant.findFirst({ select: { language: true, locale: true } });
     const available = await availableLanguages(tx);
     const prefs = new Map(
@@ -187,7 +187,7 @@ export class NotificationService implements Notifier {
     if (targets.length === 0) return { created: 0, skipped };
     const rule = await tx.notification_rule.findFirst({ where: { type: request.type } });
     if (rule && !rule.enabled) return { created: 0, skipped: request.recipients.length };
-    // ED-86: an address without a login reads the organisation's language and regional format
+    // ED-87: an address without a login reads the organisation's language and regional format
     const organisation = await tx.tenant.findFirst({ select: { language: true, locale: true } });
     const available = await availableLanguages(tx);
     for (const target of targets) {

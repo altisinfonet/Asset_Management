@@ -24,7 +24,7 @@ import {
 import { OperatorClient, signedInOperator } from '../billing/support.js';
 
 /**
- * ED-86 (0.8.0, plan decision 37): the languages of the product and the operator's switches, the organisation's and a
+ * ED-87 (0.8.0, plan decision 37): the languages of the product and the operator's switches, the organisation's and a
  * person's own language and regional format (settings, `Me`, audit), a new organisation's defaults, and the mails in
  * the recipient's language and regional format. Direct and through PgBouncer like every e2e suite.
  */

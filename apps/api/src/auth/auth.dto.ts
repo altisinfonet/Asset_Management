@@ -26,7 +26,7 @@ export interface UserRow {
   status: string;
   locale: string | null;
   timezone: string | null;
-  /** ED-86: the person's own language (null = the organisation's); read-only in `User`, set with `PATCH /v1/auth/me`. */
+  /** ED-87: the person's own language (null = the organisation's); read-only in `User`, set with `PATCH /v1/auth/me`. */
   language?: string | null;
   mfa_enabled: boolean;
   last_login_at: Date | null;

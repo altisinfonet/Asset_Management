@@ -11,7 +11,7 @@ import { renderApp } from '@/test/render';
 
 vi.mock('next/navigation', () => import('@/test/navigation').then((m) => m.navigationMock));
 
-describe('the language of the pages before sign-in (ED-86)', () => {
+describe('the language of the pages before sign-in (ED-87)', () => {
   beforeEach(() => {
     resetMockState();
     resetRouter();

@@ -6296,8 +6296,248 @@ S_.Me.required.push('mfa_policy');
   S_.PaymentRouting.required.push('priced_currencies');
 }
 // [PAYMENTS-072] END
+// [PRICES-CHOICE] BEGIN The price list per currency and the customer's choice of payment provider (0.8.0, plan
+// decision 37, ED-88), additive only: (1) the operator's price list (per plan, billing period and currency, before tax;
+// an increase reaches existing subscriptions after a 30-day notice) and the currency of a paying country, with three
+// new operator operations; (2) the providers a checkout offers (`payment_providers`, the first preselected) and the
+// customer's choice (`provider_id`) on the four checkout-starting operations; (3) the routing rules read as the
+// availability list.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PRICES-CHOICE] no operation ${id}`);
+  };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const KINDS = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+  const CURRENCY = str({ pattern: '^[A-Z]{3}$', examples: ['INR'] });
+  const COUNTRY = str({ pattern: '^[A-Z]{2}$', examples: ['DE'] });
 
-// [LOCALE] BEGIN - ED-86 (0.8.0, plan decision 37): the organisation's language and regional format, each person's
+  // ---- (2) the customer's choice of payment provider
+  S_.PaymentProviderOption = obj({
+    id: nuuid('The provider to send as `provider_id`; `null`: the built-in test provider of a development server (leave `provider_id` out).'),
+    kind: en(KINDS),
+    label: str({ examples: ['Razorpay'], description: 'The provider\'s public name, to show the customer.' }),
+    methods: arr(en(['card', 'upi']), { uniqueItems: true, maxItems: 2, examples: [['card', 'upi']], description: 'The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).' }),
+    phone_required: bool({ description: 'It needs the payer\'s mobile number whatever method is chosen (Cashfree, PayU): send `phone`.' }),
+  }, ['id', 'kind', 'label', 'methods', 'phone_required'], { description: 'A payment provider the customer may choose (ED-88).' });
+  const PROVIDERS = (what) => arr(S('PaymentProviderOption'), { maxItems: 20, description: `ED-88 (0.8.0): the payment providers the customer may choose for ${what}, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's \`id\` as \`provider_id\`. \`payment_methods\` and \`phone_required\` describe the first (the 0.7.x answers).` });
+  S_.OrganisationPlan.properties.payment_providers = PROVIDERS('a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible');
+  S_.OrganisationPlan.required.push('payment_providers');
+  S_.OrganisationPlan.properties.currency = nstr({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country\'s (the billing details\' country, else the server\'s default) as the operator\'s price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator\'s exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.' });
+  S_.OrganisationPlan.required.push('currency');
+  S_.CardSubscription.properties.payment_providers = PROVIDERS('"Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription\'s own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended');
+  S_.CardSubscription.required.push('payment_providers');
+  S_.CreateOrganisationStep.properties.payment_providers = PROVIDERS('a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`)');
+  S_.CreateOrganisationStep.required.push('payment_providers');
+  const PROVIDER_ID = uuid('ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator\'s preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.');
+  S_.PlanCheckout.properties.provider_id = PROVIDER_ID;
+  for (const name of ['SignupCheckout', 'NewOrganisationCreate', 'RenewalApproval']) S_[name].properties.provider_id = PROVIDER_ID;
+  S_.PlanOfferPrices.description += ' ED-88 (0.8.0): the operator\'s price list in the customer\'s currency (`currency`), before tax; `null`: not available in this currency.';
+  S_.PlanPrice.description += ' ED-88 (0.8.0): from the operator\'s price list, before tax (GST is added in India).';
+  const CHOICE_TEXT = ' **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer\'s choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).';
+  for (const id of ['checkoutOrganisationPlan', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) {
+    const op = opById(id);
+    op.description += CHOICE_TEXT;
+    const r = op.responses['422'];
+    if (r && r.description && !r.description.includes('/provider_id')) {
+      r.description = r.description.includes(' Codes:')
+        ? r.description.replace(/ Codes:/, ' Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes:')
+        : `${r.description} Or a \`provider_id\` not offered for this checkout (\`/provider_id\`, \`provider-unavailable\`).`;
+    }
+  }
+  if (!opById('checkoutOrganisationPlan').responses['422']) {
+    opById('checkoutOrganisationPlan').responses['422'] = specificProblem('422', ['validation'], 'A `method` the provider does not offer (`/method`), a missing mobile number (`/phone`), or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`).');
+  }
+
+  // ---- (3) the routing rules are the availability list
+  S_.PaymentRouting.description = 'The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x\'s "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first.';
+  S_.PaymentRouting.properties.priced_currencies.description = '0.7.2: the currencies with prices; ED-88: the operator\'s price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).';
+  opById('getOperatorPaymentRouting').description = 'The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).';
+  opById('setOperatorPaymentRouting').description = 'Replaces the availability list, in the order given: every enabled provider of a matching rule is offered to the customer, in this order, the first preselected (a disabled provider is skipped). Audited (`operator.billing.routing_updated`, before and after).';
+
+  // ---- (1) the price list
+  const AMOUNT = (o = {}) => int({ minimum: 1, maximum: 100000000000, ...o });
+  S_.OperatorPrice = obj({
+    plan: en(['starter', 'pro']),
+    interval: en(['monthly', 'yearly']),
+    currency: CURRENCY,
+    amount: AMOUNT({ examples: [349900], description: 'Minor units (paise, cents), BEFORE tax: what new checkouts pay.' }),
+    tax: en(['before_tax'], { description: 'Always `before_tax`: GST is added in India; outside India the Merchant of Record adds its tax (step 4).' }),
+    existing_amount: { ...int({ minimum: 1 }), type: ['integer', 'null'], examples: [null], description: 'An increase under notice: what EXISTING subscriptions keep paying for the renewals that start before `existing_from`. `null`: no notice running.' },
+    existing_from: ndt({ description: 'The end of the 30-day notice: renewals starting on or after it pay `amount`.' }),
+    notice_sent_at: ndt({ description: 'When the notice e-mails went out.' }),
+    updated_at: dt(),
+    updated_by: str({ examples: ['ops@assettracker.example'] }),
+  }, ['plan', 'interval', 'currency', 'amount', 'tax', 'existing_amount', 'existing_from', 'notice_sent_at', 'updated_at', 'updated_by'], { description: 'One price of the list (ED-88).' });
+  S_.OperatorCountryCurrency = obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] }, updated_at: dt(), updated_by: str() }, ['country', 'currency', 'updated_at', 'updated_by'], { description: 'The operator\'s exception: this paying country pays in this currency.' });
+  S_.OperatorPriceList = obj({
+    prices: arr(S('OperatorPrice')),
+    currencies: arr(CURRENCY, { examples: [['INR']], description: 'The currencies with at least one price (INR first).' }),
+    country_currencies: arr(S('OperatorCountryCurrency')),
+    default_currencies: arr(obj({
+      currency: CURRENCY,
+      countries: { type: ['array', 'null'], items: COUNTRY, description: 'The paying countries (ISO 3166-1 alpha-2); `null`: every other country.' },
+    }, ['currency', 'countries']), { description: 'The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD.' }),
+    fallback_currency: { ...CURRENCY, description: 'While a country\'s currency has no price at all its customers pay in this one (INR, as in 0.7.x).' },
+    notice_days: int({ minimum: 1, examples: [30], description: 'The notice before an increase reaches existing subscriptions.' }),
+  }, ['prices', 'currencies', 'country_currencies', 'default_currencies', 'fallback_currency', 'notice_days'], { description: 'The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37).' });
+  S_.OperatorPriceNotice = obj({
+    plan: en(['starter', 'pro']), interval: en(['monthly', 'yearly']), currency: CURRENCY,
+    from: AMOUNT({ examples: [349900], description: 'What existing subscriptions paid (before tax).' }),
+    to: AMOUNT({ examples: [399900], description: 'The new price (before tax).' }),
+    existing_from: dt({ description: 'Renewals starting on or after this pay `to`.' }),
+    subscriptions: int({ minimum: 0, description: 'Subscriptions told.' }),
+    mailed: int({ minimum: 0, description: 'Notice e-mails delivered to the mail server.' }),
+  }, ['plan', 'interval', 'currency', 'from', 'to', 'existing_from', 'subscriptions', 'mailed'], { description: 'The 30-day notice of an increase, mailed to the payers of the subscriptions it reaches.' });
+  S_.OperatorPriceChangeResult = obj({
+    ...S_.OperatorPriceList.properties,
+    notices: arr(S('OperatorPriceNotice'), { description: 'The increases of this change and their notices (`[]`: none).' }),
+  }, [...S_.OperatorPriceList.required, 'notices'], { description: 'The price list after the change, and the notices sent.' });
+  const PRICE = { ...int({ minimum: 1, maximum: 100000000000 }), type: ['integer', 'null'], description: 'Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency).' };
+  const PERIODS = obj({ monthly: PRICE, yearly: PRICE }, ['monthly', 'yearly'], { additionalProperties: false });
+  S_.OperatorCurrencyPricesUpdate = obj({
+    prices: obj({ starter: PERIODS, pro: PERIODS }, ['starter', 'pro'], { additionalProperties: false }),
+    code: str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for a price change.' }),
+  }, ['prices', 'code'], { additionalProperties: false });
+  S_.OperatorCountryCurrenciesUpdate = obj({
+    rules: arr(obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] } }, ['country', 'currency'], { additionalProperties: false }), { maxItems: 250 }),
+  }, ['rules'], { additionalProperties: false });
+  addOp('/v1/operator/prices', 'get', {
+    tag: 'Operator', id: 'getOperatorPrices', summary: 'The price list', hasId: false, extensions: OPERATOR,
+    description: 'The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator\'s currency per paying country and the defaults.',
+    problems: { 401: OP_401 },
+    success: { 200: okResp(200, 'The price list.', S('OperatorPriceList'), { replay: false }) },
+  });
+  addOp('/v1/operator/prices/{currency}', 'put', {
+    tag: 'Operator', id: 'setOperatorCurrencyPrices', summary: 'Set the prices of a currency', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    params: [{ name: 'currency', in: 'path', required: true, description: 'ISO 4217 currency (a new one adds it).', schema: CURRENCY }],
+    description: 'Sets the four prices of one currency (minor units, before tax; `null` removes that price; all `null` removes the currency). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). New checkouts use the new prices at once. A DECREASE applies to existing subscriptions at their next renewal; an INCREASE only to their renewals starting 30 days or more after it: the payers of every subscription it reaches are mailed the notice now (`notices`). A subscription whose price was removed renews at the price it was bought at. Audited (`operator.billing.prices_updated`, before and after).',
+    body: jsonBody(S('OperatorCurrencyPricesUpdate'), true, { prices: { starter: { monthly: 1900, yearly: 19000 }, pro: { monthly: 5900, yearly: 59000 } }, code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed currency or amount, or a wrong authenticator code.' }, 429: { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' } },
+    success: { 200: okResp(200, 'The price list and the notices sent.', S('OperatorPriceChangeResult'), { replay: false }) },
+  });
+  addOp('/v1/operator/country-currencies', 'put', {
+    tag: 'Operator', id: 'setOperatorCountryCurrencies', summary: 'Set the currency of paying countries', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Replaces the operator\'s exceptions to the default currency of a paying country (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). A country pays in its currency only while that currency has prices (else INR, as before); a plan without a price in it is not available there. Audited (`operator.billing.currency_rules_updated`, before and after).',
+    body: jsonBody(S('OperatorCountryCurrenciesUpdate'), true, { rules: [{ country: 'CH', currency: 'EUR' }] }),
+    problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation'], text: 'A malformed country or currency, or a country listed twice.' } },
+    success: { 200: okResp(200, 'The price list.', S('OperatorPriceList'), { replay: false }) },
+  });
+  S_.OperatorAuditEvent.properties.action.enum.push('operator.billing.prices_updated', 'operator.billing.currency_rules_updated');
+
+  doc.info.description += '\n\n## Prices and the choice of provider (0.8.0, ED-88)\nPrices are kept by the operator per plan, billing period and currency (before tax); the customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator\'s exception; INR while that currency has no price). An increase reaches existing subscriptions after a 30-day notice; a decrease at the next renewal. A checkout offers the providers the operator enabled for the currency and country (`payment_providers`, the first preselected); the customer chooses one (`provider_id`). Renewals and refunds stay with the provider that holds the saved payment method.';
+}
+// [PRICES-CHOICE] END
+
+// [ORG-INTL] BEGIN The organisation's country and details, billing details for any country (0.8.0, ED-86, plan
+// decision 37), additive only: the organisation's `country`, `first_day_of_week` and `financial_year_start_month`
+// (settings, `Me`, the country hint of the operations that create an organisation); billing details with `region` and
+// a tax ID with its kind; the operator's country and paying country (columns and filters); the depreciation of the
+// current financial year; the overview's first day of the week.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[ORG-INTL] no operation ${id}`);
+  };
+  const COUNTRY = (o = {}) => str({ pattern: '^[A-Z]{2}$', examples: ['IN'], ...o });
+  const COUNTRY_TEXT = 'ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader\'s language.';
+  const WEEKDAY = int({ minimum: 1, maximum: 7, examples: [1], description: 'The first day of the organisation\'s weeks, as an ISO 8601 day number: 1 Monday, 2 Tuesday ... 6 Saturday, 7 Sunday. The weeks of the Reports overview start on it. A new organisation takes its country\'s (Unicode CLDR: Sunday in the US, Canada, Japan, Brazil, India ...; Saturday in much of the Middle East; else Monday); organisations from before 0.8.0 keep Monday, what the weekly buckets always used.' });
+  const FY_MONTH = int({ minimum: 1, maximum: 12, examples: [4], description: 'The month (1-12) the organisation\'s financial year starts in: the year of the depreciation report\'s "Depreciated this financial year" and of the Reports overview\'s financial-year periods. A new organisation takes its country\'s usual month (April in India, the UK, Japan, New Zealand, Hong Kong, Sri Lanka; March in South Africa; July in Australia, Pakistan, Bangladesh; else January); organisations from before 0.8.0 take the one of their country.' });
+  const ORG_COUNTRY = COUNTRY({ description: `[ED-86, 0.8.0] The organisation's country: the starting point of its defaults (currency, first day of the week, financial year) and shown to the operator. ${COUNTRY_TEXT} Organisations from before 0.8.0 took the country of their billing details, else \`IN\`; a new one takes the creating browser's. Not the paying country (Billing details).` });
+
+  // ---- the organisation's settings and Me
+  Object.assign(S_.OrganisationSettings.properties, {
+    country: ORG_COUNTRY,
+    first_day_of_week: WEEKDAY,
+    financial_year_start_month: FY_MONTH,
+  });
+  S_.OrganisationSettings.required.push('country', 'first_day_of_week', 'financial_year_start_month');
+  Object.assign(S_.OrganisationSettingsUpdate.properties, {
+    country: COUNTRY({ description: `[ED-86, 0.8.0] Optional: left out, unchanged (a client written before 0.8.0 keeps working). ${COUNTRY_TEXT} A code that is not assigned is \`422\` at \`/country\`. Changing it changes no other setting: the web form proposes the new country's currency, first day of the week and financial year start, the administrator saves them.` }),
+    first_day_of_week: { ...WEEKDAY, description: '[ED-86, 0.8.0] Optional: left out, unchanged. 1 Monday ... 7 Sunday.' },
+    financial_year_start_month: { ...FY_MONTH, description: '[ED-86, 0.8.0] Optional: left out, unchanged. 1 January ... 12 December.' },
+  });
+  for (const [id, summary] of [['getOrganisationSettings', 'Get the organisation\'s settings'], ['putOrganisationSettings', 'Change the organisation\'s settings']]) {
+    const op = opById(id);
+    op.summary = summary;
+  }
+  opById('getOrganisationSettings').description += ' Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`).';
+  opById('putOrganisationSettings').description += ' Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed).';
+  const me = S_.Me.properties.tenant;
+  Object.assign(me.properties, {
+    country: ORG_COUNTRY,
+    first_day_of_week: WEEKDAY,
+    financial_year_start_month: FY_MONTH,
+  });
+  me.required.push('country', 'first_day_of_week', 'financial_year_start_month');
+
+  // ---- the country hint of the operations that create an organisation
+  const HINT = COUNTRY({ maxLength: 10, pattern: undefined, examples: ['IN'], description: '[ED-86, 0.8.0] The creating browser\'s country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request\'s `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation\'s currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.' });
+  delete HINT.pattern;
+  for (const name of ['SignupOrganisationCreate', 'SignupCheckout', 'NewOrganisationCreate']) S_[name].properties.country = HINT;
+  S_.OperatorOrganisationCreate.properties.country = COUNTRY({ description: `[ED-86, 0.8.0] The organisation's country (the console sends the operator's browser's). ${COUNTRY_TEXT} Left out: \`IN\`. The currency (unless \`base_currency\` is given), the first day of the week and the financial year start follow from it.` });
+  S_.OperatorOrganisationCreate.properties.base_currency = str({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ISO 4217. **Changed in 0.8.0 (ED-86):** left out, the country\'s usual currency (INR for India, EUR for the euro countries ...); before, always USD.' });
+
+  // ---- the operator console: country and paying country
+  Object.assign(S_.OperatorOrganisation.properties, {
+    country: { ...COUNTRY(), type: ['string', 'null'], description: `[ED-86, 0.8.0] The organisation's country (Settings > Organisation), as of the last count. ${COUNTRY_TEXT} \`null\` before its first count of 0.8.0.` },
+    paying_country: { ...COUNTRY({ examples: ['IN'] }), type: ['string', 'null'], description: `[ED-86, 0.8.0] The country of its billing details (who pays; may differ from \`country\`). ${COUNTRY_TEXT} \`null\`: no billing details entered yet.` },
+  });
+  S_.OperatorOrganisation.required.push('country', 'paying_country');
+  const list = opById('listOperatorOrganisations');
+  list.parameters.splice(list.parameters.findIndex((p) => p.name === 'sort'), 0,
+    arrQ('country', str({ pattern: '^[A-Z]{2}$' }), '[ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count).'),
+    arrQ('paying_country', str({ pattern: '^([A-Z]{2}|none)$' }), '[ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet.'),
+  );
+  list.description = list.description.replace('`created_from` / `created_to` (UTC days, both inclusive).', '`created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation\'s) and `paying_country` (its billing details\'; `none`: not entered; ED-86, 0.8.0).');
+
+  // ---- billing details for any country
+  const TAX_TYPES = ['in_gstin', 'eu_vat', 'gb_vat', 'au_abn', 'ca_gst_hst', 'ch_vat', 'no_vat', 'sg_gst', 'ae_trn', 'sa_vat', 'us_ein', 'other'];
+  const TAX_TYPE_TEXT = '`in_gstin` India\'s GSTIN (the same as `gstin`), `eu_vat` an EU VAT number with its country prefix (Greece: EL), `gb_vat` UK VAT (GB + 9 or 12 digits), `au_abn` Australian Business Number (11 digits, ABN check), `ca_gst_hst` Canadian GST/HST (9-digit business number + RT + 4 digits), `ch_vat` Swiss or Liechtenstein VAT (CHE + 9 digits, optionally MWST/TVA/IVA/TPV), `no_vat` Norwegian VAT (9 digits + MVA), `sg_gst` Singapore GST (9-10 letters and digits), `ae_trn` UAE TRN (15 digits), `sa_vat` Saudi VAT (15 digits, first and last 3), `us_ein` US EIN (9 digits), `other` any other (1-50 characters, any script). Each kind belongs to its countries (`other` to all).';
+  const bd = S_.BillingDetails;
+  Object.assign(bd.properties, {
+    region: nstr({ maxLength: 100, examples: ['19'], description: '[ED-86, 0.8.0] The state, province or region: in India the GST state code (the same as `state_code`); in the US, Canada, Australia, Brazil, Mexico and Japan its ISO 3166-2 code (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`); elsewhere the text entered, or `null`.' }),
+    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], examples: ['in_gstin'], description: `[ED-86, 0.8.0] The kind of \`tax_id\`: ${TAX_TYPE_TEXT} \`null\`: none.` },
+    tax_id: nstr({ maxLength: 50, examples: ['19AAACR5055K1Z4'], description: '[ED-86, 0.8.0] The customer\'s tax ID, normalised (capitals, no spaces; prefixes added: `DE123456789`, `GB123456789`, `NO123456789MVA`, `12-3456789`). In India the GSTIN (also in `gstin`).' }),
+  });
+  bd.required.push('region', 'tax_id_type', 'tax_id');
+  bd.properties.country = { ...bd.properties.country, description: '[ED-86] The paying entity\'s country (ISO 3166-1 alpha-2; may differ from the organisation\'s). India: our GST tax invoice (CGST + SGST or IGST by `state_code`); outside India the service is an export (no GST) until the Merchant of Record (0.9.0).' };
+  bd.properties.state_code = { ...bd.properties.state_code, description: 'India only: the GST state code (place of supply; required in India): the same state as the supplier gives CGST + SGST, another state IGST. Also given as `region`.' };
+  bd.properties.gstin = { ...bd.properties.gstin, description: 'India only: the customer\'s GSTIN (optional; its first two digits are the state code). Also given as `tax_id` with `tax_id_type` `in_gstin`.' };
+  bd.properties.postal_code = { ...bd.properties.postal_code, description: '[ED-86] The postal code as entered (capitals where the country\'s format is checked): PIN code, ZIP code, postcode ...' };
+  bd.description = 'The organisation\'s billing details (ED-85; any country since 0.8.0, ED-86): who pays, printed on our invoices. Every member but `country` is `null` until they are entered.';
+  const bu = S_.BillingDetailsUpdate;
+  Object.assign(bu.properties, {
+    region: nstr({ maxLength: 100, examples: ['CA'], description: '[ED-86, 0.8.0] The state, province or region. **India:** the GST state code, the same as `state_code` (give either; both must agree). **US, Canada, Australia, Brazil, Mexico, Japan:** required, its ISO 3166-2 code without the country prefix (`CA`, `ON`, `NSW`, `SP`, `CMX`, `13`; any letter case). **Elsewhere:** optional free text, any script.' }),
+    tax_id_type: { type: ['string', 'null'], enum: [...TAX_TYPES, null], description: `[ED-86, 0.8.0] Optional; with \`tax_id\`. ${TAX_TYPE_TEXT} A kind of another country than \`country\` is \`422\` at \`/tax_id_type\`.` },
+    tax_id: nstr({ maxLength: 60, examples: ['DE123456789'], description: '[ED-86, 0.8.0] Optional; with `tax_id_type`. Spaces, dots, dashes and a missing prefix are forgiven; the format is checked only where it is published and stable (a wrong one is `422` at `/tax_id`). `in_gstin` is checked as `gstin` is (shape, check character, state).' }),
+  });
+  bu.properties.postal_code = { ...bu.properties.postal_code, description: '[ED-86] Required and checked where the country\'s format is known (US ZIP code, Canada, the UK, Germany, France, Japan, Australia, Brazil, ...: `422` at `/postal_code` with an example); optional and free elsewhere. **India: unchanged** (optional, not checked).' };
+  bu.properties.state_code = { ...bu.properties.state_code, description: 'India: the GST state code, required (or give it as `region`).' };
+  bu.properties.gstin = { ...bu.properties.gstin, description: 'India: checked (15 characters, the check character, the state code of `state_code`). Or give it as `tax_id` with `tax_id_type` `in_gstin`.' };
+  for (const [id, text] of [
+    ['getOrganisationBillingDetails', ' Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`).'],
+    ['setOrganisationBillingDetails', ' **Any country since 0.8.0 (ED-86):** the address in the country\'s shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).'],
+  ]) opById(id).description += text;
+  opById('setOrganisationBillingDetails').responses['422'] = specificProblem('422', ['validation'], 'A member is missing or invalid: the state in India, a GSTIN whose check character or state does not match; outside India the region or postal code the country needs, or a tax ID of another country or format (`errors[].pointer` names the member).');
+
+  // ---- the depreciation of the current financial year
+  Object.assign(S_.AssetDepreciation.properties, {
+    financial_year_start: ndate({ examples: ['2026-04-01'], description: '[ED-86, 0.8.0] The first day of the organisation\'s current financial year (Settings > Organisation, `financial_year_start_month`).' }),
+    depreciated_this_financial_year: { ...nref('Money'), description: '[ED-86, 0.8.0] What the asset lost since `financial_year_start` (its book value then, or its cost when bought later, minus today\'s): the year\'s depreciation so far. `null` without a period, a cost or a purchase date.' },
+  });
+  S_.AssetDepreciation.required.push('financial_year_start', 'depreciated_this_financial_year');
+
+  // ---- the overview's weeks
+  S_.ReportOverview.properties.first_day_of_week = { ...WEEKDAY, description: '[ED-86, 0.8.0] The day the weeks start on (the organisation\'s setting; 1 Monday ... 7 Sunday).' };
+  S_.ReportOverview.properties.interval = { ...S_.ReportOverview.properties.interval, description: 'The bucket size. Weeks start on `first_day_of_week` (Monday before 0.8.0, and for every organisation created before it).' };
+  S_.ReportOverview.required.push('first_day_of_week');
+}
+// [ORG-INTL] END
+
+// [LOCALE] BEGIN - ED-87 (0.8.0, plan decision 37): the organisation's language and regional format, each person's
 // own, the languages the operator switched on, and the value format of CSV exports. Additive only.
 {
   const LANG_CODES = ['en', 'hi', 'es', 'fr', 'de', 'ar'];
@@ -6315,68 +6555,68 @@ S_.Me.required.push('mfa_policy');
     default_locale: str({ examples: ['de-DE'], description: 'The regional format a person of this language most likely uses (a starting point when nothing better is known).' }),
     available: bool({ description: 'Switched on by the operator: offered in the pickers and used. English always is. A client offers a language only when it is available AND the client carries its texts.' }),
     beta: bool({ description: 'A machine translation not yet reviewed by a native speaker: clients show "(beta)" next to its name. English never is.' }),
-  }, ['code', 'name', 'english_name', 'dir', 'default_locale', 'available', 'beta'], { description: '[ED-86] One of the product\'s languages.' });
+  }, ['code', 'name', 'english_name', 'dir', 'default_locale', 'available', 'beta'], { description: '[ED-87] One of the product\'s languages.' });
   S_.LanguageList = obj({ data: arr(S('Language')) }, ['data']);
   addOp('/v1/languages', 'get', {
     tag: 'Auth', id: 'listLanguages', summary: 'The languages of the app', anon: true, noAuthError: true, hasId: false,
-    description: '[ED-86, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
+    description: '[ED-87, 0.8.0] Public (the sign-in and sign-up pages use it too). The six languages of the product with whether the operator switched each on (`available`) and marks it `beta`. Only English is available until the translations are reviewed; switching a language on needs no client release. A client offers only the languages that are `available` and whose texts it carries; a text missing from a language is shown in English. Cached for 5 minutes (`Cache-Control: public, max-age=300`).',
     success: { 200: okResp(200, 'The languages, in a fixed order (English first).', S('LanguageList'), { replay: false }) },
   });
 
   // ---- Me: the organisation's and the effective language and regional format (the phone app reads these too)
   Object.assign(S_.Me.properties.tenant.properties, {
-    language: en(LANG_CODES, { description: '[ED-86, 0.8.0] The organisation\'s default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser\'s (`Accept-Language`) when available.' }),
-    locale: str({ examples: ['en-IN'], description: '[ED-86, 0.8.0] The organisation\'s regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser\'s.' }),
+    language: en(LANG_CODES, { description: '[ED-87, 0.8.0] The organisation\'s default language (Settings > Organisation). Existing organisations start on `en`; a new one takes the creating browser\'s (`Accept-Language`) when available.' }),
+    locale: str({ examples: ['en-IN'], description: '[ED-87, 0.8.0] The organisation\'s regional format (BCP 47). Existing organisations start on `en-IN`; a new one takes the creating browser\'s.' }),
   });
   S_.Me.properties.tenant.required.push('language', 'locale');
   Object.assign(S_.Me.properties, {
-    effective_language: en(LANG_CODES, { description: '[ED-86, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation\'s.' }),
-    effective_locale: str({ examples: ['en-IN'], description: '[ED-86, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation\'s (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.' }),
+    effective_language: en(LANG_CODES, { description: '[ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation\'s (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation\'s.' }),
+    effective_locale: str({ examples: ['en-IN'], description: '[ED-87, 0.8.0] The regional format the apps write dates and numbers in for this person: their own (`user.locale`), else the organisation\'s (`tenant.locale`). Use it with `Intl.DateTimeFormat` / `Intl.NumberFormat`.' }),
   });
   S_.Me.required.push('effective_language', 'effective_locale');
 
   // ---- User: the person's own choices (read-only here; set with PATCH /v1/auth/me)
-  S_.User.properties.language = ro(nstr({ maxLength: 10, examples: ['de'], description: '[ED-86, 0.8.0] The person\'s own language; `null` = the organisation\'s. Set by the person with `PATCH /v1/auth/me`.' }));
-  S_.User.properties.locale = { ...S_.User.properties.locale, description: 'The person\'s own regional format (BCP 47, ED-86): how dates and numbers are shown to them; `null` = the organisation\'s. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation\'s is used).' };
+  S_.User.properties.language = ro(nstr({ maxLength: 10, examples: ['de'], description: '[ED-87, 0.8.0] The person\'s own language; `null` = the organisation\'s. Set by the person with `PATCH /v1/auth/me`.' }));
+  S_.User.properties.locale = { ...S_.User.properties.locale, description: 'The person\'s own regional format (BCP 47, ED-87): how dates and numbers are shown to them; `null` = the organisation\'s. The person sets it with `PATCH /v1/auth/me` (a value of the list); a value written here that is not of the list is ignored (the organisation\'s is used).' };
 
   // ---- PATCH /v1/auth/me
   Object.assign(S_.MeUpdate.properties, {
-    language: nstr({ maxLength: 10, examples: ['de'], description: '[ED-86, 0.8.0] Your own language; `null` = the organisation\'s ("Same as the organisation"). ' + LANGUAGE_NOTE }),
-    locale: nstr({ maxLength: 35, examples: ['en-GB'], description: '[ED-86, 0.8.0] Your own regional format; `null` = the organisation\'s. ' + LOCALE_NOTE }),
+    language: nstr({ maxLength: 10, examples: ['de'], description: '[ED-87, 0.8.0] Your own language; `null` = the organisation\'s ("Same as the organisation"). ' + LANGUAGE_NOTE }),
+    locale: nstr({ maxLength: 35, examples: ['en-GB'], description: '[ED-87, 0.8.0] Your own regional format; `null` = the organisation\'s. ' + LOCALE_NOTE }),
   });
   {
     const op = doc.paths['/v1/auth/me'].patch;
     op.summary = 'Change your own preferences (time zone, language, regional format)';
-    op.description = op.description.replace('the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s).', 'the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-86) the language and the regional format of dates and numbers (`null` for any of them: the organisation\'s).').replace('the change of `timezone`', 'the change of `timezone`, `language`, `locale`').replace('(with `effective_time_zone`)', '(with `effective_time_zone`, `effective_language`, `effective_locale`)');
+    op.description = op.description.replace('the time zone the web and the phone app show times in, and the mails to them use (`null`: the organisation\'s).', 'the time zone the web and the phone app show times in, and the mails to them use; since 0.8.0 (ED-87) the language and the regional format of dates and numbers (`null` for any of them: the organisation\'s).').replace('the change of `timezone`', 'the change of `timezone`, `language`, `locale`').replace('(with `effective_time_zone`)', '(with `effective_time_zone`, `effective_language`, `effective_locale`)');
     op.responses['422'].description = 'Not a time zone of the list (`/timezone`), not a language of the list or not available (`/language`, code `language-not-available`), or not a regional format of the list (`/locale`).';
   }
 
   // ---- Settings > Organisation
   Object.assign(S_.OrganisationSettings.properties, {
-    language: en(LANG_CODES, { description: '[ED-86, 0.8.0] The organisation\'s default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.' }),
-    locale: str({ examples: ['en-IN'], description: '[ED-86, 0.8.0] The organisation\'s regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import\'s date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.' }),
+    language: en(LANG_CODES, { description: '[ED-87, 0.8.0] The organisation\'s default language (texts of the apps, the mails, the invoices); each person may choose their own. Organisations from before 0.8.0 start on `en`.' }),
+    locale: str({ examples: ['en-IN'], description: '[ED-87, 0.8.0] The organisation\'s regional format (BCP 47): how dates and numbers are written; each person may choose their own. It is also the default of an import\'s date and number format and the format of CSV exports in `regional` value format. Organisations from before 0.8.0 start on `en-IN`.' }),
   });
   S_.OrganisationSettings.required.push('language', 'locale');
   Object.assign(S_.OrganisationSettingsUpdate.properties, {
-    language: str({ maxLength: 10, examples: ['en'], description: '[ED-86, 0.8.0] Optional: left out, unchanged. ' + LANGUAGE_NOTE }),
-    locale: str({ maxLength: 35, examples: ['en-IN'], description: '[ED-86, 0.8.0] Optional: left out, unchanged. ' + LOCALE_NOTE }),
+    language: str({ maxLength: 10, examples: ['en'], description: '[ED-87, 0.8.0] Optional: left out, unchanged. ' + LANGUAGE_NOTE }),
+    locale: str({ maxLength: 35, examples: ['en-IN'], description: '[ED-87, 0.8.0] Optional: left out, unchanged. ' + LOCALE_NOTE }),
   });
   {
     const op = doc.paths['/v1/settings/organisation'].put;
     op.summary = 'Change the organisation\'s name, currency, time zone, language and regional format';
-    op.description += ' Since 0.8.0 (ED-86) also the default language and regional format (each left out = unchanged); a person\'s own choices come first for them.';
+    op.description += ' Since 0.8.0 (ED-87) also the default language and regional format (each left out = unchanged); a person\'s own choices come first for them.';
   }
 
   // ---- a new organisation's language and regional format (sign-up, Create an organisation, the operator console)
-  const NEW_LANGUAGE = str({ maxLength: 35, examples: ['en'], description: '[ED-86, 0.8.0] The new organisation\'s language (what the sign-up page shows). Left out: the first available language of the browser\'s `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.' });
-  const NEW_LOCALE = str({ maxLength: 35, examples: ['en-IN'], description: '[ED-86, 0.8.0] The new organisation\'s regional format. Left out: the first format of the list that the browser\'s `Accept-Language` names, else its language\'s usual one. Never refused: a value not of the list gives `en-IN`.' });
+  const NEW_LANGUAGE = str({ maxLength: 35, examples: ['en'], description: '[ED-87, 0.8.0] The new organisation\'s language (what the sign-up page shows). Left out: the first available language of the browser\'s `Accept-Language`. Never refused: a code not of the list, or a language not switched on, gives `en`.' });
+  const NEW_LOCALE = str({ maxLength: 35, examples: ['en-IN'], description: '[ED-87, 0.8.0] The new organisation\'s regional format. Left out: the first format of the list that the browser\'s `Accept-Language` names, else its language\'s usual one. Never refused: a value not of the list gives `en-IN`.' });
   for (const name of ['SignupOrganisationCreate', 'SignupCheckout', 'NewOrganisationCreate', 'OperatorOrganisationCreate']) {
     Object.assign(S_[name].properties, { language: NEW_LANGUAGE, locale: NEW_LOCALE });
   }
 
   // ---- CSV exports in the organisation's regional format
-  S_.ExportCreate.properties.value_format = en(['iso', 'regional'], { default: 'iso', description: '[ED-86, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation\'s regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.' });
-  S_.Export.properties.value_format = en(['iso', 'regional'], { description: '[ED-86, 0.8.0] The value format the export was requested with.' });
+  S_.ExportCreate.properties.value_format = en(['iso', 'regional'], { default: 'iso', description: '[ED-87, 0.8.0] How a CSV writes dates and numbers. `iso` (default, as before): machine format, `2026-12-15`, `2026-12-15T23:30:00.000+05:30`, `1234.50`. `regional`: the organisation\'s regional format (`tenant.locale`): its day order and separator (`15/12/2026`, `12/15/2026`, `15.12.2026`), times as `15/12/2026 23:30` in its time zone, its decimal separator without thousands separators (`1234,50`) and, when that separator is the comma, `;` between the columns (what spreadsheets of those regions expect). Text cells never change. Ignored for `xlsx` (typed cells). The full data export always stays ISO and UTC.' });
+  S_.Export.properties.value_format = en(['iso', 'regional'], { description: '[ED-87, 0.8.0] The value format the export was requested with.' });
 
   // ---- the operator switches the languages
   S_.OperatorLanguage = obj({
@@ -6391,14 +6631,14 @@ S_.Me.required.push('mfa_policy');
   }, [], { additionalProperties: false });
   addOp('/v1/operator/languages', 'get', {
     tag: 'Operator', id: 'listOperatorLanguages', summary: 'Languages', hasId: false, extensions: OPERATOR,
-    description: '[ED-86, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.',
+    description: '[ED-87, 0.8.0] The six languages of the product, which are switched on and which are marked beta, with the last change.',
     problems: { 401: OP_401 },
     success: { 200: okResp(200, 'The languages.', S('OperatorLanguageList'), { replay: false }) },
   });
   addOp('/v1/operator/languages/{code}', 'patch', {
     tag: 'Operator', id: 'updateOperatorLanguage', summary: 'Switch a language on or off', hasId: true, idem: 'none', conflict: false, extensions: OPERATOR,
     params: [{ name: 'code', in: 'path', required: true, schema: en(LANG_CODES), description: 'The language.' }],
-    description: '[ED-86, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation\'s language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).',
+    description: '[ED-87, 0.8.0] Switches a language on or off (`available`) and marks it beta or not. Switched on, the clients offer it at once (they carry its texts); switched off, nobody sees it any more: a person or organisation that chose it reads the organisation\'s language, else English (their choice is kept for when it comes back). English is the source language: always on, never beta (`422`). Audited in the operator audit log (`operator.language.updated`, before and after).',
     body: jsonBody(S('OperatorLanguageUpdate'), true, { available: true, beta: true }),
     problems: { 401: OP_401, 403: OP_403, 404: { codes: ['not-found'], text: 'Not a language of the product, or the operator console is off.' }, 422: { codes: ['validation'], text: 'English switched off or marked beta (`source-language`), or a malformed body.' } },
     success: { 200: okResp(200, 'The language.', S('OperatorLanguage'), { replay: false }) },

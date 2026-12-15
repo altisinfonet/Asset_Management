@@ -221,6 +221,32 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       await grant('c', inADay, false);
       await grant('d', inADay, true);
       await grant('e', new Date(Date.now() - 3_600_000).toISOString(), false);
+      // [ORG-INTL] ED-86: the organisation's country (as counted) and the paying country (billing details):
+      // a IN paid from IN, b US paid from DE (a head office abroad), c DE paid from DE, d IN with none, e not yet
+      // counted, paid from US
+      const countries: Array<[keyof typeof ids, string | null]> = [
+        ['a', 'IN'],
+        ['b', 'US'],
+        ['c', 'DE'],
+        ['d', 'IN'],
+        ['e', null],
+      ];
+      for (const [key, country] of countries) {
+        await ownerSql(`update identity.tenant_overview set country = $2 where tenant_id = $1`, [
+          ids[key],
+          country,
+        ]);
+      }
+      const payer = (key: keyof typeof ids, country: string, state: string | null) =>
+        ownerSql(
+          `insert into identity.billing_profile (tenant_id, legal_name, address_line1, city, country, state_code, updated_by)
+           values ($1, 'Payer', '1 Street', 'City', $2, $3, 'test')`,
+          [ids[key], country, state],
+        );
+      await payer('a', 'IN', '19');
+      await payer('b', 'DE', null);
+      await payer('c', 'DE', null);
+      await payer('e', 'US', null);
     });
 
     afterAll(async () => {
@@ -383,6 +409,30 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       expect([other.status, other.body.code]).toEqual([400, 'invalid-cursor']);
     });
 
+    it('shows and filters the country and the paying country (ED-86)', async () => {
+      const res = await get(`/v1/operator/organisations?q=${token}&sort=name`);
+      expect(res.status, res.raw).toBe(200);
+      expect(
+        (res.body.data as Array<{ country: string | null; paying_country: string | null }>).map(
+          (o) => [o.country, o.paying_country],
+        ),
+      ).toEqual([
+        ['IN', 'IN'],
+        ['US', 'DE'],
+        ['DE', 'DE'],
+        ['IN', null],
+        [null, 'US'],
+      ]);
+      expect(await list('country=IN&sort=name')).toEqual(['a', 'd']);
+      expect(await list('country=US,DE&sort=name')).toEqual(['b', 'c']);
+      expect(await list('paying_country=DE&sort=name')).toEqual(['b', 'c']);
+      expect(await list('paying_country=none&sort=name')).toEqual(['d']);
+      expect(await list('paying_country=none,US&sort=name')).toEqual(['d', 'e']);
+      // two different questions: where the organisation is, and who pays
+      expect(await list('country=US&paying_country=DE')).toEqual(['b']);
+      expect(await list('country=DE&paying_country=IN')).toEqual([]);
+    });
+
     it('refuses a bad value with the parameter named', async () => {
       for (const [params, pointer] of [
         ['status=closed', 'query:status'],
@@ -401,6 +451,10 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         ['limit=0', 'query:limit'],
         ['limit=201', 'query:limit'],
         ['include_total=yes', 'query:include_total'],
+        ['country=in', 'query:country'],
+        ['country=XX', 'query:country'],
+        ['country=none', 'query:country'],
+        ['paying_country=India', 'query:paying_country'],
       ] as const) {
         const res = await get(`/v1/operator/organisations?${params}`);
         expect([res.status, res.body.code], params).toEqual([400, 'bad-request']);

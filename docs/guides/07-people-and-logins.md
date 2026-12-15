@@ -230,7 +230,7 @@ follows what an Administrator set in **Settings**, **Organisation**. Your langua
 the e-mails sent to you; your date and number format is how dates and numbers are written for you (15/12/2026 or
 12/15/2026, 1,234.50 or 1.234,50). Nothing stored changes, and colleagues keep their own. Only English is available
 for now; more languages appear in the list as soon as they are ready. See guide
-[27](27-language-and-regional-format.md).
+[28](28-language-and-regional-format.md).
 
 ### Signing in: passwords and lockout
 

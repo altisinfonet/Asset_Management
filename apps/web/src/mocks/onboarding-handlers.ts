@@ -1,5 +1,12 @@
 import type { components } from '@assettracker/api-client';
-import { DEFAULT_TIME_ZONE, initialTimeZone, normaliseTimeZone } from '@assettracker/schemas';
+import {
+  DEFAULT_TIME_ZONE,
+  initialCountry,
+  initialTimeZone,
+  isCountryCode,
+  normaliseTimeZone,
+  organisationDefaults,
+} from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { MOCK_FRESH_TENANT } from './fixtures';
 import { checkRegional, organisationRegional, setOrganisationRegional } from './language-handlers';
@@ -28,6 +35,10 @@ interface OrgRecord {
   base_currency: string;
   /** ED-84: the organisation's time zone (records saved before 0.6.9 have none: Asia/Kolkata). */
   time_zone?: string;
+  /** [ORG-INTL] ED-86 (records saved before 0.8.0 have none: India, Monday, April). */
+  country?: string;
+  first_day_of_week?: number;
+  financial_year_start_month?: number;
   version: number;
   guide: Onboarding;
 }
@@ -99,10 +110,15 @@ function recordOf(org: { key: string; name: string }): OrgRecord {
  * ED-78: an organisation the mock's sign-up (or Create an organisation) just made: its Administrator gets the set-up
  * guide, like the real bootstrap's.
  */
-export function markNewOrganisation(name: string, timeZone?: unknown): void {
+export function markNewOrganisation(name: string, timeZone?: unknown, country?: unknown): void {
+  // ED-86: the creating browser's country (else India) and what follows from it
+  const { base_currency, ...intl } = organisationDefaults(
+    initialCountry(typeof country === 'string' ? country : null),
+  );
   all()[name] = {
     name,
-    base_currency: 'USD',
+    base_currency,
+    ...intl,
     // ED-84: the creating browser's zone when it is one of the list, else Asia/Kolkata
     time_zone: initialTimeZone(typeof timeZone === 'string' ? timeZone : null),
     version: 1,
@@ -113,6 +129,29 @@ export function markNewOrganisation(name: string, timeZone?: unknown): void {
 
 const zoneOf = (record: OrgRecord) => record.time_zone ?? DEFAULT_TIME_ZONE;
 
+/** [ORG-INTL] ED-86: an organisation of the mock from before 0.8.0 is in India, its weeks start on Monday. */
+const intlOf = (record: OrgRecord) => ({
+  country: record.country ?? 'IN',
+  first_day_of_week: record.first_day_of_week ?? 1,
+  financial_year_start_month: record.financial_year_start_month ?? 4,
+});
+
+const settingsOf = (record: OrgRecord) => ({
+  name: record.name,
+  base_currency: record.base_currency,
+  time_zone: zoneOf(record),
+  ...intlOf(record),
+});
+
+/** ED-86: the country, first day of the week and financial year of the mock session's organisation. */
+export function currentOrganisationIntl(): ReturnType<typeof intlOf> {
+  const org = currentOrganisation();
+  const record = org ? all()[org.key] : undefined;
+  return record
+    ? intlOf(record)
+    : { country: 'IN', first_day_of_week: 1, financial_year_start_month: 4 };
+}
+
 /** ED-84: the time zone of the organisation of the mock session (Asia/Kolkata when not known). */
 export function currentOrganisationTimeZone(): string {
   const org = currentOrganisation();
@@ -121,13 +160,9 @@ export function currentOrganisationTimeZone(): string {
 }
 
 /** The name and currency `GET /v1/auth/me` shows (after a change through Settings or the guide). */
-export function organisationOverride(
-  key: string,
-): { name: string; base_currency: string; time_zone: string } | undefined {
+export function organisationOverride(key: string): ReturnType<typeof settingsOf> | undefined {
   const record = all()[key];
-  return record
-    ? { name: record.name, base_currency: record.base_currency, time_zone: zoneOf(record) }
-    : undefined;
+  return record ? settingsOf(record) : undefined;
 }
 
 const now = () => new Date().toISOString();
@@ -198,14 +233,9 @@ export const onboardingHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     const org = currentOrganisation()!;
     const record = recordOf(org);
+    // [LOCALE] ED-87: the organisation's language and regional format
     return HttpResponse.json(
-      {
-        name: record.name,
-        base_currency: record.base_currency,
-        time_zone: zoneOf(record),
-        // ED-86
-        ...organisationRegional(org.key),
-      },
+      { ...settingsOf(record), ...organisationRegional(org.key) },
       { headers: { etag: etagOf(record.version) } },
     );
   }),
@@ -243,32 +273,48 @@ export const onboardingHandlers: HttpHandler[] = [
         });
       } else zone = normalised;
     }
-    // ED-86: optional; left out = unchanged
+    // [ORG-INTL] ED-86: optional; left out = unchanged
+    const intl = intlOf(record);
+    if (body?.country !== undefined) {
+      if (typeof body.country === 'string' && isCountryCode(body.country))
+        intl.country = body.country;
+      else {
+        errors.push({
+          pointer: '/country',
+          message: 'This is not a country code we know (ISO 3166-1 alpha-2).',
+        });
+      }
+    }
+    for (const [key, max] of [
+      ['first_day_of_week', 7],
+      ['financial_year_start_month', 12],
+    ] as const) {
+      const v = body?.[key];
+      if (v === undefined) continue;
+      if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max) intl[key] = v;
+      else errors.push({ pointer: `/${key}`, message: `Too big or too small: 1 to ${max}.` });
+    }
+    // [LOCALE] ED-87: optional; left out = unchanged
     const regional = checkRegional(body ?? {}, false);
     errors.push(...regional.errors);
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
-    const before = organisationRegional(org.key);
+    const beforeRegional = organisationRegional(org.key);
     const nextRegional = {
-      language: regional.language ?? before.language,
-      locale: regional.locale ?? before.locale,
+      language: regional.language ?? beforeRegional.language,
+      locale: regional.locale ?? beforeRegional.locale,
     };
     const regionalChanged =
-      nextRegional.language !== before.language || nextRegional.locale !== before.locale;
-    if (
-      name !== record.name ||
-      currency !== record.base_currency ||
-      zone !== zoneOf(record) ||
-      regionalChanged
-    ) {
-      record.name = name;
-      record.base_currency = currency;
-      record.time_zone = zone;
+      nextRegional.language !== beforeRegional.language ||
+      nextRegional.locale !== beforeRegional.locale;
+    const before = JSON.stringify(settingsOf(record));
+    Object.assign(record, { name, base_currency: currency, time_zone: zone, ...intl });
+    if (JSON.stringify(settingsOf(record)) !== before || regionalChanged) {
       record.version += 1;
       if (regionalChanged) setOrganisationRegional(org.key, nextRegional);
       save();
     }
     return HttpResponse.json(
-      { name: record.name, base_currency: record.base_currency, time_zone: zone, ...nextRegional },
+      { ...settingsOf(record), ...nextRegional },
       { headers: { etag: etagOf(record.version) } },
     );
   }),

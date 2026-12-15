@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n';
 import { type PreviewLine, previewDates, previewNumbers } from '@/lib/imports/formats';
 
 /**
- * ED-86: how the import will read the file's dates and numbers with the formats chosen above, on the first values of
+ * ED-87: how the import will read the file's dates and numbers with the formats chosen above, on the first values of
  * the file. A day is written with its month's NAME ("3 April 2026") and a number in the person's own format, so the
  * reading cannot be mistaken; a date that can be read two ways is shown as such, never guessed.
  */

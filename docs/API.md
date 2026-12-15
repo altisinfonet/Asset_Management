@@ -413,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **365 operations on 266 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **368 operations on 269 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -882,7 +882,7 @@ The organisation's own name and currency, and its first-run set-up guide with th
 | GET    | `/v1/plan/invoices/{id}/pdf`                         | `organisation:manage` | -        | Download an invoice (PDF)                                                         |
 | POST   | `/v1/plan/subscription/approve-renewal`              | `organisation:manage` | -        | Approve and pay the renewal                                                       |
 | POST   | `/v1/plan/subscription/cancel`                       | `organisation:manage` | -        | Cancel the card subscription at the end of the period                             |
-| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's name, currency and time zone                               |
+| GET    | `/v1/settings/organisation`                          | `organisation:manage` | -        | Get the organisation's settings                                                   |
 | PUT    | `/v1/settings/organisation`                          | `organisation:manage` | If-Match | Change the organisation's name, currency, time zone, language and regional format |
 | GET    | `/v1/settings/support-access`                        | `organisation:manage` | -        | Support access: the grant, past grants and support sessions                       |
 | POST   | `/v1/settings/support-access`                        | `organisation:manage` | -        | Grant support access                                                              |
@@ -900,6 +900,7 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | POST   | `/v1/operator/auth/login`                                     | public                   | -        | Operator sign-in (password and authenticator code) |
 | POST   | `/v1/operator/auth/logout`                                    | operator session (ED-58) | -        | Operator sign-out                                  |
 | GET    | `/v1/operator/auth/me`                                        | operator session (ED-58) | -        | Current operator                                   |
+| PUT    | `/v1/operator/country-currencies`                             | operator session (ED-58) | -        | Set the currency of paying countries               |
 | GET    | `/v1/operator/funnel`                                         | operator session (ED-58) | -        | The sign-up activation funnel                      |
 | GET    | `/v1/operator/languages`                                      | operator session (ED-58) | -        | Languages                                          |
 | PATCH  | `/v1/operator/languages/{code}`                               | operator session (ED-58) | -        | Switch a language on or off                        |
@@ -923,6 +924,8 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | POST   | `/v1/operator/payment-providers/{id}/test`                    | operator session (ED-58) | -        | Test the connection                                |
 | GET    | `/v1/operator/payment-routing`                                | operator session (ED-58) | -        | Payment routing rules                              |
 | PUT    | `/v1/operator/payment-routing`                                | operator session (ED-58) | -        | Set the payment routing rules                      |
+| GET    | `/v1/operator/prices`                                         | operator session (ED-58) | -        | The price list                                     |
+| PUT    | `/v1/operator/prices/{currency}`                              | operator session (ED-58) | -        | Set the prices of a currency                       |
 | GET    | `/v1/operator/support-grants`                                 | operator session (ED-58) | -        | Organisations that granted support access          |
 | GET    | `/v1/operator/support-requests`                               | operator session (ED-58) | -        | Contact support messages of every organisation     |
 | GET    | `/v1/operator/support-sessions`                               | operator session (ED-58) | -        | Recent support sessions                            |

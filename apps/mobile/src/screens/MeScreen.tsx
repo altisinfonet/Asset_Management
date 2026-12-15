@@ -135,7 +135,7 @@ export function MeScreen({
       <Card style={{ paddingVertical: t.space[1] }}>
         <ListItem
           title={i18n.t('me.organisation.title')}
-          subtitle={me?.tenant.name ?? null}
+          subtitle={organisationSubtitle(me)}
           icon="briefcase"
           iconColor={t.colors.violet.text}
           {...(canSwitch
@@ -443,4 +443,21 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
   const rows: T[][] = [];
   for (let i = 0; i < items.length; i += size) rows.push(items.slice(i, i + size));
   return rows;
+}
+
+/**
+ * [ORG-INTL] ED-86: the organisation's name and its country (`Acme School · India`); the country's name in the
+ * phone's language where the JavaScript engine has `Intl.DisplayNames`, else its ISO code.
+ */
+export function organisationSubtitle(me: Me | null | undefined): string | null {
+  if (!me) return null;
+  const country = me.tenant.country;
+  if (!country) return me.tenant.name;
+  let name = country;
+  try {
+    name = new Intl.DisplayNames(undefined, { type: 'region' }).of(country) ?? country;
+  } catch {
+    name = country;
+  }
+  return `${me.tenant.name} · ${name}`;
 }

@@ -12,7 +12,7 @@ function formatTag(locale: string | null | undefined): string {
 
 /**
  * ED-84: an instant in a mail, in the RECIPIENT's time zone (their own, else their organisation's), with the zone
- * named: `11 Dec 2026, 23:30 (Asia/Kolkata)`. ED-86: written in the recipient's regional format (their own, else the
+ * named: `11 Dec 2026, 23:30 (Asia/Kolkata)`. ED-87: written in the recipient's regional format (their own, else the
  * organisation's: `en-IN` gives `11 Dec 2026, 23:30`, `de-DE` gives `11.12.2026, 23:30`).
  */
 export function mailTime(at: Date, zone: string, locale?: string | null): string {
@@ -25,7 +25,7 @@ export function mailTime(at: Date, zone: string, locale?: string | null): string
   return `${text} (${zone})`;
 }
 
-/** ED-86: a calendar day (`YYYY-MM-DD`, or a date's UTC day) in a regional format: `15 Dec 2026`, `15.12.2026`. */
+/** ED-87: a calendar day (`YYYY-MM-DD`, or a date's UTC day) in a regional format: `15 Dec 2026`, `15.12.2026`. */
 export function mailDate(day: Date | string, locale?: string | null): string {
   const iso = typeof day === 'string' ? day.slice(0, 10) : day.toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return String(day);
@@ -36,7 +36,7 @@ export function mailDate(day: Date | string, locale?: string | null): string {
 }
 
 /**
- * ED-86: an amount in minor units with its currency code, in a regional format: `INR 4,128.82` (`en-IN`, lakh
+ * ED-87: an amount in minor units with its currency code, in a regional format: `INR 4,128.82` (`en-IN`, lakh
  * grouping), `EUR 1.234,50` (`de-DE`). The code, not a symbol: a mail may be read where `$` is not one's own dollar.
  */
 export function mailMoney(amountMinor: number, currency: string, locale?: string | null): string {
@@ -57,7 +57,7 @@ export function mailMoney(amountMinor: number, currency: string, locale?: string
 }
 
 /**
- * ED-84: the recipient's calendar day of an instant, for "on {date}" texts. ED-86: in the recipient's regional format
+ * ED-84: the recipient's calendar day of an instant, for "on {date}" texts. ED-87: in the recipient's regional format
  * (`11 Dec 2026` in `en-IN`, `11.12.2026` in `de-DE`); without a locale the plain `YYYY-MM-DD` of before.
  */
 export function mailDay(at: Date, zone: string, locale?: string | null): string {

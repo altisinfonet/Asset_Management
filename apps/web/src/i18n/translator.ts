@@ -5,12 +5,12 @@ export type TranslationValues = Record<string, string | number>;
 
 export interface I18nConfig {
   /**
-   * BCP 47 locale used for formatting dates and numbers (ED-86: the person's effective REGIONAL FORMAT, `en-IN`,
+   * BCP 47 locale used for formatting dates and numbers (ED-87: the person's effective REGIONAL FORMAT, `en-IN`,
    * `de-DE`...).
    */
   locale: string;
   /**
-   * ED-86: the language of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`): its catalogue and its plural rules. When
+   * ED-87: the language of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`): its catalogue and its plural rules. When
    * omitted, the language of `locale`.
    */
   language?: string;
@@ -62,7 +62,7 @@ function pluralRules(tag: string): Intl.PluralRules {
 }
 
 /**
- * Build a translator. `messages` is the catalogue of the language (ED-86: a translation, nested like the English
+ * Build a translator. `messages` is the catalogue of the language (ED-87: a translation, nested like the English
  * one); ANY key it lacks is taken from the English catalogue, and a key missing there too returns the key itself
  * (visible in the UI and caught by the catalogue test) rather than throwing. Plurals: `key_<category>` by the
  * language's own rules (`_one`, `_few`, `_many`... for Arabic), then its `key_other`, then English.

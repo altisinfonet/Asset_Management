@@ -91,7 +91,7 @@ function exportDto(
     id: r.id,
     resource: r.resource,
     format: r.format,
-    // ED-86: iso (machine format) or regional (the organisation's regional format; CSV only)
+    // ED-87: iso (machine format) or regional (the organisation's regional format; CSV only)
     value_format: r.value_format,
     status: expired ? 'expired' : r.status,
     filters: r.filters,

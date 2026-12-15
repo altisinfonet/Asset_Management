@@ -7,7 +7,7 @@
  * (`stripFormulaGuard`), so an export re-imports to the same values.
  */
 /**
- * ED-86: a number or a day already written in a regional format (`1234,5`, `15.12.2026`): written as it is, never
+ * ED-87: a number or a day already written in a regional format (`1234,5`, `15.12.2026`): written as it is, never
  * guarded or reformatted (only the regional value format of a CSV export makes one).
  */
 export interface RawCell {
@@ -64,7 +64,7 @@ export class CsvWriter {
   private bytes = 0;
   rows = 0;
 
-  /** ED-86: `;` for a regional format whose decimal separator is the comma (what its spreadsheets expect). */
+  /** ED-87: `;` for a regional format whose decimal separator is the comma (what its spreadsheets expect). */
   constructor(
     header: readonly string[],
     private readonly delimiter = ',',

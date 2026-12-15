@@ -34,7 +34,7 @@ export class NotificationDigest {
     const waiting = await tx.$queryRaw<Array<{ user_id: string }>>`
       select distinct user_id from app.notification where email_state = 'pending_digest'`;
     let mails = 0;
-    // ED-86: each person's language and regional format, else the organisation's
+    // ED-87: each person's language and regional format, else the organisation's
     const organisation = await tx.tenant.findFirst({ select: { language: true, locale: true } });
     const available = await availableLanguages(tx);
     for (const { user_id: userId } of waiting) {

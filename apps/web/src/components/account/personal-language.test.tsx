@@ -21,7 +21,7 @@ function Probe() {
   );
 }
 
-describe('Account: your own language and regional format (ED-86)', () => {
+describe('Account: your own language and regional format (ED-87)', () => {
   beforeEach(() => {
     resetRouter();
     seedSession(MOCK_ACCOUNTS.owner);

@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { useAnonymousRegional, useLanguages } from '@/lib/languages';
 
 /**
- * ED-86: the language of the pages before sign-in (sign-in, sign-up, password reset...): the browser's by default; a
+ * ED-87: the language of the pages before sign-in (sign-in, sign-up, password reset...): the browser's by default; a
  * choice here is remembered in this browser. Once signed in, the person's own language (Account) or the
  * organisation's applies instead, so the switcher is not shown then.
  */

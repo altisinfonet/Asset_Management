@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFormSubmitter } from '@/lib/plan/hosted-checkout';
-import { mockHostedResult } from '@/mocks/plan-handlers';
+import { MOCK_CHOICE_PROVIDERS, mockHostedResult } from '@/mocks/plan-handlers';
 import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter } from '@/test/navigation';
@@ -233,7 +233,7 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     await expectNoA11yViolations(container);
   });
 
-  it('an offer without a price says "Prices are not set yet" and has no buy button', async () => {
+  it('an offer without a price says it is not available in the currency and has no buy button', async () => {
     setMockPlan({
       key: 'free',
       provider: 'razorpay',
@@ -243,7 +243,9 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     seedSession();
     renderApp(<PlanScreen />);
     const pro = await screen.findByTestId('plan-offer-pro');
-    expect(within(pro).getByTestId('plan-offer-price')).toHaveTextContent('Prices are not set yet');
+    expect(within(pro).getByTestId('plan-offer-price')).toHaveTextContent(
+      'Not available in your currency (INR)',
+    );
     expect(within(pro).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Upgrade to Starter' })).toBeEnabled();
   });
@@ -287,6 +289,59 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(screen.getByTestId('plan-payment-method')).toHaveTextContent(
       'Paid with UPI AutoPay (success@razorpay)',
     );
+  });
+
+  it('0.8.0: the customer chooses the provider (the first preselected); its methods and mobile number follow; the choice is sent', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      providers: MOCK_CHOICE_PROVIDERS,
+    });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    const providers = await screen.findByTestId('payment-provider-choice');
+    expect(screen.getByRole('group', { name: 'Pay with' })).toBe(providers);
+    expect(within(providers).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
+    expect(within(providers).getByTestId('payment-provider-razorpay')).toHaveTextContent(
+      'RazorpaySuggestedCard or UPI AutoPay',
+    );
+    expect(within(providers).getByTestId('payment-provider-payu')).toHaveTextContent(
+      'PayUUPI AutoPayNeeds your mobile number',
+    );
+    // Razorpay takes both: the card / UPI AutoPay choice shows
+    expect(screen.getByTestId('payment-method-choice')).toBeVisible();
+    await expectNoA11yViolations(container);
+    // PayU takes UPI AutoPay only: no method choice; its number comes from the billing details
+    await userEvent.click(within(providers).getByRole('radio', { name: /PayU/ }));
+    expect(screen.queryByTestId('payment-method-choice')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Upgrade to Starter' }));
+    expect(await screen.findByText('You are now on the Starter plan.')).toBeVisible();
+    const state = JSON.parse(window.localStorage.getItem('at-mock-plan') ?? '{}');
+    expect(state.lastProvider).toBe(MOCK_CHOICE_PROVIDERS[2]!.id);
+  });
+
+  it('0.8.0: with one provider nothing to choose; a plan without a price in the currency is not available', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      currency: 'EUR',
+      razorpayPrices: {
+        starter: { monthly: 3900, yearly: 39000 },
+        pro: { monthly: null, yearly: null },
+      },
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const pro = await screen.findByTestId('plan-offer-pro');
+    expect(within(pro).getByTestId('plan-offer-price')).toHaveTextContent(
+      'Not available in your currency (EUR)',
+    );
+    expect(
+      within(screen.getByTestId('plan-offer-starter')).getByTestId('plan-offer-price'),
+    ).toHaveTextContent(/€39(\.00)?/);
+    expect(screen.queryByTestId('payment-provider-choice')).toBeNull();
   });
 
   it('0.7.1: without a mobile number card is not offered and the page says where to add one', async () => {
@@ -414,6 +469,27 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(screen.getByTestId('plan-subscription-state')).toHaveTextContent('Paid');
     expect(screen.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
     expect(screen.getByTestId('plan-payment-method')).toHaveTextContent('UPI AutoPay');
+  });
+
+  it('0.8.0: "Approve your renewal" offers the subscription\'s provider first, or another one, and sends the choice', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      interval: 'yearly',
+      assetsInUse: 30,
+      subscription: 'approval_required',
+      providers: MOCK_CHOICE_PROVIDERS.slice(0, 2),
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const notice = await screen.findByTestId('plan-approve-renewal');
+    const providers = within(notice).getByTestId('payment-provider-choice');
+    expect(within(providers).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
+    await userEvent.click(within(providers).getByRole('radio', { name: /Cashfree Payments/ }));
+    await userEvent.click(within(notice).getByRole('button', { name: 'Approve and pay' }));
+    expect(await screen.findByText('Thank you: your plan is renewed.')).toBeVisible();
+    const state = JSON.parse(window.localStorage.getItem('at-mock-plan') ?? '{}');
+    expect(state.lastProvider).toBe(MOCK_CHOICE_PROVIDERS[1]!.id);
   });
 
   it('closing the checkout of a renewal approval says nothing was paid', async () => {
@@ -620,7 +696,10 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     const legal = await within(card).findByRole('textbox', { name: /^Legal name/ });
     expect(legal).toHaveValue('Oak Valley School Trust');
     expect(within(card).getByRole('textbox', { name: /^GSTIN/ })).toHaveValue('19AAACR5055K1Z4');
-    expect(within(card).getByRole('combobox', { name: /^Country/ })).toHaveTextContent('India');
+    // ED-86: the payer's country, searchable
+    expect(within(card).getByRole('combobox', { name: /^Country of the payer/ })).toHaveValue(
+      'India',
+    );
     expect(
       within(card).getByRole('combobox', { name: /^State \(place of supply\)/ }),
     ).toHaveTextContent('West Bengal (19)');

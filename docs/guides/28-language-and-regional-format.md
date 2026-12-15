@@ -5,7 +5,7 @@ buttons, the pages, the e-mails and the invoices. The **regional format** is how
 or 12/15/2026, 1,234.50 or 1.234,50. The organisation has a default for both, and everybody can choose their own. This
 guide explains both, with examples.
 
-- Written for **version 0.8.0** (ED-86, plan decision 37).
+- Written for **version 0.8.0** (ED-87, plan decision 37).
 - **For now everything is in English.** Hindi, Spanish, French, German and Arabic follow; each one appears in the
   language lists as soon as it is ready, without an app update. Until then the regional format is what you can change.
 - The organisation's settings are changed by an Administrator; everybody can choose their own.
@@ -23,6 +23,9 @@ The set-up guide asks for them too (guide [12](12-set-up-your-organisation.md)).
 
 A new organisation starts on the language and the regional format of the browser it was created in (when that language
 is available; else English). Organisations that existed before 0.8.0 start on **English** and **English (India)**.
+When you choose another **Country** in the same form (guide [27](27-country-week-and-financial-year.md)), a blue note
+suggests that country's usual format, for example **German (Germany)** for Germany, with a **Use** button; nothing
+changes until you press it and save.
 
 | Regional format | 15 December 2026 | One thousand two hundred and thirty-four and a half |
 | --- | --- | --- |

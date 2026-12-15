@@ -1,4 +1,9 @@
-import { normaliseLanguage, normaliseLocale, normaliseTimeZone } from '@assettracker/schemas';
+import {
+  isCountryCode,
+  normaliseLanguage,
+  normaliseLocale,
+  normaliseTimeZone,
+} from '@assettracker/schemas';
 import { z } from 'zod';
 
 /** The steps of the first-run set-up guide, in the order the web shows them (M4-TOPS-03, ED-60). */
@@ -58,7 +63,7 @@ export const timeZoneSchema = z
   )
   .transform((v) => normaliseTimeZone(v)!);
 
-// [LOCALE] ED-86: the organisation's default language (a code of the list; the service checks it is switched on) and
+// [LOCALE] ED-87: the organisation's default language (a code of the list; the service checks it is switched on) and
 // regional format (a BCP 47 tag of the list, stored under its canonical case); anything else is a `422`.
 export const organisationLanguageSchema = z
   .string()
@@ -78,10 +83,22 @@ export const organisationLocaleSchema = z
     'This is not a regional format we know: use one of the list, such as en-IN, en-GB or de-DE.',
   )
   .transform((v) => normaliseLocale(v)!);
+// [ORG-INTL] BEGIN 0.8.0 (ED-86): the organisation's country, first day of the week and financial year start
+const organisationIntlShape = {
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/, 'Use a two-letter ISO 3166-1 country code in capitals, for example IN.')
+    .refine(isCountryCode, 'This is not a country code we know (ISO 3166-1 alpha-2).')
+    .optional(),
+  first_day_of_week: z.number().int().min(1).max(7).optional(),
+  financial_year_start_month: z.number().int().min(1).max(12).optional(),
+};
+// [ORG-INTL] END
 
 /**
  * `PUT /v1/settings/organisation`: the organisation's name and currency (both required) and, since 0.6.9, its time
- * zone (optional: left out = unchanged, so a client written before 0.6.9 keeps working).
+ * zone (optional: left out = unchanged, so a client written before 0.6.9 keeps working); since 0.8.0 its country, first
+ * day of the week and financial year start (each optional the same way).
  */
 export const organisationSettingsSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
@@ -90,8 +107,9 @@ export const organisationSettingsSchema = z.strictObject({
     .regex(/^[A-Z]{3}$/, 'Use a three-letter ISO 4217 code in capitals, for example USD.')
     .refine(isKnownCurrency, 'This is not a currency code we know (ISO 4217).'),
   time_zone: timeZoneSchema.optional(),
-  // ED-86 (0.8.0): optional, left out = unchanged
+  // ED-87 (0.8.0): optional, left out = unchanged
   language: organisationLanguageSchema.optional(),
   locale: organisationLocaleSchema.optional(),
+  ...organisationIntlShape,
 });
 export type OrganisationSettingsInput = z.output<typeof organisationSettingsSchema>;

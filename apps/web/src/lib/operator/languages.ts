@@ -1,7 +1,7 @@
 import type { components } from '@assettracker/api-client';
 import { operatorHttp } from './api';
 
-/** The operator console's Languages page (ED-86): which languages customers may choose, and which are beta. */
+/** The operator console's Languages page (ED-87): which languages customers may choose, and which are beta. */
 export type OperatorLanguage = components['schemas']['OperatorLanguage'];
 
 export const operatorLanguagesApi = {

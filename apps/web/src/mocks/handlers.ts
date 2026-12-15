@@ -41,6 +41,7 @@ import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
 import { operatorSupportRequestHandlers } from './operator-support-requests';
 import { operatorPaymentProviderHandlers } from './operator-payment-providers';
+import { operatorPriceHandlers } from './operator-prices';
 import {
   checkRegional,
   languageHandlers,
@@ -114,7 +115,7 @@ function toUser(user: MockUser): User {
     display_name: user.display_name,
     status: 'active',
     timezone: personalZone(user.email),
-    // ED-86: the person's own language and regional format (null = the organisation's)
+    // ED-87: the person's own language and regional format (null = the organisation's)
     language: personalRegional(user.email).language,
     locale: personalRegional(user.email).locale,
     role_assignments: assignmentsOf(user),
@@ -136,7 +137,7 @@ function buildMe(account: MockUser): Me {
   const regional = meRegional(user.email, key);
   return {
     user: toUser(user),
-    // ED-86: the language and regional format the app shows (own, else the organisation's)
+    // ED-87: the language and regional format the app shows (own, else the organisation's)
     effective_language: regional.effective_language as Me['effective_language'],
     effective_locale: regional.effective_locale,
     // ED-84: the zone the app shows times in (the person's own, else the organisation's)
@@ -148,6 +149,10 @@ function buildMe(account: MockUser): Me {
       name: override?.name ?? organisation?.name ?? user.tenantName,
       base_currency: override?.base_currency ?? 'USD',
       time_zone: organisationZone,
+      // [ORG-INTL] ED-86: the mock's organisations are in India, their weeks start on Monday (as before 0.8.0)
+      country: override?.country ?? 'IN',
+      first_day_of_week: override?.first_day_of_week ?? 1,
+      financial_year_start_month: override?.financial_year_start_month ?? 4,
       language: regional.organisation.language as Me['tenant']['language'],
       locale: regional.organisation.locale,
       branding: { logo_url: null, accent_color: null },
@@ -389,6 +394,8 @@ export const handlers: HttpHandler[] = [
   ...operatorSupportRequestHandlers,
   // ED-85: the payment providers and the routing rules of the operator console
   ...operatorPaymentProviderHandlers,
+  // 0.8.0 (ED-88): the price list per currency and the currency of each paying country
+  ...operatorPriceHandlers,
   ...languageHandlers,
   ...onboardingHandlers,
   ...dataExportHandlers,
@@ -562,7 +569,7 @@ export const handlers: HttpHandler[] = [
         state.timezones = { ...state.timezones, [guard.user.email.toLowerCase()]: zone };
       });
     }
-    // ED-86: the person's own language and regional format
+    // ED-87: the person's own language and regional format
     const regional = checkRegional(body, true);
     if (regional.errors.length > 0) {
       return problem(422, 'validation', 'Validation failed', { errors: regional.errors });

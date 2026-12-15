@@ -15,6 +15,9 @@ export function homeMetadata(lang: SiteLanguage) {
   });
 }
 
+/** The card's buttons may wrap: "Enregistrer une réparation" is longer than half the card. */
+const WRAP = 'h-auto! min-h-10 whitespace-normal! py-1.5 text-center leading-tight';
+
 /** A small drawing of a scanned asset card (decorative). */
 function HeroCard({ t }: { t: SiteTranslator['t'] }) {
   return (
@@ -41,8 +44,8 @@ function HeroCard({ t }: { t: SiteTranslator['t'] }) {
           </div>
         </dl>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <span className={buttonClass('primary')}>{t('home.card.checkOut')}</span>
-          <span className={buttonClass('secondary')}>{t('home.card.logRepair')}</span>
+          <span className={`${buttonClass('primary')} ${WRAP}`}>{t('home.card.checkOut')}</span>
+          <span className={`${buttonClass('secondary')} ${WRAP}`}>{t('home.card.logRepair')}</span>
         </div>
       </div>
       <div className="absolute -left-4 -top-5 hidden rounded-xl border border-border bg-surface px-3 py-2 text-sm shadow-md sm:block">

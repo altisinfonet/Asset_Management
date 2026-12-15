@@ -55,7 +55,7 @@ export function ContactView({ lang }: { lang: SiteLanguage }) {
             <p className="mt-4">
               <a
                 href={appLinks.help}
-                className={`${buttonClass('secondary')} h-auto min-h-10 whitespace-normal py-2 text-center`}
+                className={`${buttonClass('secondary')} h-auto! min-h-10 whitespace-normal! py-2 text-center`}
                 data-testid="contact-app-help"
               >
                 {t('contact.customerLink')}

@@ -190,6 +190,9 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   // which provider each organisation's subscription, mandate and payments use (and the counts that refuse a removal)
   'identity.payment_provider': ['SELECT', 'INSERT', 'UPDATE'],
   'identity.payment_route': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  // plan decision 37 (ED-88, migration 0798): the Prices page writes the price list and the currency of a paying country
+  'identity.plan_price': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.billing_currency_rule': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   'identity.plan_subscription': ['SELECT'],
   'identity.payment_mandate': ['SELECT'],
   'identity.billing_payment': ['SELECT'],
@@ -263,6 +266,9 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // mandates, payments, webhook events, billing profiles, invoice series and invoices are written
     'identity.payment_provider': ['SELECT'],
     'identity.payment_route': ['SELECT'],
+    // plan decision 37 (ED-88, migration 0798): checkouts, the plan page and the renewals read the price list
+    'identity.plan_price': ['SELECT'],
+    'identity.billing_currency_rule': ['SELECT'],
     'identity.plan_subscription': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.payment_mandate': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.billing_payment': ['SELECT', 'INSERT', 'UPDATE'],

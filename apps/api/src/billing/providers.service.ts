@@ -59,9 +59,9 @@ const BUILTIN_FAKE_LABEL = 'Built-in test provider';
 /**
  * The payment providers at run time (ED-85): reads the operator's providers and routing rules on the sign-in pool
  * (`app_identity` may only SELECT them), decrypts a provider's secrets with the secret box when an adapter is needed
- * (kept per provider and version in memory, never logged), and routes a new checkout: the first rule whose currency
- * and country match and whose provider is enabled; no rule at all = the oldest enabled provider; nothing = the
- * built-in fake outside production (`PAYMENT_PROVIDER=fake` or unset), else no checkout.
+ * (kept per provider and version in memory, never logged), and lists the providers a new checkout may go through
+ * (`eligible`, ED-88: the customer chooses among them, the first preselected); nothing = the built-in fake outside
+ * production (`PAYMENT_PROVIDER=fake` or unset), else no checkout.
  * Existing subscriptions are charged by THEIR provider, enabled or disabled (a disabled provider takes no new
  * checkout); only a removed provider cannot charge (removal is refused while anything uses it).
  */
@@ -98,9 +98,15 @@ export class ProviderRegistry {
     );
   }
 
-  /** The provider a new checkout in `currency` (and the customer's `country`) goes through, or null: none. */
-  async route(currency: string, country: string): Promise<ResolvedProvider | null> {
-    if (this.mode === 'none') return null;
+  /**
+   * The providers a new checkout in `currency` (and the customer's `country`) may go through, in the order offered
+   * (ED-88, the availability list): every enabled provider of a rule whose currency and country match, in the rules'
+   * order, each once; no rule at all = every enabled provider, oldest first; nothing = the built-in fake outside
+   * production (`PAYMENT_PROVIDER=fake` or unset), else none. The first is the one preselected (0.7.x's "first
+   * match", so the operator's preferred provider stays the default).
+   */
+  async eligible(currency: string, country: string): Promise<ResolvedProvider[]> {
+    if (this.mode === 'none') return [];
     const rows = await this.rows();
     const enabled = new Map(
       rows.filter((r) => r.status === 'enabled' && this.allowedKind(r.kind)).map((r) => [r.id, r]),
@@ -112,22 +118,29 @@ export class ProviderRegistry {
         >`
           select provider_id::text as provider_id, currency, country from identity.payment_route order by position`,
     );
-    let chosen: ProviderRow | null = null;
+    const ordered: ProviderRow[] = [];
     if (rules.length > 0) {
       for (const r of rules) {
         if (r.currency && r.currency !== currency) continue;
         if (r.country && r.country !== country) continue;
         const p = enabled.get(r.provider_id);
-        if (p) {
-          chosen = p;
-          break;
-        }
+        if (p && !ordered.includes(p)) ordered.push(p);
       }
     } else {
-      chosen = [...enabled.values()][0] ?? null;
+      ordered.push(...enabled.values());
     }
-    if (chosen) return this.resolve(chosen);
-    return this.mode === 'console+fake' ? this.builtinFake() : null;
+    const out: ResolvedProvider[] = [];
+    for (const row of ordered) {
+      const resolved = await this.resolve(row);
+      if (resolved) out.push(resolved);
+    }
+    if (out.length === 0 && this.mode === 'console+fake') return [this.builtinFake()];
+    return out;
+  }
+
+  /** The provider preselected for a new checkout in `currency` and `country` (the first offered), or null: none. */
+  async route(currency: string, country: string): Promise<ResolvedProvider | null> {
+    return (await this.eligible(currency, country))[0] ?? null;
   }
 
   /** Whether a checkout could start at all (some provider routes INR, or the fake). */

@@ -27,11 +27,12 @@ import {
   providerProblem,
   VerificationError,
 } from './adapters/adapter.js';
-import { addInterval, type BillingInterval, currencyFor, priceOf } from './catalogue.js';
+import { addInterval, type BillingInterval, type PlanPrices } from './catalogue.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
 import { money, supplyOf, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
-import { ProviderRegistry } from './providers.service.js';
+import { PriceList } from './prices.js';
+import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
 import { RefundService } from './refunds.js';
 
 /** Who a checkout belongs to: an organisation (the plan page), a sign-up, or a signed-in person's new organisation. */
@@ -104,6 +105,8 @@ export interface PaymentRow {
 
 export interface MandateRow {
   id: string;
+  provider_id: string | null;
+  provider_kind: ProviderKind;
   provider_customer_id: string | null;
   provider_token_id: string | null;
   method: string;
@@ -263,6 +266,65 @@ export function phoneAlwaysRequired(adapter: PaymentProviderAdapter | null | und
   return choices.every((m) => phoneRequired(adapter, m)) && phoneRequired(adapter, null);
 }
 
+/** The public names of the provider kinds (the customer sees these, not the operator's own labels). */
+export const PROVIDER_NAMES: Record<ProviderKind, string> = {
+  razorpay: 'Razorpay',
+  cashfree: 'Cashfree Payments',
+  payu: 'PayU',
+  stripe: 'Stripe',
+  fake: 'Test payment provider',
+};
+
+/**
+ * A provider the customer may choose at a checkout (ED-88, `payment_providers` of the contract): its id (`null`: the
+ * built-in test provider), kind, public name, the methods it takes for the first payment and whether it always needs
+ * the payer's mobile number.
+ */
+export interface ProviderOption {
+  id: string | null;
+  kind: ProviderKind;
+  label: string;
+  methods: MandateMethod[];
+  phone_required: boolean;
+}
+
+export function providerOption(p: ResolvedProvider): ProviderOption {
+  return {
+    id: p.id,
+    kind: p.kind,
+    label: PROVIDER_NAMES[p.kind] ?? p.kind,
+    methods: mandateMethodsOf(p.adapter),
+    phone_required: phoneAlwaysRequired(p.adapter),
+  };
+}
+
+/**
+ * The provider the customer chose (`provider_id`) among those offered, else the first offered (ED-88). One that is not
+ * offered for this checkout (unknown, disabled, not in the availability list for the currency and country) is
+ * `422 validation` at `/provider_id` (`provider-unavailable`), before anything is recorded. Pure, for the unit tests.
+ */
+export function chooseProvider<T extends { id: string | null }>(
+  offered: readonly T[],
+  providerId: string | null | undefined,
+): T | null {
+  if (!providerId) return offered[0] ?? null;
+  const found = offered.find((p) => p.id === providerId);
+  if (found) return found;
+  throw problem.validation(
+    [
+      {
+        pointer: '/provider_id',
+        code: 'provider-unavailable',
+        message:
+          offered.length > 0
+            ? 'This payment provider is not offered for this payment: choose one of payment_providers, or leave provider_id out.'
+            : 'No payment provider is offered for this payment.',
+      },
+    ],
+    'This payment provider is not offered for this payment.',
+  );
+}
+
 /**
  * When a renewal is asked for (ED-85): a charge on the mandate `BILLING_DEBIT_LEAD_HOURS` (48) before the renewal date
  * (the provider's pre-debit notification goes out at least 24 hours before the debit, RBI), plus the provider's own
@@ -308,6 +370,7 @@ export class BillingEngine {
     private readonly tenancy: TenancyService,
     private readonly securityLog: SecurityLogService,
     readonly registry: ProviderRegistry,
+    readonly prices: PriceList,
     readonly invoices: InvoiceService,
     readonly refunds: RefundService,
     private readonly mailer: ControlPlaneMailer,
@@ -327,19 +390,38 @@ export class BillingEngine {
   }
 
   /**
+   * What a new checkout of a paying country offers (ED-88): its currency (`PriceList.forCountry`), the prices in it,
+   * and the providers the customer may choose, in order (the availability list; the first is preselected).
+   */
+  async checkoutContext(country: string): Promise<{
+    currency: string;
+    prices: PlanPrices;
+    providers: ResolvedProvider[];
+  }> {
+    const { currency, prices } = await this.prices.forCountry(country);
+    const providers = await this.registry.eligible(currency, country).catch(() => []);
+    return { currency, prices, providers };
+  }
+
+  /**
    * What the page of a new checkout without billing details asks before it (a sign-up, "Create an organisation"):
-   * card or UPI AutoPay (`payment_methods`, 0.7.1) and whether the mobile number is needed whatever is chosen
-   * (`phone_required`, 0.7.2: Cashfree, PayU). The cell's default country routes.
+   * the providers to choose from (`payment_providers`, ED-88), card or UPI AutoPay of the preselected one
+   * (`payment_methods`, 0.7.1) and whether it needs the mobile number whatever is chosen (`phone_required`, 0.7.2:
+   * Cashfree, PayU). The cell's default country (`BILLING_DEFAULT_COUNTRY`) decides the currency and the providers.
    */
   async newCheckoutOptions(): Promise<{
     payment_methods: MandateMethod[];
     phone_required: boolean;
+    payment_providers: ProviderOption[];
   }> {
-    const country = this.config.BILLING_DEFAULT_COUNTRY;
-    const route = await this.registry.route(currencyFor(country), country).catch(() => null);
+    const providers = await this.checkoutContext(this.config.BILLING_DEFAULT_COUNTRY)
+      .then((c) => c.providers)
+      .catch(() => [] as ResolvedProvider[]);
+    const first = providers[0];
     return {
-      payment_methods: mandateMethodsOf(route?.adapter),
-      phone_required: phoneAlwaysRequired(route?.adapter),
+      payment_methods: mandateMethodsOf(first?.adapter),
+      phone_required: phoneAlwaysRequired(first?.adapter),
+      payment_providers: providers.map(providerOption),
     };
   }
 
@@ -391,7 +473,8 @@ export class BillingEngine {
     const rows = await this.identity.tx(
       (itx) =>
         itx.$queryRaw<MandateRow[]>`
-          select id::text as id, provider_customer_id, provider_token_id, method, label, max_amount, status
+          select id::text as id, provider_id::text as provider_id, provider_kind, provider_customer_id,
+                 provider_token_id, method, label, max_amount, status
             from identity.payment_mandate where id = ${id}::uuid`,
     );
     return rows[0] ?? null;
@@ -537,16 +620,18 @@ export class BillingEngine {
     actorId?: string;
     /** Card or UPI AutoPay, chosen in our page (0.7.1); absent: the provider's default. */
     method?: MandateMethod | null;
+    /** The provider the customer chose among `payment_providers` (ED-88); absent: the first offered. */
+    providerId?: string | null;
   }): Promise<CheckoutOutcome> {
     if (!(await this.available())) throw checkoutUnavailable();
     const profile = input.owner.kind === 'tenant' ? await this.profile(input.owner.tenantId) : null;
     const country = profile?.country ?? null;
-    // without billing details: the cell's country (BILLING_DEFAULT_COUNTRY) routes, and no address decides the GST
+    // without billing details: the cell's country (BILLING_DEFAULT_COUNTRY) decides, and no address decides the GST
     const routeCountry = country ?? this.config.BILLING_DEFAULT_COUNTRY;
-    const currency = currencyFor(routeCountry);
-    const price = priceOf(currency, input.plan, input.interval);
+    const { currency, prices, providers } = await this.checkoutContext(routeCountry);
+    const price = prices[input.plan][input.interval];
     if (!price) throw pricesNotSet();
-    const provider = await this.registry.route(currency, routeCountry);
+    const provider = chooseProvider(providers, input.providerId);
     if (!provider) throw checkoutUnavailable();
     checkMandateMethod(provider.adapter, input.method, input.payer.contact);
     const amounts = this.amounts(price.amount, { country, stateCode: profile?.state_code ?? null });
@@ -815,6 +900,16 @@ export class BillingEngine {
           mandateId = found[0].id;
         }
       }
+      // ED-88: an approved renewal paid through another provider moves the subscription there; the old provider's
+      // saved payment method can no longer be charged by it, so it is replaced (or cleared) and cancelled
+      const moved =
+        pay.kind === 'renewal' &&
+        ((pay.provider_id ?? null) !== (sub.provider_id ?? null) ||
+          pay.provider_kind !== sub.provider_kind);
+      if (moved && mandateId !== null && mandateId === sub.mandate_id) {
+        oldMandate = sub.mandate_id;
+        mandateId = null;
+      }
       const renewalTotal = n(pay.amount_total);
       const schedule = renewalSchedule(
         end,
@@ -830,8 +925,15 @@ export class BillingEngine {
            set status = 'active', current_period_start = ${start}, current_period_end = ${end},
                activated_at = coalesce(activated_at, ${now}), mandate_id = ${mandateId}::uuid,
                next_charge_at = ${sub.cancel_at_period_end ? null : schedule.at}, renewal_attempts = 0,
-               grace_ends_at = null, payment_failed_at = null, updated_at = now()
+               grace_ends_at = null, payment_failed_at = null,
+               provider_id = case when ${moved} then ${pay.provider_id}::uuid else provider_id end,
+               provider_kind = case when ${moved} then ${pay.provider_kind} else provider_kind end,
+               updated_at = now()
          where id = ${sub.id}::uuid`;
+      if (moved) {
+        sub.provider_id = pay.provider_id;
+        sub.provider_kind = pay.provider_kind;
+      }
       if (oldMandate) {
         await itx.$executeRaw`
           update identity.payment_mandate set status = 'cancelled', cancelled_at = ${now}, updated_at = now()
@@ -1040,11 +1142,11 @@ export class BillingEngine {
   private async mailPayer(
     sub: SubscriptionRow,
     mail: { title: string; body: string; ctaLabel?: string },
-  ): Promise<void> {
+  ): Promise<boolean> {
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
     const to = profile?.email ?? sub.customer_email;
-    if (!to) return;
-    await this.mailer.send(to, {
+    if (!to) return false;
+    return this.mailer.send(to, {
       title: mail.title,
       body: mail.body,
       url: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/settings/plan`,
@@ -1063,7 +1165,8 @@ export class BillingEngine {
                  updated_at = now() where id = ${m.id}::uuid`,
     );
     try {
-      const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+      // the mandate's own provider (ED-88: an approved renewal may have moved the subscription to another one)
+      const provider = await this.registry.byId(m.provider_id, m.provider_kind);
       await provider?.adapter.cancelMandate({
         customerId: m.provider_customer_id,
         tokenId: m.provider_token_id,
@@ -1345,8 +1448,9 @@ export class BillingEngine {
   private async renew(sub: SubscriptionRow, now: Date): Promise<'charged' | 'approval' | 'none'> {
     if (!sub.current_period_end) return 'none';
     const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
-    // the catalogue's price of today (a price change applies from the next renewal, ED-85 question 2)
-    const price = priceOf(sub.currency, sub.plan_key, sub.billing_interval)?.amount ?? n(sub.price);
+    // the price list's price for this period (ED-88: a decrease applies from the next renewal, an increase only to the
+    // periods that start 30 days or more after its notice); a price removed from the list: the price it was bought at
+    const price = (await this.prices.renewalPrice(sub, sub.current_period_end)) ?? n(sub.price);
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
     const amounts = this.amounts(price, {
       country: profile?.country ?? null,
@@ -1387,6 +1491,26 @@ export class BillingEngine {
     });
     if (!pay) return 'none';
     if (pay.row.status === 'paid' || pay.row.status === 'pending') return 'none';
+    if (
+      (pay.row.provider_id ?? null) !== (sub.provider_id ?? null) ||
+      pay.row.provider_kind !== sub.provider_kind
+    ) {
+      // ED-88: an approval started through another provider and left unpaid: the renewal is the subscription's again
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            update identity.billing_payment
+               set provider_id = ${sub.provider_id}::uuid, provider_kind = ${sub.provider_kind},
+                   provider_order_id = null, updated_at = now()
+             where id = ${pay.row.id}::uuid and status in ('created','requires_approval')`,
+      );
+      pay.row = {
+        ...pay.row,
+        provider_id: sub.provider_id,
+        provider_kind: sub.provider_kind,
+        provider_order_id: null,
+      };
+    }
     if (pay.row.status === 'requires_approval' || needsApproval) {
       await this.identity.tx(async (itx) => {
         await itx.$executeRaw`
@@ -1575,6 +1699,8 @@ export class BillingEngine {
     payer: { name: string | null; email: string | null; contact?: string | null },
     actorId: string,
     method: MandateMethod | null = null,
+    /** ED-88: another provider offered for the renewal (`subscription.payment_providers`); absent: the subscription's. */
+    providerId: string | null = null,
   ): Promise<CheckoutOutcome> {
     const sub = await this.current(tenantId);
     if (
@@ -1584,7 +1710,10 @@ export class BillingEngine {
     ) {
       throw problem.conflict('There is no renewal waiting for your approval.');
     }
-    const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+    const offered = await this.renewalProviders(sub);
+    const provider = providerId
+      ? chooseProvider(offered, providerId)
+      : await this.registry.byId(sub.provider_id, sub.provider_kind);
     if (!provider) throw checkoutUnavailable();
     // the number given at the first checkout when the billing details hold none (Cashfree and PayU require one)
     const contact = payer.contact ?? sub.customer_phone;
@@ -1606,7 +1735,25 @@ export class BillingEngine {
       );
       if (!pay) throw problem.conflict('There is no renewal waiting for your approval.');
     }
-    const mandate = await this.mandate(sub.mandate_id);
+    // ED-88: the customer pays this renewal through another provider: the open payment goes through it (and, once
+    // paid, the subscription and its new saved payment method are that provider's; the old mandate is cancelled)
+    const open = pay;
+    if (
+      (open.provider_id ?? null) !== (provider.id ?? null) ||
+      open.provider_kind !== provider.kind
+    ) {
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            update identity.billing_payment
+               set provider_id = ${provider.id}::uuid, provider_kind = ${provider.kind}, provider_order_id = null,
+                   updated_at = now()
+             where id = ${open.id}::uuid and status in ('created','requires_approval')`,
+      );
+      pay = { ...open, provider_id: provider.id, provider_kind: provider.kind };
+    }
+    const sameProvider = (provider.id ?? null) === (sub.provider_id ?? null);
+    const mandate = sameProvider ? await this.mandate(sub.mandate_id) : null;
     let started;
     try {
       started = await provider.adapter.createCheckout({
@@ -1674,7 +1821,7 @@ export class BillingEngine {
   /** A new renewal attempt of the current period as an approval (after the automatic attempts failed). */
   private async renewNow(sub: SubscriptionRow): Promise<void> {
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
-    const price = priceOf(sub.currency, sub.plan_key, sub.billing_interval)?.amount ?? n(sub.price);
+    const price = (await this.prices.renewalPrice(sub, sub.current_period_end!)) ?? n(sub.price);
     const amounts = this.amounts(price, {
       country: profile?.country ?? null,
       stateCode: profile?.state_code ?? null,
@@ -1718,10 +1865,12 @@ export class BillingEngine {
               ? 'pending'
               : 'paid';
     const renews = !ended && !sub.cancel_at_period_end;
-    // "Approve your renewal" pays through the subscription's own provider: its methods (0.7.1)
+    // "Approve your renewal" pays through the subscription's own provider: its methods (0.7.1); ED-88: or another one
+    // offered for its currency and country (`payment_providers`, the subscription's own first)
     const provider = ended
       ? null
       : await this.registry.byId(sub.provider_id, sub.provider_kind).catch(() => null);
+    const offered = ended ? [] : await this.renewalProviders(sub).catch(() => []);
     return {
       provider: sub.provider_kind,
       subscription_id: sub.reference,
@@ -1743,7 +1892,63 @@ export class BillingEngine {
       payment_method:
         mandate && mandate.status === 'active' ? (mandate.label ?? mandate.method) : null,
       payment_methods: mandateMethodsOf(provider?.adapter),
+      payment_providers: offered.map(providerOption),
     };
+  }
+
+  /**
+   * The providers "Approve your renewal" and "Pay now" offer (ED-88): the subscription's own provider first (it holds
+   * the saved payment method; disabled or not, as in 0.7.x), then the others the availability list offers for its
+   * currency and the organisation's paying country.
+   */
+  async renewalProviders(sub: SubscriptionRow): Promise<ResolvedProvider[]> {
+    const own = await this.registry.byId(sub.provider_id, sub.provider_kind).catch(() => null);
+    const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
+    const country = profile?.country ?? this.config.BILLING_DEFAULT_COUNTRY;
+    const others = await this.registry.eligible(sub.currency, country).catch(() => []);
+    const out = own ? [own] : [];
+    for (const p of others) {
+      if (!out.some((o) => (o.id ?? null) === (p.id ?? null) && o.kind === p.kind)) out.push(p);
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------- price changes
+
+  /**
+   * The 30-day notice of a price increase (ED-88, plan decision 37), mailed to the payer of every subscription that
+   * renews in this plan, period and currency (live and not cancelled at its period end): the price they pay now, the
+   * new one and the first renewal date it applies to. Called by the console after the change committed; a failed
+   * delivery is logged (the mailer) and counted, nothing else depends on it. Answers how many were mailed.
+   */
+  async noticePriceIncrease(change: {
+    plan: CardPlanKey;
+    interval: BillingInterval;
+    currency: string;
+    from: number;
+    to: number;
+    existingFrom: Date;
+  }): Promise<{ subscriptions: number; mailed: number }> {
+    const subs = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription
+           where plan_key = ${change.plan} and billing_interval = ${change.interval} and currency = ${change.currency}
+             and status in ('active','pending_approval','past_due','grace') and cancel_at_period_end = false
+           order by created_at limit 10000`,
+    );
+    let mailed = 0;
+    const plan = PLANS[change.plan].name;
+    const period = change.interval === 'monthly' ? 'monthly' : 'yearly';
+    for (const sub of subs) {
+      const sent = await this.mailPayer(sub, {
+        title: `The price of your ${plan} plan changes on ${isoDay(change.existingFrom)}`,
+        body: `The ${period} price of the ${plan} plan changes from ${money(change.from, change.currency)} to ${money(change.to, change.currency)} (before tax). Your renewals that start before ${isoDay(change.existingFrom)} keep the current price; the new price applies from the first renewal on or after that day. Nothing else changes. You can change or cancel the plan at any time in Settings > Plan and billing.`,
+        ctaLabel: 'Open Plan and billing',
+      });
+      if (sent) mailed++;
+    }
+    return { subscriptions: subs.length, mailed };
   }
 }
 

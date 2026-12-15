@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addInterval, currencyFor, priceOf } from './catalogue.js';
+import { addInterval } from './catalogue.js';
 import type { PaymentProviderAdapter } from './adapters/adapter.js';
 import { FakeAdapter } from './adapters/fake.js';
 import { ApiProblem } from '../platform/index.js';
@@ -23,14 +23,7 @@ import {
   taxOn,
 } from './gst.js';
 
-describe('our price catalogue (ED-85, plan decision 34)', () => {
-  it('holds the provisional prices before GST, in paise; other currencies have none yet', () => {
-    expect(priceOf('INR', 'starter', 'monthly')).toEqual({ amount: 349_900, currency: 'INR' });
-    expect(priceOf('INR', 'pro', 'yearly')).toEqual({ amount: 10_999_000, currency: 'INR' });
-    expect(priceOf('USD', 'pro', 'monthly')).toBeNull();
-    expect(currencyFor(null)).toBe('INR');
-    expect(currencyFor('IN')).toBe('INR');
-  });
+describe('billing periods (ED-85)', () => {
   it('adds calendar months; the 31st becomes the last day of a shorter month', () => {
     expect(addInterval(new Date('2027-01-31T10:00:00Z'), 'monthly').toISOString()).toBe(
       '2027-02-28T10:00:00.000Z',

@@ -10,6 +10,7 @@ import { ControlPlaneMailer } from './control-plane-mailer.js';
 import { BillingEngine } from './engine.service.js';
 import { InvoiceService } from './invoices.js';
 import { PlanService } from './plan.service.js';
+import { PriceList } from './prices.js';
 import { ProviderRegistry } from './providers.service.js';
 import { RefundService } from './refunds.js';
 import { PaymentWebhookController } from './razorpay-webhook.controller.js';
@@ -29,6 +30,7 @@ export const RENEWALS_JOB = 'billing.renewals';
   controllers: [BillingController, PaymentWebhookController],
   providers: [
     PlanService,
+    PriceList,
     ProviderRegistry,
     InvoiceService,
     RefundService,
@@ -38,6 +40,7 @@ export const RENEWALS_JOB = 'billing.renewals';
   ],
   exports: [
     PlanService,
+    PriceList,
     ProviderRegistry,
     InvoiceService,
     RefundService,

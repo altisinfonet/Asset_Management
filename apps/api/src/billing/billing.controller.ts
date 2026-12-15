@@ -29,12 +29,14 @@ export const planCheckoutSchema = z
       .optional(),
     /** Card (card e-mandate) or UPI AutoPay for the first payment (0.7.1): one of `payment_methods`. */
     method: z.enum(['card', 'upi']).optional(),
+    /** The payment provider the customer chose (ED-88): the `id` of one of `payment_providers`. */
+    provider_id: z.uuid().optional(),
   })
   .strict();
 
-/** "Approve your renewal" (0.7.1): an optional body with the method chosen. */
+/** "Approve your renewal" (0.7.1): an optional body with the method (and, ED-88, the provider) chosen. */
 export const approveRenewalSchema = z
-  .object({ method: z.enum(['card', 'upi']).optional() })
+  .object({ method: z.enum(['card', 'upi']).optional(), provider_id: z.uuid().optional() })
   .strict()
   .optional();
 
@@ -170,6 +172,7 @@ export class BillingController {
       body.interval ?? 'monthly',
       body.phone,
       body.method,
+      body.provider_id,
     );
   }
 
@@ -197,7 +200,7 @@ export class BillingController {
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(approveRenewalSchema)) body: z.infer<typeof approveRenewalSchema>,
   ) {
-    return this.plans.approveRenewal(auth, body?.method);
+    return this.plans.approveRenewal(auth, body?.method, body?.provider_id);
   }
 
   @Get('invoices')

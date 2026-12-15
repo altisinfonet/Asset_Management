@@ -395,7 +395,7 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 },
       (
         await ownerTenantSql(
           t.tenantId,
-          `select count(*)::int as n from app.snipeit_record where run_id = $1`,
+          `select count(*)::int as n from app.snipeit_record where run_id = $1 and object_type = 'users'`,
           [run.id],
         )
       ).rows[0].n,
@@ -594,5 +594,82 @@ describe.skipIf(!dbEnabled)(`Snipe-IT importer (${mode})`, { timeout: 300_000 },
     expect((await admin().post(`/v1/integrations/snipeit/runs/${run.id}/resume`, {})).status).toBe(
       409,
     );
+  });
+
+  // ---------------------------------------------------------------- security review 2026-12-16: staging is bounded
+
+  /** Ends the runs a test left (their staging is deleted), so the next test starts with nothing staged. */
+  const cancelOpenRuns = async () => {
+    const open = await ownerTenantSql(
+      t.tenantId,
+      `select id from app.snipeit_run where state not in ('completed', 'cancelled')`,
+    );
+    for (const r of open.rows as Array<{ id: string }>)
+      await admin().post(`/v1/integrations/snipeit/runs/${r.id}/cancel`, {});
+  };
+
+  it('a source that answers more rows than asked for, forever: rows cut to the page, the run fails at the plan limit', async () => {
+    fake.flood = { path: '/users', pad: 0 };
+    try {
+      const run = await start(admin(), { ...inline(), objects: ['users'] });
+      // before the limits this read on without end (1,500 new users a request, a billion announced)
+      const failed = await drive(admin(), t.tenantId, run.id, 20);
+      expect(failed.state).toBe('failed');
+      expect(failed.failed_phase).toBe('fetching');
+      expect(failed.error).toMatch(/more users than one import takes/);
+      const users = failed.counts.users;
+      expect(users.reasons).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: 'staging-limit' })]),
+      );
+      const staged = await ownerTenantSql(
+        t.tenantId,
+        `select count(*)::int as n from app.snipeit_record where run_id = $1 and object_type = 'users'`,
+        [run.id],
+      );
+      // at most one page (500, the page size) past the plan's rows of one import (Free: 5,000)
+      expect(staged.rows[0].n).toBe(users.staged);
+      expect(users.staged).toBeLessThanOrEqual(100_000 + 500);
+      expect(users.staged % 500).toBe(0);
+    } finally {
+      fake.flood = null;
+      await cancelOpenRuns();
+    }
+  });
+
+  it('the bytes staged by the organisation are capped: the run fails with a plain sentence', async () => {
+    const config = (runner as unknown as { d: { config: Record<string, unknown> } }).d;
+    const before = config.config;
+    config.config = { ...before, SNIPEIT_MAX_STAGED_BYTES: 1024 * 1024 };
+    fake.flood = { path: '/users', pad: 4000 };
+    try {
+      const run = await start(admin(), { ...inline(), objects: ['users'] });
+      const failed = await drive(admin(), t.tenantId, run.id, 20);
+      expect(failed.state).toBe('failed');
+      expect(failed.error).toMatch(
+        /larger than your organisation may hold while it is imported \(1 MiB/,
+      );
+      // one page of 500 padded users (about 2 MB) went past the 1 MiB: the run stopped there
+      expect(failed.counts.users.staged).toBe(500);
+    } finally {
+      fake.flood = null;
+      config.config = before;
+      await cancelOpenRuns();
+    }
+  });
+
+  it('a source that ignores the offset: reading stops when a full page brings nothing new', async () => {
+    fake.stuck = '/locations';
+    try {
+      const run = await start(admin(), { ...inline(), objects: ['locations'] });
+      const fetched = await drive(admin(), t.tenantId, run.id, 20);
+      expect(fetched.state, fetched.error ?? '').toBe('fetched');
+      expect(fetched.counts.locations.staged).toBe(500);
+      expect(fetched.counts.locations.reasons).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: 'source-not-advancing' })]),
+      );
+    } finally {
+      fake.stuck = null;
+      await cancelOpenRuns();
+    }
   });
 });

@@ -499,6 +499,13 @@ export interface FakeSnipeIt {
   throttleEvery: number;
   /** Paths (prefix, without /api/v1) that answer 500 while listed. */
   failing: Set<string>;
+  /**
+   * A hostile source (security review 2026-12-16): this list path answers three times the rows asked for, always new
+   * ids, each padded with `pad` characters, and claims a total of a billion. `null` = off.
+   */
+  flood: { path: string; pad: number } | null;
+  /** A source that ignores the offset: this list path answers the same full page (ids 1..limit) and a billion total. */
+  stuck: string | null;
   close(): Promise<void>;
 }
 
@@ -528,8 +535,11 @@ export async function startFakeSnipeIt(dataset: Dataset, token = FAKE_TOKEN): Pr
     log: [],
     throttleEvery: 0,
     failing: new Set(),
+    flood: null,
+    stuck: null,
   };
   let count = 0;
+  let floodId = 1_000_000;
   const server: Server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://fake');
     state.log.push(`${url.pathname}${url.search}`);
@@ -549,6 +559,19 @@ export async function startFakeSnipeIt(dataset: Dataset, token = FAKE_TOKEN): Pr
       if (path.startsWith(p)) return send(res, 500, { message: 'Server Error' });
     const q = url.searchParams;
     const ds = state.dataset;
+    const asked = Math.min(MAX_RESULTS, Math.max(1, Number(q.get('limit') ?? 50)));
+    if (state.flood && path === state.flood.path) {
+      const pad = 'y'.repeat(state.flood.pad);
+      const rows = Array.from({ length: asked * 3 }, () => {
+        const id = floodId++;
+        return { id, name: `Flood ${id}`, username: `flood${id}`, pad };
+      });
+      return send(res, 200, { total: 1_000_000_000, rows });
+    }
+    if (state.stuck && path === state.stuck) {
+      const rows = Array.from({ length: asked }, (_, i) => ({ id: i + 1, name: `Stuck ${i + 1}` }));
+      return send(res, 200, { total: 1_000_000_000, rows });
+    }
     const lists: Record<string, Obj[]> = {
       '/fieldsets': ds.fieldsets,
       '/statuslabels': ds.statuslabels,

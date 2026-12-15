@@ -42,6 +42,25 @@ describe('Snipe-IT client (contract against the recorded fixtures)', () => {
     expect(c.requests).toBe(2);
   });
 
+  it('a source answering more rows than asked for is cut to the page size (security review 2026-12-16)', async () => {
+    fake.flood = { path: '/users', pad: 0 };
+    try {
+      const page = await make({ pageSize: 50 }).page('/users', 0, 'users');
+      expect(page.rows).toHaveLength(50);
+    } finally {
+      fake.flood = null;
+    }
+  });
+
+  it('an answer larger than 8 MiB of JSON is refused (too-large), not parsed', async () => {
+    fake.flood = { path: '/users', pad: 6000 };
+    try {
+      await expect(make().page('/users', 0, 'users')).rejects.toMatchObject({ kind: 'too-large' });
+    } finally {
+      fake.flood = null;
+    }
+  });
+
   it('turns answers into plain errors: bad token, not Snipe-IT, missing, 429 with Retry-After, 500', async () => {
     const kind = async (p: Promise<unknown>) => {
       try {

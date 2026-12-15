@@ -79,6 +79,23 @@ export function cashfreePhone(contact: string | null | undefined): string | null
 }
 
 /**
+ * GST rule of 2026-12-15: whether the authorised card was issued outside India, from Cashfree's
+ * `payment_method.card.card_country` (ISO alpha-2 or alpha-3); UPI is Indian; no country reported: null (Indian).
+ */
+export function cardInternational(
+  auth: {
+    payment_group?: string | null;
+    payment_method?: Record<string, Record<string, unknown> | null> | null;
+  } | null,
+): boolean | null {
+  if (!auth) return null;
+  if ((auth.payment_group ?? '').toLowerCase() === 'upi' || auth.payment_method?.upi) return false;
+  const country = auth.payment_method?.card?.card_country;
+  if (typeof country !== 'string' || !/^[A-Za-z]{2,3}$/.test(country)) return null;
+  return !['IN', 'IND'].includes(country.toUpperCase());
+}
+
+/**
  * Cashfree through its SUBSCRIPTIONS API with an ON_DEMAND plan (ED-85; cashfree.com/docs/payments/subscription).
  * Cashfree only receives the money: it runs no billing schedule (an ON_DEMAND plan has no interval and no
  * `next_schedule_date`); our scheduler raises every renewal charge itself.
@@ -422,8 +439,39 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
         status === 'failed'
           ? (p.failure_details?.failure_reason || p.payment_status || 'failed').slice(0, 300)
           : null,
-      mandate,
+      mandate: mandate ? { ...mandate, international: cardInternational(auth) } : null,
+      international: cardInternational(auth),
     };
+  }
+
+  /**
+   * AUDIT B.102: a charge raised for the renewal is cancelled before its schedule date where Cashfree still allows it
+   * (`POST /subscriptions/{id}/payments/{payment_id}/manage`, `CANCEL`); after the debit started (or an unknown
+   * answer): not cancellable, and the engine refunds the debit when it comes.
+   */
+  async cancelCharge(ref: {
+    providerOrderId: string | null;
+    providerPaymentId: string | null;
+  }): Promise<'cancelled' | 'not_cancellable'> {
+    const m =
+      COMPOSITE.exec(ref.providerOrderId ?? '') ?? COMPOSITE.exec(ref.providerPaymentId ?? '');
+    if (!m) return 'not_cancellable';
+    try {
+      await this.api.cancelPayment(m[1]!, m[2]!);
+      const p = await this.api.fetchPayment(m[1]!, m[2]!);
+      return this.status(p.payment_status) === 'failed' ||
+        (p.payment_status ?? '').toUpperCase() === 'CANCELLED'
+        ? 'cancelled'
+        : 'not_cancellable';
+    } catch {
+      return 'not_cancellable';
+    }
+  }
+
+  /** AUDIT B.102: an expired, unpaid first checkout: its Cashfree subscription is cancelled (it can no longer be authorised). */
+  async expireCheckout(providerOrderId: string): Promise<void> {
+    if (!CF_ID.test(providerOrderId)) return;
+    await this.api.cancelSubscription(providerOrderId);
   }
 
   parseWebhook(

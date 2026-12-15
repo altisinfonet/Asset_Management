@@ -388,6 +388,18 @@ export class PayuAdapter implements PaymentProviderAdapter {
     const source = (t.payment_source ?? callback?.payment_source ?? '').toLowerCase();
     const method = methodOf(mode);
     const last4 = /([0-9]{4})\s*$/.exec(t.card_no ?? t.cardnum ?? callback?.cardnum ?? '')?.[1];
+    // GST rule of 2026-12-15: PayU's `cardCategory` (`domestic` / `international`); UPI and net banking are Indian
+    const category = String(
+      t.cardCategory ?? t.card_category ?? callback?.cardCategory ?? callback?.card_category ?? '',
+    ).toLowerCase();
+    const international =
+      method === 'upi' || method === 'emandate'
+        ? false
+        : category.startsWith('international')
+          ? true
+          : category.startsWith('domestic')
+            ? false
+            : null;
     const mandate: MandateResult | null =
       status === 'paid' && source === 'sist' && mihpayid && MIHPAYID.test(mihpayid)
         ? {
@@ -403,6 +415,7 @@ export class PayuAdapter implements PaymentProviderAdapter {
                     ? 'Bank mandate'
                     : null,
             status: 'active',
+            international,
           }
         : null;
     return {
@@ -416,6 +429,7 @@ export class PayuAdapter implements PaymentProviderAdapter {
           ? (t.error_Message ?? t.field9 ?? t.unmappedstatus ?? 'failed').slice(0, 300)
           : null,
       mandate,
+      international,
     };
   }
 
@@ -482,8 +496,18 @@ export class PayuAdapter implements PaymentProviderAdapter {
         mandateStatus,
       };
     }
-    // refund and eNACH notifications carry no hash: only noted, nothing is acted on
+    // refund and eNACH notifications carry no hash (AUDIT B.102): never acted on, and kept only when they name a refund
+    // we issued (our `atr...` reference, sent to PayU as the refund's token)
     const digest = `sha256:${createHash('sha256').update(rawBody).digest('hex').slice(0, 64)}`;
+    const ours = [
+      body.token,
+      body.refund_token,
+      body.merchant_refund_id,
+      body.request_id,
+      body.requestId,
+    ]
+      .map((v) => s(v, 40))
+      .find((v) => /^atr[0-9a-f]{20}$/.test(v));
     return {
       eventId: digest,
       event: body.action === 'refund' ? 'refund' : 'unsigned',
@@ -492,7 +516,29 @@ export class PayuAdapter implements PaymentProviderAdapter {
       providerOrderId: null,
       tokenId: null,
       mandateStatus: null,
+      refundReference: ours ?? null,
+      signed: false,
     };
+  }
+
+  /**
+   * AUDIT B.102: a renewal's debit is made by US 48 hours after the pre-debit notification (`si_transaction` when the
+   * pending payment is polled), so until then it is stopped by never making it: `cancelled` when PayU knows no
+   * transaction of the txnid yet; once it does (or PayU cannot be asked), `not_cancellable`.
+   */
+  async cancelCharge(ref: {
+    providerOrderId: string | null;
+    providerPaymentId: string | null;
+  }): Promise<'cancelled' | 'not_cancellable'> {
+    const txnid = ref.providerOrderId;
+    if (!txnid || !TXNID.test(txnid) || !SCHEDULED.test(ref.providerPaymentId ?? '')) {
+      return 'not_cancellable';
+    }
+    try {
+      return (await this.api.verifyPayment(txnid)) ? 'not_cancellable' : 'cancelled';
+    } catch {
+      return 'not_cancellable';
+    }
   }
 
   /** The payment webhook: the browser callback's fields and reverse hash. */

@@ -854,6 +854,10 @@ export class SignupService implements SignupResumer {
       if (started.status === 'pending') return { paymentRequired: started.checkout };
       paid = started.subscription;
     }
+    // AUDIT B.102: the paid subscription is claimed before anything is created (refused when the sweep abandoned and
+    // refunded it, even through a link extended past the sweep); released when nothing was created
+    paid = await this.engine.claimForCreation(paid.id);
+    const claimedId = paid.id;
     return this.createFromRequest(
       row,
       name,
@@ -867,7 +871,10 @@ export class SignupService implements SignupResumer {
       opts.timeZone,
       opts.country,
       opts.regional,
-    );
+    ).catch(async (err: unknown) => {
+      await this.engine.releaseClaim(claimedId).catch(() => undefined);
+      throw err;
+    });
   }
   /** The second step: join an organisation that invited the verified email; signed in there. */
   async join(token: string, invitationId: string, client: ClientInfo) {
@@ -968,6 +975,7 @@ export class SignupService implements SignupResumer {
     await this.assertCreateLimits(email, client);
     const passwordHash = await this.currentPasswordHash(auth);
     let plan: PlanChoice;
+    let claimedId: string | null = null;
     let id = uuidv7();
     if (wanted === 'free') {
       plan = { plan: 'free' };
@@ -1002,6 +1010,9 @@ export class SignupService implements SignupResumer {
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         paid = started.subscription;
       }
+      // AUDIT B.102: claimed before anything is created (refused when the sweep abandoned and refunded it)
+      paid = await this.engine.claimForCreation(paid.id);
+      claimedId = paid.id;
       if (paid.signup_id) id = paid.signup_id;
       plan = {
         plan: paid.plan_key,
@@ -1010,28 +1021,36 @@ export class SignupService implements SignupResumer {
         subscriptionRowId: paid.id,
       };
     }
+    const release = async () => {
+      if (claimedId) await this.engine.releaseClaim(claimedId).catch(() => undefined);
+    };
     // The record of the creation: the daily limits and the funnel count it like a sign-up's.
     const now = new Date();
-    await this.identity.tx((itx) =>
-      itx.signup_request.create({
-        data: {
-          id,
-          email,
-          display_name: auth.user.displayName,
-          organisation_name: name,
-          status: 'completed',
-          source: 'in_app',
-          plan_key: plan.plan,
-          ip: client.ip,
-          user_agent: client.userAgent?.slice(0, 500) ?? null,
-          send_count: 0,
-          expires_at: now,
-          verified_at: now,
-          completed_at: now,
-        },
-        select: { id: true },
-      }),
-    );
+    await this.identity
+      .tx((itx) =>
+        itx.signup_request.create({
+          data: {
+            id,
+            email,
+            display_name: auth.user.displayName,
+            organisation_name: name,
+            status: 'completed',
+            source: 'in_app',
+            plan_key: plan.plan,
+            ip: client.ip,
+            user_agent: client.userAgent?.slice(0, 500) ?? null,
+            send_count: 0,
+            expires_at: now,
+            verified_at: now,
+            completed_at: now,
+          },
+          select: { id: true },
+        }),
+      )
+      .catch(async (err: unknown) => {
+        await release();
+        throw err;
+      });
     const holder: { tenantId: string | null } = { tenantId: null };
     let created: { tenantId: string; slug: string; invitationToken: string };
     try {
@@ -1064,6 +1083,7 @@ export class SignupService implements SignupResumer {
           .tx((itx) => itx.signup_request.deleteMany({ where: { id } }))
           .catch(() => undefined);
       }
+      await release();
       this.logger.error(`organisation of ${id} (in the app) failed: ${String(err)}`);
       throw err;
     }

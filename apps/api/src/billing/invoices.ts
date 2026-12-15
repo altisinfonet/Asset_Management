@@ -24,7 +24,7 @@ import {
   GST_STATES,
   indianDay,
   splitTax,
-  supplyOf,
+  supplyForPayment,
   type SupplyType,
 } from './gst.js';
 
@@ -111,6 +111,8 @@ export interface InvoiceInput {
   amountTax: number;
   fallbackCustomer: { name: string | null; email: string | null };
   issuedAt: Date;
+  /** The provider reported a card or payer outside India (an export); null/absent: Indian. */
+  international?: boolean | null;
 }
 
 /**
@@ -189,9 +191,12 @@ export class InvoiceService {
     if (existing[0]) return existing[0].id;
     const supplier = this.supplier();
     const customer = await this.customerOf(itx, input.tenantId, input.fallbackCustomer);
-    const supply = supplyOf(
+    // GST rule of 2026-12-15: the payment (the card's country as the provider reports it), not the typed billing
+    // country, decides an export
+    const supply = supplyForPayment(
       { country: customer.country, stateCode: customer.state_code },
       supplier.state_code,
+      { currency: input.currency, international: input.international ?? null },
     );
     // tax charged on an export (the details changed after the checkout) is still tax: IGST
     const effective =

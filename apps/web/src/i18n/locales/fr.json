@@ -6345,10 +6345,13 @@
       "failedNoDate": "Le dernier paiement a échoué. Payez maintenant pour conserver votre formule ; sinon, les limites de la formule gratuite s'appliquent.",
       "cancel": "Annuler l'abonnement",
       "cancelTitle": "Annuler l'abonnement par carte ?",
-      "cancelDescription": "Votre formule {plan} reste active jusqu'à la fin de la période payée ({date}). Plus aucun prélèvement n'aura lieu ; après cette date, les limites de la formule gratuite s'appliquent.",
-      "cancelDescriptionNoDate": "Votre formule {plan} reste active jusqu'à la fin de la période payée. Plus aucun prélèvement n'aura lieu ; après cela, les limites de la formule gratuite s'appliquent.",
+      "cancelDescription": "Votre formule {plan} reste active jusqu'à la fin de la période payée ({date}). Plus aucun prélèvement n'aura lieu (un paiement de renouvellement déjà en cours est arrêté, ou remboursé intégralement si votre banque le prélève malgré tout) ; après cette date, les limites de la formule gratuite s'appliquent.",
+      "cancelDescriptionNoDate": "Votre formule {plan} reste active jusqu'à la fin de la période payée. Plus aucun prélèvement n'aura lieu (un paiement de renouvellement déjà en cours est arrêté, ou remboursé intégralement si votre banque le prélève malgré tout) ; après cela, les limites de la formule gratuite s'appliquent.",
       "cancelConfirm": "Annuler l'abonnement",
-      "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée."
+      "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée.",
+      "renewalDebitStopped": "Le paiement de renouvellement déjà demandé a été arrêté : rien ne sera prélevé.",
+      "renewalDebitRefund": "Le paiement de renouvellement était déjà en cours et n'a pas pu être arrêté. Si votre banque le prélève, nous le remboursons intégralement avec un avoir ; votre formule prend tout de même fin à la fin de la période payée.",
+      "renewalDebitRefunded": "Le paiement de renouvellement prélevé après votre résiliation a été remboursé intégralement ; l'avoir figure dans vos factures."
     },
     "invoices": {
       "title": "Factures",

@@ -6345,10 +6345,13 @@
       "failedNoDate": "El último pago falló. Pague ahora para conservar su plan; de lo contrario, se aplican los límites del plan Free.",
       "cancel": "Cancelar suscripción",
       "cancelTitle": "¿Cancelar la suscripción con tarjeta?",
-      "cancelDescription": "Su plan {plan} se mantiene hasta el final del período pagado ({date}). No se cobra nada más; después de esa fecha se aplican los límites del plan Free.",
-      "cancelDescriptionNoDate": "Su plan {plan} se mantiene hasta el final del período pagado. No se cobra nada más; después se aplican los límites del plan Free.",
+      "cancelDescription": "Su plan {plan} se mantiene hasta el final del período pagado ({date}). No se cobra nada más (un pago de renovación ya en curso se detiene, o se reembolsa por completo si su banco aun así lo cobra); después de esa fecha se aplican los límites del plan Free.",
+      "cancelDescriptionNoDate": "Su plan {plan} se mantiene hasta el final del período pagado. No se cobra nada más (un pago de renovación ya en curso se detiene, o se reembolsa por completo si su banco aun así lo cobra); después se aplican los límites del plan Free.",
       "cancelConfirm": "Cancelar suscripción",
-      "cancelled": "La suscripción está cancelada. Su plan se mantiene hasta el final del período pagado."
+      "cancelled": "La suscripción está cancelada. Su plan se mantiene hasta el final del período pagado.",
+      "renewalDebitStopped": "El pago de renovación que ya se había solicitado se ha detenido: no se cobrará nada.",
+      "renewalDebitRefund": "El pago de renovación ya estaba en curso y no se pudo detener. Si su banco lo cobra, se lo reembolsamos por completo con una nota de crédito; su plan termina igualmente al final del período pagado.",
+      "renewalDebitRefunded": "El pago de renovación cobrado después de su cancelación se ha reembolsado por completo; la nota de crédito está en sus facturas."
     },
     "invoices": {
       "title": "Facturas",

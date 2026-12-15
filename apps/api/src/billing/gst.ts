@@ -103,6 +103,28 @@ export function supplyOf(
   };
 }
 
+/**
+ * The supply of a PAYMENT (founder decision 2026-12-15, AUDIT B.102): the billing country a customer types proves
+ * nothing, the payment does. A payment is an export (no GST) only when the provider reports the payer's card or account
+ * as issued outside India (`international: true`), or when it is not in INR (India's providers take other currencies
+ * from foreign cards only). An Indian card or UPI (or a provider that says nothing) always pays GST: CGST + SGST when
+ * the billing details' GST state is the supplier's, else IGST; a billing address outside India has no GST state, so
+ * IGST with India as the place of supply. Without billing details: the supplier's state, as before.
+ */
+export function supplyForPayment(
+  customer: { country: string | null; stateCode: string | null },
+  supplierStateCode: string | null,
+  payment: { currency: string; international?: boolean | null | undefined },
+): { supplyType: SupplyType; stateCode: string | null; placeOfSupply: string } {
+  if (payment.international === true || payment.currency !== 'INR') {
+    return { supplyType: 'export', stateCode: null, placeOfSupply: 'Outside India' };
+  }
+  if (customer.country && customer.country !== 'IN') {
+    return { supplyType: 'inter_state', stateCode: null, placeOfSupply: 'India' };
+  }
+  return supplyOf({ country: 'IN', stateCode: customer.stateCode }, supplierStateCode);
+}
+
 /** The tax on a taxable amount (minor units) at `rateBp` (1800 = 18 %); 0 for an export. */
 export function taxOn(taxable: number, rateBp: number, supplyType: SupplyType): number {
   if (supplyType === 'export') return 0;

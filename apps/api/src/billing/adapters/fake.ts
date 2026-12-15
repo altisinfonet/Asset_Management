@@ -34,6 +34,17 @@ export const fakeProviderControl: {
   /** Every refund asked for (with our refund reference when one was sent). */
   refunds: Array<{ providerPaymentId: string; amount: number; reference?: string }>;
   cancelledMandates: string[];
+  /**
+   * AUDIT B.102: a first checkout is paid at once (`paid`, the default) or waits for the browser like a real provider
+   * (`browser`: an order; the test pays it with {@link payByOrder} and sends the signed webhook).
+   */
+  checkout: 'paid' | 'browser';
+  /** AUDIT B.102: whether a pending renewal charge can still be stopped (`cancelCharge`). */
+  chargeCancel: 'cancelled' | 'not_cancellable';
+  /** GST rule of 2026-12-15: the payer's card is reported as issued outside India. */
+  international: boolean;
+  /** Test helper: the payer pays the order of a `browser` checkout; answers the payment id. */
+  payByOrder(orderId: string, opts?: { amount?: number | null }): string;
 } = {
   charge: 'paid',
   refund: 'processed',
@@ -43,6 +54,21 @@ export const fakeProviderControl: {
   charges: [],
   refunds: [],
   cancelledMandates: [],
+  checkout: 'paid',
+  chargeCancel: 'cancelled',
+  international: false,
+  payByOrder(orderId, opts = {}) {
+    const found = [...fakeProviderControl.payments.values()].find(
+      (p) => p.providerOrderId === orderId,
+    );
+    if (!found?.providerPaymentId) throw new Error(`no fake order ${orderId}`);
+    fakeProviderControl.payments.set(found.providerPaymentId, {
+      ...found,
+      status: 'paid',
+      ...(opts.amount !== undefined ? { amount: opts.amount } : {}),
+    });
+    return found.providerPaymentId;
+  },
 };
 
 /** Test helper: a pending fake payment is now paid or failed (as the provider would report it). */
@@ -101,18 +127,40 @@ export class FakeAdapter implements PaymentProviderAdapter {
           method: req.method === 'upi' ? ('upi' as const) : ('card' as const),
           label: req.method === 'upi' ? 'Test UPI AutoPay (fake)' : 'Test card ending 4242',
           status: 'active' as const,
+          international: fakeProviderControl.international,
         }
       : null;
+    const browser = fakeProviderControl.checkout === 'browser';
     fakeProviderControl.payments.set(providerPaymentId, {
       providerPaymentId,
       providerOrderId,
-      status: 'paid',
+      status: browser ? 'pending' : 'paid',
       amount: req.amount,
       currency: req.currency,
       failureReason: null,
       mandate,
+      international: fakeProviderControl.international,
     });
-    return { kind: 'paid', providerOrderId, providerPaymentId, mandate };
+    if (browser) {
+      return {
+        kind: 'browser',
+        providerOrderId,
+        customerId: mandate?.customerId ?? null,
+        checkout: {
+          keyId: null,
+          orderId: providerOrderId,
+          customerId: mandate?.customerId ?? null,
+          recurring: mandate !== null,
+        },
+      };
+    }
+    return {
+      kind: 'paid',
+      providerOrderId,
+      providerPaymentId,
+      mandate,
+      international: fakeProviderControl.international,
+    };
   }
 
   async verifyCheckout(expected: {
@@ -190,6 +238,7 @@ export class FakeAdapter implements PaymentProviderAdapter {
       id?: unknown;
       event?: unknown;
       payment_id?: unknown;
+      order_id?: unknown;
       token_id?: unknown;
       refund_id?: unknown;
     };
@@ -215,9 +264,16 @@ export class FakeAdapter implements PaymentProviderAdapter {
             ? 'refund'
             : 'ignored',
       providerPaymentId: str(body.payment_id),
-      providerOrderId: null,
+      providerOrderId: str(body.order_id),
       tokenId: str(body.token_id),
-      mandateStatus: event === 'mandate.cancelled' ? 'cancelled' : null,
+      mandateStatus:
+        event === 'mandate.cancelled'
+          ? 'cancelled'
+          : event === 'mandate.confirmed'
+            ? 'active'
+            : event === 'mandate.paused'
+              ? 'paused'
+              : null,
       // 0.7.2: `refund.processed` / `refund.failed` with the refund's id (ours or the fake's)
       ...(event.startsWith('refund.')
         ? {
@@ -249,6 +305,25 @@ export class FakeAdapter implements PaymentProviderAdapter {
       refundId: `fakerfnd_${randomUUID().replace(/-/g, '').slice(0, 20)}`,
       status: fakeProviderControl.refund === 'pending' ? 'pending' : 'processed',
     };
+  }
+
+  /** AUDIT B.102: a pending charge stops (it reports failed) unless a test says the debit can no longer be stopped. */
+  async cancelCharge(ref: {
+    providerOrderId: string | null;
+    providerPaymentId: string | null;
+  }): Promise<'cancelled' | 'not_cancellable'> {
+    if (fakeProviderControl.chargeCancel === 'not_cancellable') return 'not_cancellable';
+    const p = ref.providerPaymentId
+      ? fakeProviderControl.payments.get(ref.providerPaymentId)
+      : null;
+    if (p && p.status === 'pending' && p.providerPaymentId) {
+      fakeProviderControl.payments.set(p.providerPaymentId, {
+        ...p,
+        status: 'failed',
+        failureReason: 'Cancelled before the debit (fake).',
+      });
+    }
+    return 'cancelled';
   }
 
   async cancelMandate(m: { tokenId: string | null }): Promise<void> {

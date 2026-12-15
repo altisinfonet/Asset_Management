@@ -5346,6 +5346,92 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   note with umlauts, script runs, `?` for missing glyphs); `node scripts/ci/i18n-check.mjs`: site hi, es, fr, de 0
   problems. Screenshots of the home and pricing pages in each language and page 1 of a Hindi invoice reviewed.
 
+### B.103 Payments security review fixes and the GST rule of a payment - 2026-12-15 (unreleased, in 0.8.1)
+
+- **Source:** independent payments security review 2026-12-15 (ED-85, ED-88 code at `bfb1cb4d`), its proof-of-concept
+  e2e scenarios turned into regression tests; the founder's GST decision of the same day. Migration **0840**
+  (expand-only: `plan_subscription.claimed_at`, `billing_payment.earlier_orders` and `payer_international`,
+  `payment_mandate.international`). Contract additive: `subscription.renewal_debit`, `429` on the public payment URLs.
+  Every new regression test below FAILED on the code before the fix (17 e2e tests: 13 in the new suite, 4 Razorpay)
+  and passes after; the one exception is noted.
+- **1 CRITICAL - a refunded, abandoned paid checkout still created a paid organisation.** `confirm()` returned the
+  subscription of any `paid` payment, so after the sweep of unfinished sign-ups had abandoned and refunded a paid
+  in-app creation (or public sign-up), sending the old `checkout_id` created an organisation on Pro forever. **Fix:**
+  `confirm()` and the hosted return refuse a paid payment whose creation is abandoned or refunded
+  (`payment-verification-failed`, security log reason `abandoned`); the creation CLAIMS the subscription before
+  anything is created (`claimForCreation`: one UPDATE, only without an organisation, not abandoned, nothing refunded,
+  not claimed in the last hour) and the sweep skips claimed rows, so the two exclude each other; a failed creation
+  releases the claim; `attach()` requires `abandoned_at is null` and fails the creation's transaction when no row is
+  updated. A public sign-up link extended past the sweep (resend, reopen) is harmless: the claim refuses the old
+  payment, a new checkout pays again. **Tests:** `payments-review.e2e.test.ts` "1: an in-app paid creation ..." (the
+  PoC: 201 with Pro before, 400 after, no plan row, security log), "1: the public sign-up ..." (the same through
+  `POST /v1/signup/checkout`; the link then still works for a new paid sign-up), "1: the claim and the sweep exclude
+  each other; attach refuses an abandoned subscription".
+- **2 MEDIUM - unsigned PayU webhook bodies were stored without limit.** **Fix:** an unsigned notice (`signed:
+  false`) is answered `200` and never written, except a PayU refund notice naming a refund we issued (our `atr...`
+  reference), which is noted once against that refund's payment and changes nothing; the public
+  `/v1/billing/webhooks/*` and `/v1/billing/checkout-return/*` (and the deprecated Razorpay URL) are limited per address
+  through the shared throttle table: `BILLING_PUBLIC_MAX_PER_IP` (3,000) requests in `AUTH_THROTTLE_WINDOW_MINUTES`
+  (15), `429` with `Retry-After` (more than three a second all day: never a real provider). **Tests:** "2: unsigned PayU
+  bodies ..." (5 bodies, 0 rows; 30 rows before), "2: the public billing routes are limited per address"; unit
+  `payu.test.ts` (unsigned marked, our reference picked up).
+- **3 LOW - cancel inside the debit window still charged.** **Fix:** Cancel subscription marks a renewal debit already
+  asked for in the same transaction, then stops it at the provider where it can (`cancelCharge`: Cashfree
+  `payments/{id}/manage CANCEL`, PayU before our `si_transaction`, the fake) and marks it cancelled; where it cannot
+  (Razorpay's recurring payment exists at once) the debit completes but never starts a new period: it is recorded,
+  invoiced and refunded in full with a credit note (`RefundService.refundAutomatically`, in the console's payments).
+  The plan page says which (`subscription.renewal_debit`: `stopped`, `refund_when_debited`, `refunded`), and the
+  cancel dialog says it before. Refunding was chosen over keeping the money for one more period: the customer
+  cancelled and was told "nothing more is charged". **Tests:** "3: cancel ... stops a debit ...", "3: a debit that can
+  no longer be stopped is refunded ...", Razorpay "review 3: ... the debit Razorpay cannot stop is refunded with a
+  credit note"; web `plan-screen.test.tsx` (the dialog and the text).
+- **4 LOW - a payment through the first provider was lost after a switch.** **Fix:** every order we replace (approval
+  through another provider, the renewal job moving it back, a checkout opened again, a new charge) is kept in
+  `billing_payment.earlier_orders`; the webhook matches an earlier order too and records the payment as made there
+  (its current order joins the list); the same payment paid a second time through another order is refunded in full
+  through the provider that took it (`outcome: refunded`, operator audit `payment_refunded` with `cause: paid_twice`).
+  **Test:** "4: the order of a superseded attempt is still matched; a second payment of the same renewal is refunded".
+- **5 LOW - a late `token.confirmed` revived a cancelled mandate.** **Fix:** a mandate event is checked against the
+  provider where the adapter can ask (`fetchMandate`: Razorpay's token), and a cancelled mandate never becomes active
+  again from a webhook (`mandate_stays_cancelled`). **Test:** Razorpay "review 5: a late token.confirmed never revives a
+  cancelled mandate" (fails before: the mandate became active). The fake-provider variant "5: ..." also passes before
+  (the fake did not map `mandate.confirmed`); it guards the rule now that it does.
+- **6 LOW - a Cashfree/PayU mode change needed no authenticator code.** **Fix:** a change of `mode` is a key change:
+  the code is asked, the last connection test is reset, the provider is disabled until tested and enabled again;
+  audited with the mode and status before and after. **Test:** "6: changing a provider's mode ...".
+- **7 LOW - unpaid checkouts never expired.** **Fix:** an unpaid first checkout expires after
+  `BILLING_CHECKOUT_EXPIRY_HOURS` (24): the hourly renewals job marks it (`cancelled`, `checkout expired`, the
+  subscription `abandoned`) and stops it at the provider where it can (Cashfree: the subscription is cancelled; its
+  `subscription_expiry_time` stays the mandate's lifetime, since it is not a checkout expiry); a payment arriving later
+  (webhook, return, confirm, also before the job ran) is recorded and refunded in full, activates nothing, and the
+  confirmation is refused. **Test:** "7: an unpaid checkout expires ...".
+- **8 LOW - Razorpay `refunded` and `authorized` counted as paid.** **Fix:** paid only when `captured` (our orders
+  capture automatically, so `authorized` is pending until the capture or Razorpay's automatic refund); `refunded`
+  before confirmation is failed. **Tests:** Razorpay "review 8: ..." (e2e), unit `razorpay.test.ts`.
+- **9 INFO.** A "paid" report without an amount (or the provider's payment id) is a verification failure
+  (`amount_mismatch` / `unverified`); provider error messages never reach customers (`providerProblem` answers a
+  generic text and logs the provider's message for the operators; a renewal charge that threw mails a generic reason).
+  Operator-facing refund errors keep the provider's message. **Tests:** "9: a "paid" report without an amount ...",
+  unit `engine.test.ts`.
+- **GST (founder decision 2026-12-15; the review's finding "billing country outside India removes GST").** The typed
+  billing country no longer decides an export. A payment is an export only when the provider reports the payer's card
+  or account as issued outside India (Razorpay `international`, Cashfree `card_country`, PayU `cardCategory`;
+  nothing reported: domestic), or when it is not in INR (India's providers take other currencies from foreign cards
+  only). An Indian card or UPI always pays GST: CGST + SGST when the billing details' GST state is the supplier's,
+  else IGST (a billing address outside India has no GST state: IGST, place of supply India). The tax must be known
+  before the charge and none of the three providers says the card's country before the payment, so a first payment
+  in INR is charged as domestic; when the verified payment shows a foreign card, its invoice is issued as an export of
+  the whole amount charged and the GST part is refunded at once with a credit note (net: the price without GST).
+  Renewals follow the card of the mandate recorded at the first payment. **Tests:** "GST: a typed US billing country
+  with an Indian card pays GST (IGST)" (the PoC 3: tax 0 before), "GST: a foreign card is an export ..." (with the
+  renewal), Razorpay "review GST: ...", unit `engine.test.ts` (`supplyForPayment`), `cashfree.test.ts`; the payments
+  suite's expectations of the old rule were updated (an `XU` billing address now pays IGST).
+- **Security review:** the claim is a single conditional UPDATE (no read-then-write gap); unsigned input is never
+  stored or acted on; automatic refunds go through the same idempotent path as an operator's (one key per cause and
+  payment) and are in the operator audit log; nothing in the new fields is secret; gitleaks clean.
+- **Open:** none of the review's findings; a non-INR payment that a provider reported domestic would be invoiced as
+  charged (no GST collected): India's providers do not take one; logged for the founder if a provider ever does.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { SecurityLogService } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
@@ -30,7 +31,7 @@ import {
 } from './adapters/adapter.js';
 import { addInterval, type BillingInterval, type PlanPrices } from './catalogue.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
-import { supplyOf, taxOn } from './gst.js';
+import { supplyForPayment, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { PriceList } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
@@ -81,6 +82,8 @@ export interface SubscriptionRow {
   activated_at: Date | null;
   abandoned_at: Date | null;
   created_at: Date;
+  cancel_requested_at: Date | null;
+  claimed_at: Date | null;
 }
 
 export interface PaymentRow {
@@ -102,6 +105,10 @@ export interface PaymentRow {
   provider_payment_id: string | null;
   requested_at: Date | null;
   paid_at: Date | null;
+  refunded_amount: bigint | number;
+  failure_reason: string | null;
+  payer_international: boolean | null;
+  created_at: Date;
 }
 
 export interface MandateRow {
@@ -114,6 +121,7 @@ export interface MandateRow {
   label: string | null;
   max_amount: bigint | number;
   status: string;
+  international: boolean | null;
 }
 
 /** The public checkout (`ProviderCheckout` of the contract): what the page opens; nothing has changed yet. */
@@ -162,11 +170,26 @@ const SUB_COLUMNS =
   created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval, currency, price, provider_id::text as provider_id,
   provider_kind, mandate_id::text as mandate_id, status, current_period_start, current_period_end, cancel_at_period_end,
   next_charge_at, renewal_attempts, grace_ends_at, payment_failed_at, replaces_id::text as replaces_id, activated_at,
-  abandoned_at, created_at`);
+  abandoned_at, created_at, cancel_requested_at, claimed_at`);
 const PAY_COLUMNS =
   Prisma.raw(`id::text as id, subscription_id::text as subscription_id, tenant_id::text as tenant_id,
   provider_id::text as provider_id, provider_kind, kind, attempt, period_start, period_end, currency, amount_taxable,
-  amount_tax, amount_total, status, provider_order_id, provider_payment_id, requested_at, paid_at`);
+  amount_tax, amount_total, status, provider_order_id, provider_payment_id, requested_at, paid_at, refunded_amount,
+  failure_reason, payer_international, created_at`);
+/**
+ * AUDIT B.102: the payment's current order joins its `earlier_orders` before it is replaced (another provider, or the
+ * same one again), so a late payment of it is still matched. In an UPDATE's SET: the values are the row's old ones.
+ */
+const KEEP_ORDER =
+  Prisma.raw(`earlier_orders = case when provider_order_id is null then earlier_orders
+  else earlier_orders || jsonb_build_array(jsonb_build_object('provider_id', provider_id, 'provider_kind', provider_kind,
+    'order_id', provider_order_id, 'at', now())) end`);
+/** The failure reason of a renewal debit stopped at the provider because the customer cancelled (AUDIT B.102). */
+const STOPPED_BY_CANCEL = 'Stopped: the subscription was cancelled before the debit.';
+/** The mark of a renewal debit that could no longer be stopped when the customer cancelled: refunded when it comes. */
+const DEBIT_AFTER_CANCEL = 'Cancelled during the debit: refunded when it is debited.';
+/** The failure reason of a first checkout that expired unpaid (AUDIT B.102). */
+const CHECKOUT_EXPIRED = 'checkout expired';
 
 const LIVE = ['active', 'pending_approval', 'past_due', 'grace'] as const;
 const n = (v: bigint | number) => Number(v);
@@ -475,7 +498,7 @@ export class BillingEngine {
       (itx) =>
         itx.$queryRaw<MandateRow[]>`
           select id::text as id, provider_id::text as provider_id, provider_kind, provider_customer_id,
-                 provider_token_id, method, label, max_amount, status
+                 provider_token_id, method, label, max_amount, status, international
             from identity.payment_mandate where id = ${id}::uuid`,
     );
     return rows[0] ?? null;
@@ -522,6 +545,53 @@ export class BillingEngine {
       case 'in_app':
         return row.tenant_id === null && row.created_by === `in_app:${owner.email}`;
     }
+  }
+
+  /**
+   * AUDIT B.102: a paid creation that can no longer create anything: abandoned (by the sweep of unfinished sign-ups,
+   * or a checkout that failed or expired) or refunded. Only for a checkout without an organisation (a sign-up, an
+   * in-app creation): an organisation's own refunds never change its subscription (0.7.2).
+   */
+  private unusable(sub: SubscriptionRow, pay: PaymentRow): boolean {
+    if (sub.tenant_id !== null) return sub.status === 'abandoned';
+    return (
+      sub.abandoned_at !== null ||
+      sub.status === 'abandoned' ||
+      n(pay.refunded_amount) > 0 ||
+      pay.status === 'cancelled'
+    );
+  }
+
+  /**
+   * AUDIT B.102: the creation of an organisation CLAIMS the paid subscription of its sign-up or in-app creation before
+   * anything is created: only while it has no organisation, is not abandoned and nothing of it was refunded, and nobody
+   * else claimed it in the last hour (a creation that crashed). The sweep of unfinished sign-ups skips a claimed row,
+   * so the sweep and a creation exclude each other (a link extended past the sweep changes nothing). Refused like a bad
+   * payment (`payment-verification-failed`, reason `abandoned`).
+   */
+  async claimForCreation(subId: string): Promise<SubscriptionRow> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          update identity.plan_subscription s set claimed_at = now(), updated_at = now()
+           where s.id = ${subId}::uuid and s.tenant_id is null and s.abandoned_at is null and s.status <> 'abandoned'
+             and s.activated_at is not null and (s.claimed_at is null or s.claimed_at < now() - interval '1 hour')
+             and not exists (select 1 from identity.billing_payment p
+                              where p.subscription_id = s.id and p.refunded_amount > 0)
+          returning ${SUB_COLUMNS}`,
+    );
+    if (!rows[0]) throw this.refused('abandoned');
+    return rows[0];
+  }
+
+  /** The creation failed before the organisation existed: the claim ends (the sweep may take the row later). */
+  async releaseClaim(subId: string): Promise<void> {
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.plan_subscription set claimed_at = null, updated_at = now()
+           where id = ${subId}::uuid and tenant_id is null`,
+    );
   }
 
   private refused(reason: string): ApiProblem {
@@ -605,9 +675,22 @@ export class BillingEngine {
     );
   }
 
-  /** The amounts of a payment in `currency` for a customer (taxable = the catalogue's price; GST on top in India). */
-  private amounts(price: number, customer: { country: string | null; stateCode: string | null }) {
-    const supply = supplyOf(customer, this.config.BILLING_SUPPLIER_STATE_CODE ?? null);
+  /**
+   * The amounts of a payment for a customer (taxable = the price list's price; GST on top). GST rule of 2026-12-15:
+   * the tax must be known before the charge, so a payment in INR is charged as domestic unless the saved payment method
+   * is known to be foreign (`international`, a renewal on a foreign card's mandate); a first payment found to be made
+   * with a foreign card is turned into an export after it is verified and the GST part refunded (`markPaid`).
+   */
+  private amounts(
+    price: number,
+    customer: { country: string | null; stateCode: string | null },
+    payment: { currency: string; international?: boolean | null },
+  ) {
+    const supply = supplyForPayment(
+      customer,
+      this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
+      payment,
+    );
     const tax = taxOn(price, this.config.BILLING_GST_RATE_BP, supply.supplyType);
     return { taxable: price, tax, total: price + tax };
   }
@@ -645,7 +728,11 @@ export class BillingEngine {
     const provider = chooseProvider(providers, input.providerId);
     if (!provider) throw checkoutUnavailable();
     checkMandateMethod(provider.adapter, input.method, input.payer.contact);
-    const amounts = this.amounts(price.amount, { country, stateCode: profile?.state_code ?? null });
+    const amounts = this.amounts(
+      price.amount,
+      { country, stateCode: profile?.state_code ?? null },
+      { currency, international: null },
+    );
     const subId = uuidv7();
     const reference = subscriptionReference(subId);
     const payId = uuidv7();
@@ -699,7 +786,7 @@ export class BillingEngine {
         await itx.$executeRaw`update identity.billing_payment set status = 'cancelled', updated_at = now() where id = ${payId}::uuid`;
         await itx.$executeRaw`update identity.plan_subscription set status = 'abandoned', updated_at = now() where id = ${subId}::uuid`;
       });
-      throw providerProblem(err);
+      throw providerProblem(err, this.logger);
     }
     const pay = (await this.payment(Prisma.sql`id = ${payId}::uuid`))!;
     if (started.kind === 'paid') {
@@ -709,6 +796,7 @@ export class BillingEngine {
           providerPaymentId: started.providerPaymentId,
           providerOrderId: started.providerOrderId,
           mandate: started.mandate,
+          international: started.international ?? null,
         },
         { cause: 'checkout', ...(input.actorId ? { actorId: input.actorId } : {}) },
       );
@@ -768,6 +856,8 @@ export class BillingEngine {
     if (!pay || !pay.provider_order_id) throw this.refused('unknown_payment');
     const sub = await this.subscription(pay.subscription_id);
     if (!sub || !this.ownedBy(sub, owner)) throw this.refused('unknown_payment');
+    // AUDIT B.102: a paid creation that the sweep abandoned and refunded (or that expired) creates nothing, ever
+    if (this.unusable(sub, pay) && pay.status !== 'created') throw this.refused('abandoned');
     if (pay.status === 'paid') return sub;
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
     if (!provider) throw this.refused('provider_removed');
@@ -783,17 +873,21 @@ export class BillingEngine {
       );
     } catch (err) {
       if (err instanceof VerificationError) throw this.refused(err.reason);
-      throw providerProblem(err);
+      throw providerProblem(err, this.logger);
     }
-    await this.markPaid(
+    if (!result.providerPaymentId) throw this.refused('payment_id');
+    const done = await this.markPaid(
       pay,
       {
-        providerPaymentId: result.providerPaymentId!,
+        providerPaymentId: result.providerPaymentId,
         providerOrderId: pay.provider_order_id,
         mandate: result.mandate,
+        international: result.international ?? null,
       },
       { cause: 'checkout', ...(actorId ? { actorId } : {}) },
     );
+    // paid after the checkout expired (or was abandoned): refunded, nothing activated
+    if (done === 'refunded') throw this.refused('expired');
     return (await this.subscription(sub.id))!;
   }
 
@@ -813,8 +907,14 @@ export class BillingEngine {
     if (!pay || !pay.provider_order_id) return { result: 'failed', owner: null };
     const sub = await this.subscription(pay.subscription_id);
     const owner = sub?.tenant_id ? 'tenant' : 'signup';
+    // AUDIT B.102: an abandoned or refunded creation is never "paid" again
+    if (!sub || (this.unusable(sub, pay) && pay.status === 'paid')) {
+      return { result: 'failed', owner };
+    }
     if (pay.status === 'paid') return { result: 'paid', owner };
-    if (pay.status !== 'created') return { result: 'failed', owner };
+    // created, or expired (a payment that still arrives is verified, then refunded by markPaid)
+    const expired = pay.status === 'cancelled' && pay.failure_reason === CHECKOUT_EXPIRED;
+    if (pay.status !== 'created' && !expired) return { result: 'failed', owner };
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
     if (!provider) return { result: 'failed', owner };
     try {
@@ -826,16 +926,18 @@ export class BillingEngine {
         },
         response,
       );
-      await this.markPaid(
+      if (!result.providerPaymentId) throw new VerificationError('payment_id');
+      const done = await this.markPaid(
         pay,
         {
-          providerPaymentId: result.providerPaymentId!,
+          providerPaymentId: result.providerPaymentId,
           providerOrderId: pay.provider_order_id,
           mandate: result.mandate,
+          international: result.international ?? null,
         },
         { cause: 'checkout' },
       );
-      return { result: 'paid', owner };
+      return { result: done === 'refunded' ? 'failed' : 'paid', owner };
     } catch (err) {
       if (err instanceof VerificationError) {
         if (err.reason === 'status_pending') return { result: 'pending', owner };
@@ -858,6 +960,14 @@ export class BillingEngine {
    * entitlement source), the operator audit entry and the invoice (its number taken in this transaction: no gap).
    * Then the organisation's audit entry, the replaced subscription's mandate cancelled at its provider, the PDF and
    * the mail.
+   *
+   * AUDIT B.102: `pay` carries the provider and order that were actually paid (a superseded order's too: the payment
+   * then records it, and its current order joins `earlier_orders`). A payment that must not count is recorded and
+   * refunded in full instead (`refunded`): a first payment whose checkout expired or was abandoned (no invoice, the
+   * subscription abandoned), a renewal the customer cancelled before it was debited (invoice and credit note; the
+   * period does not move). The same payment paid a SECOND time (another order) is refunded through the provider that
+   * took it. GST rule of 2026-12-15: a payment the provider reports made with a card from outside India is an export:
+   * its invoice has no GST and the GST charged is refunded (credit note).
    */
   async markPaid(
     pay: PaymentRow,
@@ -865,9 +975,10 @@ export class BillingEngine {
       providerPaymentId: string;
       providerOrderId: string | null;
       mandate: MandateResult | null;
+      international?: boolean | null;
     },
     ctx: { cause: 'checkout' | 'webhook' | 'renewal' | 'poll'; actorId?: string; now?: Date },
-  ): Promise<boolean> {
+  ): Promise<'paid' | 'refunded' | 'refund_failed' | null> {
     const now = ctx.now ?? new Date();
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
     const limit = provider?.adapter.autoDebitLimit(pay.currency) ?? null;
@@ -877,13 +988,71 @@ export class BillingEngine {
       const sub = subs[0]!;
       const fresh = await itx.$queryRaw<PaymentRow[]>`
         select ${PAY_COLUMNS} from identity.billing_payment where id = ${pay.id}::uuid for update`;
-      if (!fresh[0] || fresh[0].status === 'paid') return null;
+      const row = fresh[0];
+      if (!row) return null;
+      if (row.status === 'paid') {
+        // paid a second time through another order: that money goes back (never lost, never a second period)
+        return row.provider_payment_id && row.provider_payment_id !== result.providerPaymentId
+          ? { kind: 'duplicate' as const }
+          : null;
+      }
+      const unwanted = this.unwantedPayment(sub, row, now);
+      const international = result.international ?? row.payer_international ?? null;
+      // GST rule of 2026-12-15: charged as domestic, paid with a foreign card: an export of the whole amount charged
+      const gstRefund =
+        !unwanted && international === true && pay.currency === 'INR' ? n(row.amount_tax) : 0;
+      if (international === false && pay.currency !== 'INR') {
+        // India's providers take other currencies from foreign cards only: an Indian card here owes GST not charged
+        this.logger.warn(
+          `payment ${pay.id} in ${pay.currency} was made with an Indian card: invoiced as charged, GST to be checked by the founder`,
+        );
+      }
+      const newOrder = result.providerOrderId ?? pay.provider_order_id;
       await itx.$executeRaw`
         update identity.billing_payment
-           set status = 'paid', provider_payment_id = ${result.providerPaymentId},
-               provider_order_id = coalesce(${result.providerOrderId}, provider_order_id), paid_at = ${now},
-               failure_reason = null, updated_at = now()
+           set earlier_orders = case
+                 when provider_order_id is null or ${newOrder}::text is null
+                   or (provider_order_id = ${newOrder} and provider_id is not distinct from ${pay.provider_id}::uuid)
+                 then earlier_orders
+                 else earlier_orders || jsonb_build_array(jsonb_build_object('provider_id', provider_id,
+                   'provider_kind', provider_kind, 'order_id', provider_order_id, 'at', now())) end,
+               status = 'paid', provider_payment_id = ${result.providerPaymentId},
+               provider_order_id = coalesce(${newOrder}, provider_order_id),
+               provider_id = ${pay.provider_id}::uuid, provider_kind = ${pay.provider_kind}, paid_at = ${now},
+               failure_reason = ${unwanted ? unwanted.note : null},
+               payer_international = ${international},
+               amount_taxable = case when ${gstRefund > 0} then amount_total else amount_taxable end,
+               amount_tax = case when ${gstRefund > 0} then 0 else amount_tax end,
+               updated_at = now()
          where id = ${pay.id}::uuid`;
+      if (unwanted) {
+        let invoiceId: string | null = null;
+        if (pay.kind === 'first') {
+          await itx.$executeRaw`
+            update identity.plan_subscription set status = 'abandoned', ended_at = coalesce(ended_at, ${now}),
+                   updated_at = now()
+             where id = ${sub.id}::uuid and status = 'incomplete'`;
+        } else {
+          // the money was taken: invoiced (the period it was asked for) so that the refund has its credit note
+          invoiceId = await this.invoices.issueInTx(itx, {
+            paymentId: pay.id,
+            tenantId: sub.tenant_id,
+            signupId: sub.signup_id,
+            subscriptionId: sub.id,
+            plan: sub.plan_key,
+            interval: sub.billing_interval,
+            periodStart: row.period_start,
+            periodEnd: row.period_end,
+            currency: pay.currency,
+            amountTaxable: n(row.amount_taxable),
+            amountTax: n(row.amount_tax),
+            fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
+            issuedAt: now,
+            international,
+          });
+        }
+        return { kind: 'unwanted' as const, unwanted, invoiceId, sub };
+      }
       const start =
         pay.kind === 'first' ? now : (pay.period_start ?? sub.current_period_end ?? now);
       const end =
@@ -897,11 +1066,12 @@ export class BillingEngine {
         await itx.$executeRaw`
           insert into identity.payment_mandate
             (id, provider_id, provider_kind, subscription_id, tenant_id, provider_customer_id, provider_token_id, method,
-             label, max_amount, currency, status, confirmed_at)
+             label, max_amount, currency, status, confirmed_at, international)
           values (${mid}::uuid, ${pay.provider_id}::uuid, ${pay.provider_kind}, ${sub.id}::uuid, ${sub.tenant_id}::uuid,
                   ${result.mandate.customerId}, ${result.mandate.tokenId}, ${result.mandate.method}, ${result.mandate.label},
                   ${n(pay.amount_total)}, ${pay.currency}, ${result.mandate.status},
-                  ${result.mandate.status === 'active' ? now : null})
+                  ${result.mandate.status === 'active' ? now : null},
+                  ${result.mandate.international ?? international})
           on conflict (provider_id, provider_token_id) where provider_token_id is not null do nothing`;
         const found = await itx.$queryRaw<Array<{ id: string }>>`
           select id::text as id from identity.payment_mandate
@@ -1013,14 +1183,46 @@ export class BillingEngine {
         periodStart: start,
         periodEnd: end,
         currency: pay.currency,
-        amountTaxable: n(pay.amount_taxable),
-        amountTax: n(pay.amount_tax),
+        amountTaxable: gstRefund > 0 ? n(row.amount_total) : n(row.amount_taxable),
+        amountTax: gstRefund > 0 ? 0 : n(row.amount_tax),
         fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
         issuedAt: now,
+        international,
       });
-      return { sub, before, end, invoiceId, replaced, oldMandate, wasLate };
+      return {
+        kind: 'paid' as const,
+        sub,
+        before,
+        end,
+        invoiceId,
+        replaced,
+        oldMandate,
+        wasLate,
+        gstRefund,
+      };
     });
-    if (!out) return false;
+    if (!out) return null;
+    if (out.kind === 'duplicate') {
+      return this.refundDuplicate(pay, result.providerPaymentId, provider, now);
+    }
+    if (out.kind === 'unwanted') {
+      if (out.invoiceId) await this.invoices.finish(out.invoiceId);
+      const refunded = await this.refunds.refundAutomatically({
+        paymentId: pay.id,
+        amount: n(pay.amount_total),
+        reason: out.unwanted.note,
+        key: `auto-${out.unwanted.cause}-${pay.id}`,
+        now,
+      });
+      await this.auditAutomaticRefund(
+        out.sub,
+        pay,
+        n(pay.amount_total),
+        out.unwanted.cause,
+        refunded,
+      );
+      return refunded === 'refunded' ? 'refunded' : 'refund_failed';
+    }
     const { sub } = out;
     if (sub.tenant_id) {
       this.source.invalidate(sub.tenant_id);
@@ -1040,7 +1242,133 @@ export class BillingEngine {
     if (out.replaced) await this.stopMandate(out.replaced.mandate_id, out.replaced);
     if (out.oldMandate) await this.stopMandate(out.oldMandate, sub);
     await this.invoices.finish(out.invoiceId);
-    return true;
+    if (out.gstRefund > 0) {
+      // GST rule of 2026-12-15: the card is foreign, the supply an export: the GST charged goes back (credit note)
+      const refunded = await this.refunds.refundAutomatically({
+        paymentId: pay.id,
+        amount: out.gstRefund,
+        reason: 'GST charged on an export (the card was issued outside India)',
+        key: `auto-gst-${pay.id}`,
+        now,
+      });
+      await this.auditAutomaticRefund(sub, pay, out.gstRefund, 'export_gst', refunded);
+    }
+    return 'paid';
+  }
+
+  /**
+   * Whether a payment that the provider reports paid must NOT count (AUDIT B.102), and the note of its refund: a first
+   * payment whose checkout expired (`BILLING_CHECKOUT_EXPIRY_HOURS`) or was abandoned; a renewal cancelled before its
+   * debit (stopped at the provider, or asked before the customer cancelled at the period end).
+   */
+  private unwantedPayment(
+    sub: SubscriptionRow,
+    row: PaymentRow,
+    now: Date,
+  ): { cause: 'expired' | 'abandoned' | 'cancelled'; note: string } | null {
+    if (row.kind === 'first') {
+      const expiredAt =
+        row.created_at.getTime() + this.config.BILLING_CHECKOUT_EXPIRY_HOURS * 3_600_000;
+      if (
+        (row.status === 'cancelled' && row.failure_reason === CHECKOUT_EXPIRED) ||
+        (row.status === 'created' && expiredAt < now.getTime())
+      ) {
+        return { cause: 'expired', note: 'Paid after the checkout expired: refunded in full.' };
+      }
+      if (row.status === 'cancelled' || sub.status === 'abandoned' || sub.abandoned_at !== null) {
+        return {
+          cause: 'abandoned',
+          note: 'Paid after the checkout was abandoned: refunded in full.',
+        };
+      }
+      return null;
+    }
+    // cancelled while its debit was under way and could not be stopped (`cancel`): marked, refunded when it comes
+    const askedBeforeCancel = sub.cancel_at_period_end && row.failure_reason === DEBIT_AFTER_CANCEL;
+    if (row.status === 'cancelled' || askedBeforeCancel) {
+      return {
+        cause: 'cancelled',
+        note: 'Debited after the subscription was cancelled: refunded in full.',
+      };
+    }
+    return null;
+  }
+
+  /**
+   * AUDIT B.102: the same payment paid a second time through another of its orders (the customer paid two checkout
+   * pages): that money goes back in full through the provider that took it, with our reference; never a second period.
+   */
+  private async refundDuplicate(
+    pay: PaymentRow,
+    providerPaymentId: string,
+    provider: ResolvedProvider | null,
+    now: Date,
+  ): Promise<'refunded' | 'refund_failed'> {
+    const reference = `atr${createHash('sha256').update(`${pay.id}|${providerPaymentId}`).digest('hex').slice(0, 20)}`;
+    let outcome: 'refunded' | 'refund_failed' = 'refund_failed';
+    let refundId: string | null = null;
+    try {
+      if (!provider) throw new Error('the provider was removed');
+      const r = await provider.adapter.refund(providerPaymentId, n(pay.amount_total), {
+        reason: 'paid twice',
+        refund: reference,
+        payment: pay.id,
+      });
+      refundId = r.refundId;
+      outcome = 'refunded';
+    } catch (err) {
+      this.logger.error(
+        `payment ${pay.id} was paid twice (${pay.provider_kind} ${providerPaymentId}) and the refund did not go through: refund it on the provider's dashboard (${String(err)})`,
+      );
+    }
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+          values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
+                  ${outcome === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${pay.tenant_id}::uuid, null,
+                  ${JSON.stringify({
+                    automatic: true,
+                    cause: 'paid_twice',
+                    payment_id: pay.id,
+                    provider: pay.provider_kind,
+                    provider_id: pay.provider_id,
+                    provider_payment_id: providerPaymentId,
+                    provider_refund_id: refundId,
+                    reference,
+                    amount: n(pay.amount_total),
+                    currency: pay.currency,
+                    at: now.toISOString(),
+                  })}::jsonb)`,
+    );
+    return outcome;
+  }
+
+  /** The operator audit entry of a refund the engine made itself (AUDIT B.102, the GST of an export). */
+  private async auditAutomaticRefund(
+    sub: SubscriptionRow,
+    pay: PaymentRow,
+    amount: number,
+    cause: string,
+    outcome: 'refunded' | 'manual',
+  ): Promise<void> {
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+          values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
+                  ${outcome === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${sub.tenant_id}::uuid, null,
+                  ${JSON.stringify({
+                    automatic: true,
+                    cause,
+                    payment_id: pay.id,
+                    subscription_id: sub.reference,
+                    provider: pay.provider_kind,
+                    amount,
+                    currency: pay.currency,
+                    full: amount === n(pay.amount_total),
+                  })}::jsonb)`,
+    );
   }
 
   /** A renewal charge failed: the next attempt is scheduled (while the grace lasts) and the payer told once. */
@@ -1212,9 +1540,15 @@ export class BillingEngine {
 
   /** After a sign-up's or an in-app creation's organisation exists: the paid subscription and its rows are its. */
   async attach(itx: IdentityTx, subId: string, tenantId: string): Promise<void> {
-    await itx.$executeRaw`
-      update identity.plan_subscription set tenant_id = ${tenantId}::uuid, updated_at = now()
-       where id = ${subId}::uuid and tenant_id is null`;
+    // AUDIT B.102: never an abandoned (swept, refunded) subscription; the caller's transaction fails without it
+    const attached = await itx.$executeRaw`
+      update identity.plan_subscription set tenant_id = ${tenantId}::uuid, claimed_at = null, updated_at = now()
+       where id = ${subId}::uuid and tenant_id is null and abandoned_at is null and status <> 'abandoned'`;
+    if (attached === 0) {
+      throw new Error(
+        `the paid subscription ${subId} is no longer available (abandoned or already used)`,
+      );
+    }
     await itx.$executeRaw`update identity.billing_payment set tenant_id = ${tenantId}::uuid where subscription_id = ${subId}::uuid`;
     await itx.$executeRaw`update identity.payment_mandate set tenant_id = ${tenantId}::uuid where subscription_id = ${subId}::uuid`;
     await itx.$executeRaw`update identity.billing_invoice set tenant_id = ${tenantId}::uuid where subscription_id = ${subId}::uuid and tenant_id is null`;
@@ -1255,6 +1589,31 @@ export class BillingEngine {
       if (err instanceof VerificationError) throw this.refused(err.reason);
       throw err;
     }
+    // AUDIT B.102: an unsigned notice (PayU's refund notices) is never acted on and never stored, unless it names a
+    // refund we issued (then it is noted against that refund's payment, once)
+    if (fact.signed === false) {
+      const ref = fact.kind === 'refund' ? (fact.refundReference ?? null) : null;
+      const refund = ref
+        ? await this.identity.tx(
+            (itx) =>
+              itx.$queryRaw<Array<{ payment_id: string; tenant_id: string | null }>>`
+                select payment_id::text as payment_id, tenant_id::text as tenant_id from identity.billing_refund
+                 where provider_id = ${providerId}::uuid
+                   and ('atr' || right(replace(id::text, '-', ''), 20)) = ${ref}
+                 limit 1`,
+          )
+        : [];
+      if (!refund[0]) return { status: 'ignored' };
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            insert into identity.payment_event (provider_id, event_id, event, payment_id, tenant_id, outcome)
+            values (${providerId}::uuid, ${fact.eventId}, ${fact.event}, ${refund[0]!.payment_id}::uuid,
+                    ${refund[0]!.tenant_id}::uuid, 'refund_noted_unsigned')
+            on conflict (provider_id, event_id) do nothing`,
+      );
+      return { status: 'refund_noted_unsigned' };
+    }
     const seen = await this.identity.tx(
       (itx) =>
         itx.$queryRaw<Array<{ outcome: string }>>`
@@ -1275,6 +1634,9 @@ export class BillingEngine {
           ? await this.payment(
               Prisma.sql`provider_id = ${providerId}::uuid and provider_order_id = ${fact.providerOrderId}`,
             )
+          : null) ??
+        (fact.providerOrderId
+          ? await this.byEarlierOrder(providerId, provider.kind, fact.providerOrderId)
           : null);
       if (!pay) outcome = 'unknown_payment';
       else {
@@ -1287,23 +1649,48 @@ export class BillingEngine {
             providerPaymentId: fact.providerPaymentId ?? pay.provider_payment_id,
           });
         } catch (err) {
-          throw providerProblem(err);
+          throw providerProblem(err, this.logger);
         }
         outcome = await this.applyState(pay, state, 'webhook');
       }
     } else if (fact.kind === 'mandate' && fact.tokenId && fact.mandateStatus) {
-      const updated = await this.identity.tx(
+      // AUDIT B.102: the mandate's state is asked of the provider where it can be (the event id header is not signed,
+      // PayU's mandate hashes carry no timestamp: a replayed event proves nothing), and a cancelled mandate never
+      // becomes active again from a webhook (a new mandate comes with a new payment)
+      const known = await this.identity.tx(
         (itx) =>
-          itx.$queryRaw<Array<{ tenant_id: string | null }>>`
-            update identity.payment_mandate
-               set status = ${fact.mandateStatus}, updated_at = now(),
-                   confirmed_at = case when ${fact.mandateStatus === 'active'} then coalesce(confirmed_at, now()) else confirmed_at end,
-                   cancelled_at = case when ${fact.mandateStatus === 'cancelled'} then coalesce(cancelled_at, now()) else cancelled_at end
-             where provider_id = ${providerId}::uuid and provider_token_id = ${fact.tokenId}
-            returning tenant_id::text as tenant_id`,
+          itx.$queryRaw<Array<{ provider_customer_id: string | null; status: string }>>`
+            select provider_customer_id, status from identity.payment_mandate
+             where provider_id = ${providerId}::uuid and provider_token_id = ${fact.tokenId}`,
       );
-      outcome = updated.length > 0 ? `mandate_${fact.mandateStatus}` : 'unknown_mandate';
-      tenantId = updated[0]?.tenant_id ?? null;
+      let status: string | null = fact.mandateStatus;
+      if (known[0] && provider.adapter.fetchMandate) {
+        try {
+          status = await provider.adapter.fetchMandate({
+            customerId: known[0].provider_customer_id,
+            tokenId: fact.tokenId,
+          });
+        } catch (err) {
+          throw providerProblem(err, this.logger);
+        }
+      }
+      if (!known[0]) outcome = 'unknown_mandate';
+      else if (!status || status === known[0].status) outcome = 'unchanged';
+      else if (known[0].status === 'cancelled') outcome = 'mandate_stays_cancelled';
+      else {
+        const updated = await this.identity.tx(
+          (itx) =>
+            itx.$queryRaw<Array<{ tenant_id: string | null }>>`
+              update identity.payment_mandate
+                 set status = ${status}, updated_at = now(),
+                     confirmed_at = case when ${status === 'active'} then coalesce(confirmed_at, now()) else confirmed_at end,
+                     cancelled_at = case when ${status === 'cancelled'} then coalesce(cancelled_at, now()) else cancelled_at end
+               where provider_id = ${providerId}::uuid and provider_token_id = ${fact.tokenId} and status <> 'cancelled'
+              returning tenant_id::text as tenant_id`,
+        );
+        outcome = updated.length > 0 ? `mandate_${status}` : 'mandate_stays_cancelled';
+        tenantId = updated[0]?.tenant_id ?? null;
+      }
     } else if (fact.kind === 'refund') {
       // 0.7.2: an operator's refund follows the provider's signed refund events (pending, processed, failed)
       outcome = (await this.refunds.applyWebhook(providerId, fact)) ?? 'refund_noted';
@@ -1318,6 +1705,23 @@ export class BillingEngine {
     return { status: outcome };
   }
 
+  /**
+   * AUDIT B.102: the payment one of whose EARLIER orders (`earlier_orders`: another provider's, or the same provider's
+   * before a new checkout) this is, seen as that order: its provider and order id, so that the payment made through it
+   * is fetched there and recorded as made there.
+   */
+  private async byEarlierOrder(
+    providerId: string,
+    kind: ProviderKind,
+    orderId: string,
+  ): Promise<PaymentRow | null> {
+    const probe = JSON.stringify([{ provider_id: providerId, order_id: orderId }]);
+    const row = await this.payment(Prisma.sql`earlier_orders @> ${probe}::jsonb`);
+    return row
+      ? { ...row, provider_id: providerId, provider_kind: kind, provider_order_id: orderId }
+      : null;
+  }
+
   /** Applies a payment's state as the provider reports it (webhook, polling). */
   private async applyState(
     pay: PaymentRow,
@@ -1327,36 +1731,34 @@ export class BillingEngine {
       failureReason: string | null;
       amount: number | null;
       mandate: MandateResult | null;
+      international?: boolean | null;
     },
     cause: 'webhook' | 'poll',
     now = new Date(),
   ): Promise<string> {
     if (state.status === 'paid') {
-      if (state.amount !== null && state.amount !== n(pay.amount_total)) return 'amount_mismatch';
-      if (pay.kind === 'first' && pay.status === 'created') {
-        // a first payment is confirmed by the browser's signed answer; the webhook completes it when the page closed
-        const done = await this.markPaid(
-          pay,
-          {
-            providerPaymentId: state.providerPaymentId!,
-            providerOrderId: pay.provider_order_id,
-            mandate: state.mandate,
-          },
-          { cause, now },
-        );
-        return done ? 'paid' : 'unchanged';
+      // AUDIT B.102: a "paid" without the amount (or the provider's payment id) proves nothing
+      if (state.amount === null || state.amount !== n(pay.amount_total)) return 'amount_mismatch';
+      if (!state.providerPaymentId) return 'unverified';
+      // the same payment again (a repeated event) changes nothing; ANOTHER payment of it is a duplicate (refunded)
+      if (
+        pay.status === 'paid' &&
+        (!pay.provider_payment_id || pay.provider_payment_id === state.providerPaymentId)
+      ) {
+        return 'unchanged';
       }
-      if (pay.status === 'paid') return 'unchanged';
       const done = await this.markPaid(
         pay,
         {
-          providerPaymentId: state.providerPaymentId!,
+          providerPaymentId: state.providerPaymentId,
           providerOrderId: pay.provider_order_id,
-          mandate: null,
+          // a first payment is confirmed by the browser's signed answer; the webhook completes it when the page closed
+          mandate: pay.kind === 'first' ? state.mandate : null,
+          international: state.international ?? null,
         },
         { cause, now },
       );
-      return done ? 'paid' : 'unchanged';
+      return done ?? 'unchanged';
     }
     if (state.status === 'failed') {
       if (pay.status !== 'pending') return 'unchanged';
@@ -1471,8 +1873,62 @@ export class BillingEngine {
         ctaLabel: t('billing.cta.choose'),
       }));
     }
+    // 5. unpaid first checkouts that expired (AUDIT B.102)
+    await this.expireCheckouts(now, opts).catch((err) => {
+      this.logger.error(`expiring unpaid checkouts failed: ${String(err)}`);
+      return 0;
+    });
     if (!opts.only) await this.invoices.catchUp().catch(() => 0);
     return stats;
+  }
+
+  /**
+   * AUDIT B.102: unpaid first checkouts older than `BILLING_CHECKOUT_EXPIRY_HOURS` (24) are expired: the payment
+   * `cancelled` (`checkout expired`), its subscription `abandoned`, the provider's own checkout stopped where it can be
+   * (Cashfree's subscription cancelled). A payment of it that still arrives is refunded (`markPaid`); a new checkout
+   * pays today's price. Run by the hourly renewals job; answers how many expired.
+   */
+  async expireCheckouts(now: Date = new Date(), opts: { only?: string[] } = {}): Promise<number> {
+    const before = new Date(now.getTime() - this.config.BILLING_CHECKOUT_EXPIRY_HOURS * 3_600_000);
+    const scope = opts.only
+      ? Prisma.sql` and subscription_id = any(${opts.only}::uuid[])`
+      : Prisma.empty;
+    const expired = await this.identity.tx(async (itx) => {
+      const rows = await itx.$queryRaw<
+        Array<{
+          subscription_id: string;
+          provider_id: string | null;
+          provider_kind: ProviderKind;
+          provider_order_id: string | null;
+        }>
+      >`
+        update identity.billing_payment
+           set status = 'cancelled', failure_reason = ${CHECKOUT_EXPIRED}, updated_at = now()
+         where id in (select id from identity.billing_payment
+                       where kind = 'first' and status = 'created' and created_at < ${before} ${scope}
+                       order by created_at limit 200 for update skip locked)
+        returning subscription_id::text as subscription_id, provider_id::text as provider_id, provider_kind,
+                  provider_order_id`;
+      if (rows.length > 0) {
+        await itx.$executeRaw`
+          update identity.plan_subscription set status = 'abandoned', ended_at = coalesce(ended_at, ${now}),
+                 updated_at = now()
+           where id = any(${rows.map((r) => r.subscription_id)}::uuid[]) and status = 'incomplete'`;
+      }
+      return rows;
+    });
+    for (const r of expired) {
+      if (!r.provider_order_id) continue;
+      try {
+        const provider = await this.registry.byId(r.provider_id, r.provider_kind);
+        await provider?.adapter.expireCheckout?.(r.provider_order_id);
+      } catch (err) {
+        this.logger.warn(
+          `the expired checkout ${r.provider_order_id} could not be stopped at the provider: ${String(err)}`,
+        );
+      }
+    }
+    return expired.length;
   }
 
   /** The renewal payment of the next period: charged on the mandate, or an approval asked of the customer. */
@@ -1483,13 +1939,16 @@ export class BillingEngine {
     // periods that start 30 days or more after its notice); a price removed from the list: the price it was bought at
     const price = (await this.prices.renewalPrice(sub, sub.current_period_end)) ?? n(sub.price);
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
-    const amounts = this.amounts(price, {
-      country: profile?.country ?? null,
-      stateCode: profile?.state_code ?? null,
-    });
+    const mandate = await this.mandate(sub.mandate_id);
+    // GST rule of 2026-12-15: a renewal follows the card of its mandate (foreign: an export, no GST)
+    const international = mandate?.international ?? null;
+    const amounts = this.amounts(
+      price,
+      { country: profile?.country ?? null, stateCode: profile?.state_code ?? null },
+      { currency: sub.currency, international },
+    );
     const periodStart = sub.current_period_end;
     const periodEnd = addInterval(periodStart, sub.billing_interval);
-    const mandate = await this.mandate(sub.mandate_id);
     const limit = provider?.adapter.autoDebitLimit(sub.currency) ?? null;
     const needsApproval =
       !provider ||
@@ -1511,11 +1970,11 @@ export class BillingEngine {
       const rows = await itx.$queryRaw<PaymentRow[]>`
         insert into identity.billing_payment
           (id, subscription_id, tenant_id, provider_id, provider_kind, kind, attempt, period_start, period_end, currency,
-           amount_taxable, amount_tax, amount_total, status, charge_at)
+           amount_taxable, amount_tax, amount_total, status, charge_at, payer_international)
         values (${id}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${sub.provider_id}::uuid, ${sub.provider_kind},
                 'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${periodStart}, ${periodEnd}, ${sub.currency},
                 ${amounts.taxable}, ${amounts.tax}, ${amounts.total},
-                ${needsApproval ? 'requires_approval' : 'created'}, ${periodStart})
+                ${needsApproval ? 'requires_approval' : 'created'}, ${periodStart}, ${international})
         on conflict do nothing
         returning ${PAY_COLUMNS}`;
       return rows[0] ? { row: rows[0], created: true } : null;
@@ -1527,11 +1986,12 @@ export class BillingEngine {
       pay.row.provider_kind !== sub.provider_kind
     ) {
       // ED-88: an approval started through another provider and left unpaid: the renewal is the subscription's again
+      // (AUDIT B.102: the order opened there stays matchable in `earlier_orders`: paid late, it still counts)
       await this.identity.tx(
         (itx) =>
           itx.$executeRaw`
             update identity.billing_payment
-               set provider_id = ${sub.provider_id}::uuid, provider_kind = ${sub.provider_kind},
+               set ${KEEP_ORDER}, provider_id = ${sub.provider_id}::uuid, provider_kind = ${sub.provider_kind},
                    provider_order_id = null, updated_at = now()
              where id = ${pay.row.id}::uuid and status in ('created','requires_approval')`,
       );
@@ -1588,10 +2048,12 @@ export class BillingEngine {
         notes: { subscription: sub.reference, payment: pay.row.id },
       });
     } catch (err) {
+      // AUDIT B.102: the provider's own message goes to the log, never into the payer's mail
+      this.logger.warn(`renewal charge of ${sub.reference} failed at the provider: ${String(err)}`);
       result = {
         status: 'failed' as const,
         providerOrderId: null,
-        reason: err instanceof Error ? err.message.slice(0, 200) : 'error',
+        reason: 'The payment provider could not take the payment.',
       };
     }
     await this.identity.tx(
@@ -1599,6 +2061,12 @@ export class BillingEngine {
         itx.$executeRaw`
           update identity.billing_payment
              set status = case when status = 'created' then 'pending' else status end, requested_at = ${now},
+                 earlier_orders = case
+                   when provider_order_id is null or ${result.providerOrderId}::text is null
+                     or provider_order_id = ${result.providerOrderId}
+                   then earlier_orders
+                   else earlier_orders || jsonb_build_array(jsonb_build_object('provider_id', provider_id,
+                     'provider_kind', provider_kind, 'order_id', provider_order_id, 'at', now())) end,
                  provider_order_id = coalesce(${result.providerOrderId}, provider_order_id),
                  provider_payment_id = coalesce(${'providerPaymentId' in result ? result.providerPaymentId : null}, provider_payment_id),
                  updated_at = now()
@@ -1709,7 +2177,7 @@ export class BillingEngine {
     if (sub.cancel_at_period_end) {
       throw problem.conflict('The subscription is already cancelled at the end of the period.');
     }
-    await this.identity.tx(async (itx) => {
+    const pendingDebits = await this.identity.tx(async (itx) => {
       await itx.$executeRaw`
         update identity.plan_subscription
            set cancel_at_period_end = true, cancel_requested_at = now(), next_charge_at = null, updated_at = now()
@@ -1717,12 +2185,41 @@ export class BillingEngine {
       await itx.$executeRaw`
         update identity.billing_payment set status = 'cancelled', updated_at = now()
          where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`;
+      // AUDIT B.102: a renewal debit already asked for (inside the debit window) is marked in the same transaction:
+      // if it cannot be stopped below, it is refunded when it comes and never starts a new period
+      const pending = await itx.$queryRaw<PaymentRow[]>`
+        update identity.billing_payment set failure_reason = ${DEBIT_AFTER_CANCEL}, updated_at = now()
+         where subscription_id = ${sub.id}::uuid and status = 'pending' and kind = 'renewal'
+        returning ${PAY_COLUMNS}`;
       await itx.$executeRaw`
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
         values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${sub.provider_kind},
                 ${tenantId}::uuid, null,
-                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true })}::jsonb)`;
+                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'cancel_requested', at_period_end: true, pending_debits: pending.length })}::jsonb)`;
+      return pending;
     });
+    // stop each such debit at its provider where it still can be (Cashfree before the debit, PayU before our
+    // si_transaction, the fake); where it cannot (Razorpay's recurring payment exists at once) it stays marked
+    for (const p of pendingDebits) {
+      const provider = await this.registry.byId(p.provider_id, p.provider_kind).catch(() => null);
+      const stopped = provider?.adapter.cancelCharge
+        ? await provider.adapter
+            .cancelCharge({
+              providerOrderId: p.provider_order_id,
+              providerPaymentId: p.provider_payment_id,
+            })
+            .catch(() => 'not_cancellable' as const)
+        : 'not_cancellable';
+      if (stopped === 'cancelled') {
+        await this.identity.tx(
+          (itx) =>
+            itx.$executeRaw`
+              update identity.billing_payment
+                 set status = 'cancelled', failure_reason = ${STOPPED_BY_CANCEL}, updated_at = now()
+               where id = ${p.id}::uuid and status = 'pending'`,
+        );
+      }
+    }
     await this.auditTenant(tenantId, actorId, {
       action: 'plan.subscription_cancelled',
       before: { cancel_at_period_end: false },
@@ -1792,11 +2289,16 @@ export class BillingEngine {
         (itx) =>
           itx.$executeRaw`
             update identity.billing_payment
-               set provider_id = ${provider.id}::uuid, provider_kind = ${provider.kind}, provider_order_id = null,
-                   updated_at = now()
+               set ${KEEP_ORDER}, provider_id = ${provider.id}::uuid, provider_kind = ${provider.kind},
+                   provider_order_id = null, updated_at = now()
              where id = ${open.id}::uuid and status in ('created','requires_approval')`,
       );
-      pay = { ...open, provider_id: provider.id, provider_kind: provider.kind };
+      pay = {
+        ...open,
+        provider_id: provider.id,
+        provider_kind: provider.kind,
+        provider_order_id: null,
+      };
     }
     const sameProvider = (provider.id ?? null) === (sub.provider_id ?? null);
     const mandate = sameProvider ? await this.mandate(sub.mandate_id) : null;
@@ -1819,7 +2321,7 @@ export class BillingEngine {
         method,
       });
     } catch (err) {
-      throw providerProblem(err);
+      throw providerProblem(err, this.logger);
     }
     if (started.kind === 'paid') {
       await this.markPaid(
@@ -1828,15 +2330,22 @@ export class BillingEngine {
           providerPaymentId: started.providerPaymentId,
           providerOrderId: started.providerOrderId,
           mandate: started.mandate,
+          international: started.international ?? null,
         },
         { cause: 'checkout', actorId },
       );
       return { status: 'paid', subscription: (await this.subscription(sub.id))! };
     }
+    // AUDIT B.102: an order opened before (the customer opened the page again) stays matchable in `earlier_orders`
     await this.identity.tx(
       (itx) =>
         itx.$executeRaw`
-          update identity.billing_payment set provider_order_id = ${started.providerOrderId}, status = 'created', updated_at = now()
+          update identity.billing_payment
+             set earlier_orders = case
+                   when provider_order_id is null or provider_order_id = ${started.providerOrderId} then earlier_orders
+                   else earlier_orders || jsonb_build_array(jsonb_build_object('provider_id', provider_id,
+                     'provider_kind', provider_kind, 'order_id', provider_order_id, 'at', now())) end,
+                 provider_order_id = ${started.providerOrderId}, status = 'created', updated_at = now()
            where id = ${pay.id}::uuid`,
     );
     return {
@@ -1868,10 +2377,13 @@ export class BillingEngine {
   private async renewNow(sub: SubscriptionRow): Promise<void> {
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
     const price = (await this.prices.renewalPrice(sub, sub.current_period_end!)) ?? n(sub.price);
-    const amounts = this.amounts(price, {
-      country: profile?.country ?? null,
-      stateCode: profile?.state_code ?? null,
-    });
+    // an approval is a new checkout: charged as domestic unless the saved card is known to be foreign (GST rule)
+    const mandate = await this.mandate(sub.mandate_id);
+    const amounts = this.amounts(
+      price,
+      { country: profile?.country ?? null, stateCode: profile?.state_code ?? null },
+      { currency: sub.currency, international: mandate?.international ?? null },
+    );
     const start = sub.current_period_end!;
     await this.identity.tx(async (itx) => {
       const attempts = await itx.$queryRaw<Array<{ n: number }>>`
@@ -1939,7 +2451,36 @@ export class BillingEngine {
         mandate && mandate.status === 'active' ? (mandate.label ?? mandate.method) : null,
       payment_methods: mandateMethodsOf(provider?.adapter),
       payment_providers: offered.map(providerOption),
+      renewal_debit: await this.renewalDebit(sub),
     };
+  }
+
+  /**
+   * AUDIT B.102: what happened to the renewal debit that was under way when the customer cancelled (`renewal_debit`):
+   * `stopped` at the provider (nothing is debited), `refund_when_debited` (it could no longer be stopped: it is refunded
+   * in full when it comes, the plan still ends at the period end), `refunded` (it came and was refunded); null otherwise.
+   */
+  private async renewalDebit(
+    sub: SubscriptionRow,
+  ): Promise<'stopped' | 'refund_when_debited' | 'refunded' | null> {
+    if (!sub.cancel_at_period_end || !sub.current_period_end) return null;
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<
+          Array<{ status: string; failure_reason: string | null; refunded_amount: bigint }>
+        >`
+          select status, failure_reason, refunded_amount from identity.billing_payment
+           where subscription_id = ${sub.id}::uuid and kind = 'renewal' and period_start = ${sub.current_period_end}
+             and requested_at is not null
+           order by created_at desc limit 1`,
+    );
+    const p = rows[0];
+    if (!p) return null;
+    if (p.status === 'pending' && p.failure_reason === DEBIT_AFTER_CANCEL)
+      return 'refund_when_debited';
+    if (p.status === 'cancelled' && p.failure_reason === STOPPED_BY_CANCEL) return 'stopped';
+    if (p.status === 'paid' && n(p.refunded_amount) > 0) return 'refunded';
+    return null;
   }
 
   /**

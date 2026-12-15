@@ -187,9 +187,15 @@ export const planMessages = {
       cancel: 'Cancel subscription',
       cancelTitle: 'Cancel the card subscription?',
       cancelDescription:
-        'Your {plan} plan stays until the end of the paid period ({date}). Nothing more is charged; after that date the Free limits apply.',
+        'Your {plan} plan stays until the end of the paid period ({date}). Nothing more is charged (a renewal payment already under way is stopped, or refunded in full if your bank still debits it); after that date the Free limits apply.',
       cancelDescriptionNoDate:
-        'Your {plan} plan stays until the end of the paid period. Nothing more is charged; after that the Free limits apply.',
+        'Your {plan} plan stays until the end of the paid period. Nothing more is charged (a renewal payment already under way is stopped, or refunded in full if your bank still debits it); after that the Free limits apply.',
+      renewalDebitStopped:
+        'The renewal payment that was already requested has been stopped: nothing will be debited.',
+      renewalDebitRefund:
+        'The renewal payment was already under way and could not be stopped. If your bank debits it, we refund it in full with a credit note; your plan still ends at the end of the paid period.',
+      renewalDebitRefunded:
+        'The renewal payment taken after you cancelled was refunded in full; the credit note is in your invoices.',
       cancelConfirm: 'Cancel subscription',
       cancelled: 'The subscription is cancelled. Your plan stays until the end of the paid period.',
     },

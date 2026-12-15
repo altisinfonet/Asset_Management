@@ -83,6 +83,9 @@ x-api-env: &api-env
   AUDIT_RETENTION_NOTICE_DAYS: ${AUDIT_RETENTION_NOTICE_DAYS:-30}
   BILLING_UNFINISHED_SIGNUP_DAYS: ${BILLING_UNFINISHED_SIGNUP_DAYS:-7}
   BILLING_UNFINISHED_REFUND: ${BILLING_UNFINISHED_REFUND:-auto}
+  # AUDIT B.102: hours an unpaid checkout stays payable; public payment URLs per address and throttle window
+  BILLING_CHECKOUT_EXPIRY_HOURS: ${BILLING_CHECKOUT_EXPIRY_HOURS:-24}
+  BILLING_PUBLIC_MAX_PER_IP: ${BILLING_PUBLIC_MAX_PER_IP:-3000}
   # ED-82: the longest one support session of our staff lasts (minutes, never past the organisation's grant).
   SUPPORT_SESSION_MINUTES: ${SUPPORT_SESSION_MINUTES:-60}
   # ED-83: where Contact support messages go (unset = the address the apps show, packages/schemas/src/support.ts) and

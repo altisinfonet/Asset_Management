@@ -1,11 +1,11 @@
 import { Controller, Header, HttpCode, Inject, Param, Post, Redirect, Req } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { NoIdempotencyKey, Public } from '../auth/index.js';
+import { NoIdempotencyKey, Public, ThrottleService } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { IdentityDb } from '../identity/index.js';
-import { problem, ZodValidationPipe } from '../platform/index.js';
+import { ApiProblem, problem, ZodValidationPipe } from '../platform/index.js';
 import { BillingEngine } from './engine.service.js';
 
 /** The webhook of 0.6.x (one Razorpay account in the environment); now routed to the console's Razorpay provider. */
@@ -23,15 +23,32 @@ const checkoutParam = z.object({ checkoutId: z.uuid() }).strict();
  * provider the operator added (the console shows it). Public (no session, no API key, no CSRF token, no
  * Idempotency-Key): the provider's signature over the raw body is the credential, checked in constant time before
  * anything is read; event ids are recorded once per provider. Not rate-limited per organisation (it belongs to none);
- * a bad signature is `400` and goes to the security log.
+ * a bad signature is `400` and goes to the security log. AUDIT B.102: limited per address instead
+ * (`BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window, the webhooks and the checkout returns together; `429`
+ * with `Retry-After`), generous enough never to block a real provider.
  */
 @Controller('billing')
 export class PaymentWebhookController {
   constructor(
     private readonly engine: BillingEngine,
     private readonly identity: IdentityDb,
+    private readonly throttle: ThrottleService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** AUDIT B.102: the public payment URLs, per address (the shared throttle table: every replica counts the same). */
+  private async limit(req: FastifyRequest): Promise<void> {
+    const bucket = `billing-public:ip:${req.ip || 'unknown'}`;
+    const wait = await this.throttle.blockedFor(bucket, this.config.BILLING_PUBLIC_MAX_PER_IP);
+    if (wait > 0) {
+      throw new ApiProblem({
+        code: 'too-many-requests',
+        detail: 'Too many requests from this address. Try again later.',
+        headers: { 'Retry-After': String(wait) },
+      });
+    }
+    await this.throttle.hit(bucket);
+  }
 
   /**
    * A hosted checkout's return (PayU, ED-85 phase 2): the provider's page posts the customer's browser here (surl and
@@ -51,6 +68,7 @@ export class PaymentWebhookController {
     @Param(new ZodValidationPipe(checkoutParam, 'params')) params: { checkoutId: string },
     @Req() req: FastifyRequest,
   ) {
+    await this.limit(req);
     const body = req.body;
     const fields: Record<string, string> = {};
     if (body && typeof body === 'object') {
@@ -74,6 +92,7 @@ export class PaymentWebhookController {
     @Param(new ZodValidationPipe(providerParam, 'params')) params: { providerId: string },
     @Req() req: FastifyRequest,
   ) {
+    await this.limit(req);
     const raw = (req as FastifyRequest & { rawBody?: string }).rawBody;
     const result = await this.engine.webhook(params.providerId, raw, req.headers);
     return { received: true, outcome: result.status };
@@ -96,6 +115,7 @@ export class PaymentWebhookController {
            where kind = 'razorpay' and removed_at is null order by created_at limit 1`,
     );
     if (!rows[0]) throw problem.notFound('No Razorpay provider is set up on this server.');
+    await this.limit(req);
     const raw = (req as FastifyRequest & { rawBody?: string }).rawBody;
     const result = await this.engine.webhook(rows[0].id, raw, req.headers);
     return { received: true, outcome: result.status };

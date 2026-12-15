@@ -25,7 +25,7 @@ import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { useI18n } from '@/i18n';
+import { type TranslationKey, useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { storageSize, uiErrorText } from '@/lib/error-text';
@@ -228,6 +228,13 @@ const STATE_TONE: Record<CardSubscription['payment_state'], NonNullable<BadgePro
   approval_required: 'warning',
 };
 
+/** AUDIT B.102: what happened to a renewal debit under way when the subscription was cancelled (unknown values: nothing). */
+const RENEWAL_DEBIT_TEXT: Readonly<Record<string, TranslationKey | undefined>> = {
+  stopped: 'plan.subscription.renewalDebitStopped',
+  refund_when_debited: 'plan.subscription.renewalDebitRefund',
+  refunded: 'plan.subscription.renewalDebitRefunded',
+};
+
 /** Warnings that belong to a meter of the usage card; the rest are said in the summary. */
 const METER_WARNINGS: readonly string[] = [
   'assets_near_limit',
@@ -421,9 +428,14 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                   {t('plan.subscription.paidWith', { method: sub.payment_method })}
                 </p>
               ) : null}
-              {sub.renewal_in_progress ? (
+              {sub.renewal_in_progress && !sub.renewal_debit ? (
                 <p className="text-sm text-text" data-testid="plan-renewal-in-progress">
                   {t('plan.subscription.renewalInProgress')}
+                </p>
+              ) : null}
+              {sub.renewal_debit && RENEWAL_DEBIT_TEXT[sub.renewal_debit] ? (
+                <p className="text-sm text-text" data-testid="plan-renewal-debit">
+                  {t(RENEWAL_DEBIT_TEXT[sub.renewal_debit]!)}
                 </p>
               ) : null}
               {sub.cancel_at_period_end && sub.payment_state !== 'cancelled' ? (

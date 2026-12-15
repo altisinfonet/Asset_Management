@@ -101,6 +101,8 @@ export type CheckoutStart =
       providerOrderId: string | null;
       providerPaymentId: string;
       mandate: MandateResult | null;
+      /** GST rule of 2026-12-15: as {@link ProviderPayment.international}. */
+      international?: boolean | null;
     }
   /** The browser must pay at the provider; the server verifies the answer before anything changes. */
   | {
@@ -116,6 +118,11 @@ export interface MandateResult {
   method: 'card' | 'upi' | 'emandate' | 'unknown';
   label: string | null;
   status: 'pending' | 'active';
+  /**
+   * GST rule of 2026-12-15: the saved card was issued outside India (true), in India (false), or the provider did not
+   * say (null/absent: treated as Indian). The renewals on this mandate follow it.
+   */
+  international?: boolean | null;
 }
 
 /** The browser's answer after paying, as the provider's checkout handed it over (Razorpay: three `razorpay_*`). */
@@ -130,6 +137,11 @@ export interface ProviderPayment {
   currency: string | null;
   failureReason: string | null;
   mandate: MandateResult | null;
+  /**
+   * GST rule of 2026-12-15: the provider reports the payer's card or account as issued outside India (true: an export,
+   * no GST), in India (false), or does not say (null/absent: treated as Indian, GST charged).
+   */
+  international?: boolean | null;
 }
 
 export interface ChargeRequest {
@@ -168,6 +180,11 @@ export interface WebhookFact {
   /** OUR refund reference when the event carries it (Razorpay: the refund's `notes.refund`). */
   refundReference?: string | null;
   refundStatus?: 'pending' | 'processed' | 'failed' | null;
+  /**
+   * AUDIT B.102: false for a notice the provider sends without a signature (PayU's refund notices). It is never stored
+   * unless it names a refund we issued (`refundReference`), and it never changes a state.
+   */
+  signed?: boolean;
 }
 
 export interface RefundResult {
@@ -233,6 +250,29 @@ export interface PaymentProviderAdapter {
     amount: number,
     notes: Record<string, string>,
   ): Promise<RefundResult>;
+  /**
+   * AUDIT B.102: stops a renewal charge we already asked for (the customer cancelled inside the debit window), where the
+   * provider still allows it: `cancelled` (nothing will be debited) or `not_cancellable` (the debit may still come; the
+   * engine refunds it when it does). Absent: never cancellable (Razorpay's recurring payment exists at once).
+   */
+  cancelCharge?(ref: {
+    providerOrderId: string | null;
+    providerPaymentId: string | null;
+  }): Promise<'cancelled' | 'not_cancellable'>;
+  /**
+   * AUDIT B.102: an unpaid first checkout expired (`BILLING_CHECKOUT_EXPIRY_HOURS`): the provider's own checkout is
+   * stopped where it can be (Cashfree: the subscription is cancelled, so it can no longer be authorised). Best effort.
+   * Absent: nothing to stop (a payment arriving later is refunded by the engine).
+   */
+  expireCheckout?(providerOrderId: string): Promise<void>;
+  /**
+   * AUDIT B.102: the mandate's state as the provider reports it NOW (a mandate webhook is checked against it: the
+   * event id header of a webhook is not signed). Absent: the webhook's word, but never from cancelled back to active.
+   */
+  fetchMandate?(mandate: {
+    customerId: string | null;
+    tokenId: string;
+  }): Promise<'active' | 'paused' | 'cancelled' | 'rejected' | 'pending' | null>;
   /** Stops a mandate at the provider (cancel, change of plan). Best effort: the caller logs a failure. */
   cancelMandate(mandate: {
     customerId: string | null;
@@ -251,13 +291,21 @@ export class ProviderError extends Error {
   }
 }
 
-/** `502 payment-provider-error` for a failure of the provider (never with a secret or the raw answer). */
-export function providerProblem(err: unknown): ApiProblem {
+/**
+ * `502 payment-provider-error` for a failure of the provider. AUDIT B.102: the customer gets a generic text only; the
+ * provider's own message (it may name accounts, settings or internals) goes to the log for the operators.
+ */
+export function providerProblem(err: unknown, log?: { warn(message: string): void }): ApiProblem {
   if (err instanceof ApiProblem) return err;
-  const detail =
-    err instanceof ProviderError && err.status >= 400 && err.status < 500
-      ? `The payment provider refused the request: ${err.providerMessage}`
-      : 'The payment provider could not be reached. Try again in a minute.';
+  const refused = err instanceof ProviderError && err.status >= 400 && err.status < 500;
+  if (err instanceof ProviderError) {
+    log?.warn(
+      `payment provider ${err.status || 'unreachable'}: ${err.providerMessage.slice(0, 300)}`,
+    );
+  }
+  const detail = refused
+    ? 'The payment provider refused the request. Try again, or choose another way to pay; if it happens again, contact us.'
+    : 'The payment provider could not be reached. Try again in a minute.';
   return new ApiProblem({ code: 'payment-provider-error', detail });
 }
 

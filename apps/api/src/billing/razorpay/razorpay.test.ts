@@ -328,6 +328,75 @@ describe('the Razorpay adapter: recurring payments, recorded fixtures (ED-85)', 
     });
   });
 
+  it('AUDIT B.102: paid only when captured; authorised is pending, refunded before confirmation failed; the card country', async () => {
+    const answer = {
+      razorpay_payment_id: 'pay_Fix0001',
+      razorpay_order_id: 'order_Fix0001',
+      razorpay_signature: hmac('order_Fix0001|pay_Fix0001'),
+    };
+    const expected = { providerOrderId: 'order_Fix0001', amount: 412882, currency: 'INR' };
+    for (const [status, reason] of [
+      ['refunded', /status_refunded/],
+      ['authorized', /status_authorized/],
+    ] as const) {
+      const { api } = stubApi({
+        fetchPayment: () => ({ ...FIXTURES.capturedPayment(412882), status }),
+      });
+      await expect(adapter(api).verifyCheckout(expected, answer)).rejects.toThrow(reason);
+    }
+    const authorised = stubApi({
+      fetchOrderPayments: () => [{ ...FIXTURES.capturedPayment(412882), status: 'authorized' }],
+    });
+    expect(
+      await adapter(authorised.api).fetchPayment({
+        providerOrderId: 'order_Fix0001',
+        providerPaymentId: null,
+      }),
+    ).toMatchObject({ status: 'pending' });
+    const refunded = stubApi({
+      fetchPayment: () => ({ ...FIXTURES.capturedPayment(412882), status: 'refunded' }),
+    });
+    expect(
+      await adapter(refunded.api).fetchPayment({
+        providerOrderId: null,
+        providerPaymentId: 'pay_Fix0001',
+      }),
+    ).toMatchObject({ status: 'failed' });
+    // GST rule of 2026-12-15: Razorpay's `international` is the card's country (outside India: an export)
+    const foreign = stubApi({
+      fetchPayment: () => ({ ...FIXTURES.capturedPayment(412882), international: true }),
+    });
+    const paid = await adapter(foreign.api).verifyCheckout(expected, answer);
+    expect(paid).toMatchObject({ international: true, mandate: { international: true } });
+    const { api } = stubApi();
+    // the fixture says nothing: null (treated as Indian)
+    expect((await adapter(api).verifyCheckout(expected, answer)).international).toBeNull();
+  });
+
+  it('AUDIT B.102: the token state is asked of Razorpay (a mandate webhook is checked against it)', async () => {
+    const states: Record<string, string> = {};
+    const { api } = stubApi({
+      fetchToken: (_c: never, t: never) => ({
+        id: t,
+        recurring_details: { status: states[t as unknown as string] },
+      }),
+    });
+    const a = adapter(api);
+    for (const [s, want] of [
+      ['confirmed', 'active'],
+      ['cancelled', 'cancelled'],
+      ['paused', 'paused'],
+      ['rejected', 'rejected'],
+      ['initiated', 'pending'],
+    ] as const) {
+      states.token_Fix0001 = s;
+      expect(await a.fetchMandate({ customerId: 'cust_Fix0001', tokenId: 'token_Fix0001' })).toBe(
+        want,
+      );
+    }
+    expect(await a.fetchMandate({ customerId: null, tokenId: 'token_Fix0001' })).toBeNull();
+  });
+
   it('webhooks: signature first, event id per header, payment, token and refund events reduced', () => {
     const a = adapter(stubApi().api);
     const body = JSON.stringify({

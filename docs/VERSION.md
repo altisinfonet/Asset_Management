@@ -102,6 +102,29 @@ Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and 
 - The site's English texts moved into a message catalogue (`apps/site/src/i18n/messages/en.ts`) checked by the
   translation CI check (new set `site`). English pages look as before; on a phone narrower than 420 px the header shows
   the logo without the product name so a longer "Start free" fits.
+- **GST is decided by the payment, not by the billing country typed** (founder decision 2026-12-15, ED-85 note, AUDIT
+  B.103): an Indian card or UPI always pays GST (IGST unless the billing details' GST state is ours); a card issued
+  outside India (as Razorpay, Cashfree or PayU report it) is an export: a payment in rupees is taken with GST and the
+  GST part is refunded at once with a credit note; the renewals on that card are charged without GST. Guide 21, "GST
+  and payments from outside India".
+
+### Security
+
+- **Payments security review of 2026-12-15** (AUDIT B.103, migration 0840, expand-only):
+  - **Critical:** a paid sign-up or "Create an organisation" that the sweep of unfinished sign-ups had abandoned and
+    refunded could still create a paid organisation with its old checkout id. Refused now; the creation claims the
+    payment before anything is created, so the sweep and a creation exclude each other.
+  - Unsigned webhook bodies (PayU's refund notices) are no longer stored; the public payment URLs are limited per
+    address (`BILLING_PUBLIC_MAX_PER_IP`, 3,000 in 15 minutes, `429`).
+  - Cancel close to the renewal date: a renewal debit already under way is stopped where the provider allows it,
+    otherwise refunded in full with a credit note when it comes; the plan page says which (`renewal_debit`).
+  - A payment made through a superseded order (another provider, a checkout opened again) is matched; the same payment
+    paid twice is refunded, never lost.
+  - A late mandate event never makes a cancelled mandate active again (Razorpay's token state is asked).
+  - Changing a payment provider's mode (test or live) needs the authenticator code and disables it until tested.
+  - Unpaid checkouts expire after 24 hours (`BILLING_CHECKOUT_EXPIRY_HOURS`); a payment arriving later is refunded.
+  - Razorpay: only `captured` counts as paid. A "paid" without the amount is refused. Provider error messages no longer
+    reach customers.
 
 ---
 

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { OutboundPolicy } from '../../outbound/index.js';
 import { VerificationError } from '../adapters/adapter.js';
-import { CashfreeAdapter, cashfreePhone } from '../adapters/cashfree.js';
+import { CashfreeAdapter, cardInternational, cashfreePhone } from '../adapters/cashfree.js';
 import { CASHFREE_API_VERSION, CashfreeApi, CashfreeError } from './cashfree-api.js';
 import { timestampMs, verifyWebhookSignature, webhookSignature } from './signatures.js';
 
@@ -308,7 +308,9 @@ describe('the Cashfree adapter: Subscriptions with an ON_DEMAND plan, recorded f
         method: 'card',
         label: 'Visa ending 1111',
         status: 'active',
+        international: null,
       },
+      international: null,
     });
   });
 
@@ -619,6 +621,27 @@ describe('the Cashfree adapter: Subscriptions with an ON_DEMAND plan, recorded f
     const before = calls.length;
     await adapter(api).cancelMandate({ customerId: null, tokenId: null });
     expect(calls.length).toBe(before);
+  });
+
+  it('AUDIT B.102: an expired checkout cancels its subscription; the card country decides an export (GST rule)', async () => {
+    const { api, calls } = stubApi();
+    await adapter(api).expireCheckout(SUB_ID);
+    expect(calls.at(-1)).toEqual({ name: 'cancelSubscription', args: [SUB_ID] });
+    expect(
+      cardInternational({
+        payment_group: 'card',
+        payment_method: { card: { card_country: 'US' } },
+      }),
+    ).toBe(true);
+    expect(
+      cardInternational({
+        payment_group: 'card',
+        payment_method: { card: { card_country: 'IN' } },
+      }),
+    ).toBe(false);
+    expect(cardInternational({ payment_group: 'card', payment_method: { card: {} } })).toBeNull();
+    expect(cardInternational({ payment_group: 'upi', payment_method: { upi: {} } })).toBe(false);
+    expect(cardInternational(null)).toBeNull();
   });
 
   it('tests the connection and keeps the RBI automatic-debit limit for INR only', async () => {

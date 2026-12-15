@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addInterval } from './catalogue.js';
-import type { PaymentProviderAdapter } from './adapters/adapter.js';
+import { type PaymentProviderAdapter, ProviderError, providerProblem } from './adapters/adapter.js';
 import { FakeAdapter } from './adapters/fake.js';
 import { ApiProblem } from '../platform/index.js';
 import {
@@ -19,6 +19,7 @@ import {
   gstinValid,
   money,
   splitTax,
+  supplyForPayment,
   supplyOf,
   taxOn,
 } from './gst.js';
@@ -34,6 +35,46 @@ describe('billing periods (ED-85)', () => {
     expect(subscriptionReference('0193c1a0-0000-7000-8000-000000000001')).toBe(
       'sub_0193c1a0000070008000000000000001',
     );
+  });
+});
+
+describe('GST of a payment (founder decision 2026-12-15, AUDIT B.102)', () => {
+  it('an export only when the provider reports a foreign card (or the payment is not in INR); the typed country proves nothing', () => {
+    const us = { country: 'US', stateCode: null };
+    expect(supplyForPayment(us, '19', { currency: 'INR', international: null })).toMatchObject({
+      supplyType: 'inter_state',
+      placeOfSupply: 'India',
+    });
+    expect(supplyForPayment(us, '19', { currency: 'INR', international: false }).supplyType).toBe(
+      'inter_state',
+    );
+    expect(supplyForPayment(us, '19', { currency: 'INR', international: true }).supplyType).toBe(
+      'export',
+    );
+    expect(supplyForPayment(us, '19', { currency: 'USD' }).supplyType).toBe('export');
+    // an Indian payer: as before (same state CGST + SGST, another IGST, none on record the supplier's)
+    const wb = { country: 'IN', stateCode: '19' };
+    expect(supplyForPayment(wb, '19', { currency: 'INR' }).supplyType).toBe('intra_state');
+    expect(
+      supplyForPayment({ country: 'IN', stateCode: '27' }, '19', { currency: 'INR' }).supplyType,
+    ).toBe('inter_state');
+    expect(
+      supplyForPayment({ country: null, stateCode: null }, '19', { currency: 'INR' }).supplyType,
+    ).toBe('intra_state');
+    // even an Indian address paid with a foreign card is an export
+    expect(supplyForPayment(wb, '19', { currency: 'INR', international: true }).supplyType).toBe(
+      'export',
+    );
+  });
+
+  it("a provider's own message never reaches the customer (AUDIT B.102)", () => {
+    const logged: string[] = [];
+    const p = providerProblem(new ProviderError(400, 'merchant acct 12345 not enabled for SI'), {
+      warn: (m) => logged.push(m),
+    });
+    expect(p.code).toBe('payment-provider-error');
+    expect(p.detail).not.toContain('12345');
+    expect(logged.join(' ')).toContain('merchant acct 12345');
   });
 });
 

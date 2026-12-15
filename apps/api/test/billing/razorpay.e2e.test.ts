@@ -590,6 +590,127 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       expect(row.rows[0]).toEqual({ plan_key: 'pro', provider: 'razorpay' });
     });
 
+    // ------------------------------------------------- security review of 2026-12-15 (AUDIT B.102)
+
+    it('review 8: a payment refunded, or only authorised, before we confirmed it is not paid', async () => {
+      const t = await freeOrg('rzp-rv-status');
+      const checkout = await startCheckout(t, 'starter');
+      const paid = fake.pay(checkout.order_id);
+      const payment = fake.payments.get(paid.razorpay_payment_id)!;
+      for (const status of ['refunded', 'authorized']) {
+        payment.status = status;
+        const res = await t.admin.post('/v1/plan/checkout/confirm', {
+          checkout_id: checkout.checkout_id,
+          ...paid,
+        });
+        expect([status, res.status, res.body.code]).toEqual([
+          status,
+          400,
+          'payment-verification-failed',
+        ]);
+        expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('free');
+      }
+      payment.status = 'captured';
+      const ok = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+      });
+      expect(ok.status, ok.raw).toBe(200);
+    });
+
+    it('review 5: a late token.confirmed never revives a cancelled mandate (the token is asked of Razorpay)', async () => {
+      const t = await freeOrg('rzp-rv-token');
+      await onPlan(t, 'starter');
+      const sub = await subscriptionOf(t.tenantId);
+      const token = fake.tokens.get(sub.token)!;
+      // the customer revoked it at the bank: Razorpay says so
+      (token.recurring_details as Record<string, unknown>).status = 'cancelled';
+      const cancelled = fake.webhook('token.cancelled', { token });
+      expect((await webhook(cancelled.body, cancelled.headers)).body.outcome).toBe(
+        'mandate_cancelled',
+      );
+      // a "confirmed" event arriving later (a replay with a new event id: the id header is not signed)
+      const late = fake.webhook('token.confirmed', {
+        token: { ...token, recurring_details: { status: 'confirmed' } },
+      });
+      const res = await webhook(late.body, late.headers);
+      expect(res.status).toBe(200);
+      expect(res.body.outcome).not.toBe('mandate_active');
+      // even when Razorpay itself reported it confirmed again: a cancelled mandate stays cancelled
+      (token.recurring_details as Record<string, unknown>).status = 'confirmed';
+      const again = fake.webhook('token.confirmed', { token });
+      expect((await webhook(again.body, again.headers)).body.outcome).toBe(
+        'mandate_stays_cancelled',
+      );
+      const m = await ownerSql(
+        `select m.status from identity.payment_mandate m join identity.plan_subscription s on s.mandate_id = m.id
+          where s.id = $1`,
+        [sub.id],
+      );
+      expect(m.rows[0].status).toBe('cancelled');
+    });
+
+    it('review 3: cancel inside the debit window: the debit Razorpay cannot stop is refunded with a credit note', async () => {
+      const t = await freeOrg('rzp-rv-cancel');
+      await onPlan(t, 'starter');
+      const sub = await subscriptionOf(t.tenantId);
+      const end: Date = sub.current_period_end;
+      await engine.runRenewals(new Date(end.getTime() - 47 * HOUR), { only: [sub.id] });
+      const pending = await ownerSql(
+        `select id::text as id, provider_payment_id from identity.billing_payment
+          where subscription_id = $1 and status = 'pending'`,
+        [sub.id],
+      );
+      const paymentId = pending.rows[0].provider_payment_id as string;
+      const cancel = await t.admin.post('/v1/plan/subscription/cancel');
+      expect(cancel.status, cancel.raw).toBe(200);
+      expect(cancel.body.subscription.renewal_debit).toBe('refund_when_debited');
+      // Razorpay debits it anyway after its pre-debit notification
+      const captured = fake.settle(paymentId, 'captured');
+      const event = fake.webhook('payment.captured', { payment: captured });
+      expect((await webhook(event.body, event.headers)).body.outcome).toBe('refunded');
+      expect(fake.refunds.get(paymentId)).toMatchObject({ amount: 412_882 });
+      const after = await subscriptionOf(t.tenantId);
+      expect(after.current_period_end.getTime()).toBe(end.getTime());
+      const docs = await ownerSql(
+        `select kind from identity.billing_invoice where payment_id = $1 order by created_at`,
+        [pending.rows[0].id],
+      );
+      expect(docs.rows.map((r) => r.kind)).toEqual(['invoice', 'credit_note']);
+      expect((await t.admin.get('/v1/plan')).body.subscription.renewal_debit).toBe('refunded');
+    });
+
+    it('review GST: a foreign card (Razorpay `international`) is an export; the GST part is refunded', async () => {
+      const t = await freeOrg('rzp-rv-foreign');
+      const checkout = await startCheckout(t, 'starter');
+      const paid = fake.pay(checkout.order_id, { international: true });
+      const ok = await t.admin.post('/v1/plan/checkout/confirm', {
+        checkout_id: checkout.checkout_id,
+        ...paid,
+      });
+      expect(ok.status, ok.raw).toBe(200);
+      const pay = await ownerSql(
+        `select amount_taxable::int as taxable, amount_tax::int as tax, refunded_amount::int as refunded,
+                payer_international from identity.billing_payment where id = $1`,
+        [checkout.checkout_id],
+      );
+      expect(pay.rows[0]).toEqual({
+        taxable: 412_882,
+        tax: 0,
+        refunded: 62_982,
+        payer_international: true,
+      });
+      expect(fake.refunds.get(paid.razorpay_payment_id)).toMatchObject({ amount: 62_982 });
+      const inv = await ownerSql(
+        `select kind, supply_type from identity.billing_invoice where payment_id = $1 order by created_at`,
+        [checkout.checkout_id],
+      );
+      expect(inv.rows).toEqual([
+        { kind: 'invoice', supply_type: 'export' },
+        { kind: 'credit_note', supply_type: 'export' },
+      ]);
+    });
+
     it('the key secret and the webhook secret never reach an answer or the database in clear', async () => {
       const { op } = await signedInOperator(app, 'razorpay-read');
       const list = await op.get('/v1/operator/payment-providers');

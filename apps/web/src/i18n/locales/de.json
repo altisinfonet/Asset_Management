@@ -6201,10 +6201,13 @@
       "failedNoDate": "Die letzte Zahlung ist fehlgeschlagen. Bezahlen Sie jetzt, um Ihren Tarif zu behalten; andernfalls gelten die Grenzen von Free.",
       "cancel": "Abonnement kündigen",
       "cancelTitle": "Kartenabonnement kündigen?",
-      "cancelDescription": "Ihr Tarif {plan} bleibt bis zum Ende des bezahlten Zeitraums ({date}) bestehen. Es wird nichts mehr abgebucht; nach diesem Datum gelten die Grenzen von Free.",
-      "cancelDescriptionNoDate": "Ihr Tarif {plan} bleibt bis zum Ende des bezahlten Zeitraums bestehen. Es wird nichts mehr abgebucht; danach gelten die Grenzen von Free.",
+      "cancelDescription": "Ihr Tarif {plan} bleibt bis zum Ende des bezahlten Zeitraums ({date}) bestehen. Es wird nichts mehr abgebucht (eine bereits laufende Verlängerungszahlung wird gestoppt oder vollständig erstattet, falls Ihre Bank sie dennoch abbucht); nach diesem Datum gelten die Grenzen von Free.",
+      "cancelDescriptionNoDate": "Ihr Tarif {plan} bleibt bis zum Ende des bezahlten Zeitraums bestehen. Es wird nichts mehr abgebucht (eine bereits laufende Verlängerungszahlung wird gestoppt oder vollständig erstattet, falls Ihre Bank sie dennoch abbucht); danach gelten die Grenzen von Free.",
       "cancelConfirm": "Abonnement kündigen",
-      "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen."
+      "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen.",
+      "renewalDebitStopped": "Die bereits angeforderte Verlängerungszahlung wurde gestoppt: Es wird nichts abgebucht.",
+      "renewalDebitRefund": "Die Verlängerungszahlung war bereits unterwegs und konnte nicht gestoppt werden. Falls Ihre Bank sie abbucht, erstatten wir sie vollständig mit einer Gutschrift; Ihr Tarif endet trotzdem am Ende des bezahlten Zeitraums.",
+      "renewalDebitRefunded": "Die nach Ihrer Kündigung abgebuchte Verlängerungszahlung wurde vollständig erstattet; die Gutschrift finden Sie bei Ihren Rechnungen."
     },
     "invoices": {
       "title": "Rechnungen",

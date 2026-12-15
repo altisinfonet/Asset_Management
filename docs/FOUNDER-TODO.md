@@ -179,6 +179,12 @@ The lawyer and the pictures take the longest.
 - [ ] **Razorpay**: ask Razorpay to activate **recurring payments** (card e-mandate and UPI AutoPay) on the account;
       then in the operator console **Payment providers > Add provider** with the test keys (and later the live keys),
       set the webhook URL it shows on the Razorpay dashboard, **Test connection**, **Enable** (razorpay.md section 2).
+- [ ] **Try a refund in test mode** (0.7.2): in the operator console, **Organisations > ⋯ > Payments... > Refund...**
+      on a test payment (once partly, then the rest), with a reason and your authenticator code; check the provider's
+      dashboard shows the refund and the customer's mail and Plan and billing show the credit note (CN/...). A refund
+      does not cancel the plan: decide case by case whether to cancel it too (Plan...). Check the provider's
+      dashboard sends **refund** events to the webhook URL (Razorpay: refund.processed / refund.failed; Cashfree:
+      Subscriptions refund status), so a refund's state follows the provider.
 - [ ] **Cancel the 0.6.x test subscriptions** on the Razorpay test dashboard (Subscriptions; they are no longer used).
 - [ ] **Cashfree** (built, unreleased 0.7.1): open a Cashfree Payments merchant account in the company's name, finish
       its KYC and ask Cashfree to activate **Subscriptions** (card standing instructions and **UPI AutoPay**), sandbox
@@ -187,7 +193,7 @@ The lawyer and the pictures take the longest.
       URL it shows on the Cashfree dashboard (Developers > Webhooks > Subscriptions, version 2025-01-01), Test
       connection, and run the live check once ([payments.md section 9](engineering/payments.md#9-cashfree-071)).
       Keys never in a chat or an email. Decide whether Cashfree should take any checkouts (a routing rule) or stay a
-      standby; note that paid sign-ups through Cashfree need the sign-up page to ask for a mobile number (not built yet).
+      standby (0.7.2: paid sign-ups now ask for the mobile number Cashfree needs, so sign-ups may be routed to it).
 - [ ] **PayU** (built, unreleased 0.7.1): open a PayU business account in the company's name, complete its KYC and
       ask PayU to switch on **recurring payments / standing instructions (cards and UPI AutoPay)** and the **pre-debit
       notification API**. Take the **test** merchant key and salt from the dashboard (Test mode > Developer > API

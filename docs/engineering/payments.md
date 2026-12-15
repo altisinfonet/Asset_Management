@@ -50,6 +50,26 @@ country is the organisation's billing details' (else `BILLING_DEFAULT_COUNTRY`, 
 for India and while no other currency has prices). The customer never chooses. A subscription is always charged by the
 provider that took its first payment.
 
+**Warnings (0.7.2).** `GET /v1/operator/payment-routing` answers `priced_currencies` (the catalogue's); the console
+checks the rules as they are edited (`apps/web/src/lib/operator/routing-warnings.ts`, pure, unit-tested) and warns,
+never blocking Save, about: a rule never reached (an earlier rule with an ENABLED provider and the same or a broader
+currency AND country matches everything it matches; a disabled provider's rule hides nothing, it is skipped), a rule
+naming a disabled provider, a rule for a currency without prices, and, while rules exist, a priced currency (INR) that
+no enabled rule takes (its checkouts are refused) or takes only for some countries.
+
+## 2a. The payer's mobile number (0.7.2)
+
+Each adapter says whether the first payment needs the payer's mobile number: `requiresPhone(method)` (Cashfree and
+PayU always; Razorpay for a card, or always when the console restricts it to cards; an adapter without it: a card only).
+`checkMandateMethod` refuses a checkout without one (`422 phone-required` at `/phone`) before anything is recorded;
+the number is the request's `phone`, else the billing details', else the one given at the organisation's newest paid
+checkout (`BillingEngine.payerPhone`; "Approve your renewal" and the renewals use the same). The sign-up step
+(`CreateOrganisationStep`) and `GET /v1/plan` answer `phone_required` (true when the routed provider needs it whatever
+the method); the paid sign-up and Create an organisation then ask for it with the plan. The number of a paid sign-up is
+kept on the subscription (`customer_phone`), not in a billing profile: Billing details need a legal name and an
+address for the invoice that the sign-up does not ask; `GET /v1/plan/billing-details` shows the number until the
+details are saved.
+
 ## 3. Prices
 
 `catalogue.ts` (plan decision 34, before GST): Starter INR 3,499 a month / 34,990 a year; Pro INR 10,999 / 1,09,990.
@@ -118,8 +138,33 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
 - The PDF (pdfkit) is stored under the reserved owner `00000000-0000-4000-8000-00000000b111` of the storage key
   scheme, mailed to the invoice email, listed in **Invoices** and downloadable (`GET /v1/plan/invoices/{id}/pdf`,
   rendered again from the issued details when the file is missing).
-- **Credit notes** for refunds (today: the sweep of paid but unfinished sign-ups). Invoices and credit notes are kept
-  for the statutory period: they are not deleted with the organisation.
+- **Credit notes** for refunds (the sweep of paid but unfinished sign-ups; an operator's Refund..., section 6a).
+  Invoices and credit notes are kept for the statutory period: they are not deleted with the organisation.
+
+## 6a. Refunds by an operator (0.7.2)
+
+`POST /v1/operator/organisations/{id}/payments/{paymentId}/refund` (the console's **Payments... > Refund...**;
+`RefundService`, `billing/refunds.ts`, on the sign-in pool; `identity.billing_refund`, migration 0795):
+
+1. The operator's authenticator code again (unless the `idempotency_key` already names a refund of this payment: then
+   the first refund is answered as it is now, nothing is sent again, no second audit entry).
+2. The payment is locked; the amount (absent: all that is left) must be at most `amount_total - refunded_amount`
+   (`422` at `/amount`); not paid or refunded in full: `409`. The refund row (`requested`) is written and the
+   amount **reserved** on the payment (`refunded_amount`), so two operators can never give back more than was paid.
+3. `adapter.refund` through the provider that took the payment, with OUR reference `atr` + 20 hex (Cashfree's
+   `refund_id` and idempotency key, PayU's token, Razorpay's notes).
+4. Accepted (`pending` or `processed`): the GST credit note in the same transaction (`InvoiceService.creditNoteInTx`,
+   series CN/..., CGST/SGST/IGST in proportion), then its PDF and the mail. Refused (4xx): `failed`, the amount
+   released, `502 payment-provider-error`. Unreachable: stays `requested`, the amount kept, `502`; the provider's
+   webhook settles it.
+5. Webhooks: a signed refund event (Razorpay `refund.processed` / `refund.failed` / `refund.created`, Cashfree
+   `SUBSCRIPTION_REFUND_STATUS`) names the refund by the provider's id or our reference and moves it (`pending` ->
+   `processed`; `failed` releases the amount; a credit note already issued stays: refund by hand). PayU's refund
+   notices carry no hash: only noted.
+6. Audit: `operator.billing.payment_refunded` (amount, currency, reason, provider, credit note, full or part).
+
+**A refund does not change the subscription** (decision, 0.7.2): the plan stays until its period ends; cancelling is a
+separate action (the customer's Cancel subscription, or the operator's Plan...).
 
 ## 7. Webhooks
 
@@ -229,9 +274,9 @@ CASHFREE_LIVE_TEST=1 CASHFREE_APP_ID=TEST... CASHFREE_SECRET_KEY=... node apps/a
 (`payment_method.card` with a masked number); that the authorisation amount of a kept (non-refunded) card or UPI
 mandate is collected as a payment; Cashfree's answer to cancelling a never-authorised subscription.
 
-**Limits**: the paid sign-up and Create organisation pages do not ask for a mobile number yet; with Cashfree routed for
-them the checkout answers `422` on `/phone` (in the app, a mobile number in **Billing details** is used). The approval
-of a renewal falls back to the number given at the first checkout.
+**Mobile number** (0.7.2, section 2a): the paid sign-up and Create organisation ask for it when Cashfree is routed
+(`phone_required`); in the app, the number in **Billing details** (else the one given at the paid sign-up) is used. The
+approval of a renewal falls back to the number given at the first checkout.
 
 ## 10. PayU India (0.7.1, ED-85 phase 2)
 

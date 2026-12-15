@@ -5087,6 +5087,47 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   only `303`; it now takes the first 3xx for a redirect-only operation (`redirect: true`), and the conformance suite
   checks every operation has a success status. The contract was right; the endpoint is unchanged.
 
+### B.97 Payment follow-ups: the mobile number on paid sign-ups, the operator's Refund, routing warnings - 2026-12-15 (unreleased, in 0.7.2)
+
+- **Scope:** ED-85 phase 2 follow-ups. (1) The paid sign-up and Create an organisation ask for the payer's mobile
+  number whenever the routed provider needs it: adapters declare `requiresPhone(method)` (Cashfree and PayU always,
+  Razorpay for a card, or always when restricted to cards); the engine refuses a checkout without it (`422
+  phone-required` at `/phone`, before anything is recorded; it also covers "Approve your renewal" with the number of
+  the first checkout); the step and `GET /v1/plan` answer `phone_required`. (2) **Payments...** in the operator
+  console's organisation row with **Refund...** (full or partial, a reason, the authenticator code again) through the
+  provider that took the payment, a GST credit note each, states `requested` / `pending` / `processed` / `failed`
+  that the providers' signed refund webhooks update. (3) Warnings on the routing rules (a rule never used, a disabled
+  provider, a currency without prices, INR not or only partly covered), inline, Save still works. Migration **0795**
+  (`identity.billing_refund`, expand-only). Contract +1 operation (362), all additive.
+- **Decisions:** (a) **A refund does not change the subscription**: the plan stays until its period ends; cancelling
+  (the customer's Cancel subscription, or the operator's Plan...) is a separate action. (b) The mobile number given at a
+  paid sign-up is NOT written into a billing profile: Billing details need a legal name and an address for the GST
+  invoice that the sign-up does not ask, and a profile with an invented address would print on invoices. It is kept on
+  the organisation's subscription (`customer_phone`, already there) and used wherever the billing details hold none
+  (new checkouts, renewals, approvals: `BillingEngine.payerPhone`, paid subscriptions only), and `GET
+  /v1/plan/billing-details` shows it until the details are saved with their own. (c) The credit note is issued when the
+  provider accepts the refund (pending or processed); a refund the provider later reports failed keeps its credit note
+  (GST documents are never deleted) and is shown failed so the operator refunds by hand. (d) A provider that cannot be
+  reached leaves the refund `requested` with its amount reserved: nothing is sent again by us; the provider's webhook
+  (which names our reference) settles it.
+- **Security review:** (1) the refund asks for the operator's authenticator code again (TOTP replay-protected; wrong
+  codes count with the provider-key actions towards `account-locked`) and is operator-only (role matrix, route and
+  scope registries). (2) Never twice: the console's `idempotency_key` is unique in `billing_refund`; a repeat answers
+  the first refund without a new code, a provider call or a second audit entry; the provider gets OUR reference
+  (`atr` + 20 hex: Cashfree's `refund_id` and idempotency key, PayU's token, Razorpay's notes). (3) Never more than
+  was paid: the amount is reserved on the locked payment row (`refunded_amount`, checked `<= amount_total` by the
+  table) before the provider is asked; a refusal releases it. (4) The payment must belong to the organisation in the
+  path (`404` otherwise). (5) Refund webhooks: only signed events (Razorpay, Cashfree, the fake) change a refund;
+  PayU's unsigned refund notices are still only noted. (6) The audit entry has the amount, the reason, the provider and
+  the credit note, never a key; gitleaks clean (test secrets generated at run time).
+- **Tests:** unit `engine.test.ts` (phone required per adapter and method; refund amount, full/partial/too much/not
+  paid; our reference), web `routing-warnings.test.ts` (6), `payments-dialog.test.tsx`, `paid-creation.test.tsx` (2
+  new); e2e `payments.e2e.test.ts` (3 new: `phone_required` and the number kept; partial then full refund,
+  idempotent, never above what is left, proportional IGST on the credit notes, audit, the plan unchanged; refused,
+  pending -> processed by webhook, a lost answer settled by webhook), `payu.e2e.test.ts` (PayU asks the number with
+  UPI too; the sign-up step says `phone_required` and the number is kept); mock Playwright (routing warnings, Refund...,
+  the sign-up's mobile number), screenshots light and dark.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

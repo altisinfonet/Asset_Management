@@ -146,7 +146,8 @@ issued keep the details they were issued with.
 1. Under **How do you want to pay?** choose **Pay by card** (your card details are saved for the renewals: a card
    e-mandate) or **UPI AutoPay** (you approve the renewals in your UPI app). **Pay by card** needs the mobile number in
    **Billing details**; without one it is greyed out and the page says so. When we take payments one way only, the page
-   does not ask.
+   does not ask. Some payment companies (Cashfree and PayU) need your mobile number for **every** payment, card or UPI:
+   then the page asks you to add it in **Billing details** first (since 0.7.2).
 2. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
 3. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
    chose (a card, debit or credit, or your UPI app); with **PayU** your browser goes to PayU's payment page instead and
@@ -194,13 +195,24 @@ with its number (for example AT/2627/00001), date, taxable amount, CGST and SGST
 it. Invoice numbers run consecutively per financial year (April to March). Questions about a charge or a refund:
 contact us.
 
+**Refunds and credit notes** (since 0.7.2). When we refund a payment (all of it or a part, for example a charge made
+twice), the money goes back the way you paid, through the same payment company; your bank shows it within 5-7 working
+days. You get an email **Credit note CN/2627/00001** and the credit note is listed under **Invoices** next to the
+invoice it reduces (credit notes have their own numbers, CN/...). For a part refund, the GST on the credit note is the
+same share of the invoice's GST. **A refund does not change your plan**: it keeps working until the end of the period;
+to stop the renewals, use **Cancel subscription** (or ask us).
+
 **The soft limit.** On Starter and Pro paid by card, going over your active-asset limit does not stop you at once.
 You can keep adding for **30 days** from the day you went over, up to **20 % more** (Starter 600, Pro 3,000). During that
 time the page and the banner say you are over the limit and until when. After the 30 days, or at the 20 %, adding is
 refused as usual: retire or archive assets, or move to a bigger plan. Free and plans invoiced by us have no soft limit.
 
 **Creating an organisation on a paid plan.** When you sign up, or use **Create an organisation**, and choose
-**Create on Starter** or **Create on Pro**, the checkout opens first; the organisation is created as soon as the
+**Create on Starter** or **Create on Pro**, the page may first ask how you want to pay (card or UPI AutoPay) and your
+**mobile number**, with the country code (for example +91 98765 43210): the payment company sends its notices, and the
+notice before each renewal, to it. A card always needs it; Cashfree and PayU need it for UPI AutoPay too (since 0.7.2).
+The number is kept for the new organisation's renewals and shows in its **Billing details** until you enter them.
+Then the checkout opens; the organisation is created as soon as the
 payment is confirmed (with PayU your browser goes to PayU's page and comes back to **Finishing your payment**, which
 creates the organisation and opens it; use the same browser tab). If the window closes after you paid, try again within 7 days: the payment you made is used and
 you are not charged twice. If no organisation is created within 7 days, we cancel the subscription and refund the

@@ -10,6 +10,21 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.7.2) - payment follow-ups
+
+ED-85 phase 2. 362 operations (one added). All changes are additive.
+
+- **Added:** `phone_required` (boolean) on `CreateOrganisationStep` (`POST /v1/signup/verify`, the sign-in's
+  `signup.step`, `GET /v1/auth/new-organisation`) and on `OrganisationPlan` (`GET /v1/plan`): the routed provider
+  needs the payer's mobile number whatever method is chosen (Cashfree, PayU): send `phone` with the plan. A checkout
+  without a number such a provider needs answers `422 validation` at `/phone` with the code `phone-required` (before,
+  Cashfree's answered `/phone` with `required`; PayU's UPI AutoPay went without). `GET /v1/plan/billing-details`
+  shows the number given at a paid sign-up until the details are saved.
+- **Added (operator):** `POST /v1/operator/organisations/{id}/payments/{paymentId}/refund`
+  (`refundOperatorOrganisationPayment`, `OperatorRefundCreate` -> `OperatorRefundResult`); `payments`
+  (`OperatorPayment[]`, with `refunds`) on `OperatorPlanDetail`; `priced_currencies` on `PaymentRouting`; the
+  operator audit action `operator.billing.payment_refunded`.
+
 ## 0.7.1 - 2026-12-14 - Cashfree, PayU; card or UPI AutoPay chosen before the checkout
 
 ED-85 phase 2. 361 operations (PayU adds one).

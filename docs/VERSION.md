@@ -46,6 +46,22 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.7.2)
 
+### Added
+
+- **The mobile number on paid sign-ups** (ED-85 phase 2, AUDIT B.97): the paid sign-up and Create an organisation ask
+  for the payer's mobile number (with the country code, and why) whenever the payment provider needs it: Cashfree and
+  PayU always, Razorpay for a card. It is kept with the new organisation's subscription for its renewals and approvals
+  and shown in Billing details until they hold their own. Settings > Plan and billing says when the provider needs a
+  number and none is on file. API: `phone_required` on the sign-up step and `GET /v1/plan`.
+- **Refund... in the operator console** (AUDIT B.97): **Payments...** in an organisation's Actions menu lists its paid
+  payments with what was refunded; **Refund...** gives back all or part of one through the provider that took it,
+  with a reason and the authenticator code again. The customer gets a GST credit note (CN/...; the GST of a partial
+  refund in proportion) by email and in their invoices. A refund never runs twice and never exceeds what was paid; its
+  state follows the provider. The plan is not changed by a refund. Migration 0795.
+- **Routing rule warnings** on the operator's Payment providers page: a rule that is never used (an earlier rule
+  takes everything it would), a rule naming a disabled provider, a currency without prices, and INR not or only
+  partly covered (checkouts would be refused). Warnings only: Save still works.
+
 ### Fixed
 
 - The API e2e tests (conformance and support isolation) failed on 0.7.1 because the contract's reader expected a 2xx

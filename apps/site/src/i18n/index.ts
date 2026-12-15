@@ -1,5 +1,6 @@
 import { siteConfig, siteUrl } from '@site/config';
 import { Fragment, createElement, type ReactNode } from 'react';
+import ar from './locales/ar.json';
 import de from './locales/de.json';
 import es from './locales/es.json';
 import fr from './locales/fr.json';
@@ -23,9 +24,10 @@ const OG_LOCALES: Record<SiteLanguage, string> = {
   es: 'es_ES',
   fr: 'fr_FR',
   de: 'de_DE',
+  ar: 'ar_AE',
 };
 
-const CATALOGUES: Record<SiteLanguage, unknown> = { en, hi, es, fr, de };
+const CATALOGUES: Record<SiteLanguage, unknown> = { en, hi, es, fr, de, ar };
 
 export type Values = Record<string, string | number>;
 

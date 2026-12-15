@@ -1,9 +1,9 @@
 /**
  * The languages of the public website (0.8.1, plan decision 37): English at `/`, every other language under its own
- * prefix (`/hi/`, `/es/`, `/fr/`, `/de/`) with the same pages. No texts here (client components import this file;
+ * prefix (`/hi/`, `/es/`, `/fr/`, `/de/`, `/ar/`) with the same pages. No texts here (client components import this file;
  * the catalogues stay on the server: `./index.ts`).
  */
-export const SITE_LANGUAGES = ['en', 'hi', 'es', 'fr', 'de'] as const;
+export const SITE_LANGUAGES = ['en', 'hi', 'es', 'fr', 'de', 'ar'] as const;
 export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
 
 /** The languages other than English: the `[lang]` routes. */
@@ -15,7 +15,7 @@ export const PREFIXED_LANGUAGES = SITE_LANGUAGES.filter(
  * Machine translations not yet reviewed by a native speaker: their pages say so and link to the English page.
  * Remove a language from this list once it is reviewed (docs/engineering/translations.md).
  */
-export const BETA_LANGUAGES: readonly SiteLanguage[] = ['hi', 'es', 'fr', 'de'];
+export const BETA_LANGUAGES: readonly SiteLanguage[] = ['hi', 'es', 'fr', 'de', 'ar'];
 
 /** Each language in its own name, for the language switcher. */
 export const LANGUAGE_NAMES: Record<SiteLanguage, string> = {
@@ -24,6 +24,7 @@ export const LANGUAGE_NAMES: Record<SiteLanguage, string> = {
   es: 'Español',
   fr: 'Français',
   de: 'Deutsch',
+  ar: 'العربية',
 };
 
 /**
@@ -36,12 +37,13 @@ export const NUMBER_LOCALES: Record<SiteLanguage, string> = {
   es: 'es',
   fr: 'fr',
   de: 'de',
+  // Western digits, like the product's default Arabic format (ar-AE); plain `ar` may write ٣٬٤٩٩ elsewhere
+  ar: 'ar-AE',
 };
 
 /**
  * The languages written right to left (step 3 of plan decision 37). A page in one of them gets `<html dir="rtl">`
- * and mirrors (the site's CSS uses logical directions only: `scripts/ci/rtl-check.mjs`). Arabic is listed although
- * the site has no Arabic pages yet: adding `ar` to `SITE_LANGUAGES` is then enough. Same as `dir` of the product's
+ * and mirrors (the site's CSS uses logical directions only: `scripts/ci/rtl-check.mjs`). Arabic pages since 0.8.2. Same as `dir` of the product's
  * `LANGUAGES` (packages/schemas; a test keeps them equal).
  */
 export const RTL_LANGUAGES: readonly string[] = ['ar'];
@@ -49,6 +51,22 @@ export const RTL_LANGUAGES: readonly string[] = ['ar'];
 /** `rtl` for a right-to-left language, else `ltr`. */
 export function languageDirection(lang: string): 'ltr' | 'rtl' {
   return RTL_LANGUAGES.includes(lang) ? 'rtl' : 'ltr';
+}
+
+/**
+ * An amount of `format` (a currency `Intl.NumberFormat`) on a page in `lang`: on a right-to-left page a currency
+ * symbol with Latin letters (`US$`) is isolated left to right, or the bidi algorithm shows `$US` (0.8.2; the app's
+ * `formatCurrencyText` of packages/schemas does the same).
+ */
+export function currencyText(format: Intl.NumberFormat, value: number, lang: string): string {
+  if (languageDirection(lang) !== 'rtl' || typeof format.formatToParts !== 'function')
+    return format.format(value);
+  return format
+    .formatToParts(value)
+    .map((p) =>
+      p.type === 'currency' && /[A-Za-z]/.test(p.value) ? `\u2066${p.value}\u2069` : p.value,
+    )
+    .join('');
 }
 
 export function isSiteLanguage(value: string | undefined): value is SiteLanguage {

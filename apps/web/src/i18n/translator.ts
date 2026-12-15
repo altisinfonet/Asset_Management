@@ -1,4 +1,4 @@
-import { languageDirection } from '@assettracker/schemas';
+import { formatCurrencyText, languageDirection } from '@assettracker/schemas';
 import { en, type TranslationKey } from './messages/en';
 
 export type Messages = typeof en;
@@ -122,7 +122,11 @@ export function createTranslator(
     t,
     formatNumber: (value, options) => new Intl.NumberFormat(cfg.locale, options).format(value),
     formatCurrency: (value, currency = cfg.currency) =>
-      new Intl.NumberFormat(cfg.locale, { style: 'currency', currency }).format(value),
+      formatCurrencyText(
+        new Intl.NumberFormat(cfg.locale, { style: 'currency', currency }),
+        value,
+        cfg.locale,
+      ),
     formatDate: (value, options) =>
       dayOnly(value)
         ? new Intl.DateTimeFormat(cfg.locale, {

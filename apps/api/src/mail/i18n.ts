@@ -2,6 +2,7 @@ import fr from './locales/fr.json' with { type: 'json' };
 
 import hi from './locales/hi.json' with { type: 'json' };
 import de from './locales/de.json' with { type: 'json' };
+import ar from './locales/ar.json' with { type: 'json' };
 
 /**
  * Message catalogues for transactional mail (M1-PLAT-09). English only in M1, but the mechanism is
@@ -171,7 +172,7 @@ export const en: Catalogue = {
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */
-export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de };
+export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de, ar };
 
 export const DEFAULT_LOCALE = 'en';
 

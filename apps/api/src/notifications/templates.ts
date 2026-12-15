@@ -1,3 +1,4 @@
+import ar from './locales/ar.json' with { type: 'json' };
 import de from './locales/de.json' with { type: 'json' };
 
 import type { NotificationType } from './types.js';
@@ -147,7 +148,7 @@ export const en: Catalogue = {
   'notification.fallback.notice_end': 'the end of the notice period',
 };
 
-export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de };
+export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de, ar };
 export const DEFAULT_LOCALE = 'en';
 
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;

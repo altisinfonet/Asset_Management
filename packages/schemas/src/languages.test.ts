@@ -8,6 +8,7 @@ import {
   acceptedTags,
   effectiveLanguage,
   effectiveLocale,
+  formatCurrencyText,
   formatDayForFile,
   formatNumberForFile,
   languageDirection,
@@ -18,6 +19,18 @@ import {
   regionalFormatSample,
   suggestedLocale,
 } from './languages.js';
+
+describe('formatCurrencyText (0.8.2)', () => {
+  const usd = (locale: string) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' });
+  it('isolates a Latin currency symbol left to right in a right-to-left locale only', () => {
+    expect(formatCurrencyText(usd('ar-AE'), 289, 'ar-AE')).toContain('\u2066US$\u2069');
+    expect(formatCurrencyText(usd('en-US'), 289, 'en-US')).toBe('$289.00');
+    // a symbol without letters needs nothing
+    const inr = new Intl.NumberFormat('ar-AE', { style: 'currency', currency: 'INR' });
+    expect(formatCurrencyText(inr, 3499, 'ar-AE')).toBe(inr.format(3499));
+  });
+});
 
 describe('languages (ED-87)', () => {
   it('has the six languages of plan decision 37, English first, Arabic right to left', () => {

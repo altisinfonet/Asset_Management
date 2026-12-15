@@ -1,4 +1,5 @@
 import type { components } from '@assettracker/api-client';
+import { formatCurrencyText } from '@assettracker/schemas';
 import type { Translator } from '@/i18n/translator';
 import {
   numberExample,
@@ -112,12 +113,13 @@ export function formatPrice(amountMinor: number, currency: string, locale = 'en'
   const whole = amountMinor % 10 ** digits === 0;
   const tag = currency === 'INR' ? 'en-IN' : locale;
   try {
-    return new Intl.NumberFormat(tag, {
+    const format = new Intl.NumberFormat(tag, {
       style: 'currency',
       currency,
       minimumFractionDigits: whole ? 0 : digits,
       maximumFractionDigits: whole ? 0 : digits,
-    }).format(major);
+    });
+    return formatCurrencyText(format, major, tag);
   } catch {
     return `${major} ${currency}`;
   }

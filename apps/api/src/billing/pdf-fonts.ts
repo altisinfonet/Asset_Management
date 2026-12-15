@@ -121,6 +121,17 @@ export function scriptRuns(
 
 let bidi: ReturnType<typeof bidiFactory> | undefined;
 
+/**
+ * The paragraph direction of one line of a document written in `direction`: a line without any right-to-left letter
+ * (an English address, "1 Park Street, Kolkata 700016") keeps its own left-to-right order in a right-to-left
+ * document, still aligned to the right; otherwise "Park Street, Kolkata 700016 1" (0.8.2, the first Arabic invoice).
+ */
+export function paragraphDirection(text: string, direction: Direction): Direction {
+  return direction === 'rtl' && !/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text)
+    ? 'ltr'
+    : direction;
+}
+
 /** The bidi embedding level of every UTF-16 unit of a (printable) text whose paragraph direction is `direction`. */
 export function bidiLevels(text: string, direction: Direction): Uint8Array {
   bidi ??= bidiFactory();
@@ -302,7 +313,7 @@ function writeBidi(
   }
   if (lineStart >= 0) lines.push([lineStart, lineEnd]);
   if (lines.length === 0) return;
-  const levels = bidiLevels(text, direction);
+  const levels = bidiLevels(text, paragraphDirection(text, direction));
   const drop = baselineOffset(doc, bold);
   let top = y ?? doc.y;
   // a line advances by the tallest font on it; in a right-to-left document at least by the Arabic font's, so a line of

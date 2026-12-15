@@ -80,9 +80,11 @@ keep their choice for when it comes back.
 
 ## Status of the languages
 
-| Language | Web | E-mails, notifications, invoices | Phone | Native permission texts | Review | Glossary |
+| Language | Web | E-mails, notifications, invoices | Phone | Phone permission texts | Glossary | Native review |
 | --- | --- | --- | --- | --- | --- | --- |
-| `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1), catalogue registered, `available: false` | iOS (`apps/mobile/locales/es.json`) | waiting for a native speaker (beta) | [glossary-es.md](../translations/glossary-es.md) |
+| `en` English | source | source | source | source | | |
+| `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1), catalogue registered, `available: false` | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
+| `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1; catalogue set, `available` false) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
 
 ## Regional formats are not languages
 

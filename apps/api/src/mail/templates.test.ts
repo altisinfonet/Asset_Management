@@ -197,7 +197,7 @@ describe('i18n mechanism', () => {
   });
 
   it('renders an unsupported locale in English instead of failing', () => {
-    const mail = renderTemplate('auth.password-reset', 'fr-CA', {
+    const mail = renderTemplate('auth.password-reset', 'ja-JP', {
       resetUrl: 'https://a.example/r',
       expiresInMinutes: 30,
     });

@@ -114,9 +114,9 @@ test.describe('language and regional format', () => {
       await picker.click();
       await expect(page.getByRole('option')).toHaveText(['English', 'Deutsch (beta)']);
       await page.getByRole('option', { name: 'Deutsch (beta)' }).click();
-      // no German texts in this build yet: the page says German, the words stay English
+      // the German texts (0.8.1, beta)
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Anmelden' })).toBeVisible();
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     });

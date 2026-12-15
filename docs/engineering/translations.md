@@ -10,6 +10,17 @@ The six languages of the product: `en` English (the source), `hi` Hindi, `es` Sp
 `ar` Arabic (right to left; its mirrored layout is a later step of the plan). The list is
 `packages/schemas/src/languages.ts` (`LANGUAGES`); a seventh language is one more entry there, then files as below.
 
+## Status of the languages
+
+| Language | Web | E-mails, notifications, invoice PDF | Phone | Native permission texts | Glossary | State |
+| --- | --- | --- | --- | --- | --- | --- |
+| `en` English | source | source | source | `app.json` | | released |
+| `de` German | ✅ 0.8.1 | ✅ 0.8.1 | ✅ 0.8.1 (after sign-in, see below) | ✅ `apps/mobile/locales/de.json` | [glossary-de.md](../translations/glossary-de.md) | machine draft, **beta** until a native speaker reviews it (FOUNDER-TODO) |
+
+The phone shows a language with texts when the server chose it (`Me.effective_language` is always a language the
+operator switched on); from the phone's own language only when the language is marked `available` in
+`apps/mobile/src/i18n/languages.ts` (English), because before sign-in the phone cannot know what the operator offers.
+
 ## Where the texts are
 
 | Texts | English source | Translations | Loaded |

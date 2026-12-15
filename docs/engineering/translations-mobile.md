@@ -93,16 +93,20 @@ are shown to people only where a screen displays them.
    text shows in English). It may be split per area like English. Keep every `{placeholder}`; give the plural forms
    the language has (Hindi and French: `_one` for 0 and 1; Arabic: `_zero`, `_one`, `_two`, `_few`, `_many`,
    `_other`).
-2. In `src/i18n/languages.ts` set `catalogue` to it and `available: true`. For Arabic (`rtl`) only after step 3 (the
-   mirrored layout).
+2. In `src/i18n/languages.ts` set `catalogue` to it. That is enough for the phone to show the language after
+   sign-in when the server chose it (`Me.effective_language`, always a language the operator switched on). Leave
+   `available` false: `available: true` also shows the language from the phone's own language before sign-in, when
+   the phone cannot know whether the operator offers it (since 0.8.1; German is `catalogue: de`, `available: false`).
+   For Arabic (`rtl`) only after step 3 (the mirrored layout).
 3. Add a test that the catalogue has no key English lacks and the same placeholders as English.
 4. The native permission texts (section 6) for the stores.
 5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
 
-## 6. Native permission texts (English only, on purpose)
+## 6. Native permission texts
 
 The texts iOS and Android show in their own permission dialogs are not in the app's JavaScript; they are written in
-`apps/mobile/app.json` at build time and stay **English in 0.8.0**:
+`apps/mobile/app.json` at build time. English is the source (below); since 0.8.1 German is in
+`apps/mobile/locales/de.json`:
 
 | Where in `app.json`                          | Text                                                                 |
 | -------------------------------------------- | -------------------------------------------------------------------- |
@@ -111,9 +115,13 @@ The texts iOS and Android show in their own permission dialogs are not in the ap
 | `expo-image-picker` plugin, `cameraPermission` | "Asset Tracker uses the camera to take photos of assets ..."       |
 | `expo.name` (the name under the icon)        | "Asset Tracker"                                                      |
 
-Step 2 of the plan translates them per language with the store configuration of `expo-localization`
-(`expo.locales` in `app.json` pointing at one JSON file per language, for example `locales/de.json` with
-`{ "ios": { "NSCameraUsageDescription": "..." }, "android": { ... } }`, and `CFBundleAllowMixedLocalizations`),
-which also tells iOS the app's languages so the per-app language setting appears. `expo-localization` is not a
-dependency in 0.8.0; it is added then. The in-app texts around the permissions (the "Allow camera" screens and their
+Each language is one JSON file named in `expo.locales` of `app.json` (`"de": "./locales/de.json"`, with
+`{ "ios": { "NSCameraUsageDescription": "...", "NSPhotoLibraryUsageDescription": "...", "CFBundleDisplayName":
+"Asset Tracker" }, "android": { "app_name": "Asset Tracker" } }`), and `ios.infoPlist.CFBundleAllowMixedLocalizations`
+is true. Expo's prebuild (`@expo/config-plugins`, SDK 58) writes them into `<lang>.lproj/InfoPlist.strings` and
+`values-<lang>/strings.xml`; no package is needed (`expo-localization` is only for reading the phone's languages in
+JavaScript). iOS shows the text of the phone's language; Android writes its own permission dialogs and only takes the
+app name. The two camera texts of the plugins become one `NSCameraUsageDescription`; the German file has the camera
+plugin's (scan labels and take photos). They take effect with the next store build. iOS also lists German in the
+app's per-app language setting; that only changes these native texts, the app's own texts follow the server. The in-app texts around the permissions (the "Allow camera" screens and their
 "Open settings" buttons) are already in the catalogue.

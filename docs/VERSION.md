@@ -44,6 +44,29 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.1)
+
+### Added
+
+- **German (beta)**, step 2 of the international plan (plan decision 37): a careful machine draft of every text of
+  the web app (`apps/web/src/i18n/locales/de.json`), the e-mails, the notifications and the invoice and credit note
+  PDF (`apps/api/src/{mail,notifications,billing}/locales/de.json`, registered in `CATALOGUES` /
+  `INVOICE_CATALOGUES`) and the phone app (`apps/mobile/src/i18n/messages/de.ts`). Formal "Sie", standard German with
+  ß; the terms are in [translations/glossary-de.md](translations/glossary-de.md). Nothing changes for customers until
+  the operator offers German (console, **Languages**); it shows as "Deutsch (beta)" until a native speaker has
+  reviewed it.
+- The phone's native permission texts (camera, photo library) in German, through Expo's `locales` in `app.json`
+  (`apps/mobile/locales/de.json`, `CFBundleAllowMixedLocalizations`): they take effect with the next store build.
+
+### Changed
+
+- The phone shows a language with texts when the server chose it (`Me.effective_language`, always a language the
+  operator switched on), even while it is not marked `available` for the phone's own language. Before sign-in it
+  still follows only the `available` languages (English), because it cannot know what the operator switched on.
+  German is therefore shown on the phone after sign-in once offered and chosen, never on a German phone alone.
+
+---
+
 ## 0.8.0 - 2026-12-15 - International foundations
 
 ### Added

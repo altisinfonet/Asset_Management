@@ -427,6 +427,12 @@ services:
       CLAMD_CONF_StreamMaxLength: 105M
       CLAMD_CONF_MaxFileSize: 105M
       CLAMD_CONF_MaxScanSize: 210M
+      # A file clamd cannot scan to the end (nested deeper than MaxRecursion, more than MaxFiles entries, larger
+      # than the limits above) is answered `Heuristics.Limits.Exceeded.* FOUND` instead of `OK`, and a zip with
+      # encrypted entries `Heuristics.Encrypted.Zip FOUND`: the upload is rejected, never marked clean (security
+      # review 2026-12-16). Encrypted PDFs (AlertEncryptedDoc) stay allowed: password-protected PDFs are common.
+      CLAMD_CONF_AlertExceedsMax: 'yes'
+      CLAMD_CONF_AlertEncryptedArchive: 'yes'
     ports:
       - '127.0.0.1:${CLAMD_PORT:-3310}:3310'
     volumes:

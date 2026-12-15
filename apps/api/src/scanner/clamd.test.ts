@@ -144,6 +144,15 @@ describe('ClamdScanner (INSTREAM)', () => {
       status: 'infected',
       signature: 'Win.Test.EICAR_HDB-1',
     });
+    // clamd with AlertExceedsMax / AlertEncryptedArchive (security review 2026-12-16): a file it could not scan to
+    // the end, or a zip with encrypted entries, is a detection, never clean
+    for (const name of [
+      'Heuristics.Limits.Exceeded.MaxRecursion',
+      'Heuristics.Limits.Exceeded.MaxFiles',
+      'Heuristics.Limits.Exceeded.MaxFileSize',
+      'Heuristics.Encrypted.Zip',
+    ])
+      expect(parseAnswer(`stream: ${name} FOUND`)).toEqual({ status: 'infected', signature: name });
     expect(() => parseAnswer('INSTREAM size limit exceeded. ERROR')).toThrow(
       ScannerUnavailableError,
     );

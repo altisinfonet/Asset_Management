@@ -24,9 +24,11 @@ import {
   jpeg,
   jpegWithExif,
   pdf,
+  plainZip,
   png,
   svg,
   webp,
+  zip,
 } from '../support/file-fixtures.js';
 import {
   type Driver,
@@ -314,6 +316,59 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect((await scanStatus(id)).thumbnail_url).toBeTruthy();
     });
 
+    // security review 2026-12-16: clamd answered OK for a file it could not scan to the end. With AlertExceedsMax
+    // (docker-compose.yml, CI) the answer is Heuristics.Limits.Exceeded.* FOUND, which rejects the upload. EICAR is
+    // put together at run time (never a file in the repository).
+    if (scanner === 'clamd') {
+      const eicar = () =>
+        Buffer.from(
+          [
+            'X5O!P%@AP[4',
+            '\\PZX54(P^)7CC)7}$',
+            'EICAR-STANDARD-ANTIVIRUS',
+            '-TEST-FILE!$H+H*',
+          ].join(''),
+        );
+      const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const officePackage = (extra: Array<{ name: string; data: Buffer | string }>) =>
+        zip([
+          { name: '[Content_Types].xml', data: '<Types/>' },
+          { name: 'word/document.xml', data: '<w:document/>' },
+          ...extra,
+        ]);
+
+      it('ClamAV: EICAR 21 zips deep inside a docx is rejected (scan limit exceeded), never clean', async () => {
+        let nested = zip([{ name: 'eicar.com', data: eicar() }]);
+        for (let i = 0; i < 20; i++) nested = zip([{ name: `n${i}.zip`, data: nested }]);
+        const { id } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
+          filename: 'deep.docx',
+          content_type: DOCX,
+          body: officePackage([{ name: 'word/embeddings/deep.zip', data: nested }]),
+        });
+        await drainJobs(h);
+        const got = await scanStatus(id);
+        expect(got.scan_status).toBe('infected');
+        expect(got.scan_detail).toMatch(/Heuristics\.Limits\.Exceeded|EICAR/i);
+        expect(got.download_url).toBeNull();
+      });
+
+      it('ClamAV: EICAR after 10,050 entries of a docx is rejected (scan limit exceeded), never clean', async () => {
+        const many: Array<{ name: string; data: string | Buffer }> = [];
+        for (let i = 0; i < 10_050; i++) many.push({ name: `word/media/f${i}.txt`, data: 'x' });
+        many.push({ name: 'word/embeddings/eicar.com', data: eicar() });
+        const { id } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
+          filename: 'many.docx',
+          content_type: DOCX,
+          body: officePackage(many),
+        });
+        await drainJobs(h);
+        const got = await scanStatus(id);
+        expect(got.scan_status).toBe('infected');
+        expect(got.scan_detail).toMatch(/Heuristics\.Limits\.Exceeded|EICAR/i);
+        expect(got.download_url).toBeNull();
+      });
+    }
+
     it('an infected upload (EICAR) is deleted, audited, announced to the uploader and never downloadable', async () => {
       const eicar = Buffer.from(EICAR);
       const { id, key } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
@@ -506,6 +561,13 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           pdf(),
         ],
+        // a plain zip under an office name (security review 2026-12-16): the central directory decides
+        [
+          'a.docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          plainZip(),
+        ],
+        ['a.odt', 'application/vnd.oasis.opendocument.text', plainZip()],
       ];
       for (const [filename, content_type, body] of cases) {
         const created = await createAttachment(A.admin, {

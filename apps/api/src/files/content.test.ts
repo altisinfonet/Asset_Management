@@ -6,11 +6,13 @@ import {
   html,
   jpeg,
   pdf,
+  odt,
   plainZip,
   png,
   svg,
   webp,
   xlsx,
+  zip,
 } from '../../test/support/file-fixtures.js';
 import {
   ALLOWED_TYPES,
@@ -146,17 +148,71 @@ describe('content sniffing (declared type versus the first bytes)', () => {
     }
   });
 
-  it('a plain zip is tolerated only where an office container is declared (still scanned and served as a download)', async () => {
+  it('a plain zip under an office name is refused: the central directory must show the package (security review 2026-12-16)', async () => {
+    const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    const ODT = 'application/vnd.oasis.opendocument.text';
+    expect((await sniff(DOCX, plainZip())).ok).toBe(false);
+    expect((await sniff(ODT, plainZip())).ok).toBe(false);
+    expect((await sniff('application/vnd.oasis.opendocument.spreadsheet', plainZip())).ok).toBe(
+      false,
+    );
+    expect((await sniff('image/png', plainZip())).ok).toBe(false);
+    expect((await sniff('application/pdf', plainZip())).ok).toBe(false);
+    // a package whose identifying entries come late (file-type says "zip"): the directory decides
+    const late = zip([
+      { name: 'docProps/core.xml', data: 'x'.repeat(300 * 1024) },
+      { name: '[Content_Types].xml', data: '<Types/>' },
+      { name: 'word/document.xml', data: '<w:document/>' },
+    ]);
+    expect((await sniff(DOCX, late)).ok).toBe(true);
+    // an xlsx package is not a docx
+    expect((await sniff(DOCX, xlsx())).ok).toBe(false);
+    // a zip with [Content_Types].xml but no word/ part, or an ODF name without its manifest
     expect(
       (
         await sniff(
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          plainZip(),
+          DOCX,
+          zip([
+            { name: '[Content_Types].xml', data: '<Types/>' },
+            { name: 'a.exe', data: 'MZ' },
+          ]),
         )
       ).ok,
-    ).toBe(true);
-    expect((await sniff('image/png', plainZip())).ok).toBe(false);
-    expect((await sniff('application/pdf', plainZip())).ok).toBe(false);
+    ).toBe(false);
+    expect((await sniff(ODT, odt())).ok).toBe(true);
+    expect(
+      (
+        await sniff(
+          ODT,
+          zip([
+            { name: 'mimetype', data: ODT },
+            { name: 'x.bin', data: 'x' },
+          ]),
+        )
+      ).ok,
+    ).toBe(false);
+    // encrypted zip entries: an office package never has them
+    const encrypted = docx();
+    const cd = encrypted.lastIndexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    encrypted.writeUInt16LE(1, cd + 8);
+    const res = await sniff(DOCX, encrypted);
+    expect(res.ok).toBe(false);
+    expect(!res.ok && res.reason).toMatch(/encrypted/);
+    // the directory is read through the reader of the stored object (only the head is sniffed by file-type)
+    const big = docx();
+    const reads: Array<[number, number]> = [];
+    const object = {
+      size: big.length,
+      read: async (a: number, b: number) => {
+        reads.push([a, b]);
+        return big.subarray(a, b + 1);
+      },
+    };
+    // only the first 40 bytes as the head: the directory still comes from the end of the stored object
+    expect((await sniffContent(big.subarray(0, 40), findAllowedType(DOCX)!, { object })).ok).toBe(
+      true,
+    );
+    expect(reads.some(([, end]) => end === big.length - 1)).toBe(true);
   });
 
   it('a CSV with a UTF-8 BOM and a multi-byte character cut at the sample boundary is fine', async () => {

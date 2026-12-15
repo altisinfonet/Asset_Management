@@ -4813,6 +4813,18 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   8. **Refunds by hand** (partial, goodwill) are done on the provider's dashboard and need a credit note.
      Recommendation: add an operator "Refund" action with the credit note in phase 2.
 - **Milestone.** M6 (unreleased, in 0.7.0).
+- **Note 2026-12-15 (0.8.1, AUDIT B.102): who is an export of services.** Founder decision after the independent
+  payments security review found that a billing country typed outside India removed GST (self-declared). A payment is
+  an export only when the payment provider reports the payer's card or account as issued outside India (Razorpay
+  `international`, Cashfree `card_country`, PayU `cardCategory`; nothing reported: Indian), or when it is not in INR.
+  An Indian card or UPI always pays GST, whatever billing country was typed: CGST + SGST when the billing details' GST
+  state is the supplier's, else IGST. The tax is known before the charge, and no provider reports the card's country
+  before the payment, so a payment in INR is charged as domestic; when the verified payment shows a foreign card, the
+  invoice is issued as an export of the whole amount charged and the GST part is refunded at once with a credit note
+  (chosen over a separate pre-check: simplest correct with all three providers). Renewals follow the card country
+  recorded on the mandate at the first payment. Code `supplyForPayment` (`gst.ts`), `markPaid`; payments.md section 6.
+  The same review's other fixes (abandoned paid creations claimed atomically, unsigned webhooks, cancel in the debit
+  window, earlier orders, mandate revival, mode change, checkout expiry, Razorpay statuses) are in AUDIT B.102.
 
 ## ED-86. The organisation's country and its defaults; billing details for any country (who pays, not where the organisation is)
 

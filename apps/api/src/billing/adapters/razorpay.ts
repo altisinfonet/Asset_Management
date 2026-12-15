@@ -227,7 +227,10 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
     if (ref.providerPaymentId) return this.map(await this.api.fetchPayment(ref.providerPaymentId));
     if (!ref.providerOrderId) throw new ProviderError(400, 'no order or payment to look up');
     const payments = await this.api.fetchOrderPayments(ref.providerOrderId);
-    const paid = payments.find((p) => p.status === 'captured' || p.status === 'authorized');
+    // AUDIT B.102: only a captured payment is paid (orders capture automatically: an authorised one is still pending)
+    const paid =
+      payments.find((p) => p.status === 'captured') ??
+      payments.find((p) => p.status === 'authorized');
     const chosen = paid ?? payments[payments.length - 1];
     if (!chosen) {
       return {
@@ -244,12 +247,22 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
   }
 
   private map(p: RazorpayPayment): ProviderPayment {
+    // AUDIT B.102: paid only when CAPTURED. Our orders capture automatically (`payment_capture: true`), so an
+    // `authorized` payment is still pending (the capture or Razorpay's automatic refund follows, with its webhook); a
+    // payment `refunded` before we confirmed it is no payment.
     const status =
-      p.status === 'captured' || p.status === 'authorized' || p.status === 'refunded'
+      p.status === 'captured'
         ? 'paid'
-        : p.status === 'failed'
+        : p.status === 'failed' || p.status === 'refunded'
           ? 'failed'
           : 'pending';
+    // GST rule of 2026-12-15: Razorpay's `international` (the card or account was issued outside India)
+    const international =
+      typeof p.international === 'boolean'
+        ? p.international
+        : typeof p.card?.international === 'boolean'
+          ? p.card.international
+          : null;
     const mandate: MandateResult | null = p.token_id
       ? {
           customerId: p.customer_id ?? null,
@@ -262,6 +275,7 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
                 ? 'UPI AutoPay'
                 : null,
           status: 'active',
+          international,
         }
       : null;
     return {
@@ -272,10 +286,30 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
       currency: p.currency,
       failureReason:
         status === 'failed'
-          ? (p.error_description ?? p.error_code ?? 'failed').slice(0, 300)
+          ? p.status === 'refunded'
+            ? 'The payment was refunded.'
+            : (p.error_description ?? p.error_code ?? 'failed').slice(0, 300)
           : null,
       mandate,
+      international,
     };
+  }
+
+  /** AUDIT B.102: the token's recurring state as Razorpay reports it now (a token webhook is checked against it). */
+  async fetchMandate(m: {
+    customerId: string | null;
+    tokenId: string;
+  }): Promise<'active' | 'paused' | 'cancelled' | 'rejected' | 'pending' | null> {
+    if (!m.customerId) return null;
+    const token = await this.api.fetchToken(m.customerId, m.tokenId);
+    const s = (token.recurring_details?.status ?? '').toLowerCase();
+    return s === 'confirmed'
+      ? 'active'
+      : s === 'cancelled' || s === 'rejected' || s === 'paused'
+        ? s
+        : s === 'initiated'
+          ? 'pending'
+          : null;
   }
 
   parseWebhook(

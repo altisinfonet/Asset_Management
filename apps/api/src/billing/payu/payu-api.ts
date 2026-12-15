@@ -47,6 +47,9 @@ export interface PayuTransaction {
   card_no?: string | null;
   cardnum?: string | null;
   card_token?: string | null;
+  /** `domestic` or `international` (the card's issuing country; GST rule of 2026-12-15). */
+  cardCategory?: string | null;
+  card_category?: string | null;
   error_code?: string | null;
   error_Message?: string | null;
   field9?: string | null;

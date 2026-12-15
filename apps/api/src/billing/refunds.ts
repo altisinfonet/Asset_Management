@@ -254,7 +254,8 @@ export class RefundService {
    * provider refused or could not be reached; a refusal is recorded as `failed`).
    */
   async refund(input: {
-    tenantId: string;
+    /** The organisation (null: a payment of a creation without one, refunded by the engine itself). */
+    tenantId: string | null;
     paymentId: string;
     amount?: number | null;
     reason: string;
@@ -276,7 +277,7 @@ export class RefundService {
     const head = await this.identity.tx(
       (itx) =>
         itx.$queryRaw<PaymentRow[]>`
-        select ${PAYMENTS} where p.id = ${input.paymentId}::uuid and p.tenant_id = ${input.tenantId}::uuid`,
+        select ${PAYMENTS} where p.id = ${input.paymentId}::uuid and p.tenant_id is not distinct from ${input.tenantId}::uuid`,
     );
     if (!head[0]) throw problem.notFound('No payment with this id in this organisation.');
     const provider = await this.registry.byId(head[0].provider_id, head[0].provider_kind);
@@ -365,6 +366,45 @@ export class RefundService {
       return [r[0]!, await this.paymentOf(itx, input.paymentId)] as const;
     });
     return { refund: this.refundDto(refund), payment, replayed: false };
+  }
+
+  /**
+   * A refund the engine makes itself (AUDIT B.102: a payment that must not count, e.g. one that arrived after its
+   * checkout expired, a renewal debited after the customer cancelled, the GST part of an export): the same path as an
+   * operator's refund (through the provider that took it, our reference, the credit note when the payment has an
+   * invoice, in the console's payments), idempotent per `key`. Never throws: a refund the provider refused or could not
+   * be asked is logged for the operators (refund it on the provider's dashboard) and answered `manual`.
+   */
+  async refundAutomatically(input: {
+    paymentId: string;
+    amount: number;
+    reason: string;
+    key: string;
+    now?: Date;
+  }): Promise<'refunded' | 'manual'> {
+    try {
+      const head = await this.identity.tx(
+        (itx) =>
+          itx.$queryRaw<Array<{ tenant_id: string | null }>>`
+            select tenant_id::text as tenant_id from identity.billing_payment where id = ${input.paymentId}::uuid`,
+      );
+      if (!head[0]) return 'manual';
+      await this.refund({
+        tenantId: head[0].tenant_id,
+        paymentId: input.paymentId,
+        amount: input.amount,
+        reason: input.reason,
+        idempotencyKey: input.key,
+        requestedBy: 'system',
+        ...(input.now ? { now: input.now } : {}),
+      });
+      return 'refunded';
+    } catch (err) {
+      this.logger.error(
+        `automatic refund of payment ${input.paymentId} (${input.reason}) did not go through: refund it on the provider's dashboard (${String(err)})`,
+      );
+      return 'manual';
+    }
   }
 
   /**

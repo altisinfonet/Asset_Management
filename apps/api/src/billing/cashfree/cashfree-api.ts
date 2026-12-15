@@ -135,6 +135,16 @@ export class CashfreeApi {
     );
   }
 
+  /** AUDIT B.102: `CANCEL` of a charge raised on the mandate, before its schedule date. */
+  async cancelPayment(subscriptionId: string, paymentId: string): Promise<void> {
+    await this.call(
+      'POST',
+      `/subscriptions/${enc(subscriptionId)}/payments/${enc(paymentId)}/manage`,
+      { subscription_id: subscriptionId, payment_id: paymentId, action: 'CANCEL' },
+      `cancel-${paymentId}`,
+    );
+  }
+
   createRefund(subscriptionId: string, body: Record<string, unknown>, idempotencyKey: string) {
     return this.call<CashfreeRefund>(
       'POST',

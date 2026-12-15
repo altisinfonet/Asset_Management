@@ -2291,6 +2291,8 @@ model billing_payment {
   refunded_at         DateTime?         @db.Timestamptz(6)
   created_at          DateTime          @default(now()) @db.Timestamptz(6)
   updated_at          DateTime          @default(now()) @db.Timestamptz(6)
+  earlier_orders      Json              @default("[]")
+  payer_international Boolean?
   payment_provider    payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   plan_subscription   plan_subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   billing_refund      billing_refund[]
@@ -2696,6 +2698,7 @@ model payment_mandate {
   cancelled_at         DateTime?         @db.Timestamptz(6)
   created_at           DateTime          @default(now()) @db.Timestamptz(6)
   updated_at           DateTime          @default(now()) @db.Timestamptz(6)
+  international        Boolean?
   payment_provider     payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   plan_subscription    plan_subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -2806,6 +2809,7 @@ model plan_subscription {
   created_at              DateTime            @default(now()) @db.Timestamptz(6)
   updated_at              DateTime            @default(now()) @db.Timestamptz(6)
   customer_phone          String?
+  claimed_at              DateTime?           @db.Timestamptz(6)
   billing_payment         billing_payment[]
   payment_mandate         payment_mandate[]
   payment_provider        payment_provider?   @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)

@@ -321,8 +321,15 @@ export class OperatorPaymentsService {
     client: ClientInfo,
   ) {
     const current = await operatorTx(this.db, (trx) => this.row(trx, id));
+    // AUDIT B.102: the mode (test or live: which account and host the keys reach) is part of the keys: changing it asks
+    // for the authenticator code, resets the connection test and disables the provider until it is tested again
+    const nextMode =
+      modeOfKeyId(current.kind, body.key_id ?? current.key_id) ?? body.mode ?? current.mode;
+    const modeChange = nextMode !== current.mode;
     const keysChange =
-      body.key_id !== undefined || (body.secrets && Object.keys(body.secrets).length > 0);
+      body.key_id !== undefined ||
+      (body.secrets && Object.keys(body.secrets).length > 0) ||
+      modeChange;
     if (keysChange) {
       this.validateCredentials(current.kind, body.key_id ?? current.key_id, body.secrets, true);
       await this.assertCode(
@@ -347,12 +354,13 @@ export class OperatorPaymentsService {
       };
     }
     const keyId = body.key_id ?? current.key_id;
-    const mode = modeOfKeyId(current.kind, keyId) ?? body.mode ?? current.mode;
+    const mode = nextMode;
     await operatorTx(this.db, async (trx) => {
       await this.row(trx, id, true);
       await trx.$executeRaw`
         update identity.payment_provider
            set label = ${body.label ?? current.label}, mode = ${mode}, key_id = ${keyId},
+               status = case when ${modeChange} then 'disabled' else status end,
                secret_ciphertext = coalesce(${sealed ? Buffer.from(sealed) : null}::bytea, secret_ciphertext),
                secret_hints = ${JSON.stringify(hints)}::jsonb,
                settings = ${JSON.stringify(body.settings ?? current.settings)}::jsonb,
@@ -376,9 +384,17 @@ export class OperatorPaymentsService {
             before: {
               label: current.label,
               key_id: current.key_id,
+              mode: current.mode,
+              status: current.status,
               secrets_last4: current.secret_hints,
             },
-            after: { label: body.label ?? current.label, key_id: keyId, secrets_last4: hints },
+            after: {
+              label: body.label ?? current.label,
+              key_id: keyId,
+              mode,
+              status: modeChange ? 'disabled' : current.status,
+              secrets_last4: hints,
+            },
           },
         },
         trx,

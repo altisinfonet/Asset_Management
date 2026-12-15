@@ -426,15 +426,16 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       provider_kind: 'fake',
       status: 'active',
     });
-    // outside India: an export, no GST
+    // a billing address outside India proves nothing (GST rule of 2026-12-15): the fake reports an Indian card, so
+    // GST is charged; no Indian state on record: IGST
     const [inv] = await invoicesOf(t.tenantId);
     expect(inv).toMatchObject({
-      supply_type: 'export',
+      supply_type: 'inter_state',
       taxable: 349_900,
       cgst: 0,
       sgst: 0,
-      igst: 0,
-      total: 349_900,
+      igst: 62_982,
+      total: 412_882,
     });
     // the operator's Plan dialog names the provider
     const plan = await op.get(`/v1/operator/organisations/${t.tenantId}/plan`);
@@ -1115,7 +1116,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     await onPlan(t, 'starter');
     const payment = (await op.get(`/v1/operator/organisations/${t.tenantId}/plan`)).body
       .payments[0];
-    expect(payment).toMatchObject({ provider: 'fake', amount: 349_900 });
+    expect(payment).toMatchObject({ provider: 'fake', amount: 412_882 });
     const url = `/v1/operator/organisations/${t.tenantId}/payments/${payment.id}/refund`;
     const key = `rs-${uniq().replace(/[^A-Za-z0-9]/g, '')}`;
     const refundsOf = async () =>
@@ -1132,7 +1133,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     expect([refused.status, refused.body.code]).toEqual([502, 'payment-provider-error']);
     let now = await refundsOf();
     expect(now.refunds.map((r: { status: string }) => r.status)).toEqual(['failed']);
-    expect(now).toMatchObject({ refunded_amount: 0, refundable_amount: 349_900 });
+    expect(now).toMatchObject({ refunded_amount: 0, refundable_amount: 412_882 });
 
     // pending at the provider: the credit note is issued; the provider's webhook processes it
     fakeProviderControl.refund = 'pending';
@@ -1175,7 +1176,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       'requested',
     ]);
     expect(now.refunds[2].credit_note_number).toBeNull();
-    expect(now).toMatchObject({ refunded_amount: 51_000, refundable_amount: 298_900 });
+    expect(now).toMatchObject({ refunded_amount: 51_000, refundable_amount: 361_882 });
     const ours = `atr${now.refunds[2].id.replace(/-/g, '').slice(-20)}`;
     const settled = await webhook(p.provider.id, p.webhookSecret, {
       id: `evt_${uniq().replace(/[^A-Za-z0-9]/g, '')}`,
@@ -1187,7 +1188,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     now = await refundsOf();
     expect(now.refunds[2].status).toBe('processed');
     expect(now.refunds[2].credit_note_number).toMatch(/^CN\//);
-    // a later "failed" for a processed refund changes nothing; an export credit note has no GST
+    // a later "failed" for a processed refund changes nothing; the credit notes carry the GST of their share (IGST)
     const late = await webhook(p.provider.id, p.webhookSecret, {
       id: `evt_${uniq().replace(/[^A-Za-z0-9]/g, '')}`,
       event: 'refund.failed',
@@ -1197,8 +1198,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     expect(late.body.outcome).toBe('unchanged');
     const cns = (await invoicesOf(t.tenantId)).filter((d) => d.kind === 'credit_note');
     expect(cns.map((c) => [c.total, c.igst + c.cgst + c.sgst])).toEqual([
-      [50_000, 0],
-      [1_000, 0],
+      [50_000, 7_627],
+      [1_000, 153],
     ]);
   });
 });

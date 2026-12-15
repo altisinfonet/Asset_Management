@@ -43,7 +43,8 @@ export interface SweepOutcome {
  *
  * Replay-safe: a row is CLAIMED first (`abandoned_at`, only while unset and still without an organisation), so a second
  * run or a second scheduler skips it, and a sign-up can no longer reuse it. A refund never runs twice: after a failure
- * the row waits for an operator.
+ * the row waits for an operator. AUDIT B.102: a row a creation has claimed (`claimed_at`, `BillingEngine.claimForCreation`,
+ * within the last hour) is skipped, and a creation can never claim a swept row: the two exclude each other.
  */
 @Injectable()
 export class UnfinishedSignupsSweep {
@@ -67,6 +68,7 @@ export class UnfinishedSignupsSweep {
                  provider_kind, mandate_id::text as mandate_id, activated_at, created_by, customer_email
             from identity.plan_subscription
            where tenant_id is null and activated_at is not null and abandoned_at is null and activated_at < ${before}
+             and (claimed_at is null or claimed_at < now() - interval '1 hour')
            order by activated_at
            limit 100`,
     );
@@ -77,7 +79,8 @@ export class UnfinishedSignupsSweep {
           itx.$executeRaw`
             update identity.plan_subscription
                set abandoned_at = ${now}, status = 'abandoned', next_charge_at = null, ended_at = ${now}, updated_at = now()
-             where id = ${c.id}::uuid and abandoned_at is null and tenant_id is null`,
+             where id = ${c.id}::uuid and abandoned_at is null and tenant_id is null
+               and (claimed_at is null or claimed_at < now() - interval '1 hour')`,
       );
       if (claimed === 0) continue;
       const provider = await this.engine.registry.byId(c.provider_id, c.provider_kind);

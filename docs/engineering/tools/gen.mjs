@@ -6647,6 +6647,30 @@ S_.Me.required.push('mfa_policy');
 }
 // [LOCALE] END
 
+// [PAY-REVIEW] BEGIN - the payments security review of 2026-12-15 (0.8.1, AUDIT B.102). Additive only: a new member of
+// the card subscription, `429` on the public payment URLs, descriptions.
+{
+  const cs = S_.CardSubscription;
+  cs.properties.renewal_debit = {
+    type: ['string', 'null'],
+    enum: ['stopped', 'refund_when_debited', 'refunded', null],
+    examples: ['refund_when_debited'],
+    description: 'After Cancel subscription (0.8.1, AUDIT B.102): what happened to a renewal debit that was already under way (inside the debit window, about 2 days before `current_period_end`). `stopped`: the provider stopped it, nothing is debited; `refund_when_debited`: it could no longer be stopped (Razorpay, or a debit already made), so it is refunded in full when it comes, with a credit note, and the plan still ends at the period end; `refunded`: it came and was refunded. `null` otherwise. Clients must accept values they do not know.',
+  };
+  const cancelOp = doc.paths['/v1/plan/subscription/cancel'].post;
+  cancelOp.description += ' A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1, AUDIT B.102).';
+  const LIMIT_TEXT = ' Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`.';
+  for (const p of ['/v1/billing/webhooks/{providerId}', '/v1/billing/checkout-return/{checkoutId}', '/v1/billing/razorpay/webhook']) {
+    const op = doc.paths[p].post;
+    op.responses['429'] = R('TooManyRequests');
+    op.description += LIMIT_TEXT;
+  }
+  const hook = doc.paths['/v1/billing/webhooks/{providerId}'].post;
+  hook.description += ' Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU\'s refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`).';
+  S_.RazorpayWebhookReceived.properties.outcome.description = 'What was done: `paid`, `failed`, `pending`, `refunded` (a payment that must not count, or a second payment of one: given back), `refund_failed`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `amount_mismatch`, `mandate_<status>`, `mandate_stays_cancelled`, `refund_noted`, `ignored`, ... Clients must accept values they do not know.';
+}
+// [PAY-REVIEW] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

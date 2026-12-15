@@ -217,7 +217,16 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   connection test and what uses it (subscriptions, saved payment methods, pending payments). **Actions** (⋯): **Test
   connection**, **Enable** (only after a passing test), **Disable** (no new checkout; subscriptions already on it keep
   renewing), **Change keys** (the code again; the test must be repeated), **Rename**, **Copy webhook URL**, **Remove**
-  (refused while anything uses it, with the counts: disable it instead).
+  (refused while anything uses it, with the counts: disable it instead). **Changing the mode** (test or live, Cashfree
+  and PayU) is a key change since 0.8.1 (AUDIT B.102): it asks for your authenticator code, resets the connection test
+  and **disables** the provider until you test and enable it again; the operator audit log records the mode and status
+  before and after (`provider_keys_changed`).
+- **Automatic refunds** (since 0.8.1, AUDIT B.102) appear in an organisation's **Payments...** like yours, requested by
+  `system`, and in the operator audit log (`payment_refunded` with `automatic: true` and the cause): a payment made
+  after its checkout expired (24 hours, `BILLING_CHECKOUT_EXPIRY_HOURS`), a renewal debited after the customer cancelled,
+  the GST part of a payment made with a card from outside India, and a payment paid twice (`cause: paid_twice`, refunded
+  straight through the provider). One the provider refused or could not take is logged for you: refund it on the
+  provider's dashboard.
 - **The availability list** (the routing rules; since 0.8.0, ED-88): an ordered list of rules (provider, currency,
   country; any = blank). A new checkout OFFERS the customer every enabled provider whose rule matches its currency and
   country, **in this order**, each once; the first is preselected (it is the provider the rules chose before 0.8.0, so

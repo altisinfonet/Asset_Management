@@ -528,6 +528,26 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(screen.queryByTestId('plan-approve-renewal')).toBeNull();
   });
 
+  it('cancel while a renewal debit is under way says it is refunded when it comes (AUDIT B.102)', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      assetsInUse: 30,
+      subscription: 'renewing',
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const summary = await screen.findByTestId('plan-current');
+    await userEvent.click(within(summary).getByRole('button', { name: 'Cancel subscription' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel the card subscription?' });
+    expect(dialog).toHaveTextContent('a renewal payment already under way is stopped');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel subscription' }));
+    expect(await screen.findByTestId('plan-renewal-debit')).toHaveTextContent(
+      'could not be stopped. If your bank debits it, we refund it in full',
+    );
+    expect(screen.queryByTestId('plan-renewal-in-progress')).toBeNull();
+  });
+
   it('an ended subscription: Cancelled, Ends on, no cancel button', async () => {
     setMockPlan({
       key: 'starter',

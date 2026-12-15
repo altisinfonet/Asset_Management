@@ -50,6 +50,7 @@ import { startSession } from './handlers';
  *   { "plan": { "key": "starter", "provider": "razorpay", "assetsInUse": 540, "softLimit": true } }  over the limit
  *   ... "subscription": "approval_required"                                  the renewal waits for "Approve your renewal"
  *   ... "subscription": "renewing"                                           a renewal charge is in progress
+ *   ... "subscription": "cancelled_in_debit"                                 cancelled while it was under way (AUDIT B.102)
  *   { "invoices": "none" | "error" }                                         no invoices / not reachable
  *   { "billing": "empty" }                                                   no billing details entered yet
  *
@@ -106,6 +107,7 @@ export interface MockPlan {
     | 'cancelled'
     | 'approval_required'
     | 'renewing'
+    | 'cancelled_in_debit'
     | 'none';
   /** Razorpay: mock prices in paise per plan and interval, overriding `MOCK_PRICES` (null: not set). */
   razorpayPrices?: Partial<Record<'starter' | 'pro', Partial<Record<Interval, number | null>>>>;
@@ -806,6 +808,7 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
     payment_providers: providersOf(plan),
     renewal_in_progress: false,
     grace_ends_on: null,
+    renewal_debit: null,
   };
   switch (state) {
     case 'payment_failed':
@@ -848,6 +851,22 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
         renewal_in_progress: true,
         next_charge_on: dayFrom(0),
         renewal_amount: withGst(price),
+      };
+    case 'cancelled_in_debit':
+      // AUDIT B.102: cancelled while the renewal debit was under way: PayU stops it, Razorpay's is refunded when it comes
+      return {
+        ...base,
+        status: 'active',
+        payment_state: 'paid',
+        current_period_end: dayFrom(2),
+        current_period_start: dayFrom(2 - months * 30),
+        renews_on: null,
+        cancel_at_period_end: true,
+        approval_required: false,
+        renewal_in_progress: plan.provider !== 'payu',
+        next_charge_on: null,
+        renewal_amount: plan.provider === 'payu' ? null : withGst(price),
+        renewal_debit: plan.provider === 'payu' ? 'stopped' : 'refund_when_debited',
       };
     case 'cancel_requested':
       return {
@@ -1586,7 +1605,9 @@ export const planHandlers: HttpHandler[] = [
         detail: 'The subscription is already cancelled.',
       });
     }
-    save({ ...load(), plan: { ...plan, subscription: 'cancel_requested' } });
+    // a renewal debit under way is stopped or refunded when it comes (AUDIT B.102)
+    const next = sub.renewal_in_progress ? 'cancelled_in_debit' : 'cancel_requested';
+    save({ ...load(), plan: { ...plan, subscription: next } });
     return HttpResponse.json(planView());
   }),
 

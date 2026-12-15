@@ -44,7 +44,13 @@ export interface RazorpayPayment {
   recurring?: boolean | null;
   error_code?: string | null;
   error_description?: string | null;
-  card?: { last4?: string | null; network?: string | null } | null;
+  card?: {
+    last4?: string | null;
+    network?: string | null;
+    international?: boolean | null;
+  } | null;
+  /** The card or account was issued outside India (GST rule of 2026-12-15: an export). */
+  international?: boolean | null;
   vpa?: string | null;
   notes?: Record<string, string> | unknown[];
 }

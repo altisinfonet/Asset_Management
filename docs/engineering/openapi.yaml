@@ -9356,7 +9356,7 @@ paths:
         - Billing
       operationId: returnFromHostedCheckout
       summary: Return from a hosted checkout (PayU)
-      description: "**Public, reached by the customer's browser from the provider's hosted checkout** (PayU's `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider's answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up's payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider's webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again)."
+      description: "**Public, reached by the customer's browser from the provider's hosted checkout** (PayU's `surl`/`furl`; ED-85 phase 2): a cross-site form POST, so no session, CSRF token or Idempotency-Key. The provider's answer is verified like a confirmation: its reverse hash over OUR order (txnid) and amount, then the payment asked of the provider itself (`verify_payment`: success, our amount). A verified payment is marked paid here (the subscription starts, the invoice is issued); a refused or unknown answer changes nothing. Always `303 See Other` to the web app: Settings > Plan and billing (`/settings/plan/`) for an organisation, the sign-up's payment return (`/signup/payment-return/`) otherwise, with `checkout` and `result` (`paid`, `pending`: the bank has not confirmed yet, the provider's webhook completes it; `failed`). The page then confirms through the API with its session (`POST /v1/plan/checkout/confirm` with `checkout_id`, or the same sign-up call again). Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`."
       security: []
       parameters:
         - name: checkoutId
@@ -9424,7 +9424,7 @@ paths:
         - Billing
       operationId: receiveRazorpayWebhook
       summary: Razorpay webhook
-      description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard's webhook at the provider's own URL (shown in the console)."
+      description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): the Razorpay webhook URL of 0.6.x. It is handled like `POST /v1/billing/webhooks/{providerId}` for the oldest Razorpay provider of the operator console (its webhook secret); `404` without one. Point the Razorpay dashboard's webhook at the provider's own URL (shown in the console). Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`."
       security: []
       parameters:
         - name: X-Razorpay-Signature
@@ -9549,7 +9549,7 @@ paths:
         - Billing
       operationId: receivePaymentWebhook
       summary: Payment provider webhook
-      description: "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted."
+      description: "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted. Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`. Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU's refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a \"paid\" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`)."
       security: []
       parameters:
         - name: providerId
@@ -28899,6 +28899,7 @@ paths:
                         - card
                         - upi
                       phone_required: true
+                  renewal_debit: refund_when_debited
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29264,6 +29265,7 @@ paths:
                         - card
                         - upi
                       phone_required: true
+                  renewal_debit: refund_when_debited
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29542,6 +29544,7 @@ paths:
                         - card
                         - upi
                       phone_required: true
+                  renewal_debit: refund_when_debited
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29933,6 +29936,7 @@ paths:
                         - card
                         - upi
                       phone_required: true
+                  renewal_debit: refund_when_debited
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -30096,7 +30100,7 @@ paths:
         - Organisation
       operationId: cancelOrganisationSubscription
       summary: Cancel the card subscription at the end of the period
-      description: "Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription."
+      description: "Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription. A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1, AUDIT B.102)."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -30221,6 +30225,7 @@ paths:
                         - card
                         - upi
                       phone_required: true
+                  renewal_debit: refund_when_debited
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -54736,6 +54741,18 @@ components:
             $ref: "#/components/schemas/PaymentProviderOption"
           maxItems: 20
           description: "ED-88 (0.8.0): the payment providers the customer may choose for \"Approve your renewal\" and \"Pay now\" (`POST /v1/plan/subscription/approve-renewal`): the subscription's own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers)."
+        renewal_debit:
+          type:
+            - string
+            - "null"
+          enum:
+            - stopped
+            - refund_when_debited
+            - refunded
+            - null
+          examples:
+            - refund_when_debited
+          description: "After Cancel subscription (0.8.1, AUDIT B.102): what happened to a renewal debit that was already under way (inside the debit window, about 2 days before `current_period_end`). `stopped`: the provider stopped it, nothing is debited; `refund_when_debited`: it could no longer be stopped (Razorpay, or a debit already made), so it is refunded in full when it comes, with a credit note, and the plan still ends at the period end; `refunded`: it came and was refunded. `null` otherwise. Clients must accept values they do not know."
       required:
         - provider
         - subscription_id
@@ -55146,7 +55163,7 @@ components:
           type: string
           examples:
             - activated
-          description: "What was done: `paid`, `failed`, `pending`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `mandate_<status>`, `refund_noted`, `ignored`, ..."
+          description: "What was done: `paid`, `failed`, `pending`, `refunded` (a payment that must not count, or a second payment of one: given back), `refund_failed`, `unchanged`, `duplicate` (an event id already received from this provider), `unknown_payment`, `amount_mismatch`, `mandate_<status>`, `mandate_stays_cancelled`, `refund_noted`, `ignored`, ... Clients must accept values they do not know."
       required:
         - received
         - outcome

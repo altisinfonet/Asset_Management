@@ -418,16 +418,19 @@ describe.skipIf(!dbEnabled)(
         });
       });
 
-      it('a non-India payer keeps the export of services (no GST) of our invoices', async () => {
+      it('a non-India billing address is an export only when the card is foreign (GST rule of 2026-12-15)', async () => {
         const got = await a().get('/v1/plan/billing-details');
         expect(got.body.country).toBe('AE');
-        // the place of supply our invoices print: outside India (ED-85, unchanged)
-        const { supplyOf } = await import('../../src/billing/gst.js');
+        // the payment decides (the provider's report of the card), never the typed country: a foreign card is an
+        // export without GST; an Indian card (or no report) pays IGST
+        const { supplyForPayment } = await import('../../src/billing/gst.js');
+        const customer = { country: got.body.country, stateCode: got.body.state_code };
         expect(
-          supplyOf({ country: got.body.country, stateCode: got.body.state_code }, '19'),
-        ).toMatchObject({
-          supplyType: 'export',
-        });
+          supplyForPayment(customer, '19', { currency: 'INR', international: true }),
+        ).toMatchObject({ supplyType: 'export' });
+        expect(
+          supplyForPayment(customer, '19', { currency: 'INR', international: null }),
+        ).toMatchObject({ supplyType: 'inter_state', placeOfSupply: 'India' });
       });
     });
   },

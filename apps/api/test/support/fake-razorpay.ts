@@ -57,7 +57,10 @@ export class FakeRazorpay {
   }
 
   /** Razorpay Checkout succeeded for an order: a captured payment (and a confirmed token when the order asked for one). */
-  pay(orderId: string, opts: { method?: 'card' | 'upi'; amount?: number } = {}) {
+  pay(
+    orderId: string,
+    opts: { method?: 'card' | 'upi'; amount?: number; international?: boolean } = {},
+  ) {
     const order = this.orders.get(orderId);
     if (!order) throw new Error(`fake Razorpay: no order ${orderId}`);
     const method = opts.method ?? (order.method === 'upi' ? 'upi' : 'card');
@@ -83,7 +86,7 @@ export class FakeRazorpay {
       status: 'captured',
       order_id: orderId,
       invoice_id: null,
-      international: false,
+      international: opts.international ?? false,
       method,
       amount_refunded: 0,
       refund_status: null,
@@ -91,7 +94,12 @@ export class FakeRazorpay {
       description: null,
       card:
         method === 'card'
-          ? { last4: '1111', network: 'Visa', type: 'credit', international: false }
+          ? {
+              last4: '1111',
+              network: 'Visa',
+              type: 'credit',
+              international: opts.international ?? false,
+            }
           : null,
       vpa: method === 'upi' ? 'success@razorpay' : null,
       email: 'payer@example.org',

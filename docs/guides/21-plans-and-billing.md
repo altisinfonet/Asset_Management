@@ -135,8 +135,8 @@ ours** (since 0.7.0).
 
 **Prices.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between **Monthly** and
 **Yearly**. Each plan shows its price before tax in **your currency** (since 0.8.0). In India that is rupees **+ GST**
-(Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month or ₹1,09,990 a year). GST (18 %) is added for
-organisations in India; outside India no GST is charged.
+(Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month or ₹1,09,990 a year). GST (18 %) is added to every
+payment in rupees by an Indian card or UPI; see [GST and payments from outside India](#gst-and-payments-from-outside-india).
 
 **Prices in your currency** (since 0.8.0). The currency comes from the **country** in **Billing details** (before you
 save them: the country our service is set up for, India on the Cloud): India pays in rupees (INR), the euro countries
@@ -211,6 +211,17 @@ The plan starts at once. Your **GST tax invoice** is emailed and listed under **
 period you already paid for (the page says **Ends on** with the date), then for the grace, then the Free limits apply.
 Nothing already paid is refunded.
 
+**Cancel close to the renewal date** (since 0.8.1). A renewal is requested about 2 days before the renewal date (your
+bank or UPI app tells you before the debit). If you cancel after that, we stop the payment where the payment company
+still allows it (the summary says **The renewal payment that was already requested has been stopped**). Where it can no
+longer be stopped (a Razorpay payment, or a debit already made) your bank may still take it: we then **refund it in full
+at once**, with a credit note under **Invoices**, and your plan still ends at the end of the paid period. The summary
+says which. Nothing for the new period is ever kept.
+
+**A payment page left open** (since 0.8.1). A payment page you opened but did not pay **expires after 24 hours**. Choose
+the plan again for a new one (at today's price). If you still pay an expired page, the money is refunded in full at
+once and your plan does not change.
+
 **Change plan.** To move between Starter and Pro, or between monthly and yearly, choose the other plan in **Change
 plan** and pay for it. When it is paid, it replaces your current subscription at once. **The unused days of your current
 period are not refunded or credited**; the page says so before you pay. Moving to a plan that allows fewer active assets
@@ -277,8 +288,8 @@ Kenya paid for by its head office in the United Kingdom.
   and an EU VAT number can be typed with or without its country prefix (DE123456789 or 123456789). The format is checked
   where it is published; **Other tax ID** takes any text up to 50 characters. Schools and people without one choose
   **No tax ID**.
-- **No GST outside India.** A payer outside India pays the price without GST: our invoice is an export of services (the
-  page says so). Your own country's VAT or sales tax is not added by us.
+- **GST and payers outside India** (since 0.8.1): see [GST and payments from outside India](#gst-and-payments-from-outside-india).
+  Your own country's VAT or sales tax is not added by us.
 
 | Payer | What the form asks |
 | --- | --- |
@@ -286,6 +297,22 @@ Kenya paid for by its head office in the United Kingdom.
 | United States | State (required), ZIP code (required, 12345 or 12345-6789), EIN (optional) |
 | Germany | State, province or region (optional), Postal code (required, 5 digits), EU VAT number (optional) |
 | Kenya | State, province or region (optional), Postal code (optional), Other tax ID (optional) |
+
+## GST and payments from outside India
+
+(Since 0.8.1.) GST is decided by **how you pay**, not by the country typed in **Billing details**. We are an Indian
+company, and Indian law taxes a service paid for from India; a service paid for from abroad is an export without GST.
+What shows that a payment comes from abroad is the card itself: the payment company tells us whether the card was issued
+in India or in another country. A country typed into a form cannot prove that, so:
+
+- **An Indian card or UPI always pays GST** (18 %), whatever billing country you typed: CGST and SGST when your GST
+  state in **Billing details** is ours, otherwise IGST. Without an Indian state on record (for example a billing address
+  outside India), the invoice shows IGST.
+- **A card issued outside India** is an export: no GST. Because the amount has to be known before the payment, a payment
+  in rupees is first taken **with** GST; as soon as the payment company tells us the card is foreign, your invoice is
+  issued as an export and **the GST part is refunded at once** to the same card, with a credit note under **Invoices**.
+  Your renewals on that card are then charged without GST.
+- Payments in another currency (US dollars, euros, ...) are only taken from cards issued outside India: no GST.
 
 ## If something goes wrong
 
@@ -308,6 +335,10 @@ Kenya paid for by its head office in the United Kingdom.
 | "Enter your mobile number: the payment provider needs it ..." | Cashfree needs a mobile number for the saved payment method: add it in **Billing details** and try again. |
 | The bank's or UPI app's window does not open | Allow pop-ups for this site and try again. |
 | A message that the payment service could not be reached | Try again in a few minutes. Nothing was changed. |
+| "The payment provider refused the request. Try again, or choose another way to pay ..." | Try again, or choose another payment company or the other way to pay (card or UPI AutoPay). If it happens again, contact us. |
+| You paid a payment page you had left open for more than a day | The page had expired: the money is refunded in full at once and your plan did not change. Choose the plan again. |
+| You cancelled and your bank still took the renewal | It is refunded in full at once, with a credit note under **Invoices**; your plan ends at the end of the paid period. |
+| A refund of the GST part right after paying | Your card was issued outside India: the payment is an export without GST (see [GST and payments from outside India](#gst-and-payments-from-outside-india)). |
 | **Plan payment failed** | Press **Pay now** in the summary within the 7 days. |
 | **Approve your renewal** | A yearly renewal (above ₹15,000) needs your approval: **Approve and pay** before the renewal date. |
 | "The contact field is required for recurring links", or **Pay by card** is greyed out | Enter a mobile number in **Billing details**, then pay again, or choose **UPI AutoPay**. |

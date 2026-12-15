@@ -477,6 +477,18 @@ const envSchema = z
      */
     BILLING_UNFINISHED_SIGNUP_DAYS: z.coerce.number().int().min(1).max(60).default(7),
     BILLING_UNFINISHED_REFUND: z.enum(['auto', 'manual']).default('auto'),
+    /**
+     * AUDIT B.102: hours an unpaid first checkout stays payable. After it the checkout is expired (the hourly renewals
+     * job marks it; Cashfree's subscription is cancelled) and a payment that still arrives is refunded automatically,
+     * so an old checkout can never be paid at an old price.
+     */
+    BILLING_CHECKOUT_EXPIRY_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+    /**
+     * AUDIT B.102: requests one address may send to the public payment URLs (`/v1/billing/webhooks/*`,
+     * `/v1/billing/checkout-return/*`) in a throttle window (`AUTH_THROTTLE_WINDOW_MINUTES`, 15) before `429`. Generous:
+     * a provider sends a few webhooks per payment (3,000 in 15 minutes is more than three a second, all day).
+     */
+    BILLING_PUBLIC_MAX_PER_IP: z.coerce.number().int().min(1).max(1_000_000).default(3000),
     /** Days after a contract's end (without renewal) before the Free limits apply; an organisation may have its own. */
     PLAN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(14),
     /** Days before a contract's end on which the operators are reminded (comma list). */

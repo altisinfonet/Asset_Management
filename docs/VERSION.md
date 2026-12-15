@@ -48,7 +48,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Added
 
-- **Language and regional format** (ED-86, plan decision 37, AUDIT B.98, guide 27): the organisation's default
+- **Language and regional format** (ED-86, plan decision 37, AUDIT B.99, guide 27): the organisation's default
   **Language** and **Date and number format** (a regional format such as English (India), English (United States) or
   German (Germany), each shown with a sample) in Settings > Organisation and the set-up guide; each person's own on
   Account > Security, "Same as the organisation" by default. New organisations start on the creating browser's
@@ -80,6 +80,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   (Germany)). The texts of the billing mails and the invoice PDF moved into catalogues; the words are unchanged.
 - Sizes, currency names and lists of currencies on the web follow the person's language and format (they were always
   English).
+- **The phone app's texts are in message files** (plan decision 37, step 1 part D, AUDIT B.98): an i18n system in
+  `apps/mobile/src/i18n` with the web's design (dotted keys, `{name}` placeholders, plural forms by `count`, English
+  for a missing text, `Intl` formatting in the effective locale and time zone; `useI18n()` and `dir` for right to
+  left later), about 1,175 English texts in 17 area files, no words left in the screens. The language and regional
+  format come from `effective_language` / `effective_locale` of `Me` when the server sends them (the adapter
+  feature-detects them), else from the phone, else English. English stays the only language; adding one is a
+  translation file and a switch ([engineering/translations-mobile.md](engineering/translations-mobile.md)).
+- **Dates and numbers on the phone follow the phone's region**: a day reads `18 Dec 2026` in English (India) and the
+  United Kingdom as before, `Dec 18, 2026` on a phone set to English (United States); large Home counts use the
+  locale's grouping (`12,34,567` in India). Times stay on the 24-hour clock.
+- `pnpm --filter @assettracker/mobile lint` also runs `scripts/check-i18n.mjs`: CI fails on words written in the
+  phone's code or a text key the English catalogue lacks.
+
+### Fixed
+
+- The Home total said "1 assets in your scope" for a single asset; it now says "1 asset in your scope".
+
+---
+
 
 ## 0.7.2 - 2026-12-15 - Payment follow-ups: sign-up mobile number, refunds, routing warnings
 

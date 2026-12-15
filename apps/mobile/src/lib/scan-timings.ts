@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { i18n, t } from '@/i18n';
 
 /**
  * Scan-to-result times (M3-SCAN-01, for the native-vs-web comparison of M3-QA-04; ED-45): from the
@@ -76,10 +77,17 @@ export function useScanTimings(store: ScanTimings = scanTimings): readonly ScanT
 /** "Last 3: 412, 380, 951 ms · median 412 ms" (Me tab). */
 export function summarizeTimings(items: readonly ScanTiming[], show = 5): string | null {
   if (items.length === 0) return null;
-  const recent = items.slice(0, show).map((t) => t.ms);
-  const sorted = items.map((t) => t.ms).sort((a, b) => a - b);
+  const recent = items.slice(0, show).map((item) => item.ms);
+  const sorted = items.map((item) => item.ms).sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   const median =
     sorted.length % 2 === 1 ? sorted[mid]! : Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
-  return `Last ${recent.length}: ${recent.join(', ')} ms · median of ${items.length}: ${median} ms`;
+  // no thousands separator: these are short times and the Me tab has always read "1234 ms"
+  const number = (n: number) => i18n().formatNumber(n, { useGrouping: false });
+  return t('scan.timings.summary', {
+    shown: number(recent.length),
+    values: recent.map(number).join(', '),
+    total: number(items.length),
+    median: number(median),
+  });
 }

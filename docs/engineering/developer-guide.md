@@ -339,6 +339,13 @@ every statement, `--all` the report on every migration since 0001). The nightly 
 against this checkout's schema, with a sign-in and a check-out. Run it locally with your own compose project and
 ports: `COMPOSE_PROJECT=atrel ENV_FILE=ports.env scripts/ci/upgrade-test.sh`.
 
+### Add or change a text in the phone app
+
+Every text of `apps/mobile` is in `apps/mobile/src/i18n/messages/<area>.ts` (since 0.8.0) and read with
+`useI18n().t('area.key')` in components or `t()` from `@/i18n` elsewhere; `pnpm --filter @assettracker/mobile lint`
+fails on words written in the code or an unknown key. File layout, plurals, dates, the check and adding a language:
+[translations-mobile.md](translations-mobile.md).
+
 ### Add a route
 
 1. Put it in the module that owns the data (`apps/api/src/<module>/`); other modules reach it through its

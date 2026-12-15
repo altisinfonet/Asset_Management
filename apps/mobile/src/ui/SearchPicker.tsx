@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text as RNText, TextInput, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import type { Choice } from '@/lib/custody-api';
 import { Chip } from './controls';
 import { Avatar, Icon, type IconName, ListItem, Text } from './kit';
@@ -23,7 +24,7 @@ export function SearchPicker({
   recent = [],
   placeholder,
   error,
-  emptyText = 'Nothing matches.',
+  emptyText,
   clearable,
   icon,
   testID,
@@ -47,6 +48,7 @@ export function SearchPicker({
   testID?: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [editing, setEditing] = useState(!value);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Choice[] | null>(null);
@@ -127,8 +129,8 @@ export function SearchPicker({
             ) : null}
           </View>
           <Chip
-            label="Change"
-            accessibilityHint={`Choose another ${label.toLowerCase()}`}
+            label={i18n.t('common.change')}
+            accessibilityHint={i18n.t('ui.searchPicker.changeHint', { label: label.toLowerCase() })}
             onPress={() => {
               setEditing(true);
               setQuery('');
@@ -138,8 +140,10 @@ export function SearchPicker({
           {clearable ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Remove ${value.label}`}
-              accessibilityHint={`Leaves ${label.toLowerCase()} empty`}
+              accessibilityLabel={i18n.t('ui.searchPicker.removeLabel', { value: value.label })}
+              accessibilityHint={i18n.t('ui.searchPicker.removeHint', {
+                label: label.toLowerCase(),
+              })}
               onPress={() => {
                 onChange(null);
                 setQuery('');
@@ -163,7 +167,7 @@ export function SearchPicker({
               <RNText
                 style={[t.text.caption, t.font.semibold, { color: t.colors.text, fontSize: 14 }]}
               >
-                Remove
+                {i18n.t('ui.searchPicker.remove')}
               </RNText>
             </Pressable>
           ) : null}
@@ -228,7 +232,7 @@ export function SearchPicker({
       ) : null}
       {value ? (
         <Chip
-          label={`Keep ${value.label}`}
+          label={i18n.t('ui.searchPicker.keep', { value: value.label })}
           onPress={() => setEditing(false)}
           testID={testID ? `${testID}-keep` : undefined}
         />
@@ -236,14 +240,17 @@ export function SearchPicker({
       {!query.trim() && recent.length > 0 ? (
         <View style={{ gap: t.space[2] }}>
           <Text variant="caption" muted>
-            Recent
+            {i18n.t('ui.searchPicker.recent')}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
             {recent.map((c) => (
               <Pressable
                 key={`recent-${c.id}`}
                 accessibilityRole="button"
-                accessibilityLabel={`${c.label}, ${c.detail ?? 'Recent'}`}
+                accessibilityLabel={i18n.t('ui.searchPicker.recentItem', {
+                  label: c.label,
+                  detail: c.detail ?? i18n.t('ui.searchPicker.recent'),
+                })}
                 onPress={() => pick(c)}
                 testID={testID ? `${testID}-recent-${c.id}` : undefined}
                 style={({ pressed }) => ({
@@ -271,14 +278,19 @@ export function SearchPicker({
         </View>
       ) : null}
       {loading ? (
-        <ActivityIndicator accessibilityLabel="Searching" color={t.colors.primary.solid} />
+        <ActivityIndicator
+          accessibilityLabel={i18n.t('ui.searchPicker.searching')}
+          color={t.colors.primary.solid}
+        />
       ) : null}
       {failed ? (
         <Text muted testID={testID ? `${testID}-failed` : undefined}>
-          Could not search. Check the connection and try again.
+          {i18n.t('ui.searchPicker.failed')}
         </Text>
       ) : null}
-      {shown?.length === 0 && !loading && !failed ? <Text muted>{emptyText}</Text> : null}
+      {shown?.length === 0 && !loading && !failed ? (
+        <Text muted>{emptyText ?? i18n.t('ui.searchPicker.empty')}</Text>
+      ) : null}
       {shown && shown.length > 0 ? (
         <View
           style={{

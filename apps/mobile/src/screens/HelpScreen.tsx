@@ -8,6 +8,7 @@ import {
 } from '@assettracker/schemas';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { i18n as translator, useI18n } from '@/i18n';
 import { configuredSiteUrl } from '@/lib/config';
 import { isOffline, problemOf } from '@/lib/problem';
 import type { SupportRequest } from '@/lib/support-api';
@@ -25,33 +26,41 @@ import {
 } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
+/** The subject names; read when they are shown (getters), so they follow the language. */
 export const CATEGORY_LABELS: Record<SupportCategory, string> = {
-  question: 'Question',
-  problem: 'Something is not working',
-  billing: 'Billing',
-  other: 'Other',
+  get question() {
+    return translator().t('help.categories.question');
+  },
+  get problem() {
+    return translator().t('help.categories.problem');
+  },
+  get billing() {
+    return translator().t('help.categories.billing');
+  },
+  get other() {
+    return translator().t('help.categories.other');
+  },
 };
 
 /** What the form says about a message before it is sent (null: fine). */
 export function messageError(message: string): string | null {
   const length = message.trim().length;
-  if (length === 0) return 'Write your message.';
+  if (length === 0) return translator().t('help.problems.empty');
   if (length < SUPPORT_MESSAGE_MIN)
-    return `Write at least ${SUPPORT_MESSAGE_MIN} characters, so we can help.`;
+    return translator().t('help.problems.tooShort', { min: SUPPORT_MESSAGE_MIN });
   if (length > SUPPORT_MESSAGE_MAX)
-    return `Keep it under ${SUPPORT_MESSAGE_MAX} characters (now ${length}).`;
+    return translator().t('help.problems.tooLong', { max: SUPPORT_MESSAGE_MAX, length });
   return null;
 }
 
 /** The words for a message that was not sent. */
 export function sendFailure(err: unknown): string {
-  if (isOffline(err)) return 'Could not reach the server. Check the connection and send again.';
+  if (isOffline(err)) return translator().t('help.problems.offline');
   const problem = problemOf(err);
   if (problem?.status === 429)
-    return `You have sent several messages in the last hour. Try again later, or email us at ${SUPPORT_EMAIL}.`;
-  if (problem?.status === 422)
-    return problem.detail ?? 'The message was refused. Check it and send again.';
-  return `Your message was not sent. Try again, or email us at ${SUPPORT_EMAIL}.`;
+    return translator().t('help.problems.rateLimited', { email: SUPPORT_EMAIL });
+  if (problem?.status === 422) return problem.detail ?? translator().t('help.problems.refused');
+  return translator().t('help.problems.failed', { email: SUPPORT_EMAIL });
 }
 
 /**
@@ -77,6 +86,7 @@ export function HelpScreen({
   guidesUrl?: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [category, setCategory] = useState<SupportCategory>('question');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -105,52 +115,61 @@ export function HelpScreen({
   return (
     <Screen testID="help-screen">
       <View style={{ gap: t.space[1] }}>
-        <BackLink label="Back" accessibilityLabel="Back" onPress={onBack} testID="help-back" />
-        <Text variant="heading">Help and support</Text>
+        <BackLink
+          label={i18n.t('common.back')}
+          accessibilityLabel={i18n.t('common.back')}
+          onPress={onBack}
+          testID="help-back"
+        />
+        <Text variant="heading">{i18n.t('help.title')}</Text>
       </View>
-      <Text muted>
-        Questions, something that does not work, or billing: write to the Asset Tracker team. We
-        reply by email.
-      </Text>
+      <Text muted>{i18n.t('help.intro')}</Text>
 
       <Card style={{ paddingVertical: 4 }}>
         <ListItem
-          title="Guides"
-          subtitle="Step-by-step help on our website"
+          title={i18n.t('help.guides.title')}
+          subtitle={i18n.t('help.guides.subtitle')}
           icon="book-open"
           iconColor={t.colors.info.text}
           onPress={() => openLink(guidesUrl)}
-          accessibilityHint="Opens the guides in your browser"
+          accessibilityHint={i18n.t('help.guides.hint')}
           testID="help-guides"
         />
         <ListItem
-          title="Email support"
+          title={i18n.t('help.email.title')}
           subtitle={SUPPORT_EMAIL}
           icon="mail"
           iconColor={t.colors.info.text}
           onPress={() => openLink(`mailto:${SUPPORT_EMAIL}`)}
-          accessibilityHint="Opens your email app"
+          accessibilityHint={i18n.t('help.email.hint')}
           last
           testID="help-email"
         />
       </Card>
 
-      <SectionLabel>Contact support</SectionLabel>
+      <SectionLabel>{i18n.t('help.contact.title')}</SectionLabel>
       {sent ? (
-        <Banner tone="success" title={`Sent: ${sent.reference}`} testID="help-sent">
-          {`We reply by email to ${sent.reply_to}. Mention ${sent.reference} if you write to us about it again.`}
+        <Banner
+          tone="success"
+          title={i18n.t('help.contact.sentTitle', { reference: sent.reference })}
+          testID="help-sent"
+        >
+          {i18n.t('help.contact.sentBody', {
+            replyTo: sent.reply_to,
+            reference: sent.reference,
+          })}
         </Banner>
       ) : null}
       <Card style={{ gap: t.space[4] }}>
         <Segmented
-          label="Subject"
+          label={i18n.t('help.contact.subject')}
           options={SUPPORT_CATEGORIES.map((value) => ({ value, label: CATEGORY_LABELS[value] }))}
           value={category}
           onChange={setCategory}
           testID="help-category"
         />
         <TextField
-          label="Message"
+          label={i18n.t('help.contact.message')}
           value={message}
           onChangeText={(text) => {
             setMessage(text);
@@ -160,15 +179,15 @@ export function HelpScreen({
           maxLength={SUPPORT_MESSAGE_MAX}
           textAlignVertical="top"
           style={{ minHeight: 140 }}
-          hint="What you need, in your own words. Never send passwords or keys."
+          hint={i18n.t('help.contact.messageHint')}
           error={error}
           testID="help-message"
         />
         <View style={{ gap: t.space[1] }}>
           <Text muted variant="caption">
-            You may reply to
+            {i18n.t('help.contact.replyTo')}
           </Text>
-          <Text testID="help-reply-to">{email ?? 'Your email address'}</Text>
+          <Text testID="help-reply-to">{email ?? i18n.t('help.contact.yourEmail')}</Text>
         </View>
         {failure ? (
           <Banner tone="danger" testID="help-failed">
@@ -176,7 +195,7 @@ export function HelpScreen({
           </Banner>
         ) : null}
         <Button
-          label="Send"
+          label={i18n.t('help.contact.send')}
           icon="send"
           loading={busy}
           onPress={() => void send()}
@@ -184,15 +203,11 @@ export function HelpScreen({
         />
       </Card>
 
-      <SectionLabel>If we need to look into your data</SectionLabel>
+      <SectionLabel>{i18n.t('help.lookIn.title')}</SectionLabel>
       <Card style={{ gap: t.space[2] }}>
-        <Text>
-          To look into a problem, support may ask an Administrator of your organisation to grant
-          support access, in the web app under Settings &gt; Support access. Nobody from our side
-          can look in without it, and it ends by itself.
-        </Text>
+        <Text>{i18n.t('help.lookIn.body')}</Text>
         <Text muted variant="caption">
-          Support looks in through the web app only. The phone app has no support mode.
+          {i18n.t('help.lookIn.note')}
         </Text>
       </Card>
     </Screen>

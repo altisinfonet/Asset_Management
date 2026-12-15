@@ -1,5 +1,6 @@
 import { Redirect, Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { WorkspaceInactiveScreen } from '@/screens/WorkspaceInactiveScreen';
 import { Text } from '@/ui/kit';
@@ -17,6 +18,7 @@ import { useTheme } from '@/ui/theme';
 export default function SignedInLayout() {
   const { phase, workspaceInactive, signOut } = useSession();
   const t = useTheme();
+  const i18n = useI18n();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;
   // ED-58 (B.60): the organisation is suspended; its screens give way to the plain reason and Sign out.
   if (workspaceInactive && phase === 'signed-in')
@@ -34,10 +36,10 @@ export default function SignedInLayout() {
         }}
       >
         <ActivityIndicator
-          accessibilityLabel="Switching organisation"
+          accessibilityLabel={i18n.t('app.switching.title')}
           color={t.colors.primary.solid}
         />
-        <Text muted>Switching organisation</Text>
+        <Text muted>{i18n.t('app.switching.title')}</Text>
       </View>
     );
   }

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { i18n as translator, useI18n } from '@/i18n';
 import { alpha, Banner, Icon, Text, TextField } from '@/ui/kit';
 import { useReducedMotion } from '@/ui/LaunchScreen';
 import { useTheme } from '@/ui/theme';
@@ -37,7 +38,9 @@ export function matchZones(
 
 /** The subtitle of the Time zone row: the person's own zone, or "Same as the organisation (…)". */
 export function timeZoneSummary(own: string | null | undefined, organisation: string): string {
-  return own ? timeZoneLabel(own) : `Same as the organisation (${organisation})`;
+  return own
+    ? timeZoneLabel(own)
+    : translator().t('me.timeZone.sameAsOrganisation', { zone: organisation });
 }
 
 /**
@@ -62,6 +65,7 @@ export function TimeZoneSheet({
   onClose: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -80,7 +84,9 @@ export function TimeZoneSheet({
         onClose();
       })
       .catch((err: unknown) =>
-        setError(err instanceof Error && err.message ? err.message : 'Saving failed. Try again.'),
+        setError(
+          err instanceof Error && err.message ? err.message : i18n.t('me.timeZone.saveFailed'),
+        ),
       )
       .finally(() => setBusy(false));
   };
@@ -136,8 +142,8 @@ export function TimeZoneSheet({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Closes Time zone"
+            accessibilityLabel={i18n.t('me.close')}
+            accessibilityHint={i18n.t('me.timeZone.closeHint')}
             onPress={onClose}
             style={{
               position: 'absolute',
@@ -163,15 +169,14 @@ export function TimeZoneSheet({
               gap: t.space[3],
             }}
           >
-            <Text variant="title">Time zone</Text>
+            <Text variant="title">{i18n.t('me.timeZone.title')}</Text>
             <Text muted variant="caption">
-              How times are shown to you, here, in the web app and in your emails. Due dates and
-              &quot;today&quot; follow the organisation&apos;s time zone.
+              {i18n.t('me.timeZone.intro')}
             </Text>
             {error ? <Banner tone="danger">{error}</Banner> : null}
             <TextField
-              label="Search time zones"
-              placeholder="City, region or UTC offset"
+              label={i18n.t('me.timeZone.searchLabel')}
+              placeholder={i18n.t('me.timeZone.searchPlaceholder')}
               value={query}
               onChangeText={setQuery}
               autoCorrect={false}
@@ -180,7 +185,7 @@ export function TimeZoneSheet({
             />
             <ScrollView
               accessibilityRole="radiogroup"
-              accessibilityLabel="Time zone"
+              accessibilityLabel={i18n.t('me.timeZone.title')}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ gap: t.space[1] }}
             >
@@ -188,7 +193,7 @@ export function TimeZoneSheet({
                 ? null
                 : row(
                     'organisation',
-                    `Same as the organisation (${organisation})`,
+                    i18n.t('me.timeZone.sameAsOrganisation', { zone: organisation }),
                     own === null,
                     null,
                   )}
@@ -197,11 +202,11 @@ export function TimeZoneSheet({
                 .map((m) => row(m.zone, m.label, own === m.zone, m.zone))}
               {matches.length === 0 ? (
                 <Text muted testID="tz-none">
-                  No time zone matches.
+                  {i18n.t('me.timeZone.none')}
                 </Text>
               ) : matches.length > ZONES_SHOWN ? (
                 <Text muted variant="caption">
-                  {`${matches.length - ZONES_SHOWN} more: type more of the name.`}
+                  {i18n.t('me.timeZone.more', { count: matches.length - ZONES_SHOWN })}
                 </Text>
               ) : null}
             </ScrollView>

@@ -8,7 +8,7 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
-import { formatDay } from '@/lib/asset-card';
+import { useI18n } from '@/i18n';
 import { UNDO_SECONDS } from '@/lib/custody';
 import {
   assignDraft,
@@ -29,7 +29,7 @@ import type { OutboxValue } from '@/lib/outbox-context';
 import { Badge, Banner, Button, Card, Icon, type IconName, Text } from '@/ui/kit';
 import { type Tone, useTheme } from '@/ui/theme';
 import { AddLicenceSheet, type PickOutcome } from './AddLicenceSheet';
-import { instantDay } from '@/lib/time-zone';
+import { dayText, instantDay } from '@/lib/time-zone';
 
 /** The smallest tap target of the section (dp). */
 export const TARGET = 48;
@@ -83,6 +83,7 @@ export function LicencesSection({
   testID?: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [items, setItems] = useState<HeldLicence[] | null | 'failed'>(null);
   const [sheet, setSheet] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -128,22 +129,34 @@ export function LicencesSection({
       if (outcome.status === 'queued' || !live.current) return;
       void load();
       if (outcome.status === 'done') {
-        say({ tone: 'success', title: 'Sent', body: entry.summary });
+        say({ tone: 'success', title: i18n.t('licences.section.sent'), body: entry.summary });
       } else {
         const why = explainLicenseFailure(outcome.error);
         say({ tone: 'danger', title: why.title, body: `${entry.summary}: ${why.body}` });
       }
     });
-  }, [onSettled, holderKey, load, say]);
+  }, [onSettled, holderKey, load, say, i18n]);
 
   /** Gives a seat (from the sheet): done, saved for later, or refused (the sheet shows why). */
   const give = async (license: License): Promise<PickOutcome> => {
-    if (!outbox) return { refused: { title: 'Not possible', body: 'The queue is not open yet.' } };
+    if (!outbox) {
+      return {
+        refused: {
+          title: i18n.t('licences.section.notPossible'),
+          body: i18n.t('licences.section.queueNotOpen'),
+        },
+      };
+    }
     let outcome;
     try {
       outcome = await outbox.submit(assignDraft(license, holder, newKey()));
     } catch {
-      return { refused: { title: 'Not possible', body: 'The queue is not open yet. Try again.' } };
+      return {
+        refused: {
+          title: i18n.t('licences.section.notPossible'),
+          body: i18n.t('licences.section.queueNotOpenRetry'),
+        },
+      };
     }
     if (!live.current) return 'done';
     if (outcome.status === 'refused') {
@@ -153,8 +166,8 @@ export function LicencesSection({
     if (outcome.status === 'queued') {
       say({
         tone: 'info',
-        title: 'Saved on this phone',
-        body: `${outcome.entry.summary}: sent when the connection is back. Nothing is applied twice.`,
+        title: i18n.t('licences.section.savedTitle'),
+        body: i18n.t('licences.section.savedBody', { summary: outcome.entry.summary }),
       });
       return 'queued';
     }
@@ -162,8 +175,8 @@ export function LicencesSection({
     const replayed = (outcome.done as { replayed?: boolean }).replayed === true;
     say({
       tone: 'success',
-      title: 'Seat given',
-      body: `${license.name} to ${holder.label}.`,
+      title: i18n.t('licences.section.given.title'),
+      body: i18n.t('licences.section.given.body', { licence: license.name, holder: holder.label }),
       ...(seat?.id && !replayed ? { undo: { kind: 'license-assign', seat, at: now() } } : {}),
     });
     void load();
@@ -179,7 +192,11 @@ export function LicencesSection({
       outcome = await outbox.submit(freeDraft(held.seat, holder, newKey()));
     } catch {
       setFreeing(null);
-      say({ tone: 'danger', title: 'Not possible', body: 'The queue is not open yet. Try again.' });
+      say({
+        tone: 'danger',
+        title: i18n.t('licences.section.notPossible'),
+        body: i18n.t('licences.section.queueNotOpenRetry'),
+      });
       return;
     }
     if (!live.current) return;
@@ -190,16 +207,19 @@ export function LicencesSection({
     } else if (outcome.status === 'queued') {
       say({
         tone: 'info',
-        title: 'Saved on this phone',
-        body: `${outcome.entry.summary}: sent when the connection is back. Nothing is applied twice.`,
+        title: i18n.t('licences.section.savedTitle'),
+        body: i18n.t('licences.section.savedBody', { summary: outcome.entry.summary }),
       });
       return;
     } else {
       const replayed = (outcome.done as { replayed?: boolean }).replayed === true;
       say({
         tone: 'success',
-        title: 'Seat freed',
-        body: `${held.seat.license_name} is no longer held by ${holder.label}.`,
+        title: i18n.t('licences.section.freed.title'),
+        body: i18n.t('licences.section.freed.body', {
+          licence: held.seat.license_name,
+          holder: holder.label,
+        }),
         ...(!replayed ? { undo: { kind: 'license-free', seat: held.seat, at: now() } } : {}),
       });
     }
@@ -222,7 +242,7 @@ export function LicencesSection({
       >
         <Icon name="key" size={18} color={t.colors.violet.text} />
         <Text variant="title" style={{ fontSize: 15, lineHeight: 22, flex: 1 }}>
-          Licences
+          {i18n.t('licences.title')}
         </Text>
         {list.length > 0 ? (
           <Text muted variant="caption" testID={`${testID}-count`}>
@@ -240,7 +260,7 @@ export function LicencesSection({
           onUndone={(text, ok) => {
             say({
               tone: ok ? 'success' : 'danger',
-              title: ok ? 'Undone' : 'Not undone',
+              title: ok ? i18n.t('licences.section.undone') : i18n.t('licences.section.notUndone'),
               body: text,
             });
             void load();
@@ -251,24 +271,22 @@ export function LicencesSection({
 
       {pendingHere && pendingHere.length > 0 ? (
         <Text muted variant="caption" testID={`${testID}-pending`}>
-          {pendingHere.length === 1
-            ? '1 licence action is waiting to send.'
-            : `${pendingHere.length} licence actions are waiting to send.`}
+          {i18n.t('licences.section.pending', { count: pendingHere.length })}
         </Text>
       ) : null}
 
       {items === null ? (
         <ActivityIndicator
-          accessibilityLabel="Loading the licences"
+          accessibilityLabel={i18n.t('licences.section.loading')}
           color={t.colors.primary.solid}
         />
       ) : items === 'failed' ? (
         <Text muted testID={`${testID}-failed`}>
-          The licences could not be read. Pull down to try again.
+          {i18n.t('licences.section.failed')}
         </Text>
       ) : list.length === 0 ? (
         <Text muted testID={`${testID}-none`}>
-          No licences
+          {i18n.t('licences.section.none')}
         </Text>
       ) : (
         <View>
@@ -291,13 +309,13 @@ export function LicencesSection({
 
       {manage ? (
         <Button
-          label="Add licence"
+          label={i18n.t('licences.add.title')}
           icon="plus"
           onPress={() => {
             setMessage(null);
             setSheet(true);
           }}
-          accessibilityHint={`Gives ${holder.label} a seat of a licence`}
+          accessibilityHint={i18n.t('licences.section.addHint', { holder: holder.label })}
           testID={`${testID}-add`}
         />
       ) : null}
@@ -339,8 +357,11 @@ function SeatRow({
   testID: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const badge = held.license ? expiryBadge(expiryState(held.license)) : null;
-  const since = `since ${formatDay(instantDay(held.seat.assigned_at))}`;
+  const since = i18n.t('licences.section.since', {
+    date: dayText(instantDay(held.seat.assigned_at)),
+  });
   const label = [held.seat.license_name, held.publisher, badge?.label, since]
     .filter(Boolean)
     .join(', ');
@@ -384,11 +405,11 @@ function SeatRow({
       {manage && !confirming ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <SmallButton
-            label="Free seat"
+            label={i18n.t('licences.seat.free')}
             icon="log-out"
             onPress={onAsk}
             loading={busy}
-            accessibilityLabel={`Free seat of ${held.seat.license_name}`}
+            accessibilityLabel={i18n.t('licences.seat.freeOf', { licence: held.seat.license_name })}
             testID={`${testID}-free`}
           />
         </View>
@@ -400,17 +421,23 @@ function SeatRow({
           testID={`${testID}-confirm`}
         >
           <Text style={{ fontSize: 14 }}>
-            {`Free this seat of ${held.seat.license_name}? It goes back to the licence; the history keeps it.`}
+            {i18n.t('licences.seat.confirm', { licence: held.seat.license_name })}
           </Text>
           <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
             <SmallButton
-              label="Free seat"
+              label={i18n.t('licences.seat.free')}
               variant="danger"
               onPress={onFree}
-              accessibilityLabel={`Yes, free the seat of ${held.seat.license_name}`}
+              accessibilityLabel={i18n.t('licences.seat.freeYes', {
+                licence: held.seat.license_name,
+              })}
               testID={`${testID}-free-confirm`}
             />
-            <SmallButton label="Keep" onPress={onCancel} testID={`${testID}-free-cancel`} />
+            <SmallButton
+              label={i18n.t('common.keep')}
+              onPress={onCancel}
+              testID={`${testID}-free-cancel`}
+            />
           </View>
         </View>
       ) : null}
@@ -435,6 +462,7 @@ function MessageBanner({
   testID: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const undo = message.undo;
   const left = undo ? Math.max(0, UNDO_SECONDS - Math.floor((now() - undo.at) / 1000)) : 0;
   const [, tick] = useState(0);
@@ -454,8 +482,8 @@ function MessageBanner({
       await undoSeat(api, { kind: undo.kind, seat: undo.seat }, key.current);
       onUndone(
         undo.kind === 'license-assign'
-          ? `The seat of ${undo.seat.license_name} was freed again.`
-          : `The seat of ${undo.seat.license_name} was given back.`,
+          ? i18n.t('licences.undo.freedAgain', { licence: undo.seat.license_name })
+          : i18n.t('licences.undo.givenBack', { licence: undo.seat.license_name }),
         true,
       );
     } catch (err) {
@@ -473,12 +501,12 @@ function MessageBanner({
       {undo && (left > 0 || busy) && api ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <SmallButton
-            label={`Undo (${left}s)`}
+            label={i18n.t('licences.undo.label', { seconds: left })}
             icon="rotate-ccw"
             loading={busy}
             onPress={() => void runUndo()}
-            accessibilityLabel="Undo"
-            accessibilityHint={`You can undo this for ${UNDO_SECONDS} seconds`}
+            accessibilityLabel={i18n.t('licences.undo.action')}
+            accessibilityHint={i18n.t('licences.undo.hint', { count: UNDO_SECONDS })}
             testID={`${testID}-undo`}
           />
         </View>

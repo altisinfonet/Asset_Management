@@ -117,7 +117,7 @@ describe('Home: the counts and the trend line', () => {
 
   it('formats counts and draws the line oldest left, highest top', () => {
     expect(formatCount(1248)).toBe('1,248');
-    expect(formatCount(1234567)).toBe('1,234,567');
+    expect(formatCount(1234567)).toBe('12,34,567'); // grouped as the en-IN regional format does
     expect(formatCount(7)).toBe('7');
     expect(trendPath([0, 10], 100, 50)).toBe('0.0,46.0 100.0,4.0');
     expect(trendPath([5, 5, 5], 100, 50)).toBe('0.0,25.0 50.0,25.0 100.0,25.0');

@@ -4819,7 +4819,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Context** (founder decision 2026-12-15, plan decision 37, [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.1
   and 2.6). Asset Tracker is sold worldwide in six languages. Step 1 (0.8.0) builds the foundations with everything
   still in English, so that adding a language afterwards is adding translation files and switching it on.
-- **Decision** (unreleased, in 0.8.0; AUDIT B.98).
+- **Decision** (unreleased, in 0.8.0; AUDIT B.99).
   - **Two settings, kept apart.** The **language** of the texts (`en`, `hi`, `es`, `fr`, `de`, `ar`) and the
     **regional format** of dates and numbers (a BCP 47 tag of a fixed list, `REGIONAL_FORMATS` in
     `@assettracker/schemas`: `en-IN`, `en-US`, `en-GB`, `de-DE`... 47 tags), because a person may read English with

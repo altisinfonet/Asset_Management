@@ -1,3 +1,5 @@
+import { t } from '@/i18n';
+
 /**
  * The role-aware home (M3-MOB-05, wireframe MOB-02 / navigation map): which actions a signed-in person
  * sees. An action is hidden when the person's permissions can never use it (design system section 8:
@@ -23,50 +25,78 @@ export interface HomeAction {
 const ACTIONS: Array<HomeAction & { needs: string[]; needsAny?: string[] }> = [
   {
     key: 'scan',
-    title: 'Scan a label',
-    subtitle: 'Look up an asset by its QR code or barcode',
+    get title() {
+      return t('home.actions.scan.title');
+    },
+    get subtitle() {
+      return t('home.actions.scan.subtitle');
+    },
     arrives: '0.3.2',
     needs: ['asset:read'],
   },
   {
     key: 'checkout',
-    title: 'Check out',
-    subtitle: 'Hand a device to a person or a place',
+    get title() {
+      return t('home.actions.checkout.title');
+    },
+    get subtitle() {
+      return t('home.actions.checkout.subtitle');
+    },
     arrives: '0.3.3',
     needs: ['asset:checkout'],
   },
   {
     key: 'checkin',
-    title: 'Check in',
-    subtitle: 'Take a device back',
+    get title() {
+      return t('home.actions.checkin.title');
+    },
+    get subtitle() {
+      return t('home.actions.checkin.subtitle');
+    },
     arrives: '0.3.3',
     needs: ['asset:checkin'],
   },
   {
     key: 'transfer',
-    title: 'Transfer',
-    subtitle: 'Hand a device straight to someone else',
+    get title() {
+      return t('home.actions.transfer.title');
+    },
+    get subtitle() {
+      return t('home.actions.transfer.subtitle');
+    },
     arrives: '0.3.3',
     needs: ['asset:transfer'],
   },
   {
     key: 'loaners',
-    title: 'Loaner pool',
-    subtitle: 'Quick loans and returns',
+    get title() {
+      return t('home.actions.loaners.title');
+    },
+    get subtitle() {
+      return t('home.actions.loaners.subtitle');
+    },
     arrives: '0.3.4',
     needs: ['loaner:checkout'],
   },
   {
     key: 'repairs',
-    title: 'Repairs',
-    subtitle: 'Log a repair from the field',
+    get title() {
+      return t('home.actions.repairs.title');
+    },
+    get subtitle() {
+      return t('home.actions.repairs.subtitle');
+    },
     arrives: '0.3.4',
     needs: ['repair:manage'],
   },
   {
     key: 'stocktake',
-    title: 'Stocktake',
-    subtitle: 'Audit a room by scanning',
+    get title() {
+      return t('home.actions.stocktake.title');
+    },
+    get subtitle() {
+      return t('home.actions.stocktake.subtitle');
+    },
     arrives: '0.3.5',
     needs: ['stocktake:manage'],
   },
@@ -100,9 +130,9 @@ export function homeActions(permissions: readonly string[]): HomeAction[] {
 
 /** A friendly role line for the home header ("Technician", "Asset Manager"...). */
 export function roleLabel(permissions: readonly string[]): string {
-  if (permissions.includes('*')) return 'Administrator';
-  if (can(permissions, 'asset:create')) return 'Asset manager';
-  if (can(permissions, 'asset:checkout')) return 'Technician';
-  if (can(permissions, 'asset:read')) return 'Viewer';
-  return 'Signed in';
+  if (permissions.includes('*')) return t('home.role.administrator');
+  if (can(permissions, 'asset:create')) return t('home.role.assetManager');
+  if (can(permissions, 'asset:checkout')) return t('home.role.technician');
+  if (can(permissions, 'asset:read')) return t('home.role.viewer');
+  return t('home.role.signedIn');
 }

@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text as RNText, StyleSheet, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import {
   type AssetCard,
   cardFromResolve,
@@ -104,6 +105,7 @@ export function AssetCardScreen({
   timings?: ScanTimings;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [card, setCard] = useState<AssetCard | null>(() =>
     handoff ? cardFromResolve(handoff.result) : null,
   );
@@ -203,8 +205,8 @@ export function AssetCardScreen({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
       <View style={{ flex: 1 }}>
         <BackLink
-          label="Scan"
-          accessibilityLabel="Back to the scanner"
+          label={i18n.t('assets.card.back')}
+          accessibilityLabel={i18n.t('assets.card.backHint')}
           onPress={onBack}
           testID="card-back"
         />
@@ -232,7 +234,7 @@ export function AssetCardScreen({
               {problemText(problem).body}
             </Banner>
             <Button
-              label="Scan another label"
+              label={i18n.t('assets.card.scanAnother')}
               icon="maximize"
               onPress={onBack}
               testID="card-scan-next"
@@ -241,10 +243,10 @@ export function AssetCardScreen({
         ) : (
           <View style={{ gap: t.space[2], alignItems: 'center' }}>
             <ActivityIndicator
-              accessibilityLabel="Loading the asset"
+              accessibilityLabel={i18n.t('assets.card.loading')}
               color={t.colors.primary.solid}
             />
-            <Text muted>Looking up…</Text>
+            <Text muted>{i18n.t('assets.card.lookingUp')}</Text>
           </View>
         )}
       </Screen>
@@ -256,7 +258,8 @@ export function AssetCardScreen({
   const repairAfterCheckin =
     !mayRepair && canManageRepairs && !!card.holder && !card.archived && !!onLogRepair;
   const blocked = pending.length > 0;
-  const value = (v: string | null | undefined) => (v === undefined ? 'Loading…' : v || '–');
+  const value = (v: string | null | undefined) =>
+    v === undefined ? i18n.t('assets.card.loadingValue') : v || '–';
 
   // The actions: the first one is the gradient button, the others a two-column grid under it.
   const actions: Array<{ key: string; label: string; onPress: () => void; disabled: boolean }> = [
@@ -270,7 +273,7 @@ export function AssetCardScreen({
       ? [
           {
             key: 'open_repair',
-            label: 'Log a repair',
+            label: i18n.t('assets.card.logRepair'),
             onPress: () => onLogRepair?.(card),
             disabled: blocked,
           },
@@ -302,7 +305,7 @@ export function AssetCardScreen({
         {card.photoUrl ? (
           <Image
             source={{ uri: card.photoUrl }}
-            accessibilityLabel={`Photo of ${card.title}`}
+            accessibilityLabel={i18n.t('assets.card.photoOf', { title: card.title })}
             style={[
               styles.tile,
               { backgroundColor: t.colors.sunken, borderColor: t.colors.border },
@@ -312,7 +315,11 @@ export function AssetCardScreen({
         ) : (
           <View
             accessible
-            accessibilityLabel={card.photoUrl === undefined ? 'Loading the photo' : 'No photo'}
+            accessibilityLabel={
+              card.photoUrl === undefined
+                ? i18n.t('assets.card.photoLoading')
+                : i18n.t('assets.card.noPhoto')
+            }
             testID="card-no-photo"
             style={[
               styles.tile,
@@ -347,7 +354,7 @@ export function AssetCardScreen({
                 />
               ) : null}
               {card.due && card.overdue ? (
-                <Badge label="Overdue" tone="danger" testID="card-overdue" />
+                <Badge label={i18n.t('assets.overdue')} tone="danger" testID="card-overdue" />
               ) : null}
             </View>
           ) : null}
@@ -388,10 +395,10 @@ export function AssetCardScreen({
                 ]}
               >
                 {card.holder.type === 'person'
-                  ? 'With'
+                  ? i18n.t('assets.card.holder.person')
                   : card.holder.type === 'location'
-                    ? 'Checked out to'
-                    : 'Part of'}
+                    ? i18n.t('assets.card.holder.location')
+                    : i18n.t('assets.card.holder.asset')}
               </RNText>
               {'\n'}
               <RNText style={{ fontSize: 18, lineHeight: 24 }}>{card.holder.name}</RNText>
@@ -400,23 +407,27 @@ export function AssetCardScreen({
               <RNText
                 testID="card-due"
                 style={[t.text.caption, t.font.regular, { color: t.colors.brand.onMuted }]}
-              >{`Due ${formatDay(card.due)}`}</RNText>
+              >
+                {i18n.t('assets.card.due', { date: formatDay(card.due) })}
+              </RNText>
             ) : null}
           </View>
         </HeroCard>
       ) : card.due ? (
-        <Text muted={!card.overdue} testID="card-due">{`Due ${formatDay(card.due)}`}</Text>
+        <Text muted={!card.overdue} testID="card-due">
+          {i18n.t('assets.card.due', { date: formatDay(card.due) })}
+        </Text>
       ) : null}
 
       {card.holder?.type === 'person' && canReadLicenses && onOpenPerson ? (
         <View style={{ alignSelf: 'flex-start' }}>
           <Button
-            label={`Licences of ${card.holder.name}`}
+            label={i18n.t('assets.card.licencesOf', { name: card.holder.name })}
             variant="ghost"
             size="regular"
             icon="key"
             onPress={() => onOpenPerson(card.holder!.id, card.holder!.name)}
-            accessibilityHint="Opens the person and the licences they hold"
+            accessibilityHint={i18n.t('assets.card.licencesHint')}
             testID="card-holder-licences"
           />
         </View>
@@ -424,27 +435,45 @@ export function AssetCardScreen({
 
       {card.archived ? (
         <Banner tone="warning" testID="card-archived">
-          This asset is archived.
+          {i18n.t('assets.card.archived')}
         </Banner>
       ) : null}
 
       <Card style={{ paddingVertical: t.space[1], gap: 0 }}>
-        <Detail label="Location" value={value(card.location)} testID="card-location" />
-        <Detail label="Model" value={value(card.model)} testID="card-model" />
-        <Detail label="Category" value={value(card.category)} testID="card-category" />
-        <Detail label="Serial" value={card.serial || '–'} mono last testID="card-serial" />
+        <Detail
+          label={i18n.t('assets.card.detail.location')}
+          value={value(card.location)}
+          testID="card-location"
+        />
+        <Detail
+          label={i18n.t('assets.card.detail.model')}
+          value={value(card.model)}
+          testID="card-model"
+        />
+        <Detail
+          label={i18n.t('assets.card.detail.category')}
+          value={value(card.category)}
+          testID="card-category"
+        />
+        <Detail
+          label={i18n.t('assets.card.detail.serial')}
+          value={card.serial || '–'}
+          mono
+          last
+          testID="card-serial"
+        />
       </Card>
 
       <View style={{ gap: 10 }}>
-        <SectionLabel>Actions</SectionLabel>
+        <SectionLabel>{i18n.t('assets.card.actions')}</SectionLabel>
         {!mayRepair && custody.length === 0 ? (
           <Text muted testID="card-no-actions">
-            No actions you can take on this asset now. You can look it up.
+            {i18n.t('assets.card.noActions')}
           </Text>
         ) : null}
         {blocked && (custody.length > 0 || mayRepair) ? (
           <Text muted testID="card-blocked">
-            An action for this asset is waiting to send. Send or discard it first.
+            {i18n.t('assets.card.blocked')}
           </Text>
         ) : null}
         {firstAction ? (
@@ -473,7 +502,7 @@ export function AssetCardScreen({
         ) : null}
         {repairAfterCheckin ? (
           <Text muted testID="card-repair-after-checkin">
-            To log a repair, check it in first: the check-in offers Log a repair.
+            {i18n.t('assets.card.repairAfterCheckin')}
           </Text>
         ) : null}
       </View>
@@ -481,7 +510,7 @@ export function AssetCardScreen({
       {canReadRepairs && repairs && repairs.length > 0 ? (
         <Card style={{ gap: t.space[3] }}>
           <Text variant="title" style={{ fontSize: 15, lineHeight: 22 }}>
-            Repairs
+            {i18n.t('assets.card.repairs.title')}
           </Text>
           {repairs.slice(0, 5).map((r) => (
             <View key={r.id} style={{ gap: t.space[1] }} testID={`card-repair-${r.id}`}>
@@ -503,8 +532,14 @@ export function AssetCardScreen({
               </View>
               <Text muted variant="caption">
                 {[
-                  `Reported ${formatDay(instantDay(r.reported_at))}`,
-                  r.completed_at ? `done ${formatDay(instantDay(r.completed_at))}` : null,
+                  i18n.t('assets.card.repairs.reported', {
+                    date: formatDay(instantDay(r.reported_at)),
+                  }),
+                  r.completed_at
+                    ? i18n.t('assets.card.repairs.done', {
+                        date: formatDay(instantDay(r.completed_at)),
+                      })
+                    : null,
                   r.cost ? formatMoney(r.cost) : null,
                 ]
                   .filter(Boolean)
@@ -512,7 +547,7 @@ export function AssetCardScreen({
               </Text>
               {isOpen(r) && canManageRepairs && onCloseRepair ? (
                 <Button
-                  label="Close repair"
+                  label={i18n.t('assets.card.repairs.close')}
                   variant="secondary"
                   size="regular"
                   disabled={blocked}
@@ -543,18 +578,29 @@ export function AssetCardScreen({
       {photos?.checkout || photos?.checkin ? (
         <Card style={{ gap: t.space[3] }}>
           <Text variant="title" style={{ fontSize: 15, lineHeight: 22 }}>
-            Custody photos
+            {i18n.t('assets.card.photos.title')}
           </Text>
           {photos.checkout ? (
             <PhotoRow
-              title={`Last check-out, ${formatDay(instantDay(photos.checkout.at))}${photos.checkout.who ? ` to ${photos.checkout.who}` : ''}`}
+              title={
+                photos.checkout.who
+                  ? i18n.t('assets.card.photos.lastCheckoutTo', {
+                      date: formatDay(instantDay(photos.checkout.at)),
+                      who: photos.checkout.who,
+                    })
+                  : i18n.t('assets.card.photos.lastCheckout', {
+                      date: formatDay(instantDay(photos.checkout.at)),
+                    })
+              }
               urls={photos.checkout.urls}
               testID="card-checkout-photos"
             />
           ) : null}
           {photos.checkin ? (
             <PhotoRow
-              title={`Last check-in, ${formatDay(instantDay(photos.checkin.at))}`}
+              title={i18n.t('assets.card.photos.lastCheckin', {
+                date: formatDay(instantDay(photos.checkin.at)),
+              })}
               urls={photos.checkin.urls}
               testID="card-checkin-photos"
             />
@@ -563,7 +609,7 @@ export function AssetCardScreen({
       ) : null}
 
       <Button
-        label="Scan next"
+        label={i18n.t('assets.card.scanNext')}
         variant="secondary"
         icon="maximize"
         onPress={onBack}
@@ -588,10 +634,11 @@ function Detail({
   testID?: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   return (
     <View
       accessible
-      accessibilityLabel={`${label}, ${value}`}
+      accessibilityLabel={i18n.t('assets.card.detail.line', { label, value })}
       testID={testID}
       style={{
         flexDirection: 'row',
@@ -623,6 +670,7 @@ function Detail({
 /** A row of custody photos (signed thumbnails; only photos the virus check passed). */
 function PhotoRow({ title, urls, testID }: { title: string; urls: string[]; testID: string }) {
   const t = useTheme();
+  const i18n = useI18n();
   return (
     <View style={{ gap: t.space[1] }} testID={testID}>
       <Text muted variant="caption">
@@ -633,7 +681,11 @@ function PhotoRow({ title, urls, testID }: { title: string; urls: string[]; test
           <Image
             key={uri}
             source={{ uri }}
-            accessibilityLabel={`${title}, photo ${i + 1} of ${urls.length}`}
+            accessibilityLabel={i18n.t('assets.card.photos.label', {
+              title,
+              n: i18n.formatNumber(i + 1),
+              total: i18n.formatNumber(urls.length),
+            })}
             style={{
               width: 96,
               height: 96,

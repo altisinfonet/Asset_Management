@@ -6,6 +6,7 @@ import {
   startOfDayInZone,
   utcOffsetMinutes,
 } from '@assettracker/schemas';
+import { i18n, t } from '@/i18n';
 
 /**
  * The zones the phone reads times in (ED-84), set from `GET /v1/auth/me` by the session:
@@ -70,22 +71,33 @@ export function instantDay(iso: string | null | undefined): string {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** `HH:mm` of an instant for the person (their effective zone; the device's before the session). */
+/**
+ * `HH:mm` of an instant for the person (their effective zone; the device's before the session): the digits of
+ * the person's locale (0.8.0), always on the 24-hour clock the phone has shown since 0.3.
+ */
 export function instantTime(at: Date | number, zone: string | null = effective): string {
   const d = typeof at === 'number' ? new Date(at) : at;
-  if (!zone) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const minutes = Math.round(d.getTime() / 60_000) + utcOffsetMinutes(zone, d);
-  const inDay = ((minutes % 1440) + 1440) % 1440;
-  return `${pad(Math.floor(inDay / 60))}:${pad(inDay % 60)}`;
+  try {
+    return new Intl.DateTimeFormat(i18n().locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      ...(zone ? { timeZone: zone } : {}),
+    }).format(d);
+  } catch {
+    // an engine without `hourCycle` or the zone: the arithmetic of 0.6.9
+    if (!zone) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const minutes = Math.round(d.getTime() / 60_000) + utcOffsetMinutes(zone, d);
+    const inDay = ((minutes % 1440) + 1440) % 1440;
+    return `${pad(Math.floor(inDay / 60))}:${pad(inDay % 60)}`;
+  }
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** `18 Dec 2026` of a calendar day, never shifted. */
+/** A calendar day in the person's format (`18 Dec 2026` in English (India)), never shifted. */
 export function dayText(day: string): string {
   const [y, m, d] = day.split('-').map((n) => Number.parseInt(n, 10));
   if (!y || !m || !d) return day;
-  return `${d} ${MONTHS[m - 1] ?? ''} ${y}`;
+  return i18n().formatDate(day, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** `11 Dec 2026, 23:30` of an instant in `zone` (default: the person's effective zone). */
@@ -93,7 +105,7 @@ export function formatDateTime(iso: string | Date, zone: string | null = effecti
   const at = iso instanceof Date ? iso : new Date(iso);
   if (Number.isNaN(at.getTime())) return String(iso);
   const day = zone ? dayInZone(zone, at) : deviceDay(at);
-  return `${dayText(day)}, ${instantTime(at, zone)}`;
+  return t('common.dateTime', { date: dayText(day), time: instantTime(at, zone) });
 }
 
 /** The hour of the organisation's day (0-23), the device's before the session. */

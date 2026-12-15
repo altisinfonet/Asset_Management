@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { isOtherDone } from '@/lib/actions';
 import {
   type Category,
@@ -95,6 +96,7 @@ export function QuickCreateScreen({
   photoWaitMs?: number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [scanned, setScanned] = useState<ScannedCode>(() => classifyScannedCode(code));
   const [use, setUse] = useState<CodeUse>(scanned.kind === 'code' ? scanned.suggested : 'none');
   const useTouched = useRef(false);
@@ -138,10 +140,10 @@ export function QuickCreateScreen({
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
       <View style={{ flex: 1 }}>
-        <BackLink label="Cancel" onPress={onClose} testID="create-cancel" />
+        <BackLink label={i18n.t('common.cancel')} onPress={onClose} testID="create-cancel" />
       </View>
       <Text variant="title" testID="create-title">
-        New asset
+        {i18n.t('assets.create.title')}
       </Text>
       {/* Balances the back link so the title sits in the middle. */}
       <View style={{ flex: 1 }} />
@@ -217,7 +219,9 @@ export function QuickCreateScreen({
     for (const e of (
       outcome.error as { body?: { errors?: Array<{ pointer?: string; message?: string }> } }
     ).body?.errors ?? []) {
-      if (e.pointer) fields[e.pointer.replace(/^\//, '')] = e.message ?? 'Check this field.';
+      if (e.pointer)
+        fields[e.pointer.replace(/^\//, '')] =
+          e.message ?? i18n.t('assets.create.validation.field');
     }
     setErrors(fields);
     setStep({ kind: 'form' });
@@ -246,7 +250,7 @@ export function QuickCreateScreen({
             <Icon name="check" size={36} color={t.colors.success.text} />
           </View>
           <Text variant="heading" testID="create-done-title">
-            Asset created
+            {i18n.t('assets.create.done.title')}
           </Text>
           <Text mono style={{ ...t.font.monoSemibold, fontSize: 18 }} testID="create-done-tag">
             {asset.asset_tag}
@@ -255,18 +259,20 @@ export function QuickCreateScreen({
         {step.kind === 'photo' ? (
           <Text muted testID="create-photo-step">
             {step.photo.state === 'uploading'
-              ? `Uploading the photo ${Math.round(step.photo.progress * 100)}%`
+              ? i18n.t('assets.create.done.uploading', {
+                  percent: i18n.formatNumber(Math.round(step.photo.progress * 100)),
+                })
               : step.photo.state === 'scanning'
-                ? 'The photo is being checked for viruses…'
+                ? i18n.t('assets.create.done.scanning')
                 : step.photo.state === 'set'
-                  ? 'Photo set.'
+                  ? i18n.t('assets.create.done.set')
                   : step.photo.reason}
           </Text>
         ) : null}
         {step.kind === 'done' && step.photoProblem ? (
           <Banner
             tone="warning"
-            title="The asset was created without its photo"
+            title={i18n.t('assets.create.done.photoProblem')}
             testID="create-photo-problem"
           >
             {step.photoProblem}
@@ -274,12 +280,17 @@ export function QuickCreateScreen({
         ) : null}
         {asset.label_code ? (
           <Button
-            label="Open the asset"
+            label={i18n.t('assets.create.done.open')}
             onPress={() => onOpenAsset(asset.label_code!)}
             testID="create-open"
           />
         ) : null}
-        <Button label="Done" variant="secondary" onPress={onClose} testID="create-close" />
+        <Button
+          label={i18n.t('common.done')}
+          variant="secondary"
+          onPress={onClose}
+          testID="create-close"
+        />
       </Screen>
     );
   }
@@ -289,28 +300,43 @@ export function QuickCreateScreen({
     return (
       <Screen testID="create-queued">
         {!entry ? (
-          <Banner tone="success" title="Sent" testID="create-queued-sent">
-            {`${step.summary}: done. Scan its label to open it.`}
+          <Banner
+            tone="success"
+            title={i18n.t('assets.create.queued.sent')}
+            testID="create-queued-sent"
+          >
+            {i18n.t('assets.create.queued.sentLine', { summary: step.summary })}
           </Banner>
         ) : entry.state === 'failed' ? (
-          <Banner tone="danger" title={entry.error?.title ?? 'Failed'}>
+          <Banner tone="danger" title={entry.error?.title ?? i18n.t('assets.create.queued.failed')}>
             {entry.error?.body ?? ''}
           </Banner>
         ) : (
-          <Banner tone="warning" title="Could not reach the server" testID="create-queued-banner">
-            {`Saved, will retry: ${step.summary}. It is created once when the connection is back.${photos.photos.length > 0 ? ' The photo is not kept with it: add it from the card afterwards (web app, Edit).' : ''}`}
+          <Banner
+            tone="warning"
+            title={i18n.t('common.offline.title')}
+            testID="create-queued-banner"
+          >
+            {photos.photos.length > 0
+              ? `${i18n.t('assets.create.queued.waiting', { summary: step.summary })} ${i18n.t('assets.create.queued.photoNote')}`
+              : i18n.t('assets.create.queued.waiting', { summary: step.summary })}
           </Banner>
         )}
         {entry && entry.state !== 'failed' ? (
           <Button
-            label="Retry now"
+            label={i18n.t('common.retryNow')}
             variant="secondary"
             onPress={() => void outbox.drain()}
             loading={outbox.snapshot.draining}
             testID="create-retry"
           />
         ) : null}
-        <Button label="Done" variant="secondary" onPress={onClose} testID="create-close" />
+        <Button
+          label={i18n.t('common.done')}
+          variant="secondary"
+          onPress={onClose}
+          testID="create-close"
+        />
       </Screen>
     );
   }
@@ -324,7 +350,12 @@ export function QuickCreateScreen({
         <Banner tone="info" title={LABEL_NOT_CREATABLE.title} testID="create-label">
           {LABEL_NOT_CREATABLE.body}
         </Banner>
-        <Button label="Back" variant="secondary" onPress={onClose} testID="create-back" />
+        <Button
+          label={i18n.t('common.back')}
+          variant="secondary"
+          onPress={onClose}
+          testID="create-back"
+        />
       </Screen>
     );
   }
@@ -342,7 +373,7 @@ export function QuickCreateScreen({
         <IconTile name="maximize" color={t.colors.primary.text} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text muted variant="caption">
-            Scanned code
+            {i18n.t('assets.create.scannedCode')}
           </Text>
           <Text mono style={{ ...t.font.monoSemibold, fontSize: 17 }} testID="create-code">
             {scanned.code}
@@ -355,7 +386,7 @@ export function QuickCreateScreen({
         </Banner>
       ) : null}
       <Segmented
-        label="Use the scanned code as"
+        label={i18n.t('assets.create.useAs')}
         options={useOptions}
         value={use}
         onChange={(v) => {
@@ -371,12 +402,12 @@ export function QuickCreateScreen({
       ) : null}
       {categories === null && api ? (
         <ActivityIndicator
-          accessibilityLabel="Loading the categories"
+          accessibilityLabel={i18n.t('assets.create.loadingCategories')}
           color={t.colors.primary.solid}
         />
       ) : null}
       <SearchPicker
-        label="Category"
+        label={i18n.t('assets.create.category.label')}
         value={category}
         onChange={(v) => {
           setCategory(v);
@@ -385,13 +416,13 @@ export function QuickCreateScreen({
         search={async (q) =>
           choices.filter((c) => !q.trim() || c.label.toLowerCase().includes(q.trim().toLowerCase()))
         }
-        placeholder="Search categories"
+        placeholder={i18n.t('assets.create.category.placeholder')}
         error={errors.category_id ?? null}
         testID="create-category"
       />
       <SearchPicker
         key={category?.id ?? 'any'}
-        label="Model (optional)"
+        label={i18n.t('assets.create.model.label')}
         value={model}
         onChange={(v) => {
           const m = v as (Choice & { categoryId?: string }) | null;
@@ -404,23 +435,27 @@ export function QuickCreateScreen({
         search={(q) =>
           api ? searchModels(api, q, category?.id) : Promise.reject(new Error('offline'))
         }
-        placeholder={category ? `Search models of ${category.label}` : 'Search models'}
+        placeholder={
+          category
+            ? i18n.t('assets.create.model.placeholderOf', { category: category.label })
+            : i18n.t('assets.create.model.placeholder')
+        }
         clearable
         error={errors.model_id ?? null}
         testID="create-model"
       />
       <SearchPicker
-        label="Location (optional)"
+        label={i18n.t('assets.create.location.label')}
         value={location}
         onChange={setLocation}
         search={(q) => (api ? searchLocations(api, q) : Promise.reject(new Error('offline')))}
-        placeholder="Search locations"
+        placeholder={i18n.t('assets.create.location.placeholder')}
         clearable
         error={errors.location_id ?? null}
         testID="create-location"
       />
       <TextField
-        label="Name (optional)"
+        label={i18n.t('assets.create.name')}
         value={name}
         onChangeText={setName}
         maxLength={200}
@@ -437,7 +472,7 @@ export function QuickCreateScreen({
         {...(takePicture ? { takePicture } : {})}
       />
       <Button
-        label={sending ? 'Creating…' : 'Create'}
+        label={sending ? i18n.t('assets.create.creating') : i18n.t('assets.create.submit')}
         onPress={() => void submit()}
         loading={sending}
         disabled={photos.busy}

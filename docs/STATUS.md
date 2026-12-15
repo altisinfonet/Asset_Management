@@ -1125,7 +1125,13 @@ external pen test wait on the founder.
   taxes, in India our GST billing stays. The full plan and its order: [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md).
 - **Next:** step 1 (0.8.0): the language setting on web and phone, the phone's texts in message files, prices per
   currency, the customer's choice of provider, other number and date formats in import and export.
-- **Step 1, part B built (unreleased, in 0.8.0; ED-86, AUDIT B.98):** the organisation's language and regional format
+- **Built, unreleased (0.8.0, part D, AUDIT B.98):** the phone's texts in message files. An i18n system in
+  `apps/mobile/src/i18n` (the web's design; English fallback, plural forms, `Intl` dates and numbers in the
+  person's locale), about 1,175 English texts in 17 area files, the lint fails on words in the code or an unknown key;
+  the language from `Me`'s `effective_language` / `effective_locale` once the API sends them, else the phone's.
+  English only; the native permission texts stay English until step 2
+  ([engineering/translations-mobile.md](engineering/translations-mobile.md)).
+- **Step 1, part B built (unreleased, in 0.8.0; ED-86, AUDIT B.99):** the organisation's language and regional format
   (Settings > Organisation, the set-up guide; new organisations from the browser, existing ones English and en-IN),
   each person's own (Account > Security, `PATCH /v1/auth/me`), `effective_language` / `effective_locale` in `Me` (for
   the phone app too), the public `GET /v1/languages` and the operator console's **Languages** (switch a language on,

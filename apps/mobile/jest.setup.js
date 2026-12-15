@@ -1,5 +1,9 @@
 // Native modules the unit tests replace with in-memory or Node equivalents.
 
+// The phone's language and region (0.8.0, src/i18n): fixed to English (India), so dates read `18 Dec 2026`
+// whatever the locale of the machine running the tests. A test of the i18n system sets its own.
+require('./src/i18n/locale').setDeviceLocalesForTests(['en-IN']);
+
 jest.mock('expo-secure-store', () => {
   const store = new Map();
   return {

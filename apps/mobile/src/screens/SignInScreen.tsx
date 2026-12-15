@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Text as RNText, View } from 'react-native';
-import { type AuthClient, signInMessage } from '@/lib/auth-client';
+import { useI18n } from '@/i18n';
+import { type AuthClient, signInMessage, signInRestarts } from '@/lib/auth-client';
 import { Banner, Button, Card, IconTile, ListItem, Screen, Text, TextField } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
 
@@ -28,6 +29,7 @@ export function SignInScreen({
   onSignedIn: () => Promise<void> | void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [step, setStep] = useState<Step>({ kind: 'credentials' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,8 +56,7 @@ export function SignInScreen({
       }
     } catch (err) {
       setError(signInMessage(err));
-      const message = signInMessage(err);
-      if (message.startsWith('The sign-in took too long')) {
+      if (signInRestarts(err)) {
         setStep({ kind: 'credentials' });
       }
     } finally {
@@ -78,14 +79,14 @@ export function SignInScreen({
     <Screen testID="sign-in-screen">
       <View style={{ gap: t.space[1], marginTop: t.space[6], alignItems: 'center' }}>
         <Text variant="heading" style={{ textAlign: 'center' }}>
-          Sign in
+          {i18n.t('auth.signIn.title')}
         </Text>
         {serverUrl ? (
           <RNText
             style={[t.text.caption, t.font.regular, { color: t.colors.muted, fontSize: 14 }]}
             testID="sign-in-server"
           >
-            {'to '}
+            {`${i18n.t('auth.signIn.toServer')} `}
             <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
           </RNText>
         ) : null}
@@ -100,7 +101,7 @@ export function SignInScreen({
       {step.kind === 'credentials' ? (
         <>
           <TextField
-            label="Email"
+            label={i18n.t('auth.fields.email')}
             value={email}
             onChangeText={setEmail}
             autoCapitalize="none"
@@ -111,7 +112,7 @@ export function SignInScreen({
             testID="email"
           />
           <TextField
-            label="Password"
+            label={i18n.t('auth.fields.password')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -122,7 +123,7 @@ export function SignInScreen({
             testID="password"
           />
           <Button
-            label="Sign in"
+            label={i18n.t('auth.signIn.submit')}
             onPress={() => void submitCredentials()}
             loading={busy}
             disabled={!email.trim() || !password}
@@ -133,8 +134,8 @@ export function SignInScreen({
 
       {step.kind === 'organisation' ? (
         <Card style={{ gap: t.space[2] }}>
-          <Text variant="title">Choose your organisation</Text>
-          <Text muted>This email address belongs to more than one organisation.</Text>
+          <Text variant="title">{i18n.t('auth.signIn.organisation.title')}</Text>
+          <Text muted>{i18n.t('auth.signIn.organisation.body')}</Text>
           <View>
             {step.organisations.map((o, i) => (
               <ListItem
@@ -150,7 +151,11 @@ export function SignInScreen({
               />
             ))}
           </View>
-          <Button label="Back" variant="ghost" onPress={() => setStep({ kind: 'credentials' })} />
+          <Button
+            label={i18n.t('common.back')}
+            variant="ghost"
+            onPress={() => setStep({ kind: 'credentials' })}
+          />
         </Card>
       ) : null}
 
@@ -160,7 +165,7 @@ export function SignInScreen({
             <IconTile name="shield" color={t.colors.violet.text} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="title" style={{ fontSize: 16, lineHeight: 22 }}>
-                Two-step sign-in
+                {i18n.t('auth.signIn.code.title')}
               </Text>
               <Text muted variant="caption">
                 {email.trim()}
@@ -170,8 +175,8 @@ export function SignInScreen({
           {step.recovery ? (
             <>
               <TextField
-                label="Recovery code"
-                hint="One of the codes you saved when you turned on two-step sign-in. Each works once."
+                label={i18n.t('auth.fields.recoveryCode')}
+                hint={i18n.t('auth.signIn.code.recoveryHint')}
                 value={code}
                 onChangeText={setCode}
                 autoCapitalize="none"
@@ -180,7 +185,7 @@ export function SignInScreen({
                 testID="recovery-code"
               />
               <Button
-                label="Verify"
+                label={i18n.t('auth.signIn.code.verify')}
                 loading={busy}
                 disabled={!code.trim()}
                 onPress={() =>
@@ -194,8 +199,8 @@ export function SignInScreen({
           ) : (
             <>
               <TextField
-                label="6-digit code"
-                hint="From your authenticator app. It is sent as soon as all six digits are in."
+                label={i18n.t('auth.signIn.code.totpLabel')}
+                hint={i18n.t('auth.signIn.code.totpHint')}
                 value={code}
                 onChangeText={(v) => onCodeChange(v, step.challengeId)}
                 keyboardType="number-pad"
@@ -211,12 +216,16 @@ export function SignInScreen({
                 }}
                 testID="totp"
               />
-              {busy ? <Text muted>Checking the code…</Text> : null}
+              {busy ? <Text muted>{i18n.t('auth.signIn.code.checking')}</Text> : null}
             </>
           )}
           <View style={{ alignItems: 'center' }}>
             <Button
-              label={step.recovery ? 'Use the 6-digit code instead' : 'Use a recovery code'}
+              label={
+                step.recovery
+                  ? i18n.t('auth.signIn.code.useTotp')
+                  : i18n.t('auth.signIn.code.useRecovery')
+              }
               variant="ghost"
               onPress={() => {
                 setCode('');
@@ -226,7 +235,7 @@ export function SignInScreen({
               testID="toggle-recovery"
             />
             <Button
-              label="Not you? Start again"
+              label={i18n.t('auth.signIn.code.startAgain')}
               variant="ghost"
               onPress={() => {
                 setPassword('');

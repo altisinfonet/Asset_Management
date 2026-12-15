@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { t } from '@/i18n';
 import { type AccentName, DEFAULT_ACCENT, type ThemePreference } from '@/ui/theme';
 import { KEYS, type KeyValueStore, secureStore } from './storage';
 
@@ -8,21 +9,78 @@ import { KEYS, type KeyValueStore, secureStore } from './storage';
  * System and Violet-pink are the defaults (nothing stored). Not tied to the server or the sign-in:
  * changing server or signing out keeps them.
  */
-export const THEME_PREFERENCES: ReadonlyArray<{ value: ThemePreference; label: string }> = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
+/** The `label` of each option is read when it is shown (a getter), so it follows the language. */
+export const THEME_PREFERENCES: ReadonlyArray<{ value: ThemePreference; readonly label: string }> =
+  [
+    {
+      value: 'system',
+      get label() {
+        return t('me.appearance.themes.system');
+      },
+    },
+    {
+      value: 'light',
+      get label() {
+        return t('me.appearance.themes.light');
+      },
+    },
+    {
+      value: 'dark',
+      get label() {
+        return t('me.appearance.themes.dark');
+      },
+    },
+  ];
 
-export const ACCENTS: ReadonlyArray<{ value: AccentName; label: string }> = [
-  { value: 'violet-pink', label: 'Violet-pink' },
-  { value: 'teal', label: 'Teal' },
-  { value: 'blue', label: 'Blue' },
-  { value: 'orange', label: 'Orange' },
-  { value: 'green', label: 'Green' },
-  { value: 'rose', label: 'Rose' },
-  { value: 'purple', label: 'Purple' },
-  { value: 'graphite', label: 'Graphite' },
+export const ACCENTS: ReadonlyArray<{ value: AccentName; readonly label: string }> = [
+  {
+    value: 'violet-pink',
+    get label() {
+      return t('me.appearance.accents.violetPink');
+    },
+  },
+  {
+    value: 'teal',
+    get label() {
+      return t('me.appearance.accents.teal');
+    },
+  },
+  {
+    value: 'blue',
+    get label() {
+      return t('me.appearance.accents.blue');
+    },
+  },
+  {
+    value: 'orange',
+    get label() {
+      return t('me.appearance.accents.orange');
+    },
+  },
+  {
+    value: 'green',
+    get label() {
+      return t('me.appearance.accents.green');
+    },
+  },
+  {
+    value: 'rose',
+    get label() {
+      return t('me.appearance.accents.rose');
+    },
+  },
+  {
+    value: 'purple',
+    get label() {
+      return t('me.appearance.accents.purple');
+    },
+  },
+  {
+    value: 'graphite',
+    get label() {
+      return t('me.appearance.accents.graphite');
+    },
+  },
 ];
 
 /**

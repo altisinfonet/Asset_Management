@@ -3,6 +3,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Text as RNText, StyleSheet, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { BARCODE_TYPES, ScanGate } from '@/lib/scan';
 import { Chip } from './controls';
 import { Button, Icon, Text, TextField } from './kit';
@@ -23,6 +24,7 @@ export function StepNumber({
   size?: number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   return (
     <View
       accessible={false}
@@ -63,7 +65,7 @@ export function StepNumber({
             { fontSize: 13, color: state === 'current' ? t.colors.brand.on : t.colors.muted },
           ]}
         >
-          {String(n)}
+          {i18n.formatNumber(n)}
         </RNText>
       )}
     </View>
@@ -82,7 +84,7 @@ export function ScanStrip({
   hint,
   onCode,
   active = true,
-  manualLabel = 'Tag or code',
+  manualLabel,
   testID = 'strip',
   now = Date.now,
   step,
@@ -93,6 +95,7 @@ export function ScanStrip({
   onCode: (code: string, source: 'camera' | 'manual') => Promise<void> | void;
   /** The camera runs only while true (the screen is in front). */
   active?: boolean;
+  /** The label of the typed field; "Tag or code" when omitted. */
   manualLabel?: string;
   testID?: string;
   now?: () => number;
@@ -100,6 +103,7 @@ export function ScanStrip({
   step?: number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -135,7 +139,7 @@ export function ScanStrip({
         <View
           accessible
           accessibilityRole="header"
-          accessibilityLabel={`${step}. ${label}`}
+          accessibilityLabel={`${i18n.formatNumber(step)}. ${label}`}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
         >
           <StepNumber n={step} />
@@ -167,7 +171,7 @@ export function ScanStrip({
               enableTorch={torch}
               barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
               onBarcodeScanned={busy ? undefined : ({ data }) => void handle(data, 'camera')}
-              accessibilityLabel="Camera viewfinder"
+              accessibilityLabel={i18n.t('scan.camera.viewfinder')}
             />
           ) : null}
           <View pointerEvents="none" style={styles.center}>
@@ -181,18 +185,16 @@ export function ScanStrip({
               />
             </View>
             <RNText style={[t.text.caption, t.font.medium, styles.hint]}>
-              {busy ? 'Working…' : 'Point at the next label'}
+              {busy ? i18n.t('scan.strip.working') : i18n.t('scan.strip.next')}
             </RNText>
           </View>
         </View>
       ) : permission ? (
         <View style={{ gap: t.space[2] }}>
-          <Text muted>
-            The camera reads the labels one after another. Allow it, or type each code below.
-          </Text>
+          <Text muted>{i18n.t('scan.strip.intro')}</Text>
           {permission.canAskAgain ? (
             <Button
-              label="Allow camera"
+              label={i18n.t('scan.permission.allow')}
               variant="secondary"
               icon="camera"
               onPress={() => void requestPermission()}
@@ -200,7 +202,7 @@ export function ScanStrip({
             />
           ) : (
             <Button
-              label="Open settings"
+              label={i18n.t('common.openSettings')}
               variant="secondary"
               icon="settings"
               onPress={() => void Linking.openSettings()}
@@ -212,16 +214,16 @@ export function ScanStrip({
       {granted ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
           <Chip
-            label={torch ? 'Light on' : 'Light'}
+            label={torch ? i18n.t('scan.camera.lightOn') : i18n.t('scan.camera.light')}
             selected={torch}
             onPress={() => setTorch((on) => !on)}
-            accessibilityHint="Turns the phone's light on or off"
+            accessibilityHint={i18n.t('scan.camera.torchHint')}
             testID={`${testID}-torch`}
           />
         </View>
       ) : null}
       <TextField
-        label={manualLabel}
+        label={manualLabel ?? i18n.t('scan.strip.manualLabel')}
         value={typed}
         onChangeText={setTyped}
         autoCapitalize="characters"
@@ -233,7 +235,7 @@ export function ScanStrip({
         testID={`${testID}-code`}
       />
       <Button
-        label="Add"
+        label={i18n.t('scan.strip.add')}
         variant="secondary"
         size="regular"
         icon="plus"

@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { type AssetCard, cardFromResolve, formatDay } from '@/lib/asset-card';
 import { dateAfter, today } from '@/lib/custody';
 import { type FileUploader, listStatuses, type StatusLabel } from '@/lib/custody-api';
@@ -106,6 +107,7 @@ export function RepairScreen({
   takePicture?: () => Promise<Picture | null>;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [card, setCard] = useState<AssetCard | null>(start ?? null);
   const [statuses, setStatuses] = useState<StatusLabel[]>([]);
   const [repair, setRepair] = useState<{ repair: Repair; etag: string | null } | null>(null);
@@ -248,7 +250,7 @@ export function RepairScreen({
 
   const header = (
     <SheetHeader
-      title={mode === 'open' ? 'Log repair' : 'Close repair'}
+      title={mode === 'open' ? i18n.t('repairs.title.open') : i18n.t('repairs.title.close')}
       tag={card?.tag ?? code}
       onCancel={onClose}
       cancelTestID="repair-cancel"
@@ -264,12 +266,12 @@ export function RepairScreen({
           <DoneMark />
           <View style={{ alignItems: 'center', gap: t.space[2] }}>
             <Text variant="display" testID="repair-done-title" style={{ textAlign: 'center' }}>
-              {mode === 'open' ? 'Repair logged' : 'Repair closed'}
+              {mode === 'open' ? i18n.t('repairs.done.logged') : i18n.t('repairs.done.closed')}
             </Text>
             <Text testID="repair-done-line" style={{ textAlign: 'center' }}>
               {mode === 'open'
-                ? `Repair logged for ${card?.tag ?? code}.`
-                : `The repair of ${card?.tag ?? code} is closed.`}
+                ? i18n.t('repairs.done.loggedFor', { tag: card?.tag ?? code })
+                : i18n.t('repairs.done.closedLine', { tag: card?.tag ?? code })}
             </Text>
           </View>
         </View>
@@ -279,10 +281,10 @@ export function RepairScreen({
           </Banner>
         ))}
         {photos.photos.some((p) => p.status === 'scanning') ? (
-          <Text muted>The photo is being checked for viruses; it shows once it is clean.</Text>
+          <Text muted>{i18n.t('repairs.done.scanning')}</Text>
         ) : null}
         <View style={{ flexGrow: 1 }} />
-        <Button label="Done" onPress={onClose} testID="repair-close-done" />
+        <Button label={i18n.t('common.done')} onPress={onClose} testID="repair-close-done" />
       </Screen>
     );
   }
@@ -292,26 +294,26 @@ export function RepairScreen({
     return (
       <Screen testID="repair-queued">
         {!entry ? (
-          <Banner tone="success" title="Sent" testID="repair-queued-sent">
-            {`${step.summary}: done.`}
+          <Banner tone="success" title={i18n.t('repairs.queued.sent')} testID="repair-queued-sent">
+            {i18n.t('repairs.queued.sentLine', { summary: step.summary })}
           </Banner>
         ) : entry.state === 'failed' ? (
-          <Banner tone="danger" title={entry.error?.title ?? 'Failed'}>
+          <Banner tone="danger" title={entry.error?.title ?? i18n.t('repairs.queued.failed')}>
             {entry.error?.body ?? ''}
           </Banner>
         ) : (
           <Banner
             tone="warning"
-            title="Could not reach the server"
+            title={i18n.t('common.offline.title')}
             icon="wifi-off"
             testID="repair-queued-banner"
           >
-            {`Saved, will retry: ${step.summary}. It is sent when the connection is back; nothing is applied twice.`}
+            {i18n.t('repairs.queued.waiting', { summary: step.summary })}
           </Banner>
         )}
         {entry && entry.state !== 'failed' ? (
           <Button
-            label="Retry now"
+            label={i18n.t('common.retryNow')}
             variant="secondary"
             icon="refresh-cw"
             onPress={() => void outbox.drain()}
@@ -320,7 +322,12 @@ export function RepairScreen({
           />
         ) : null}
         <View style={{ flexGrow: 1 }} />
-        <Button label="Done" variant="secondary" onPress={onClose} testID="repair-close-done" />
+        <Button
+          label={i18n.t('common.done')}
+          variant="secondary"
+          onPress={onClose}
+          testID="repair-close-done"
+        />
       </Screen>
     );
   }
@@ -330,17 +337,18 @@ export function RepairScreen({
       <SheetScreen testID="repair-screen">
         {header}
         {loadFailed === 'offline' ? (
-          <Banner tone="warning" title="No connection to the server" testID="repair-offline">
-            {mode === 'close'
-              ? 'A repair is closed with its latest version, which needs the connection. Try again when it is back.'
-              : 'Open the asset again once the connection is back.'}
+          <Banner tone="warning" title={i18n.t('repairs.offline.title')} testID="repair-offline">
+            {mode === 'close' ? i18n.t('repairs.offline.close') : i18n.t('repairs.offline.open')}
           </Banner>
         ) : loadFailed ? (
-          <Banner tone="warning" title="Could not open this" testID="repair-missing">
-            The asset or the repair may have been removed or be outside your locations.
+          <Banner tone="warning" title={i18n.t('repairs.missing.title')} testID="repair-missing">
+            {i18n.t('repairs.missing.body')}
           </Banner>
         ) : (
-          <ActivityIndicator accessibilityLabel="Loading" color={t.colors.primary.solid} />
+          <ActivityIndicator
+            accessibilityLabel={i18n.t('repairs.loading')}
+            color={t.colors.primary.solid}
+          />
         )}
       </SheetScreen>
     );
@@ -361,14 +369,23 @@ export function RepairScreen({
         line={
           <>
             {card.status ? (
-              <Text variant="caption" muted>{`Status: ${card.status.name}`}</Text>
+              <Text variant="caption" muted>
+                {i18n.t('repairs.status', { name: card.status.name })}
+              </Text>
             ) : null}
             {mode === 'close' && repair ? (
-              <Text
-                variant="caption"
-                muted
-                testID="repair-what"
-              >{`${repair.repair.title} · reported ${formatDay(instantDay(repair.repair.reported_at))}${repair.repair.cost ? ` · quoted ${formatMoney(repair.repair.cost)}` : ''}`}</Text>
+              <Text variant="caption" muted testID="repair-what">
+                {repair.repair.cost
+                  ? i18n.t('repairs.summaryQuoted', {
+                      title: repair.repair.title,
+                      date: formatDay(instantDay(repair.repair.reported_at)),
+                      cost: formatMoney(repair.repair.cost),
+                    })
+                  : i18n.t('repairs.summary', {
+                      title: repair.repair.title,
+                      date: formatDay(instantDay(repair.repair.reported_at)),
+                    })}
+              </Text>
             ) : null}
           </>
         }
@@ -386,13 +403,17 @@ export function RepairScreen({
 
       {!canOpen ? (
         <>
-          <Banner tone="info" title="Not possible now" testID="repair-not-allowed">
+          <Banner
+            tone="info"
+            title={i18n.t('repairs.notPossible.title')}
+            testID="repair-not-allowed"
+          >
             {card.holder
-              ? `${card.tag} is checked out to ${card.holder.name}. Check it in first; the check-in offers Log a repair.`
-              : 'A repair cannot be opened for this asset in its current state or with your role.'}
+              ? i18n.t('repairs.notPossible.checkedOut', { tag: card.tag, name: card.holder.name })
+              : i18n.t('repairs.notPossible.cannot')}
           </Banner>
           <Button
-            label="Back to the card"
+            label={i18n.t('repairs.notPossible.back')}
             variant="secondary"
             onPress={onClose}
             testID="repair-back"
@@ -401,8 +422,10 @@ export function RepairScreen({
       ) : (
         <>
           <TextField
-            label={mode === 'open' ? 'Date' : 'Finished on'}
-            hint="YYYY-MM-DD"
+            label={
+              mode === 'open' ? i18n.t('repairs.form.date') : i18n.t('repairs.form.finishedOn')
+            }
+            hint={i18n.t('repairs.form.dateHint')}
             value={date}
             onChangeText={setDate}
             keyboardType="numbers-and-punctuation"
@@ -412,13 +435,13 @@ export function RepairScreen({
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
             <Chip
-              label="Today"
+              label={i18n.t('repairs.form.today')}
               selected={date === today()}
               onPress={() => setDate(today())}
               testID="repair-date-today"
             />
             <Chip
-              label="Yesterday"
+              label={i18n.t('repairs.form.yesterday')}
               selected={date === dateAfter({ days: -1 })}
               onPress={() => setDate(dateAfter({ days: -1 }))}
               testID="repair-date-yesterday"
@@ -426,8 +449,8 @@ export function RepairScreen({
           </View>
           {mode === 'open' ? (
             <TextField
-              label="What happened"
-              hint='For example "Cracked screen, replace".'
+              label={i18n.t('repairs.form.what')}
+              hint={i18n.t('repairs.form.whatHint')}
               value={what}
               onChangeText={setWhat}
               maxLength={TITLE_MAX}
@@ -436,7 +459,9 @@ export function RepairScreen({
             />
           ) : null}
           <TextField
-            label={mode === 'open' ? 'Details (optional)' : 'What was done (optional)'}
+            label={
+              mode === 'open' ? i18n.t('repairs.form.details') : i18n.t('repairs.form.resolution')
+            }
             value={details}
             onChangeText={setDetails}
             multiline
@@ -445,8 +470,14 @@ export function RepairScreen({
             testID="repair-details"
           />
           <TextField
-            label={mode === 'open' ? 'Quoted cost (optional)' : 'Final cost (optional)'}
-            hint={`In ${money}.${mode === 'open' ? ' You can change it when you close the repair.' : ''}`}
+            label={
+              mode === 'open' ? i18n.t('repairs.form.quotedCost') : i18n.t('repairs.form.finalCost')
+            }
+            hint={
+              mode === 'open'
+                ? i18n.t('repairs.form.costHintOpen', { currency: money })
+                : i18n.t('repairs.form.costHint', { currency: money })
+            }
             value={cost}
             onChangeText={setCost}
             keyboardType="decimal-pad"
@@ -456,10 +487,10 @@ export function RepairScreen({
           />
           {mode === 'open' && inRepair.length > 0 ? (
             <Segmented
-              label="Asset status while it is being repaired"
+              label={i18n.t('repairs.form.statusWhile')}
               options={[
                 ...inRepair.map((s) => ({ value: s.id, label: s.name })),
-                { value: '', label: 'Keep its current status' },
+                { value: '', label: i18n.t('repairs.form.keepStatus') },
               ]}
               value={statusId}
               onChange={(v) => {
@@ -471,9 +502,9 @@ export function RepairScreen({
           ) : null}
           {mode === 'close' ? (
             <Segmented
-              label="Asset status when done"
+              label={i18n.t('repairs.form.statusWhenDone')}
               options={[
-                { value: '', label: 'The status it had before' },
+                { value: '', label: i18n.t('repairs.form.statusBefore') },
                 ...ready.map((s) => ({ value: s.id, label: s.name })),
               ]}
               value={statusId}
@@ -495,12 +526,18 @@ export function RepairScreen({
           />
           {photos.uploading || photos.busy ? (
             <Text muted testID="repair-waiting-photo">
-              Waiting for the photo to finish
+              {i18n.t('repairs.form.waitingPhoto')}
             </Text>
           ) : null}
           <View style={{ flexGrow: 1 }} />
           <Button
-            label={sending ? 'Saving…' : mode === 'open' ? 'Save' : 'Close repair'}
+            label={
+              sending
+                ? i18n.t('repairs.form.saving')
+                : mode === 'open'
+                  ? i18n.t('repairs.form.save')
+                  : i18n.t('repairs.form.close')
+            }
             onPress={() => void submit()}
             loading={sending}
             disabled={photos.uploading || photos.busy}

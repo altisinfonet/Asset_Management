@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import type { BulkItem } from './actions';
-import { isLabelCode, knownTag, SCANNED_LABEL } from './label-names';
+import { isLabelCode, knownTag, scannedLabel } from './label-names';
 import type { DraftAction } from './outbox';
 import { type Loan, type LoanerPool, type Person, pickBorrower } from './loans';
 
@@ -81,12 +82,12 @@ export function scannedDevice(code: string): DeviceRef {
 
 /** The device in a sentence: its tag, or "the scanned label" while the tag is not known. */
 export function deviceName(device: DeviceRef): string {
-  return device.tag || SCANNED_LABEL;
+  return device.tag || scannedLabel();
 }
 
 /** The device as the object of a queued action: "AT-00311", or "the device of the scanned label". */
 function deviceObject(device: DeviceRef): string {
-  return device.tag || `the device of ${SCANNED_LABEL}`;
+  return device.tag || t('loans.summary.deviceOfLabel', { label: scannedLabel() });
 }
 
 /** One scanned device lent to the borrower (`quick-checkout`, one code, the key made at the scan). */
@@ -105,7 +106,7 @@ export function loanDraft(args: {
     assetId: args.device.id ?? `code:${args.code}`,
     assetTag: args.device.tag,
     labelCode: args.device.labelCode,
-    summary: `Lend ${deviceObject(args.device)} to ${args.personName}`,
+    summary: t('loans.summary.lend', { device: deviceObject(args.device), name: args.personName }),
     body: { person_id: args.personId, codes: [args.code], expected_return: args.due },
     key: args.key,
     ifMatch: null,
@@ -128,7 +129,7 @@ export function nextDraft(args: {
     assetId: `pool:${args.poolId}`,
     assetTag: args.poolName,
     labelCode: null,
-    summary: `Lend the next available device of ${args.poolName} to ${args.personName}`,
+    summary: t('loans.summary.lendNext', { pool: args.poolName, name: args.personName }),
     body: { person_id: args.personId, expected_return: args.due },
     key: args.key,
     ifMatch: null,
@@ -143,7 +144,7 @@ export function returnDraft(args: { code: string; device: DeviceRef; key: string
     assetId: args.device.id ?? `code:${args.code}`,
     assetTag: args.device.tag,
     labelCode: args.device.labelCode,
-    summary: `Return ${deviceObject(args.device)}`,
+    summary: t('loans.summary.return', { device: deviceObject(args.device) }),
     body: { codes: [args.code] },
     key: args.key,
     ifMatch: null,

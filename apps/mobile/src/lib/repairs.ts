@@ -1,4 +1,5 @@
 import type { components } from '@assettracker/api-client';
+import { i18n, t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { isValidDay, today } from './custody';
 import { OFFLINE_TEXT, problemOf } from './problem';
@@ -54,9 +55,21 @@ export function moneyInputValue(money: Money | null | undefined): string {
   return (money.amount_minor / 10 ** digits).toFixed(digits);
 }
 
-/** "USD 64.00" (no locale-specific symbol: the same text on every phone). */
+/**
+ * "USD 64.00": the currency code and the amount in the person's digits and decimal mark, with the currency's
+ * own decimals and no symbol (the same words on every phone, whatever the currency).
+ */
 export function formatMoney(money: Money | null | undefined): string {
-  return money ? `${money.currency} ${moneyInputValue(money)}` : '';
+  if (!money) return '';
+  const digits = minorDigits(money.currency);
+  return t('repairs.money', {
+    currency: money.currency,
+    amount: i18n().formatNumber(money.amount_minor / 10 ** digits, {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+      useGrouping: false,
+    }),
+  });
 }
 
 /** A calendar day as the instant the API stores (noon UTC, so it stays that day everywhere). */
@@ -68,18 +81,35 @@ export function dayToInstant(day: string): string {
 export const isOpen = (r: Pick<Repair, 'status'>): boolean =>
   r.status === 'open' || r.status === 'in_progress';
 
+// getters: read in the language of the moment, never frozen at import (0.8.0)
 export const STATUS_LABELS: Record<NonNullable<Repair['status']>, string> = {
-  open: 'Open',
-  in_progress: 'In progress',
-  completed: 'Done',
-  cancelled: 'Cancelled',
+  get open() {
+    return t('repairs.statusLabel.open');
+  },
+  get in_progress() {
+    return t('repairs.statusLabel.in_progress');
+  },
+  get completed() {
+    return t('repairs.statusLabel.completed');
+  },
+  get cancelled() {
+    return t('repairs.statusLabel.cancelled');
+  },
 };
 
 export const KIND_LABELS: Record<NonNullable<Repair['kind']>, string> = {
-  repair: 'Repair',
-  maintenance: 'Maintenance',
-  inspection: 'Inspection',
-  upgrade: 'Upgrade',
+  get repair() {
+    return t('repairs.kind.repair');
+  },
+  get maintenance() {
+    return t('repairs.kind.maintenance');
+  },
+  get inspection() {
+    return t('repairs.kind.inspection');
+  },
+  get upgrade() {
+    return t('repairs.kind.upgrade');
+  },
 };
 
 export type FieldErrors = Record<string, string>;
@@ -103,22 +133,26 @@ export interface CloseForm {
   statusId: string;
 }
 
+/** "At most 200 characters." (the number as typed, no thousands separator). */
+function atMost(max: number): string {
+  return t('repairs.validation.atMost', {
+    max: i18n().formatNumber(max, { useGrouping: false }),
+  });
+}
+
 function checkDay(value: string, errors: FieldErrors, key: string, now: Date, notBefore?: string) {
-  if (!value) errors[key] = 'Choose a date.';
-  else if (!isValidDay(value))
-    errors[key] = 'Enter the date as YYYY-MM-DD, for example 2026-12-02.';
-  else if (value > today(now)) errors[key] = 'The date cannot be in the future.';
-  else if (notBefore && value < notBefore)
-    errors[key] = 'The date cannot be before the repair was reported.';
+  if (!value) errors[key] = t('repairs.validation.chooseDate');
+  else if (!isValidDay(value)) errors[key] = t('repairs.validation.dateFormat');
+  else if (value > today(now)) errors[key] = t('repairs.validation.future');
+  else if (notBefore && value < notBefore) errors[key] = t('repairs.validation.beforeReported');
 }
 
 export function validateLog(form: LogForm, currency: string, now: Date = new Date()): FieldErrors {
   const errors: FieldErrors = {};
-  if (!form.what.trim()) errors.title = 'Describe what needs doing.';
-  else if (form.what.trim().length > TITLE_MAX) errors.title = `At most ${TITLE_MAX} characters.`;
-  if (form.details.trim().length > DETAILS_MAX)
-    errors.description = `At most ${DETAILS_MAX} characters.`;
-  if (parseMoney(form.cost, currency) === 'invalid') errors.cost = 'Enter an amount such as 64.00.';
+  if (!form.what.trim()) errors.title = t('repairs.validation.describe');
+  else if (form.what.trim().length > TITLE_MAX) errors.title = atMost(TITLE_MAX);
+  if (form.details.trim().length > DETAILS_MAX) errors.description = atMost(DETAILS_MAX);
+  if (parseMoney(form.cost, currency) === 'invalid') errors.cost = t('repairs.validation.amount');
   checkDay(form.date, errors, 'reported_at', now);
   return errors;
 }
@@ -131,8 +165,8 @@ export function validateClose(
 ): FieldErrors {
   const errors: FieldErrors = {};
   if (form.resolution.trim().length > RESOLUTION_MAX)
-    errors.resolution_notes = `At most ${RESOLUTION_MAX} characters.`;
-  if (parseMoney(form.cost, currency) === 'invalid') errors.cost = 'Enter an amount such as 64.00.';
+    errors.resolution_notes = atMost(RESOLUTION_MAX);
+  if (parseMoney(form.cost, currency) === 'invalid') errors.cost = t('repairs.validation.amount');
   checkDay(
     form.date,
     errors,
@@ -176,49 +210,70 @@ export function explainRepairFailure(err: unknown): {
 } {
   if (err instanceof NetworkError) return OFFLINE_TEXT;
   const p = problemOf(err);
-  if (!p) return { title: 'Something went wrong', body: 'Try again.' };
-  if (p.code === 'idempotency-key-in-flight')
-    return {
-      title: 'Still being processed',
-      body: 'The server is still working on this request. It is tried again shortly; nothing is applied twice.',
-    };
-  if (p.code === 'asset-already-checked-out')
-    return {
-      title: 'Checked out',
-      body: 'The asset is checked out. Check it in first; the check-in offers Log a repair.',
-      conflict: true,
-    };
+  if (!p) return failure('generic');
+  if (p.code === 'idempotency-key-in-flight') return failure('inFlight');
+  if (p.code === 'asset-already-checked-out') return { ...failure('checkedOut'), conflict: true };
   switch (p.status) {
     case 412:
-      return {
-        title: 'This repair was changed',
-        body: 'Someone changed the repair after you opened it. It has been reloaded; check and try again.',
-        conflict: true,
-      };
+      return { ...failure('changed'), conflict: true };
     case 409:
       return {
-        title: 'Not possible now',
-        body: p.detail ?? 'The repair or the asset changed.',
+        title: t('repairs.failure.notPossible.title'),
+        body: p.detail ?? t('repairs.failure.notPossible.body'),
         conflict: true,
       };
     case 403:
-      return {
-        title: 'Not allowed',
-        body: 'Your role does not allow repairs. Ask an administrator if you need it.',
-      };
+      return failure('forbidden');
     case 404:
-      return {
-        title: 'Not found',
-        body: 'This asset or repair does not exist or is outside your locations.',
-      };
+      return failure('notFound');
     case 422:
-      return { title: 'Check the form', body: p.detail ?? 'Some fields need attention.' };
+      return {
+        title: t('repairs.failure.invalid.title'),
+        body: p.detail ?? t('repairs.failure.invalid.body'),
+      };
     case 401:
-      return { title: 'Signed out', body: 'Your sign-in ended. Sign in again.' };
+      return failure('signedOut');
     default:
       return {
-        title: 'The server could not do this',
-        body: `It answered ${p.status}. Try again; nothing is applied twice.`,
+        title: t('repairs.failure.server.title'),
+        body: t('repairs.failure.server.body', { status: p.status }),
+      };
+  }
+}
+
+/** The title and body of one refusal (keys written out in full so the check can see them). */
+function failure(
+  kind: 'generic' | 'inFlight' | 'checkedOut' | 'changed' | 'forbidden' | 'notFound' | 'signedOut',
+): { title: string; body: string } {
+  switch (kind) {
+    case 'generic':
+      return { title: t('repairs.failure.generic.title'), body: t('repairs.failure.generic.body') };
+    case 'inFlight':
+      return {
+        title: t('repairs.failure.inFlight.title'),
+        body: t('repairs.failure.inFlight.body'),
+      };
+    case 'checkedOut':
+      return {
+        title: t('repairs.failure.checkedOut.title'),
+        body: t('repairs.failure.checkedOut.body'),
+      };
+    case 'changed':
+      return { title: t('repairs.failure.changed.title'), body: t('repairs.failure.changed.body') };
+    case 'forbidden':
+      return {
+        title: t('repairs.failure.forbidden.title'),
+        body: t('repairs.failure.forbidden.body'),
+      };
+    case 'notFound':
+      return {
+        title: t('repairs.failure.notFound.title'),
+        body: t('repairs.failure.notFound.body'),
+      };
+    case 'signedOut':
+      return {
+        title: t('repairs.failure.signedOut.title'),
+        body: t('repairs.failure.signedOut.body'),
       };
   }
 }
@@ -228,7 +283,7 @@ export function repairFieldErrors(err: unknown): FieldErrors {
   const out: FieldErrors = {};
   for (const e of problemOf(err)?.errors ?? []) {
     if (e.pointer)
-      out[e.pointer.replace(/^\//, '').split('/')[0]!] = e.message ?? 'Check this field.';
+      out[e.pointer.replace(/^\//, '').split('/')[0]!] = e.message ?? t('repairs.validation.field');
   }
   return out;
 }

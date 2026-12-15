@@ -138,7 +138,7 @@ test.describe('people and assets', () => {
   }) => {
     await page.goto('/assets/new');
     await choose(page, page.getByRole('combobox', { name: /^Category/ }), 'Projector');
-    await page.getByRole('spinbutton', { name: 'Lamp hours' }).fill('10');
+    await page.getByRole('textbox', { name: 'Lamp hours' }).fill('10');
     await expect(
       page.getByText('Who owns or pays for it. Where it is stays Location.'),
     ).toBeVisible();

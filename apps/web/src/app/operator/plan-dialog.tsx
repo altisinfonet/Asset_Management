@@ -19,7 +19,9 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
+import { formatByteUnit } from '@/lib/bytes';
 import { storageSize, uiErrorText } from '@/lib/error-text';
+import { numberInputValue, parseDecimal } from '@/lib/number-input';
 import {
   operatorApi,
   toOperatorError,
@@ -79,7 +81,7 @@ const GB = 1024 ** 3;
 const PLAN_STORAGE_GB: Record<PlanKey, number> = { free: 1, starter: 10, pro: 50, enterprise: 250 };
 const PLAN_RETENTION: Record<PlanKey, number> = { free: 1, starter: 12, pro: 36, enterprise: 36 };
 
-function toForm(detail: OperatorPlanDetail): FormState {
+function toForm(detail: OperatorPlanDetail, locale: string): FormState {
   return {
     plan_key: detail.plan_key,
     payment: detail.payment,
@@ -91,21 +93,30 @@ function toForm(detail: OperatorPlanDetail): FormState {
     grace_days: detail.grace_days === null ? '' : String(detail.grace_days),
     note: detail.note ?? '',
     storage_gb:
-      detail.storage_limit_bytes === null
-        ? ''
-        : String(Math.round((detail.storage_limit_bytes / GB) * 100) / 100),
+      detail.storage_limit_bytes === null ? '' : gigabytesText(detail.storage_limit_bytes, locale),
     audit_months:
       detail.audit_retention_months === null ? '' : String(detail.audit_retention_months),
   };
 }
 
-/** ED-81: GB typed by the operator ("250", "0.5") as bytes; blank is null, anything else undefined. */
-function gigabytes(value: string): number | null | undefined {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) return undefined;
-  const gb = Number(trimmed);
-  return gb <= 102_400 ? Math.round(gb * GB) : undefined;
+/** The largest storage override the operator can type, in GB. */
+const MAX_STORAGE_GB = 102_400;
+
+/** Bytes as the editable GB of the field, in the operator's regional format ("0.5", "0,5" in de-DE). */
+function gigabytesText(bytes: number, locale: string): string {
+  const gb = Math.round((bytes / GB) * 100) / 100;
+  return numberInputValue(gb, locale, Number.isInteger(gb) ? 0 : 2);
+}
+
+/**
+ * ED-81: GB typed by the operator ("250", "0.5"; "0,5" in de-DE: the regional format, 0.8.2) as bytes; blank is
+ * null, anything else undefined.
+ */
+function gigabytes(value: string, locale: string): number | null | undefined {
+  const gb = parseDecimal(value, locale, 2);
+  if (gb === null) return null;
+  if (gb === 'invalid') return undefined;
+  return gb <= MAX_STORAGE_GB ? Math.round(gb * GB) : undefined;
 }
 
 /** A blank field is null; otherwise a whole number, or undefined when it is not one. */
@@ -238,7 +249,7 @@ export function PlanDialog({
       .plan(id, controller.signal)
       .then((d) => {
         setDetail(d);
-        setForm(toForm(d));
+        setForm(toForm(d, locale));
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -246,7 +257,7 @@ export function PlanDialog({
         if (!onSessionEnded(ui)) setLoadError(ui);
       });
     return () => controller.abort();
-  }, [id, onSessionEnded]);
+  }, [id, onSessionEnded, locale]);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => (current ? { ...current, [key]: value } : current));
@@ -261,9 +272,12 @@ export function PlanDialog({
     if (assetLimit === undefined) found.asset_limit = t('operatorPlan.numberInvalid');
     if (userLimit === undefined) found.user_limit = t('operatorPlan.numberInvalid');
     if (grace === undefined) found.grace_days = t('operatorPlan.numberInvalid');
-    const storage = gigabytes(form.storage_gb);
+    const storage = gigabytes(form.storage_gb, locale);
     const auditMonths = wholeNumber(form.audit_months);
-    if (storage === undefined) found.storage_limit_bytes = t('operatorPlan.gbInvalid');
+    if (storage === undefined)
+      found.storage_limit_bytes = t('operatorPlan.gbInvalid', {
+        max: formatNumber(MAX_STORAGE_GB),
+      });
     if (
       auditMonths === undefined ||
       (auditMonths !== null && (auditMonths < 1 || auditMonths > 120))
@@ -289,7 +303,7 @@ export function PlanDialog({
     try {
       const saved = await operatorApi.setPlan(id, body);
       setDetail(saved);
-      setForm(toForm(saved));
+      setForm(toForm(saved, locale));
       onSaved(saved);
     } catch (err) {
       const ui = toOperatorError(err);
@@ -476,7 +490,7 @@ export function PlanDialog({
               <Field
                 label={t('operatorPlan.storageLimit')}
                 hint={t('operatorPlan.storageLimitHint', {
-                  size: `${PLAN_STORAGE_GB[form.plan_key]} GB`,
+                  size: formatByteUnit(PLAN_STORAGE_GB[form.plan_key], 'gigabyte', locale),
                 })}
                 error={errors.storage_limit_bytes}
               >

@@ -23,7 +23,13 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
 import { uiErrorText } from '@/lib/error-text';
-import { formatPrice, moneyInputValue, parseMoney } from '@/lib/money';
+import {
+  formatPrice,
+  moneyExample,
+  moneyInputValue,
+  moneyProblemText,
+  parseMoney,
+} from '@/lib/money';
 import { toOperatorError } from '@/lib/operator/api';
 import {
   PRICE_SLOTS,
@@ -273,7 +279,7 @@ function PriceDialog({
   onSaved: (result: Awaited<ReturnType<typeof pricesApi.setCurrency>>) => void;
   onSessionEnded: (ui: UiError) => boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [shown, setShown] = useState(editing);
   const [currency, setCurrency] = useState('');
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -291,7 +297,7 @@ function PriceDialog({
           const p = c ? priceIn(list, c, s.plan, s.interval) : undefined;
           return [
             slotKey(s),
-            p ? moneyInputValue({ amount_minor: p.amount, currency: p.currency }) : '',
+            p ? moneyInputValue({ amount_minor: p.amount, currency: p.currency }, locale) : '',
           ];
         }),
       ),
@@ -311,9 +317,12 @@ function PriceDialog({
       found.currency = t('operatorPrices.dialog.currencyExists', { currency: cur });
     const prices: Record<string, Record<string, number | null>> = { starter: {}, pro: {} };
     for (const s of PRICE_SLOTS) {
-      const parsed = CURRENCY.test(cur) ? parseMoney(amounts[slotKey(s)] ?? '', cur) : null;
+      const typed = amounts[slotKey(s)] ?? '';
+      // in the operator's regional format (0.8.2): "39,00" in de-DE
+      const parsed = CURRENCY.test(cur) ? parseMoney(typed, cur, locale) : null;
       if (parsed === 'invalid' || (parsed && parsed.amount_minor <= 0)) {
-        found[slotKey(s)] = t('operatorPrices.dialog.amountInvalid');
+        found[slotKey(s)] =
+          moneyProblemText(t, typed, cur, locale) ?? t('operatorPrices.dialog.amountInvalid');
       } else {
         prices[s.plan]![s.interval] = parsed ? parsed.amount_minor : null;
       }
@@ -390,8 +399,17 @@ function PriceDialog({
             {PRICE_SLOTS.map((s) => (
               <Field
                 key={slotKey(s)}
-                label={`${t(`operatorPrices.slots.${s.plan}_${s.interval}`)}${CURRENCY.test(cur) ? ` (${cur})` : ''}`}
-                hint={t('operatorPrices.dialog.amountHint')}
+                label={
+                  CURRENCY.test(cur)
+                    ? t('operatorPrices.dialog.slotIn', {
+                        slot: t(`operatorPrices.slots.${s.plan}_${s.interval}`),
+                        currency: cur,
+                      })
+                    : t(`operatorPrices.slots.${s.plan}_${s.interval}`)
+                }
+                hint={t('operatorPrices.dialog.amountHint', {
+                  example: moneyExample(CURRENCY.test(cur) ? cur : 'USD', locale),
+                })}
                 error={errors[slotKey(s)]}
               >
                 {(control) => (

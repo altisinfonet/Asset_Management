@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n';
 import type { CustomFieldDef } from './types';
+import { numberInputValue, parseDecimal } from '@/lib/number-input';
 
 /**
  * Custom field values. The API stores them in `asset.custom_data` keyed by the definition's `key`
@@ -26,10 +27,35 @@ export function emptyRaw(def: Pick<CustomFieldDef, 'data_type'>): RawValue {
   return '';
 }
 
-/** API value -> what the form control edits. */
-export function toRaw(def: Pick<CustomFieldDef, 'data_type'>, value: unknown): RawValue {
+/** The most decimals a number field takes as typed. */
+const NUMBER_DECIMALS = 6;
+
+/** Decimals a number has as JavaScript writes it ("12.5" has 1; an exponent form gets the most). */
+function decimalsOf(value: number): number {
+  const text = String(value);
+  return /e/i.test(text) ? NUMBER_DECIMALS : (text.split('.')[1] ?? '').length;
+}
+
+/** A typed number field in the person's regional format (0.8.2: "12,5" in de-DE). */
+export function typedNumber(raw: RawValue, locale: string): number | null | 'invalid' {
+  return parseDecimal(String(raw), locale, NUMBER_DECIMALS, { negative: true });
+}
+
+/** A number as a number field's editable text in the person's regional format ("12,5" in de-DE). */
+export function numberText(value: number, locale: string): string {
+  return numberInputValue(value, locale, Math.min(decimalsOf(value), NUMBER_DECIMALS));
+}
+
+/** API value -> what the form control edits (a number in the person's regional format, `locale`). */
+export function toRaw(
+  def: Pick<CustomFieldDef, 'data_type'>,
+  value: unknown,
+  locale = 'en',
+): RawValue {
   if (value === undefined || value === null) return emptyRaw(def);
   switch (def.data_type) {
+    case 'number':
+      return typeof value === 'number' ? numberText(value, locale) : String(value);
     case 'boolean':
       return value === true;
     case 'multiselect':
@@ -54,11 +80,15 @@ export function isBlank(
 export function toApiValue(
   def: Pick<CustomFieldDef, 'data_type'>,
   raw: RawValue | undefined,
+  locale = 'en',
 ): string | number | boolean | string[] | undefined {
   if (raw === undefined) return undefined;
   if (def.data_type === 'boolean') return raw === true;
   if (isBlank(def, raw)) return undefined;
-  if (def.data_type === 'number') return Number(String(raw).replace(',', '.'));
+  if (def.data_type === 'number') {
+    const n = typedNumber(raw, locale);
+    return typeof n === 'number' ? n : undefined;
+  }
   if (def.data_type === 'multiselect') return raw as string[];
   return String(raw).trim();
 }
@@ -79,13 +109,14 @@ export type FieldProblem =
 export function validateRaw(
   def: Pick<CustomFieldDef, 'data_type' | 'required' | 'options' | 'validation'>,
   raw: RawValue | undefined,
+  locale = 'en',
 ): FieldProblem | undefined {
   if (isBlank(def, raw)) return def.required ? { key: 'required' } : undefined;
   const rules = rulesOf(def);
   switch (def.data_type) {
     case 'number': {
-      const n = Number(String(raw).replace(',', '.'));
-      if (!Number.isFinite(n)) return { key: 'number' };
+      const n = typedNumber(raw ?? '', locale);
+      if (typeof n !== 'number') return { key: 'number' };
       if (rules.min !== undefined && n < rules.min) return { key: 'min', min: rules.min };
       if (rules.max !== undefined && n > rules.max) return { key: 'max', max: rules.max };
       return undefined;

@@ -20,7 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
 import { uiErrorText } from '@/lib/error-text';
-import { formatPrice } from '@/lib/money';
+import { formatPrice, moneyExample, moneyProblemText, parseMoney } from '@/lib/money';
 import {
   operatorApi,
   toOperatorError,
@@ -31,11 +31,10 @@ import {
 
 const CODE = /^\d{6}$/;
 /** An amount typed in rupees ("1750", "1,750.50") as paise; undefined when it is not one. */
-export function amountInMinor(value: string): number | undefined {
-  const plain = value.replace(/[,\s]/g, '');
-  if (!/^\d+(\.\d{1,2})?$/.test(plain)) return undefined;
-  const minor = Math.round(Number(plain) * 100);
-  return minor >= 1 ? minor : undefined;
+export function amountInMinor(value: string, currency: string, locale: string): number | undefined {
+  // in the operator's regional format (0.8.2): "1.750,50" in de-DE, "1,750.50" in en-IN
+  const money = parseMoney(value, currency, locale);
+  return money && money !== 'invalid' && money.amount_minor >= 1 ? money.amount_minor : undefined;
 }
 
 /** A key per refund the dialog opens: a retry of the same request never refunds twice (the API's idempotency). */
@@ -271,13 +270,15 @@ function RefundForm({
   const [busy, setBusy] = useState(false);
   const left = payment.refundable_amount;
   const price = (minor: number) => formatPrice(minor, payment.currency, locale);
-  const partial = full ? undefined : amountInMinor(amount);
+  const partial = full ? undefined : amountInMinor(amount, payment.currency, locale);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found: Partial<Record<FieldKey, string>> = {};
     if (!full && (partial === undefined || partial > left)) {
-      found.amount = t('operatorRefunds.amountInvalid', { left: price(left) });
+      found.amount =
+        moneyProblemText(t, amount, payment.currency, locale) ??
+        t('operatorRefunds.amountInvalid', { left: price(left) });
     }
     if (reason.trim().length < 3) found.reason = t('operatorRefunds.reasonRequired');
     if (!CODE.test(code)) found.code = t('operatorPayments.code.invalid');
@@ -369,6 +370,7 @@ function RefundForm({
               <Input
                 name="amount"
                 inputMode="decimal"
+                placeholder={moneyExample(payment.currency, locale)}
                 className="w-48"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}

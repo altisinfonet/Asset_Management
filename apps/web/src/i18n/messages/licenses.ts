@@ -78,7 +78,6 @@ export const licensesMessages = {
       'Stored encrypted. Only people allowed to see keys can show it, and every time is recorded.',
     keyEditHint: 'Leave empty to keep the stored key, or type a new one.',
     removeKey: 'Remove the stored key',
-    costInvalid: 'Enter an amount like 1250.00.',
     create: 'Create licence',
     save: 'Save changes',
     created: '{name} created.',

@@ -480,7 +480,7 @@ export const planMessages = {
     partial: 'Part of it',
     amount: 'Amount ({currency}, GST included)',
     amountHint: 'At most {left}. The credit note splits the GST in the same proportion.',
-    amountInvalid: 'Enter an amount up to {left}, for example 1750 or 1750.50.',
+    amountInvalid: 'Enter an amount above zero and up to {left}.',
     reason: 'Reason',
     reasonHint: 'Shown in the operator audit log and on the credit note.',
     reasonRequired: 'Write why you refund (at least 3 characters).',
@@ -543,7 +543,7 @@ export const planMessages = {
     usage: 'Files: {used} of {limit}. Audit log kept up to {months}.',
     usageUnlimited: 'Files: {used} (no limit). Audit log kept up to {months}.',
     usagePending: 'A shorter audit retention ({months}) applies from {date}.',
-    gbInvalid: 'Enter a number of GB (up to 102,400), or leave it blank.',
+    gbInvalid: 'Enter a number of GB (up to {max}), or leave it blank.',
     monthsInvalid: 'Enter 1 to 120 months, or leave it blank.',
     subscription: {
       title: 'Subscription',

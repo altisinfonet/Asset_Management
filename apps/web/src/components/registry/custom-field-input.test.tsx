@@ -59,7 +59,7 @@ describe('CustomFieldInput renders one input per type', () => {
     expect(screen.getByRole('textbox', { name: 'Remarks (optional)' }).tagName).toBe('TEXTAREA');
   });
 
-  it('number carries min and max and uses a numeric input', () => {
+  it('number is a text input with the decimal keyboard (typed in the regional format, 0.8.2)', () => {
     render(
       <Controlled
         def={{
@@ -70,9 +70,9 @@ describe('CustomFieldInput renders one input per type', () => {
         }}
       />,
     );
-    const input = screen.getByRole('spinbutton', { name: 'Screen size (optional)' });
-    expect(input).toHaveAttribute('min', '5');
-    expect(input).toHaveAttribute('max', '20');
+    const input = screen.getByRole('textbox', { name: 'Screen size (optional)' });
+    expect(input).toHaveAttribute('inputmode', 'decimal');
+    expect(input).not.toHaveAttribute('type', 'number');
   });
 
   it('checkbox toggles a boolean', async () => {
@@ -192,7 +192,7 @@ describe('CustomFieldInput renders one input per type', () => {
         />
       </>,
     );
-    const input = screen.getByRole('spinbutton', { name: 'Screen size (optional)' });
+    const input = screen.getByRole('textbox', { name: 'Screen size (optional)' });
     expect(input).toBeInvalid();
     expect(input).toHaveAccessibleDescription(/Must be at most 20\..*Diagonal in inches\./);
     await expectNoA11yViolations(container);

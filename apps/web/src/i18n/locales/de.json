@@ -760,9 +760,6 @@
     "openExisting": "Dieses Asset öffnen",
     "summary_one": "{count} Feld muss überprüft werden",
     "summary_other": "{count} Felder müssen überprüft werden",
-    "errors": {
-      "cost": "Geben Sie einen Betrag ein, z. B. 289.00 (mit Dezimalpunkt)."
-    },
     "fieldNames": {
       "category_id": "Kategorie",
       "model_id": "Modell",
@@ -2247,7 +2244,6 @@
     "sharedHint": "Jede Einheit dieses Wareneingangs erhält diese Angaben.",
     "purchaseDate": "Kaufdatum",
     "cost": "Kaufpreis pro Einheit ({currency})",
-    "costError": "Geben Sie einen Betrag ein, z. B. 749.00 (mit Dezimalpunkt).",
     "supplier": "Lieferant",
     "orderNumber": "Bestellnummer",
     "location": "Standort",
@@ -2406,7 +2402,6 @@
     "errors": {
       "asset": "Wählen Sie das Asset aus.",
       "title": "Beschreiben Sie, was zu tun ist.",
-      "cost": "Geben Sie einen Betrag ein, z. B. 64.00 (mit Dezimalpunkt).",
       "date": "Wählen Sie ein Datum."
     }
   },
@@ -2432,7 +2427,6 @@
     "submit": "Reparatur abschließen",
     "closed": "Reparatur abgeschlossen.",
     "errors": {
-      "cost": "Geben Sie einen Betrag ein, z. B. 64.00 (mit Dezimalpunkt).",
       "date": "Wählen Sie ein Datum."
     }
   },
@@ -4613,11 +4607,12 @@
       "currencyHint": "Der dreistellige ISO-Code, zum Beispiel USD, EUR oder GBP.",
       "currencyInvalid": "Drei Buchstaben, zum Beispiel USD.",
       "currencyExists": "{currency} ist bereits in der Liste: Bearbeiten Sie die Währung dort.",
-      "amountHint": "Zum Beispiel 39 oder 39.00. Leer: nicht im Verkauf.",
+      "amountHint": "Zum Beispiel {example}. Leer: nicht im Verkauf.",
       "amountInvalid": "Ein Betrag über null, mit höchstens so vielen Nachkommastellen wie die Währung.",
       "nothing": "Geben Sie mindestens einen Preis ein.",
       "codeHint": "Wird bei jeder Preisänderung erneut abgefragt.",
-      "save": "Preise speichern"
+      "save": "Preise speichern",
+      "slotIn": "{slot} ({currency})"
     },
     "countries": {
       "title": "Währung jedes Zahlerlands",
@@ -4856,7 +4851,6 @@
     "keyHint": "Verschlüsselt gespeichert. Nur Personen, die Schlüssel sehen dürfen, können ihn anzeigen, und jeder Zugriff wird erfasst.",
     "keyEditHint": "Leer lassen, um den gespeicherten Schlüssel zu behalten, oder einen neuen eingeben.",
     "removeKey": "Gespeicherten Schlüssel entfernen",
-    "costInvalid": "Geben Sie einen Betrag wie 1250.00 ein.",
     "create": "Lizenz anlegen",
     "save": "Änderungen speichern",
     "created": "{name} angelegt.",
@@ -5241,7 +5235,6 @@
       "residual": "Restwert ({currency})",
       "residualHint": "Was das Asset am Ende der Dauer wert ist. Leer bedeutet 0.",
       "residualHintModel": "Leer lassen, um die {percent} % der Anschaffungskosten des Modells zu verwenden.",
-      "residualError": "Geben Sie einen Betrag wie 25.00 ein (mit Dezimalpunkt).",
       "residualNoCost": "Geben Sie zuerst Anschaffungskosten ein.",
       "residualAboveCost": "Darf nicht höher als die Anschaffungskosten sein."
     },
@@ -6471,7 +6464,7 @@
     "partial": "Einen Teil",
     "amount": "Betrag ({currency}, inkl. GST)",
     "amountHint": "Höchstens {left}. Die Gutschrift teilt die GST im selben Verhältnis auf.",
-    "amountInvalid": "Geben Sie einen Betrag bis {left} ein, zum Beispiel 1750 oder 1750.50 (mit Dezimalpunkt).",
+    "amountInvalid": "Geben Sie einen Betrag über null und bis {left} ein.",
     "reason": "Grund",
     "reasonHint": "Wird im Audit-Protokoll des Betreibers und auf der Gutschrift angezeigt.",
     "reasonRequired": "Geben Sie den Grund der Erstattung an (mindestens 3 Zeichen).",
@@ -6528,7 +6521,7 @@
     "usage": "Dateien: {used} von {limit}. Audit-Protokoll bis zu {months} aufbewahrt.",
     "usageUnlimited": "Dateien: {used} (keine Grenze). Audit-Protokoll bis zu {months} aufbewahrt.",
     "usagePending": "Ab {date} gilt eine kürzere Audit-Aufbewahrung ({months}).",
-    "gbInvalid": "Geben Sie eine Anzahl GB ein (bis 102.400) oder lassen Sie das Feld leer.",
+    "gbInvalid": "Geben Sie eine Anzahl GB ein (bis {max}) oder lassen Sie das Feld leer.",
     "monthsInvalid": "Geben Sie 1 bis 120 Monate ein oder lassen Sie das Feld leer.",
     "subscription": {
       "title": "Abonnement",
@@ -7109,5 +7102,16 @@
     "saved": "{name} aktualisiert",
     "saveFailed": "{name} konnte nicht geändert werden. Versuchen Sie es erneut.",
     "loadFailed": "Die Sprachen konnten nicht geladen werden. Versuchen Sie es erneut."
+  },
+  "numberInput": {
+    "amountInvalid": "Geben Sie einen Betrag ein, z. B. {example}.",
+    "numberInvalid": "Geben Sie eine Zahl ein, z. B. {example}.",
+    "ambiguous": "Dies kann auf zwei Arten gelesen werden. Schreiben Sie es wie {example}.",
+    "amountDecimals_one": "Beträge in {currency} haben höchstens {count} Nachkommastelle.",
+    "amountDecimals_other": "Beträge in {currency} haben höchstens {count} Nachkommastellen.",
+    "amountNoDecimals": "Beträge in {currency} haben keine Nachkommastellen.",
+    "numberDecimals_one": "Verwenden Sie höchstens {count} Nachkommastelle.",
+    "numberDecimals_other": "Verwenden Sie höchstens {count} Nachkommastellen.",
+    "numberNoDecimals": "Geben Sie eine ganze Zahl ein."
   }
 }

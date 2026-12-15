@@ -73,7 +73,7 @@ describe('asset photo: new asset', () => {
     const user = userEvent.setup();
     const { container } = renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     await user.upload(photoInput(), png('projector.png'));
 
     const group = photoGroup();
@@ -102,7 +102,7 @@ describe('asset photo: new asset', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     await user.upload(photoInput(), png());
     await user.click(within(photoGroup()).getByRole('button', { name: 'Remove photo' }));
     expect(within(photoGroup()).getByRole('button', { name: 'Add photo' })).toBeVisible();
@@ -309,7 +309,7 @@ describe('a picked photo that is not saved is deleted (ED-48)', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     await user.upload(photoInput(), png('lost.png'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(router.push).toHaveBeenCalled(), { timeout: 5000 });

@@ -21,7 +21,7 @@ import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { createKeyKeeper } from '@/lib/custody/helpers';
 import { uiErrorText } from '@/lib/error-text';
-import { parseMoney } from '@/lib/money';
+import { moneyErrorText, moneyExample, parseMoney } from '@/lib/money';
 import { useLookups } from '@/lib/registry/queries';
 import { routes } from '@/lib/routes';
 import {
@@ -132,7 +132,7 @@ function ReceiveForm({
   onShared: (next: Shared) => void;
   onDone: (receipt: AssetReceipt) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { me, locationScope, can } = useAuth();
   const lookups = useLookups();
   const client = useQueryClient();
@@ -224,8 +224,8 @@ function ReceiveForm({
     const next: Record<string, string> = {};
     if (!modelId) next.model_id = t('receive.chooseModel');
     if (lines.length === 0) next.serials = t('receive.noSerials');
-    const cost = parseMoney(shared.cost, currency);
-    if (cost === 'invalid') next.cost = t('receive.costError');
+    const cost = parseMoney(shared.cost, currency, locale);
+    if (cost === 'invalid') next.cost = moneyErrorText(t, shared.cost, currency, locale);
     if (locationScope && !shared.location_id) next.location_id = t('form.required');
     if (Object.values(next).some(Boolean) || blocked) {
       setErrors(next);
@@ -449,6 +449,7 @@ function ReceiveForm({
               <Input
                 {...control}
                 inputMode="decimal"
+                placeholder={moneyExample(currency, locale)}
                 invalid={!!errors.cost}
                 value={shared.cost}
                 onChange={(event) => set('cost', event.target.value)}

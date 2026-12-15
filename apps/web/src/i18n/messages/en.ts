@@ -39,6 +39,7 @@ import { helpMessages } from './help';
 import { timeZoneMessages } from './time-zones';
 import { orgIntlMessages } from './org-intl';
 import { languageMessages } from './languages';
+import { numberInputMessages } from './number-input';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -637,6 +638,7 @@ export const en = {
   ...timeZoneMessages,
   ...orgIntlMessages,
   ...languageMessages,
+  ...numberInputMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

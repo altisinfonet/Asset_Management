@@ -788,9 +788,6 @@
     "summary_one": "{count} champ demande votre attention",
     "summary_many": "{count} de champs demandent votre attention",
     "summary_other": "{count} champs demandent votre attention",
-    "errors": {
-      "cost": "Saisissez un montant tel que 289.00."
-    },
     "fieldNames": {
       "category_id": "Catégorie",
       "model_id": "Modèle",
@@ -2310,7 +2307,6 @@
     "sharedHint": "Chaque unité de cette réception les reçoit.",
     "purchaseDate": "Date d'achat",
     "cost": "Coût d'achat par unité ({currency})",
-    "costError": "Saisissez un montant tel que 749.00.",
     "supplier": "Fournisseur",
     "orderNumber": "Numéro de commande",
     "location": "Emplacement",
@@ -2473,7 +2469,6 @@
     "errors": {
       "asset": "Choisissez l'équipement.",
       "title": "Décrivez ce qu'il faut faire.",
-      "cost": "Saisissez un montant tel que 64.00.",
       "date": "Choisissez une date."
     }
   },
@@ -2499,7 +2494,6 @@
     "submit": "Clôturer la réparation",
     "closed": "Réparation clôturée.",
     "errors": {
-      "cost": "Saisissez un montant tel que 64.00.",
       "date": "Choisissez une date."
     }
   },
@@ -4722,11 +4716,12 @@
       "currencyHint": "Le code ISO à trois lettres, par exemple USD, EUR ou GBP.",
       "currencyInvalid": "Trois lettres, par exemple USD.",
       "currencyExists": "{currency} figure déjà dans la liste : modifiez-la à cet endroit.",
-      "amountHint": "Par exemple 39 ou 39.00. Vide : non vendu.",
+      "amountHint": "Par exemple {example}. Vide : non vendu.",
       "amountInvalid": "Un montant supérieur à zéro, avec au plus les décimales de la devise.",
       "nothing": "Saisissez au moins un prix.",
       "codeHint": "Redemandé à chaque modification de prix.",
-      "save": "Enregistrer les prix"
+      "save": "Enregistrer les prix",
+      "slotIn": "{slot} ({currency})"
     },
     "countries": {
       "title": "Devise de chaque pays payeur",
@@ -4967,7 +4962,6 @@
     "keyHint": "Stockée chiffrée. Seules les personnes autorisées à voir les clés peuvent l'afficher, et chaque affichage est enregistré.",
     "keyEditHint": "Laissez vide pour conserver la clé enregistrée, ou saisissez-en une nouvelle.",
     "removeKey": "Supprimer la clé enregistrée",
-    "costInvalid": "Saisissez un montant tel que 1250.00.",
     "create": "Créer la licence",
     "save": "Enregistrer les modifications",
     "created": "Licence {name} créée.",
@@ -5366,7 +5360,6 @@
       "residual": "Valeur résiduelle ({currency})",
       "residualHint": "Ce que vaut l'équipement à la fin de la période. Vide signifie 0.",
       "residualHintModel": "Laissez vide pour utiliser les {percent} % du coût d'achat définis par le modèle.",
-      "residualError": "Saisissez un montant tel que 25.00.",
       "residualNoCost": "Saisissez d'abord un coût d'achat.",
       "residualAboveCost": "Ne doit pas dépasser le coût d'achat."
     },
@@ -6622,7 +6615,7 @@
     "partial": "Une partie",
     "amount": "Montant ({currency}, GST incluse)",
     "amountHint": "Au maximum {left}. L'avoir répartit la GST dans la même proportion.",
-    "amountInvalid": "Saisissez un montant inférieur ou égal à {left}, par exemple 1750 ou 1750.50.",
+    "amountInvalid": "Saisissez un montant supérieur à zéro et inférieur ou égal à {left}.",
     "reason": "Motif",
     "reasonHint": "Affiché dans le journal d'audit de l'opérateur et sur l'avoir.",
     "reasonRequired": "Indiquez pourquoi vous remboursez (au moins 3 caractères).",
@@ -6679,7 +6672,7 @@
     "usage": "Fichiers : {used} sur {limit}. Journal d'audit conservé jusqu'à {months}.",
     "usageUnlimited": "Fichiers : {used} (sans limite). Journal d'audit conservé jusqu'à {months}.",
     "usagePending": "Une durée de conservation de l'audit plus courte ({months}) s'applique à partir du {date}.",
-    "gbInvalid": "Saisissez un nombre de Go (jusqu'à 102 400), ou laissez vide.",
+    "gbInvalid": "Saisissez un nombre de Go (jusqu'à {max}), ou laissez vide.",
     "monthsInvalid": "Saisissez de 1 à 120 mois, ou laissez vide.",
     "subscription": {
       "title": "Abonnement",
@@ -7262,5 +7255,18 @@
     "saved": "{name} mis à jour",
     "saveFailed": "Nous n'avons pas pu modifier {name}. Réessayez.",
     "loadFailed": "Nous n'avons pas pu charger les langues. Réessayez."
+  },
+  "numberInput": {
+    "amountInvalid": "Saisissez un montant, par exemple {example}.",
+    "numberInvalid": "Saisissez un nombre, par exemple {example}.",
+    "ambiguous": "Ceci peut se lire de deux façons. Écrivez-le comme {example}.",
+    "amountDecimals_one": "Les montants en {currency} ont au plus {count} décimale.",
+    "amountDecimals_many": "Les montants en {currency} ont au plus {count} décimales.",
+    "amountDecimals_other": "Les montants en {currency} ont au plus {count} décimales.",
+    "amountNoDecimals": "Les montants en {currency} n'ont pas de décimales.",
+    "numberDecimals_one": "Utilisez au plus {count} décimale.",
+    "numberDecimals_many": "Utilisez au plus {count} décimales.",
+    "numberDecimals_other": "Utilisez au plus {count} décimales.",
+    "numberNoDecimals": "Saisissez un nombre entier."
   }
 }

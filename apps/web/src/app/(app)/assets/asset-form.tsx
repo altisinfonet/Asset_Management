@@ -18,6 +18,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
+import { moneyErrorText, moneyExample } from '@/lib/money';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { scanProblemText, uploadErrorText } from '@/lib/files/messages';
@@ -64,7 +65,7 @@ export interface AssetFormProps {
  */
 export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const i18n = useI18n();
-  const { t } = i18n;
+  const { t, locale } = i18n;
   const router = useRouter();
   const { me, locationScope, can } = useAuth();
   const { toast } = useToast();
@@ -83,7 +84,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const defaultStatus = lookups.statuses.find((s) => s.is_default && !s.archived_at)?.id ?? '';
   const initial = () => {
     if (!source) return emptyAssetForm(defaultStatus);
-    return formFromAsset(source.value, lookups.fields, { clone: mode === 'clone' });
+    return formFromAsset(source.value, lookups.fields, { clone: mode === 'clone', locale });
   };
   const [state, setState] = useState<AssetFormState>(initial);
   /** What the form looked like when it was loaded (or last reloaded): the base of the 412 merge. */
@@ -181,13 +182,13 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     problem === 'required'
       ? t('form.required')
       : problem === 'cost'
-        ? t('assetForm.errors.cost')
+        ? moneyErrorText(t, state.cost, costCurrency, locale)
         : problem === 'date'
           ? t('customFields.validation.date')
           : problem === 'months'
             ? t('depreciation.form.monthsError')
             : problem === 'residual'
-              ? t('depreciation.form.residualError')
+              ? moneyErrorText(t, state.residual_value, costCurrency, locale)
               : problem === 'residualNoCost'
                 ? t('depreciation.form.residualNoCost')
                 : problem === 'residualAboveCost'
@@ -220,7 +221,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     setFormError(null);
     setPlanError(null);
     setStale(false);
-    const problems = validateAssetForm(state, fields, { currency: costCurrency });
+    const problems = validateAssetForm(state, fields, { currency: costCurrency, locale });
     // M2-LOC-03: a location-scoped user keeps every asset inside the scope (the API refuses none)
     if (locationScope && !state.location_id) {
       problems.push({ key: 'location_id', problem: 'required' });
@@ -235,7 +236,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
     try {
       if (mode === 'edit' && base.asset) {
         const body = {
-          ...toUpdateBody(state, fields, base.asset.value, { currency }),
+          ...toUpdateBody(state, fields, base.asset.value, { currency, locale }),
           ...photoUpdate(photo),
         };
         const updated = await assetsApi.update(base.asset.value.id, body, base.asset.etag);
@@ -251,6 +252,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
       }
       const body = toCreateBody(state, fields, {
         currency,
+        locale,
         modelName: lookups.modelById.get(state.model_id)?.name,
       });
       const created = await assetsApi.create(body);
@@ -355,7 +357,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
   const reload = async (keep: boolean) => {
     if (!base.asset) return;
     const fresh = await assetsApi.get(base.asset.value.id);
-    const freshForm = formFromAsset(fresh.value, lookups.fields);
+    const freshForm = formFromAsset(fresh.value, lookups.fields, { locale });
     setState(keep ? mergeEdits(base.form, state, freshForm) : freshForm);
     setBase({ asset: fresh, form: freshForm });
     setStale(false);
@@ -683,6 +685,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
               <Input
                 {...c}
                 inputMode="decimal"
+                placeholder={moneyExample(costCurrency, locale)}
                 invalid={!!errors.cost}
                 value={state.cost}
                 onChange={(e) => set('cost', e.target.value)}
@@ -763,7 +766,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
             hint={
               chosenModel?.residual_percent != null
                 ? t('depreciation.form.residualHintModel', {
-                    percent: chosenModel.residual_percent,
+                    percent: i18n.formatNumber(chosenModel.residual_percent),
                   })
                 : t('depreciation.form.residualHint')
             }
@@ -772,6 +775,7 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
               <Input
                 {...c}
                 inputMode="decimal"
+                placeholder={moneyExample(costCurrency, locale)}
                 invalid={!!errors.residual_value}
                 value={state.residual_value}
                 onChange={(e) => set('residual_value', e.target.value)}

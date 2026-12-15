@@ -138,7 +138,6 @@ export const repairsMessages = {
     errors: {
       asset: 'Choose the asset.',
       title: 'Describe what needs doing.',
-      cost: 'Enter an amount such as 64.00.',
       date: 'Choose a date.',
     },
   },
@@ -166,7 +165,6 @@ export const repairsMessages = {
     submit: 'Close repair',
     closed: 'Repair closed.',
     errors: {
-      cost: 'Enter an amount such as 64.00.',
       date: 'Choose a date.',
     },
   },

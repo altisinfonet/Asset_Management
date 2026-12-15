@@ -7,7 +7,7 @@ import { Field, OptionalMark } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/i18n';
-import { rulesOf, type RawValue } from '@/lib/registry/custom-fields';
+import type { RawValue } from '@/lib/registry/custom-fields';
 import type { CustomFieldDef } from '@/lib/registry/types';
 
 export interface CustomFieldInputProps {
@@ -24,15 +24,15 @@ export interface CustomFieldInputProps {
 const NONE = '__none__';
 
 /**
- * One input per custom field definition, chosen by `data_type`: text, long text, number (with
- * min/max), checkbox, date, select, multi-select (checkbox group), URL and email. The same
+ * One input per custom field definition, chosen by `data_type`: text, long text, number (a text
+ * input with the decimal keyboard, read in the person's regional format and checked against its
+ * min/max by `validateRaw`, 0.8.2), checkbox, date, select, multi-select (checkbox group), URL and email. The same
  * component renders the form on the asset screens and the live preview in the field builder.
  */
 export function CustomFieldInput({ def, value, onChange, error, disabled }: CustomFieldInputProps) {
   const t = useT();
   const groupId = useId();
   const hint = def.help_text ?? undefined;
-  const rules = rulesOf(def);
 
   if (def.data_type === 'boolean') {
     return (
@@ -120,10 +120,6 @@ export function CustomFieldInput({ def, value, onChange, error, disabled }: Cust
             return (
               <Input
                 {...control}
-                type="number"
-                step="any"
-                min={rules.min}
-                max={rules.max}
                 inputMode="decimal"
                 invalid={!!error}
                 disabled={disabled}

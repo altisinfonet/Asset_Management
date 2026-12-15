@@ -788,9 +788,6 @@
     "summary_one": "{count} campo requiere atención",
     "summary_many": "{count} campos requieren atención",
     "summary_other": "{count} campos requieren atención",
-    "errors": {
-      "cost": "Introduzca un importe como 289.00."
-    },
     "fieldNames": {
       "category_id": "Categoría",
       "model_id": "Modelo",
@@ -2310,7 +2307,6 @@
     "sharedHint": "Todas las unidades de esta recepción los reciben.",
     "purchaseDate": "Fecha de compra",
     "cost": "Costo de compra por unidad ({currency})",
-    "costError": "Introduzca un importe como 749.00.",
     "supplier": "Proveedor",
     "orderNumber": "Número de pedido",
     "location": "Ubicación",
@@ -2473,7 +2469,6 @@
     "errors": {
       "asset": "Elija el activo.",
       "title": "Describa qué hay que hacer.",
-      "cost": "Introduzca un importe como 64.00.",
       "date": "Elija una fecha."
     }
   },
@@ -2499,7 +2494,6 @@
     "submit": "Cerrar reparación",
     "closed": "Reparación cerrada.",
     "errors": {
-      "cost": "Introduzca un importe como 64.00.",
       "date": "Elija una fecha."
     }
   },
@@ -4722,11 +4716,12 @@
       "currencyHint": "El código ISO de tres letras, por ejemplo USD, EUR o GBP.",
       "currencyInvalid": "Tres letras, por ejemplo USD.",
       "currencyExists": "{currency} ya está en la lista: edítela allí.",
-      "amountHint": "Por ejemplo 39 o 39.00. Vacío: no se vende.",
+      "amountHint": "Por ejemplo {example}. Vacío: no se vende.",
       "amountInvalid": "Un importe mayor que cero, con como máximo los decimales de la moneda.",
       "nothing": "Introduzca al menos un precio.",
       "codeHint": "Se vuelve a pedir en cada cambio de precio.",
-      "save": "Guardar precios"
+      "save": "Guardar precios",
+      "slotIn": "{slot} ({currency})"
     },
     "countries": {
       "title": "Moneda de cada país de pago",
@@ -4967,7 +4962,6 @@
     "keyHint": "Se guarda cifrada. Solo las personas autorizadas a ver claves pueden mostrarla, y cada vez queda registrada.",
     "keyEditHint": "Déjelo vacío para conservar la clave guardada o escriba una nueva.",
     "removeKey": "Quitar la clave guardada",
-    "costInvalid": "Introduzca un importe como 1250.00.",
     "create": "Crear licencia",
     "save": "Guardar cambios",
     "created": "{name} creada.",
@@ -5366,7 +5360,6 @@
       "residual": "Valor residual ({currency})",
       "residualHint": "Lo que vale el activo al final del período. Vacío significa 0.",
       "residualHintModel": "Déjelo vacío para usar el {percent}% del costo de compra definido en el modelo.",
-      "residualError": "Introduzca un importe como 25.00.",
       "residualNoCost": "Introduzca primero un costo de compra.",
       "residualAboveCost": "No puede ser mayor que el costo de compra."
     },
@@ -6622,7 +6615,7 @@
     "partial": "Una parte",
     "amount": "Importe ({currency}, GST incluido)",
     "amountHint": "Como máximo {left}. La nota de crédito divide el GST en la misma proporción.",
-    "amountInvalid": "Introduzca un importe de hasta {left}, por ejemplo 1750 o 1750.50.",
+    "amountInvalid": "Introduzca un importe mayor que cero y de hasta {left}.",
     "reason": "Motivo",
     "reasonHint": "Se muestra en el registro de auditoría del operador y en la nota de crédito.",
     "reasonRequired": "Escriba por qué hace el reembolso (al menos 3 caracteres).",
@@ -6679,7 +6672,7 @@
     "usage": "Archivos: {used} de {limit}. Registro de auditoría conservado hasta {months}.",
     "usageUnlimited": "Archivos: {used} (sin límite). Registro de auditoría conservado hasta {months}.",
     "usagePending": "A partir del {date} se aplica una conservación de auditoría más corta ({months}).",
-    "gbInvalid": "Introduzca un número de GB (hasta 102,400) o déjelo en blanco.",
+    "gbInvalid": "Introduzca un número de GB (hasta {max}) o déjelo en blanco.",
     "monthsInvalid": "Introduzca de 1 a 120 meses o déjelo en blanco.",
     "subscription": {
       "title": "Suscripción",
@@ -7262,5 +7255,18 @@
     "saved": "{name} actualizado",
     "saveFailed": "No pudimos cambiar {name}. Vuelva a intentarlo.",
     "loadFailed": "No pudimos cargar los idiomas. Vuelva a intentarlo."
+  },
+  "numberInput": {
+    "amountInvalid": "Introduzca un importe como {example}.",
+    "numberInvalid": "Introduzca un número como {example}.",
+    "ambiguous": "Esto se puede leer de dos maneras. Escríbalo como {example}.",
+    "amountDecimals_one": "Los importes en {currency} tienen como máximo {count} decimal.",
+    "amountDecimals_many": "Los importes en {currency} tienen como máximo {count} decimales.",
+    "amountDecimals_other": "Los importes en {currency} tienen como máximo {count} decimales.",
+    "amountNoDecimals": "Los importes en {currency} no tienen decimales.",
+    "numberDecimals_one": "Use como máximo {count} decimal.",
+    "numberDecimals_many": "Use como máximo {count} decimales.",
+    "numberDecimals_other": "Use como máximo {count} decimales.",
+    "numberNoDecimals": "Introduzca un número entero."
   }
 }

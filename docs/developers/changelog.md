@@ -10,6 +10,39 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.0) - Language and regional format
+
+ED-86 (plan decision 37). 365 operations (three added). All changes are additive.
+
+- **Added:** `GET /v1/languages` (`listLanguages`, public, `LanguageList`): the six languages (`en`, `hi`, `es`, `fr`,
+  `de`, `ar`) with `name` (in the language itself), `english_name`, `dir` (`ltr` / `rtl`), `default_locale`,
+  `available` (switched on by the operator; only `en` today) and `beta`. Cached 5 minutes. A client offers only the
+  languages that are `available` and whose texts it carries.
+- **Added to `Me`** (`GET /v1/auth/me`, and every answer that is a `Me`): `effective_language` (the person's own
+  language, else the organisation's, else `en`; always an available one) and `effective_locale` (the person's own
+  regional format, else the organisation's; a BCP 47 tag such as `en-IN`, `de-DE`: use it with `Intl.DateTimeFormat`
+  and `Intl.NumberFormat`); `tenant.language` and `tenant.locale` (the organisation's defaults); `user.language`
+  (read-only in `User`, `null` = the organisation's). `user.locale` (since M1) is the person's own regional format.
+  **For the phone app:** show texts in `effective_language` (fall back to English for a key the app lacks) and format
+  dates and numbers with `effective_locale`; a person changes both with `PATCH /v1/auth/me`.
+- **Added to `PATCH /v1/auth/me`** (`MeUpdate`): `language` and `locale`, each `null` for "Same as the organisation".
+  An unknown language or format is `422 validation` at `/language` / `/locale`; a language not switched on is `422`
+  with the field code `language-not-available`. Audited as `user.updated`.
+- **Added to `GET`/`PUT /v1/settings/organisation`**: `language` and `locale` (optional on `PUT`: left out =
+  unchanged; same `422` rules).
+- **Added:** optional `language` and `locale` on `SignupOrganisationCreate`, `SignupCheckout`, `NewOrganisationCreate`
+  and `OperatorOrganisationCreate`: the new organisation's language and format. Left out, the request's
+  `Accept-Language` decides; never refused (a value not of the lists, or a language not switched on, gives `en` /
+  `en-IN`).
+- **Added:** `value_format` (`iso` default, or `regional`) on `ExportCreate` and `Export`: a CSV in the organisation's
+  regional format (its day order and separator, its decimal sign without thousands separators, `;` between the columns
+  when the decimal sign is a comma; datetimes as `15.12.2026 23:30` in the organisation's time zone) instead of ISO.
+  Ignored for `xlsx`. The default keeps every existing script's files as they were.
+- **Added (operator):** `GET /v1/operator/languages` (`listOperatorLanguages`) and `PATCH /v1/operator/languages/{code}`
+  (`updateOperatorLanguage`, `OperatorLanguageUpdate` with `available` and `beta`); the operator audit action
+  `operator.language.updated`.
+- **Unchanged:** API error messages stay English, with their stable `code`.
+
 ## 0.7.2 - 2026-12-15 - Payment follow-ups
 
 ED-85 phase 2. 362 operations (one added). All changes are additive.

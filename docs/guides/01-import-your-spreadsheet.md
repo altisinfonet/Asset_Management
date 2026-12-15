@@ -91,9 +91,16 @@ at a glance.
      ("Serial number ... is already used by ..."): the same serial number is never given to two devices. Check whether
      the row is that device with a new label, or a typing mistake.
    - **When the record exists already**: **Leave it as it is**, **Update it with the file**, or **Report an error**.
-   - **Dates in the file are written**: if your dates are like `03/11/2025`, say whether that is day/month/year or
-     month/day/year. If you leave **Work it out**, the tracker asks you when a date can be read two ways.
-   - **Numbers in the file are written** and **Currency of costs without one**.
+   - **Dates in the file are written**: day first (`15.12.2026`, `15/12/2026`), month first (`12/15/2026`) or year
+     first (`2026-12-15`). Since 0.8.0 it starts from your organisation's date and number format (guide
+     [27](27-language-and-regional-format.md)), and the line above the preview says so; change it if the file is
+     written another way. With **Work it out** a date such as `03/11/2025` that can be read two ways is reported,
+     never guessed.
+   - **Numbers in the file are written**: with a decimal point (`1,234.50`) or a decimal comma (`1.234,50`), also
+     started from your organisation's format; and **Currency of costs without one**.
+   - **This is how we read the file**: a preview of the first dates and prices of the file as the import will read
+     them, with the month written out (`03/04/2026 is read as 3 April 2026`) and a price in your own format. A value
+     the chosen format cannot read is shown in red. Check it before the dry run.
 
    ![Duplicates and settings, and defaults for empty cells](img/01-import-options.png)
 

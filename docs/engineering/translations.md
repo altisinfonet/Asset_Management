@@ -1,0 +1,86 @@
+# Translations: how texts are organised and how a language is added
+
+_ED-86 (0.8.0, plan decision 37). For translators, reviewers and developers._
+
+Asset Tracker is written in English. Every other language is a **translation file** next to the English source, and a
+language is offered to customers only after the operator **switches it on** in the operator console. Adding a language
+therefore needs no code change: add the files, let CI check them, deploy, switch it on.
+
+The six languages of the product: `en` English (the source), `hi` Hindi, `es` Spanish, `fr` French, `de` German and
+`ar` Arabic (right to left; its mirrored layout is a later step of the plan). The list is
+`packages/schemas/src/languages.ts` (`LANGUAGES`); a seventh language is one more entry there, then files as below.
+
+## Where the texts are
+
+| Texts | English source | Translations | Loaded |
+| --- | --- | --- | --- |
+| Web app | `apps/web/src/i18n/messages/en.ts` (and the files it imports) | `apps/web/src/i18n/locales/<code>.json` | on demand, when a person's language needs it |
+| E-mails (sign-in, invitations, billing, sign-up) | `apps/api/src/mail/i18n.ts` (`en`) | `apps/api/src/mail/locales/<code>.json` | registered in `CATALOGUES` of that file |
+| Notifications (bell and e-mail) | `apps/api/src/notifications/templates.ts` (`en`) | `apps/api/src/notifications/locales/<code>.json` | registered in `CATALOGUES` of that file |
+| Invoice and credit note PDF | `apps/api/src/billing/invoice-texts.ts` (`en`) | `apps/api/src/billing/locales/<code>.json` | registered in `INVOICE_CATALOGUES` |
+| Phone app | its own message files (step 1 of the plan, see its README) | | |
+
+The web's translation file has the same nesting as the English catalogue (`{"nav": {"assets": "..."}}`); the API's
+catalogues are flat (`{"auth.invitation.subject": "..."}`). A key missing from a translation is always shown in
+English, never as a key or an empty text.
+
+**API error messages stay in English** with a stable `code` (`docs/developers/errors.md`); the apps show their own
+words for each code, which are part of the apps' catalogues.
+
+## Placeholders
+
+A text may contain placeholders in braces: `Hello {name}`. A translation keeps **every** placeholder of the English
+text, spelled exactly the same, and adds none; it may move them anywhere in the sentence. Values come already
+formatted (a date in the reader's regional format, an amount with its currency), so a translation never formats them.
+
+## Plurals
+
+A text that depends on a number has one key per plural form: `selected_one` ("1 row selected") and `selected_other`
+("{count} rows selected"). A translation has exactly the forms its language uses, as defined by the Unicode CLDR
+plural rules (`Intl.PluralRules`):
+
+| Language | Forms |
+| --- | --- |
+| English, German, Hindi | `_one`, `_other` |
+| Spanish, French | `_one`, `_many` (large round numbers: "1 million"), `_other` |
+| Arabic | `_zero`, `_one`, `_two`, `_few`, `_many`, `_other` |
+
+`{count}` may be left out of a form where the number is implied ("one row", "two rows" in Arabic); every other
+placeholder stays. **ICU message syntax** (`{count, plural, one {...} other {...}}`) is not used and is refused.
+
+## The CI check
+
+`node scripts/ci/i18n-check.mjs` (CI step "Translation catalogues are complete", and part of the web's `lint`) compares
+every translation file with its English source and fails when one
+
+- misses a key of the English text, or leaves one empty;
+- has a key English does not have (removed or renamed in English: remove or rename it too);
+- loses a placeholder or invents one;
+- has a plural form its language does not use, misses one it uses, or uses ICU syntax.
+
+It passes when only English exists. Run it locally after editing a file; `--set web` checks the web only, and
+`--source <file> --export en --dir <dir>` checks any pair (the phone app can use it too). When the English text of a key
+changes meaning, change the key (or delete the translations of it) so the check asks for a new translation.
+
+## Adding a language
+
+1. **Draft**: machine-translate the English sources into the new files (`<code>.json` in each folder above), keeping
+   the keys, the placeholders and the plural forms. Run the check until it is green.
+2. **Register the API catalogues**: in `mail/i18n.ts`, `notifications/templates.ts` and `billing/invoice-texts.ts`,
+   import the JSON file and add it to the map (one line each). The invoice PDF uses the standard PDF fonts (Latin
+   only): Hindi and Arabic need an embedded font in `billing/invoices.ts` first.
+3. **Deploy** (the web, the API and a phone release with its files). Nothing is visible yet: the language is off.
+4. **Switch it on as beta**: operator console, **Languages**, **Offer** (and **Beta** stays ticked). Customers see it in
+   the language lists as "Deutsch (beta)"; nothing needs a release.
+5. **Review**: a native speaker reviews the texts in the app; corrections are edits of the files and a deploy.
+6. **Untick Beta** once reviewed.
+
+Switching a language off hides it at once; people who chose it read their organisation's language (else English) and
+keep their choice for when it comes back.
+
+## Regional formats are not languages
+
+How dates and numbers are written follows the **regional format** (a BCP 47 tag such as `en-IN`, `de-DE`; the list is
+`REGIONAL_FORMATS` in `packages/schemas/src/languages.ts`), chosen separately from the language and applied with
+`Intl.DateTimeFormat` and `Intl.NumberFormat`. Translations never contain formatted dates or numbers. A new regional
+format is one more tag in that list (it must be one `Intl` knows).

@@ -45,6 +45,11 @@ soon loans, ending licences and warranties, the daily summary) arrive at about *
 without a time, such as a due date, never move. Everybody can also show times in their own time zone (guide
 [7](07-people-and-logins.md), "Your own time zone"); the organisation's day stays the same for everybody.
 
+Below it (since 0.8.0) choose the organisation's **Language** (English for now) and **Date and number format**, for
+example **English (India)** (15/12/2026, 1,234.50) or **German (Germany)** (15.12.2026, 1.234,50). A new organisation
+starts on those of the browser it was created in. They are the defaults for everybody; each person can choose their
+own, and imports and list exports start from the format. See guide [27](27-language-and-regional-format.md).
+
 ### 3. Currency
 
 Choose the currency you buy things in, for example **INR - Indian Rupee**, and choose **Save and continue**. New costs

@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
+import { t } from '@/i18n';
 import {
   type FileUploader,
   PhotoError,
@@ -115,7 +116,7 @@ export function usePhotos({
         update(id, { uri: prepared.uri, status: 'kept' });
       }
     } catch {
-      update(id, { status: 'failed', error: 'the picture could not be read' });
+      update(id, { status: 'failed', error: t('photos.error.unreadable') });
     } finally {
       if (live.current) setBusy(false);
     }

@@ -9,6 +9,7 @@ import {
   Text as RNText,
   View,
 } from 'react-native';
+import { i18n } from '@/i18n';
 import { APP_NAME } from '@/lib/config';
 // The placeholder mark (F-15 replaces it): the same image as the native splash, so the hand-over from
 // the native splash to this screen does not move or change it.
@@ -78,7 +79,7 @@ export function LaunchScreen({
   };
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(`${APP_NAME}, loading`);
+    AccessibilityInfo.announceForAccessibility(i18n().t('app.launch.loading', { name: APP_NAME }));
     const timer = setTimeout(hideNative, nativeTimeoutMs);
     return () => clearTimeout(timer);
   }, []);

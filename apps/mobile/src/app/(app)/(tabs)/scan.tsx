@@ -1,5 +1,5 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { TITLES } from '@/lib/custody';
+import { useI18n } from '@/i18n';
 import { can } from '@/lib/home';
 import { useSession } from '@/lib/session';
 import { ScanScreen } from '@/screens/ScanScreen';
@@ -14,6 +14,7 @@ type Intent = (typeof INTENTS)[number];
  */
 export default function Scan() {
   const { api, me } = useSession();
+  const i18n = useI18n();
   const focused = useIsFocused();
   const { then } = useLocalSearchParams<{ then?: string }>();
   const intent = INTENTS.find((k): k is Intent => k === then);
@@ -24,10 +25,14 @@ export default function Scan() {
       active={focused}
       subtitle={
         intent === 'repair'
-          ? 'Scan the asset to log a repair'
-          : intent
-            ? `Scan the asset to ${TITLES[intent].toLowerCase()}`
-            : 'Look up an asset'
+          ? i18n.t('scan.subtitle.repair')
+          : intent === 'checkout'
+            ? i18n.t('scan.subtitle.checkout')
+            : intent === 'checkin'
+              ? i18n.t('scan.subtitle.checkin')
+              : intent === 'transfer'
+                ? i18n.t('scan.subtitle.transfer')
+                : i18n.t('scan.subtitle.lookUp')
       }
       onOpenAsset={(code) => {
         if (intent) router.setParams({ then: '' });

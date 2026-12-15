@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text as RNText, View } from 'react-native';
+import { type Translator, useI18n } from '@/i18n';
 import type { ActionKind } from '@/lib/actions';
 import type { OutboxEntry } from '@/lib/outbox';
 import type { OutboxValue } from '@/lib/outbox-context';
@@ -36,6 +37,7 @@ export function QueueScreen({
   now?: () => number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const { entries, draining } = outbox.snapshot;
   const [confirm, setConfirm] = useState<string | null>(null);
   const shown = entries.filter((e) => e.state !== 'sending');
@@ -43,22 +45,28 @@ export function QueueScreen({
   return (
     <Screen testID="queue-screen">
       <View style={{ gap: t.space[1] }}>
-        <BackLink label="Back" accessibilityLabel="Back" onPress={onBack} testID="queue-back" />
-        <Text variant="heading">Waiting to send</Text>
+        <BackLink
+          label={i18n.t('common.back')}
+          accessibilityLabel={i18n.t('common.back')}
+          onPress={onBack}
+          testID="queue-back"
+        />
+        <Text variant="heading">{i18n.t('queue.title')}</Text>
       </View>
 
       {shown.length === 0 ? (
-        <Banner tone="success" title="Nothing waiting" testID="queue-empty">
-          Every action has reached the server.
+        <Banner tone="success" title={i18n.t('queue.empty.title')} testID="queue-empty">
+          {i18n.t('queue.empty.body')}
         </Banner>
       ) : (
         <Text muted variant="caption">
-          These actions are saved on this phone and are sent by themselves when the connection is
-          back. Sending one again never applies it twice.
+          {i18n.t('queue.intro')}
         </Text>
       )}
 
-      {shown.length > 0 ? <SectionLabel>{`Queue · ${shown.length}`}</SectionLabel> : null}
+      {shown.length > 0 ? (
+        <SectionLabel>{i18n.t('queue.section', { count: shown.length })}</SectionLabel>
+      ) : null}
 
       {shown.map((entry, i) => {
         const failed = entry.state === 'failed';
@@ -81,10 +89,12 @@ export function QueueScreen({
               <KindTile icon={look.icon} bg={look.tone.subtle} fg={look.tone.text} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Summary entry={entry} />
-                <Text muted variant="caption">{`Saved ${age(entry, now())}`}</Text>
+                <Text muted variant="caption">
+                  {savedText(i18n, entry, now())}
+                </Text>
                 {entry.photos.length > 0 ? (
                   <Text muted variant="caption">
-                    {`${entry.photos.length} ${entry.photos.length === 1 ? 'photo' : 'photos'}`}
+                    {i18n.t('queue.item.photos', { count: entry.photos.length })}
                   </Text>
                 ) : null}
                 <Text
@@ -96,8 +106,13 @@ export function QueueScreen({
                   }}
                 >
                   {failed
-                    ? `Failed: ${entry.error?.title ?? 'refused'}. ${entry.error?.body ?? ''}`
-                    : `Waiting to send${entry.error ? `: ${entry.error.title}` : ''}.`}
+                    ? i18n.t('queue.item.failed', {
+                        title: entry.error?.title ?? i18n.t('queue.refused'),
+                        body: entry.error?.body ?? '',
+                      })
+                    : entry.error
+                      ? i18n.t('queue.item.waitingBecause', { title: entry.error.title })
+                      : i18n.t('queue.item.waiting')}
                 </Text>
               </View>
             </View>
@@ -105,8 +120,8 @@ export function QueueScreen({
               <View style={{ gap: t.space[2] }}>
                 <Text>
                   {failed
-                    ? 'Discard this action? It was not applied.'
-                    : 'Discard this action? If it already reached the server before the connection dropped, it stays done there: check the asset.'}
+                    ? i18n.t('queue.item.confirmFailed')
+                    : i18n.t('queue.item.confirmWaiting')}
                 </Text>
                 <View
                   style={{
@@ -117,7 +132,7 @@ export function QueueScreen({
                   }}
                 >
                   <Button
-                    label="Discard"
+                    label={i18n.t('common.discard')}
                     variant="danger"
                     size="regular"
                     icon="trash-2"
@@ -128,7 +143,7 @@ export function QueueScreen({
                     testID={`queue-item-${i}-confirm`}
                   />
                   <Button
-                    label="Keep"
+                    label={i18n.t('common.keep')}
                     variant="secondary"
                     size="regular"
                     onPress={() => setConfirm(null)}
@@ -146,14 +161,14 @@ export function QueueScreen({
               >
                 {entry.labelCode ? (
                   <Button
-                    label="Open the asset"
+                    label={i18n.t('queue.item.openAsset')}
                     variant="ghost"
                     size="regular"
                     onPress={() => onOpenAsset(entry.labelCode!)}
                   />
                 ) : null}
                 <Button
-                  label="Discard"
+                  label={i18n.t('common.discard')}
                   variant="secondary"
                   size="regular"
                   onPress={() => setConfirm(entry.id)}
@@ -167,7 +182,7 @@ export function QueueScreen({
 
       {shown.some((e) => e.state === 'waiting') ? (
         <Button
-          label="Retry now"
+          label={i18n.t('common.retryNow')}
           icon="refresh-cw"
           onPress={() => void outbox.drain()}
           loading={draining}
@@ -236,10 +251,10 @@ function kindLook(t: Theme, kind: ActionKind): { icon: IconName; tone: Theme['co
   }
 }
 
-function age(entry: OutboxEntry, now: number): string {
+function savedText(i18n: Translator, entry: OutboxEntry, now: number): string {
   const minutes = Math.max(0, Math.round((now - entry.createdAt) / 60_000));
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return i18n.t('queue.item.savedJustNow');
+  if (minutes < 60) return i18n.t('queue.item.savedMinutesAgo', { minutes });
   // ED-84: the person's effective zone (the device's before the session loaded it)
-  return `at ${instantTime(entry.createdAt)}`;
+  return i18n.t('queue.item.savedAt', { time: instantTime(entry.createdAt) });
 }

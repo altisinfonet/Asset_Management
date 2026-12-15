@@ -1,5 +1,6 @@
 import { ApiError, type components, type TypedClient } from '@assettracker/api-client';
 import { extractScanCode, isScannable } from '@assettracker/schemas';
+import { i18n, t, type TranslationKey } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { rememberLabel } from './label-names';
 
@@ -95,7 +96,7 @@ export async function resolveCode(api: TypedClient, raw: string): Promise<ScanOu
   if (!isScannable(code)) return { kind: 'not-found', code };
   try {
     const { data } = await api.GET('/v1/scan/resolve', { params: { query: { code } } });
-    if (!data) return { kind: 'error', code, message: 'The server sent no answer.' };
+    if (!data) return { kind: 'error', code, message: t('scan.lookup.noAnswer') };
     if (data.entity_type === 'asset') {
       // Later offline scans of this label show the tag (B.51).
       rememberLabel(data.asset.label_code, data.asset.asset_tag);
@@ -121,10 +122,10 @@ export async function resolveCode(api: TypedClient, raw: string): Promise<ScanOu
         };
       }
       if (err.status === 401) {
-        return { kind: 'error', code, message: 'You were signed out. Sign in again.' };
+        return { kind: 'error', code, message: t('scan.lookup.signedOut') };
       }
     }
-    return { kind: 'error', code, message: 'Something went wrong. Try again.' };
+    return { kind: 'error', code, message: t('scan.lookup.failed') };
   }
 }
 
@@ -136,31 +137,46 @@ export function problemText(outcome: Exclude<ScanOutcome, { kind: 'asset' }>): {
   switch (outcome.kind) {
     case 'not-found':
       return {
-        title: 'No asset with that label',
-        body: `Nothing matches ${outcome.code} in your organisation and locations. Check the label, or enter the tag by hand.`,
+        title: t('scan.lookup.notFound.title'),
+        body: t('scan.lookup.notFound.body', { code: outcome.code }),
       };
     case 'ambiguous':
       return {
-        title: 'Several assets have this serial number',
-        body: 'Scan the asset label or enter the asset tag instead.',
+        title: t('scan.lookup.ambiguous.title'),
+        body: t('scan.lookup.ambiguous.body'),
       };
     case 'throttled':
       return {
-        title: 'Too many lookups found nothing',
-        body: `Wait ${outcome.retryAfterSeconds ? `${Math.ceil(outcome.retryAfterSeconds / 60)} min` : 'a few minutes'}, then try again.`,
+        title: t('scan.lookup.throttled.title'),
+        body: t('scan.lookup.throttled.body', {
+          wait: outcome.retryAfterSeconds
+            ? t('scan.lookup.throttled.waitMinutes', {
+                minutes: i18n().formatNumber(Math.ceil(outcome.retryAfterSeconds / 60)),
+              })
+            : t('scan.lookup.throttled.waitFew'),
+        }),
       };
     case 'offline':
       return {
-        title: 'No connection to the server',
-        body: 'Check the Wi-Fi or mobile data, then try again.',
+        title: t('scan.lookup.offline.title'),
+        body: t('scan.lookup.offline.body'),
       };
     case 'other':
       return {
-        title: `${outcome.entity === 'accessory' ? 'Accessory' : 'Consumable'}: ${outcome.name}`,
-        body: `This label belongs to ${outcome.entity === 'accessory' ? 'an accessory' : 'a consumable'}. The app shows assets only for now; open it in the web app.`,
+        title: t('scan.lookup.other.title', {
+          kind:
+            outcome.entity === 'accessory'
+              ? t('scan.lookup.other.accessory')
+              : t('scan.lookup.other.consumable'),
+          name: outcome.name,
+        }),
+        body:
+          outcome.entity === 'accessory'
+            ? t('scan.lookup.other.accessoryBody')
+            : t('scan.lookup.other.consumableBody'),
       };
     case 'error':
-      return { title: 'The lookup failed', body: outcome.message };
+      return { title: t('scan.lookup.failedTitle'), body: outcome.message };
   }
 }
 
@@ -171,11 +187,12 @@ export interface CardAction {
   arrives: string;
 }
 
-const CARD_ACTIONS: CardAction[] = [
-  { key: 'checkin', title: 'Check in', arrives: '0.3.3' },
-  { key: 'checkout', title: 'Check out', arrives: '0.3.3' },
-  { key: 'transfer', title: 'Transfer', arrives: '0.3.3' },
-  { key: 'open_repair', title: 'Log a repair', arrives: '0.3.4' },
+/** The actions in the wireframe's order; the title is a key, read in the language of the moment. */
+const CARD_ACTIONS: Array<{ key: CardAction['key']; titleKey: TranslationKey; arrives: string }> = [
+  { key: 'checkin', titleKey: 'scan.cardAction.checkin', arrives: '0.3.3' },
+  { key: 'checkout', titleKey: 'scan.cardAction.checkout', arrives: '0.3.3' },
+  { key: 'transfer', titleKey: 'scan.cardAction.transfer', arrives: '0.3.3' },
+  { key: 'open_repair', titleKey: 'scan.cardAction.openRepair', arrives: '0.3.4' },
 ];
 
 /**
@@ -183,5 +200,9 @@ const CARD_ACTIONS: CardAction[] = [
  * (`allowed_actions`, architecture 6.a), in the wireframe's order. Editing stays in the web app.
  */
 export function cardActions(allowed: readonly string[]): CardAction[] {
-  return CARD_ACTIONS.filter((a) => allowed.includes(a.key));
+  return CARD_ACTIONS.filter((a) => allowed.includes(a.key)).map((a) => ({
+    key: a.key,
+    title: t(a.titleKey),
+    arrives: a.arrives,
+  }));
 }

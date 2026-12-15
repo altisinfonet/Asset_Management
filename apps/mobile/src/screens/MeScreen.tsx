@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useI18n } from '@/i18n';
 import { useAppUpdate } from '@/lib/app-update';
 import type {
   DeletionPreview,
@@ -92,6 +93,7 @@ export function MeScreen({
   deleteInfoUrl?: string | null;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const update = useAppUpdate();
   const appearance = useThemePreference();
   const [busy, setBusy] = useState(false);
@@ -106,10 +108,10 @@ export function MeScreen({
   const canSwitch = !!onSwitchOrganisation && (organisations?.length ?? 0) > 1;
   const screenSize = useWindowDimensions();
   const columns = accentColumns(screenSize.width, screenSize.fontScale);
-  const name = me?.user.display_name ?? 'Signed in';
+  const name = me?.user.display_name ?? i18n.t('me.signedIn');
   return (
     <Screen testID="me-screen">
-      <Text variant="heading">Me</Text>
+      <Text variant="heading">{i18n.t('me.title')}</Text>
       <View
         accessible
         accessibilityLabel={[name, me?.user.email].filter(Boolean).join(', ')}
@@ -132,39 +134,39 @@ export function MeScreen({
       </View>
       <Card style={{ paddingVertical: t.space[1] }}>
         <ListItem
-          title="Organisation"
+          title={i18n.t('me.organisation.title')}
           subtitle={me?.tenant.name ?? null}
           icon="briefcase"
           iconColor={t.colors.violet.text}
           {...(canSwitch
             ? {
-                trailing: 'Switch',
+                trailing: i18n.t('me.organisation.switch'),
                 onPress: () => {
                   setSwitchKey((k) => k + 1);
                   setSwitchOpen(true);
                 },
-                accessibilityHint: 'Opens your other organisations',
+                accessibilityHint: i18n.t('me.organisation.switchHint'),
               }
             : {})}
           testID="me-organisation"
         />
         <ListItem
-          title="Time zone"
+          title={i18n.t('me.timeZone.title')}
           subtitle={me ? timeZoneSummary(ownZone, organisationZone) : null}
           icon="globe"
           iconColor={t.colors.info.text}
           {...(onSetTimeZone && me
             ? {
-                trailing: 'Change',
+                trailing: i18n.t('common.change'),
                 onPress: () => setZoneOpen(true),
-                accessibilityHint: 'Opens Time zone',
+                accessibilityHint: i18n.t('me.timeZone.openHint'),
               }
             : {})}
           testID="me-time-zone"
         />
         {devServerUrl ? (
           <ListItem
-            title="Server (development)"
+            title={i18n.t('me.devServer')}
             subtitle={devServerUrl}
             mono
             icon="server"
@@ -173,14 +175,14 @@ export function MeScreen({
           />
         ) : null}
         <ListItem
-          title="Two-step sign-in"
-          subtitle={me?.user.mfa_enabled ? 'On' : 'Off (turn it on in the web app)'}
+          title={i18n.t('me.twoStep.title')}
+          subtitle={me?.user.mfa_enabled ? i18n.t('me.twoStep.on') : i18n.t('me.twoStep.off')}
           icon="shield"
           iconColor={t.colors.success.text}
         />
         <ListItem
-          title="Scan timings"
-          subtitle={summarizeTimings(scanTimings) ?? 'No scans yet'}
+          title={i18n.t('me.scanTimings.title')}
+          subtitle={summarizeTimings(scanTimings) ?? i18n.t('me.scanTimings.none')}
           icon="clock"
           iconColor={t.colors.warning.text}
           last
@@ -214,10 +216,10 @@ export function MeScreen({
       {appearance ? (
         <Card style={{ gap: t.space[4] }}>
           <Text variant="title" style={{ fontSize: 16 }}>
-            Appearance
+            {i18n.t('me.appearance.title')}
           </Text>
           <Segmented
-            label="Theme"
+            label={i18n.t('me.appearance.theme')}
             options={THEME_PREFERENCES.map((o) => ({ value: o.value, label: o.label }))}
             value={appearance.preference}
             onChange={appearance.setPreference}
@@ -225,11 +227,11 @@ export function MeScreen({
           />
           <View style={{ gap: t.space[2] }}>
             <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>
-              Accent colour
+              {i18n.t('me.appearance.accent')}
             </RNText>
             <View
               accessibilityRole="radiogroup"
-              accessibilityLabel="Accent colour"
+              accessibilityLabel={i18n.t('me.appearance.accent')}
               testID="accent-grid"
               style={{ gap: t.space[2] }}
             >
@@ -307,7 +309,7 @@ export function MeScreen({
               ))}
             </View>
             <Text muted variant="caption">
-              Kept on this phone. Status colours stay the same.
+              {i18n.t('me.appearance.note')}
             </Text>
           </View>
         </Card>
@@ -315,63 +317,66 @@ export function MeScreen({
 
       <Card style={{ paddingVertical: t.space[1] }}>
         <ListItem
-          title="App version"
+          title={i18n.t('me.about.version')}
           subtitle={update.appVersion}
           mono
           icon="smartphone"
           iconColor={t.colors.primary.text}
           badge={
             update.required
-              ? { label: 'Update required', tone: 'danger' }
+              ? { label: i18n.t('me.about.updateRequired'), tone: 'danger' }
               : update.available && update.latestVersion
-                ? { label: `${update.latestVersion} available`, tone: 'info' }
+                ? {
+                    label: i18n.t('me.about.available', { version: update.latestVersion }),
+                    tone: 'info',
+                  }
                 : null
           }
           testID="about-version"
         />
         <ListItem
-          title="Privacy policy"
-          subtitle={links.privacy ? null : 'Not published yet'}
+          title={i18n.t('me.about.privacy.title')}
+          subtitle={links.privacy ? null : i18n.t('me.about.privacy.notPublished')}
           icon="lock"
           iconColor={t.colors.violet.text}
           {...(links.privacy
             ? {
                 onPress: () => openLink(links.privacy!),
-                accessibilityHint: 'Opens the privacy policy in the browser',
+                accessibilityHint: i18n.t('me.about.privacy.hint'),
               }
             : {})}
           testID="about-privacy"
         />
         <ListItem
-          title="Help and support"
+          title={i18n.t('me.about.help.title')}
           subtitle={
             onOpenHelp
-              ? 'Contact the Asset Tracker team'
+              ? i18n.t('me.about.help.contactTeam')
               : links.support
                 ? null
-                : "Ask your organisation's administrator"
+                : i18n.t('me.about.help.askAdministrator')
           }
           icon="life-buoy"
           iconColor={t.colors.info.text}
           {...(onOpenHelp
-            ? { onPress: onOpenHelp, accessibilityHint: 'Opens Help and support' }
+            ? { onPress: onOpenHelp, accessibilityHint: i18n.t('me.about.help.openHint') }
             : links.support
               ? {
                   onPress: () => openLink(links.support!),
-                  accessibilityHint: 'Opens the support page in the browser',
+                  accessibilityHint: i18n.t('me.about.help.openBrowserHint'),
                 }
               : {})}
           testID="about-support"
         />
         <ListItem
-          title="Deleting your account"
-          subtitle={deleteInfoUrl ? 'What is deleted, what is kept, how long it takes' : null}
+          title={i18n.t('me.about.deleteInfo.title')}
+          subtitle={deleteInfoUrl ? i18n.t('me.about.deleteInfo.subtitle') : null}
           icon="info"
           iconColor={t.colors.info.text}
           {...(deleteInfoUrl
             ? {
                 onPress: () => openLink(deleteInfoUrl),
-                accessibilityHint: 'Opens the page on account deletion in the browser',
+                accessibilityHint: i18n.t('me.about.deleteInfo.hint'),
               }
             : {})}
           last
@@ -382,15 +387,17 @@ export function MeScreen({
       {accountDeletion ? (
         <Card style={{ paddingVertical: t.space[1] }}>
           <ListItem
-            title="Delete my account"
-            subtitle={`Your account in ${me?.tenant.name ?? 'this organisation'} and your personal data`}
+            title={i18n.t('me.deleteAccount.title')}
+            subtitle={i18n.t('me.deleteAccount.subtitle', {
+              organisation: me?.tenant.name ?? i18n.t('me.thisOrganisation'),
+            })}
             icon="user-x"
             iconColor={t.colors.danger.text}
             onPress={() => {
               setDeleteKey((k) => k + 1);
               setDeleteOpen(true);
             }}
-            accessibilityHint="Opens Delete my account"
+            accessibilityHint={i18n.t('me.deleteAccount.openHint')}
             last
             testID="me-delete-account"
           />
@@ -415,12 +422,9 @@ export function MeScreen({
         />
       ) : null}
 
-      <Banner tone="info">
-        Lost this phone? Sign it out from the web app: open the menu under your name and choose
-        Security.
-      </Banner>
+      <Banner tone="info">{i18n.t('me.lostPhone')}</Banner>
       <Button
-        label="Sign out"
+        label={i18n.t('common.signOut')}
         variant="secondary"
         icon="log-out"
         loading={busy}

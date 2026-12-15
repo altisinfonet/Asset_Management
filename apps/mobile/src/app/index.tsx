@@ -1,5 +1,6 @@
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { useSession } from '@/lib/session';
 import { useTheme } from '@/ui/theme';
 
@@ -7,6 +8,7 @@ import { useTheme } from '@/ui/theme';
 export default function Index() {
   const { phase } = useSession();
   const t = useTheme();
+  const i18n = useI18n();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;
   if (phase === 'signed-in') return <Redirect href="/home" />;
   return (
@@ -18,7 +20,10 @@ export default function Index() {
         backgroundColor: t.colors.bg,
       }}
     >
-      <ActivityIndicator accessibilityLabel="Loading" color={t.colors.primary.solid} />
+      <ActivityIndicator
+        accessibilityLabel={i18n.t('app.loading')}
+        color={t.colors.primary.solid}
+      />
     </View>
   );
 }

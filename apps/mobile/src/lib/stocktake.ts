@@ -1,4 +1,5 @@
 import { ApiError, type components } from '@assettracker/api-client';
+import { i18n, t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { can } from './home';
 import { OFFLINE_TEXT, problemOf } from './problem';
@@ -80,30 +81,38 @@ export function progressOf(counts: StocktakeCounts): number {
 
 /** "34 of 55 found". */
 export function foundLine(counts: StocktakeCounts): string {
-  return `${counts.found} of ${counts.expected} found`;
+  const { formatNumber } = i18n();
+  return t('stocktakes.progress.found', {
+    found: formatNumber(counts.found),
+    expected: formatNumber(counts.expected),
+  });
 }
 
 /** What the place or filter of a stocktake is ("Library and below", "Chromebooks", "Laptops in Gym"). */
 export function scopeLine(s: Stocktake): string {
   const parts: string[] = [];
-  if (s.saved_view_name) parts.push(`Filter: ${s.saved_view_name}`);
-  else if (s.saved_view_id) parts.push('A saved filter');
+  if (s.saved_view_name) parts.push(t('stocktakes.scope.filter', { name: s.saved_view_name }));
+  else if (s.saved_view_id) parts.push(t('stocktakes.scope.savedFilter'));
   if (s.category_name) parts.push(s.category_name);
   if (s.location_name)
-    parts.push(s.include_sublocations ? `${s.location_name} and below` : s.location_name);
+    parts.push(
+      s.include_sublocations
+        ? t('stocktakes.scope.below', { place: s.location_name })
+        : s.location_name,
+    );
   return parts.join(' · ');
 }
 
 /** The list row's right-hand side: "62%" while open, "Done" or "Cancelled" after. */
 export function statusLabel(s: Stocktake): string {
-  if (s.status === 'completed') return 'Done';
-  if (s.status === 'cancelled') return 'Cancelled';
-  return `${s.progress_percent}%`;
+  if (s.status === 'completed') return t('stocktakes.progress.done');
+  if (s.status === 'cancelled') return t('stocktakes.progress.cancelled');
+  return t('stocktakes.progress.percent', { percent: s.progress_percent });
 }
 
 /** The name of a scanned item: its tag, else the code as scanned. */
 export function itemLabel(item: Pick<StocktakeItem, 'asset_tag' | 'code'>): string {
-  return item.asset_tag ?? item.code ?? 'Unknown code';
+  return item.asset_tag ?? item.code ?? t('stocktakes.unknownCode');
 }
 
 export type Feedback = 'success' | 'warning' | 'error';
@@ -117,9 +126,11 @@ export function scanFeedback(result: Pick<ScanResult, 'outcome' | 'duplicate'>):
 
 /** The word after "Last: AT-00501": Found, Already counted, Unexpected, Unknown. */
 export function outcomeWord(result: Pick<ScanResult, 'outcome' | 'duplicate'>): string {
-  if (result.outcome === 'found') return result.duplicate ? 'Already counted' : 'Found';
-  if (result.outcome === 'unexpected') return 'Unexpected';
-  return 'Unknown';
+  if (result.outcome === 'found') {
+    return t(result.duplicate ? 'stocktakes.outcome.alreadyCounted' : 'stocktakes.outcome.found');
+  }
+  if (result.outcome === 'unexpected') return t('stocktakes.outcome.unexpected');
+  return t('stocktakes.outcome.unknown');
 }
 
 /** The sentence said with a scan's answer (announced to screen readers). */
@@ -128,21 +139,21 @@ export function scanText(result: ScanResult): string {
   switch (result.outcome) {
     case 'found':
       return result.duplicate
-        ? `${label} was already counted. Nothing changed.`
-        : `${label} found.`;
+        ? t('stocktakes.scanText.foundAgain', { label })
+        : t('stocktakes.scanText.found', { label });
     case 'unexpected': {
       const where = result.item.expected_location_name;
-      if (result.duplicate) return `${label} was already recorded as unexpected.`;
+      if (result.duplicate) return t('stocktakes.scanText.unexpectedAgain', { label });
       if (result.item.unexpected_reason === 'checked_out') return checkedOutQuestion(result.item);
       if (result.item.unexpected_reason === 'in_place') return unexpectedQuestion(result.item);
       return where
-        ? `${label} is not expected here: it is registered in ${where}.`
-        : `${label} is not expected here: it has no registered place.`;
+        ? t('stocktakes.scanText.elsewhere', { label, place: where })
+        : t('stocktakes.scanText.noPlace', { label });
     }
     default:
       return result.duplicate
-        ? `${label} was already recorded as unknown.`
-        : `${label}: no asset you can see has this label. Recorded as unknown.`;
+        ? t('stocktakes.scanText.unknownAgain', { label })
+        : t('stocktakes.scanText.unknownNew', { label });
   }
 }
 
@@ -150,14 +161,14 @@ export function scanText(result: ScanResult): string {
 export function holderOf(item: Pick<StocktakeItem, 'checked_out'>): string {
   const c = item.checked_out;
   if (c?.holder_name) return c.holder_name;
-  if (c?.holder_type === 'location') return 'another place';
-  if (c?.holder_type === 'asset') return 'another asset';
-  return 'someone';
+  if (c?.holder_type === 'location') return t('stocktakes.holder.anotherPlace');
+  if (c?.holder_type === 'asset') return t('stocktakes.holder.anotherAsset');
+  return t('stocktakes.holder.someone');
 }
 
 /** "MOB00019 is checked out to Julie Dahl, but it was found here." */
 export function checkedOutQuestion(item: StocktakeItem): string {
-  return `${itemLabel(item)} is checked out to ${holderOf(item)}, but it was found here.`;
+  return t('stocktakes.question.checkedOut', { label: itemLabel(item), holder: holderOf(item) });
 }
 
 /**
@@ -169,19 +180,19 @@ export function unexpectedQuestion(item: StocktakeItem): string {
   if (item.unexpected_reason === 'checked_out') return checkedOutQuestion(item);
   if (item.unexpected_reason === 'in_place') {
     return item.expected_location_name
-      ? `${label} is registered in ${item.expected_location_name}, inside this place.`
-      : `${label} is registered inside this place.`;
+      ? t('stocktakes.question.inPlace', { label, place: item.expected_location_name })
+      : t('stocktakes.question.inPlaceNoName', { label });
   }
   return item.expected_location_name
-    ? `${label} is registered in ${item.expected_location_name}.`
-    : `${label} has no registered place.`;
+    ? t('stocktakes.question.elsewhere', { label, place: item.expected_location_name })
+    : t('stocktakes.question.noPlace', { label });
 }
 
 /** The Last: line's words after a checked-out asset ("checked out to Julie Dahl, found here"). */
 export function lastDetail(result: Pick<ScanResult, 'outcome' | 'item'>): string | null {
   if (result.outcome !== 'unexpected' || result.item.unexpected_reason !== 'checked_out')
     return null;
-  return `checked out to ${holderOf(result.item)}, found here`;
+  return t('stocktakes.lastDetail', { holder: holderOf(result.item) });
 }
 
 /**
@@ -230,10 +241,10 @@ export function checkInState(
   s: Pick<Stocktake, 'location_id'>,
 ): { enabled: boolean; reason: string | null } {
   if (!canCheckInAssets(permissions)) {
-    return { enabled: false, reason: 'Your role cannot check assets in.' };
+    return { enabled: false, reason: t('stocktakes.checkIn.noRole') };
   }
   if (!s.location_id) {
-    return { enabled: false, reason: 'This stocktake has no place to check it in at.' };
+    return { enabled: false, reason: t('stocktakes.checkIn.noPlace') };
   }
   return { enabled: true, reason: null };
 }
@@ -295,11 +306,30 @@ export function decisionCounts(decisions: Record<string, Decided>): Record<Decis
 /** What Submit did, in one sentence. */
 export function completedText(result: CompleteResult): string {
   const { applied, failed, ignored } = result.summary;
-  const parts = [`${applied} ${applied === 1 ? 'change' : 'changes'} applied`];
-  parts.push(`${ignored} left as ${ignored === 1 ? 'it was' : 'they were'}`);
-  if (failed > 0) parts.push(`${failed} could not be applied`);
-  return `Stocktake completed: ${parts.join(', ')}.`;
+  const values = {
+    applied: t('stocktakes.completed.applied', { count: applied }),
+    ignored: t('stocktakes.completed.ignored', { count: ignored }),
+  };
+  return failed > 0
+    ? t('stocktakes.completed.summaryFailed', {
+        ...values,
+        failed: t('stocktakes.completed.failed', { count: failed }),
+      })
+    : t('stocktakes.completed.summary', values);
 }
+
+type ProblemName =
+  | 'generic'
+  | 'closed'
+  | 'inFlight'
+  | 'keyReuse'
+  | 'notExpected'
+  | 'forbidden'
+  | 'notFound'
+  | 'conflict'
+  | 'changed'
+  | 'invalid'
+  | 'tooMany';
 
 /** The words of a stocktake request the server refused (or that got no answer). */
 export function explainStocktakeFailure(err: unknown): {
@@ -308,67 +338,34 @@ export function explainStocktakeFailure(err: unknown): {
   conflict?: boolean;
 } {
   if (err instanceof NetworkError) return OFFLINE_TEXT;
-  if (!(err instanceof ApiError)) return { title: 'Something went wrong', body: 'Try again.' };
+  const notice = (name: ProblemName, body?: string, conflict?: boolean) => ({
+    title: t(`stocktakes.problems.${name}.title`),
+    body: body ?? t(`stocktakes.problems.${name}.body`),
+    ...(conflict ? { conflict } : {}),
+  });
+  if (!(err instanceof ApiError)) return notice('generic');
   const p = problemOf(err)!;
-  if (p.code === 'stocktake-closed') {
-    return {
-      title: 'Stocktake closed',
-      body: 'This stocktake was completed or cancelled; nothing more can be counted in it.',
-      conflict: true,
-    };
-  }
-  if (p.code === 'idempotency-key-in-flight') {
-    return {
-      title: 'Still being processed',
-      body: 'The server is still working on this request. It is tried again shortly; nothing is applied twice.',
-    };
-  }
-  if (p.code === 'idempotency-key-reuse') {
-    return {
-      title: 'Could not send',
-      body: 'This request was changed after it was first sent. Do it again.',
-    };
-  }
-  if (p.errors.some((e) => e.code === 'not-expected')) {
-    return {
-      title: 'Not expected here',
-      body: 'Only the assets this stocktake expects can be marked Found or Missing.',
-    };
-  }
+  if (p.code === 'stocktake-closed') return notice('closed', undefined, true);
+  if (p.code === 'idempotency-key-in-flight') return notice('inFlight');
+  if (p.code === 'idempotency-key-reuse') return notice('keyReuse');
+  if (p.errors.some((e) => e.code === 'not-expected')) return notice('notExpected');
   switch (p.status) {
     case 403:
-      return {
-        title: 'Not allowed',
-        body: 'Your role cannot do this. Marking assets lost or moving them needs a role that can change assets; checking them in needs a role that can check assets in.',
-      };
+      return notice('forbidden');
     case 404:
-      return {
-        title: 'Not found',
-        body: 'This stocktake does not exist, or it is outside your locations.',
-        conflict: true,
-      };
+      return notice('notFound', undefined, true);
     case 409:
-      return { title: 'Not possible now', body: p.detail ?? 'The stocktake changed meanwhile.' };
+      return notice('conflict', p.detail ?? undefined);
     case 412:
-      return {
-        title: 'Changed meanwhile',
-        body: 'Someone changed this stocktake. It has been reloaded; check it and try again.',
-        conflict: true,
-      };
+      return notice('changed', undefined, true);
     case 422:
-      return {
-        title: 'Check the stocktake',
-        body:
-          p.errors.map((e) => e.message).find(Boolean) ??
-          p.detail ??
-          'The server could not accept this.',
-      };
+      return notice(
+        'invalid',
+        p.errors.map((e) => e.message).find(Boolean) ?? p.detail ?? undefined,
+      );
     case 429:
-      return {
-        title: 'Too many unknown codes',
-        body: 'Wait a minute before scanning more codes that match no asset.',
-      };
+      return notice('tooMany');
     default:
-      return { title: 'Something went wrong', body: p.detail ?? 'Try again.' };
+      return notice('generic', p.detail ?? undefined);
   }
 }

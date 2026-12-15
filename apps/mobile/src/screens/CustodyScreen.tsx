@@ -87,6 +87,7 @@ import {
 import { PhotoField, type SheetPhoto } from '@/ui/PhotoField';
 import { SearchPicker } from '@/ui/SearchPicker';
 import { useTheme } from '@/ui/theme';
+import { useI18n } from '@/i18n';
 
 /**
  * MOB-04 (check-out), MOB-05 (check-in) and transfer (M3-FLOW-01, M3-FLOW-02; ED-47): one screen in
@@ -129,17 +130,10 @@ const haptics: Feedback = {
   },
 };
 
-const SENDING: Record<CustodyKind, string> = {
-  checkout: 'Checking out…',
-  checkin: 'Checking in…',
-  transfer: 'Transferring…',
-};
+const TARGET_TYPES: TargetType[] = ['person', 'location', 'asset'];
 
-const TARGET_TYPES: Array<{ value: TargetType; label: string }> = [
-  { value: 'person', label: 'Person' },
-  { value: 'location', label: 'Location' },
-  { value: 'asset', label: 'Asset' },
-];
+/** The ids the quick-chip test IDs use, in the order of `returnPresets()` (kept apart from the shown words). */
+const PRESET_IDS = ['tomorrow', 'in-a-week', 'in-a-month', 'no-date'];
 
 export function CustodyScreen({
   api,
@@ -179,6 +173,7 @@ export function CustodyScreen({
   clock?: () => number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [ctx, setCtx] = useState<Context | null>(
     start
       ? {
@@ -286,7 +281,10 @@ export function CustodyScreen({
       setExpected((v) => v || defaultReturn(ctx.defaultDays));
     }
     if (kind === 'checkin' && !locationTouched.current && ctx.card.locationId) {
-      setLocation({ id: ctx.card.locationId, label: ctx.locationLabel ?? 'Current location' });
+      setLocation({
+        id: ctx.card.locationId,
+        label: ctx.locationLabel ?? i18n.t('custody.form.currentLocation'),
+      });
     }
   }, [ctx, kind]);
 
@@ -357,7 +355,7 @@ export function CustodyScreen({
       updatePhoto(id, { uri: prepared.uri });
       void startUpload(id);
     } catch {
-      updatePhoto(id, { status: 'failed', error: 'the picture could not be read' });
+      updatePhoto(id, { status: 'failed', error: i18n.t('photos.error.unreadable') });
     } finally {
       if (live.current) setBusyPhoto(false);
     }
@@ -513,20 +511,20 @@ export function CustodyScreen({
       <SheetScreen testID="custody-screen">
         {header}
         {loadFailed === 'offline' ? (
-          <Banner tone="warning" title="No connection to the server">
-            Open the asset from its card once the connection is back.
+          <Banner tone="warning" title={i18n.t('custody.form.loadOffline.title')}>
+            {i18n.t('custody.form.loadOffline.body')}
           </Banner>
         ) : loadFailed ? (
-          <Banner tone="warning" title="Could not open this asset">
-            It may have been removed or be outside your locations. Go back and scan it again.
+          <Banner tone="warning" title={i18n.t('custody.form.loadMissing.title')}>
+            {i18n.t('custody.form.loadMissing.body')}
           </Banner>
         ) : (
           <View style={{ alignItems: 'center', gap: t.space[2] }}>
             <ActivityIndicator
-              accessibilityLabel="Loading the asset"
+              accessibilityLabel={i18n.t('custody.form.loadingLabel')}
               color={t.colors.primary.solid}
             />
-            <Text muted>Loading…</Text>
+            <Text muted>{i18n.t('custody.form.loading')}</Text>
           </View>
         )}
       </SheetScreen>
@@ -553,7 +551,10 @@ export function CustodyScreen({
     <View style={{ gap: t.space[3] }}>
       <Segmented
         label={legend}
-        options={TARGET_TYPES}
+        options={TARGET_TYPES.map((value) => ({
+          value,
+          label: i18n.t(`custody.form.targetTypes.${value}`),
+        }))}
         value={targetType}
         onChange={(v) => {
           setTargetType(v);
@@ -563,20 +564,12 @@ export function CustodyScreen({
       />
       <SearchPicker
         key={targetType}
-        label={
-          targetType === 'person' ? 'Person' : targetType === 'location' ? 'Location' : 'Asset'
-        }
+        label={i18n.t(`custody.form.targetTypes.${targetType}`)}
         value={target}
         onChange={setTarget}
         search={search}
         recent={targetType === 'person' ? recent : []}
-        placeholder={
-          targetType === 'person'
-            ? 'Search people by name or email'
-            : targetType === 'location'
-              ? 'Search locations'
-              : 'Search by tag or name'
-        }
+        placeholder={i18n.t(`custody.form.targetSearch.${targetType}`)}
         icon={TARGET_ICONS[targetType]}
         error={errors.target ?? errors.person_id ?? errors.location_id ?? errors.target_asset_id}
         testID="custody-target"
@@ -587,24 +580,24 @@ export function CustodyScreen({
   const returnDate = (
     <View style={{ gap: t.space[2] }}>
       <TextField
-        label="Expected return (optional)"
-        hint="YYYY-MM-DD; leave empty when there is no due date."
+        label={i18n.t('custody.form.expectedReturn.label')}
+        hint={i18n.t('custody.form.expectedReturn.hint')}
         value={expected}
         onChangeText={setExpected}
-        placeholder="YYYY-MM-DD"
+        placeholder={i18n.t('custody.form.expectedReturn.placeholder')}
         keyboardType="numbers-and-punctuation"
         autoCorrect={false}
         error={errors.expected_return ?? null}
         testID="custody-return"
       />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
-        {returnPresets().map((p) => (
+        {returnPresets().map((p, i) => (
           <Chip
-            key={p.label}
+            key={PRESET_IDS[i]}
             label={p.label}
             selected={expected === p.value}
             onPress={() => setExpected(p.value)}
-            testID={`custody-return-${p.label.replace(/\s+/g, '-').toLowerCase()}`}
+            testID={`custody-return-${PRESET_IDS[i]}`}
           />
         ))}
       </View>
@@ -612,7 +605,7 @@ export function CustodyScreen({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           <Icon name="calendar" size={16} color={t.colors.muted} />
           <Text variant="caption" style={{ ...t.font.semibold }}>
-            {`Due ${formatDay(expected)}`}
+            {i18n.t('custody.form.expectedReturn.due', { date: formatDay(expected) })}
           </Text>
         </View>
       ) : null}
@@ -621,7 +614,7 @@ export function CustodyScreen({
 
   const noteField = (
     <TextField
-      label="Notes (optional)"
+      label={i18n.t('custody.form.notes')}
       value={note}
       onChangeText={setNote}
       multiline
@@ -652,7 +645,7 @@ export function CustodyScreen({
         line={
           card.holder ? (
             <Text variant="caption" muted testID="custody-holder">
-              {`From ${card.holder.name}`}
+              {i18n.t('custody.form.from', { name: card.holder.name })}
             </Text>
           ) : ctx.locationLabel ? (
             <Text variant="caption" muted>
@@ -663,9 +656,8 @@ export function CustodyScreen({
       />
 
       {ctx.stale && (!api || loadFailed === 'offline') ? (
-        <Banner tone="warning" title="Offline">
-          The asset could not be read again. The action is saved and sent when the connection is
-          back.
+        <Banner tone="warning" title={i18n.t('custody.form.stale.title')}>
+          {i18n.t('custody.form.stale.body')}
         </Banner>
       ) : null}
 
@@ -681,11 +673,15 @@ export function CustodyScreen({
 
       {!allowedNow && !ctx.stale ? (
         <>
-          <Banner tone="info" title="Not possible now" testID="custody-not-allowed">
-            {`${TITLES[kind]} is not possible for this asset in its current state or for your role.`}
+          <Banner
+            tone="info"
+            title={i18n.t('custody.form.notAllowed.title')}
+            testID="custody-not-allowed"
+          >
+            {i18n.t('custody.form.notAllowed.body', { action: TITLES[kind] })}
           </Banner>
           <Button
-            label="Back to the card"
+            label={i18n.t('custody.form.notAllowed.back')}
             variant="secondary"
             onPress={onClose}
             testID="custody-back"
@@ -697,19 +693,26 @@ export function CustodyScreen({
             <>
               {openRepair ? (
                 // AT-014 (ED-67 amendment): an open repair warns, it never blocks the check-out
-                <Banner tone="warning" title="Open repair" testID="custody-open-repair">
-                  {`This asset has an open repair (logged ${
-                    openRepair.reported_at ? formatDay(instantDay(openRepair.reported_at)) : '-'
-                  }: ${openRepair.title}). Check it out anyway?`}
+                <Banner
+                  tone="warning"
+                  title={i18n.t('custody.form.openRepair.title')}
+                  testID="custody-open-repair"
+                >
+                  {i18n.t('custody.form.openRepair.body', {
+                    date: openRepair.reported_at
+                      ? formatDay(instantDay(openRepair.reported_at))
+                      : '-',
+                    title: openRepair.title,
+                  })}
                 </Banner>
               ) : null}
-              {targetPicker('Check out to')}
+              {targetPicker(i18n.t('custody.form.checkoutTo'))}
               {returnDate}
               {deployed.length > 1 ? (
                 <Segmented
-                  label="Status after check-out"
+                  label={i18n.t('custody.form.statusAfterCheckout')}
                   options={[
-                    { value: '', label: 'Default' },
+                    { value: '', label: i18n.t('custody.form.statusDefault') },
                     ...deployed.map((s) => ({ value: s.id, label: s.name })),
                   ]}
                   value={statusId}
@@ -730,15 +733,15 @@ export function CustodyScreen({
               {mayNeedRepair(condition) ? (
                 <RepairHint testID="custody-repair-hint">
                   {onLogRepair
-                    ? 'Check it in here, then press Log a repair on the next screen: the repair can move it to a status such as In repair.'
-                    : 'Check it in here (choose a status such as In repair if your organisation has one). Someone who manages repairs can log the repair.'}
+                    ? i18n.t('custody.form.repairHint.withRepairs')
+                    : i18n.t('custody.form.repairHint.withoutRepairs')}
                 </RepairHint>
               ) : null}
               {returnable.length > 0 ? (
                 <Segmented
-                  label="Status after check-in"
+                  label={i18n.t('custody.form.statusAfterCheckin')}
                   options={[
-                    { value: '', label: 'Default (ready)' },
+                    { value: '', label: i18n.t('custody.form.statusDefaultReady') },
                     ...returnable.map((s) => ({ value: s.id, label: s.name })),
                   ]}
                   value={statusId}
@@ -747,7 +750,7 @@ export function CustodyScreen({
                 />
               ) : null}
               <SearchPicker
-                label="Location now"
+                label={i18n.t('custody.form.locationNow')}
                 value={location}
                 onChange={(v) => {
                   locationTouched.current = true;
@@ -756,7 +759,7 @@ export function CustodyScreen({
                 search={(q) =>
                   api ? searchLocations(api, q) : Promise.reject(new Error('offline'))
                 }
-                placeholder="Search locations"
+                placeholder={i18n.t('custody.form.searchLocations')}
                 icon="map-pin"
                 error={errors.checkin_location_id ?? null}
                 testID="custody-location"
@@ -766,15 +769,15 @@ export function CustodyScreen({
             </>
           ) : (
             <>
-              {targetPicker('Transfer to')}
+              {targetPicker(i18n.t('custody.form.transferTo'))}
               <SearchPicker
-                label="Physical destination (optional)"
+                label={i18n.t('custody.form.physicalDestination.label')}
                 value={toLocation}
                 onChange={setToLocation}
                 search={(q) =>
                   api ? searchLocations(api, q) : Promise.reject(new Error('offline'))
                 }
-                placeholder="Only if it differs from where the new holder is"
+                placeholder={i18n.t('custody.form.physicalDestination.placeholder')}
                 clearable
                 icon="map-pin"
                 error={errors.to_location_id ?? null}
@@ -782,7 +785,7 @@ export function CustodyScreen({
               />
               {returnDate}
               <TextField
-                label="Reason (optional)"
+                label={i18n.t('custody.form.reason')}
                 value={reason}
                 onChangeText={setReason}
                 maxLength={REASON_MAX}
@@ -797,11 +800,11 @@ export function CustodyScreen({
           <View style={{ flexGrow: 1 }} />
           {uploading || busyPhoto ? (
             <Text muted testID="custody-waiting-photo">
-              Waiting for the photo to finish
+              {i18n.t('custody.form.waitingForPhoto')}
             </Text>
           ) : null}
           <Button
-            label={sending ? SENDING[kind] : TITLES[kind]}
+            label={sending ? i18n.t(`custody.sending.${kind}`) : TITLES[kind]}
             onPress={() => void submit()}
             loading={sending}
             disabled={uploading || busyPhoto}
@@ -894,11 +897,12 @@ export function SheetHeader({
   titleTestID: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Cancel"
+        accessibilityLabel={i18n.t('common.cancel')}
         onPress={onCancel}
         testID={cancelTestID}
         style={({ pressed }) => ({
@@ -909,7 +913,7 @@ export function SheetHeader({
         })}
       >
         <RNText style={[t.text.body, t.font.semibold, { color: t.colors.primary.text }]}>
-          Cancel
+          {i18n.t('common.cancel')}
         </RNText>
       </Pressable>
       <View style={{ flex: 1 }}>
@@ -987,6 +991,7 @@ function ConditionTiles({
   testID: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const dots: Record<Condition, string> = {
     good: t.colors.success.solid,
     fair: t.colors.info.solid,
@@ -994,15 +999,17 @@ function ConditionTiles({
     damaged: t.colors.danger.solid,
   };
   const options: Array<{ value: Condition | ''; label: string }> = [
-    { value: '', label: 'Not recorded' },
+    { value: '', label: i18n.t('custody.condition.notRecorded') },
     ...CONDITIONS.map((c) => ({ value: c, label: CONDITION_LABELS[c] })),
   ];
   return (
     <View style={{ gap: t.space[2] }}>
-      <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>Condition</RNText>
+      <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>
+        {i18n.t('custody.condition.label')}
+      </RNText>
       <View
         accessibilityRole="radiogroup"
-        accessibilityLabel="Condition"
+        accessibilityLabel={i18n.t('custody.condition.label')}
         testID={testID}
         style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}
       >
@@ -1068,6 +1075,7 @@ function ConditionTiles({
 /** "Needs a repair?" (CheckIn.dc.html's amber section): what to do about a poor or damaged return. */
 function RepairHint({ children, testID }: { children: string; testID: string }) {
   const t = useTheme();
+  const i18n = useI18n();
   return (
     <View
       accessibilityRole="summary"
@@ -1093,7 +1101,7 @@ function RepairHint({ children, testID }: { children: string; testID: string }) 
       >
         <Icon name="tool" size={20} color={t.colors.warning.text} />
         <RNText style={[t.text.body, t.font.semibold, { color: t.colors.warning.text, flex: 1 }]}>
-          Needs a repair?
+          {i18n.t('custody.form.repairHint.title')}
         </RNText>
       </View>
       <RNText style={[t.text.body, t.font.regular, { color: t.colors.text, padding: 14 }]}>
@@ -1108,12 +1116,13 @@ function RepairHint({ children, testID }: { children: string; testID: string }) 
 /** The big mint check of the done state (Done.dc.html). */
 export function DoneMark() {
   const t = useTheme();
+  const i18n = useI18n();
   const size = 140;
   const c = size / 2;
   return (
     <View
       accessible
-      accessibilityLabel="Success"
+      accessibilityLabel={i18n.t('custody.done.success')}
       style={{ width: size, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}
     >
       <View
@@ -1161,12 +1170,6 @@ export function DoneGlow() {
   );
 }
 
-const AFTER: Record<CustodyKind, string> = {
-  checkout: 'check-out',
-  checkin: 'check-in',
-  transfer: 'transfer',
-};
-
 function DoneView({
   api,
   kind,
@@ -1189,6 +1192,7 @@ function DoneView({
   onLogRepair?: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const { done } = step;
   const [left, setLeft] = useState(UNDO_SECONDS);
   const [undo, setUndo] = useState<'idle' | 'busy' | 'done' | { failed: string }>('idle');
@@ -1226,13 +1230,13 @@ function DoneView({
         <DoneMark />
         <View style={{ alignItems: 'center', gap: t.space[2] }}>
           <Text variant="display" testID="custody-done-title" style={{ textAlign: 'center' }}>
-            {undo === 'done' ? 'Undone' : doneTitle(kind)}
+            {undo === 'done' ? i18n.t('custody.done.undone') : doneTitle(kind)}
           </Text>
           <Text testID="custody-done-line" style={{ textAlign: 'center' }}>
             {undo === 'done' ? (
-              `${card.tag} is back as it was.`
+              i18n.t('custody.done.backAsWas', { tag: card.tag })
             ) : kind === 'checkin' ? (
-              `${card.tag} is back.`
+              i18n.t('custody.done.back', { tag: card.tag })
             ) : (
               <>
                 <RNText style={t.font.monoSemibold}>{card.tag}</RNText>
@@ -1242,7 +1246,9 @@ function DoneView({
             )}
           </Text>
           {undo !== 'done' && due && kind !== 'checkin' ? (
-            <Text muted testID="custody-done-due">{`Due ${formatDay(due)}`}</Text>
+            <Text muted testID="custody-done-due">
+              {i18n.t('custody.done.due', { date: formatDay(due) })}
+            </Text>
           ) : null}
         </View>
       </View>
@@ -1257,7 +1263,7 @@ function DoneView({
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ ...t.font.semibold }}>{card.title}</Text>
             <Text variant="caption" muted>
-              {`Status after ${AFTER[kind]}: ${statusAfter.name}`}
+              {i18n.t(`custody.done.statusAfter.${kind}`, { status: statusAfter.name })}
             </Text>
           </View>
         </Card>
@@ -1269,9 +1275,7 @@ function DoneView({
         </Banner>
       ))}
       {photos.some((p) => p.status === 'scanning') ? (
-        <Text muted>
-          The photo is being checked for viruses; it shows in the history once it is clean.
-        </Text>
+        <Text muted>{i18n.t('custody.done.scanning')}</Text>
       ) : null}
       {typeof undo === 'object' ? (
         <Banner tone="danger" testID="custody-undo-failed">
@@ -1291,21 +1295,26 @@ function DoneView({
       <View style={{ flexGrow: 1 }} />
       {onLogRepair && undo !== 'done' ? (
         <Button
-          label="Log a repair"
+          label={i18n.t('custody.done.logRepair')}
           icon="tool"
           onPress={onLogRepair}
-          accessibilityHint="Opens the repair sheet for this asset"
+          accessibilityHint={i18n.t('custody.done.logRepairHint')}
           testID="custody-log-repair"
         />
       ) : null}
       <Button
-        label="Scan next"
+        label={i18n.t('custody.done.scanNext')}
         icon="maximize"
         variant={onLogRepair ? 'secondary' : 'primary'}
         onPress={onScanNext}
         testID="custody-scan-next"
       />
-      <Button label="Done" variant="secondary" onPress={onClose} testID="custody-close" />
+      <Button
+        label={i18n.t('common.done')}
+        variant="secondary"
+        onPress={onClose}
+        testID="custody-close"
+      />
     </Screen>
   );
 }
@@ -1323,7 +1332,8 @@ function UndoPill({
   testID: string;
 }) {
   const t = useTheme();
-  const label = `Undo (${left}s)`;
+  const i18n = useI18n();
+  const label = i18n.t('custody.undo.button', { seconds: left });
   const size = 30;
   const r = 12;
   const circumference = 2 * Math.PI * r;
@@ -1332,7 +1342,7 @@ function UndoPill({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={`You can undo this for ${UNDO_SECONDS} seconds`}
+      accessibilityHint={i18n.t('custody.undo.hint', { seconds: UNDO_SECONDS })}
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
       onPress={onPress}
@@ -1402,31 +1412,40 @@ function QueuedView({
   onScanNext: () => void;
   onClose: () => void;
 }) {
+  const i18n = useI18n();
   const entry = outbox.snapshot.entries.find((e) => e.id === step.entryId);
   const sent = !entry;
   return (
     <Screen testID="custody-queued">
       {sent ? (
-        <Banner tone="success" title="Sent" testID="custody-queued-sent">
-          {`${step.summary}: done.`}
+        <Banner
+          tone="success"
+          title={i18n.t('custody.queued.sentTitle')}
+          testID="custody-queued-sent"
+        >
+          {i18n.t('custody.queued.sent', { summary: step.summary })}
         </Banner>
       ) : entry?.state === 'failed' ? (
-        <Banner tone="danger" title={entry.error?.title ?? 'Failed'} testID="custody-queued-failed">
+        <Banner
+          tone="danger"
+          title={entry.error?.title ?? i18n.t('custody.queued.failedTitle')}
+          testID="custody-queued-failed"
+        >
           {entry.error?.body ?? ''}
         </Banner>
       ) : (
         <Banner
           tone="warning"
-          title="Could not reach the server"
+          title={i18n.t('common.offline.title')}
           icon="wifi-off"
           testID="custody-queued-banner"
         >
-          {`Saved, will retry: ${step.summary}. It is sent when the connection is back; nothing is applied twice.`}
+          {i18n.t('custody.queued.saved', { summary: step.summary })}
         </Banner>
       )}
       {!sent && entry?.state !== 'failed' ? (
         <Button
-          label="Retry now"
+          label={i18n.t('common.retryNow')}
           variant="secondary"
           icon="refresh-cw"
           onPress={() => void outbox.drain()}
@@ -1435,8 +1454,18 @@ function QueuedView({
         />
       ) : null}
       <View style={{ flexGrow: 1 }} />
-      <Button label="Scan next" icon="maximize" onPress={onScanNext} testID="custody-scan-next" />
-      <Button label="Done" variant="secondary" onPress={onClose} testID="custody-close" />
+      <Button
+        label={i18n.t('custody.done.scanNext')}
+        icon="maximize"
+        onPress={onScanNext}
+        testID="custody-scan-next"
+      />
+      <Button
+        label={i18n.t('common.done')}
+        variant="secondary"
+        onPress={onClose}
+        testID="custody-close"
+      />
     </Screen>
   );
 }

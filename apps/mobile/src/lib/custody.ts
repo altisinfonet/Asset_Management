@@ -1,4 +1,5 @@
 import { ApiError, type components } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { NetworkError, TENANT_INACTIVE } from './auth-client';
 import { organisationToday } from './time-zone';
 
@@ -26,11 +27,20 @@ export const CONDITIONS = [
 ] as const satisfies readonly NonNullable<CheckinRequest['condition']>[];
 export type Condition = (typeof CONDITIONS)[number];
 
+/** The condition names in the current language (read when shown, never kept). */
 export const CONDITION_LABELS: Record<Condition, string> = {
-  good: 'Good',
-  fair: 'Fair',
-  poor: 'Poor',
-  damaged: 'Damaged',
+  get good() {
+    return t('custody.condition.good');
+  },
+  get fair() {
+    return t('custody.condition.fair');
+  },
+  get poor() {
+    return t('custody.condition.poor');
+  },
+  get damaged() {
+    return t('custody.condition.damaged');
+  },
 };
 
 /** A poor or damaged return may need a repair: the phone logs repairs from 0.3.4 (M3-FLOW-05). */
@@ -38,10 +48,17 @@ export function mayNeedRepair(condition: Condition | ''): boolean {
   return condition === 'poor' || condition === 'damaged';
 }
 
+/** The action names in the current language (read when shown, never kept). */
 export const TITLES: Record<CustodyKind, string> = {
-  checkout: 'Check out',
-  checkin: 'Check in',
-  transfer: 'Transfer',
+  get checkout() {
+    return t('custody.titles.checkout');
+  },
+  get checkin() {
+    return t('custody.titles.checkin');
+  },
+  get transfer() {
+    return t('custody.titles.transfer');
+  },
 };
 
 /** How long the done screen offers Undo: the web's toast window (ED-23, `UNDO_SECONDS`). */
@@ -100,10 +117,10 @@ export function defaultReturn(days: number | null | undefined, now: Date = new D
 /** The quick chips under the return date (the web's presets). */
 export function returnPresets(now: Date = new Date()): Array<{ label: string; value: string }> {
   return [
-    { label: 'Tomorrow', value: dateAfter({ days: 1 }, now) },
-    { label: 'In a week', value: dateAfter({ days: 7 }, now) },
-    { label: 'In a month', value: dateAfter({ months: 1 }, now) },
-    { label: 'No date', value: '' },
+    { label: t('custody.presets.tomorrow'), value: dateAfter({ days: 1 }, now) },
+    { label: t('custody.presets.inAWeek'), value: dateAfter({ days: 7 }, now) },
+    { label: t('custody.presets.inAMonth'), value: dateAfter({ months: 1 }, now) },
+    { label: t('custody.presets.noDate'), value: '' },
   ];
 }
 
@@ -145,18 +162,19 @@ export type FieldErrors = Record<string, string>;
 
 function checkDate(value: string, errors: FieldErrors, now: Date) {
   if (!value) return;
-  if (!isValidDay(value))
-    errors.expected_return = 'Enter the date as YYYY-MM-DD, for example 2026-12-18.';
-  else if (value < today(now)) errors.expected_return = 'The date cannot be in the past.';
+  if (!isValidDay(value)) errors.expected_return = t('custody.validation.dateFormat');
+  else if (value < today(now)) errors.expected_return = t('custody.validation.datePast');
 }
 
 function checkNote(value: string, errors: FieldErrors) {
-  if (value.trim().length > NOTE_MAX) errors.note = `At most ${NOTE_MAX} characters.`;
+  if (value.trim().length > NOTE_MAX) {
+    errors.note = t('custody.validation.maxCharacters', { max: NOTE_MAX });
+  }
 }
 
 export function validateCheckout(form: CheckoutForm, now: Date = new Date()): FieldErrors {
   const errors: FieldErrors = {};
-  if (!form.target) errors.target = 'Choose who or where it goes.';
+  if (!form.target) errors.target = t('custody.validation.chooseTarget');
   checkDate(form.expectedReturn, errors, now);
   checkNote(form.note, errors);
   return errors;
@@ -174,12 +192,14 @@ export function validateTransfer(
   now: Date = new Date(),
 ): FieldErrors {
   const errors: FieldErrors = {};
-  if (!form.target) errors.target = 'Choose who or where it goes.';
+  if (!form.target) errors.target = t('custody.validation.chooseTarget');
   else if (currentHolderId && form.target.id === currentHolderId) {
-    errors.target = 'It is already there. Choose someone or somewhere else.';
+    errors.target = t('custody.validation.alreadyThere');
   }
   checkDate(form.expectedReturn, errors, now);
-  if (form.reason.trim().length > REASON_MAX) errors.reason = `At most ${REASON_MAX} characters.`;
+  if (form.reason.trim().length > REASON_MAX) {
+    errors.reason = t('custody.validation.maxCharacters', { max: REASON_MAX });
+  }
   checkNote(form.note, errors);
   return errors;
 }
@@ -227,17 +247,25 @@ export function transferBody(form: TransferForm): TransferRequest {
 export function describeAction(kind: CustodyKind, tag: string, target?: string | null): string {
   switch (kind) {
     case 'checkout':
-      return target ? `Check out ${tag} to ${target}` : `Check out ${tag}`;
+      return target
+        ? t('custody.describe.checkoutTo', { tag, target })
+        : t('custody.describe.checkout', { tag });
     case 'checkin':
-      return `Check in ${tag}`;
+      return t('custody.describe.checkin', { tag });
     case 'transfer':
-      return target ? `Transfer ${tag} to ${target}` : `Transfer ${tag}`;
+      return target
+        ? t('custody.describe.transferTo', { tag, target })
+        : t('custody.describe.transfer', { tag });
   }
 }
 
 /** The done screen's headline. */
 export function doneTitle(kind: CustodyKind): string {
-  return kind === 'checkout' ? 'Checked out' : kind === 'checkin' ? 'Checked in' : 'Transferred';
+  return kind === 'checkout'
+    ? t('custody.doneTitle.checkout')
+    : kind === 'checkin'
+      ? t('custody.doneTitle.checkin')
+      : t('custody.doneTitle.transfer');
 }
 
 // ------------------------------------------------------------------------------------- errors
@@ -276,7 +304,7 @@ export function fieldErrorsOf(err: unknown): FieldErrors {
   const list = (err.body as { errors?: Array<{ pointer?: string; message?: string }> })?.errors;
   for (const fe of list ?? []) {
     if (!fe.pointer) continue;
-    out[fe.pointer.replace(/^\//, '')] = fe.message ?? 'Check this field.';
+    out[fe.pointer.replace(/^\//, '')] = fe.message ?? t('custody.validation.checkField');
   }
   return out;
 }
@@ -312,78 +340,76 @@ export function explainFailure(err: unknown, holder?: string | null): Explained 
     fields: fieldErrorsOf(err),
   });
   if (err instanceof NetworkError) {
-    return plain(
-      'Could not reach the server',
-      'Saved on this phone; it is sent when the connection is back. Nothing is applied twice.',
-    );
+    return plain(t('common.offline.title'), t('common.offline.body'));
   }
-  if (!(err instanceof ApiError)) return plain('Something went wrong', 'Try again.');
+  if (!(err instanceof ApiError)) {
+    return plain(t('custody.failure.generic.title'), t('custody.failure.generic.body'));
+  }
   switch (err.code) {
     case 'asset-already-checked-out':
       return plain(
-        'Already checked out',
-        `This asset is already checked out${holder ? ` to ${holder}` : ''}. The card shows its current state; check it in first.`,
+        t('custody.failure.alreadyCheckedOut.title'),
+        holder
+          ? t('custody.failure.alreadyCheckedOut.bodyTo', { holder })
+          : t('custody.failure.alreadyCheckedOut.body'),
         true,
       );
     case 'asset-not-checked-out':
       return plain(
-        'Not checked out',
-        'This asset has already been returned. The card shows its current state.',
+        t('custody.failure.notCheckedOut.title'),
+        t('custody.failure.notCheckedOut.body'),
         true,
       );
     case 'asset-not-deployable':
       return plain(
-        'Cannot be checked out',
-        'The asset is not in a state that allows check-out (for example in repair, lost or pending). The card shows its current status.',
+        t('custody.failure.notDeployable.title'),
+        t('custody.failure.notDeployable.body'),
         true,
       );
     case 'idempotency-key-in-flight':
-      return plain(
-        'Still being processed',
-        'The server is still working on this request. It is tried again shortly; nothing is applied twice.',
-      );
+      return plain(t('custody.failure.inFlight.title'), t('custody.failure.inFlight.body'));
     case 'idempotency-key-reuse':
-      return plain(
-        'Could not send',
-        'This request was changed after it was first sent. Start the action again.',
-      );
+      return plain(t('custody.failure.keyReuse.title'), t('custody.failure.keyReuse.body'));
     default:
       break;
   }
   switch (err.status) {
     case 412:
       return plain(
-        'This asset was changed',
-        `Someone changed this asset after you opened it${holder ? ` (it is now with ${holder})` : ''}. It has been reloaded; check the form and try again.`,
+        t('custody.failure.changed.title'),
+        holder
+          ? t('custody.failure.changed.bodyWith', { holder })
+          : t('custody.failure.changed.body'),
         true,
       );
     case 409:
       return plain(
-        'Not possible now',
-        detailOf(err) ?? 'The asset is not in a state that allows this.',
+        t('custody.failure.conflict.title'),
+        detailOf(err) ?? t('custody.failure.conflict.body'),
         true,
       );
     case 403:
-      return plain(
-        'Not allowed',
-        'Your role does not allow this action. Ask an administrator if you need it.',
-      );
+      return plain(t('custody.failure.forbidden.title'), t('custody.failure.forbidden.body'));
     case 404:
-      return plain(
-        'Not found',
-        'This asset (or who or where you chose) does not exist or is outside your locations.',
-      );
+      return plain(t('custody.failure.notFound.title'), t('custody.failure.notFound.body'));
     case 422:
-      return plain('Check the form', detailOf(err) ?? 'Some fields need attention.');
-    case 401:
-      return plain('Signed out', 'Your sign-in ended. Sign in again.');
-    case 429:
-      return plain('Too many requests', 'Wait a moment, then try again.');
-    default:
       return plain(
-        'The server could not do this',
-        `It answered ${err.status}. Try again; nothing is applied twice.${requestIdOf(err) ? ` Request ${requestIdOf(err)}.` : ''}`,
+        t('custody.failure.invalid.title'),
+        detailOf(err) ?? t('custody.failure.invalid.body'),
       );
+    case 401:
+      return plain(t('custody.failure.signedOut.title'), t('custody.failure.signedOut.body'));
+    case 429:
+      return plain(t('custody.failure.tooMany.title'), t('custody.failure.tooMany.body'));
+    default: {
+      const requestId = requestIdOf(err);
+      return plain(
+        t('custody.failure.server.title'),
+        requestId
+          ? t('custody.failure.server.bodyWithRequest', { status: err.status, requestId })
+          : t('custody.failure.server.body', { status: err.status }),
+      );
+    }
   }
 }
 
@@ -399,16 +425,15 @@ function requestIdOf(err: ApiError): string | undefined {
 
 /** Why an Undo did not work (the web's `custodyUndo` sentences). */
 export function undoFailureText(err: unknown, tag: string): string {
-  if (err instanceof NetworkError)
-    return `Could not reach the server, so ${tag} was not undone. Undo it in the web app if needed.`;
+  if (err instanceof NetworkError) return t('custody.undo.network', { tag });
   if (err instanceof ApiError) {
     if (err.status === 412 || err.code === 'undo-asset-changed')
-      return `${tag} changed in the meantime, so this cannot be undone.`;
-    if (err.code === 'undo-expired') return `Too late to undo ${tag}.`;
+      return t('custody.undo.changed', { tag });
+    if (err.code === 'undo-expired') return t('custody.undo.expired', { tag });
     const detail = detailOf(err);
-    if (detail) return `${tag} could not be undone: ${detail}`;
+    if (detail) return t('custody.undo.withDetail', { tag, detail });
   }
-  return `${tag} could not be undone.`;
+  return t('custody.undo.failed', { tag });
 }
 
 /** The server's actions this flow handles, in the card's order. */

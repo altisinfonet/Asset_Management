@@ -97,7 +97,7 @@ export function PaymentProviderChoice({
                 <span className="text-base font-medium text-text">
                   {p.label}
                   {i === 0 ? (
-                    <span className="ml-2 text-sm font-normal text-muted">
+                    <span className="ms-2 text-sm font-normal text-muted">
                       {t('plan.provider.suggested')}
                     </span>
                   ) : null}

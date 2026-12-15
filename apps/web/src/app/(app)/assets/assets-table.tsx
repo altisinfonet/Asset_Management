@@ -742,7 +742,7 @@ export function AssetsTable() {
         <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="receipt-filter"
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-sunken py-0.5 pr-1 pl-3 text-sm"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-sunken py-0.5 pe-1 ps-3 text-sm"
           >
             {t('assets.filters.receiptChip')}
             <IconButton
@@ -769,7 +769,7 @@ export function AssetsTable() {
             {t('assets.filters.clearAll')}
           </Button>
         ) : null}
-        <span className="ml-auto flex flex-wrap items-center gap-2">
+        <span className="ms-auto flex flex-wrap items-center gap-2">
           {can(EXPORT_PERMISSION) ? (
             <Button
               size="sm"

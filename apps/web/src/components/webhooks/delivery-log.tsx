@@ -152,7 +152,7 @@ export function DeliveryLog({
             data-testid="webhook-log-box"
           >
             <table
-              className="w-full table-fixed text-left text-sm"
+              className="w-full table-fixed text-start text-sm"
               aria-label={t('webhooks.log.tableLabel')}
             >
               <colgroup>
@@ -170,10 +170,10 @@ export function DeliveryLog({
                   <th scope="col" className="px-3 py-2 font-semibold">
                     {t('webhooks.log.status')}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className="px-3 py-2 text-end font-semibold">
                     {t('webhooks.log.code')}
                   </th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th scope="col" className="px-3 py-2 text-end font-semibold">
                     {t('webhooks.log.attempts')}
                   </th>
                   <th scope="col" className="px-3 py-2">
@@ -197,11 +197,11 @@ export function DeliveryLog({
                     <td className="px-3 py-2">
                       <DeliveryStatusBadge status={d.status} wrap />
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{code(d)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-3 py-2 text-end tabular-nums">{code(d)}</td>
+                    <td className="px-3 py-2 text-end tabular-nums">
                       {formatNumber(d.attempt_count)}
                     </td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="px-3 py-1.5 text-end">
                       <IconButton
                         size="icon-sm"
                         variant="secondary"
@@ -230,7 +230,7 @@ export function DeliveryLog({
                 <button
                   type="button"
                   onClick={() => setOpenId(d.id)}
-                  className="flex w-full min-w-0 items-start gap-2 px-3 py-2.5 text-left text-sm hover:bg-sunken"
+                  className="flex w-full min-w-0 items-start gap-2 px-3 py-2.5 text-start text-sm hover:bg-sunken"
                 >
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-center justify-between gap-2">

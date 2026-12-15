@@ -167,15 +167,16 @@
     opacity: 0;
   }
 }
-@keyframes at-slide-in-right {
+/* Slides follow the reading direction: `end` comes in from the end side (the right in English, the left in Arabic). */
+@keyframes at-slide-in-end {
   from {
-    transform: translateX(24px);
+    transform: translateX(calc(24px * var(--at-inline-sign)));
     opacity: 0;
   }
 }
-@keyframes at-slide-in-left {
+@keyframes at-slide-in-start {
   from {
-    transform: translateX(-24px);
+    transform: translateX(calc(-24px * var(--at-inline-sign)));
     opacity: 0;
   }
 }
@@ -207,4 +208,67 @@
   :root:root:root {
     --color-border: var(--color-border-strong);
   }
+}
+
+/*
+ * Right to left (plan decision 37, step 3; docs/engineering/translations.md, "Right to left"). Layout uses logical
+ * utilities (`ms-`, `ps-`, `start-`, `text-start`...), so it mirrors by itself under `<html dir="rtl">`. Here:
+ *  - `--at-inline-sign`: 1 left to right, -1 right to left (the slide-in keyframes above);
+ *  - icons that point along the reading direction (back/next chevrons and arrows, sign in/out, send, undo, the
+ *    sidebar's panel icons) mirror; checks, clocks, the camera, search, charts and symmetric icons do not;
+ *  - codes, e-mail addresses, phone numbers and web addresses keep their left-to-right order inside Arabic text.
+ */
+:root {
+  --at-inline-sign: 1;
+}
+[dir='rtl'] {
+  --at-inline-sign: -1;
+}
+[dir='rtl']
+  :is(
+    .lucide-chevron-left,
+    .lucide-chevron-right,
+    .lucide-chevrons-left,
+    .lucide-chevrons-right,
+    .lucide-arrow-left,
+    .lucide-arrow-right,
+    .lucide-arrow-up-right,
+    .lucide-arrow-down-left,
+    .lucide-move-left,
+    .lucide-move-right,
+    .lucide-corner-down-left,
+    .lucide-corner-down-right,
+    .lucide-log-in,
+    .lucide-log-out,
+    .lucide-send,
+    .lucide-undo,
+    .lucide-undo-2,
+    .lucide-redo,
+    .lucide-redo-2,
+    .lucide-panel-left,
+    .lucide-panel-left-open,
+    .lucide-panel-left-close,
+    .lucide-panel-right-open,
+    .lucide-panel-right-close,
+    .lucide-list-indent-increase,
+    .lucide-list-indent-decrease
+  ) {
+  scale: -1 1;
+}
+[dir='rtl'] :is(code, kbd, samp, a[href^='mailto:'], a[href^='tel:']),
+[dir='rtl'] :is(input[type='email'], input[type='tel'], input[type='url'], input[type='number']),
+[dir='rtl']
+  input:is([inputmode='numeric'], [inputmode='decimal'], [inputmode='tel'], [inputmode='url']) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+/* typed left to right, but still aligned to the start (right) side of the form */
+[dir='rtl'] :is(input[type='email'], input[type='tel'], input[type='url'], input[type='number']),
+[dir='rtl']
+  input:is([inputmode='numeric'], [inputmode='decimal'], [inputmode='tel'], [inputmode='url']) {
+  text-align: end;
+}
+[dir='rtl'] .font-mono,
+[dir='rtl'] .font-tag {
+  unicode-bidi: isolate;
 }

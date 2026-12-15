@@ -165,7 +165,7 @@ export function StocktakeScan({
           <div className="relative flex items-center">
             <ScanLine
               aria-hidden
-              className="pointer-events-none absolute left-2.5 size-4 text-muted"
+              className="pointer-events-none absolute start-2.5 size-4 text-muted"
             />
             <Input
               ref={input}
@@ -178,7 +178,7 @@ export function StocktakeScan({
               placeholder={t('stocktakes.scan.placeholder')}
               aria-describedby="stocktake-scan-hint"
               onChange={(event) => setText(event.target.value)}
-              className="pl-8 font-tag"
+              className="ps-8 font-tag"
             />
           </div>
         </div>

@@ -187,7 +187,7 @@ export function NewImportScreen() {
             <h2 id="import-notes-heading" className="text-base font-semibold text-text">
               {t('importNew.notesHeading')}
             </h2>
-            <ul className="list-disc pl-5 text-sm text-muted">
+            <ul className="list-disc ps-5 text-sm text-muted">
               {preset.notes.map((note) => (
                 <li key={note}>{note}</li>
               ))}

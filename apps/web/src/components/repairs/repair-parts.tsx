@@ -103,7 +103,7 @@ export function RepairTable({
               event.stopPropagation();
               onOpen(row);
             }}
-            className="rounded-sm text-left text-primary-text underline underline-offset-2"
+            className="rounded-sm text-start text-primary-text underline underline-offset-2"
           >
             {row.title}
           </button>

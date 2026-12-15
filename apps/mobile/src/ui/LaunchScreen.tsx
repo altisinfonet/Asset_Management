@@ -144,8 +144,8 @@ const styles = StyleSheet.create({
   // Below the mark without moving it off the centre, where the native splash draws it.
   below: {
     position: 'absolute',
-    left: 0,
-    right: 0,
+    start: 0,
+    end: 0,
     top: '50%',
     marginTop: 100,
     alignItems: 'center',

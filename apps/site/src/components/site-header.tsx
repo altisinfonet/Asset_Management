@@ -56,7 +56,7 @@ export function SiteHeader({ lang, labels }: { lang: SiteLanguage; labels: Heade
           <span className="max-[419px]:sr-only">{siteConfig.productName}</span>
         </Link>
 
-        <nav aria-label={labels.navLabel} className="ml-6 hidden lg:block">
+        <nav aria-label={labels.navLabel} className="ms-6 hidden lg:block">
           <ul className="flex items-center gap-1">
             {nav.map((item) => (
               <li key={item.href}>
@@ -72,7 +72,7 @@ export function SiteHeader({ lang, labels }: { lang: SiteLanguage; labels: Heade
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-2">
           <div className="hidden lg:block">
             <ThemeToggle labels={labels.theme} />
           </div>
@@ -109,7 +109,7 @@ export function SiteHeader({ lang, labels }: { lang: SiteLanguage; labels: Heade
                 <path d="M5 5l10 10M15 5L5 15" className="hidden group-open:block" />
               </svg>
             </summary>
-            <div className="absolute right-0 top-12 w-64 rounded-xl border border-border bg-surface p-3 shadow-lg">
+            <div className="absolute end-0 top-12 w-64 rounded-xl border border-border bg-surface p-3 shadow-lg">
               <nav aria-label={labels.menuNavLabel}>
                 <ul className="flex flex-col">
                   {nav.map((item) => (

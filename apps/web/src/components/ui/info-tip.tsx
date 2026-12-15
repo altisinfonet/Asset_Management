@@ -59,7 +59,7 @@ export function InfoTip({ label, children, className, 'data-testid': testId }: I
         <div
           id={panelId}
           data-testid={testId}
-          className="absolute top-full left-0 z-(--z-popover) mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-3 text-sm text-text shadow-md"
+          className="absolute top-full start-0 z-(--z-popover) mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-3 text-sm text-text shadow-md"
         >
           {children}
         </div>

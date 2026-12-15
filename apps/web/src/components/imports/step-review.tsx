@@ -332,7 +332,7 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
           </h3>
           <ul
             aria-label={t('importReview.errorsList')}
-            className="list-disc pl-5 text-base text-text"
+            className="list-disc ps-5 text-base text-text"
           >
             {errorGroups.map((group) => (
               <li key={`${group.code}-${group.field}`}>
@@ -350,7 +350,7 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
           </h3>
           <ul
             aria-label={t('importReview.willCreateList')}
-            className="list-disc pl-5 text-base text-text"
+            className="list-disc ps-5 text-base text-text"
           >
             {willCreate.map((entry) => (
               <li key={`${entry.field}-${entry.message}`}>
@@ -386,7 +386,7 @@ export function StepReview({ job, canRun }: { job: ImportJob; canRun: boolean })
             </div>
             {counts.error > 0 ? (
               <Button
-                className="ml-auto"
+                className="ms-auto"
                 onClick={() => void downloadErrorReport(job.id).catch(() => setReportFailed(true))}
               >
                 <Download aria-hidden className="size-4" />

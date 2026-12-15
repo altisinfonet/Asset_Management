@@ -7,7 +7,7 @@ language is offered to customers only after the operator **switches it on** in t
 therefore needs no code change: add the files, let CI check them, deploy, switch it on.
 
 The six languages of the product: `en` English (the source), `hi` Hindi, `es` Spanish, `fr` French, `de` German and
-`ar` Arabic (right to left; its mirrored layout is a later step of the plan). The list is
+`ar` Arabic (right to left; the layouts mirror for it since 0.8.2, see "Right to left" below). The list is
 `packages/schemas/src/languages.ts` (`LANGUAGES`); a seventh language is one more entry there, then files as below.
 
 The phone shows the language the server chose (`Me.effective_language` is always a language the operator switched
@@ -90,8 +90,8 @@ changes meaning, change the key (or delete the translations of it) so the check 
 1. **Draft**: machine-translate the English sources into the new files (`<code>.json` in each folder above), keeping
    the keys, the placeholders and the plural forms. Run the check until it is green.
 2. **Register the API catalogues**: in `mail/i18n.ts`, `notifications/templates.ts` and `billing/invoice-texts.ts`,
-   import the JSON file and add it to the map (one line each). The invoice PDF has fonts for Latin, Greek, Cyrillic
-   and Devanagari (see "Fonts in the PDFs" below); another script (Arabic) needs its font first.
+   import the JSON file and add it to the map (one line each). The invoice PDF has fonts for Latin, Greek, Cyrillic,
+   Devanagari and Arabic (see "Fonts in the PDFs" below); another script needs its font first.
 3. **Deploy** (the web, the API and a phone release with its files). Nothing is visible yet: the language is off.
 4. **Switch it on as beta**: operator console, **Languages**, **Offer** (and **Beta** stays ticked). Customers see it in
    the language lists as "Deutsch (beta)"; nothing needs a release.
@@ -110,7 +110,7 @@ keep their choice for when it comes back.
 | `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
 | `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
 | `de` German | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/de.json`) | [glossary-de.md](../translations/glossary-de.md) | waiting for a native speaker: offer as beta only |
-| `ar` Arabic | | | | | | step 3 (right to left) |
+| `ar` Arabic | layout mirrors (0.8.2), no texts yet | PDF font and right-to-left layout (0.8.2), no texts yet | layout mirrors after a reload (0.8.2), no texts yet | | | translation next (step 3) |
 
 ### The website
 
@@ -159,9 +159,74 @@ Devanagari shaping: pdfkit lays text out with fontkit, whose Indic shaper reorde
 the glyphs match (AUDIT B.102). One limit: the PDF's text layer is in glyph order, so text **copied** out of a Hindi
 PDF has the ि and र् in the wrong place; the printed and displayed page is right.
 
-**Arabic (step 3):** add Noto Sans Arabic, a run class for Arabic, and reorder right-to-left runs (the Unicode bidi
-algorithm, for example the `bidi-js` package) before writing them; fontkit already joins Arabic letters. Right-aligned
-layout of the whole page follows the document's direction.
+**Arabic (step 3, 0.8.2):** the PDFs also embed **Noto Sans Arabic** 2.013 (Regular and Bold, `OFL-NotoSansArabic.txt`)
+with a run class `arab` (Arabic, Arabic Supplement, Arabic Extended-A, Presentation Forms A and B). Noto Sans Arabic
+has no `₹`, brackets, `%`, `/`, `;` or quotes: those stay in Noto Sans runs between Arabic words. A text with Arabic
+letters, and every text of a right-to-left document (`languageDirection(language) === 'rtl'`), takes a separate path
+in `pdf-fonts.ts`: `bidi-js` (1.1.0) computes the Unicode bidi levels with the document's direction as the paragraph
+direction, the text is wrapped at spaces in typed order, each line is cut where the level or the script changes, and
+the pieces are put in visual order (rule L2) and placed one by one on the same baseline. fontkit reverses and joins
+an Arabic run itself, so Arabic runs go to pdfkit in typed order and only the other right-to-left pieces are reversed
+(and their brackets mirrored) by us; `features: []` makes pdfkit shape a run as one string (without it, pdfkit
+shapes word by word and glues the words left to right). A right-to-left document mirrors its page: text right-aligned,
+the title and signature on the left, descriptions in the right column and amounts in the left. A left-to-right
+document without Arabic takes the old path unchanged (36 en/hi/de/fr/es invoices and credit notes were byte-for-byte
+identical before and after). Checked against Chrome with the same font (AUDIT B.106): the same order, joining and
+lam-alef ligatures. Limits: text copied out of the PDF is in glyph order (as for Hindi); a single word wider than its
+column overflows; `CGST بنسبة 9%` shows `%9` exactly as Chrome does, so the Arabic translation should write `٪` or
+rephrase.
+
+## Right to left (step 3)
+
+Arabic is written right to left. The web app, the website, the phone app and the invoice PDFs mirror for it; the
+English texts stay as they are. Rules for developers:
+
+**Web app and website (`apps/web`, `apps/site`).**
+
+- `<html dir>` follows the language (`DocumentLanguage` in `apps/web/src/i18n/index.tsx`; `languageDirection()` of
+  `apps/site/src/i18n/languages.ts`, whose `RTL_LANGUAGES` already lists `ar` so an Arabic site is only its file and
+  its code in `SITE_LANGUAGES`). Radix (menus, selects, tabs, tooltips, focus keys) gets the direction from
+  `DirectionProvider` in `SessionI18n` (`components/providers.tsx`); below it read it with `useDirection()` from
+  `@radix-ui/react-direction`, above it (the toasts) with `useDocumentDirection()` of `@/i18n`.
+- **Logical directions only.** Tailwind: `ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`/`text-end`,
+  `border-s`/`border-e`, `rounded-s`/`rounded-e`/`rounded-ss`/`rounded-se`/`rounded-es`/`rounded-ee`,
+  `scroll-ms`..., `float-start`. CSS: `margin-inline-start`, `padding-inline-end`, `inset-inline-start`,
+  `border-inline-start`, `text-align: start`. Style objects: `paddingInlineStart`. `flex`, `grid`, `gap`,
+  `space-x-*` and `justify-start` follow the direction by themselves. `node scripts/ci/rtl-check.mjs` (CI step "Layouts
+  use logical directions", and the `lint` of both apps) fails on a physical one (`ml-2`, `pr-4`, `left-0`,
+  `text-right`, `border-l`, `rounded-tr`, `marginLeft`, `padding-left:`...) and names its twin; `--fix` rewrites the
+  class names. A deliberate physical one gets `rtl-ignore: <reason>` in a comment on its line or the line above.
+  Utilities without a twin (`translate-x-*`, `space-x-reverse`, `bg-linear-to-r`, `origin-left`) are reported too: use
+  an `rtl:` variant (`rtl:-rotate-90`) or `rtl-ignore`.
+- A component's own sides are logical: `DrawerContent side="end"` (the detail drawer) or `"start"` (the phone
+  navigation); the slide-in keyframes are `at-slide-in-end` / `at-slide-in-start`, signed by `--at-inline-sign`.
+- **Icons:** icons that point along the reading direction mirror, by their Lucide class, in one CSS rule at the end of
+  `apps/web/src/app/globals.css`: chevrons left/right, arrows left/right/up-right/down-left, corner arrows, sign in and
+  sign out, send, undo/redo, the sidebar's panel icons, list indent. A new directional icon goes into that list.
+  A chevron that rotates when a section opens also needs `rtl:-rotate-90` next to `rotate-90`.
+- **What does not mirror:** numbers (Arabic keeps digits left to right), asset tags and other codes (`.font-tag`,
+  `.font-mono`, `code`, `kbd` are bidi-isolated), e-mail addresses, phone numbers and web addresses (`mailto:`/`tel:`
+  links and `email`/`tel`/`url`/`number`/numeric inputs are typed left to right, aligned to the start side), checks,
+  clocks, the camera, search, the scan and QR shapes, media icons, the circular dashboard gauges, the product logo, and
+  **charts' time axis**: the activity charts run left to right (oldest on the left) in every language, the SVG pinned
+  with `direction="ltr"` so its labels stay anchored. Why: numbers and dates are written left to right in Arabic too,
+  a chart reads the same in an exported report, a screenshot or a printed page whatever the reader's language, and
+  many Arabic business tools keep the time axis left to right; the readout and the data table under each chart are
+  mirrored with the page. Centred overlays (`left-1/2 -translate-x-1/2` of dialogs and the command palette) are the
+  same both ways and carry `rtl-ignore`.
+- **Texts with values:** in a right-to-left language the web's and the phone's translators wrap every text value of a
+  sentence (`{tag}`, `{name}`, `{email}`) in FIRST STRONG ISOLATE ... POP DIRECTIONAL ISOLATE (U+2068 ... U+2069), so a
+  tag keeps its order inside Arabic and an Arabic name inside a Latin text; numbers (`{count}`) are left as they are.
+  Tests that match such a text by its exact name allow the marks.
+- **Tables:** the first (sticky) column is at the right, the pinned row actions at the left; a table that is too wide
+  scrolls from its right edge.
+- **Testing without Arabic texts:** `apps/web/e2e/rtl.spec.ts` offers `ar` in the mock API only and signs the owner in
+  with it: the English catalogue is the stand-in (no `ar.json` exists, so English shows), laid out right to left. It
+  checks the sidebar on the right, the first column on the right, the dialog's close button on the left, and axe on
+  the dashboard, the assets list, an asset page, the check-out dialog, Settings, Plan and billing, the sign-in page and
+  the operator console; with `PW_SHOTS_DIR` it saves each at 1280 and 375 wide. Never ship a fake language.
+
+**Phone app:** [translations-mobile.md](translations-mobile.md), section 7. **Invoice PDFs:** "Fonts in the PDFs" above.
 
 
 ## Regional formats are not languages

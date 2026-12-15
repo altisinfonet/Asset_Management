@@ -18,6 +18,11 @@ import { useTheme } from './theme';
  * evenly. So the Scan button is always exactly in the middle, whichever tabs are hidden (a Viewer has
  * no Loaners tab: Home, Assets | Scan | Me), and with all five tabs every slot is a fifth of the bar as
  * before. A side with no tab stays empty. The screen reader reads the tabs in order, left to right.
+ *
+ * Right to left (Arabic, step 3 of the plan): the bar is a `row`, which React Native lays out from the right in a
+ * right-to-left layout, so the "left" group (Home, Assets) sits on the right, Me on the far left, Scan stays in the
+ * middle, and the screen reader reads them right to left: the order follows the reading direction with no code here.
+ * `left`/`right` below name the groups in reading order (first/last), not their side on the screen.
  */
 export interface TabSpec {
   name: string;

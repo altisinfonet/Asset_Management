@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { syncLayoutDirection } from './direction';
 import { LANGUAGES } from './languages';
 import { resolveLocale, type LocaleChoice } from './locale';
 import { createTranslator, type Translator, type TranslationValues } from './translator';
@@ -8,6 +9,13 @@ export type { TranslationKey, Messages, Catalogue } from './messages/en';
 export type { I18nConfig, Translator, TranslationValues } from './translator';
 export { createTranslator } from './translator';
 export { LANGUAGES, availableLanguage, directionOf } from './languages';
+export {
+  iconMirror,
+  ltrIsolate,
+  mirrorsInRtl,
+  syncLayoutDirection,
+  type Direction,
+} from './direction';
 export {
   deviceLocales,
   readMeLocale,
@@ -60,6 +68,10 @@ function publish(next: State): void {
 /**
  * Called by the session with the `Me` it loaded (null when signed out) and the person's effective time zone
  * (`effectiveZone()` of `@/lib/time-zone`). Re-renders every `useI18n()` only when something changed.
+ *
+ * With a `Me`, the layout direction follows the language (./direction: Arabic mirrors the layout, which takes one
+ * reload of the app). Without one (loading, signed out, switching organisation) the direction is left alone here;
+ * the session sets left to right once the phone is really signed out (`syncLayoutDirection('ltr')`).
  */
 export function applyMe(me: unknown, timeZone: string | null = null): void {
   const choice = resolveLocale(me);
@@ -69,6 +81,7 @@ export function applyMe(me: unknown, timeZone: string | null = null): void {
     choice.locale === state.choice.locale &&
     zone === state.timeZone;
   if (!same) publish(build(choice, zone));
+  if (me) void syncLayoutDirection(choice.dir);
 }
 
 /** The current translator (outside React). */

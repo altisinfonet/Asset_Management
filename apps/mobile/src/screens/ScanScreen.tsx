@@ -461,8 +461,8 @@ export function ScanScreen({
                   flex: 1,
                   minHeight: t.size.touch,
                   justifyContent: 'center',
-                  paddingLeft: 60,
-                  paddingRight: last.kind === 'asset' ? 40 : t.space[3],
+                  paddingStart: 60,
+                  paddingEnd: last.kind === 'asset' ? 40 : t.space[3],
                   paddingVertical: t.space[1],
                   opacity: pressed ? 0.8 : 1,
                 })}
@@ -477,7 +477,7 @@ export function ScanScreen({
                   {`  ${last.title}`}
                 </RNText>
               </Pressable>
-              <View pointerEvents="none" style={[styles.lastSide, { left: t.space[3] }]}>
+              <View pointerEvents="none" style={[styles.lastSide, { start: t.space[3] }]}>
                 <View
                   style={[
                     styles.lastIcon,
@@ -497,7 +497,7 @@ export function ScanScreen({
                 </View>
               </View>
               {last.kind === 'asset' ? (
-                <View pointerEvents="none" style={[styles.lastSide, { right: t.space[3] }]}>
+                <View pointerEvents="none" style={[styles.lastSide, { end: t.space[3] }]}>
                   <Icon name="chevron-right" size={18} color={CAMERA.muted} />
                 </View>
               ) : null}
@@ -691,8 +691,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 },
   frame: { width: '64%', maxWidth: 280, aspectRatio: 1, justifyContent: 'center' },
   corner: { position: 'absolute', width: 44, aspectRatio: 1 },
+  // The four corners of the scan frame over the camera picture (which is never mirrored): physical on purpose, the
+  // frame is symmetric and looks the same in both directions.
+  // rtl-ignore: scan frame over the camera
   cornerTL: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 22 },
+  // rtl-ignore: scan frame over the camera
   cornerTR: { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 22 },
+  // rtl-ignore: scan frame over the camera
   cornerBL: {
     bottom: 0,
     left: 0,
@@ -700,6 +705,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 5,
     borderBottomLeftRadius: 22,
   },
+  // rtl-ignore: scan frame over the camera
   cornerBR: {
     bottom: 0,
     right: 0,

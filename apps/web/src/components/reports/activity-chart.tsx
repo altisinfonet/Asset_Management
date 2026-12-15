@@ -234,7 +234,10 @@ export function ActivityChart({
             onKeyDown={keys}
             className="relative w-full touch-pan-y rounded-md"
           >
+            {/* rtl-ignore: the time axis runs left to right (oldest on the left) in every language; `direction` keeps the
+                axis labels anchored where they are drawn (docs/engineering/translations.md, "Right to left") */}
             <svg
+              direction="ltr"
               aria-hidden
               width={width}
               height={HEIGHT}
@@ -359,7 +362,7 @@ export function ActivityChart({
                         {formatNumber(s.values[active] ?? 0)}
                       </span>
                       <span className="truncate text-muted">{name(s.key)}</span>
-                      <span className="ml-auto pl-2 text-xs tabular-nums text-muted">
+                      <span className="ms-auto ps-2 text-xs tabular-nums text-muted">
                         {formatNumber(s.previous[active] ?? 0)}
                       </span>
                     </li>
@@ -415,13 +418,13 @@ export function ActivityChart({
             <caption className="sr-only">
               {t('reports.overview.charts.tableCaption', { name: title, interval: intervalText })}
             </caption>
-            <thead className="sticky top-0 bg-sunken text-left text-muted">
+            <thead className="sticky top-0 bg-sunken text-start text-muted">
               <tr>
                 <th scope="col" className="px-3 py-2 font-semibold">
                   {t('reports.overview.charts.bucket')}
                 </th>
                 {chart.series.map((s) => (
-                  <th key={s.key} scope="col" className="px-3 py-2 text-right font-semibold">
+                  <th key={s.key} scope="col" className="px-3 py-2 text-end font-semibold">
                     {name(s.key)}
                     <span className="block text-xs font-normal">
                       {t('reports.overview.charts.previous')}
@@ -433,11 +436,11 @@ export function ActivityChart({
             <tbody>
               {buckets.map((b, i) => (
                 <tr key={b.start} className="border-t border-border">
-                  <th scope="row" className="px-3 py-1.5 text-left font-normal whitespace-nowrap">
+                  <th scope="row" className="px-3 py-1.5 text-start font-normal whitespace-nowrap">
                     {bucketLabel(i)}
                   </th>
                   {chart.series.map((s) => (
-                    <td key={s.key} className="px-3 py-1.5 text-right tabular-nums">
+                    <td key={s.key} className="px-3 py-1.5 text-end tabular-nums">
                       {formatNumber(s.values[i] ?? 0)}
                       <span className="block text-xs text-muted">
                         {formatNumber(s.previous[i] ?? 0)}
@@ -447,11 +450,11 @@ export function ActivityChart({
                 </tr>
               ))}
               <tr className="border-t border-border font-semibold">
-                <th scope="row" className="px-3 py-1.5 text-left">
+                <th scope="row" className="px-3 py-1.5 text-start">
                   {t('reports.overview.charts.total')}
                 </th>
                 {chart.series.map((s) => (
-                  <td key={s.key} className="px-3 py-1.5 text-right tabular-nums">
+                  <td key={s.key} className="px-3 py-1.5 text-end tabular-nums">
                     {formatNumber(s.total)}
                     <span className="block text-xs font-normal text-muted">
                       {formatNumber(s.previous_total)}

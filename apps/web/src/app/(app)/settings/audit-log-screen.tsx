@@ -284,7 +284,7 @@ function AuditCards({
           <button
             type="button"
             onClick={() => onOpen(row)}
-            className="flex w-full min-w-0 flex-col items-start gap-0.5 px-3 py-2.5 text-left hover:bg-sunken"
+            className="flex w-full min-w-0 flex-col items-start gap-0.5 px-3 py-2.5 text-start hover:bg-sunken"
           >
             <span className="font-semibold">{humanise(row.action)}</span>
             <span className="w-full truncate">{labels.record(row)}</span>

@@ -37,6 +37,15 @@ describe('another language (ED-87)', () => {
     expect(t('table.selected', { count: 100 })).toBe('100 صف');
   });
 
+  it('isolates text values in a right-to-left language (step 3), never numbers nor in other languages', () => {
+    const values = { tag: 'AT-0042', count: 3 };
+    const rtl = createTranslator({ locale: 'ar-AE', language: 'ar' });
+    const ltr = createTranslator({ locale: 'en-IN', language: 'en' });
+    expect(rtl.t('custody.titles.checkout', values)).toContain('\u2068AT-0042\u2069');
+    expect(ltr.t('custody.titles.checkout', values)).not.toContain('\u2068');
+    expect(rtl.t('table.selected', { count: 3 })).not.toContain('\u2068');
+  });
+
   it('a plural the language lacks falls back to its _other, then to English', () => {
     const partial = { table: { selected_other: '{count} Zeilen' } };
     const { t } = createTranslator({ locale: 'de-DE', language: 'de' }, partial);

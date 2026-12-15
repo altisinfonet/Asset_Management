@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { en, INVOICE_CATALOGUES, type InvoiceCatalogue } from './invoice-texts.js';
 import { renderInvoicePdf, type InvoiceRow } from './invoices.js';
-import { printable, scriptOfLanguage, scriptRuns } from './pdf-fonts.js';
+import {
+  bidiLevels,
+  pdfString,
+  printable,
+  scriptOfLanguage,
+  scriptRuns,
+  visualRuns,
+} from './pdf-fonts.js';
 
 /**
  * 0.8.1: invoices and credit notes embed Noto Sans and Noto Sans Devanagari, so a Hindi invoice prints its text (not
@@ -37,6 +44,27 @@ const HI: InvoiceCatalogue = {
   'note.credit': 'मूल बीजक के भुगतान की वापसी के लिए जारी किया गया।',
   for: '{supplier} के लिए',
   signatory: 'अधिकृत हस्ताक्षरकर्ता',
+};
+
+/**
+ * Arabic (right to left): a test-only sample of the texts, NOT a translation (the product has no Arabic catalogue
+ * yet; it is registered only for the duration of the tests below).
+ */
+const AR: InvoiceCatalogue = {
+  ...en,
+  'title.invoice': 'فاتورة ضريبية',
+  'title.credit': 'إشعار دائن',
+  original: 'النسخة الأصلية للمستلم',
+  gstin: 'رقم GSTIN: {gstin}',
+  'gstin.unregistered': 'غير مسجل',
+  state: 'الولاية: {name} ({code})',
+  'number.invoice': 'رقم الفاتورة: {number}',
+  issued: 'تاريخ الإصدار: {day}',
+  'bill-to': 'فاتورة إلى',
+  cgst: 'CGST بنسبة {rate}%',
+  'total.invoice': 'الإجمالي',
+  for: 'عن {supplier}',
+  signatory: 'المفوض بالتوقيع',
 };
 
 function invoice(over: Partial<InvoiceRow> = {}): InvoiceRow {
@@ -201,5 +229,103 @@ describe('script runs', () => {
     expect(scriptOfLanguage('hi')).toBe('deva');
     expect(scriptOfLanguage('de')).toBe('latin');
     expect(scriptOfLanguage(null)).toBe('latin');
+  });
+});
+
+/** The page's text items with their x (points from the left edge). */
+async function pageItems(pdf: Buffer): Promise<Array<{ str: string; x: number }>> {
+  const doc = await getDocument({ data: new Uint8Array(pdf), verbosity: 0 }).promise;
+  const content = await (await doc.getPage(1)).getTextContent();
+  return content.items.flatMap((i) =>
+    'str' in i && i.str.trim() ? [{ str: i.str, x: i.transform[4] as number }] : [],
+  );
+}
+
+describe('Arabic, right to left (step 3)', () => {
+  beforeAll(() => {
+    INVOICE_CATALOGUES.ar = AR;
+  });
+  afterAll(() => {
+    delete INVOICE_CATALOGUES.ar;
+  });
+
+  it('writes Arabic runs in Noto Sans Arabic; neutrals it lacks (brackets, ₹) stay in Noto Sans', () => {
+    expect(scriptRuns('رقم الفاتورة: AT/42')).toEqual([
+      { script: 'arab', text: 'رقم الفاتورة: ' },
+      { script: 'latin', text: 'AT/42' },
+    ]);
+    expect(scriptRuns('مبنى (ب) ₹')).toEqual([
+      { script: 'arab', text: 'مبنى ' },
+      { script: 'latin', text: '(' },
+      { script: 'arab', text: 'ب' },
+      { script: 'latin', text: ') ₹' },
+    ]);
+    expect(printable('مدرسة ﻻ 学')).toBe('مدرسة ﻻ ?');
+  });
+
+  it('orders a mixed right-to-left line visually: numbers, codes and amounts stay left to right', () => {
+    const text = 'المبلغ: ₹3,499.00 (AT/2026-27/42)';
+    const runs = visualRuns(text, bidiLevels(text, 'rtl'));
+    expect(runs).toEqual([
+      { script: 'latin', text: ')', rtl: true },
+      { script: 'latin', text: 'AT/2026-27/42', rtl: false },
+      { script: 'latin', text: ' (', rtl: true },
+      { script: 'latin', text: '3,499.00', rtl: false },
+      { script: 'latin', text: '₹', rtl: true },
+      { script: 'arab', text: 'المبلغ: ', rtl: true },
+    ]);
+    // what pdfkit is given: brackets mirrored and reversed here; the Arabic run in logical order (fontkit reverses it)
+    expect(runs.map(pdfString)).toEqual(['(', 'AT/2026-27/42', ') ', '3,499.00', '₹', 'المبلغ: ']);
+  });
+
+  it('orders Arabic inside a left-to-right line (an English invoice for an Arabic name)', () => {
+    const text = 'Bill to مدرسة النور 12';
+    expect(visualRuns(text, bidiLevels(text, 'ltr'))).toEqual([
+      { script: 'latin', text: 'Bill to ', rtl: false },
+      { script: 'latin', text: '12', rtl: false },
+      { script: 'arab', text: 'مدرسة النور ', rtl: true },
+    ]);
+    // Arabic-Indic digits are Arabic script at an even level: pre-reversed, so fontkit's reversal restores them
+    expect(pdfString({ script: 'arab', text: '١٢٣', rtl: false })).toBe('٣٢١');
+  });
+
+  it('an Arabic invoice embeds Noto Sans Arabic and mirrors the page', async () => {
+    const pdf = await renderInvoicePdf(
+      invoice({
+        customer: {
+          ...invoice().customer,
+          legal_name: 'مدرسة النور الدولية',
+          address_line1: 'شارع الملك فهد 12، مبنى (ب)',
+        },
+      }),
+      { language: 'ar', locale: 'en-IN' },
+    );
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(baseFonts(pdf)).toEqual(
+      expect.arrayContaining(['NotoSansArabic-Bold', 'NotoSansArabic-Regular', 'NotoSans-Regular']),
+    );
+    const items = await pageItems(pdf);
+    const text = items.map((i) => i.str).join(' ');
+    for (const word of ['AT/2026-27/000042', 'INR 4,128.82', 'INR 3,499.00', '19ABCDE1234F1Z5']) {
+      expect(text).toContain(word);
+    }
+    expect(text).not.toContain('?');
+    const at = (needle: string) => items.find((i) => i.str.includes(needle))!.x;
+    // amounts in the left column, the invoice number and the GSTIN on the right half
+    expect(at('INR 4,128.82')).toBeCloseTo(50, 0);
+    expect(at('INR 3,499.00')).toBeCloseTo(50, 0);
+    expect(at('AT/2026-27/000042')).toBeGreaterThan(300);
+    expect(at('19ABCDE1234F1Z5')).toBeGreaterThan(300);
+  });
+
+  it('an English invoice keeps its layout and prints an Arabic customer name in Noto Sans Arabic', async () => {
+    const pdf = await renderInvoicePdf(
+      invoice({ customer: { ...invoice().customer, legal_name: 'مدرسة النور 12' } }),
+      { language: 'en', locale: 'en-IN' },
+    );
+    expect(baseFonts(pdf)).toContain('NotoSansArabic-Regular');
+    const items = await pageItems(pdf);
+    expect(items.find((i) => i.str.includes('INR 4,128.82'))!.x).toBeGreaterThan(400);
+    expect(items.map((i) => i.str).join(' ')).not.toContain('?');
   });
 });

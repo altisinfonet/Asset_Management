@@ -44,6 +44,37 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.2)
+
+Step 3 of the international plan (plan decision 37): the right-to-left groundwork for Arabic. The Arabic texts come
+next; nothing changes for the five languages offered today.
+
+### Added
+
+- **Right-to-left layouts** (AUDIT B.106): with a right-to-left language the web app mirrors: `<html dir="rtl">`, the
+  sidebar on the right, the first table column on the right, menus, selects, tabs and tooltips placed and keyed by
+  Radix's `DirectionProvider`, toasts at the bottom left and swiped to the left, drawers and slide-ins from the
+  mirrored side, back/next chevrons, arrows, sign in/out, send, undo and the sidebar's panel icons mirrored. Numbers,
+  asset tags, e-mail addresses, phone numbers, web addresses and numeric fields stay left to right; the activity
+  charts keep their time axis left to right. Text values inside a right-to-left sentence are isolated (U+2068/U+2069)
+  on the web and the phone. The website is ready for Arabic pages (`<html dir>` from `RTL_LANGUAGES`).
+- **Phone app right to left:** when the server's language is right to left the app switches `I18nManager` and restarts
+  once (`reloadAppAsync`, with a guard against reload loops); logical styles throughout (46 keys converted), mirrored
+  directional icons, the tab bar mirrors with the layout. Not yet tried on a device.
+- **Arabic invoice and credit note PDFs:** Noto Sans Arabic (SIL OFL) is embedded; mixed Arabic, Latin and number runs
+  are put in visual order with the Unicode bidi algorithm (`bidi-js` 1.1.0) and a right-to-left document is laid out
+  mirrored. Checked against Chrome with the same font.
+- **CI:** `scripts/ci/rtl-check.mjs` ("Layouts use logical directions", also in the web's and the website's `lint`)
+  refuses physical directions (`ml-`, `pr-`, `left-`, `text-right`, `border-l`, `marginLeft`...); the phone's lint has
+  `scripts/check-rtl.mjs`. A mock Playwright spec (`e2e/rtl.spec.ts`) runs the main screens right to left with axe.
+
+### Changed
+
+- **Web and website:** 243 physical direction utilities and CSS properties rewritten to logical ones (231 in the web
+  app, 12 on the website); `DrawerContent side` is `start` / `end`; the slide-in animations are `at-slide-in-start` /
+  `at-slide-in-end`. Left to right, every screen looks as before.
+- **Operator console:** its navigation wraps on a narrow screen instead of running off the page.
+
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 
 Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and German.

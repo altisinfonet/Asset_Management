@@ -62,6 +62,7 @@ export function CommandPalette({
         <DialogOverlay />
         <DialogPrimitive.Content
           className={cn(
+            // rtl-ignore: centred with left-1/2 and -translate-x-1/2, the same in both directions
             'fixed top-[15%] left-1/2 z-(--z-dialog) w-[calc(100%-2rem)] max-w-[640px] -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg',
             'data-[state=open]:animate-[at-pop-in_160ms_ease-out]',
           )}

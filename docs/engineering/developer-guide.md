@@ -357,6 +357,19 @@ JSON (or remove it there so the check asks for a translation); `pnpm --filter @a
 translation check (`--set site`). `pnpm --filter @assettracker/site dev` serves every language on port 3005. Details:
 [translations.md](translations.md).
 
+### Write a layout that mirrors right to left (Arabic)
+
+Since 0.8.2 the web app, the website and the phone app mirror for a right-to-left language. Use logical sides only:
+`ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`, `text-start`/`text-end`, `border-s`, `rounded-e`... in Tailwind,
+`margin-inline-start` / `inset-inline-end` / `text-align: start` in CSS, `marginStart` / `paddingEnd` / `start` in
+React Native styles. `pnpm --filter @assettracker/web lint` (and the site's) runs `node scripts/ci/rtl-check.mjs`,
+which names the logical twin of a physical class (`--fix` rewrites them); the phone's lint runs
+`apps/mobile/scripts/check-rtl.mjs`. A deliberate physical direction gets `rtl-ignore: <reason>`. A new icon that
+points along the reading direction goes into the mirrored list (`globals.css` on the web, `DIRECTIONAL_ICONS` on the
+phone). To look at a screen right to left: `PW_SHOTS_DIR=<folder> E2E_PORT=52xxx pnpm --filter @assettracker/web
+test:e2e:run e2e/rtl.spec.ts` (the mock offers Arabic with the English texts as a stand-in). What must not mirror
+(numbers, tags, e-mails, charts' time axis) and why: [translations.md](translations.md), "Right to left".
+
 ### Add a route
 
 1. Put it in the module that owns the data (`apps/api/src/<module>/`); other modules reach it through its

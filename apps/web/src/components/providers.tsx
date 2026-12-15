@@ -1,6 +1,8 @@
 'use client';
 
+import { DirectionProvider } from '@radix-ui/react-direction';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { languageDirection } from '@assettracker/schemas';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DocumentLanguage, I18nProvider } from '@/i18n';
 import { sessionRegional, useAnonymousRegional } from '@/lib/languages';
@@ -53,7 +55,8 @@ export function SessionI18n({ children }: { children: ReactNode }) {
       timeZone={me ? sessionZones(me).effective : undefined}
     >
       <DocumentLanguage language={regional.language} />
-      {children}
+      {/* step 3 of plan decision 37: Radix menus, selects, tabs and tooltips follow the language's direction */}
+      <DirectionProvider dir={languageDirection(regional.language)}>{children}</DirectionProvider>
     </I18nProvider>
   );
 }

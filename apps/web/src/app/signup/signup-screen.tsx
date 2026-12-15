@@ -229,7 +229,7 @@ export function SignupScreen() {
               hint={t('password.hint', { min: MIN_PASSWORD_LENGTH })}
             />
             {/* A field people never see or reach: a form that fills it in is taken as a robot's. */}
-            <div aria-hidden className="absolute -left-[10000px] h-px w-px overflow-hidden">
+            <div aria-hidden className="absolute -start-[10000px] h-px w-px overflow-hidden">
               <label>
                 {t('signup.website')}
                 <input

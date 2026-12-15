@@ -186,7 +186,7 @@ export function HomeScreen({
                 style={{
                   position: 'absolute',
                   top: -6,
-                  right: -6,
+                  end: -6,
                   minWidth: 20,
                   paddingHorizontal: 5,
                   borderRadius: 10,

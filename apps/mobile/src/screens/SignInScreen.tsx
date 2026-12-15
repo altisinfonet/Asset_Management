@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Text as RNText, View } from 'react-native';
-import { useI18n } from '@/i18n';
+import { ltrIsolate, useI18n } from '@/i18n';
 import { type AuthClient, signInMessage, signInRestarts } from '@/lib/auth-client';
 import { Banner, Button, Card, IconTile, ListItem, Screen, Text, TextField } from '@/ui/kit';
 import { useTheme } from '@/ui/theme';
@@ -97,7 +97,9 @@ export function SignInScreen({
                   part
                 ) : (
                   <RNText key={index}>
-                    <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
+                    <RNText style={[t.font.mono, { color: t.colors.text }]}>
+                      {ltrIsolate(serverUrl)}
+                    </RNText>
                     {part}
                   </RNText>
                 ),

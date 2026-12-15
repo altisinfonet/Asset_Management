@@ -640,7 +640,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
     >
       <a
         href="#main"
-        className="sr-only z-(--z-toast) rounded-md bg-primary px-3 py-2 text-primary-on focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-(--z-toast) rounded-md bg-primary px-3 py-2 text-primary-on focus:not-sr-only focus:fixed focus:top-2 focus:start-2"
       >
         {t('common.skipToContent')}
       </a>
@@ -661,7 +661,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
       </aside>
 
       <Drawer open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <DrawerContent side="left" className="sidebar-scope w-(--size-sidebar)">
+        <DrawerContent side="start" className="sidebar-scope w-(--size-sidebar)">
           <DrawerTitle className="sr-only">{t('nav.primary')}</DrawerTitle>
           <DrawerDescription className="sr-only">{t('nav.openNavigation')}</DrawerDescription>
           <Brand tenantName={auth.me?.tenant.name} />
@@ -691,16 +691,16 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                 <span className="sr-only">{t('topbar.scanLabel')}</span>
                 <ScanLine
                   aria-hidden
-                  className="pointer-events-none absolute left-2.5 size-4 text-muted"
+                  className="pointer-events-none absolute start-2.5 size-4 text-muted"
                 />
                 <input
                   ref={scanRef}
                   name="scan"
                   autoComplete="off"
                   placeholder={t('topbar.scanPlaceholder')}
-                  className="min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface pr-8 pl-8 text-base"
+                  className="min-h-(--size-control) w-full rounded-md border border-border-strong bg-surface pe-8 ps-8 text-base"
                 />
-                <Kbd aria-hidden className="pointer-events-none absolute right-2">
+                <Kbd aria-hidden className="pointer-events-none absolute end-2">
                   /
                 </Kbd>
               </label>

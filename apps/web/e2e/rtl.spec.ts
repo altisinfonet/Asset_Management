@@ -1,16 +1,27 @@
 import type { Page } from '@playwright/test';
 import { LANGUAGES } from '@assettracker/schemas';
+import arabic from '../src/i18n/locales/ar.json' with { type: 'json' };
 import { MOCK_ACCOUNTS, MOCK_OPERATOR } from '../src/mocks/fixtures';
 import { violations } from './axe';
 import { assetId, expect, gotoApp, settled, test } from './fixtures';
 import { readyAsset } from './m2-helpers';
 
 /**
- * Right to left (step 3 of plan decision 37) against the mock API. Arabic has no translation yet, so this spec offers
- * `ar` in the mock only (never in the product) and the screens show the English catalogue as a stand-in, laid out
- * right to left: `<html dir="rtl">`, the sidebar on the right, the start side of every row on the right. Axe runs on
- * each screen. Review screenshots (1280 and 375 wide, light) go to `PW_SHOTS_DIR` when it is set.
+ * Right to left (step 3 of plan decision 37) against the mock API, in Arabic (0.8.2: the real catalogue,
+ * `src/i18n/locales/ar.json`). The mock offers `ar` and the owner reads it: `<html dir="rtl">`, the sidebar on the
+ * right, the start side of every row on the right. Axe runs on each screen. Review screenshots (1280 and 375 wide,
+ * light) go to `PW_SHOTS_DIR` when it is set.
  */
+
+/** An Arabic text of the catalogue (`ar('dashboard.title')`), with `{name}` placeholders filled. */
+function ar(key: string, values: Record<string, string> = {}): string {
+  const text = key
+    .split('.')
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], arabic);
+  if (typeof text !== 'string') throw new Error(`no Arabic text ${key}`);
+  return text.replace(/\{(\w+)\}/g, (m, name: string) => values[name] ?? m);
+}
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The mock's language state (src/mocks/language-handlers.ts): Arabic offered, the owner reading it. */
 async function seedArabic(page: Page): Promise<void> {
@@ -65,7 +76,7 @@ async function onTheRight(page: Page, selector: string): Promise<void> {
   expect(box!.x).toBeGreaterThan(1280 / 2);
 }
 
-test.describe('right to left (English texts as a stand-in for Arabic)', () => {
+test.describe('right to left, in Arabic', () => {
   test.beforeEach(async ({ page }) => {
     await seedArabic(page);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -74,15 +85,17 @@ test.describe('right to left (English texts as a stand-in for Arabic)', () => {
   test('the dashboard and the assets list mirror', async ({ page }) => {
     await gotoApp(page, '/');
     await rtl(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: ar('dashboard.title') }),
+    ).toBeVisible();
     // the sidebar moves to the right
-    await onTheRight(page, 'nav[aria-label="Primary"]');
+    await onTheRight(page, `nav[aria-label="${ar('nav.primary')}"]`);
     await settled(page);
     expect(await violations(page)).toEqual([]);
     await shots(page, 'dashboard');
 
     await gotoApp(page, '/assets');
-    await expect(page.getByRole('heading', { level: 1, name: 'Assets' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: ar('assets.title') })).toBeVisible();
     await settled(page);
     // the first column (sticky) is on the right
     const first = await page.getByRole('columnheader').first().boundingBox();
@@ -102,15 +115,19 @@ test.describe('right to left (English texts as a stand-in for Arabic)', () => {
     const asset = await readyAsset(page);
     await gotoApp(page, `/assets/view?id=${asset.id}`);
     await expect(page.getByTestId('asset-tag')).toHaveText(asset.asset_tag);
-    await page.getByRole('button', { name: 'Check out', exact: true }).click();
+    await page.getByRole('button', { name: ar('custody.tabs.checkout'), exact: true }).click();
     // in a right-to-left language the tag in the title is isolated (U+2068 ... U+2069)
+    const [before, after] = ar('custody.titles.checkout').split('{tag}');
     const dialog = page.getByRole('dialog', {
-      name: new RegExp(`^Check out \\W?${asset.asset_tag}\\W?$`),
+      name: new RegExp(`^${escape(before!)}\\W?${escape(asset.asset_tag)}\\W?${escape(after!)}$`),
     });
     await expect(dialog).toBeVisible();
     // the close button sits at the dialog's start-of-reading end: the top left
     const box = await dialog.boundingBox();
-    const close = await dialog.getByRole('button', { name: 'Close' }).first().boundingBox();
+    const close = await dialog
+      .getByRole('button', { name: ar('common.close') })
+      .first()
+      .boundingBox();
     expect(close!.x).toBeLessThan(box!.x + box!.width / 2);
     expect(await violations(page)).toEqual([]);
     await shots(page, 'check-out-dialog');
@@ -119,16 +136,27 @@ test.describe('right to left (English texts as a stand-in for Arabic)', () => {
   test('Settings and Plan and billing mirror', async ({ page }) => {
     await gotoApp(page, '/settings/organisation');
     await rtl(page);
-    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: ar('settings.title') })).toBeVisible();
     await settled(page);
     expect(await violations(page)).toEqual([]);
     await shots(page, 'settings-organisation');
 
     await gotoApp(page, '/settings/plan');
-    await expect(page.getByRole('heading', { name: 'Plan and billing' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: ar('plan.title') }).first()).toBeVisible();
     await settled(page);
     expect(await violations(page)).toEqual([]);
     await shots(page, 'plan-and-billing');
+  });
+
+  test('Account > Preferences mirrors', async ({ page }) => {
+    await gotoApp(page, '/account/preferences');
+    await rtl(page);
+    await expect(
+      page.getByRole('heading', { level: 1, name: ar('accountPreferences.title') }),
+    ).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shots(page, 'account-preferences');
   });
 
   test.describe('before sign-in', () => {
@@ -137,7 +165,7 @@ test.describe('right to left (English texts as a stand-in for Arabic)', () => {
     test('the sign-in page mirrors', async ({ page }) => {
       await page.goto('/login');
       await rtl(page);
-      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: ar('login.title') })).toBeVisible();
       await settled(page);
       expect(await violations(page)).toEqual([]);
       await shots(page, 'sign-in');
@@ -146,11 +174,15 @@ test.describe('right to left (English texts as a stand-in for Arabic)', () => {
     test('the operator console mirrors', async ({ page }) => {
       await page.goto('/operator/login');
       await rtl(page);
-      await page.getByLabel(/^Email/).fill(MOCK_OPERATOR.email);
-      await page.getByLabel(/^Password/).fill(MOCK_OPERATOR.password);
-      await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
-      await page.getByRole('button', { name: 'Sign in' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
+      await page.getByLabel(new RegExp(`^${ar('operator.login.email')}`)).fill(MOCK_OPERATOR.email);
+      await page
+        .getByLabel(new RegExp(`^${ar('operator.login.password')}`))
+        .fill(MOCK_OPERATOR.password);
+      await page.getByLabel(new RegExp(`^${ar('operator.login.code')}`)).fill(MOCK_OPERATOR.code);
+      await page.getByRole('button', { name: ar('operator.login.submit') }).click();
+      await expect(
+        page.getByRole('heading', { level: 1, name: ar('operator.organisations.title') }),
+      ).toBeVisible();
       await rtl(page);
       await settled(page);
       expect(await violations(page)).toEqual([]);

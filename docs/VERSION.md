@@ -46,10 +46,19 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.2)
 
-Step 3 of the international plan (plan decision 37): the right-to-left groundwork for Arabic. The Arabic texts come
-next; nothing changes for the five languages offered today.
+Step 3 of the international plan (plan decision 37): the right-to-left groundwork for Arabic, then the Arabic
+translation itself (a beta draft until a native speaker has reviewed it; nobody sees it until the operator switches
+Arabic on).
 
 ### Added
+
+- **Arabic (beta)** (AUDIT B.108): a complete first draft of every text in Modern Standard Arabic: the web app
+  (6,465 texts), the e-mails (108), the notifications (135), the GST invoice and credit note PDF (27), the phone app
+  (1,338, with its iOS permission texts) and the public website (403, every page under `/ar/` with the beta note).
+  Every plural text has Arabic's six forms (zero, one, two, few, many, other); numbers, dates and amounts come from the
+  person's regional format with Western digits (`ar-AE` by default); percentages use the Arabic `٪`. The operator
+  offers it from console > Languages, shown as "العربية (beta)"; the phone takes it from the server's choice and
+  mirrors. Glossary for the reviewer: [translations/glossary-ar.md](translations/glossary-ar.md).
 
 - **Right-to-left layouts** (AUDIT B.106): with a right-to-left language the web app mirrors: `<html dir="rtl">`, the
   sidebar on the right, the first table column on the right, menus, selects, tabs and tooltips placed and keyed by
@@ -115,6 +124,20 @@ What the Hindi, Spanish, French and German translators found after 0.8.1 (AUDIT 
   settings default to), the largest storage override, the examples of amounts. India-only billing hints (a PIN code,
   a West Bengal example, an Indian phone number) show only for India. File sizes use `Intl` units in the reader's
   locale ("1,5 MB").
+- The last English leftovers of that list (AUDIT B.108): notification bodies no longer say "day(s)", "label(s)",
+  "item(s)" or "notification(s)" (plural forms for labels ready, days overdue, items still checked out, export rows,
+  export retention days, failed webhook attempts and the daily digest); a support session's level and end time, file
+  sizes ("150 kB", in the recipient's format, like the web) and the plan storage in the over-the-limit notice are
+  written per recipient; the words for a missing value (a deleted file, an unknown borrower, "the end of the grace
+  period") are catalogue texts. On the web, "From {date} your plan keeps the audit log for 3 months", "Audit log kept
+  for 12 months" and the operator's usage lines are whole sentences with plural forms (the `plan.months` piece is
+  gone); a plan refusal's size and limit follow the reader's regional format ("1,5 GB", "2.500"); the dashboard's
+  "in stock" line has plural forms. Updated in Hindi, Spanish, French and German.
+- Seen in the Arabic screenshots (AUDIT B.108): in a right-to-left page a cut-off English name lost its beginning
+  ("…king station"); a cut-off value now takes its own direction and is cut at its end. An amount in US dollars read
+  "$US 289.00" (`Intl`'s Arabic pattern puts `US$` after the number and the bidi algorithm moved the `$`): a currency
+  symbol with letters is isolated left to right (web and website). On an Arabic invoice, an English address line put
+  its house number at the end ("Park Street, Kolkata 700016 1"): a line without Arabic letters keeps its own order.
 
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 

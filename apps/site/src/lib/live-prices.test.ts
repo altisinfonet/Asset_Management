@@ -120,5 +120,8 @@ describe('the live prices of the website (0.8.1)', () => {
     expect(formatMoney(3900, 'EUR', 'fr')).toBe('39 €');
     expect(formatMoney(0, 'USD', 'es')).toBe('0 US$');
     expect(formatMoney(3900, 'EUR', 'hi')).toBe('€39');
+    // Arabic (0.8.2): Western digits, and a currency symbol with letters isolated left to right (not "$US")
+    expect(formatMoney(1999, 'USD', 'ar')).toContain('\u2066US$\u2069');
+    expect(formatMoney(1999, 'USD', 'ar')).toContain('19.99');
   });
 });

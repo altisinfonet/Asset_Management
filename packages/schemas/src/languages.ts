@@ -65,6 +65,30 @@ export function languageDirection(code: string | null | undefined): TextDirectio
 }
 
 /**
+ * An amount formatted by `format` (an `Intl.NumberFormat` with `style: 'currency'`) for `locale`. In a right-to-left
+ * locale a currency symbol with Latin letters (`US$`, `EUR`) is isolated left to right (U+2066 ... U+2069): Arabic
+ * writes `289.00 US$`, and without it the bidi algorithm moves the `$` before the letters (`$US 289.00`, seen in the
+ * Arabic screenshots, 0.8.2). Any other locale, or a runtime without `formatToParts`, gets `format` as it is.
+ */
+export function formatCurrencyText(
+  format: Intl.NumberFormat,
+  value: number,
+  locale: string | null | undefined,
+): string {
+  const language = (locale ?? '').split(/[-_]/)[0];
+  if (languageDirection(language) !== 'rtl' || typeof format.formatToParts !== 'function')
+    return format.format(value);
+  return format
+    .formatToParts(value)
+    .map((part) =>
+      part.type === 'currency' && /[A-Za-z]/.test(part.value)
+        ? `\u2066${part.value}\u2069`
+        : part.value,
+    )
+    .join('');
+}
+
+/**
  * The language a person reads: their own when it is available, else the organisation's when it is available, else
  * English. `available` is the list of the languages the operator switched on (English always is).
  */

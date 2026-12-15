@@ -1,3 +1,4 @@
+import { ar } from './messages/ar';
 import { de } from './messages/de';
 import { en, type Catalogue } from './messages/en';
 import { es } from './messages/es';
@@ -34,7 +35,7 @@ export const LANGUAGES: readonly Language[] = [
   { code: 'es', name: 'Spanish', dir: 'ltr', available: true, catalogue: es },
   { code: 'fr', name: 'French', dir: 'ltr', available: true, catalogue: fr },
   { code: 'de', name: 'German', dir: 'ltr', available: true, catalogue: de },
-  { code: 'ar', name: 'Arabic', dir: 'rtl', available: false },
+  { code: 'ar', name: 'Arabic', dir: 'rtl', available: true, catalogue: ar },
 ];
 
 export const SOURCE_LANGUAGE = 'en';

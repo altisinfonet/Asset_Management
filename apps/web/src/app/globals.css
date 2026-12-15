@@ -272,3 +272,13 @@
 [dir='rtl'] .font-tag {
   unicode-bidi: isolate;
 }
+/*
+ * 0.8.2 (seen in the Arabic screenshots): a cut-off value (`truncate`) takes its own direction, so an English name in
+ * an Arabic row is cut at its end ("Docking statio...") and not at its start ("...king station"). `plaintext` would
+ * then align a short Latin value to the left; it stays on the page's start side. Zero specificity: a `text-center`
+ * or `text-end` utility on the element still wins.
+ */
+:where([dir='rtl'] .truncate) {
+  unicode-bidi: plaintext;
+  text-align: right; /* rtl-ignore: the start side of a right-to-left page, which `plaintext` would otherwise re-resolve per value */
+}

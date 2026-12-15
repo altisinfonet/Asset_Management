@@ -1,4 +1,4 @@
-import { formatBytes, PLANS } from '../control-plane/index.js';
+import { PLANS } from '../control-plane/index.js';
 import type { OutboxDelivery } from '../outbox/index.js';
 import type { Tx } from '../tenancy/index.js';
 import {
@@ -58,24 +58,6 @@ export interface Subscription {
 
 // ---------------------------------------------------------------------------------- helpers
 
-/**
- * A size for people: 512 B, 150 KB, 3.4 MB, 1.2 GB. Decimal units (1 KB = 1000 bytes), rounded as the web's
- * `formatBytes` (`apps/web/src/components/files/file-parts.tsx`) does, so the mail, the bell and the screen
- * show one size for one file (B.60).
- */
-export const sizeText = (bytes: bigint | number | null): string => {
-  const n = Math.max(0, Number(bytes ?? 0));
-  if (n < 1000) return `${n} B`;
-  const units = ['KB', 'MB', 'GB'];
-  let value = n;
-  let unit = -1;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  return `${new Intl.NumberFormat('en', { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)} ${units[unit]}`;
-};
-
 const assetLabel = (a: { asset_tag: string; name: string | null }): string =>
   a.name ? `${a.asset_tag} ${a.name}` : a.asset_tag;
 
@@ -104,7 +86,7 @@ async function loanOf(tx: Tx, assignmentId: string) {
   if (!asset) return null;
   return {
     asset,
-    borrower: person?.display_name ?? 'unknown',
+    borrower: person?.display_name, // none: "unknown" in the recipient's words (templates.ts)
     dueDate: loan.expected_return ? loan.expected_return.toISOString().slice(0, 10) : '',
   };
 }
@@ -151,7 +133,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         vars: {
           url: endpoint.url,
           failures: endpoint.consecutive_failures,
-          error: last?.error ?? 'unknown',
+          ...(last?.error ? { error: last.error } : {}), // none: "unknown" per recipient
         },
         entity: { type: 'webhook_endpoint', id: endpoint.id },
         link: `/settings/webhooks/view?id=${encodeURIComponent(endpoint.id)}`,
@@ -165,10 +147,11 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
     type: 'plan.payment_failed',
     recipients: holdersOf('organisation:manage'),
     async describe(event) {
-      const plan = typeof event.payload.plan === 'string' ? event.payload.plan : 'paid';
+      // no plan name: the sentence reads without it ("the plan"); no day: "the end of the grace period" per recipient
+      const plan = typeof event.payload.plan === 'string' ? event.payload.plan : '';
       const grace = typeof event.payload.graceEndsOn === 'string' ? event.payload.graceEndsOn : '';
       return {
-        vars: { plan, grace_ends_on: grace || 'the end of the grace period' },
+        vars: { plan, ...(grace ? { grace_ends_on: grace } : {}) },
         entity: { type: 'tenant', id: event.aggregateId },
         link: '/settings/plan',
       };
@@ -181,14 +164,14 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
     type: 'plan.audit_retention_reduced',
     recipients: holdersOf('organisation:manage'),
     async describe(event) {
-      const plan = typeof event.payload.plan === 'string' ? event.payload.plan : 'current';
+      const plan = typeof event.payload.plan === 'string' ? event.payload.plan : '';
       const months = typeof event.payload.months === 'number' ? event.payload.months : 1;
       const from = typeof event.payload.purgeFrom === 'string' ? event.payload.purgeFrom : '';
       return {
         vars: {
           plan,
           months, // {months_text} is written per recipient (templates.ts)
-          purge_from: from || 'the end of the notice period',
+          ...(from ? { purge_from: from } : {}), // none: "the end of the notice period" per recipient
         },
         entity: { type: 'tenant', id: event.aggregateId },
         link: '/settings/audit-log',
@@ -204,14 +187,15 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
     recipients: holdersOf('organisation:manage'),
     async describe(event) {
       const key = typeof event.payload.plan === 'string' ? event.payload.plan : '';
-      const plan = Object.hasOwn(PLANS, key) ? PLANS[key as keyof typeof PLANS].name : 'current';
+      const plan = Object.hasOwn(PLANS, key) ? PLANS[key as keyof typeof PLANS].name : '';
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
       const since = typeof event.payload.since === 'string' ? event.payload.since : '';
       return {
         vars: {
           plan,
-          used: formatBytes(num(event.payload.usedBytes)),
-          limit: formatBytes(num(event.payload.limitBytes)),
+          // {used} and {limit} are written per recipient, in the regional format (templates.ts)
+          used_bytes: num(event.payload.usedBytes),
+          limit_bytes: num(event.payload.limitBytes),
           date: since,
         },
         entity: { type: 'tenant', id: event.aggregateId },
@@ -240,7 +224,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         vars: {
           name: user.display_name,
           erase_on: typeof event.payload.eraseAfter === 'string' ? event.payload.eraseAfter : '',
-          items,
+          items, // picks the plural form of the body (templates.ts)
         },
         entity: { type: 'user', id: event.aggregateId },
         link: person ? `/people/view?id=${encodeURIComponent(person.id)}` : '/settings/users',
@@ -263,8 +247,9 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         vars: {
           operator: session.operator_name,
           reason: session.reason,
-          level: session.level === 'allow_changes' ? 'changes allowed' : 'read-only',
-          ends_at: `${session.expires_at.toISOString().slice(0, 16).replace('T', ' ')} UTC`,
+          // {level} and {ends_at} are written per recipient, in their words and regional format (templates.ts)
+          access: session.level === 'allow_changes' ? 'allow_changes' : 'read_only',
+          ends_at_iso: session.expires_at.toISOString(),
         },
         entity: { type: 'support_session', id: event.aggregateId },
         link: '/settings/support-access',
@@ -282,9 +267,10 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         select: { filename: true, scan_detail: true, entity_type: true, entity_id: true },
       });
       return {
+        // a missing name or signature is worded per recipient (templates.ts)
         vars: {
-          filename: file?.filename ?? 'a file',
-          signature: file?.scan_detail ?? 'a virus',
+          ...(file?.filename ? { filename: file.filename } : {}),
+          ...(file?.scan_detail ? { signature: file.scan_detail } : {}),
         },
         entity: { type: 'attachment', id: event.aggregateId },
         ...(file && ownerLink(file.entity_type, file.entity_id)
@@ -340,7 +326,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       });
       if (!job) return null;
       return {
-        vars: { filename: job.filename ?? 'The file', rows: job.row_count ?? 0 },
+        vars: { ...(job.filename ? { filename: job.filename } : {}), rows: job.row_count ?? 0 },
         entity: { type: 'export', id: event.aggregateId },
       };
     },
@@ -365,8 +351,8 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           : 7;
       return {
         vars: {
-          organisation: org?.name ?? 'your organisation',
-          size: sizeText(job.size_bytes),
+          ...(org?.name ? { organisation: org.name } : {}),
+          size_bytes: Number(job.size_bytes ?? 0), // {size} per recipient (templates.ts)
           days,
         },
         entity: { type: 'data_export', id: job.id },
@@ -387,8 +373,8 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       const org = await tx.tenant.findFirst({ select: { name: true } });
       return {
         vars: {
-          organisation: org?.name ?? 'your organisation',
-          reason: job.error ?? 'an unexpected error.',
+          ...(org?.name ? { organisation: org.name } : {}),
+          ...(job.error ? { reason: job.error } : {}),
         },
         entity: { type: 'data_export', id: job.id },
         link: '/settings/data-export',
@@ -506,7 +492,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           asset: assetLabel(loan.asset),
           due_date: loan.dueDate,
           days_overdue: days,
-          borrower: loan.borrower,
+          ...(loan.borrower ? { borrower: loan.borrower } : {}),
           // {escalation} is written per recipient from days_overdue (templates.ts)
         },
         entity: { type: 'asset', id: loan.asset.id },
@@ -638,7 +624,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       if (!job) return null;
       return {
         vars: {
-          filename: job.filename ?? 'the file',
+          ...(job.filename ? { filename: job.filename } : {}),
           created: job.done_create,
           updated: job.done_update,
           failed: job.done_error,

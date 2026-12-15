@@ -1,4 +1,4 @@
-import { NUMBER_LOCALES, type SiteLanguage } from '@/i18n/languages';
+import { currencyText, NUMBER_LOCALES, type SiteLanguage } from '@/i18n/languages';
 
 /**
  * The prices the app charges, on the public website (0.8.1). The site is a static export with no server, so the
@@ -179,12 +179,13 @@ export function formatMoney(amountMinor: number, currency: string, lang: SiteLan
   const major = amountMinor / 10 ** digits;
   const whole = amountMinor % 10 ** digits === 0;
   try {
-    return new Intl.NumberFormat(NUMBER_LOCALES[lang], {
+    const format = new Intl.NumberFormat(NUMBER_LOCALES[lang], {
       style: 'currency',
       currency,
       minimumFractionDigits: whole ? 0 : digits,
       maximumFractionDigits: whole ? 0 : digits,
-    }).format(major);
+    });
+    return currencyText(format, major, lang);
   } catch {
     return `${major} ${currency}`;
   }

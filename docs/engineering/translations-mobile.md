@@ -103,8 +103,8 @@ are shown to people only where a screen displays them.
 4. The native permission texts (section 6) for the stores.
 5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
 
-Hindi, Spanish, French and German (0.8.1) are the first: `messages/<code>.ts`, their tests, `available: true` in
-`languages.ts` and `locales/<code>.json` (section 6). A language shows only when the server's `Me` names it, so it is
+Hindi, Spanish, French and German (0.8.1) are the first, Arabic (0.8.2, right to left, six plural forms) the fifth:
+`messages/<code>.ts`, their tests, `available: true` in `languages.ts` and `locales/<code>.json` (section 6). A language shows only when the server's `Me` names it, so it is
 offered exactly when the operator switched it on; signed out, the phone is in English.
 
 ## 6. Native permission texts
@@ -163,6 +163,7 @@ dependency in 0.8.0; it is added then. The in-app texts around the permissions (
 - **Values in sentences.** In an `rtl` language the translator wraps each text value of a sentence in FIRST STRONG
   ISOLATE ... POP DIRECTIONAL ISOLATE (numbers are left as they are), as the web does. Left-to-right content shown on
   its own (e-mails, phone numbers, the server address) uses `ltrIsolate()`.
-- **Not yet proven on a device.** Arabic has no catalogue and stays `available: false`; jest covers the direction
-  sync (with a fake `I18nManager`), the icon list and the check. Test the reload and the mirrored screens on a real
-  Android and iPhone before switching Arabic on.
+- **Not yet proven on a device.** Arabic has its catalogue since 0.8.2 (`messages/ar.ts`, `ar.test.ts`,
+  `available: true`, `locales/ar.json`), so the phone mirrors as soon as the server names Arabic; jest covers the
+  direction sync (with a fake `I18nManager`), the icon list and the check. Test the reload and the mirrored screens
+  on a real Android and iPhone before the operator switches Arabic on (docs/FOUNDER-TODO.md).

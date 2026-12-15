@@ -488,7 +488,7 @@ describe.skipIf(!dbEnabled)(`notifications (${mode})`, () => {
         entity_id: batchId,
         link: `/assets?label_batch=${batchId}`,
       });
-      expect(ready!.body).toContain('1 label(s)');
+      expect(ready!.body).toContain('1 label is ready');
       const failed = list.find((n) => n.type === 'label.batch.failed');
       expect(failed!.body).toContain('logo-invalid');
       // nobody else is told
@@ -574,7 +574,7 @@ describe.skipIf(!dbEnabled)(`notifications (${mode})`, () => {
       const mails = notificationMails(u.email);
       expect(mails).toHaveLength(IMMEDIATE_EMAILS_PER_HOUR + 1);
       const summary = mails.at(-1)!;
-      expect(summary.data.title).toBe('Your daily digest: 5 notification(s)');
+      expect(summary.data.title).toBe('Your daily digest: 5 notifications');
       expect(summary.data.items).toHaveLength(5);
       expect(summary.data.moreText).toBeUndefined();
       // a second run has nothing left
@@ -601,7 +601,7 @@ describe.skipIf(!dbEnabled)(`notifications (${mode})`, () => {
       expect(mails).toHaveLength(1);
       expect(mails[0]!.data.items).toHaveLength(50);
       expect(String(mails[0]!.data.moreText)).toContain('10 more');
-      expect(mails[0]!.data.title).toBe('Your daily digest: 60 notification(s)');
+      expect(mails[0]!.data.title).toBe('Your daily digest: 60 notifications');
       // the bell still has all of them
       expect((await u.client.get('/v1/notifications/unread-count')).body.count).toBe(60);
     });

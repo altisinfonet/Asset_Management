@@ -17,6 +17,9 @@ export const reportsMessages = {
           '30d': 'Last 30 days',
           '90d': 'Last 90 days',
           '12m': 'Last 12 months',
+          // ED-86: the organisation's financial year
+          fy: 'This financial year',
+          last_fy: 'Last financial year',
           custom: 'Custom',
         },
         from: 'From',

@@ -55,6 +55,7 @@ import {
   type ReportGroup,
   type ReportOverview,
 } from '@/lib/reports/overview';
+import { useAuth } from '@/lib/auth/auth-context';
 import { routes } from '@/lib/routes';
 
 const GROUP_ICONS: Record<ReportGroup, LucideIcon> = {
@@ -105,7 +106,9 @@ function Overview() {
   const params = useSearchParams();
   const [range, setRange] = useState<OverviewRange>(() => rangeFromParams(params));
   const today = todayUtc();
-  const dates = useMemo(() => rangeDates(range, today), [range, today]);
+  // ED-86: the financial-year periods follow the organisation's start month
+  const fyStart = useAuth().me?.tenant.financial_year_start_month ?? 1;
+  const dates = useMemo(() => rangeDates(range, today, fyStart), [range, today, fyStart]);
 
   const choose = (next: OverviewRange) => {
     setRange(next);

@@ -141,6 +141,41 @@ describe('OrganisationsScreen filter bar', () => {
     expect(screen.getByRole('combobox', { name: 'Owner' })).toHaveTextContent('Any');
   });
 
+  it("shows each organisation's country and who pays, and filters by both (ED-86)", async () => {
+    window.history.pushState({}, '', '/operator/');
+    renderConsole();
+    expect(await screen.findByText('6 organisations')).toBeVisible();
+    expect(screen.getByTestId('country-stark-logistics')).toHaveTextContent(
+      'IndiaPaid from United Kingdom',
+    );
+    expect(screen.getByTestId('country-initech-labs')).toHaveTextContent(
+      'United StatesBilling details not entered',
+    );
+    expect(screen.getByTestId('country-acme-schools')).toHaveTextContent(/^India$/);
+    const user = userEvent.setup();
+    const country = screen.getByRole('combobox', { name: 'Country' });
+    await user.type(country, 'India');
+    await user.click(await screen.findByRole('option', { name: 'India' }));
+    expect(await screen.findByText('2 organisations')).toBeVisible();
+    expect(lastAddress(router.push)).toBe('/operator?country=IN');
+    const paying = screen.getByRole('combobox', { name: 'Paying country' });
+    await user.type(paying, 'Not entered');
+    await user.click(await screen.findByRole('option', { name: 'Not entered' }));
+    expect(await screen.findByText('0 organisations')).toBeVisible();
+    expect(lastAddress(router.push)).toBe('/operator?country=IN&paying=none');
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('6 organisations')).toBeVisible();
+    // a link keeps them; an unknown code is dropped
+    expect(filtersFromParams(new URLSearchParams('country=DE&paying=XX'))).toMatchObject({
+      country: 'DE',
+      paying: '',
+    });
+    expect(apiQuery({ ...NO_FILTERS, country: 'IN', paying: 'none' })).toMatchObject({
+      country: ['IN'],
+      paying_country: ['none'],
+    });
+  });
+
   it('filters by the creation dates and searches the owner email (the address follows, replaced)', async () => {
     window.history.pushState({}, '', '/operator/');
     renderConsole();

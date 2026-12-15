@@ -21,6 +21,9 @@ export const depreciationMessages = {
       elapsed: 'Months elapsed',
       elapsedValue: '{elapsed} of {months}',
       fullyOn: 'Fully depreciated on',
+      // ED-86: the organisation's financial year (Settings > Organisation)
+      thisYear: 'Depreciated this financial year',
+      thisYearSince: 'since {date}',
       noPeriod: 'No depreciation period set.',
       noPeriodHint:
         'Set a period on this asset, or a default on its model in Settings, to see its book value.',

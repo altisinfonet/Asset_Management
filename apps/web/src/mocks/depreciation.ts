@@ -1,4 +1,6 @@
 import type { components } from '@assettracker/api-client';
+import { financialYearOf } from '@assettracker/schemas';
+import { currentOrganisationIntl } from './onboarding-handlers';
 import { nowIso } from './registry-handlers';
 import type { MockAsset, MockModel } from './registry-fixtures';
 
@@ -43,6 +45,9 @@ export interface MockDepreciation {
   depreciated: Money | null;
   fully_depreciated_on: string | null;
   fully_depreciated: boolean | null;
+  /** ED-86: the start of the organisation's current financial year, and what the asset lost since. */
+  financial_year_start: string | null;
+  depreciated_this_financial_year: Money | null;
 }
 
 /** The `AssetDepreciation` of an asset today (`today` = YYYY-MM-DD, default the mock clock's UTC day). */
@@ -50,7 +55,9 @@ export function depreciationOf(
   asset: MockAsset,
   models: readonly MockModel[],
   today: string = nowIso().slice(0, 10),
+  financialYearStartMonth: number = currentOrganisationIntl().financial_year_start_month,
 ): MockDepreciation {
+  const fyStart = financialYearOf(today, financialYearStartMonth).start;
   const model = asset.model_id ? models.find((m) => m.id === asset.model_id) : undefined;
   const own = asset.depreciation_months ?? null;
   const fromModel = model?.default_depreciation_months ?? null;
@@ -73,6 +80,8 @@ export function depreciationOf(
       depreciated: null,
       fully_depreciated_on: null,
       fully_depreciated: null,
+      financial_year_start: fyStart,
+      depreciated_this_financial_year: null,
     };
   }
   const residualMinor =
@@ -80,12 +89,15 @@ export function depreciationOf(
     (model?.residual_percent != null
       ? Math.round((cost.amount_minor * model.residual_percent) / 100)
       : 0);
-  const elapsed = wholeMonths(date, today);
-  const value =
-    elapsed >= months
+  const valueAfter = (elapsedMonths: number) =>
+    elapsedMonths >= months
       ? residualMinor
       : cost.amount_minor -
-        Math.round(((cost.amount_minor - residualMinor) * elapsed) / Math.max(months, 1));
+        Math.round(((cost.amount_minor - residualMinor) * elapsedMonths) / Math.max(months, 1));
+  const elapsed = wholeMonths(date, today);
+  const value = valueAfter(elapsed);
+  // the value at the start of the financial year (the cost when bought later)
+  const atYearStart = valueAfter(fyStart > date ? wholeMonths(date, fyStart) : 0);
   const money = (amount_minor: number): Money => ({ amount_minor, currency: cost.currency });
   return {
     asset_id: asset.id,
@@ -99,5 +111,7 @@ export function depreciationOf(
     depreciated: money(cost.amount_minor - value),
     fully_depreciated_on: addMonths(date, months),
     fully_depreciated: elapsed >= months,
+    financial_year_start: fyStart,
+    depreciated_this_financial_year: money(atYearStart - value),
   };
 }

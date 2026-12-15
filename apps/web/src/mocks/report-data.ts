@@ -693,6 +693,7 @@ const depreciation: Builder = (f, user) => {
       current_value: dep.current_value.amount_minor,
       fully_depreciated_on: dep.fully_depreciated_on,
       fully_depreciated: dep.fully_depreciated,
+      depreciated_this_year: dep.depreciated_this_financial_year?.amount_minor ?? null,
     });
   }
   return rows;

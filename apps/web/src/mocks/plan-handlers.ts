@@ -1,4 +1,11 @@
 import type { components } from '@assettracker/api-client';
+import {
+  TAX_ID_TYPES,
+  addressFormat,
+  normaliseTaxId,
+  postalCodeRequired,
+  type TaxIdType,
+} from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   MOCK_BREACHED_PASSWORD,
@@ -938,6 +945,10 @@ const SEED_BILLING: components['schemas']['BillingDetails'] = {
   state_code: '19',
   country: 'IN',
   gstin: '19AAACR5055K1Z4',
+  // ED-86: India's state and GSTIN, also as the region and the tax ID with its kind
+  region: '19',
+  tax_id_type: 'in_gstin',
+  tax_id: '19AAACR5055K1Z4',
   email: 'accounts@oakvalley.example.org',
   phone: '+919000090000',
   updated_at: new Date(Date.now() - 40 * DAY).toISOString(),
@@ -951,6 +962,9 @@ const EMPTY_BILLING: components['schemas']['BillingDetails'] = {
   state_code: null,
   country: 'IN',
   gstin: null,
+  region: null,
+  tax_id_type: null,
+  tax_id: null,
   email: null,
   phone: null,
   updated_at: null,
@@ -1118,6 +1132,45 @@ function billingErrors(body: Body): Array<{ pointer: string; message: string; co
         code: 'custom',
       });
   }
+  // [ORG-INTL] ED-86: outside India the region, the postal code and a tax ID of the country (billing-details.ts)
+  if (country !== 'IN') {
+    const format = addressFormat(country);
+    const region = text('region');
+    if (format.regions && !(region.toUpperCase() in format.regions))
+      errors.push({
+        pointer: '/region',
+        message: `Choose the ${format.regionLabel}.`,
+        code: 'custom',
+      });
+    const postal = text('postal_code');
+    if (postalCodeRequired(country) && !postal)
+      errors.push({
+        pointer: '/postal_code',
+        message: 'Enter the postal code: addresses in this country have one.',
+        code: 'custom',
+      });
+    else if (postal && format.postalPattern && !format.postalPattern.test(postal))
+      errors.push({
+        pointer: '/postal_code',
+        message: `Not a postal code of this country (for example ${format.postalExample}).`,
+        code: 'custom',
+      });
+  }
+  const taxType = text('tax_id_type');
+  if (taxType) {
+    const checked = (TAX_ID_TYPES as readonly string[]).includes(taxType)
+      ? normaliseTaxId(taxType as TaxIdType, text('tax_id'), country)
+      : ({ problem: 'country' } as const);
+    if ('problem' in checked)
+      errors.push({
+        pointer: checked.problem === 'country' ? '/tax_id_type' : '/tax_id',
+        message:
+          checked.problem === 'country'
+            ? 'This kind of tax ID is not for the country of the billing details.'
+            : 'Not a valid tax ID of this kind.',
+        code: 'custom',
+      });
+  }
   const email = text('email');
   if (email && !EMAIL.test(email))
     errors.push({ pointer: '/email', message: 'Invalid email address', code: 'invalid' });
@@ -1177,9 +1230,10 @@ function createOrganisation(
   organisationName: string,
   joined = false,
   timeZone?: unknown,
+  country?: unknown,
 ) {
   const state = load();
-  if (!joined) markNewOrganisation(organisationName, timeZone);
+  if (!joined) markNewOrganisation(organisationName, timeZone, country);
   save({ ...state, usedSignupTokens: [...(state.usedSignupTokens ?? []), token] });
   const user: MockUser = {
     id: newId('user'),
@@ -1471,15 +1525,31 @@ export const planHandlers: HttpHandler[] = [
       const v = typeof body[k] === 'string' ? (body[k] as string).trim() : '';
       return v === '' ? null : k === 'gstin' ? v.toUpperCase() : v;
     };
+    const country = value('country') ?? 'IN';
+    const india = country === 'IN';
+    const taxType = value('tax_id_type') as TaxIdType | null;
+    const taxChecked = taxType ? normaliseTaxId(taxType, value('tax_id') ?? '', country) : null;
+    const taxId = taxChecked && 'value' in taxChecked ? taxChecked.value : null;
+    const gstin = value('gstin') ?? (taxType === 'in_gstin' ? taxId : null);
+    const stateCode = india ? (value('state_code') ?? value('region')) : value('state_code');
+    const region = value('region');
     const saved: components['schemas']['BillingDetails'] = {
       legal_name: value('legal_name'),
       address_line1: value('address_line1'),
       address_line2: value('address_line2'),
       city: value('city'),
       postal_code: value('postal_code'),
-      state_code: value('state_code'),
-      country: value('country') ?? 'IN',
-      gstin: value('gstin'),
+      state_code: stateCode,
+      country,
+      gstin,
+      // ED-86: as the API answers them (India: the GST state and the GSTIN)
+      region: india
+        ? stateCode
+        : addressFormat(country).regions && region
+          ? region.toUpperCase()
+          : region,
+      tax_id_type: gstin ? 'in_gstin' : taxType,
+      tax_id: gstin ?? taxId,
       email: value('email'),
       phone: value('phone'),
       updated_at: new Date().toISOString(),
@@ -1642,7 +1712,7 @@ export const planHandlers: HttpHandler[] = [
       save({ ...load(), secondName: name });
       return secondFree(name);
     }
-    return createOrganisation(String(body?.token), name, false, body?.time_zone);
+    return createOrganisation(String(body?.token), name, false, body?.time_zone, body?.country);
   }),
 
   http.post('/v1/signup/join', async ({ request }) => {
@@ -1684,7 +1754,7 @@ export const planHandlers: HttpHandler[] = [
       const paid = paymentOf(body, body.plan, SIGNUP_EMAIL, 'Ana Silva');
       if (paid) return paid;
     }
-    return createOrganisation(String(body.token), name, false, body.time_zone);
+    return createOrganisation(String(body.token), name, false, body.time_zone, body.country);
   }),
 
   // ---- a signed-in person's Create an organisation (ED-78, 2026-12-09)
@@ -1739,7 +1809,7 @@ export const planHandlers: HttpHandler[] = [
       const paid = paymentOf(body, plan, email, findUser(email)?.display_name ?? null);
       if (paid) return paid;
     }
-    markNewOrganisation(name, body?.time_zone);
+    markNewOrganisation(name, body?.time_zone, body?.country);
     return switchTo(loadState().session!.email, name, 201);
   }),
 

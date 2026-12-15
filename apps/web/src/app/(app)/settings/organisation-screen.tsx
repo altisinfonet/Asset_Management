@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
+import { countryName, monthName, weekdayName } from '@/lib/country';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
@@ -95,7 +96,7 @@ export function OrganisationScreen() {
 
 /** The name, plan and currency for people who cannot change them. */
 function ReadOnlyAbout() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { me } = useAuth();
   const tenant = me?.tenant;
   return (
@@ -123,6 +124,24 @@ function ReadOnlyAbout() {
           <span data-testid="org-time-zone-value">{tenant?.time_zone ?? ''}</span>
           <span className="block text-sm text-muted">{t('timeZone.organisationHint')}</span>
         </dd>
+        {/* [ORG-INTL] ED-86 */}
+        {tenant?.country ? (
+          <>
+            <dt className="text-sm text-muted">{t('orgIntl.readOnly.country')}</dt>
+            <dd className="text-base text-text" data-testid="org-country-value">
+              {countryName(tenant.country, locale)}
+            </dd>
+            <dt className="text-sm text-muted">{t('orgIntl.readOnly.weekStart')}</dt>
+            <dd className="text-base text-text">{weekdayName(tenant.first_day_of_week, locale)}</dd>
+            <dt className="text-sm text-muted">{t('orgIntl.readOnly.financialYear')}</dt>
+            <dd className="text-base text-text">
+              {t('orgIntl.financialYear.value', {
+                month: monthName(tenant.financial_year_start_month, locale),
+                endMonth: monthName(((tenant.financial_year_start_month + 10) % 12) + 1, locale),
+              })}
+            </dd>
+          </>
+        ) : null}
       </dl>
       <p className="text-sm text-muted">{t('organisation.about.editHint')}</p>
     </>

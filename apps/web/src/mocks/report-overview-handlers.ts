@@ -1,9 +1,9 @@
 import type { components } from '@assettracker/api-client';
-import { dayInZone } from '@assettracker/schemas';
+import { dayInZone, weekStartOf } from '@assettracker/schemas';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { hasPermission } from '@/lib/auth/permissions';
 import { problem, requireSession } from './http';
-import { currentOrganisationTimeZone } from './onboarding-handlers';
+import { currentOrganisationIntl, currentOrganisationTimeZone } from './onboarding-handlers';
 import { nowIso } from './registry-handlers';
 
 /**
@@ -69,10 +69,11 @@ function daily(key: string, date: string, base: number, scale: number): number {
   return Math.max(0, Math.round(v));
 }
 
-function trunc(date: string, interval: Interval): string {
+/** ED-86: weeks start on the organisation's first day of the week (`firstDay`, ISO 1 Monday ... 7 Sunday). */
+function trunc(date: string, interval: Interval, firstDay = 1): string {
   if (interval === 'day') return date;
   if (interval === 'month') return `${date.slice(0, 7)}-01`;
-  return add(date, -((new Date(ms(date)).getUTCDay() + 6) % 7));
+  return weekStartOf(date, firstDay);
 }
 function next(key: string, interval: Interval): string {
   if (interval === 'day') return add(key, 1);
@@ -93,6 +94,7 @@ export function overviewResponse(
   user: { permissions: readonly string[]; locationScope: readonly string[] | null },
 ): Response {
   const zone = currentOrganisationTimeZone();
+  const firstDay = currentOrganisationIntl().first_day_of_week;
   const today = dayInZone(zone, new Date(nowIso()));
   const q = url.searchParams;
   for (const name of ['from', 'to'] as const) {
@@ -112,7 +114,7 @@ export function overviewResponse(
   const interval: Interval =
     (intervalParam as Interval | null) ?? (days <= 31 ? 'day' : days <= 186 ? 'week' : 'month');
   const buckets: Array<{ key: string; start: string; end: string }> = [];
-  for (let k = trunc(from, interval); k <= to; k = next(k, interval)) {
+  for (let k = trunc(from, interval, firstDay); k <= to; k = next(k, interval)) {
     const last = add(next(k, interval), -1);
     buckets.push({ key: k, start: k < from ? from : k, end: last > to ? to : last });
     if (buckets.length > 400)
@@ -129,7 +131,7 @@ export function overviewResponse(
       const previous = buckets.map(() => 0);
       for (let d = add(from, -days); d <= to; d = add(d, 1)) {
         const current = d >= from;
-        const i = index.get(trunc(current ? d : add(d, days), interval));
+        const i = index.get(trunc(current ? d : add(d, days), interval, firstDay));
         if (i === undefined) continue;
         (current ? values : previous)[i]! += daily(s.key, d, s.base, scale);
       }
@@ -158,6 +160,7 @@ export function overviewResponse(
     previous_to: add(from, -1),
     days,
     interval,
+    first_day_of_week: firstDay,
     time_zone: zone,
     as_of: nowIso(),
     buckets: buckets.map((b) => ({ start: b.start, end: b.end })),

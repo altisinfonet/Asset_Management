@@ -112,6 +112,16 @@ export function DepreciationCard({ assetId }: { assetId: string }) {
             })}
           </Row>
           <Row label={t('depreciation.card.fullyOn')}>{date(d.fully_depreciated_on)}</Row>
+          {d.depreciated_this_financial_year && d.financial_year_start ? (
+            <Row label={t('depreciation.card.thisYear')}>
+              <span data-testid="depreciation-this-year">
+                {money(d.depreciated_this_financial_year)}{' '}
+                <span className="text-muted">
+                  {t('depreciation.card.thisYearSince', { date: date(d.financial_year_start) })}
+                </span>
+              </span>
+            </Row>
+          ) : null}
         </dl>
         <p className="text-sm text-muted">{t('depreciation.card.straightLine')}</p>
       </div>

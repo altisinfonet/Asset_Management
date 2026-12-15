@@ -13724,7 +13724,7 @@ export interface components {
             code: string;
             /**
              * @description Made once per refund (the console: when the dialog opens). A repeat with the same key answers the first refund and never refunds twice (no new code is checked).
-             * @example rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+             * @example rf-example-refund-0001
              */
             idempotency_key: string;
         };
@@ -35840,7 +35840,7 @@ export interface operations {
                  *       "amount": 174950,
                  *       "reason": "Charged twice by mistake.",
                  *       "code": "123456",
-                 *       "idempotency_key": "rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f"
+                 *       "idempotency_key": "rf-example-refund-0001"
                  *     }
                  */
                 "application/json": components["schemas"]["OperatorRefundCreate"];

@@ -12412,7 +12412,7 @@
             "description": "Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2, ED-85 phase 2). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund's state follows the provider's signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"amount\": 174950,\n  \"reason\": \"Charged twice by mistake.\",\n  \"code\": \"123456\",\n  \"idempotency_key\": \"rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f\"\n}",
+              "raw": "{\n  \"amount\": 174950,\n  \"reason\": \"Charged twice by mistake.\",\n  \"code\": \"123456\",\n  \"idempotency_key\": \"rf-example-refund-0001\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -24017,7 +24017,7 @@ paths:
               amount: 174950
               reason: Charged twice by mistake.
               code: "123456"
-              idempotency_key: rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+              idempotency_key: rf-example-refund-0001
       responses:
         "200":
           description: The refund and the payment as they are now.
@@ -24219,7 +24219,7 @@ paths:
               -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
-              -d '{"amount":174950,"reason":"Charged twice by mistake.","code":"123456","idempotency_key":"rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f"}'
+              -d '{"amount":174950,"reason":"Charged twice by mistake.","code":"123456","idempotency_key":"rf-example-refund-0001"}'
   /v1/operator/organisations/{id}/plan:
     get:
       tags:
@@ -55683,7 +55683,7 @@ components:
           type: string
           pattern: ^[A-Za-z0-9_-]{8,100}$
           examples:
-            - rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
+            - rf-example-refund-0001
           description: "Made once per refund (the console: when the dialog opens). A repeat with the same key answers the first refund and never refunds twice (no new code is checked)."
       required:
         - reason

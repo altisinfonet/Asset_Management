@@ -6268,7 +6268,7 @@ S_.Me.required.push('mfa_policy');
     amount: int({ minimum: 1, examples: [174950], description: 'Minor units (paise), GST included; at most `refundable_amount`. Left out: all that is left (a full refund).' }),
     reason: str({ minLength: 3, maxLength: 500, examples: ['Charged twice by mistake.'], description: 'Why: kept with the refund and in the operator audit log.' }),
     code: str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for a refund.' }),
-    idempotency_key: str({ pattern: '^[A-Za-z0-9_-]{8,100}$', examples: ['rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f'], description: 'Made once per refund (the console: when the dialog opens). A repeat with the same key answers the first refund and never refunds twice (no new code is checked).' }),
+    idempotency_key: str({ pattern: '^[A-Za-z0-9_-]{8,100}$', examples: ['rf-example-refund-0001'], description: 'Made once per refund (the console: when the dialog opens). A repeat with the same key answers the first refund and never refunds twice (no new code is checked).' }),
   }, ['reason', 'code', 'idempotency_key'], { additionalProperties: false });
   S_.OperatorRefundResult = obj({
     refund: S('OperatorRefund'),
@@ -6279,7 +6279,7 @@ S_.Me.required.push('mfa_policy');
     tag: 'Operator', id: 'refundOperatorOrganisationPayment', summary: 'Refund a payment (Refund... action)', idem: 'none', conflict: true, extensions: OPERATOR,
     params: [ID, { name: 'paymentId', in: 'path', required: true, description: 'The payment (`payments[].id` of the plan settings).', schema: uuid() }],
     description: 'Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2, ED-85 phase 2). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund\'s state follows the provider\'s signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).',
-    body: jsonBody(S('OperatorRefundCreate'), true, { amount: 174950, reason: 'Charged twice by mistake.', code: '123456', idempotency_key: 'rf-0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f' }),
+    body: jsonBody(S('OperatorRefundCreate'), true, { amount: 174950, reason: 'Charged twice by mistake.', code: '123456', idempotency_key: 'rf-example-refund-0001' }),
     problems: {
       401: OP_401, 403: OP_403,
       404: { codes: ['not-found'], text: 'Unknown organisation or payment (or not this organisation\'s), or the operator console is off.' },

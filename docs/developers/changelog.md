@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.7.2) - payment follow-ups
+## 0.7.2 - 2026-12-15 - Payment follow-ups
 
 ED-85 phase 2. 362 operations (one added). All changes are additive.
 

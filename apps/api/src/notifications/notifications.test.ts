@@ -76,7 +76,14 @@ describe('notification types and texts (M2-NOT-01)', () => {
     expect(t.body).toContain('Eicar');
     const blank = renderNotification('asset.checked_out', 'en', { asset: 'LAP-1' });
     expect(blank.body).toBe('LAP-1 is now assigned to you.');
-    expect(Object.keys(CATALOGUES)).toEqual(['en']);
+    expect(Object.keys(CATALOGUES)).toContain('en');
+    // step 2 of plan decision 37: a Spanish reader gets the Spanish text, a key it lacks would be English
+    expect(renderNotification('asset.checked_out', 'es-MX', { asset: 'LAP-1' }).body).toContain(
+      'LAP-1',
+    );
+    expect(renderNotification('asset.checked_out', 'es-MX', { asset: 'LAP-1' }).body).not.toBe(
+      'LAP-1 is now assigned to you.',
+    );
     expect(renderMore('en', 12)).toContain('12 more');
   });
 

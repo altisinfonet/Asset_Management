@@ -44,6 +44,22 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.1)
+
+### Added
+
+- **Spanish (beta)** (step 2 of plan decision 37): a first draft of every text in neutral international Spanish
+  ("usted"), following the glossary `docs/translations/glossary-es.md`: the web (`apps/web/src/i18n/locales/es.json`,
+  5,932 texts with the Spanish plural forms), the e-mails, the notifications and the invoice and credit note PDFs
+  (`apps/api/src/{mail,notifications,billing}/locales/es.json`, 107 + 45 + 27 texts), and the phone
+  (`apps/mobile/src/i18n/messages/es.ts`, 1,175 texts). The iPhone's permission texts (camera, photo library) are in
+  Spanish through Expo's `locales` (`apps/mobile/locales/es.json`). Customers see Spanish once the operator switches it
+  on (console > Languages, "Español (beta)"); until a native speaker has reviewed it, it stays marked beta. On the
+  phone the catalogue is registered but not yet offered (`available: false`): signed out, the phone would follow the
+  device's language without knowing whether the operator switched Spanish on.
+
+---
+
 ## 0.8.0 - 2026-12-15 - International foundations
 
 ### Added

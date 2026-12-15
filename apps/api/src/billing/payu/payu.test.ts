@@ -520,6 +520,7 @@ describe('PayuAdapter (fake PayU)', () => {
       VerificationError,
     );
     // refund notifications carry no hash (AUDIT B.102): marked unsigned, our refund reference picked up when named
+    const OUR_REF = `atr${'ab'.repeat(10)}`;
     expect(
       a.parseWebhook(JSON.stringify({ action: 'refund', status: 'success', mihpayid: '1' }), {}),
     ).toMatchObject({
@@ -529,11 +530,8 @@ describe('PayuAdapter (fake PayU)', () => {
       refundReference: null,
     });
     expect(
-      a.parseWebhook(
-        JSON.stringify({ action: 'refund', status: 'success', token: 'atr0123456789abcdef0123' }),
-        {},
-      ),
-    ).toMatchObject({ kind: 'refund', signed: false, refundReference: 'atr0123456789abcdef0123' });
+      a.parseWebhook(JSON.stringify({ action: 'refund', status: 'success', token: OUR_REF }), {}),
+    ).toMatchObject({ kind: 'refund', signed: false, refundReference: OUR_REF });
     expect(a.parseWebhook(JSON.stringify({ junk: 1 }), {})).toMatchObject({
       kind: 'ignored',
       signed: false,

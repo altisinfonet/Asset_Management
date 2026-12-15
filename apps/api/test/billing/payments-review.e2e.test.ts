@@ -404,7 +404,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
       headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.75' },
       payload: JSON.stringify({
         action: 'refund',
-        token: 'atr0123456789abcdef0123',
+        token: `atr${'0'.repeat(20)}`,
         status: 'success',
       }),
     });

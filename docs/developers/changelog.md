@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.0) - The organisation's country, billing details for any country
+## 0.8.0 - 2026-12-15 - The organisation's country, billing details for any country
 
 ED-86, plan decision 37. No operation added (365 with the prices of ED-88). All changes are additive.
 
@@ -30,7 +30,7 @@ ED-86, plan decision 37. No operation added (365 with the prices of ED-88). All 
 - **Added (operator):** `country` and `paying_country` on `OperatorOrganisation`; the `country` and `paying_country`
   filters of `GET /v1/operator/organisations` (ISO codes; `none`: no billing details).
 
-## Unreleased (in 0.8.0) - Prices per currency, the customer chooses the payment provider
+## 0.8.0 - 2026-12-15 - Prices per currency, the customer chooses the payment provider
 
 Plan decision 37, ED-88. 365 operations (three added, all for the operator). All changes are additive.
 
@@ -54,7 +54,7 @@ Plan decision 37, ED-88. 365 operations (three added, all for the operator). All
   (`setOperatorCountryCurrencies`); the audit actions `operator.billing.prices_updated` and
   `operator.billing.currency_rules_updated`. `PaymentRouting` is now described as the availability list (same
   fields); its `priced_currencies` come from the price list.
-## Unreleased (in 0.8.0) - Language and regional format
+## 0.8.0 - 2026-12-15 - Language and regional format
 
 ED-87 (plan decision 37). Three operations added (368 with those of ED-88). All changes are additive.
 

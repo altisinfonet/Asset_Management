@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.7.2** (the payer's mobile number on paid sign-ups when the provider needs it; the operator's Payments... and Refund... with a GST credit note; warnings on the routing rules; the conformance test reader fixed for redirect-only operations). Tag `v0.7.2`; see the entry below for the commit.
+**Current version: 0.8.0** (step 1 of the international plan: the organisation's country, week and financial year; billing details for any country with tax IDs; language and regional format for the organisation and each person; mails and invoices in the recipient's language; import and export in regional formats; prices per currency and the customer's choice of payment provider; the phone's texts in message files). Tag `v0.8.0`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.0)
+## 0.8.0 - 2026-12-15 - International foundations
 
 ### Added
 

@@ -618,7 +618,7 @@ test.describe('plan limits', () => {
     await mockPlan(page, { plan: { key: 'free', storageInUse: 1000 * 1024 ** 2 } });
     await gotoApp(page, '/assets');
     await expect(page.getByTestId('plan-banner')).toContainText(
-      'You are using 1000 MB of the 1 GB of files on the Free plan.',
+      'You are using 1,000 MB of the 1 GB of files on the Free plan.',
     );
   });
 

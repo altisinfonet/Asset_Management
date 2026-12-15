@@ -68,6 +68,10 @@ export function StockFormDialog({
   const noCategories = !!categories.data && categories.data.length === 0;
 
   const fields = useMemo<FormFieldSpec[]>(() => {
+    // one sentence with the link inside it ({link}), wherever the language puts it
+    const [createBefore, createAfter] = t('stockForm.noCategoriesCreate', { link: '\u0000' }).split(
+      '\u0000',
+    );
     const list: FormFieldSpec[] = [
       { name: 'name', label: t('stockForm.name'), kind: 'text', required: true },
       {
@@ -79,14 +83,14 @@ export function StockFormDialog({
           t('stockForm.categoryHint')
         ) : manageCatalog ? (
           <>
-            {t(`stockForm.noCategories.${kind}`)} {t('stockForm.noCategoriesCreate')}{' '}
+            {t(`stockForm.noCategories.${kind}`)} {createBefore}
             <Link
               href={routes.settings('categories')}
               className="rounded-sm text-primary-text underline underline-offset-2"
             >
               {t('stockForm.settingsCategories')}
             </Link>
-            .
+            {createAfter}
           </>
         ) : (
           `${t(`stockForm.noCategories.${kind}`)} ${t('stockForm.noCategoriesAsk')}`

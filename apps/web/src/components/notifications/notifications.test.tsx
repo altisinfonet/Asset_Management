@@ -144,11 +144,11 @@ describe('NotificationSettingsScreen', () => {
     expect(
       within(table).getByText('A consumable fell to or below its reorder level.'),
     ).toBeVisible();
-    expect(within(table).getByRole('combobox', { name: 'E-mail for Low stock' })).toHaveTextContent(
+    expect(within(table).getByRole('combobox', { name: 'Email for Low stock' })).toHaveTextContent(
       'Daily summary',
     );
     expect(
-      within(table).getByRole('combobox', { name: 'E-mail for Loan overdue' }),
+      within(table).getByRole('combobox', { name: 'Email for Loan overdue' }),
     ).toHaveTextContent('Right away');
     expect(
       within(table).getByRole('checkbox', { name: 'Show Low stock in the bell' }),
@@ -160,7 +160,7 @@ describe('NotificationSettingsScreen', () => {
   it('saves the changes together and keeps them', async () => {
     const user = userEvent.setup();
     const view = renderApp(<NotificationSettingsScreen />);
-    await user.click(await screen.findByRole('combobox', { name: 'E-mail for Low stock' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Email for Low stock' }));
     await user.click(await screen.findByRole('option', { name: 'Off' }));
     expect(await screen.findByText('You have unsaved changes.')).toBeVisible();
     await user.click(screen.getByRole('checkbox', { name: 'Show Loan overdue in the bell' }));
@@ -172,7 +172,7 @@ describe('NotificationSettingsScreen', () => {
     view.unmount();
 
     renderApp(<NotificationSettingsScreen />);
-    expect(await screen.findByRole('combobox', { name: 'E-mail for Low stock' })).toHaveTextContent(
+    expect(await screen.findByRole('combobox', { name: 'Email for Low stock' })).toHaveTextContent(
       'Off',
     );
     expect(
@@ -209,11 +209,11 @@ describe('NotificationSettingsScreen', () => {
       ),
     );
     renderApp(<NotificationSettingsScreen />);
-    await user.click(await screen.findByRole('combobox', { name: 'E-mail for Low stock' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Email for Low stock' }));
     await user.click(await screen.findByRole('option', { name: 'Off' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText('We could not save your settings.')).toBeVisible();
     // the choice is still there to try again
-    expect(screen.getByRole('combobox', { name: 'E-mail for Low stock' })).toHaveTextContent('Off');
+    expect(screen.getByRole('combobox', { name: 'Email for Low stock' })).toHaveTextContent('Off');
   });
 });

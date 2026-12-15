@@ -38,12 +38,13 @@ describe('operator console: Payments... and Refund... (0.7.2)', () => {
     window.history.pushState({}, '', '/operator/');
   });
 
-  it('reads an amount in rupees as paise', () => {
-    expect(amountInMinor('1750')).toBe(175_000);
-    expect(amountInMinor('1,750.50')).toBe(175_050);
-    expect(amountInMinor('0')).toBeUndefined();
-    expect(amountInMinor('12.345')).toBeUndefined();
-    expect(amountInMinor('abc')).toBeUndefined();
+  it('reads an amount in rupees as paise, in the regional format', () => {
+    expect(amountInMinor('1750', 'INR', 'en-IN')).toBe(175_000);
+    expect(amountInMinor('1,750.50', 'INR', 'en-IN')).toBe(175_050);
+    expect(amountInMinor('1.750,50', 'INR', 'de-DE')).toBe(175_050);
+    expect(amountInMinor('0', 'INR', 'en-IN')).toBeUndefined();
+    expect(amountInMinor('12.345', 'INR', 'en-IN')).toBeUndefined();
+    expect(amountInMinor('abc', 'INR', 'en-IN')).toBeUndefined();
   });
 
   it('lists the paid payments with their refunds; a partial refund needs a reason and the code; a credit note follows', async () => {
@@ -70,7 +71,7 @@ describe('operator console: Payments... and Refund... (0.7.2)', () => {
     await userEvent.click(within(form).getByLabelText('Part of it'));
     await userEvent.type(within(form).getByLabelText(/^Amount/), '99999');
     await userEvent.click(within(form).getByRole('button', { name: 'Refund' }));
-    expect(await within(form).findByText(/Enter an amount up to/)).toBeVisible();
+    expect(await within(form).findByText(/Enter an amount above zero and up to/)).toBeVisible();
     expect(within(form).getByText(/Write why you refund/)).toBeVisible();
     expect(within(form).getByText('Enter the 6 digits of your authenticator app.')).toBeVisible();
     await expectNoA11yViolations(dialog);

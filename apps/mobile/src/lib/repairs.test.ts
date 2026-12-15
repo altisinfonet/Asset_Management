@@ -1,6 +1,9 @@
 import { ApiError } from '@assettracker/api-client';
+import { applyMe, resetI18nForTests } from '@/i18n';
 import { NetworkError } from './auth-client';
 import {
+  amountExample,
+  amountPlaceholder,
   closeBody,
   explainRepairFailure,
   formatMoney,
@@ -30,6 +33,26 @@ describe('money in the organisation currency (integer minor units)', () => {
     expect(minorDigits('EUR')).toBe(2);
   });
 
+  it('reads and writes amounts in the person regional format', () => {
+    try {
+      applyMe({ effective_language: 'en', effective_locale: 'de-DE' });
+      expect(parseMoney('1.250,50', 'EUR')).toEqual({ amount_minor: 125050, currency: 'EUR' });
+      expect(parseMoney('289.50', 'EUR')).toEqual({ amount_minor: 28950, currency: 'EUR' });
+      expect(parseMoney('1.250', 'EUR')).toEqual({ amount_minor: 125000, currency: 'EUR' });
+      expect(moneyInputValue({ amount_minor: 125050, currency: 'EUR' })).toBe('1250,50');
+      expect(amountPlaceholder('EUR')).toBe('0,00');
+      expect(amountExample('EUR')).toBe('1.234,50');
+      applyMe({ effective_language: 'en', effective_locale: 'fr-FR' });
+      expect(parseMoney('1\u202f250,5', 'EUR')).toEqual({ amount_minor: 125050, currency: 'EUR' });
+      expect(amountExample('JPY')).toBe('1\u202f234');
+      applyMe({ effective_language: 'en', effective_locale: 'en-IN' });
+      expect(parseMoney('1,25,000.75', 'INR')).toEqual({ amount_minor: 12500075, currency: 'INR' });
+      expect(amountPlaceholder('INR')).toBe('0.00');
+    } finally {
+      resetI18nForTests();
+    }
+  });
+
   it('shows amounts with the currency code', () => {
     expect(moneyInputValue({ amount_minor: 6410, currency: 'USD' })).toBe('64.10');
     expect(formatMoney({ amount_minor: 6410, currency: 'USD' })).toBe('USD 64.10');
@@ -45,7 +68,18 @@ describe('log a repair (the web dialog)', () => {
     expect(validateLog({ ...form, what: ' ' }, 'USD', NOW)).toEqual({
       title: 'Describe what needs doing.',
     });
-    expect(validateLog({ ...form, cost: '1.234' }, 'USD', NOW).cost).toMatch(/64\.00/);
+    expect(validateLog({ ...form, cost: '1.234' }, 'USD', NOW).cost).toBe(
+      'Amounts in USD have at most 2 decimal places.',
+    );
+    expect(validateLog({ ...form, cost: '12,5' }, 'USD', NOW).cost).toBe(
+      'Enter an amount such as 1,234.50.',
+    );
+    expect(validateLog({ ...form, cost: '1.234,5' }, 'USD', NOW).cost).toBe(
+      'This amount can be read in two ways. Write it like 1,234.50.',
+    );
+    expect(validateLog({ ...form, cost: '12.5' }, 'JPY', NOW).cost).toBe(
+      'Amounts in JPY have no decimals.',
+    );
     expect(validateLog({ ...form, date: '2026-12-03' }, 'USD', NOW).reported_at).toMatch(/future/);
     expect(validateLog({ ...form, date: '' }, 'USD', NOW).reported_at).toBe('Choose a date.');
   });

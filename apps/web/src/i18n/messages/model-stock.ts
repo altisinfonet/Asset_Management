@@ -119,7 +119,6 @@ export const modelStockMessages = {
     sharedHint: 'Every unit of this receipt gets these.',
     purchaseDate: 'Purchase date',
     cost: 'Purchase cost per unit ({currency})',
-    costError: 'Enter an amount such as 749.00.',
     supplier: 'Supplier',
     orderNumber: 'Order number',
     location: 'Location',

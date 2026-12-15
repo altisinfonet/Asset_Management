@@ -230,7 +230,9 @@ function FileSettings() {
           ) : null}
           <Field
             label={t('organisation.files.cap')}
-            hint={t('organisation.files.capHint', { max: tierMb })}
+            hint={t('organisation.files.capHint', {
+              max: formatNumber(tierMb, { style: 'unit', unit: 'megabyte', unitDisplay: 'short' }),
+            })}
             error={error}
           >
             {(control) => (
@@ -250,7 +252,11 @@ function FileSettings() {
           </Field>
           <p className="text-sm text-muted" data-testid="org-effective-cap">
             {t('organisation.files.effective', {
-              size: `${formatNumber(Math.floor((loaded.value.effective_max_upload_bytes ?? 0) / MB))} MB`,
+              size: formatNumber(Math.floor((loaded.value.effective_max_upload_bytes ?? 0) / MB), {
+                style: 'unit',
+                unit: 'megabyte',
+                unitDisplay: 'short',
+              }),
             })}
           </p>
           <Checkbox

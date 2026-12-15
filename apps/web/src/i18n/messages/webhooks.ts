@@ -167,7 +167,8 @@ export const webhooksMessages = {
       loadMore: 'Load more',
       ms: '{ms} ms',
       noCode: 'No answer',
-      kept: 'The log keeps the last 3 months.',
+      kept_one: 'The log keeps the last {count} month.',
+      kept_other: 'The log keeps the last {count} months.',
     },
     status: {
       pending: 'Waiting',

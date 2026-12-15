@@ -33,7 +33,7 @@ test.describe('Administrator', () => {
     );
     await expect(labels).toHaveAttribute('target', '_blank');
     await expect(page.getByTestId('help-guide-list').getByRole('link')).toHaveCount(GUIDES.length);
-    await expect(page.getByLabel('You may reply to')).toHaveValue(MOCK_ACCOUNTS.owner);
+    await expect(page.getByLabel('Your email address')).toHaveValue(MOCK_ACCOUNTS.owner);
     await settled(page);
     expect(await violations(page)).toEqual([]);
 

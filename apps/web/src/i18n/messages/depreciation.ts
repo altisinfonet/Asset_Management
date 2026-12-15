@@ -40,7 +40,6 @@ export const depreciationMessages = {
       residual: 'Residual value ({currency})',
       residualHint: 'What the asset is worth at the end of the period. Empty means 0.',
       residualHintModel: "Leave it empty to use the model's {percent}% of the purchase cost.",
-      residualError: 'Enter an amount such as 25.00.',
       residualNoCost: 'Enter a purchase cost first.',
       residualAboveCost: 'Must not be more than the purchase cost.',
     },

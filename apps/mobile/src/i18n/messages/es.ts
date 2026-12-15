@@ -60,7 +60,7 @@ export const es: Catalogue = {
     },
     signIn: {
       title: 'Iniciar sesión',
-      toServer: 'en',
+      toServer: 'Iniciando sesión en {server}',
       submit: 'Iniciar sesión',
       organisation: {
         title: 'Elija su organización',
@@ -884,7 +884,11 @@ export const es: Catalogue = {
       beforeReported: 'La fecha no puede ser anterior a la notificación de la reparación.',
       describe: 'Describa lo que hay que hacer.',
       atMost: 'Como máximo {max} caracteres.',
-      amount: 'Introduzca un importe como 64.00.',
+      amount: 'Introduzca un importe como {example}.',
+      amountAmbiguous: 'Este importe se puede leer de dos maneras. Escríbalo como {example}.',
+      amountDecimals_one: 'Los importes en {currency} tienen como máximo {count} decimal.',
+      amountDecimals_other: 'Los importes en {currency} tienen como máximo {count} decimales.',
+      amountNoDecimals: 'Los importes en {currency} no tienen decimales.',
       field: 'Revise este campo.',
     },
     failure: {
@@ -1236,7 +1240,8 @@ export const es: Catalogue = {
       applied_other: '{count} cambios aplicados',
       ignored_one: '{count} se dejó como estaba',
       ignored_other: '{count} se dejaron como estaban',
-      failed: '{count} no se pudieron aplicar',
+      failed_one: '{count} no se pudo aplicar',
+      failed_other: '{count} no se pudieron aplicar',
     },
     problems: {
       generic: {
@@ -1285,10 +1290,10 @@ export const es: Catalogue = {
       },
     },
     queue: {
-      aStocktake: 'un inventario',
       theStocktake: 'el inventario',
       anAsset: 'un activo',
       start: 'Iniciar el inventario {what}',
+      startUnnamed: 'Iniciar un inventario nuevo',
       scan: 'Contar {code} en {stocktake}',
       markFound: 'Marcar {tag} como encontrado en {stocktake}',
       markMissing: 'Marcar {tag} como faltante en {stocktake}',
@@ -1310,7 +1315,7 @@ export const es: Catalogue = {
       newHint: 'Inicia un inventario nuevo',
       openHint: 'Abre el inventario',
       rowLabel: '{name}: {status}, {found}',
-      starting_one: 'Un inventario se iniciará cuando vuelva la conexión.',
+      starting_one: '{count} inventario se iniciará cuando vuelva la conexión.',
       starting_other: '{count} inventarios se iniciarán cuando vuelva la conexión.',
       offline: {
         title: 'No hay conexión con el servidor',
@@ -1479,11 +1484,16 @@ export const es: Catalogue = {
       pendingNote: 'Los activos aún sin contar cuentan como faltantes al enviar el inventario.',
       unexpectedTitle: 'Activos inesperados',
       decisions: {
-        move: 'Para mover aquí: {count}',
-        checkIn: 'Para devolver aquí: {count}',
-        ignore: 'Ignorados: {count}',
-        flag: 'Para revisión: {count}',
-        undecided: 'Sin decisión (se quedan donde están): {count}',
+        move_one: 'Para mover aquí: {count}',
+        move_other: 'Para mover aquí: {count}',
+        checkIn_one: 'Para devolver aquí: {count}',
+        checkIn_other: 'Para devolver aquí: {count}',
+        ignore_one: 'Ignorado: {count}',
+        ignore_other: 'Ignorados: {count}',
+        flag_one: 'Para revisión: {count}',
+        flag_other: 'Para revisión: {count}',
+        undecided_one: 'Sin decisión (se queda donde está): {count}',
+        undecided_other: 'Sin decisión (se quedan donde están): {count}',
         none: 'Ninguna decisión.',
       },
       flaggedTitle: 'Marcados para revisión',
@@ -1492,10 +1502,11 @@ export const es: Catalogue = {
       flagged_other:
         '{count} elementos están marcados para revisión. Seguirán marcados después de enviar y se podrá decidir en la web; ahora no se cambia nada en ellos.',
       lost: {
-        label_one: 'El activo que falta ({count})',
+        label_one: 'El activo que falta',
         label_other: 'Los {count} activos que faltan',
         keep: 'Dejarlos como están',
-        markLost: 'Marcar los {count} que faltan como perdidos',
+        markLost_one: 'Marcar el activo que falta como perdido',
+        markLost_other: 'Marcar los {count} activos que faltan como perdidos',
       },
       waiting_one:
         '{count} escaneo sigue guardado en este teléfono: se envía antes de completar el inventario.',

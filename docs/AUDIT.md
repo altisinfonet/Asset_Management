@@ -5600,6 +5600,74 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   order; `CGST بنسبة 9%` shows `%9` (as in Chrome), so the translation should write `٪`; native `date` inputs follow
   the browser.
 
+### B.107 What the translators found after 0.8.1: amounts with a decimal comma, English in notifications, texts that cannot be translated - 2026-12-15 (unreleased, in 0.8.2)
+
+- **Found by:** the Hindi, Spanish, French and German translators reviewing the 0.8.1 drafts: one real bug and a list
+  of English texts that could not be translated well.
+- **The bug (high):** `parseMoney` (web) deleted every comma, so "289,00" typed by a German user was saved as 28,900;
+  the asset form's `toMinorUnits` turned only the first comma into a dot (`1,234.50` was refused) and assumed two
+  decimals; the refund dialog and the storage override had their own dot-only parsers. **Fix:**
+  `apps/web/src/lib/number-input.ts` (`readNumber`, `parseDecimal`, `numberInputValue`, `numberExample`,
+  `numberProblemText`) reads a typed number in the person's `effective_locale`: the separators from
+  `Intl.NumberFormat(locale).formatToParts(12345.6)` (every kind of space normalised; a de-CH apostrophe read as a
+  space), Indian (`12,34,567`) or western groups (validated: 3-digit groups, or 2-digit then a last 3), the locale's
+  decimal separator, a plain dot as the decimal where it cannot be a group (not exactly three digits after it), a
+  single separator with three digits after it as the locale says (`1.234` = 1234 in de-DE, three decimals in en-US),
+  and **refused rather than guessed**: both separators against the locale (`1,234.50` in de-DE, `1.234,5` in en-US), a
+  comma decimal in en-US (`289,00`), a dot with three digits in fr-FR (neither its group nor its decimal), more
+  decimals than the currency has; integers of the smallest unit (no floating point); native digits read as ASCII. The
+  messages say why with an example in the locale (`numberInput.*`: "This can be read in two ways. Write it like
+  1.234,50.", "Amounts in JPY have no decimals."). `lib/money.ts`: `parseMoney(input, currency, locale)` (the locale is
+  required, so the compiler found every caller), `moneyReading`, `moneyErrorText`, `moneyExample`,
+  `moneyInputValue(money, locale)` (edited amounts without grouping: "1250,50"). Routed through it: the asset form's
+  purchase cost and residual value, the licence cost, received stock's cost, the three repair dialogs, the operator's
+  price list, refund amount and storage override (GB, two decimals), a model's residual percent, custom number fields
+  (`toRaw` / `toApiValue` / `validateRaw` take the locale; negative numbers allowed there; the input is now a text
+  field with `inputMode="decimal"`, because `type="number"` follows the browser's language) and the field builder's
+  minimum and maximum. Placeholders show `moneyExample` (no more fixed `0.00`); the six fallback texts with an English
+  example ("Enter an amount such as 64.00.") are removed in every language. The phone parses one amount, the repair
+  cost: `apps/mobile/src/lib/amount.ts` with the same rules (a `format()` fallback where Hermes lacks
+  `formatToParts`), its messages in `repairs.validation.*`, the placeholder in the locale.
+- **English in notifications:** `notifications/subscriptions.ts` filled `{when}`, `{seats}`, `{due}`, `{detail}`,
+  `{escalation}`, `{months_text}` with English phrases built in code. It now passes raw values (`days_left`,
+  `seats_used`, `seats_total`, `due_on`, `quantity`, `minimum`, `days_overdue`, `months`) and `templates.ts` writes the
+  phrases per recipient from new catalogue keys with plural forms (`notification.when.*`,
+  `notification.license.expiring.seats_*`, `notification.*.low_stock.detail_*`, `notification.asset.checked_out.due`,
+  `notification.loan.overdue.escalation.*`, `notification.plan.audit_retention_reduced.months_*`), numbers and days in
+  the recipient's regional format; a string passed by an older caller is kept. The MFA mail's `{when}` (an English
+  fragment glued onto "account") is now `auth.mfa-enabled.intro.at` with `{occurredAt}`, or `intro` without a time.
+- **Texts:** whole sentences instead of pieces glued in code (dashboard holder and stock level, the palette's theme
+  entries, the Plan page's audit log line, the stock form's link sentence `{link}`, the operator price field label,
+  the phone's `auth.signIn.toServer` "Signing in to {server}" and `stocktakes.queue.startUnnamed`); plural forms where
+  a count was given (`locations.archiveInUse*`, `loanerPools.inherited_*`, `webhooks.log.kept_*`,
+  `plan.retention.kept_*`, the phone's stocktake results, decisions, waiting and lost texts, `starting_one` with
+  `{count}`); values instead of numbers in texts (`{rate}` GST, `{limit}` auto-debit, `{count}` webhook months,
+  `{max}` GB, `{example}` amounts; the GST rate, the INR auto-debit limit and the webhook retention are shared defaults
+  in `packages/schemas/src/server-defaults.ts` that the API's settings default to); India-only billing hints shown only
+  for India; sizes through `Intl` units (`lib/bytes.ts`); "email" as the one spelling (web, phone, API catalogues,
+  guides, the screenshot tool's selectors); the duplicate "View saved" / "View renamed"; straight apostrophes;
+  `{amount}` in `plan.invoices.igst`; the unused `stocktakes.items.marked` removed. Every change in all four
+  translations, following each glossary; the phone's unexpected-asset sheet shows the due date with `dayText`.
+- **Verification:** on the branch merged with main (the right-to-left groundwork, B.106): `node scripts/ci/i18n-check.mjs`
+  0 problems in every set (web, api-mail, api-notifications, api-invoices, site), the phone's `check-i18n` (1,186
+  English texts) and `check-rtl` clean, `rtl-check` 495 files clean; `pnpm turbo run lint typecheck test build` 28/28
+  tasks: API 1152 unit tests, web 1620, site 172, mobile 526, schemas 56, ui-tokens 22, api-client 16. New tests: web
+  `number-input.test.ts` (separators of six locales, 24 readings across en-US, en-IN, hi-IN, de-DE, es-ES, fr-FR,
+  negative numbers, field and example texts), `money.test.ts` (per locale, the "289,00" regression, the messages),
+  the asset form's cost, residual value and number fields in de-DE, custom fields in de-DE, the refund amount in
+  en-IN and de-DE; phone `amount.test.ts` (8) and repair cases in de-DE, fr-FR and en-IN; API notifications in en,
+  de, hi and es with plurals and number formats (7) and the MFA mail with and without a time (1). API e2e on an own
+  stack (Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV): direct 1375/1375 and through PgBouncer 1375/1375,
+  `assert-no-skips` 0 skipped, its own pg-boss schema. Mock Playwright, the whole suite: 1,249 passed (7.8 min).
+  `pnpm format:check` clean; the API client is up to date with the contract (no contract text changed); gitleaks on a
+  clean `git archive HEAD` export: no leaks.
+- **Limits and follow-ups:** the operator can override the GST rate, the auto-debit limit and the webhook retention
+  by environment; the texts show the shared defaults (the Cloud's values), so an override needs the value in the API's
+  answers. Notification bodies still say "day(s)", "label(s)", "item(s)"; the support session's level, `ends_at` and
+  a few fallbacks in `subscriptions.ts` and the API's `sizeText` are still English; `plan.retention.pending`,
+  `plan.offer.auditRetention` and `operatorPlan.usage` insert the `plan.months` text as a value; `uiErrorText`'s plan
+  sizes format in English. The new translations are drafts for the native review like the rest.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -118,7 +118,7 @@ For each word the **What happens** column says one of:
 - **Matches …**: it found the record, and the dry run will use it.
 - **Will be created**: it does not exist yet and will be made (not allowed for statuses).
 - **Not found: its rows will be errors**: you must decide. People are never created unless you say so: a name or
-  e-mail address in the **Assigned to** column that is not in **People** makes its rows errors.
+  email address in the **Assigned to** column that is not in **People** makes its rows errors.
 - **Needs a decision**, with how many rows will be errors and the reason under it: a record of that name exists, but
   those rows would still fail. Two cases: a room name such as "Lab 1" that several places have (also when your file
   creates one, for example from "Main Building / Lab 1"): "2 rows will be errors"; and a model that exists under another
@@ -233,7 +233,7 @@ details of this import were removed**, the table of rows is gone and the error r
 
 - **Download the error report before the 30 days are over** if you still need it.
 - The devices themselves are ordinary records and are never removed by this.
-- The reason: the file can contain personal data (names, e-mail addresses), and keeping it forever would be a risk
+- The reason: the file can contain personal data (names, email addresses), and keeping it forever would be a risk
   without a benefit. Whoever runs your installation can change the period.
 
 ## If something goes wrong

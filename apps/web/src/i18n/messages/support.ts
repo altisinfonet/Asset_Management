@@ -44,7 +44,7 @@ export const supportMessages = {
           'Support can also change records, as an Administrator would. Choose this only when you asked support to fix something for you.',
       },
       allowChangesWarning:
-        'Support will be able to change your records. Every change is recorded in the audit log under the support person’s name.',
+        "Support will be able to change your records. Every change is recorded in the audit log under the support person's name.",
       note: 'Note or ticket reference',
       noteHint: 'Up to 500 characters. Support sees it with the grant.',
       grant: 'Grant support access',
@@ -120,7 +120,7 @@ export const supportMessages = {
       startItem: 'Start support session...',
       dialogTitle: 'Start a support session in {name}',
       dialogDescription:
-        'Opens {name} in support mode, {level}. The session lasts at most 1 hour and never beyond the grant ({time}). The organisation’s Administrators are emailed, and everything you look at or do is recorded in their audit log and ours.',
+        "Opens {name} in support mode, {level}. The session lasts at most 1 hour and never beyond the grant ({time}). The organisation's Administrators are emailed, and everything you look at or do is recorded in their audit log and ours.",
       reason: 'Reason or ticket',
       reasonHint: 'The organisation sees it.',
       reasonRequired: 'Enter the reason or ticket.',

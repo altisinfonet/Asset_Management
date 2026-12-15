@@ -54,6 +54,7 @@ import {
   unexpectedQuestion,
 } from '@/lib/stocktake';
 import type { StocktakeMemoryValue } from '@/lib/stocktake-context';
+import { dayText } from '@/lib/time-zone';
 import {
   cancelDraft,
   completeDraft,
@@ -1255,12 +1256,14 @@ function UnexpectedSheet({
                 testID="unexpected-overdue"
               />
               {out.due_on ? (
-                <Text muted>{i18n.t('stocktakes.sheet.wasDue', { date: out.due_on })}</Text>
+                <Text muted>
+                  {i18n.t('stocktakes.sheet.wasDue', { date: dayText(out.due_on) })}
+                </Text>
               ) : null}
             </View>
           ) : out?.due_on ? (
             <Text muted testID="unexpected-due">
-              {i18n.t('stocktakes.sheet.due', { date: out.due_on })}
+              {i18n.t('stocktakes.sheet.due', { date: dayText(out.due_on) })}
             </Text>
           ) : null}
           {item.asset_name ? <Text muted>{item.asset_name}</Text> : null}

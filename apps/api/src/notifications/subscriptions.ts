@@ -109,10 +109,6 @@ async function loanOf(tx: Tx, assignmentId: string) {
   };
 }
 
-/** "today", "tomorrow", "in 30 days". */
-const whenText = (days: number): string =>
-  days <= 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
-
 /** Where a stock item opens in the web app. */
 const stockLink = (kind: 'accessory' | 'consumable', id: string): string =>
   `/stock/view?kind=${kind}&id=${encodeURIComponent(id)}`;
@@ -191,7 +187,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       return {
         vars: {
           plan,
-          months_text: `${months} month${months === 1 ? '' : 's'}`,
+          months, // {months_text} is written per recipient (templates.ts)
           purge_from: from || 'the end of the notice period',
         },
         entity: { type: 'tenant', id: event.aggregateId },
@@ -317,11 +313,14 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
               select: { expected_return: true },
             })
           : null;
-      const due = assignment?.expected_return
-        ? `Expected back by ${assignment.expected_return.toISOString().slice(0, 10)}.`
-        : '';
+      // {due} ("Expected back by ...") is written per recipient from the day (templates.ts)
       return {
-        vars: { asset: assetLabel(asset), due },
+        vars: {
+          asset: assetLabel(asset),
+          ...(assignment?.expected_return
+            ? { due_on: assignment.expected_return.toISOString().slice(0, 10) }
+            : {}),
+        },
         entity: { type: 'asset', id: asset.id },
         link: `/assets/view?id=${encodeURIComponent(asset.id)}`,
       };
@@ -414,7 +413,8 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       return {
         vars: {
           name: item.name,
-          detail: `${item.qty_on_hand} left (minimum ${item.min_qty}).`,
+          quantity: item.qty_on_hand, // {detail} is written per recipient (templates.ts)
+          minimum: item.min_qty,
         },
         entity: { type: 'consumable', id: item.id },
         link: stockLink('consumable', item.id),
@@ -447,7 +447,8 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       return {
         vars: {
           name: row.name,
-          detail: `${row.available} available (minimum ${row.min_qty}).`,
+          quantity: row.available, // {detail} is written per recipient (templates.ts)
+          minimum: row.min_qty,
         },
         entity: { type: 'accessory', id: row.id },
         link: stockLink('accessory', row.id),
@@ -478,7 +479,8 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
          where m.id = ${id}::uuid`;
       if (!row || row.min_in_stock === null) return null;
       return {
-        vars: { name: row.name, detail: `${row.in_stock} in stock (minimum ${row.min_in_stock}).` },
+        // {detail} is written per recipient (templates.ts)
+        vars: { name: row.name, quantity: row.in_stock, minimum: row.min_in_stock },
         entity: { type: 'asset_model', id: row.id },
         link: `/stock/model?id=${encodeURIComponent(row.id)}`,
       };
@@ -505,12 +507,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           due_date: loan.dueDate,
           days_overdue: days,
           borrower: loan.borrower,
-          escalation:
-            days >= 14
-              ? 'It is more than two weeks overdue: please return it now.'
-              : days >= 7
-                ? 'It is more than a week overdue: please return it as soon as you can.'
-                : '',
+          // {escalation} is written per recipient from days_overdue (templates.ts)
         },
         entity: { type: 'asset', id: loan.asset.id },
         link: `/assets/view?id=${encodeURIComponent(loan.asset.id)}`,
@@ -559,8 +556,10 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         vars: {
           name: lic.name,
           date: lic.expiration_date.toISOString().slice(0, 10),
-          when: whenText(days),
-          seats: `${used} of ${lic.seats} ${lic.seats === 1 ? 'seat is' : 'seats are'} in use.`,
+          // {when} and {seats} are written per recipient (templates.ts)
+          days_left: days,
+          seats_used: used,
+          seats_total: lic.seats,
         },
         entity: { type: 'license', id: lic.id },
         link: `/licenses/view?id=${encodeURIComponent(lic.id)}`,
@@ -588,7 +587,7 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         vars: {
           asset: assetLabel(asset),
           date: asset.warranty_end.toISOString().slice(0, 10),
-          when: whenText(days),
+          days_left: days, // {when} is written per recipient (templates.ts)
         },
         entity: { type: 'asset', id: asset.id },
         link: `/assets/view?id=${encodeURIComponent(asset.id)}`,

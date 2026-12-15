@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
 import { licensesApi, type License, type LicenseCreate } from '@/lib/licenses/api';
-import { moneyInputValue, parseMoney } from '@/lib/money';
+import { moneyErrorText, moneyExample, moneyInputValue, parseMoney } from '@/lib/money';
 import { categoriesApi, fetchAll } from '@/lib/registry/api';
 import { useLookups } from '@/lib/registry/queries';
 import type { Category } from '@/lib/registry/types';
@@ -55,7 +55,7 @@ export function LicenseFormDialog({
   etag?: string;
   onSaved?: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { toast } = useToast();
   const client = useQueryClient();
   const lookups = useLookups();
@@ -156,9 +156,10 @@ export function LicenseFormDialog({
         label: t('licenseForm.purchaseCost'),
         kind: 'text',
         hint: t('licenseForm.purchaseCostHint', { currency }),
+        placeholder: moneyExample(currency, locale),
         validate: (value) =>
-          parseMoney(String(value), currency) === 'invalid'
-            ? t('licenseForm.costInvalid')
+          parseMoney(String(value), currency, locale) === 'invalid'
+            ? moneyErrorText(t, String(value), currency, locale)
             : undefined,
       },
       { name: 'licensed_to', label: t('licenseForm.licensedTo'), kind: 'text', maxLength: 200 },
@@ -172,6 +173,7 @@ export function LicenseFormDialog({
       lookups.vendors,
       categories.data,
       currency,
+      locale,
       renderPublisher,
     ],
   );
@@ -188,16 +190,16 @@ export function LicenseFormDialog({
       category_id: license?.category_id ?? '',
       order_number: license?.order_number ?? '',
       purchase_date: license?.purchase_date ?? '',
-      purchase_cost: moneyInputValue(license?.purchase_cost),
+      purchase_cost: moneyInputValue(license?.purchase_cost, locale),
       licensed_to: license?.licensed_to ?? '',
       notes: license?.notes ?? '',
     }),
-    [license],
+    [license, locale],
   );
 
   const submit = async (values: FormValues) => {
     const name = text(values.name);
-    const cost = parseMoney(String(values.purchase_cost ?? ''), currency);
+    const cost = parseMoney(String(values.purchase_cost ?? ''), currency, locale);
     const body: LicenseCreate = {
       name,
       seats: Number(text(values.seats) || '0'),

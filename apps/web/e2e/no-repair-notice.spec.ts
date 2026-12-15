@@ -165,7 +165,7 @@ test.describe('not deployable without a repair', () => {
     await expect(dialog.getByTestId('bulk-no-repair-note')).toHaveCount(0);
     await choose(page, dialog.getByRole('combobox', { name: 'New value' }), 'Out for fix', true);
     await expect(dialog.getByTestId('bulk-no-repair-note')).toHaveText(
-      'A not-deployable status does not log repairs. Log one on each asset to track the problem, supplier and cost.',
+      'Setting a not-deployable status here does not log a repair. To track the problem, supplier and cost, log a repair on each asset.',
     );
     expect(await violations(page)).toEqual([]);
     await dialog.getByRole('button', { name: 'Apply to 2 assets' }).click();

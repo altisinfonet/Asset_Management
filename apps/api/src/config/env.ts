@@ -1,4 +1,9 @@
-import { SUPPORT_EMAIL } from '@assettracker/schemas';
+import {
+  GST_RATE_BP,
+  INR_AUTO_DEBIT_LIMIT_MINOR,
+  SUPPORT_EMAIL,
+  WEBHOOK_DELIVERY_RETENTION_MONTHS,
+} from '@assettracker/schemas';
 import { z } from 'zod';
 import { parseTrustProxy } from './trust-proxy.js';
 import { versionAtLeast } from './app-version.js';
@@ -39,7 +44,12 @@ const envSchema = z
     /** Whole months `app.asset_history` keeps: the assets' own history, so longer than the audit log by default. */
     ASSET_HISTORY_RETENTION_MONTHS: z.coerce.number().int().min(12).max(1200).default(84),
     /** M5-HOOK-03 (ED-74): whole months `app.webhook_delivery` (the delivery log) keeps. */
-    WEBHOOK_DELIVERY_RETENTION_MONTHS: z.coerce.number().int().min(1).max(120).default(3),
+    WEBHOOK_DELIVERY_RETENTION_MONTHS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(120)
+      .default(WEBHOOK_DELIVERY_RETENTION_MONTHS),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
@@ -390,7 +400,7 @@ const envSchema = z
       .regex(/^[A-Z]{2}$/)
       .default('IN'),
     /** The largest renewal charged without the customer (minor units of INR; RBI e-mandate limit, INR 15,000). */
-    BILLING_AFA_LIMIT_MINOR: z.coerce.number().int().min(0).default(1_500_000),
+    BILLING_AFA_LIMIT_MINOR: z.coerce.number().int().min(0).default(INR_AUTO_DEBIT_LIMIT_MINOR),
     /** Hours after a failed renewal charge before each new attempt (comma list; the attempts stop with the grace). */
     BILLING_RETRY_HOURS: z
       .string()
@@ -424,7 +434,7 @@ const envSchema = z
       .regex(/^[0-9]{4,8}$/)
       .default('998314'),
     /** GST rate in basis points (1800 = 18 %). */
-    BILLING_GST_RATE_BP: z.coerce.number().int().min(0).max(10000).default(1800),
+    BILLING_GST_RATE_BP: z.coerce.number().int().min(0).max(10000).default(GST_RATE_BP),
     /** Invoice and credit-note number prefixes (`AT/2627/00001`; GST allows 16 characters). */
     BILLING_INVOICE_PREFIX: z
       .string()

@@ -88,9 +88,11 @@ describe('StockFormDialog: New category', () => {
     expect(
       await within(form).findByText(/No accessory categories yet\. Create one with New category/),
     ).toBeVisible();
-    expect(within(form).getByRole('link', { name: 'Settings > Categories' })).toHaveAttribute(
-      'href',
-      '/settings/categories',
+    const link = within(form).getByRole('link', { name: 'Settings > Categories' });
+    expect(link).toHaveAttribute('href', '/settings/categories');
+    // one sentence with the link inside it
+    expect(link.parentElement).toHaveTextContent(
+      'No accessory categories yet. Create one with New category, or under Settings > Categories.',
     );
   });
 

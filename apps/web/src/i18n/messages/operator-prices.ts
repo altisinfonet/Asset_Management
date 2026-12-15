@@ -8,7 +8,7 @@ export const operatorPricesMessages = {
     nav: 'Prices',
     title: 'Prices',
     description:
-      'The price of each plan and billing period in each currency, before tax. New checkouts use a new price at once. A lower price applies to existing subscriptions at their next renewal; a higher one only after a {days}-day notice e-mail, which is sent when you save.',
+      'The price of each plan and billing period in each currency, before tax. New checkouts use a new price at once. A lower price applies to existing subscriptions at their next renewal; a higher one only after a {days}-day notice email, which is sent when you save.',
     addCurrency: 'Add currency',
     loadFailed: 'We could not load the prices.',
     saveFailed: 'We could not save the prices.',
@@ -33,7 +33,7 @@ export const operatorPricesMessages = {
     },
     notices: {
       title: 'Price increase notices sent',
-      line: '{slot}: {from} to {to} from {date}. {count} subscriptions told ({mailed} e-mails sent).',
+      line: '{slot}: {from} to {to} from {date}. {count} subscriptions told ({mailed} emails sent).',
     },
     warnings: {
       missing:
@@ -52,8 +52,9 @@ export const operatorPricesMessages = {
       currencyHint: 'The three-letter ISO code, for example USD, EUR or GBP.',
       currencyInvalid: 'Three letters, for example USD.',
       currencyExists: '{currency} is already in the list: edit it there.',
-      amountHint: 'For example 39 or 39.00. Empty: not sold.',
-      amountInvalid: 'An amount above zero, with at most the currency’s decimals.',
+      amountHint: 'For example {example}. Empty: not sold.',
+      slotIn: '{slot} ({currency})',
+      amountInvalid: "An amount above zero, with at most the currency's decimals.",
       nothing: 'Enter at least one price.',
       codeHint: 'Asked again for every price change.',
       save: 'Save prices',

@@ -27,11 +27,17 @@ import { Field } from '@/components/ui/field';
 import { Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
-import { useT } from '@/i18n';
+import { useI18n, useT } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { assetsApi, fieldsApi } from '@/lib/registry/api';
-import { rulesOf, suggestKey, type RawValue } from '@/lib/registry/custom-fields';
+import {
+  numberText,
+  rulesOf,
+  suggestKey,
+  typedNumber,
+  type RawValue,
+} from '@/lib/registry/custom-fields';
 import { useCategories, useCustomFields, useInvalidateLookups } from '@/lib/registry/queries';
 import {
   CUSTOM_FIELD_TYPES,
@@ -57,7 +63,7 @@ interface Draft {
 
 const ALL = '__all__';
 
-function draftOf(def?: CustomFieldDef, categoryId?: string): Draft {
+function draftOf(def?: CustomFieldDef, categoryId?: string, locale = 'en'): Draft {
   const rules = def ? rulesOf(def) : {};
   return {
     label: def?.label ?? '',
@@ -68,10 +74,24 @@ function draftOf(def?: CustomFieldDef, categoryId?: string): Draft {
     required: def?.required ?? false,
     show_in_list: def?.show_in_list ?? false,
     help_text: def?.help_text ?? '',
-    min: rules.min?.toString() ?? '',
-    max: rules.max?.toString() ?? '',
+    // in the person's regional format (0.8.2): "0,5" in de-DE
+    min: rules.min === undefined ? '' : numberText(rules.min, locale),
+    max: rules.max === undefined ? '' : numberText(rules.max, locale),
     max_length: rules.max_length?.toString() ?? '',
     options: (def?.options ?? []).map((o) => ({ value: o.value, label: o.label ?? o.value })),
+  };
+}
+
+/** The typed minimum and maximum of a number field, read in the person's regional format (unreadable: left out). */
+function numberBounds(
+  draft: Pick<Draft, 'min' | 'max'>,
+  locale: string,
+): { min?: number; max?: number } {
+  const min = typedNumber(draft.min, locale);
+  const max = typedNumber(draft.max, locale);
+  return {
+    ...(typeof min === 'number' ? { min } : {}),
+    ...(typeof max === 'number' ? { max } : {}),
   };
 }
 
@@ -308,7 +328,7 @@ function FieldBuilderDialog({
   categories,
   nextPosition,
 }: BuilderProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const invalidate = useInvalidateLookups();
   const { toast } = useToast();
   const [draft, setDraft] = useState<Draft>(() => draftOf());
@@ -321,7 +341,7 @@ function FieldBuilderDialog({
   useEffect(() => {
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when (re)opened
-      setDraft(draftOf(existing?.value, defaultCategory));
+      setDraft(draftOf(existing?.value, defaultCategory, locale));
       setErrors({});
       setFormError(null);
       setPreviewValue('');
@@ -342,6 +362,9 @@ function FieldBuilderDialog({
   const setLabel = (label: string) =>
     patch({ label, ...(isNew && !draft.keyTouched ? { key: suggestKey(label) } : {}) });
 
+  /** A typed minimum or maximum in the person's regional format: null when empty, 'invalid' when unreadable. */
+  const bound = (typed: string) => typedNumber(typed, locale);
+
   const preview = useMemo(
     () => ({
       key: draft.key || 'preview',
@@ -350,12 +373,11 @@ function FieldBuilderDialog({
       required: draft.required,
       help_text: draft.help_text || null,
       validation: {
-        ...(draft.min ? { min: Number(draft.min) } : {}),
-        ...(draft.max ? { max: Number(draft.max) } : {}),
+        ...numberBounds(draft, locale),
       },
       options: draft.options.map((o) => ({ value: o.value || o.label, label: o.label })),
     }),
-    [draft, t],
+    [draft, t, locale],
   );
 
   const submit = async (event: FormEvent) => {
@@ -366,14 +388,17 @@ function FieldBuilderDialog({
     if (isChoice(draft.data_type) && draft.options.filter((o) => o.label.trim()).length === 0) {
       found.options = t('fields.optionsRequired');
     }
+    if (draft.data_type === 'number') {
+      if (bound(draft.min) === 'invalid') found.min = t('customFields.validation.number');
+      if (bound(draft.max) === 'invalid') found.max = t('customFields.validation.number');
+    }
     if (Object.keys(found).length > 0) {
       setErrors(found);
       return;
     }
     const validation: Record<string, number> = {};
     if (draft.data_type === 'number') {
-      if (draft.min) validation.min = Number(draft.min);
-      if (draft.max) validation.max = Number(draft.max);
+      Object.assign(validation, numberBounds(draft, locale));
     }
     if ((draft.data_type === 'text' || draft.data_type === 'long_text') && draft.max_length) {
       validation.max_length = Number(draft.max_length);
@@ -523,23 +548,23 @@ function FieldBuilderDialog({
 
           {draft.data_type === 'number' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('fields.form.min')}>
+              <Field label={t('fields.form.min')} error={errors.min}>
                 {(c) => (
                   <Input
                     {...c}
-                    type="number"
-                    step="any"
+                    inputMode="decimal"
+                    invalid={!!errors.min}
                     value={draft.min}
                     onChange={(e) => patch({ min: e.target.value })}
                   />
                 )}
               </Field>
-              <Field label={t('fields.form.max')}>
+              <Field label={t('fields.form.max')} error={errors.max}>
                 {(c) => (
                   <Input
                     {...c}
-                    type="number"
-                    step="any"
+                    inputMode="decimal"
+                    invalid={!!errors.max}
                     value={draft.max}
                     onChange={(e) => patch({ max: e.target.value })}
                   />

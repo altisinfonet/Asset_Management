@@ -59,7 +59,7 @@ export const de: Catalogue = {
     },
     signIn: {
       title: 'Anmelden',
-      toServer: 'bei',
+      toServer: 'Anmeldung bei {server}',
       submit: 'Anmelden',
       organisation: {
         title: 'Organisation auswählen',
@@ -893,7 +893,12 @@ export const de: Catalogue = {
       beforeReported: 'Das Datum darf nicht vor der Meldung der Reparatur liegen.',
       describe: 'Beschreiben Sie, was zu tun ist.',
       atMost: 'Höchstens {max} Zeichen.',
-      amount: 'Geben Sie einen Betrag ein, z. B. 64.00 (mit Dezimalpunkt).',
+      amount: 'Geben Sie einen Betrag ein, z. B. {example}.',
+      amountAmbiguous:
+        'Dieser Betrag lässt sich auf zwei Arten lesen. Schreiben Sie ihn wie {example}.',
+      amountDecimals_one: 'Beträge in {currency} haben höchstens {count} Nachkommastelle.',
+      amountDecimals_other: 'Beträge in {currency} haben höchstens {count} Nachkommastellen.',
+      amountNoDecimals: 'Beträge in {currency} haben keine Nachkommastellen.',
       field: 'Prüfen Sie dieses Feld.',
     },
     failure: {
@@ -1245,7 +1250,8 @@ export const de: Catalogue = {
       applied_other: '{count} Änderungen angewendet',
       ignored_one: '{count} unverändert',
       ignored_other: '{count} unverändert',
-      failed: '{count} nicht angewendet',
+      failed_one: '{count} nicht angewendet',
+      failed_other: '{count} nicht angewendet',
     },
     problems: {
       generic: {
@@ -1294,10 +1300,10 @@ export const de: Catalogue = {
       },
     },
     queue: {
-      aStocktake: 'eine Inventur',
       theStocktake: 'die Inventur',
       anAsset: 'ein Asset',
       start: 'Inventur {what} starten',
+      startUnnamed: 'Neue Inventur starten',
       scan: '{code} in {stocktake} zählen',
       markFound: '{tag} in {stocktake} als gefunden markieren',
       markMissing: '{tag} in {stocktake} als fehlend markieren',
@@ -1319,7 +1325,7 @@ export const de: Catalogue = {
       newHint: 'Startet eine neue Inventur',
       openHint: 'Öffnet die Inventur',
       rowLabel: '{name}: {status}, {found}',
-      starting_one: 'Eine Inventur startet, sobald die Verbindung wieder besteht.',
+      starting_one: '{count} Inventur startet, sobald die Verbindung wieder besteht.',
       starting_other: '{count} Inventuren starten, sobald die Verbindung wieder besteht.',
       offline: {
         title: 'Keine Verbindung zum Server',
@@ -1490,11 +1496,16 @@ export const de: Catalogue = {
       pendingNote: 'Noch nicht gezählte Assets gelten beim Absenden der Inventur als fehlend.',
       unexpectedTitle: 'Unerwartete Assets',
       decisions: {
-        move: '{count} hierher verschieben',
-        checkIn: '{count} hier zurücknehmen',
-        ignore: '{count} ignoriert',
-        flag: '{count} gekennzeichnet',
-        undecided: '{count} ohne Entscheidung (bleiben, wo sie sind)',
+        move_one: '{count} hierher verschieben',
+        move_other: '{count} hierher verschieben',
+        checkIn_one: '{count} hier zurücknehmen',
+        checkIn_other: '{count} hier zurücknehmen',
+        ignore_one: '{count} ignoriert',
+        ignore_other: '{count} ignoriert',
+        flag_one: '{count} gekennzeichnet',
+        flag_other: '{count} gekennzeichnet',
+        undecided_one: '{count} ohne Entscheidung (bleibt, wo es ist)',
+        undecided_other: '{count} ohne Entscheidung (bleiben, wo sie sind)',
         none: 'Keine Entscheidung.',
       },
       flaggedTitle: 'Zur Prüfung gekennzeichnet',
@@ -1503,10 +1514,11 @@ export const de: Catalogue = {
       flagged_other:
         '{count} Positionen sind zur Prüfung gekennzeichnet. Sie bleiben nach dem Absenden gekennzeichnet und können im Web entschieden werden; jetzt wird dafür nichts geändert.',
       lost: {
-        label_one: 'Das {count} fehlende Asset',
+        label_one: 'Das fehlende Asset',
         label_other: 'Die {count} fehlenden Assets',
         keep: 'Unverändert lassen',
-        markLost: 'Die {count} fehlenden als verloren markieren',
+        markLost_one: 'Das fehlende Asset als verloren markieren',
+        markLost_other: 'Die {count} fehlenden Assets als verloren markieren',
       },
       waiting_one:
         '{count} Scan ist noch auf diesem Telefon gespeichert: Er wird vor dem Abschluss der Inventur gesendet.',

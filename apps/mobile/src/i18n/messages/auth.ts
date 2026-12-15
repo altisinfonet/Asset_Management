@@ -9,8 +9,8 @@ export const authMessages = {
     },
     signIn: {
       title: 'Sign in',
-      /** Before the server address, in development builds only: "to https://api.example.com" (the address is added after it). */
-      toServer: 'to',
+      /** Under the title, in development builds only: `{server}` is the server address ("https://api.example.com"). */
+      toServer: 'Signing in to {server}',
       submit: 'Sign in',
       organisation: {
         title: 'Choose your organisation',

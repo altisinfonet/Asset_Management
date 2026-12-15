@@ -39,6 +39,7 @@ import { helpMessages } from './help';
 import { timeZoneMessages } from './time-zones';
 import { orgIntlMessages } from './org-intl';
 import { languageMessages } from './languages';
+import { numberInputMessages } from './number-input';
 
 /**
  * English message catalogue (the only locale in M1). Every user-facing string of the app shell and
@@ -148,7 +149,9 @@ export const en = {
     goTo: 'Go to',
     actions: 'Actions',
     newAsset: 'New asset',
-    toggleTheme: 'Switch theme',
+    themeLight: 'Switch theme: Light',
+    themeDark: 'Switch theme: Dark',
+    themeSystem: 'Switch theme: Use system setting',
     recent: 'Recent',
     assets: 'Assets',
     models: 'Models',
@@ -301,14 +304,21 @@ export const en = {
       hint: 'Every checked-out asset past its return date, loans included.',
       empty: 'Nothing is overdue. Every checked-out asset is within its return date.',
       due: 'Due {date}',
-      heldBy: 'Held by {name}',
-      noHolder: 'Holder not shown',
+      loanHolder: 'Loan: {name}',
+      checkoutHolder: 'Check-out: {name}',
+      loanHeldBy: 'Loan, held by {name}',
+      checkoutHeldBy: 'Check-out, held by {name}',
+      loanNoHolder: 'Loan, holder not shown',
+      checkoutNoHolder: 'Check-out, holder not shown',
       loanerLink: 'Overdue loans only',
     },
     stockPanel: {
       title: 'Low stock',
       empty: 'Nothing is running low. Every model, accessory and consumable is above its minimum.',
-      left: '{count} left, minimum {min}',
+      lowLeft_one: 'Low stock: {count} left, minimum {min}',
+      lowLeft_other: 'Low stock: {count} left, minimum {min}',
+      outLeft_one: 'Out of stock: {count} left, minimum {min}',
+      outLeft_other: 'Out of stock: {count} left, minimum {min}',
       inStock: '{count} in stock (minimum {min})',
       kind: { accessory: 'Accessory', consumable: 'Consumable', model: 'Model' },
     },
@@ -628,6 +638,7 @@ export const en = {
   ...timeZoneMessages,
   ...orgIntlMessages,
   ...languageMessages,
+  ...numberInputMessages,
 } as const;
 
 type Join<K extends string, P extends string> = `${K}.${P}`;

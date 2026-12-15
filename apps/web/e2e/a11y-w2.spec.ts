@@ -380,7 +380,7 @@ const SCENARIOS: Scenario[] = [
     name: 'notifications: settings with unsaved changes',
     open: async (p) => {
       await p.goto('/account/notifications');
-      await choose(p, p.getByRole('combobox', { name: 'E-mail for Low stock' }), 'Off', true);
+      await choose(p, p.getByRole('combobox', { name: 'Email for Low stock' }), 'Off', true);
       await expect(p.getByText('You have unsaved changes.')).toBeVisible();
     },
   },

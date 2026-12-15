@@ -1,7 +1,7 @@
 # Language and regional format
 
 Asset Tracker keeps two separate settings for how it speaks to you. The **language** is the language of the texts: the
-buttons, the pages, the e-mails and the invoices. The **regional format** is how dates and numbers are written: 15/12/2026
+buttons, the pages, the emails and the invoices. The **regional format** is how dates and numbers are written: 15/12/2026
 or 12/15/2026, 1,234.50 or 1.234,50. The organisation has a default for both, and everybody can choose their own. This
 guide explains both, with examples.
 
@@ -16,7 +16,7 @@ Open **Settings**, **Organisation**: under the time zone there is the **Language
 The set-up guide asks for them too (guide [12](12-set-up-your-organisation.md)). Every change is in the audit log (guide
 [17](17-audit-log.md)).
 
-- **Language**: the language of the app, the e-mails and the invoices for everybody who has not chosen their own.
+- **Language**: the language of the app, the emails and the invoices for everybody who has not chosen their own.
 - **Date and number format**: a regional format such as **English (India)**, **English (United Kingdom)**, **English
   (United States)** or **German (Germany)**. Each one in the list shows how it writes a day and a number, for example
   "15/12/2026 · 1,234.50". Type a country or a language to find one.
@@ -48,7 +48,7 @@ Your choice changes, for you only:
 
 - the texts of the app (once more languages are available);
 - how dates and numbers are shown in the app: lists, details, reports, the dashboard;
-- the e-mails sent to you: their language, and how their dates and times are written.
+- the emails sent to you: their language, and how their dates and times are written.
 
 **Example.** Your organisation is on English (India). A colleague in Germany chooses German (Germany) as their format.
 A purchase date entered as 15 December 2026 is shown as 15-Dec-2026 to you and as 15.12.2026 to your colleague; a price

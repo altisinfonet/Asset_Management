@@ -31,7 +31,7 @@ import { routes } from '@/lib/routes';
  * new file is read again and its columns are matched afresh.
  */
 export function StepFile({ job, replacing = false }: { job: ImportJob; replacing?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const client = useQueryClient();
   const limit = useUploadLimit();
@@ -89,7 +89,9 @@ export function StepFile({ job, replacing = false }: { job: ImportJob; replacing
           buttonLabel={t('importFile.button')}
           dropLabel={t('importFile.drop')}
           hint={
-            limit ? t('importFile.hint', { limit: megabytes(limit) }) : t('importFile.hintNoLimit')
+            limit
+              ? t('importFile.hint', { limit: megabytes(limit, locale) })
+              : t('importFile.hintNoLimit')
           }
           onFiles={(files) => uploads.add(files.map(withImportContentType))}
         />

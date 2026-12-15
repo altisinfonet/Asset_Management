@@ -102,7 +102,7 @@ export const lifecycleMessages = {
       heading: 'Files and photos',
       description: 'How large an upload may be, and whether photos keep their location data.',
       cap: 'Largest upload (MB)',
-      capHint: 'Your plan allows up to {max} MB. Leave empty to use the plan limit.',
+      capHint: 'Your plan allows up to {max}. Leave empty to use the plan limit.',
       capInvalid: 'Enter a whole number from 1 to {max}.',
       effective: 'Uploads up to {size} are accepted now.',
       stripExif: 'Remove location and camera data (EXIF) from uploaded photos',

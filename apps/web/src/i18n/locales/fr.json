@@ -98,7 +98,9 @@
     "goTo": "Aller à",
     "actions": "Actions",
     "newAsset": "Nouvel équipement",
-    "toggleTheme": "Changer de thème",
+    "themeLight": "Changer de thème : Clair",
+    "themeDark": "Changer de thème : Sombre",
+    "themeSystem": "Changer de thème : Utiliser le réglage du système",
     "recent": "Récents",
     "assets": "Équipements",
     "models": "Modèles",
@@ -267,14 +269,23 @@
       "hint": "Tous les équipements attribués dont la date de retour est dépassée, prêts compris.",
       "empty": "Rien n'est en retard. Tous les équipements attribués sont dans les délais de retour.",
       "due": "Retour prévu : {date}",
-      "heldBy": "Détenu par {name}",
-      "noHolder": "Détenteur non affiché",
+      "loanHolder": "Prêt : {name}",
+      "checkoutHolder": "Attribution : {name}",
+      "loanHeldBy": "Prêt à {name}",
+      "checkoutHeldBy": "Attribution à {name}",
+      "loanNoHolder": "Prêt, détenteur non affiché",
+      "checkoutNoHolder": "Attribution, détenteur non affiché",
       "loanerLink": "Prêts en retard uniquement"
     },
     "stockPanel": {
       "title": "Stock bas",
       "empty": "Rien n'est bientôt épuisé. Chaque modèle, accessoire et consommable est au-dessus de son minimum.",
-      "left": "il en reste {count}, minimum {min}",
+      "lowLeft_one": "Stock bas : il en reste {count}, minimum {min}",
+      "lowLeft_many": "Stock bas : il en reste {count}, minimum {min}",
+      "lowLeft_other": "Stock bas : il en reste {count}, minimum {min}",
+      "outLeft_one": "Rupture de stock : il en reste {count}, minimum {min}",
+      "outLeft_many": "Rupture de stock : il en reste {count}, minimum {min}",
+      "outLeft_other": "Rupture de stock : il en reste {count}, minimum {min}",
       "inStock": "{count} en stock (minimum {min})",
       "kind": {
         "accessory": "Accessoire",
@@ -777,9 +788,6 @@
     "summary_one": "{count} champ demande votre attention",
     "summary_many": "{count} de champs demandent votre attention",
     "summary_other": "{count} champs demandent votre attention",
-    "errors": {
-      "cost": "Saisissez un montant tel que 289.00."
-    },
     "fieldNames": {
       "category_id": "Catégorie",
       "model_id": "Modèle",
@@ -1319,7 +1327,13 @@
     },
     "archiveTitle": "Archiver {name} ?",
     "archiveDescription": "L'emplacement est masqué dans les sélecteurs et les listes. Un emplacement qui contient encore des équipements ou d'autres emplacements ne peut pas être archivé.",
-    "archiveInUse": "Il contient {assets} équipements et {children} sous-emplacements. L'archivage est refusé tant qu'ils n'ont pas été déplacés."
+    "archiveInUseAssets_one": "Il contient {count} équipement.",
+    "archiveInUseAssets_many": "Il contient {count} d'équipements.",
+    "archiveInUseAssets_other": "Il contient {count} équipements.",
+    "archiveInUseChildren_one": "Il a {count} sous-emplacement.",
+    "archiveInUseChildren_many": "Il a {count} de sous-emplacements.",
+    "archiveInUseChildren_other": "Il a {count} sous-emplacements.",
+    "archiveRefused": "Il ne peut pas être archivé tant qu'ils n'ont pas été déplacés ailleurs."
   },
   "people": {
     "title": "Personnes",
@@ -1978,7 +1992,7 @@
       "accessory": "Aucune catégorie d'accessoires pour le moment.",
       "consumable": "Aucune catégorie de consommables pour le moment."
     },
-    "noCategoriesCreate": "Créez-en une avec Nouvelle catégorie, ou sous",
+    "noCategoriesCreate": "Créez-en une avec Nouvelle catégorie, ou sous {link}.",
     "noCategoriesAsk": "Demandez à un administrateur d'en ajouter une sous Paramètres > Catégories.",
     "settingsCategories": "Paramètres > Catégories",
     "newCategory": "Nouvelle catégorie",
@@ -2293,7 +2307,6 @@
     "sharedHint": "Chaque unité de cette réception les reçoit.",
     "purchaseDate": "Date d'achat",
     "cost": "Coût d'achat par unité ({currency})",
-    "costError": "Saisissez un montant tel que 749.00.",
     "supplier": "Fournisseur",
     "orderNumber": "Numéro de commande",
     "location": "Emplacement",
@@ -2397,7 +2410,7 @@
     "noRepair": {
       "text": "Aucune réparation n'est enregistrée pour cet équipement. Enregistrez une réparation pour suivre le problème, le fournisseur et le coût.",
       "action": "Enregistrer une réparation",
-      "bulk": "Un statut indisponible n'enregistre pas de réparation. Enregistrez-en une sur chaque équipement pour suivre le problème, le fournisseur et le coût."
+      "bulk": "Définir ici un statut indisponible n'enregistre pas de réparation. Pour suivre le problème, le fournisseur et le coût, enregistrez une réparation sur chaque équipement."
     },
     "assetTab": {
       "summary_one": "{count} réparation, {amount} au total",
@@ -2456,7 +2469,6 @@
     "errors": {
       "asset": "Choisissez l'équipement.",
       "title": "Décrivez ce qu'il faut faire.",
-      "cost": "Saisissez un montant tel que 64.00.",
       "date": "Choisissez une date."
     }
   },
@@ -2482,7 +2494,6 @@
     "submit": "Clôturer la réparation",
     "closed": "Réparation clôturée.",
     "errors": {
-      "cost": "Saisissez un montant tel que 64.00.",
       "date": "Choisissez une date."
     }
   },
@@ -2586,7 +2597,7 @@
     "editTitle": "Modifier la vue « {name} »",
     "editDescription": "Renommez la vue, ou choisissez qui peut l'utiliser.",
     "saved": "Vue « {name} » enregistrée.",
-    "renamed": "Vue « {name} » enregistrée.",
+    "renamed": "Vue renommée en « {name} ».",
     "deleted": "Vue supprimée.",
     "deleteTitle": "Supprimer la vue « {name} » ?",
     "deleteDescription": "La vue est retirée pour toutes les personnes avec qui elle était partagée. Les équipements ne sont pas affectés.",
@@ -2853,8 +2864,9 @@
     "active": "Active",
     "off": "Désactivée",
     "unlimited": "Sans limite",
-    "inherited": "{count} jours (valeur par défaut de l'organisation)",
-    "inheritedOne": "1 jour (valeur par défaut de l'organisation)",
+    "inherited_one": "{count} jour (valeur par défaut de l'organisation)",
+    "inherited_many": "{count} de jours (valeur par défaut de l'organisation)",
+    "inherited_other": "{count} jours (valeur par défaut de l'organisation)",
     "days_one": "{count} jour",
     "days_many": "{count} de jours",
     "days_other": "{count} jours",
@@ -3666,7 +3678,7 @@
       "heading": "Fichiers et photos",
       "description": "La taille maximale d'un envoi, et si les photos conservent leurs données de localisation.",
       "cap": "Envoi le plus volumineux (Mo)",
-      "capHint": "Votre formule autorise jusqu'à {max} Mo. Laissez vide pour utiliser la limite de la formule.",
+      "capHint": "Votre formule autorise jusqu'à {max}. Laissez vide pour utiliser la limite de la formule.",
       "capInvalid": "Saisissez un nombre entier de 1 à {max}.",
       "effective": "Les envois jusqu'à {size} sont acceptés actuellement.",
       "stripExif": "Supprimer les données de localisation et de l'appareil photo (EXIF) des photos envoyées",
@@ -3916,7 +3928,6 @@
       "choose": "À la fin de l'inventaire",
       "chooseLabel": "À la fin de l'inventaire, {tag}",
       "empty": "Aucun élément ici.",
-      "marked": "{tag} marqué {result}.",
       "markFailed": "Le marquage n'a pas été enregistré."
     },
     "resolution": {
@@ -4705,11 +4716,12 @@
       "currencyHint": "Le code ISO à trois lettres, par exemple USD, EUR ou GBP.",
       "currencyInvalid": "Trois lettres, par exemple USD.",
       "currencyExists": "{currency} figure déjà dans la liste : modifiez-la à cet endroit.",
-      "amountHint": "Par exemple 39 ou 39.00. Vide : non vendu.",
+      "amountHint": "Par exemple {example}. Vide : non vendu.",
       "amountInvalid": "Un montant supérieur à zéro, avec au plus les décimales de la devise.",
       "nothing": "Saisissez au moins un prix.",
       "codeHint": "Redemandé à chaque modification de prix.",
-      "save": "Enregistrer les prix"
+      "save": "Enregistrer les prix",
+      "slotIn": "{slot} ({currency})"
     },
     "countries": {
       "title": "Devise de chaque pays payeur",
@@ -4950,7 +4962,6 @@
     "keyHint": "Stockée chiffrée. Seules les personnes autorisées à voir les clés peuvent l'afficher, et chaque affichage est enregistré.",
     "keyEditHint": "Laissez vide pour conserver la clé enregistrée, ou saisissez-en une nouvelle.",
     "removeKey": "Supprimer la clé enregistrée",
-    "costInvalid": "Saisissez un montant tel que 1250.00.",
     "create": "Créer la licence",
     "save": "Enregistrer les modifications",
     "created": "Licence {name} créée.",
@@ -5349,7 +5360,6 @@
       "residual": "Valeur résiduelle ({currency})",
       "residualHint": "Ce que vaut l'équipement à la fin de la période. Vide signifie 0.",
       "residualHintModel": "Laissez vide pour utiliser les {percent} % du coût d'achat définis par le modèle.",
-      "residualError": "Saisissez un montant tel que 25.00.",
       "residualNoCost": "Saisissez d'abord un coût d'achat.",
       "residualAboveCost": "Ne doit pas dépasser le coût d'achat."
     },
@@ -5923,7 +5933,9 @@
       "loadMore": "Charger plus",
       "ms": "{ms} ms",
       "noCode": "Aucune réponse",
-      "kept": "Le journal conserve les 3 derniers mois."
+      "kept_one": "Le journal conserve {count} mois d'historique.",
+      "kept_many": "Le journal conserve {count} de mois d'historique.",
+      "kept_other": "Le journal conserve {count} mois d'historique."
     },
     "status": {
       "pending": "En attente",
@@ -6228,8 +6240,9 @@
       "usersHint": "Toutes les personnes qui peuvent se connecter, quel que soit leur rôle."
     },
     "retention": {
-      "title": "Journal d'audit",
-      "kept": "Conservé pendant {months} avec votre formule",
+      "kept_one": "Journal d'audit : conservé pendant {count} mois avec votre formule",
+      "kept_many": "Journal d'audit : conservé pendant {count} de mois avec votre formule",
+      "kept_other": "Journal d'audit : conservé pendant {count} mois avec votre formule",
       "pending": "À partir du {date}, votre formule conserve le journal d'audit pendant {months} ; les entrées plus anciennes sont alors supprimées. Passez à une formule supérieure pour les conserver, ou exportez d'abord le journal d'audit.",
       "settings": "Paramètres du journal d'audit"
     },
@@ -6270,7 +6283,7 @@
       "pricesNotSet": "Les prix ne sont pas encore définis",
       "notInCurrency": "Non disponible dans votre devise ({currency})",
       "plusGst": "+ GST",
-      "gstNote": "Les prix sont hors GST ; une GST de 18 % est ajoutée pour les organisations en Inde.",
+      "gstNote": "Les prix sont hors GST ; une GST de {rate} est ajoutée pour les organisations en Inde.",
       "perMonth": "{amount} par mois",
       "perYear": "{amount} par an",
       "perMonthEquivalent": "Soit {amount} par mois",
@@ -6339,7 +6352,7 @@
       "paidWith": "Payé avec {method}",
       "renewalInProgress": "Renouvellement en cours (votre banque ou votre application UPI vous prévient avant le prélèvement)",
       "approveTitle": "Approuvez votre renouvellement",
-      "approveText": "Votre renouvellement de {amount} le {date} nécessite votre approbation : les paiements supérieurs à 15 000 ₹, comme une formule annuelle, ne sont jamais prélevés automatiquement. Approuvez-le et payez avant cette date pour conserver votre formule.",
+      "approveText": "Votre renouvellement de {amount} le {date} nécessite votre approbation : les paiements supérieurs à {limit}, comme une formule annuelle, ne sont jamais prélevés automatiquement. Approuvez-le et payez avant cette date pour conserver votre formule.",
       "approveTextNoDate": "Votre renouvellement nécessite votre approbation : approuvez-le et payez pour conserver votre formule.",
       "approve": "Approuver et payer",
       "payNow": "Payer maintenant",
@@ -6379,7 +6392,7 @@
       "creditNote": "Avoir",
       "cgst": "CGST {amount}",
       "sgst": "SGST {amount}",
-      "igst": "IGST {igst}",
+      "igst": "IGST {amount}",
       "noTax": "Sans GST (exportation)",
       "pdf": "PDF",
       "pdfLabel": "Télécharger {number} au format PDF",
@@ -6393,17 +6406,17 @@
       "address1": "Adresse",
       "address2": "Complément d'adresse",
       "city": "Ville",
-      "postalCode": "Code PIN",
       "country": "Pays",
       "state": "État (lieu de fourniture)",
       "statePlaceholder": "Choisissez l'État",
-      "stateHint": "Détermine la GST : CGST + SGST au Bengale-Occidental, IGST dans un autre État.",
+      "stateHint": "Détermine la GST : CGST + SGST dans l'État depuis lequel nous facturons, IGST dans tout autre État.",
       "gstin": "GSTIN",
       "gstinHint": "15 caractères ; il commence par le code de l'État.",
       "email": "E-mail de facturation",
       "emailHint": "Les factures et les e-mails de facturation sont envoyés à cette adresse (sinon, à la personne qui a payé).",
       "phone": "Numéro de mobile",
-      "phoneHint": "Le numéro de mobile du payeur avec l'indicatif du pays, par exemple +919000090000. Nécessaire pour enregistrer une carte pour les renouvellements.",
+      "phoneHint": "Le numéro de mobile du payeur avec + et l'indicatif du pays. Nécessaire pour enregistrer une carte pour les renouvellements.",
+      "phoneHintIndia": "Le numéro de mobile du payeur avec l'indicatif du pays, par exemple +919000090000. Nécessaire pour enregistrer une carte pour les renouvellements.",
       "save": "Enregistrer les coordonnées de facturation",
       "saved": "Coordonnées de facturation enregistrées.",
       "required": "Obligatoire.",
@@ -6602,7 +6615,7 @@
     "partial": "Une partie",
     "amount": "Montant ({currency}, GST incluse)",
     "amountHint": "Au maximum {left}. L'avoir répartit la GST dans la même proportion.",
-    "amountInvalid": "Saisissez un montant inférieur ou égal à {left}, par exemple 1750 ou 1750.50.",
+    "amountInvalid": "Saisissez un montant supérieur à zéro et inférieur ou égal à {left}.",
     "reason": "Motif",
     "reasonHint": "Affiché dans le journal d'audit de l'opérateur et sur l'avoir.",
     "reasonRequired": "Indiquez pourquoi vous remboursez (au moins 3 caractères).",
@@ -6659,7 +6672,7 @@
     "usage": "Fichiers : {used} sur {limit}. Journal d'audit conservé jusqu'à {months}.",
     "usageUnlimited": "Fichiers : {used} (sans limite). Journal d'audit conservé jusqu'à {months}.",
     "usagePending": "Une durée de conservation de l'audit plus courte ({months}) s'applique à partir du {date}.",
-    "gbInvalid": "Saisissez un nombre de Go (jusqu'à 102 400), ou laissez vide.",
+    "gbInvalid": "Saisissez un nombre de Go (jusqu'à {max}), ou laissez vide.",
     "monthsInvalid": "Saisissez de 1 à 120 mois, ou laissez vide.",
     "subscription": {
       "title": "Abonnement",
@@ -7046,8 +7059,8 @@
       "messageTooShort": "Écrivez au moins {min} caractères.",
       "messageTooLong": "Limitez-vous à {max} caractères.",
       "count": "{count} / {max}",
-      "replyTo": "Adresse de réponse",
-      "replyToHint": "Nous répondons à l'adresse e-mail de votre connexion.",
+      "replyTo": "Votre adresse e-mail",
+      "replyToHint": "Nous répondons à cette adresse, celle avec laquelle vous vous connectez.",
       "send": "Envoyer le message",
       "sent": "Message envoyé : {reference}",
       "sentTitle": "Nous avons bien reçu votre message {reference}",
@@ -7242,5 +7255,18 @@
     "saved": "{name} mis à jour",
     "saveFailed": "Nous n'avons pas pu modifier {name}. Réessayez.",
     "loadFailed": "Nous n'avons pas pu charger les langues. Réessayez."
+  },
+  "numberInput": {
+    "amountInvalid": "Saisissez un montant, par exemple {example}.",
+    "numberInvalid": "Saisissez un nombre, par exemple {example}.",
+    "ambiguous": "Ceci peut se lire de deux façons. Écrivez-le comme {example}.",
+    "amountDecimals_one": "Les montants en {currency} ont au plus {count} décimale.",
+    "amountDecimals_many": "Les montants en {currency} ont au plus {count} décimales.",
+    "amountDecimals_other": "Les montants en {currency} ont au plus {count} décimales.",
+    "amountNoDecimals": "Les montants en {currency} n'ont pas de décimales.",
+    "numberDecimals_one": "Utilisez au plus {count} décimale.",
+    "numberDecimals_many": "Utilisez au plus {count} décimales.",
+    "numberDecimals_other": "Utilisez au plus {count} décimales.",
+    "numberNoDecimals": "Saisissez un nombre entier."
   }
 }

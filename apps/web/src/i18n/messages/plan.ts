@@ -43,8 +43,8 @@ export const planMessages = {
       usersHint: 'Everyone who can sign in, in any role.',
     },
     retention: {
-      title: 'Audit log',
-      kept: 'Kept for {months} on your plan',
+      kept_one: 'Audit log: kept for {count} month on your plan',
+      kept_other: 'Audit log: kept for {count} months on your plan',
       pending:
         'From {date} your plan keeps the audit log for {months}; older entries are then deleted. Upgrade to keep them, or export the audit log first.',
       settings: 'Audit log settings',
@@ -88,7 +88,7 @@ export const planMessages = {
       /** 0.8.0 (ED-88): the plan has no price in the customer's currency. */
       notInCurrency: 'Not available in your currency ({currency})',
       plusGst: '+ GST',
-      gstNote: 'Prices are before GST; 18 % GST is added for organisations in India.',
+      gstNote: 'Prices are before GST; {rate} GST is added for organisations in India.',
       perMonth: '{amount} a month',
       perYear: '{amount} a year',
       perMonthEquivalent: 'That is {amount} a month',
@@ -171,7 +171,7 @@ export const planMessages = {
       renewalInProgress: 'Renewal in progress (your bank or UPI app notifies you before the debit)',
       approveTitle: 'Approve your renewal',
       approveText:
-        'Your renewal of {amount} on {date} needs your approval: payments above ₹15,000, such as a yearly plan, are never taken automatically. Approve and pay it before that date to keep your plan.',
+        'Your renewal of {amount} on {date} needs your approval: payments above {limit}, such as a yearly plan, are never taken automatically. Approve and pay it before that date to keep your plan.',
       approveTextNoDate: 'Your renewal needs your approval: approve and pay it to keep your plan.',
       approve: 'Approve and pay',
       payNow: 'Pay now',
@@ -219,7 +219,7 @@ export const planMessages = {
       creditNote: 'Credit note',
       cgst: 'CGST {amount}',
       sgst: 'SGST {amount}',
-      igst: 'IGST {igst}',
+      igst: 'IGST {amount}',
       noTax: 'No GST (export)',
       pdf: 'PDF',
       pdfLabel: 'Download {number} as a PDF',
@@ -235,17 +235,19 @@ export const planMessages = {
       address1: 'Address',
       address2: 'Address line 2',
       city: 'City',
-      postalCode: 'PIN code',
       country: 'Country',
       state: 'State (place of supply)',
       statePlaceholder: 'Choose the state',
-      stateHint: 'Decides the GST: CGST + SGST in West Bengal, IGST in another state.',
+      stateHint:
+        'Decides the GST: CGST + SGST in the state we invoice from, IGST in any other state.',
       gstin: 'GSTIN',
       gstinHint: '15 characters; it starts with the state code.',
       email: 'Invoice email',
-      emailHint: 'Invoices and billing mails go here (else to the person who paid).',
+      emailHint: 'Invoices and billing emails go here (else to the person who paid).',
       phone: 'Mobile number',
       phoneHint:
+        "The payer's mobile number with + and the country code. Needed to save a card for the renewals.",
+      phoneHintIndia:
         "The payer's mobile number with the country code, for example +919000090000. Needed to save a card for the renewals.",
       save: 'Save billing details',
       saved: 'Billing details saved.',
@@ -478,7 +480,7 @@ export const planMessages = {
     partial: 'Part of it',
     amount: 'Amount ({currency}, GST included)',
     amountHint: 'At most {left}. The credit note splits the GST in the same proportion.',
-    amountInvalid: 'Enter an amount up to {left}, for example 1750 or 1750.50.',
+    amountInvalid: 'Enter an amount above zero and up to {left}.',
     reason: 'Reason',
     reasonHint: 'Shown in the operator audit log and on the credit note.',
     reasonRequired: 'Write why you refund (at least 3 characters).',
@@ -541,7 +543,7 @@ export const planMessages = {
     usage: 'Files: {used} of {limit}. Audit log kept up to {months}.',
     usageUnlimited: 'Files: {used} (no limit). Audit log kept up to {months}.',
     usagePending: 'A shorter audit retention ({months}) applies from {date}.',
-    gbInvalid: 'Enter a number of GB (up to 102,400), or leave it blank.',
+    gbInvalid: 'Enter a number of GB (up to {max}), or leave it blank.',
     monthsInvalid: 'Enter 1 to 120 months, or leave it blank.',
     subscription: {
       title: 'Subscription',

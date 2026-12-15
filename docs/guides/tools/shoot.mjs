@@ -794,7 +794,7 @@ stages.people = async (ctx, browser) => {
 
   // two Alices in the people list: the real one and the empty record the login came with
   await owner.goto(`${BASE_URL}/people`);
-  const search = owner.getByPlaceholder('Name, e-mail or number');
+  const search = owner.getByPlaceholder('Name, email or number');
   await search.fill('Alice');
   await settle(owner, 1200);
   await park(owner);
@@ -879,7 +879,7 @@ stages.people = async (ctx, browser) => {
 
   // unlinking: only look at the question, do not confirm
   await owner.goto(`${BASE_URL}/people`);
-  await owner.getByPlaceholder('Name, e-mail or number').fill('Alice');
+  await owner.getByPlaceholder('Name, email or number').fill('Alice');
   await settle(owner, 1000);
   await owner.getByRole('link', { name: 'Alice Johansen' }).first().click();
   await owner.getByRole('button', { name: 'Unlink login' }).click();
@@ -973,7 +973,7 @@ stages.scope = async (ctx, browser) => {
     wide: true,
   });
   await tech.goto(`${BASE_URL}/people`);
-  const people = tech.getByPlaceholder('Name, e-mail or number');
+  const people = tech.getByPlaceholder('Name, email or number');
   await people.fill('Eva Larsen');
   await settle(tech, 1200);
   await park(tech);
@@ -1118,7 +1118,7 @@ stages.k12 = async (ctx, browser) => {
     '08-pool-students',
     [
       edit.getByText('Who may borrow', { exact: true }),
-      edit.getByRole('combobox', { name: /^E-mail borrowers who have no login/ }),
+      edit.getByRole('combobox', { name: /^Email borrowers who have no login/ }),
     ],
     { pad: 16 },
   );

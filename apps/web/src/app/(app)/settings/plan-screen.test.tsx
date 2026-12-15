@@ -41,7 +41,7 @@ describe('Settings > Plan and billing (ED-77)', () => {
       }),
     ).toHaveAttribute('aria-valuetext', '48 MB of 1 GB');
     expect(screen.getByTestId('plan-retention')).toHaveTextContent(
-      'Audit log: Kept for 1 month on your plan',
+      'Audit log: kept for 1 month on your plan',
     );
     // what the plan includes is on its own card in Change plan, which is marked as the current one
     expect(screen.queryByText('What your plan includes')).toBeNull();
@@ -221,7 +221,7 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     // ED-85: our prices are before GST
     expect(within(screen.getByTestId('plan-offer-starter')).getByText('+ GST')).toBeVisible();
     expect(screen.getByTestId('plan-gst-note')).toHaveTextContent(
-      'Prices are before GST; 18 % GST is added for organisations in India.',
+      'Prices are before GST; 18% GST is added for organisations in India.',
     );
     expect(price('free')).toHaveTextContent('Free');
     expect(price('enterprise')).toHaveTextContent('Price on request');

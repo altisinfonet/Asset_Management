@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FileDropzone, ScanBadge, UploadList } from '@/components/files/file-parts';
 import { Button } from '@/components/ui/button';
 import { OptionalMark } from '@/components/ui/field';
-import { useT } from '@/i18n';
+import { useI18n } from '@/i18n';
 import { megabytes } from '@/lib/files/messages';
 import type { UnsavedPictures } from '@/lib/files/unsaved-pictures';
 import { useUploadLimit } from '@/lib/files/use-upload-limit';
@@ -57,7 +57,7 @@ export function PhotoField({
   disabled,
   unsaved,
 }: PhotoFieldProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const hintId = useId();
   const errorId = useId();
   const replaceInput = useRef<HTMLInputElement>(null);
@@ -129,7 +129,7 @@ export function PhotoField({
       return;
     }
     if (limit !== undefined && file.size > limit) {
-      setPickProblem(t('files.errors.tooLarge', { limit: megabytes(limit) }));
+      setPickProblem(t('files.errors.tooLarge', { limit: megabytes(limit, locale) }));
       return;
     }
     if (assetId) {
@@ -157,7 +157,7 @@ export function PhotoField({
     value.kind === 'file' || value.kind === 'uploaded' || (value.kind === 'keep' && !!currentId);
   const message = pickProblem ?? error ?? null;
   const hint = limit
-    ? t('assetPhoto.hintWithSize', { limit: megabytes(limit) })
+    ? t('assetPhoto.hintWithSize', { limit: megabytes(limit, locale) })
     : t('assetPhoto.hint');
 
   return (

@@ -217,8 +217,8 @@ export const loanersMessages = {
     active: 'Active',
     off: 'Switched off',
     unlimited: 'No limit',
-    inherited: '{count} days (organisation default)',
-    inheritedOne: '1 day (organisation default)',
+    inherited_one: '{count} day (organisation default)',
+    inherited_other: '{count} days (organisation default)',
     days_one: '{count} day',
     days_other: '{count} days',
     edit: 'Edit',
@@ -237,9 +237,9 @@ export const loanersMessages = {
       defaultDays: 'Default loan length (days)',
       defaultHint:
         'Leave empty to use the organisation default (Loan defaults below), or 7 days. The desk offers today plus this many days as the due date.',
-      emailLogin: 'E-mail borrowers who have no login',
+      emailLogin: 'Email borrowers who have no login',
       emailLoginHint:
-        'Due-soon and overdue messages by e-mail to borrowers without an account. Overdue loans always also go to the owner or the loaner managers.',
+        'Due-soon and overdue messages by email to borrowers without an account. Overdue loans always also go to the owner or the loaner managers.',
       emailAuto: 'Automatic: employees, contractors and external people, not students',
       emailAlways: 'Always, students too',
       emailNever: 'Never',

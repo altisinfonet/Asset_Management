@@ -74,6 +74,47 @@ next; nothing changes for the five languages offered today.
   app, 12 on the website); `DrawerContent side` is `start` / `end`; the slide-in animations are `at-slide-in-start` /
   `at-slide-in-end`. Left to right, every screen looks as before.
 - **Operator console:** its navigation wraps on a narrow screen instead of running off the page.
+- **One spelling: "email"** in every English text of the web, the phone, the emails and notifications, the website
+  and the user guides (was a mix of "e-mail", "E-mail" and "email"; AUDIT B.107). Translations keep their own word.
+- Reworded after the translators' review (AUDIT B.107): "View renamed to ..." (was the same text as "View saved"), the
+  help form's reply-to field ("Your email address"), the not-deployable notice of bulk status changes, the import's
+  seat-holder problem, "A credit note follows by email"; `plan.invoices.igst` uses `{amount}` like its siblings;
+  straight apostrophes everywhere.
+- Custom number fields are a text field with the decimal keyboard (they were `type="number"`, which follows the
+  browser's language, not the person's regional format); the field builder's minimum and maximum too.
+
+### Fixed
+
+What the Hindi, Spanish, French and German translators found after 0.8.1 (AUDIT B.107):
+
+- **An amount typed with a decimal comma was multiplied by 100.** `parseMoney` (web) dropped every comma, so a German
+  "289,00" was saved as 28,900. Typed amounts and decimal numbers now follow the person's regional format
+  (`effective_locale`, `apps/web/src/lib/number-input.ts`; the phone's `src/lib/amount.ts` has the same rules): the
+  locale's decimal separator and grouping (from `Intl.NumberFormat(locale).formatToParts`; Indian `1,23,456.78`,
+  space groups in French, dot groups in German and Spanish), a plain dot decimal where it cannot be a group (`289.50`
+  in German), and a separator followed by exactly three digits means what it means in the locale (`1.234` is 1,234 in
+  German and has too many decimals in English). Input that contradicts the locale (`1,234.50` in German, `289,00` in
+  US English) or cannot be told apart (`1.234` in French) is refused with "This can be read in two ways. Write it like
+  1.234,50." instead of a guess. Every amount and decimal field uses it: the asset's purchase cost and residual value,
+  a licence's cost, the cost of received stock, the repair dialogs, the operator's price list, refund amount and
+  storage override, a model's residual percent and custom number fields. Amounts being edited are written in the
+  locale ("1250,50"); placeholders and messages show an example in the locale's format. The phone's repair cost got
+  the same fix.
+- **Notifications filled their placeholders with English phrases** ("in 10 days", "0 of 5 seats are in use",
+  "Expected back by ...", "5 left (minimum 5).", the overdue escalation, "3 months"): they are now texts of the
+  notification catalogue with plural forms, written per recipient in their language, with numbers and dates in the
+  recipient's regional format. The MFA mail's time is a placeholder of a whole sentence.
+- Texts glued together in code are now whole sentences with placeholders: the dashboard's overdue holder and stock
+  level, the command palette's theme entries, the Plan page's audit log line, the stock form's "create a category"
+  link, the operator's price fields, the phone's "Signing in to {server}" and "Start a new stocktake".
+- Missing plural forms (archiving a location in use, a loaner pool's inherited days, webhook log retention, the
+  phone's stocktake results, decisions and "the missing asset"); the phone's unexpected-asset sheet shows the due date
+  in the locale.
+- Numbers written into texts are now placeholders filled from the real values: the GST rate, the INR auto-debit limit
+  and the webhook log retention (shared defaults in `packages/schemas/src/server-defaults.ts`, which the API's
+  settings default to), the largest storage override, the examples of amounts. India-only billing hints (a PIN code,
+  a West Bengal example, an Indian phone number) show only for India. File sizes use `Intl` units in the reader's
+  locale ("1,5 MB").
 
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 

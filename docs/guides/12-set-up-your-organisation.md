@@ -40,7 +40,7 @@ it if needed. Check the **Time zone** too: type a city or an offset and pick it 
 **Save and continue**. The new name shows at once in the sidebar.
 
 The time zone decides the organisation's day: what is "today", when a loan becomes **Overdue** or **Due today**, when
-a licence or warranty counts as ended, and which day an event falls on in reports. Reminder e-mails (overdue and due
+a licence or warranty counts as ended, and which day an event falls on in reports. Reminder emails (overdue and due
 soon loans, ending licences and warranties, the daily summary) arrive at about **08:00** in this time zone. Dates
 without a time, such as a due date, never move. Everybody can also show times in their own time zone (guide
 [7](07-people-and-logins.md), "Your own time zone"); the organisation's day stays the same for everybody.

@@ -20,7 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
-import { useI18n } from '@/i18n';
+import { type Translator, useI18n } from '@/i18n';
 import { getApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
@@ -423,6 +423,17 @@ function LocationDetail({
 
 // ---- dialogs ----------------------------------------------------------------------------------------
 
+/** Why a location cannot be archived: a sentence for its assets and one for its sublocations (each only if any). */
+function archiveInUseText(t: Translator['t'], assets: number, children: number): string {
+  return [
+    assets > 0 ? t('locations.archiveInUseAssets', { count: assets }) : null,
+    children > 0 ? t('locations.archiveInUseChildren', { count: children }) : null,
+    t('locations.archiveRefused'),
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function LocationFormDialogs({
   dialog,
   locations,
@@ -707,10 +718,11 @@ function LocationFormDialogs({
         ((archive.location.asset_count ?? 0) > 0 ||
           locations.some((l) => l.parent_id === archive.location.id)) ? (
           <Banner tone="warning">
-            {t('locations.archiveInUse', {
-              assets: archive.location.asset_count ?? 0,
-              children: locations.filter((l) => l.parent_id === archive.location.id).length,
-            })}
+            {archiveInUseText(
+              t,
+              archive.location.asset_count ?? 0,
+              locations.filter((l) => l.parent_id === archive.location.id).length,
+            )}
           </Banner>
         ) : null}
       </ConfirmDialog>

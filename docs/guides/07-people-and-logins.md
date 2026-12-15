@@ -10,10 +10,10 @@ words, and shows when and how to **link** a person to a login, or **unlink** the
 
 |                | **People**                                                                                 | **Users**                                                           |
 | -------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| What it is     | **Who holds things.** A record of a human being.                                           | **Who signs in.** An account with an e-mail address and a password. |
+| What it is     | **Who holds things.** A record of a human being.                                           | **Who signs in.** An account with an email address and a password. |
 | Where          | **People** in the menu                                                                     | **Settings**, **Users and roles**                                   |
 | Who is in it   | Staff, students, contractors, visitors: anybody who can be handed a device                 | Only the people who use the Asset Tracker itself                    |
-| What it holds  | Name, e-mail, number, department, home location, the devices in their hands, their history | A role (what they may do), two-step verification, sign-in history   |
+| What it holds  | Name, email, number, department, home location, the devices in their hands, their history | A role (what they may do), two-step verification, sign-in history   |
 | Needs a login? | No. Most students are only ever in People.                                                 | Yes, by definition                                                  |
 
 **Linking** says: "this person and this login are the **same human**." The devices someone holds belong to the
@@ -46,8 +46,8 @@ the empty record is archived.
 
 ## When to use it
 
-- **The two e-mail addresses are different** (as above), or the person has no e-mail address on file. If a new login has
-  **the same e-mail address** as an existing person who has no login, the tracker joins them by itself when the account
+- **The two email addresses are different** (as above), or the person has no email address on file. If a new login has
+  **the same email address** as an existing person who has no login, the tracker joins them by itself when the account
   is created, and you need do nothing.
 - **A person already existed and later became a user**, for example a member of staff imported from a spreadsheet.
 - **A login was linked to the wrong person** (unlink, then link the right one).
@@ -71,11 +71,11 @@ Go to **People**, search for the person, and open them. The line **Login** says 
 ### 2. Link the login
 
 1. Press **Link to a login**. The window **Link Alice Johansen to a login** opens.
-2. In **Login account** type a name or an e-mail address and choose the account. Under each name the list shows the
-   e-mail address and the roles of the account (and "pending invitation" for one that is not accepted yet), so two
+2. In **Login account** type a name or an email address and choose the account. Under each name the list shows the
+   email address and the roles of the account (and "pending invitation" for one that is not accepted yet), so two
    accounts with the same name can be told apart.
 
-   ![The login picker shows the e-mail address and the roles under each name](img/07-link-picker.png)
+   ![The login picker shows the email address and the roles under each name](img/07-link-picker.png)
 
 3. Read the blue sentence. It says exactly what will happen: "Alice Johansen will sign in as alice.j@acme.example. The
    empty person record the login came with is archived. Everything Alice Johansen holds, and the whole history, stays as
@@ -100,7 +100,7 @@ too), choose **Link to a person**, and choose the person (only people without a 
 - **Does:** the login now belongs to the real person. Everything they hold, their history and their department stay. The
   empty record the login came with is **archived** (not deleted), so the history stays truthful. A department that the
   empty record headed is now headed by the real person.
-- **Does not:** it does not copy names or e-mail addresses between the two, it does not change the role, and it does not
+- **Does not:** it does not copy names or email addresses between the two, it does not change the role, and it does not
   sign anybody out. Two real people are never merged.
 - **Watch out:** if you later **rename the login account**, the linked person is renamed too.
 
@@ -129,7 +129,7 @@ roles**.
 
 | What you see                                                 | What to do                                                                                                             |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| The login you want is not in the list                        | Type more of the name or the e-mail address: the list shows the accounts that match what you typed, with their e-mail. |
+| The login you want is not in the list                        | Type more of the name or the email address: the list shows the accounts that match what you typed, with their email. |
 | The person you want is not offered on the Users screen       | They already have a login. Open them under **People** and unlink first.                                                |
 | A message says the person already has a login                | Unlink that login first, then link the new one.                                                                        |
 | There are several people with the login's name after unlinking | The ones with **Login's own record** are empty automatic records. Archive the extra ones that hold nothing; keep the one that has the login. |
@@ -139,17 +139,17 @@ roles**.
 | The linked person was renamed unexpectedly                   | Renaming a login account renames the linked person. Rename it back from the person's page, or change the login's name. |
 | You want to remove a person who has a login                  | A person with a login cannot be archived. Unlink or deactivate the login first.                                        |
 
-## One e-mail in several organisations: Switch organisation
+## One email in several organisations: Switch organisation
 
 Some people work for more than one organisation (a technician who looks after two schools, a consultant). Each
-organisation invites the same e-mail address; the person accepts each invitation and chooses a password there (it may be
+organisation invites the same email address; the person accepts each invitation and chooses a password there (it may be
 the same or a different one). Each organisation still sees only its own login: its roles, its two-step verification,
 its sessions.
 
 To move between them without signing out (since 0.4.0):
 
 1. Open the user menu (the person icon at the top right). It says which organisation you are in.
-2. Choose **Switch organisation**. It is only there when your e-mail has a login in two or more organisations.
+2. Choose **Switch organisation**. It is only there when your email has a login in two or more organisations.
 3. Pick the organisation and choose **Switch**. Only your own organisations are listed.
 4. If your login there uses two-step verification, enter its code (from the authenticator you set up for **that**
    organisation), or one of its recovery codes. No password is asked.
@@ -163,11 +163,11 @@ the **Me** tab: tap **Organisation** (see [the mobile app guide](10-mobile-app-t
 
 | What you see                                                 | What to do                                                                                                             |
 | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| There is no **Switch organisation** in the menu              | Your e-mail has a login in one organisation only, or the other login is not active (not accepted yet, deactivated, or the organisation is suspended). |
+| There is no **Switch organisation** in the menu              | Your email has a login in one organisation only, or the other login is not active (not accepted yet, deactivated, or the organisation is suspended). |
 | "That organisation is no longer available to you"            | The other organisation deactivated your login, or was suspended, since the list was shown. Ask its administrator.      |
 | "That code is not right"                                     | Use the code of the authenticator entry for the organisation you are switching **to**, not the one you are in.         |
 
-**Changing a login's e-mail address** (Settings > Users, since 0.4.0): an address typed by an administrator is not
+**Changing a login's email address** (Settings > Users, since 0.4.0): an address typed by an administrator is not
 proven yet, so saving a new address signs that user out everywhere and removes the login's password. The user signs in
 again with **Forgot password** at the new address (an invited user who has not accepted yet: choose **Resend
 invitation**, which goes to the new address). If you change your own address, you are signed out when you save.
@@ -218,7 +218,7 @@ Times in the app (the history of an asset, when a loan was made, your sessions) 
 zone (**Settings**, **Organisation**, guide [12](12-set-up-your-organisation.md)). If you work elsewhere, choose your
 own: on the web open your **User menu** (your name, top right), **Preferences**, and pick a **Time zone**;
 on the phone, the **Me** tab, **Time zone**. **Same as the organisation** (the first choice) follows the organisation's
-zone. Your choice changes only how times are shown to you and in the e-mails sent to you; what is "today", overdue or
+zone. Your choice changes only how times are shown to you and in the emails sent to you; what is "today", overdue or
 due today stays the organisation's day for everybody, and dates without a time (a due date) never move. An
 Administrator can also set it for a login when inviting it.
 
@@ -228,7 +228,7 @@ Next to the time zone (user menu, **Preferences**; the **Me** tab on the phone) 
 **Language** and **Date and number format** (since 0.8.0). The first choice of each (**Same as the organisation** for
 the language, **Organisation:** and the organisation's format for the date and number format) follows what an
 Administrator set in **Settings**, **Organisation**. Your language is the language of the app and of
-the e-mails sent to you; your date and number format is how dates and numbers are written for you (15/12/2026 or
+the emails sent to you; your date and number format is how dates and numbers are written for you (15/12/2026 or
 12/15/2026, 1,234.50 or 1.234,50). Nothing stored changes, and colleagues keep their own. Only English is available
 for now; more languages appear in the list as soon as they are ready. See guide
 [28](28-language-and-regional-format.md).
@@ -239,7 +239,7 @@ for now; more languages appear in the list as soon as they are ready. See guide
   passwords from lists of breached or common passwords, and (since 0.5.1) passwords made of a short repeated pattern
   or a plain sequence, such as `Aa1!Aa1!Aa1!`, `abcabcabcabc`, `123456789012` or `qwertyuiop12`. The screen says
   "This password repeats a short pattern or a simple sequence. Use a longer passphrase."
-- **Lockout** (since 0.5.1): after 5 wrong passwords for one e-mail address **from one network address** within 15
+- **Lockout** (since 0.5.1): after 5 wrong passwords for one email address **from one network address** within 15
   minutes, that address is locked out of that login until 15 minutes after the last wrong try. Somebody guessing
   elsewhere does not lock the owner out at their own desk. After 50 wrong passwords for one login **from all
   addresses together**, the login is locked everywhere, until 15 minutes after the last one. Resetting the password

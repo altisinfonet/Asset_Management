@@ -225,9 +225,6 @@ export const registryMessages = {
     openExisting: 'Open that asset',
     summary_one: '{count} field needs attention',
     summary_other: '{count} fields need attention',
-    errors: {
-      cost: 'Enter an amount such as 289.00.',
-    },
     fieldNames: {
       category_id: 'Category',
       model_id: 'Model',

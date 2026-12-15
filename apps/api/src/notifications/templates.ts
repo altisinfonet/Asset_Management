@@ -23,6 +23,7 @@ export const en: Catalogue = {
 
   'notification.asset.checked_out.title': '{asset} was checked out to you',
   'notification.asset.checked_out.body': '{asset} is now assigned to you. {due}',
+  'notification.asset.checked_out.due': 'Expected back by {date}.',
 
   'notification.export.completed.title': 'Your export is ready',
   'notification.export.completed.body':
@@ -37,18 +38,31 @@ export const en: Catalogue = {
 
   'notification.consumable.low_stock.title': 'Low stock: {name}',
   'notification.consumable.low_stock.body': '{name} is at or below its reorder level. {detail}',
+  'notification.consumable.low_stock.detail_one': '{count} left (minimum {minimum}).',
+  'notification.consumable.low_stock.detail_other': '{count} left (minimum {minimum}).',
 
   'notification.accessory.low_stock.title': 'Low stock: {name}',
   'notification.accessory.low_stock.body': '{name} is at or below its minimum. {detail}',
+  'notification.accessory.low_stock.detail_one': '{count} available (minimum {minimum}).',
+  'notification.accessory.low_stock.detail_other': '{count} available (minimum {minimum}).',
 
   'notification.license.expiring.title': 'Licence expiring: {name}',
   'notification.license.expiring.body':
     '{name} ends on {date} ({when}). {seats} Renew it or plan the change.',
+  'notification.license.expiring.seats_one': '{used} of {count} seat is in use.',
+  'notification.license.expiring.seats_other': '{used} of {count} seats are in use.',
   'notification.asset.warranty_expiring.title': 'Warranty ending: {asset}',
   'notification.asset.warranty_expiring.body': 'The warranty of {asset} ends on {date} ({when}).',
+  // {when} of the two expiry texts: how far away the end is
+  'notification.when.today': 'today',
+  'notification.when.tomorrow': 'tomorrow',
+  'notification.when.in_days_one': 'in {count} day',
+  'notification.when.in_days_other': 'in {count} days',
 
   'notification.asset_model.low_stock.title': 'Low stock: {name}',
   'notification.asset_model.low_stock.body': '{name} is at or below its minimum. {detail}',
+  'notification.asset_model.low_stock.detail_one': '{count} in stock (minimum {minimum}).',
+  'notification.asset_model.low_stock.detail_other': '{count} in stock (minimum {minimum}).',
 
   'notification.label.batch.failed.title': 'Your labels could not be rendered',
   'notification.label.batch.failed.body':
@@ -61,6 +75,10 @@ export const en: Catalogue = {
   'notification.loan.overdue.title': 'Overdue: {asset}',
   'notification.loan.overdue.body':
     '{asset} was due back on {due_date} and is {days_overdue} day(s) overdue. Borrower: {borrower}. {escalation}',
+  'notification.loan.overdue.escalation.week':
+    'It is more than a week overdue: please return it as soon as you can.',
+  'notification.loan.overdue.escalation.two_weeks':
+    'It is more than two weeks overdue: please return it now.',
 
   'notification.loan.due_soon.title': 'Due back soon: {asset}',
   'notification.loan.due_soon.body': '{asset} is due back on {due_date}.',
@@ -77,6 +95,8 @@ export const en: Catalogue = {
     'Your audit log will be kept for {months_text} from {purge_from}',
   'notification.plan.audit_retention_reduced.body':
     'The {plan} plan keeps the audit log for {months_text}. Entries older than that are deleted from {purge_from}. To keep them, upgrade in Settings > Plan and billing, or export the audit log (Settings > Audit log) before that day.',
+  'notification.plan.audit_retention_reduced.months_one': '{count} month',
+  'notification.plan.audit_retention_reduced.months_other': '{count} months',
 
   'notification.plan.storage_over_limit.title': 'Your organisation is over its file storage',
   'notification.plan.storage_over_limit.body':
@@ -129,7 +149,13 @@ export interface RenderedNotification {
 }
 
 /** The variables that hold a calendar day (`YYYY-MM-DD`): written the way the screens write dates. */
-const DATE_VARS: readonly string[] = ['date', 'due_date', 'erase_on'];
+const DATE_VARS: readonly string[] = [
+  'date',
+  'due_date',
+  'erase_on',
+  'grace_ends_on',
+  'purge_from',
+];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
@@ -158,6 +184,112 @@ export function formatDay(day: string, locale: string | null | undefined): strin
  */
 export type Recipient = { language: string; locale: string } | string | null | undefined;
 
+/** A number in a regional format ("1,234" in `en-IN`, "1.234" in `de-DE`), always with Latin digits. */
+export function formatNumber(value: number, locale: string | null | undefined): string {
+  const tag = locale && LOCALE.test(locale) ? locale : DEFAULT_LOCALE;
+  try {
+    return new Intl.NumberFormat(tag, { numberingSystem: 'latn' }).format(value);
+  } catch {
+    return new Intl.NumberFormat(DEFAULT_LOCALE).format(value);
+  }
+}
+
+/** How a recipient's texts are written: the catalogue, its language (plural rules) and the regional format. */
+interface Writer {
+  catalogue: Catalogue;
+  language: string;
+  locale: string;
+}
+
+/** A plain text of the catalogue (English when the catalogue lacks it). */
+function phrase(w: Writer, key: string, vars: Vars = {}): string {
+  return fill(w.catalogue[key] ?? en[key] ?? key, vars);
+}
+
+/**
+ * The plural form of `base` for `count` (`base_one`, `base_other`...: the forms of the catalogue's language, CLDR
+ * rules); `{count}` is filled with the number written in the regional format. A catalogue without the text falls
+ * back to the English forms.
+ */
+function plural(w: Writer, base: string, count: number, vars: Vars = {}): string {
+  const all = { ...vars, count: formatNumber(count, w.locale) };
+  const own = `${base}_${new Intl.PluralRules(w.language).select(count)}`;
+  const template =
+    w.catalogue[own] ??
+    w.catalogue[`${base}_other`] ??
+    en[`${base}_${new Intl.PluralRules('en').select(count)}`] ??
+    en[`${base}_other`] ??
+    base;
+  return fill(template, all);
+}
+
+const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** `{when}` of the expiry texts: "today", "tomorrow", "in 30 days". */
+const whenPhrase = (w: Writer, vars: Vars): string | undefined => {
+  const days = vars.days_left;
+  if (!isNumber(days)) return undefined;
+  if (days <= 0) return phrase(w, 'notification.when.today');
+  if (days === 1) return phrase(w, 'notification.when.tomorrow');
+  return plural(w, 'notification.when.in_days', days);
+};
+
+/** `{detail}` of a low-stock text: the quantity left and the minimum (`quantity`, `minimum`). */
+const stockDetail =
+  (type: string) =>
+  (w: Writer, vars: Vars): string | undefined =>
+    isNumber(vars.quantity) && isNumber(vars.minimum)
+      ? plural(w, `notification.${type}.detail`, vars.quantity, {
+          minimum: formatNumber(vars.minimum, w.locale),
+        })
+      : undefined;
+
+/**
+ * 0.8.1: the parts of a text that depend on a number or a day are rendered here, per recipient, from the raw values
+ * the subscription gives (numbers, `YYYY-MM-DD` days), in the recipient's language and regional format; never as
+ * English built in code. A variable given as text (a caller of before) is kept as it is.
+ */
+const DERIVED: Partial<
+  Record<NotificationType, Record<string, (w: Writer, vars: Vars) => string | undefined>>
+> = {
+  'license.expiring': {
+    when: whenPhrase,
+    seats: (w, vars) =>
+      isNumber(vars.seats_used) && isNumber(vars.seats_total)
+        ? plural(w, 'notification.license.expiring.seats', vars.seats_total, {
+            used: formatNumber(vars.seats_used, w.locale),
+          })
+        : undefined,
+  },
+  'asset.warranty_expiring': { when: whenPhrase },
+  'asset.checked_out': {
+    due: (w, vars) =>
+      typeof vars.due_on === 'string' && ISO_DAY.test(vars.due_on)
+        ? phrase(w, 'notification.asset.checked_out.due', {
+            date: formatDay(vars.due_on, w.locale),
+          })
+        : undefined,
+  },
+  'consumable.low_stock': { detail: stockDetail('consumable.low_stock') },
+  'accessory.low_stock': { detail: stockDetail('accessory.low_stock') },
+  'asset_model.low_stock': { detail: stockDetail('asset_model.low_stock') },
+  'loan.overdue': {
+    escalation: (w, vars) => {
+      const days = vars.days_overdue;
+      if (!isNumber(days)) return undefined;
+      if (days >= 14) return phrase(w, 'notification.loan.overdue.escalation.two_weeks');
+      if (days >= 7) return phrase(w, 'notification.loan.overdue.escalation.week');
+      return '';
+    },
+  },
+  'plan.audit_retention_reduced': {
+    months_text: (w, vars) =>
+      isNumber(vars.months)
+        ? plural(w, 'notification.plan.audit_retention_reduced.months', vars.months)
+        : undefined,
+  },
+};
+
 /** The title and body of `type` for the recipient (unknown languages fall back to English). */
 export function renderNotification(
   type: NotificationType | 'digest',
@@ -166,17 +298,34 @@ export function renderNotification(
 ): RenderedNotification {
   const language = typeof recipient === 'object' && recipient ? recipient.language : recipient;
   const catalogue = catalogueFor(language);
-  const days: Record<string, string> = {};
+  // ED-87: the recipient's regional format; a bare tag: the sentence's language (English without a catalogue)
+  const locale =
+    typeof recipient === 'object' && recipient
+      ? recipient.locale
+      : catalogue === en
+        ? DEFAULT_LOCALE
+        : (language ?? DEFAULT_LOCALE);
+  const writer: Writer = {
+    catalogue,
+    language: catalogue === en ? DEFAULT_LOCALE : (language ?? DEFAULT_LOCALE).split('-')[0]!,
+    locale,
+  };
+  const formatted: Record<string, string> = {};
+  for (const [name, value] of Object.entries(vars)) {
+    if (isNumber(value)) formatted[name] = formatNumber(value, locale);
+  }
   for (const name of DATE_VARS) {
     const value = vars[name];
-    if (typeof value !== 'string') continue;
-    // ED-87: the recipient's regional format; a bare tag: the sentence's language (English without a catalogue)
-    days[name] =
-      typeof recipient === 'object' && recipient
-        ? formatDay(value, recipient.locale)
-        : formatDay(value, catalogue === en ? DEFAULT_LOCALE : language);
+    if (typeof value === 'string') formatted[name] = formatDay(value, locale);
   }
-  const filled = { ...vars, ...days };
+  if (type !== 'digest') {
+    for (const [name, derive] of Object.entries(DERIVED[type] ?? {})) {
+      if (typeof vars[name] === 'string') continue; // given as text: kept
+      const value = derive(writer, vars);
+      if (value !== undefined) formatted[name] = value;
+    }
+  }
+  const filled = { ...vars, ...formatted };
   const text = (part: 'title' | 'body') => {
     const key = `notification.${type}.${part}`;
     return fill(catalogue[key] ?? en[key] ?? key, filled);
@@ -189,5 +338,13 @@ export function renderMore(recipient: Recipient, count: number): string {
   const catalogue = catalogueFor(
     typeof recipient === 'object' && recipient ? recipient.language : recipient,
   );
-  return fill(catalogue['notification.digest.more'] ?? en['notification.digest.more']!, { count });
+  const locale =
+    typeof recipient === 'object' && recipient
+      ? recipient.locale
+      : catalogue === en
+        ? DEFAULT_LOCALE
+        : recipient;
+  return fill(catalogue['notification.digest.more'] ?? en['notification.digest.more']!, {
+    count: formatNumber(count, locale),
+  });
 }

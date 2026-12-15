@@ -65,10 +65,11 @@ export const emptyAssetForm = (defaultStatusId = ''): AssetFormState => ({
 export function formFromAsset(
   asset: Asset,
   fields: readonly CustomFieldDef[],
-  options: { clone?: boolean } = {},
+  options: { clone?: boolean; locale?: string } = {},
 ): AssetFormState {
+  const locale = options.locale ?? 'en';
   const custom: Record<string, RawValue> = {};
-  for (const def of fields) custom[def.key] = toRaw(def, asset.custom_data?.[def.key]);
+  for (const def of fields) custom[def.key] = toRaw(def, asset.custom_data?.[def.key], locale);
   return {
     category_id: asset.category_id,
     model_id: asset.model_id ?? '',
@@ -80,22 +81,24 @@ export function formFromAsset(
     location_id: asset.location_id ?? '',
     department_id: asset.department_id ?? '',
     purchase_date: asset.purchase_date ?? '',
-    cost: asset.purchase_cost ? (asset.purchase_cost.amount_minor / 100).toFixed(2) : '',
+    cost: moneyInputValue(asset.purchase_cost, locale),
     vendor_id: asset.vendor_id ?? '',
     order_number: asset.order_number ?? '',
     warranty_end: asset.warranty_end ?? '',
     depreciation_months: asset.depreciation_months?.toString() ?? '',
-    residual_value: moneyInputValue(asset.residual_value),
+    residual_value: moneyInputValue(asset.residual_value, locale),
     notes: asset.notes ?? '',
     custom,
   };
 }
 
-/** Major units to integer minor units, or null when empty or not a number. */
-export function toMinorUnits(text: string): number | null {
-  const n = Number(text.replace(',', '.'));
-  if (!text.trim() || !Number.isFinite(n) || n < 0) return null;
-  return Math.round(n * 100);
+/**
+ * The typed purchase cost in minor units of `currency`, read in the person's regional format (`locale`, 0.8.2:
+ * "289,00" in de-DE is 28900); null when empty or not an amount.
+ */
+export function toMinorUnits(text: string, currency: string, locale: string): number | null {
+  const money = parseMoney(text, currency, locale);
+  return money && money !== 'invalid' ? money.amount_minor : null;
 }
 
 export interface FormProblem {
@@ -128,8 +131,12 @@ export function parseMonths(text: string): number | null | 'invalid' {
  * The typed residual value in the purchase cost's currency: null when empty, `'invalid'` when it is
  * not an amount. The currency is the one the cost is saved in (the asset keeps one currency).
  */
-export function parseResidual(text: string, currency: string): Money | null | 'invalid' {
-  return parseMoney(text, currency);
+export function parseResidual(
+  text: string,
+  currency: string,
+  locale: string,
+): Money | null | 'invalid' {
+  return parseMoney(text, currency, locale);
 }
 
 /** Client-side checks before a request is sent (the server re-validates everything). */
@@ -151,25 +158,27 @@ export function warrantyBeforePurchase(
 export function validateAssetForm(
   state: AssetFormState,
   fields: readonly CustomFieldDef[],
-  options: { currency?: string } = {},
+  options: { currency?: string; locale?: string } = {},
 ): FormProblem[] {
   const problems: FormProblem[] = [];
+  const currency = options.currency ?? 'USD';
+  const locale = options.locale ?? 'en';
   if (!state.category_id) problems.push({ key: 'category_id', problem: 'required' });
   if (state.tagMode === 'manual' && !state.asset_tag.trim()) {
     problems.push({ key: 'asset_tag', problem: 'required' });
   }
-  if (state.cost.trim() && toMinorUnits(state.cost) === null) {
+  if (state.cost.trim() && toMinorUnits(state.cost, currency, locale) === null) {
     problems.push({ key: 'cost', problem: 'cost' });
   }
   if (parseMonths(state.depreciation_months) === 'invalid') {
     problems.push({ key: 'depreciation_months', problem: 'months' });
   }
   // the API's rules (ED-72): needs a purchase cost, in its currency, never above it
-  const residual = parseResidual(state.residual_value, options.currency ?? 'USD');
+  const residual = parseResidual(state.residual_value, currency, locale);
   if (residual === 'invalid') {
     problems.push({ key: 'residual_value', problem: 'residual' });
   } else if (residual) {
-    const cost = toMinorUnits(state.cost);
+    const cost = toMinorUnits(state.cost, currency, locale);
     if (cost === null) {
       if (!state.cost.trim()) problems.push({ key: 'residual_value', problem: 'residualNoCost' });
     } else if (residual.amount_minor > cost) {
@@ -183,7 +192,7 @@ export function validateAssetForm(
     }
   }
   for (const def of fields) {
-    const problem = validateRaw(def, state.custom[def.key]);
+    const problem = validateRaw(def, state.custom[def.key], locale);
     if (problem) problems.push({ key: `cf:${def.key}`, problem });
   }
   return problems;
@@ -192,10 +201,11 @@ export function validateAssetForm(
 function customBody(
   state: AssetFormState,
   fields: readonly CustomFieldDef[],
+  locale: string,
 ): Record<string, string | number | boolean | string[]> {
   const out: Record<string, string | number | boolean | string[]> = {};
   for (const def of fields) {
-    const value = toApiValue(def, state.custom[def.key]);
+    const value = toApiValue(def, state.custom[def.key], locale);
     if (value !== undefined) out[def.key] = value;
   }
   return out;
@@ -205,11 +215,12 @@ function customBody(
 export function toCreateBody(
   state: AssetFormState,
   fields: readonly CustomFieldDef[],
-  options: { currency: string; modelName?: string },
+  options: { currency: string; modelName?: string; locale?: string },
 ): AssetCreate {
-  const cost = toMinorUnits(state.cost);
+  const locale = options.locale ?? 'en';
+  const cost = toMinorUnits(state.cost, options.currency, locale);
   const months = parseMonths(state.depreciation_months);
-  const residual = parseResidual(state.residual_value, options.currency);
+  const residual = parseResidual(state.residual_value, options.currency, locale);
   const name = state.name.trim() || options.modelName || undefined;
   return {
     category_id: state.category_id,
@@ -230,7 +241,7 @@ export function toCreateBody(
     ...(residual && residual !== 'invalid' ? { residual_value: residual } : {}),
     ...(state.order_number.trim() ? { order_number: state.order_number.trim() } : {}),
     ...(state.notes.trim() ? { notes: state.notes.trim() } : {}),
-    custom_data: customBody(state, fields),
+    custom_data: customBody(state, fields, locale),
   };
 }
 
@@ -243,14 +254,15 @@ export function toUpdateBody(
   state: AssetFormState,
   fields: readonly CustomFieldDef[],
   original: Asset,
-  options: { currency: string },
+  options: { currency: string; locale?: string },
 ): AssetUpdate {
-  const cost = toMinorUnits(state.cost);
-  // the residual value is in the currency the cost is saved in (the asset keeps one currency)
+  const locale = options.locale ?? 'en';
+  // the cost and the residual value are in the currency the cost is saved in (the asset keeps one currency)
   const currency = original.purchase_cost?.currency ?? options.currency;
+  const cost = toMinorUnits(state.cost, currency, locale);
   const months = parseMonths(state.depreciation_months);
-  const residual = parseResidual(state.residual_value, currency);
-  const custom: Record<string, unknown> = customBody(state, fields);
+  const residual = parseResidual(state.residual_value, currency, locale);
+  const custom: Record<string, unknown> = customBody(state, fields, locale);
   for (const key of Object.keys(original.custom_data ?? {})) {
     if (!(key in custom)) custom[key] = null;
   }

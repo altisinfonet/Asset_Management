@@ -21,7 +21,7 @@ import { ActionDialog, type FieldErrors } from '@/components/w2/action-dialog';
 import { useI18n } from '@/i18n';
 import { useAuth } from '@/lib/auth/auth-context';
 import { today } from '@/lib/custody/helpers';
-import { moneyInputValue, parseMoney } from '@/lib/money';
+import { moneyErrorText, moneyExample, moneyInputValue, parseMoney } from '@/lib/money';
 import { useLookups } from '@/lib/registry/queries';
 import {
   REPAIR_KINDS,
@@ -67,7 +67,7 @@ export function LogRepairDialog({
   defaultStatusId?: string;
   onLogged?: (repair: Repair) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { toast } = useToast();
   const { me } = useAuth();
   const lookups = useLookups();
@@ -114,7 +114,8 @@ export function LogRepairDialog({
     const errors: FieldErrors = {};
     if (!assetId) errors.asset_id = t('repairForm.errors.asset');
     if (!what.trim()) errors.title = t('repairForm.errors.title');
-    if (parseMoney(cost, currency) === 'invalid') errors.cost = t('repairForm.errors.cost');
+    if (parseMoney(cost, currency, locale) === 'invalid')
+      errors.cost = moneyErrorText(t, cost, currency, locale);
     if (!reported) errors.reported_at = t('repairForm.errors.date');
     return errors;
   };
@@ -132,7 +133,7 @@ export function LogRepairDialog({
         onOpen={reset}
         validate={validate}
         onSubmit={async () => {
-          const money = parseMoney(cost, currency);
+          const money = parseMoney(cost, currency, locale);
           const body: RepairCreate = {
             asset_id: assetId,
             kind,
@@ -258,7 +259,7 @@ export function LogRepairDialog({
                     {...control}
                     inputMode="decimal"
                     value={cost}
-                    placeholder="0.00"
+                    placeholder={moneyExample(currency, locale)}
                     onChange={(event) => setCost(event.target.value)}
                     className="w-40"
                   />
@@ -330,7 +331,7 @@ export function EditRepairDialog({
   repair: Repair | null;
   etag?: string;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { toast } = useToast();
   const { me } = useAuth();
   const lookups = useLookups();
@@ -367,20 +368,21 @@ export function EditRepairDialog({
         setDescription(repair?.description ?? '');
         setVendorId(repair?.vendor_id ?? '');
         setTicket(repair?.ticket_ref ?? '');
-        setCost(moneyInputValue(repair?.cost));
+        setCost(moneyInputValue(repair?.cost, locale));
         setReported(instantToDay(repair?.reported_at));
         setStatusId(repair?.restore_status_id ?? NONE);
       }}
       validate={() => {
         const errors: FieldErrors = {};
         if (!what.trim()) errors.title = t('repairForm.errors.title');
-        if (parseMoney(cost, currency) === 'invalid') errors.cost = t('repairForm.errors.cost');
+        if (parseMoney(cost, currency, locale) === 'invalid')
+          errors.cost = moneyErrorText(t, cost, currency, locale);
         if (!reported) errors.reported_at = t('repairForm.errors.date');
         return errors;
       }}
       onSubmit={async () => {
         if (!repair) return;
-        const money = parseMoney(cost, currency);
+        const money = parseMoney(cost, currency, locale);
         const nextCost = money && money !== 'invalid' ? money : null;
         const body: RepairUpdate = {};
         if (kind !== (repair.kind ?? 'repair')) body.kind = kind;
@@ -488,7 +490,7 @@ export function EditRepairDialog({
                   {...control}
                   inputMode="decimal"
                   value={cost}
-                  placeholder="0.00"
+                  placeholder={moneyExample(currency, locale)}
                   onChange={(event) => setCost(event.target.value)}
                   className="w-40"
                 />
@@ -539,7 +541,7 @@ export function CompleteRepairDialog({
   etag?: string;
   onDone?: (repair: Repair) => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { toast } = useToast();
   const { me, can } = useAuth();
   const lookups = useLookups();
@@ -565,18 +567,19 @@ export function CompleteRepairDialog({
       onOpen={() => {
         setFinished(today());
         setResolution(repair?.resolution_notes ?? '');
-        setCost(moneyInputValue(repair?.cost));
+        setCost(moneyInputValue(repair?.cost, locale));
         setStatusId(repair?.restore_status_id ?? NONE);
       }}
       validate={() => {
         const errors: FieldErrors = {};
-        if (parseMoney(cost, currency) === 'invalid') errors.cost = t('repairClose.errors.cost');
+        if (parseMoney(cost, currency, locale) === 'invalid')
+          errors.cost = moneyErrorText(t, cost, currency, locale);
         if (!finished) errors.completed_at = t('repairClose.errors.date');
         return errors;
       }}
       onSubmit={async () => {
         if (!repair) return;
-        const money = parseMoney(cost, currency);
+        const money = parseMoney(cost, currency, locale);
         const body: RepairCompleteRequest = {
           completed_at: dayToInstant(finished),
           ...(resolution.trim() ? { resolution_notes: resolution.trim() } : {}),
@@ -615,7 +618,7 @@ export function CompleteRepairDialog({
                   {...control}
                   inputMode="decimal"
                   value={cost}
-                  placeholder="0.00"
+                  placeholder={moneyExample(currency, locale)}
                   onChange={(event) => setCost(event.target.value)}
                   className="w-40"
                 />

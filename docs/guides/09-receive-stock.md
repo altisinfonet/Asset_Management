@@ -131,7 +131,7 @@ You are told **once** per drop, not for every laptop that leaves afterwards. Whe
 reached tells you at once.
 
 Who is told: the people who add assets (Administrators and Asset managers) who work for the whole organisation. By
-default it is in the bell and in the **Daily summary** e-mail; each person can change that in the **User menu**,
+default it is in the bell and in the **Daily summary** email; each person can change that in the **User menu**,
 **Notification settings** (the type is called **Low model stock**), and an Administrator can change who gets it in
 **Settings**, **Notification rules**.
 

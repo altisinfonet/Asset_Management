@@ -619,7 +619,9 @@ describe('counting a stocktake (MOB-06 session)', () => {
     expect(screen.getByTestId('finish-flagged')).toHaveTextContent(
       /1 item is flagged for review\. It stays flagged after you submit and can be decided on the web/,
     );
-    expect(screen.getByTestId('finish-lost-lost')).toHaveTextContent('Mark the 2 missing as lost');
+    expect(screen.getByTestId('finish-lost-lost')).toHaveTextContent(
+      'Mark the 2 missing assets as lost',
+    );
 
     // Keep open: back to counting, nothing sent
     await fireEvent.press(screen.getByTestId('finish-keep-open'));
@@ -679,7 +681,7 @@ describe('counting a stocktake (MOB-06 session)', () => {
     expect(screen.getByTestId('unexpected-question')).toHaveTextContent(
       'MOB-801 is checked out to Julie Dahl, but it was found here.',
     );
-    expect(screen.getByTestId('unexpected-due')).toHaveTextContent('Due 2026-12-10');
+    expect(screen.getByTestId('unexpected-due')).toHaveTextContent('Due 10 Dec 2026');
     expect(screen.queryByTestId('unexpected-overdue')).toBeNull();
     expect(screen.queryByTestId('unexpected-move')).toBeNull();
     expect(screen.getByTestId('unexpected-ignore')).toBeTruthy();
@@ -708,7 +710,7 @@ describe('counting a stocktake (MOB-06 session)', () => {
     await scan('MOB-899');
     await screen.findByTestId('unexpected-sheet');
     expect(screen.getByTestId('unexpected-overdue')).toHaveTextContent('Overdue');
-    expect(screen.getByTestId('unexpected-due')).toHaveTextContent(/Was due 2026-11-20/);
+    expect(screen.getByTestId('unexpected-due')).toHaveTextContent(/Was due 20 Nov 2026/);
     await fireEvent.press(screen.getByTestId('unexpected-close'));
     await scan('MOB-898');
     await screen.findByTestId('unexpected-sheet');

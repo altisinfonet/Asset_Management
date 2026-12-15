@@ -84,12 +84,42 @@ describe('asset form state', () => {
     });
   });
 
-  it('converts typed money to minor units', () => {
-    expect(toMinorUnits('289.00')).toBe(28900);
-    expect(toMinorUnits('289,5')).toBe(28950);
-    expect(toMinorUnits('')).toBeNull();
-    expect(toMinorUnits('abc')).toBeNull();
-    expect(toMinorUnits('-1')).toBeNull();
+  it('converts typed money to minor units in the regional format', () => {
+    expect(toMinorUnits('289.00', 'USD', 'en-US')).toBe(28900);
+    expect(toMinorUnits('1,289.00', 'USD', 'en-US')).toBe(128900);
+    // 0.8.2: a German "289,00" is 289 euros, not 28,900
+    expect(toMinorUnits('289,00', 'EUR', 'de-DE')).toBe(28900);
+    expect(toMinorUnits('289,5', 'EUR', 'de-DE')).toBe(28950);
+    expect(toMinorUnits('289,5', 'USD', 'en-US')).toBeNull(); // refused, not guessed
+    expect(toMinorUnits('', 'USD', 'en-US')).toBeNull();
+    expect(toMinorUnits('abc', 'USD', 'en-US')).toBeNull();
+    expect(toMinorUnits('-1', 'USD', 'en-US')).toBeNull();
+  });
+
+  it('reads and writes the cost, residual value and number fields in the regional format', () => {
+    const form = formFromAsset(
+      {
+        ...ASSET,
+        purchase_cost: { amount_minor: 128950, currency: 'EUR' },
+        residual_value: { amount_minor: 10050, currency: 'EUR' },
+      },
+      FIELDS,
+      { locale: 'de-DE' },
+    );
+    expect(form.cost).toBe('1289,50');
+    expect(form.residual_value).toBe('100,50');
+    const body = toCreateBody({ ...form, cost: '1.289,50', residual_value: '100,5' }, FIELDS, {
+      currency: 'EUR',
+      locale: 'de-DE',
+    });
+    expect(body.purchase_cost).toEqual({ amount_minor: 128950, currency: 'EUR' });
+    expect(body.residual_value).toEqual({ amount_minor: 10050, currency: 'EUR' });
+    expect(
+      validateAssetForm({ ...form, cost: '1,289.50' }, FIELDS, {
+        currency: 'EUR',
+        locale: 'de-DE',
+      }),
+    ).toEqual([{ key: 'cost', problem: 'cost' }]);
   });
 });
 

@@ -14,7 +14,8 @@ import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useT } from '@/i18n';
+import { useI18n, useT } from '@/i18n';
+import { numberInputValue, parseDecimal } from '@/lib/number-input';
 import { useAuth } from '@/lib/auth/auth-context';
 import {
   assetsApi,
@@ -174,8 +175,14 @@ export function VendorsScreen() {
 
 // ---- models -------------------------------------------------------------------------------------------
 
+/** A model's typed residual value in percent, in the person's regional format ("12,5" in de-DE); empty is none. */
+function residualPercent(typed: string, locale: string): number | null {
+  const percent = parseDecimal(typed, locale, 2);
+  return percent === 'invalid' ? null : percent;
+}
+
 export function ModelsScreen() {
-  const t = useT();
+  const { t, locale, formatNumber } = useI18n();
   const models = useModels();
   const manufacturers = useManufacturers();
   const categories = useCategories();
@@ -231,11 +238,11 @@ export function ModelsScreen() {
       kind: 'text',
       hint: t('depreciation.model.residualHint'),
       validate: (value) => {
-        const typed = str(value);
-        if (!typed) return undefined;
-        return /^\d{1,3}(\.\d{1,2})?$/.test(typed) && Number(typed) <= 100
-          ? undefined
-          : t('depreciation.model.residualError');
+        // in the person's regional format (0.8.2): "12,5" in de-DE
+        const percent = parseDecimal(str(value), locale, 2);
+        return percent === 'invalid' || (percent !== null && percent > 100)
+          ? t('depreciation.model.residualError')
+          : undefined;
       },
     },
     { name: 'eol_date', label: t('models.form.eol'), kind: 'date' },
@@ -264,7 +271,7 @@ export function ModelsScreen() {
     default_depreciation_months: str(v.default_depreciation_months)
       ? Number(v.default_depreciation_months)
       : null,
-    residual_percent: str(v.residual_percent) ? Number(v.residual_percent) : null,
+    residual_percent: residualPercent(str(v.residual_percent), locale),
     eol_date: orNull(v.eol_date),
     min_in_stock: str(v.min_in_stock) ? Number(v.min_in_stock) : null,
   });
@@ -345,7 +352,7 @@ export function ModelsScreen() {
             cell: (r) =>
               r.residual_percent == null
                 ? ''
-                : t('depreciation.model.percent', { percent: r.residual_percent }),
+                : t('depreciation.model.percent', { percent: formatNumber(r.residual_percent) }),
           },
         ]}
         fields={fields}
@@ -356,7 +363,10 @@ export function ModelsScreen() {
           manufacturer_id: r?.manufacturer_id ?? '',
           model_number: r?.model_number ?? '',
           default_depreciation_months: r?.default_depreciation_months?.toString() ?? '',
-          residual_percent: r?.residual_percent?.toString() ?? '',
+          residual_percent:
+            r?.residual_percent == null
+              ? ''
+              : numberInputValue(r.residual_percent, locale, r.residual_percent % 1 === 0 ? 0 : 2),
           eol_date: r?.eol_date ?? '',
           min_in_stock: r?.min_in_stock?.toString() ?? '',
         })}

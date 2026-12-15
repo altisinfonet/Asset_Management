@@ -1,4 +1,12 @@
 import type { components } from '@assettracker/api-client';
+import type { Translator } from '@/i18n/translator';
+import {
+  numberExample,
+  numberInputValue,
+  numberProblemText,
+  readNumber,
+  type NumberReading,
+} from './number-input';
 
 /**
  * Money as the contract has it: integer minor units and an ISO 4217 currency (`Money`). Parsing is
@@ -18,30 +26,64 @@ export function minorDigits(currency: string): number {
 }
 
 /**
- * Parse an amount typed by a person ("64", "64.5", "1,250.00"). Returns `null` for an empty
- * field and `'invalid'` for anything that is not a non-negative amount with at most the
- * currency's decimals.
+ * Parse an amount typed by a person in their regional format (`locale`, 0.8.2): "64", "64.5", "1,250.00" in en-IN,
+ * "289,00" or "1.250,50" in de-DE (`readNumber` of `number-input.ts` has the rules). Returns `null` for an empty
+ * field and `'invalid'` for anything that is not a non-negative amount with at most the currency's decimals, or that
+ * could be read two ways; `moneyReading` says why (and `numberProblemText` words it).
  */
-export function parseMoney(input: string, currency: string): Money | null | 'invalid' {
-  const text = input.trim().replace(/[\s,]/g, '');
-  if (!text) return null;
-  const digits = minorDigits(currency);
-  const match = /^(\d{1,12})(?:\.(\d*))?$/.exec(text);
-  if (!match) return 'invalid';
-  const fraction = match[2] ?? '';
-  if (fraction.length > digits) return 'invalid';
-  const whole = Number(match[1]);
-  const minor = Number(fraction.padEnd(digits, '0') || '0');
-  const amount = whole * 10 ** digits + minor;
-  if (!Number.isSafeInteger(amount)) return 'invalid';
-  return { amount_minor: amount, currency };
+export function parseMoney(
+  input: string,
+  currency: string,
+  locale: string,
+): Money | null | 'invalid' {
+  const reading = moneyReading(input, currency, locale);
+  if (reading.kind === 'empty') return null;
+  if (reading.kind === 'error') return 'invalid';
+  return { amount_minor: reading.scaled, currency };
 }
 
-/** The editable text of an amount ("64.00"), for a field that is being edited. */
-export function moneyInputValue(money: Money | null | undefined): string {
+/** How a typed amount reads in `locale`: empty, the amount in minor units (`scaled`), or why it is refused. */
+export function moneyReading(input: string, currency: string, locale: string): NumberReading {
+  return readNumber(input, locale, minorDigits(currency));
+}
+
+/** The message for a typed amount that cannot be read in `locale` (why, with an example), else `undefined`. */
+export function moneyProblemText(
+  t: Translator['t'],
+  input: string,
+  currency: string,
+  locale: string,
+): string | undefined {
+  return numberProblemText(t, moneyReading(input, currency, locale), {
+    locale,
+    currency,
+    decimals: minorDigits(currency),
+  });
+}
+
+/** The message under an amount field that holds no valid amount: why, with an example in the locale's format. */
+export function moneyErrorText(
+  t: Translator['t'],
+  input: string,
+  currency: string,
+  locale: string,
+): string {
+  return (
+    moneyProblemText(t, input, currency, locale) ??
+    t('numberInput.amountInvalid', { example: moneyExample(currency, locale) })
+  );
+}
+
+/** The editable text of an amount in the locale, without grouping ("64.00", "1250,50" in de-DE). */
+export function moneyInputValue(money: Money | null | undefined, locale: string): string {
   if (!money) return '';
   const digits = minorDigits(money.currency);
-  return (money.amount_minor / 10 ** digits).toFixed(digits);
+  return numberInputValue(money.amount_minor / 10 ** digits, locale, digits);
+}
+
+/** An example amount in the locale's format, for a placeholder or a message ("1,234.50", "1.234,50", "1,234"). */
+export function moneyExample(currency: string, locale: string): string {
+  return numberExample(locale, minorDigits(currency));
 }
 
 /** Major units as a number, for `Intl` formatting. */

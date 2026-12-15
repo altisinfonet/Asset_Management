@@ -18,7 +18,7 @@ export const viewsMessages = {
     editTitle: 'Edit view "{name}"',
     editDescription: 'Rename the view, or choose who can use it.',
     saved: 'View "{name}" saved.',
-    renamed: 'View "{name}" saved.',
+    renamed: 'View renamed to "{name}".',
     deleted: 'View deleted.',
     deleteTitle: 'Delete view "{name}"?',
     deleteDescription:

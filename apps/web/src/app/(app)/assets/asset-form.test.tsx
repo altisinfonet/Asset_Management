@@ -35,8 +35,8 @@ describe('AssetFormScreen (create)', () => {
     // one input of the right kind per definition
     expect(within(fields).getByRole('textbox', { name: /^OS version/ })).toBeRequired();
     expect(
-      within(fields).getByRole('spinbutton', { name: 'Screen size (in) (optional)' }),
-    ).toHaveAttribute('max', '20');
+      within(fields).getByRole('textbox', { name: 'Screen size (in) (optional)' }),
+    ).toHaveAttribute('inputmode', 'decimal');
     expect(within(fields).getByRole('checkbox', { name: 'Managed' })).toBeVisible();
     expect(within(fields).getByLabelText('Enrollment date (optional)')).toHaveAttribute(
       'type',
@@ -61,10 +61,7 @@ describe('AssetFormScreen (create)', () => {
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Chromebook');
     await user.type(await screen.findByRole('textbox', { name: /^OS version/ }), 'ChromeOS 126');
-    await user.type(
-      screen.getByRole('spinbutton', { name: 'Screen size (in) (optional)' }),
-      '11.6',
-    );
+    await user.type(screen.getByRole('textbox', { name: 'Screen size (in) (optional)' }), '11.6');
     await user.click(screen.getByRole('checkbox', { name: 'Managed' }));
     await user.click(screen.getByRole('checkbox', { name: 'Charger' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -86,7 +83,7 @@ describe('AssetFormScreen (create)', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     expect(screen.getByText('Who owns or pays for it. Where it is stays Location.')).toBeVisible();
     await pick(/^Department/, /^Mathematics/);
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -101,7 +98,7 @@ describe('AssetFormScreen (create)', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     expect(screen.getByRole('group', { name: 'Depreciation' })).toBeVisible();
     await user.type(screen.getByLabelText(/^Cost/), '500');
     await user.type(screen.getByLabelText(/^Depreciation period/), '36');
@@ -124,7 +121,7 @@ describe('AssetFormScreen (create)', () => {
     const user = userEvent.setup();
     renderApp(<AssetFormScreen kind="new" />);
     await pick(/^Category/, 'Projector');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     const warning = /This is before the purchase date/;
     await user.type(screen.getByLabelText(/^Purchase date/), '2026-03-01');
     await user.type(screen.getByLabelText(/^Warranty ends/), '2025-12-31');
@@ -153,7 +150,7 @@ describe('AssetFormScreen (create)', () => {
     await pick(/^Category/, 'Projector');
     await user.click(screen.getByRole('radio', { name: 'Enter my own' }));
     await user.type(screen.getByRole('textbox', { name: /^Tag/ }), 'PRJ-00001');
-    await user.type(await screen.findByRole('spinbutton', { name: 'Lamp hours (optional)' }), '10');
+    await user.type(await screen.findByRole('textbox', { name: 'Lamp hours (optional)' }), '10');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const tag = screen.getByRole('textbox', { name: /^Tag/ });
     await waitFor(() => expect(tag).toBeInvalid());

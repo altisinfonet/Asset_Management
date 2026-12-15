@@ -40,7 +40,9 @@ export const en: Catalogue = {
   'auth.mfa-enabled.subject': 'Two-factor authentication is now on for your {product} account',
   'auth.mfa-enabled.preheader': 'A second sign-in step was added to your account.',
   'auth.mfa-enabled.intro':
-    'Two-factor authentication ({method}) was turned on for your {product} account{when}.',
+    'Two-factor authentication ({method}) was turned on for your {product} account.',
+  'auth.mfa-enabled.intro.at':
+    'Two-factor authentication ({method}) was turned on for your {product} account on {occurredAt}.',
   'auth.mfa-enabled.warning':
     'If this was not you, sign in and review your security settings right away, or contact your administrator.',
   'auth.mfa-enabled.cta': 'Review security settings',
@@ -163,7 +165,7 @@ export const en: Catalogue = {
     'We issued credit note {number} of {amount} for a refund. The refund reaches your account in 5-7 working days. Your invoices and credit notes are in Settings > Plan and billing > Invoices.',
   'billing.unfinished.title': 'We cancelled your {product} subscription',
   'billing.unfinished.body.refunded':
-    'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and refunded the payment in full; your bank shows it within 5-7 working days. A credit note follows by mail. To start again, sign up once more.',
+    'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and refunded the payment in full; your bank shows it within 5-7 working days. A credit note follows by email. To start again, sign up once more.',
   'billing.unfinished.body.manual':
     'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and will refund the payment in full within a few working days. To start again, sign up once more.',
 };

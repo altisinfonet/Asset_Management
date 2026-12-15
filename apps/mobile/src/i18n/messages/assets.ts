@@ -156,7 +156,7 @@ export const assetsMessages = {
       photo: {
         rejected: 'The photo was rejected by the file check.',
         tooLong:
-          'The virus check took too long. The photo is under the asset’s files; set it as the photo in the web app.',
+          "The virus check took too long. The photo is under the asset's files; set it as the photo in the web app.",
         /** `{error}`: why, when the phone knows. */
         failedWith: 'The photo could not be set: {error}. Add it with Edit in the web app.',
         failed: 'The photo could not be set. Add it with Edit in the web app.',

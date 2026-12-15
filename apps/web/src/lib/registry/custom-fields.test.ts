@@ -32,7 +32,11 @@ describe('custom field values', () => {
     expect(toRaw(def('multiselect'), ['a', 'b'])).toEqual(['a', 'b']);
     expect(toRaw(def('multiselect'), null)).toEqual([]);
 
-    expect(toApiValue(def('number'), '11,6')).toBe(11.6);
+    expect(toApiValue(def('number'), '11.6')).toBe(11.6);
+    // 0.8.2: in the person's regional format
+    expect(toApiValue(def('number'), '11,6', 'de-DE')).toBe(11.6);
+    expect(toApiValue(def('number'), '-1.234,5', 'de-DE')).toBe(-1234.5);
+    expect(toRaw(def('number'), 11.6, 'de-DE')).toBe('11,6');
     expect(toApiValue(def('text'), '  hello ')).toBe('hello');
     expect(toApiValue(def('text'), '   ')).toBeUndefined();
     expect(toApiValue(def('boolean'), false)).toBe(false);
@@ -61,7 +65,9 @@ describe('custom field values', () => {
       expect(validateRaw(d, 'abc')).toEqual({ key: 'number' });
       expect(validateRaw(d, '4')).toEqual({ key: 'min', min: 5 });
       expect(validateRaw(d, '21')).toEqual({ key: 'max', max: 20 });
-      expect(validateRaw(d, '11,6')).toBeUndefined();
+      expect(validateRaw(d, '11.6')).toBeUndefined();
+      expect(validateRaw(d, '11,6', 'de-DE')).toBeUndefined();
+      expect(validateRaw(d, '11,6')).toEqual({ key: 'number' }); // ambiguous in English: refused
     });
 
     it('date, url, email', () => {

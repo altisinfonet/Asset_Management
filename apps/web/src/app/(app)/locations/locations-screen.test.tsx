@@ -163,7 +163,9 @@ describe('LocationsScreen', () => {
     await user.click(within(await tree()).getByRole('treeitem', { name: /^Riverside Elementary/ }));
     await user.click(await screen.findByRole('button', { name: 'Archive' }));
     const dialog = await screen.findByRole('dialog', { name: 'Archive Riverside Elementary?' });
-    expect(within(dialog).getByRole('status')).toHaveTextContent('sublocations');
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      /^It holds \d+ assets?\. It has \d+ sublocations?\. It cannot be archived until they are moved elsewhere\.$/,
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/sublocation/);
   });

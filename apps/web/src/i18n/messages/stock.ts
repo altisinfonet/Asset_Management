@@ -82,7 +82,8 @@ export const stockMessages = {
       accessory: 'No accessory categories yet.',
       consumable: 'No consumable categories yet.',
     },
-    noCategoriesCreate: 'Create one with New category, or under',
+    // {link} is the link to Settings > Categories, its words are settingsCategories
+    noCategoriesCreate: 'Create one with New category, or under {link}.',
     noCategoriesAsk: 'Ask an administrator to add one under Settings > Categories.',
     settingsCategories: 'Settings > Categories',
     newCategory: 'New category',

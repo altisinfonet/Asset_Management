@@ -12,7 +12,7 @@ export const m2Messages = {
     locationPlaceholder: 'Choose a location',
     noLocations: 'No locations to choose from.',
     clearLocation: 'Clear location',
-    personPlaceholder: 'Search people by name or e-mail',
+    personPlaceholder: 'Search people by name or email',
     noPeople: 'No people yet.',
     noPeopleMatch: 'Nobody matches "{query}".',
     clearPerson: 'Clear person',
@@ -106,8 +106,12 @@ export const m2Messages = {
     archiveTitle: 'Archive {name}?',
     archiveDescription:
       'The location is hidden from pickers and lists. A location that still holds assets or other locations cannot be archived.',
-    archiveInUse:
-      'It holds {assets} assets and has {children} sublocations. The archive is refused until they are moved.',
+    // one sentence for the assets, one for the sublocations (each shown when there are any), then archiveRefused
+    archiveInUseAssets_one: 'It holds {count} asset.',
+    archiveInUseAssets_other: 'It holds {count} assets.',
+    archiveInUseChildren_one: 'It has {count} sublocation.',
+    archiveInUseChildren_other: 'It has {count} sublocations.',
+    archiveRefused: 'It cannot be archived until they are moved elsewhere.',
   },
   people: {
     title: 'People',
@@ -115,7 +119,7 @@ export const m2Messages = {
     add: 'Add person',
     addFirst: 'Add the first person',
     search: 'Search',
-    searchPlaceholder: 'Name, e-mail or number',
+    searchPlaceholder: 'Name, email or number',
     tableLabel: 'People',
     loadFailed: 'We could not load the people.',
     emptyTitle: 'No people yet',
@@ -142,7 +146,7 @@ export const m2Messages = {
     },
     columns: {
       name: 'Name',
-      email: 'E-mail',
+      email: 'Email',
       kind: 'Kind',
       department: 'Department',
       employeeRef: 'Number',
@@ -166,14 +170,14 @@ export const m2Messages = {
     form: {
       createTitle: 'Add a person',
       createDescription:
-        'People do not get a login or an e-mail from this. They only appear as someone an asset can be handed to.',
+        'People do not get a login or an email from this. They only appear as someone an asset can be handed to.',
       create: 'Add person',
       editTitle: 'Edit {name}',
       displayName: 'Name',
       firstName: 'First name',
       lastName: 'Last name',
       kind: 'Kind',
-      email: 'E-mail',
+      email: 'Email',
       emailHint: 'Used to tell people apart. Never used to send sign-in mail.',
       phone: 'Phone',
       phoneInvalid:

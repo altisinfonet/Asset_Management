@@ -101,7 +101,7 @@ describe('RepairsScreen', () => {
     await user.clear(cost);
     await user.type(cost, 'oops');
     await user.click(within(dialog).getByRole('button', { name: 'Close repair' }));
-    expect(await within(dialog).findByText('Enter an amount such as 64.00.')).toBeVisible();
+    expect(await within(dialog).findByText('Enter an amount such as 1,234.50.')).toBeVisible();
     await user.clear(cost);
     await user.type(cost, '70.5');
     await user.type(
@@ -203,7 +203,7 @@ describe('RepairsScreen', () => {
     await user.clear(cost);
     await user.type(cost, 'abc');
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
-    expect(await within(dialog).findByText('Enter an amount such as 64.00.')).toBeVisible();
+    expect(await within(dialog).findByText('Enter an amount such as 1,234.50.')).toBeVisible();
     await user.clear(cost);
     await user.type(cost, '39.90');
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));

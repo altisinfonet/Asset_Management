@@ -10,9 +10,13 @@ describe('site settings', () => {
 
   it('defaults to the placeholders until the founder decides (F-25)', () => {
     const config = resolveSiteConfig({});
-    expect(config).toEqual(DEFAULT_SITE_CONFIG);
+    // the API is the app's origin unless set (the edge serves /v1 there)
+    expect(config).toEqual({ ...DEFAULT_SITE_CONFIG, apiUrl: 'http://localhost:3001' });
     expect(config.domain).toBe('assettrack.com');
     expect(config.appUrl).toBe('http://localhost:3001');
+    expect(
+      resolveSiteConfig({ NEXT_PUBLIC_SITE_APP_URL: 'https://app.trackrova.com/' }).apiUrl,
+    ).toBe('https://app.trackrova.com');
   });
 
   it('takes every NEXT_PUBLIC_SITE_* override, tidying the domain and the app URL', () => {
@@ -23,8 +27,10 @@ describe('site settings', () => {
       NEXT_PUBLIC_SITE_SUPPORT_EMAIL: 'help@trackrova.com',
       NEXT_PUBLIC_SITE_COMPANY_NAME: 'Trackrova Private Limited',
       NEXT_PUBLIC_SITE_CONTACT_ADDRESS: 'Kolkata',
+      NEXT_PUBLIC_SITE_API_URL: 'https://api.trackrova.com/',
     });
     expect(config).toMatchObject({
+      apiUrl: 'https://api.trackrova.com',
       productName: 'Trackrova',
       domain: 'trackrova.com',
       appUrl: 'https://app.trackrova.com',

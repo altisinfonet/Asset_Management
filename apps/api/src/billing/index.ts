@@ -103,3 +103,8 @@ export {
 export { ControlPlaneMailer, type ControlPlaneMail } from './control-plane-mailer.js';
 export { CONTRACT_CHECK_JOB, decideContract, runContractCheck } from './contract-check.js';
 export { UNFINISHED_SIGNUPS_JOB, UnfinishedSignupsSweep } from './unfinished-signups.js';
+export {
+  publicPrices,
+  type PublicPrices,
+  PublicPricesController,
+} from './public-prices.controller.js';

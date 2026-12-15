@@ -1263,6 +1263,8 @@ describe.skipIf(!dbEnabled)(
       'get /v1/auth/password-policy': 'public: static policy',
       'get /v1/languages':
         'public: the languages of the product and their switches, no tenant data (ED-87)',
+      'get /v1/public/prices':
+        'public: the list prices and the currency of a country, no tenant data (0.8.1, test/billing/public-prices)',
       'get /v1/operator/languages':
         'operator console (ED-58, ED-87): no tenant credential is accepted, control-plane rows only (test/languages)',
       'patch /v1/operator/languages/:code':

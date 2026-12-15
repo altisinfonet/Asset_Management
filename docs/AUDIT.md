@@ -5498,6 +5498,55 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   workstation database with about 2,800 of them from repeated runs, under load, they passed their 60 s and 30 s
   limits; on a fresh database (as in CI) they pass well inside.
 
+### B.105 The website shows the prices the app charges, in the visitor's currency - 2026-12-15 (unreleased, in 0.8.1)
+
+- **Found by the founder:** the web app charged ₹3,491 a month for Starter (the console's price list, ED-88) while the
+  public website said ₹3,499 (its own `PRICES_INR`, plan decision 34). The website never read the price list.
+- **Scope:** (1) API: `GET /v1/public/prices` (`billing/public-prices.controller.ts`, tag Billing, `getPublicPrices`,
+  public, read-only, no private data): every priced currency (INR first) with Starter and Pro, monthly and yearly, in
+  minor units before tax, `tax` `gst` (INR) or `local`, and the currency of `?country=` (default
+  `BILLING_DEFAULT_COUNTRY`) by `resolveCurrency` over the same rows and exceptions as a checkout (`PriceList.rows()`,
+  `exceptions()`; nothing duplicated, the INR fallback included). `Cache-Control: public, max-age=300` and a weak
+  ETag over the answer (`If-None-Match`: `304`, documented); `Vary: Origin` and `Access-Control-Allow-Origin` only for
+  the origins of the new setting `SITE_URL` (comma list, default `http://localhost:3005`, the site's dev server); a
+  per-address limit through the shared throttle table (`BILLING_PUBLIC_MAX_PER_IP`, its own bucket
+  `public-prices:ip:`). Contract: `[PUBLIC-PRICES]` block of gen.mjs, 369 operations; registered as public in the role
+  matrix, the route and scope replay registries; the web does not call it (no UI action). (2) Website: `apiUrl`
+  (`NEXT_PUBLIC_SITE_API_URL`, default the app's URL where the edge serves `/v1`); `src/lib/live-prices.ts` (the
+  country from `navigator.languages`, the fetch with a 5-second timeout and a shape check, the choice of currency, the
+  stored choice in `localStorage` behind try/catch, `Intl` formatting in the page language) and
+  `src/components/live-prices.tsx` (`<LivePrices>` context, `PlanPrice`, `TaxNote`, `CurrencySwitcher`) on the
+  pricing page and the home page's plans. The static HTML carries the `PRICES_INR` fallback, swapped in place when the
+  answer arrives (same elements, the switcher always present: disabled with one currency), so a price is never empty
+  and nothing moves. New texts (`prices.*`, `pricing.taxNoteLocal`) and changed ones (per-period words without
+  "+ GST", the pricing lead and meta description, the FAQ on tax) in en, hi, es, fr and de (आप, usted, vous with
+  non-breaking spaces, Sie).
+- **Decisions:** (a) the visitor's country is the region of the browser language, sent to the API, which applies the
+  checkout's rule; no IP geolocation (no third party, no personal data); (b) the visitor may switch to any priced
+  currency (shown only, the checkout still charges the billing country's currency); (c) "+ GST" only after INR prices;
+  other currencies say "Prices before tax; local taxes are added at checkout" (no promise about the Merchant of
+  Record); (d) no build-time fetch: the fallback stays the reviewed `PRICES_INR` and the live list is at most 5
+  minutes old; (e) the site's edge has no Content-Security-Policy with `connect-src` today (neither the web app's
+  `EDGE_CSP` nor the Caddyfile copy in ADR 0002 restricts connections), so nothing blocks the call; a future policy
+  for the site must allow `apiUrl` (said in `site.config.ts`); (f) the legal draft of the terms still says "Indian
+  rupees, plus GST": left for the lawyer (international terms are step 5).
+- **Security review:** the answer holds only the supplier's list prices and the currency rules' outcome for the asked
+  country (no organisation data, no provider details); the query is validated (two letters, else `400`); CORS is an
+  allow-list (no wildcard, no credentials); the browser call sends no cookies (`credentials: 'omit'`); the answer is
+  shape-checked before use and rendered as text by React; per-address limiting protects the identity pool from a
+  flood (each answer is two small selects). gitleaks clean.
+- **Tests:** API unit `public-prices.test.ts` (3: the list, INR first with GST, nulls; the country's currency by the
+  default, the exception and the INR fallback; `SITE_URL` origins); API e2e `public-prices.e2e.test.ts` (5, direct and
+  through PgBouncer: the prices equal the operator's rows, the currency of an exception country and of an unpriced one
+  equals `PriceList.forCountry`, `400` on a bad country, cache headers, ETag and `304`, CORS for the site's origins
+  only, the limit with `Retry-After` and the CORS header on the `429`); site unit `live-prices.test.ts` (6) and
+  `pricing-table.test.tsx` (7: fallback while the API is down, the swap to the console's ₹3,491, the country's
+  currency without GST, the switcher remembered, a remembered choice, no storage, German); site Playwright
+  `prices.spec.ts` (6, mocked API: INR + GST with axe, the switcher kept after a reload and followed by the home page,
+  API down and `429` keep the fallback, German euros with axe, dollars at phone width); `site.spec.ts` blocks the API
+  so its fallback checks stay deterministic. Screenshots of the pricing page in INR (en), EUR (de) and USD (en-US)
+  reviewed.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

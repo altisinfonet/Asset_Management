@@ -63,6 +63,9 @@ info:
     ## Prices and the choice of provider (0.8.0, ED-88)
     Prices are kept by the operator per plan, billing period and currency (before tax); the customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator's exception; INR while that currency has no price). An increase reaches existing subscriptions after a 30-day notice; a decrease at the next renewal. A checkout offers the providers the operator enabled for the currency and country (`payment_providers`, the first preselected); the customer chooses one (`provider_id`). Renewals and refunds stay with the provider that holds the saved payment method.
 
+    ## Public prices (0.8.1)
+    `GET /v1/public/prices` answers the list prices per plan, billing period and currency (minor units, before tax) and the currency a country pays in, without a sign-in; the public website shows them in the visitor's currency. Cached for 5 minutes.
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -30355,6 +30358,108 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/plan/subscription/cancel" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/public/prices:
+    get:
+      tags:
+        - Billing
+      operationId: getPublicPrices
+      summary: The public price list
+      description: "[0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console's **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor's browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website's origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address: `BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES`, counted apart from the payment URLs; over it `429 too-many-requests` with `Retry-After`."
+      security: []
+      parameters:
+        - name: country
+          in: query
+          description: "ISO 3166-1 alpha-2 country (any letter case), e.g. the region of the visitor's browser language: `currency` is the one a checkout from it pays in. Left out: the server's default country."
+          schema:
+            type: string
+            pattern: ^[A-Za-z]{2}$
+            examples:
+              - DE
+        - name: If-None-Match
+          in: header
+          required: false
+          description: "The `ETag` of a cached copy: unchanged, the answer is `304` with no body."
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        "200":
+          description: The price list and the country's currency.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              description: 'Weak entity tag of this answer (`W/"<hash>"`): send it back as `If-None-Match` to revalidate a cached copy.'
+              schema:
+                type: string
+                examples:
+                  - W/"example-prices-1"
+            Cache-Control:
+              description: Always `public, max-age=300`.
+              schema:
+                type: string
+                examples:
+                  - public, max-age=300
+            Access-Control-Allow-Origin:
+              description: The request's `Origin` when it is one of the website's (`SITE_URL`); absent otherwise.
+              schema:
+                type: string
+                examples:
+                  - https://assettrack.com
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicPrices"
+              example:
+                country: DE
+                currency: EUR
+                fallback_currency: INR
+                currencies:
+                  - currency: INR
+                    tax: gst
+                    prices:
+                      starter:
+                        monthly: 349900
+                        yearly: 3499000
+                      pro:
+                        monthly: 1099900
+                        yearly: 10999000
+                  - currency: EUR
+                    tax: local
+                    prices:
+                      starter:
+                        monthly: 3900
+                        yearly: 39000
+                      pro:
+                        monthly: 11900
+                        yearly: null
+        "304":
+          description: "Not modified: the cached copy (its `ETag` sent as `If-None-Match`) is current. No body."
+          headers:
+            ETag:
+              description: 'Weak entity tag of this answer (`W/"<hash>"`): send it back as `If-None-Match` to revalidate a cached copy.'
+              schema:
+                type: string
+                examples:
+                  - W/"example-prices-1"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: curl -X GET "$AT_BASE_URL/v1/public/prices"
   /v1/repairs:
     get:
       tags:
@@ -57605,6 +57710,112 @@ components:
           type: boolean
           description: 'Show it as "beta" (a machine translation not yet reviewed; English: never, `true` is `422`).'
       additionalProperties: false
+    PublicCurrencyPrices:
+      type: object
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+        tax:
+          type: string
+          enum:
+            - gst
+            - local
+          description: "What is added on top at checkout: `gst` GST (18 %) for customers in India (INR); `local` the local tax of the customer's country, if any. Clients must accept values they do not know."
+        prices:
+          type: object
+          properties:
+            starter:
+              type: object
+              properties:
+                monthly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  examples:
+                    - 349900
+                  description: "Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency."
+                yearly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  examples:
+                    - 349900
+                  description: "Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency."
+              required:
+                - monthly
+                - yearly
+            pro:
+              type: object
+              properties:
+                monthly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  examples:
+                    - 349900
+                  description: "Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency."
+                yearly:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  maximum: 100000000000
+                  examples:
+                    - 349900
+                  description: "Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency."
+              required:
+                - monthly
+                - yearly
+          required:
+            - starter
+            - pro
+      required:
+        - currency
+        - tax
+        - prices
+      description: The list prices of one currency (0.8.1).
+    PublicPrices:
+      type: object
+      properties:
+        country:
+          type: string
+          pattern: ^[A-Z]{2}$
+          examples:
+            - IN
+          description: "The country the `currency` is for: the `country` asked (upper case), else the server's default country (`BILLING_DEFAULT_COUNTRY`)."
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+          description: "The currency a checkout from `country` pays in, by the checkout's own rule (ED-88): the operator's exception for the country, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`."
+        fallback_currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - INR
+          description: The currency paid while a country's own currency has no price at all (INR).
+        currencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCurrencyPrices"
+          maxItems: 200
+          description: Every currency with at least one price, INR first, then by code.
+      required:
+        - country
+        - currency
+        - fallback_currency
+        - currencies
+      description: "The public price list (0.8.1): the operator's list prices (the console's Prices page) and the currency of a country."
 x-problem-codes:
   bad-request:
     status:

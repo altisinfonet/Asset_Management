@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { appLinks } from '@site/config';
 import type { Interval, PlanKey } from '@/lib/plans';
+import { PlanPrice } from './live-prices';
 import { buttonClass, Check } from './ui';
 
 /** A plan as the table shows it, its texts already in the page's language (built by `pricingTableProps`). */
@@ -11,10 +12,8 @@ export interface PricingPlanView {
   key: PlanKey;
   name: string;
   summary: string;
-  /** The formatted price per period; null = free (Free) or by agreement (Enterprise). */
-  price: Record<Interval, string> | null;
-  /** The formatted price of the Free plan (₹0). */
-  zero: string;
+  /** A paid plan (Starter, Pro): its price comes from the live price list (`<LivePrices>` around the table). */
+  paid: boolean;
   byAgreement: boolean;
   /** The button of a paid plan ("Choose Starter"). */
   choose: string;
@@ -29,12 +28,18 @@ export interface PricingTableLabels {
   switchNote: string;
   perMonth: string;
   perYear: string;
+  /** "+ GST" after an INR price. */
+  plusGst: string;
+  notAvailable: string;
   forever: string;
   contactUs: string;
   startFree: string;
 }
 
-/** The four plans with the Monthly / Yearly switch (prices before GST). */
+/**
+ * The four plans with the Monthly / Yearly switch. The prices are the live price list's, in the visitor's currency,
+ * before tax (src/components/live-prices.tsx: it must be inside `<LivePrices>`).
+ */
 export function PricingTable({
   plans,
   labels,
@@ -87,19 +92,19 @@ export function PricingTable({
               <p className="mt-4" data-testid={`price-${plan.key}`}>
                 {plan.byAgreement ? (
                   <span className="text-3xl font-semibold">{labels.contactUs}</span>
-                ) : plan.price ? (
-                  <>
-                    <span className="text-3xl font-semibold">{plan.price[interval]}</span>
-                    <span className="whitespace-nowrap text-base text-muted">
-                      {' '}
-                      {interval === 'monthly' ? labels.perMonth : labels.perYear}
-                    </span>
-                  </>
                 ) : (
-                  <>
-                    <span className="text-3xl font-semibold">{plan.zero}</span>
-                    <span className="text-base text-muted"> {labels.forever}</span>
-                  </>
+                  <PlanPrice
+                    plan={
+                      plan.paid && plan.key !== 'free' && plan.key !== 'enterprise'
+                        ? plan.key
+                        : 'free'
+                    }
+                    interval={interval}
+                    labels={labels}
+                    amountClassName="text-3xl font-semibold"
+                    suffixClassName="text-base text-muted"
+                    forever={labels.forever}
+                  />
                 )}
               </p>
               {plan.byAgreement ? (
@@ -111,7 +116,7 @@ export function PricingTable({
                   href={appLinks.signup}
                   className={`${buttonClass(featured ? 'primary' : 'secondary')} mt-6`}
                 >
-                  {plan.price ? plan.choose : labels.startFree}
+                  {plan.paid ? plan.choose : labels.startFree}
                 </a>
               )}
               <ul className="mt-6 flex flex-col gap-2.5 text-base">

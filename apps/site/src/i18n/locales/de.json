@@ -83,7 +83,7 @@
     },
     "plansTitle": "Tarife, die nur aktive Assets zählen",
     "plansLead": "Unbegrenzt viele Benutzer und die API in jedem Tarif. Ausgemusterte, entsorgte und archivierte Assets zählen nie.",
-    "perMonthGst": "pro Monat + GST",
+    "perMonth": "pro Monat",
     "assetsUpTo": "Bis zu {assets} aktive Assets",
     "assetsOrMore": "{assets}+ aktive Assets",
     "comparePlans": "Tarife vergleichen",
@@ -119,8 +119,8 @@
         "a": "Ja. Die REST-API und die Webhooks sind in jedem Tarif enthalten, auch in Free; nur die Zahl der Anfragen pro Minute steigt mit dem Tarif."
       },
       "gst": {
-        "q": "Sind die Preise inklusive GST?",
-        "a": "Nein. Die Preise sind in indischen Rupien ohne GST angegeben; die GST wird beim Bezahlen hinzugerechnet. Bei jährlicher Zahlung kostet ein Jahr etwa zehn Monatspreise."
+        "q": "Sind die Preise inklusive Steuern?",
+        "a": "Nein. Die Preise werden ohne Steuern angezeigt: In Indien wird beim Bezahlen die GST (18 %) hinzugerechnet, anderswo die jeweilige lokale Steuer. Bei jährlicher Zahlung kostet ein Jahr etwa zehn Monatspreise."
       }
     }
   },
@@ -251,12 +251,13 @@
   },
   "pricing": {
     "metaTitle": "Preise",
-    "metaDescription": "Die Tarife Free, Starter, Pro und Enterprise nach aktiven Assets, mit unbegrenzt vielen Benutzern und der API in jedem Tarif. Preise in Rupien ohne GST.",
+    "metaDescription": "Die Tarife Free, Starter, Pro und Enterprise nach aktiven Assets, mit unbegrenzt vielen Benutzern und der API in jedem Tarif. Preise ohne Steuern, in Ihrer Währung.",
     "eyebrow": "Preise",
     "title": "Einfache Tarife nach aktiven Assets",
-    "lead": "Starten Sie kostenlos und wechseln Sie nach oben, wenn Sie mehr Geräte haben. Die Preise sind in indischen Rupien ohne GST angegeben.",
+    "lead": "Starten Sie kostenlos und wechseln Sie nach oben, wenn Sie mehr Geräte haben. Die Preise werden in Ihrer Währung ohne Steuern angezeigt.",
     "plansHeading": "Tarife",
     "gstNote": "Die GST (18 %) wird beim Bezahlen hinzugerechnet. Die Preise sind bis zum öffentlichen Start vorläufig. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
+    "taxNoteLocal": "Die Preise verstehen sich ohne Steuern; lokale Steuern werden beim Bezahlen hinzugerechnet. Die Preise sind bis zum öffentlichen Start vorläufig. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
     "includedHeading": "In jedem Tarif",
     "points": {
       "active": {
@@ -282,11 +283,18 @@
       "yearly": "Jährlich",
       "yearlyNote": "Jährlich: etwa zwei Monate gratis.",
       "switchNote": "Wechseln Sie zur jährlichen Zahlung und erhalten Sie etwa zwei Monate gratis.",
-      "perMonth": "pro Monat + GST",
-      "perYear": "pro Jahr + GST",
+      "perMonth": "pro Monat",
+      "perYear": "pro Jahr",
       "forever": "dauerhaft",
       "choose": "{plan} wählen"
     }
+  },
+  "prices": {
+    "currency": "Währung",
+    "plusGst": "+ GST",
+    "notAvailable": "In dieser Währung nicht verfügbar",
+    "noteGst": "Preise ohne GST; die GST (18 %) wird beim Bezahlen hinzugerechnet.",
+    "noteLocal": "Preise ohne Steuern; lokale Steuern werden beim Bezahlen hinzugerechnet."
   },
   "plans": {
     "free": {

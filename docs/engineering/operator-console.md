@@ -269,6 +269,10 @@ here, not in the code, and a change needs no release ([payments.md section 3](pa
   refused), where a **preview** shows what a customer of a country and currency is offered, in order.
 - Audited: `operator.billing.prices_updated` (each change before and after, the notices; `failed` for a wrong code) and
   `operator.billing.currency_rules_updated` (the exceptions before and after).
+- **The public website follows this page** (0.8.1): its pricing page and the home page's plans read the same list
+  (`GET /v1/public/prices`, cached for 5 minutes), so a change here, a new currency or a currency exception shows on the
+  website **within 5 minutes**, in the visitor's currency, with no website release. The website's own rupee prices
+  (`PRICES_INR` in `apps/site/site.config.ts`) are only what it shows when the API cannot be reached.
 
 ## 6b. Sign-ups (ED-78)
 

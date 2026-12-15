@@ -15538,6 +15538,45 @@
             }
           },
           "response": []
+        },
+        {
+          "id": "d8f2e66f-3a7c-4b92-afab-f0be4fa821eb",
+          "name": "The public price list",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "",
+                "description": "The `ETag` of a cached copy: unchanged, the answer is `304` with no body.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/public/prices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "public",
+                "prices"
+              ],
+              "query": [
+                {
+                  "key": "country",
+                  "value": "DE",
+                  "description": "ISO 3166-1 alpha-2 country (any letter case), e.g. the region of the visitor's browser language: `currency` is the one a checkout from it pays in. Left out: the server's default country.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "[0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console's **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor's browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website's origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address: `BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES`, counted apart from the payment URLs; over it `429 too-many-requests` with `Retry-After`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
         }
       ]
     },

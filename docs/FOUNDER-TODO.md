@@ -215,6 +215,12 @@ The lawyer and the pictures take the longest.
       online.
 - [ ] **The lawyer:** privacy policy and terms for every market (GDPR, UK GDPR, India's DPDP Act), the data processing
       agreement for business customers, the cookie notice (step 5).
+- [ ] **The website follows the console's Prices page** (0.8.1): the pricing page and the home page's plans show the
+      prices you set in the operator console (**Prices**) within 5 minutes, in the visitor's currency, with no
+      website release; the rupee prices in `apps/site/site.config.ts` (`PRICES_INR`) are only shown when the API
+      cannot be reached, so keep them close to the console's INR prices. When the website goes online, set `SITE_URL`
+      on the API to the website's address (for example `https://assettrack.com,https://www.assettrack.com`) and build
+      the website with `NEXT_PUBLIC_SITE_API_URL` if the API is not at the app's address.
 - [ ] **Prices in other currencies** (USD, EUR, GBP at least) for Starter and Pro, monthly and yearly (0.8.0, ED-88:
       you set them yourself in the operator console, **Prices**, with your authenticator code; nothing is set yet, and
       until a currency has prices its customers pay in INR). My proposal, before tax (reasons and sources in AUDIT

@@ -83,7 +83,7 @@
     },
     "plansTitle": "Planes que solo cuentan los activos en uso",
     "plansLead": "Usuarios ilimitados y la API en todos los planes. Los activos retirados, dados de baja y archivados nunca cuentan.",
-    "perMonthGst": "al mes + GST",
+    "perMonth": "al mes",
     "assetsUpTo": "Hasta {assets} activos en uso",
     "assetsOrMore": "{assets}+ activos en uso",
     "comparePlans": "Comparar los planes",
@@ -119,8 +119,8 @@
         "a": "Sí. La API REST y los webhooks están en todos los planes, incluido Free; solo el número de solicitudes por minuto aumenta con el plan."
       },
       "gst": {
-        "q": "¿Los precios incluyen el GST?",
-        "a": "No. Los precios están en rupias indias sin GST, que se añade al pagar. El pago anual cuesta aproximadamente diez meses del precio mensual."
+        "q": "¿Los precios incluyen impuestos?",
+        "a": "No. Los precios se muestran antes de impuestos: en la India se añade el GST (18 %) al pagar; en otros países, el impuesto local que corresponda. El pago anual cuesta aproximadamente diez meses del precio mensual."
       }
     }
   },
@@ -251,12 +251,13 @@
   },
   "pricing": {
     "metaTitle": "Precios",
-    "metaDescription": "Planes Free, Starter, Pro y Enterprise según los activos en uso, con usuarios ilimitados y la API en todos los planes. Precios en rupias sin GST.",
+    "metaDescription": "Planes Free, Starter, Pro y Enterprise según los activos en uso, con usuarios ilimitados y la API en todos los planes. Precios antes de impuestos, en su moneda.",
     "eyebrow": "Precios",
     "title": "Planes sencillos según los activos en uso",
-    "lead": "Empiece gratis y cambie de plan cuando tenga más equipos. Los precios están en rupias indias, sin GST.",
+    "lead": "Empiece gratis y cambie de plan cuando tenga más equipos. Los precios se muestran en su moneda, antes de impuestos.",
     "plansHeading": "Planes",
     "gstNote": "El GST (18 %) se añade al pagar. Los precios son provisionales hasta el lanzamiento público. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
+    "taxNoteLocal": "Los precios son antes de impuestos; los impuestos locales se añaden al pagar. Los precios son provisionales hasta el lanzamiento público. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
     "includedHeading": "En todos los planes",
     "points": {
       "active": {
@@ -282,11 +283,18 @@
       "yearly": "Anual",
       "yearlyNote": "Anual: unos dos meses gratis.",
       "switchNote": "Cambie a anual para obtener unos dos meses gratis.",
-      "perMonth": "al mes + GST",
-      "perYear": "al año + GST",
+      "perMonth": "al mes",
+      "perYear": "al año",
       "forever": "para siempre",
       "choose": "Elegir {plan}"
     }
+  },
+  "prices": {
+    "currency": "Moneda",
+    "plusGst": "+ GST",
+    "notAvailable": "No disponible en esta moneda",
+    "noteGst": "Precios sin GST; el GST (18 %) se añade al pagar.",
+    "noteLocal": "Precios antes de impuestos; los impuestos locales se añaden al pagar."
   },
   "plans": {
     "free": {

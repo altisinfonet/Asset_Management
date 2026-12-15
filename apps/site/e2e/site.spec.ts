@@ -18,6 +18,12 @@ const PAGES = [
   { path: '/delete-account/', h1: `Delete your ${siteConfig.productName} account` },
 ] as const;
 
+// The live prices (0.8.1) are e2e/prices.spec.ts's: here the API is unreachable, so every page shows the build-time
+// fallback prices (PRICES_INR) whatever runs on the developer's machine.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/v1/public/prices**', (route) => route.abort());
+});
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme, viewport: { width: 1280, height: 900 } });
@@ -118,7 +124,9 @@ test('theme toggle: Dark and Light are kept after a reload, System follows the O
   await expect(html).not.toHaveAttribute('data-theme', /.*/);
 });
 
-test('pricing: monthly and yearly prices before GST, Enterprise by agreement', async ({ page }) => {
+test('pricing: the fallback prices monthly and yearly before GST, Enterprise by agreement', async ({
+  page,
+}) => {
   await page.goto('/pricing/');
   await expect(page.getByTestId('price-free')).toContainText('₹0');
   await expect(page.getByTestId('price-starter')).toHaveText('₹3,499 a month + GST');

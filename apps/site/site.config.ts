@@ -12,6 +12,8 @@
  *   NEXT_PUBLIC_SITE_SUPPORT_EMAIL   supportEmail
  *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal drafts
  *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
+ *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.trackrova.com" (no trailing slash; default:
+ *                                                     the app's URL, where the edge serves the API under /v1)
  *
  * Example: `NEXT_PUBLIC_SITE_PRODUCT_NAME=Trackrova pnpm --filter @assettracker/site build`.
  */
@@ -23,6 +25,13 @@ export interface SiteConfig {
   domain: string;
   /** The web app's base URL: sign-up is `${appUrl}/signup`, sign-in `${appUrl}/login`. */
   appUrl: string;
+  /**
+   * The API's base URL as the visitor's browser reaches it: the pricing pages read the live prices from
+   * `${apiUrl}/v1/public/prices` (0.8.1). Empty: the app's URL (the edge serves the API under the app's origin). The
+   * API answers CORS to the website's origin (its `SITE_URL` setting), and any Content-Security-Policy the website's
+   * edge sends must allow this origin in `connect-src`.
+   */
+  apiUrl: string;
   /** The support mailbox (contact page, legal drafts, delete-account page). */
   supportEmail: string;
   /** The legal entity that runs the service (footer copyright, privacy policy, terms). */
@@ -43,6 +52,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   productName: 'Asset Tracker',
   domain: 'assettrack.com',
   appUrl: 'http://localhost:3001',
+  apiUrl: '',
   supportEmail: 'support@assettrack.com',
   companyName: '[Company name]',
   contactAddress: '[Registered address]',
@@ -58,6 +68,7 @@ export interface SiteEnv {
   NEXT_PUBLIC_SITE_SUPPORT_EMAIL?: string | undefined;
   NEXT_PUBLIC_SITE_COMPANY_NAME?: string | undefined;
   NEXT_PUBLIC_SITE_CONTACT_ADDRESS?: string | undefined;
+  NEXT_PUBLIC_SITE_API_URL?: string | undefined;
 }
 
 const pick = (value: string | undefined, fallback: string) => value?.trim() || fallback;
@@ -67,13 +78,15 @@ export function resolveSiteConfig(
   env: SiteEnv,
   base: SiteConfig = DEFAULT_SITE_CONFIG,
 ): SiteConfig {
+  const appUrl = pick(env.NEXT_PUBLIC_SITE_APP_URL, base.appUrl).replace(/\/+$/, '');
   return {
     ...base,
     productName: pick(env.NEXT_PUBLIC_SITE_PRODUCT_NAME, base.productName),
     domain: pick(env.NEXT_PUBLIC_SITE_DOMAIN, base.domain)
       .replace(/^https?:\/\//, '')
       .replace(/\/+$/, ''),
-    appUrl: pick(env.NEXT_PUBLIC_SITE_APP_URL, base.appUrl).replace(/\/+$/, ''),
+    appUrl,
+    apiUrl: pick(env.NEXT_PUBLIC_SITE_API_URL, base.apiUrl || appUrl).replace(/\/+$/, ''),
     supportEmail: pick(env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL, base.supportEmail),
     companyName: pick(env.NEXT_PUBLIC_SITE_COMPANY_NAME, base.companyName),
     contactAddress: pick(env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS, base.contactAddress),
@@ -88,6 +101,7 @@ export const siteConfig: SiteConfig = resolveSiteConfig({
   NEXT_PUBLIC_SITE_SUPPORT_EMAIL: process.env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL,
   NEXT_PUBLIC_SITE_COMPANY_NAME: process.env.NEXT_PUBLIC_SITE_COMPANY_NAME,
   NEXT_PUBLIC_SITE_CONTACT_ADDRESS: process.env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS,
+  NEXT_PUBLIC_SITE_API_URL: process.env.NEXT_PUBLIC_SITE_API_URL,
 });
 
 /** The site's own origin, e.g. `https://assettrack.com`. */
@@ -104,9 +118,12 @@ export const appLinks = {
 };
 
 /**
- * Prices of the card plans, in rupees before GST (18 %, added at checkout). PROVISIONAL: plan decision 34 of
- * docs/02_product_plan.md (2026-12-10), to be validated with design partners (F-23). The app reads the live prices
- * from Razorpay; this copy is for the website only, and `src/lib/plans.test.ts` checks it against decision 34.
+ * The FALLBACK prices of the card plans, in rupees before GST (18 %, added at checkout): plan decision 34 of
+ * docs/02_product_plan.md (2026-12-10), the prices the price list was seeded with. Since 0.8.1 the website shows the
+ * prices the app charges: the visitor's browser reads the operator's price list (the console's Prices page,
+ * `GET /v1/public/prices` at `apiUrl`) and shows it in the visitor's currency. These rupee prices are only what the
+ * page shows before that answer arrives (they are in the static HTML) and when the API cannot be reached; keep them
+ * near the console's INR prices. `src/lib/plans.test.ts` checks them against decision 34.
  * Plan LIMITS are not here: they come from the API's plan table (src/lib/plans.ts, checked by the same test).
  */
 export const PRICES_INR = {

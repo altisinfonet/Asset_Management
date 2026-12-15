@@ -1,11 +1,13 @@
 import { PRICES_INR } from '@site/config';
 import { getTranslator, type SiteTranslator } from '@/i18n';
+import { fallbackPrices } from '@/lib/live-prices';
 
 /**
  * The plans as the pricing page shows them. The LIMITS mirror the API's plan table, the one place in the code that
  * says what each plan includes: apps/api/src/control-plane/plans.ts (`PLANS`, M6-BILL-02, ED-77). `plans.test.ts`
  * imports that table and fails when a number here differs, so change a plan there first, then here.
- * Prices: `PRICES_INR` in site.config.ts (provisional, plan decision 34).
+ * Prices: the app's live price list in the visitor's currency (src/lib/live-prices.ts, 0.8.1); `PRICES_INR` of
+ * site.config.ts is the build-time fallback the static pages show first.
  */
 export type PlanKey = 'free' | 'starter' | 'pro' | 'enterprise';
 export type Interval = 'monthly' | 'yearly';
@@ -28,7 +30,7 @@ export interface SitePlan {
   locationScoping: boolean;
   /** SAML single sign-on: no, a paid add-on, or included. */
   saml: 'no' | 'addon' | 'included';
-  /** Rupees before GST; null = free (Free) or by agreement (Enterprise). */
+  /** The fallback price in rupees before GST (PRICES_INR); null = free (Free) or by agreement (Enterprise). */
   price: Record<Interval, number> | null;
   byAgreement: boolean;
 }
@@ -140,7 +142,7 @@ export function planLines(plan: SitePlan, tr: SiteTranslator = getTranslator('en
 
 /** The pricing table's plans and labels in the translator's language (src/components/pricing-table.tsx). */
 export function pricingTableProps(tr: SiteTranslator) {
-  const { t, inr } = tr;
+  const { t } = tr;
   return {
     contactHref: tr.path('/contact/'),
     labels: {
@@ -151,6 +153,8 @@ export function pricingTableProps(tr: SiteTranslator) {
       switchNote: t('pricing.table.switchNote'),
       perMonth: t('pricing.table.perMonth'),
       perYear: t('pricing.table.perYear'),
+      plusGst: t('prices.plusGst'),
+      notAvailable: t('prices.notAvailable'),
       forever: t('pricing.table.forever'),
       contactUs: t('common.contactUs'),
       startFree: t('common.startFree'),
@@ -161,14 +165,16 @@ export function pricingTableProps(tr: SiteTranslator) {
         key: plan.key,
         name,
         summary: t(`plans.${plan.key}.summary`),
-        price: plan.price
-          ? { monthly: inr(plan.price.monthly), yearly: inr(plan.price.yearly) }
-          : null,
-        zero: inr(0),
+        paid: plan.price !== null,
         byAgreement: plan.byAgreement,
         choose: t('pricing.table.choose', { plan: name }),
         lines: planLines(plan, tr),
       };
     }),
   };
+}
+
+/** The build-time fallback of the live prices: `PRICES_INR` (site.config.ts) as a price list. */
+export function fallbackPriceList() {
+  return fallbackPrices(PRICES_INR);
 }

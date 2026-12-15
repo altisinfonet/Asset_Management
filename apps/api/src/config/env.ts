@@ -489,6 +489,24 @@ const envSchema = z
      * a provider sends a few webhooks per payment (3,000 in 15 minutes is more than three a second, all day).
      */
     BILLING_PUBLIC_MAX_PER_IP: z.coerce.number().int().min(1).max(1_000_000).default(3000),
+    /**
+     * 0.8.1: the public website's origin(s), comma-separated (`https://assettrack.com,https://www.assettrack.com`):
+     * the public price list (`GET /v1/public/prices`) answers CORS (`Access-Control-Allow-Origin`) to these only, so
+     * the website (another origin, a static export with no server) reads the prices the app charges. Each entry is a
+     * URL; only its origin counts. Default: the website's development server.
+     */
+    SITE_URL: z
+      .string()
+      .default('http://localhost:3005')
+      .refine(
+        (v) =>
+          v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .every((s) => URL.canParse(s) && /^https?:$/.test(new URL(s).protocol)),
+        'a comma-separated list of http(s) URLs',
+      ),
     /** Days after a contract's end (without renewal) before the Free limits apply; an organisation may have its own. */
     PLAN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(14),
     /** Days before a contract's end on which the operators are reminded (comma list). */
@@ -607,6 +625,18 @@ export function paymentMode(
 /** The reminder days of PLAN_REMINDER_DAYS, largest first, without duplicates. */
 export function planReminderDays(config: Pick<AppConfig, 'PLAN_REMINDER_DAYS'>): number[] {
   return [...new Set(config.PLAN_REMINDER_DAYS.split(',').map(Number))].sort((a, b) => b - a);
+}
+
+/** The origins of SITE_URL (`https://assettrack.com`), for the public price list's CORS answer. */
+export function siteOrigins(config: Pick<AppConfig, 'SITE_URL'>): string[] {
+  return [
+    ...new Set(
+      config.SITE_URL.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s) => new URL(s).origin),
+    ),
+  ];
 }
 
 export class ConfigError extends Error {

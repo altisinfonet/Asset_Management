@@ -121,11 +121,23 @@ describe.skipIf(!dbEnabled || !env.identityUrl)(`the sign-in role app_identity (
       ]) {
         expect(await sqlState(c.query(`select count(*) from app.${table}`)), table).toBe('42501');
       }
-      for (const table of OPERATOR_TABLES) {
+      for (const table of OPERATOR_TABLES.filter((t) => t !== 'operator_account')) {
         expect(await sqlState(c.query(`select count(*) from identity.${table}`)), table).toBe(
           '42501',
         );
       }
+      // an operator account: its id and status only (a support session needs an active operator, AUDIT B.109),
+      // never a credential, an email or a name; never written
+      await c.query('select id, status from identity.operator_account limit 1');
+      for (const column of ['password_hash', 'totp_secret_encrypted', 'email', 'display_name']) {
+        expect(
+          await sqlState(c.query(`select ${column} from identity.operator_account limit 1`)),
+          column,
+        ).toBe('42501');
+      }
+      expect(
+        await sqlState(c.query(`update identity.operator_account set status = 'active'`)),
+      ).toBe('42501');
       // the security log is written blind
       expect(await sqlState(c.query('select count(*) from identity.security_event'))).toBe('42501');
       // the directory: status only (suspend / reactivate), never the slug, never a new row

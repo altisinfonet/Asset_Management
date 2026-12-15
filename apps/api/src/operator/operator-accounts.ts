@@ -128,6 +128,13 @@ export async function resetOperatorAccount(
       'update identity.operator_session set revoked_at = now() where operator_id = $1 and revoked_at is null',
       [id],
     );
+    // the support sessions started with the old credentials end at once too, as on `operator:disable` (security
+    // review 2026-12-16, AUDIT B.109): a reset answers a leaked password or a lost phone
+    await client.query(
+      `update identity.support_session_lookup set ended_at = now(), end_reason = 'operator_signed_out'
+        where operator_id = $1 and ended_at is null`,
+      [id],
+    );
     await client.query('commit');
   } catch (err) {
     await client.query('rollback');

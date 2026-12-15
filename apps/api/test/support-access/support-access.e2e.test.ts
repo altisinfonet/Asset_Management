@@ -1,7 +1,9 @@
 import 'reflect-metadata';
 import pino from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SUPPORT_DENIED_PERMISSIONS } from '../../src/auth/index.js';
+import { PasswordService, SUPPORT_DENIED_PERMISSIONS } from '../../src/auth/index.js';
+import { withOwnerClient } from '../../src/db/maintenance.js';
+import { resetOperatorAccount } from '../../src/operator/index.js';
 import { OutboxRelay, OutboxSubscribers } from '../../src/outbox/index.js';
 import { SupportAccessService } from '../../src/support-access/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
@@ -558,6 +560,48 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       expect((await manager.client.post('/v1/settings/support-access', {})).status).toBe(403);
       const bad = await A.admin.post('/v1/settings/support-access', { duration: '2d' });
       expect(bad.status).toBe(422);
+    });
+
+    // security review 2026-12-16 (AUDIT B.109): `operator:reset` ended the console sessions only, and the
+    // authentication of a support session never looked at the operator account
+    it('operator:reset ends the operator support sessions; a session of an operator no longer active is refused', async () => {
+      await grantSupport(A.admin, { note: 'reset' });
+      const deps = {
+        passwords: app.get(PasswordService),
+        secretBox: testPorts.secretBox,
+        totpIssuer: 'Asset Tracker',
+      };
+      const startedBy = async (label: string) => {
+        const op = await newOperatorBrowser(app, label);
+        const started = await op.start(A.tenantId);
+        expect(started.status, started.raw).toBe(201);
+        const support = await supportBrowser(app, op.supportCookie!);
+        expect((await support.get('/v1/assets')).status).toBe(200);
+        return { op, support };
+      };
+
+      const reset = await startedBy('reset');
+      await withOwnerClient(env.migratorUrl!, (c) =>
+        resetOperatorAccount(c, deps, { email: reset.op.op.email }),
+      );
+      const afterReset = await reset.support.get('/v1/assets');
+      expect(afterReset.status, afterReset.raw).toBe(401);
+      expect(afterReset.body.code).toBe('support-session-ended');
+
+      // disabled by any other means than the CLI (the session row still open): refused all the same
+      const other = await startedBy('status');
+      await ownerSql(`update identity.operator_account set status = 'disabled' where email = $1`, [
+        other.op.op.email,
+      ]);
+      const open = await ownerSql(
+        `select count(*)::int as n from identity.support_session_lookup
+          where operator_id = $1 and ended_at is null`,
+        [other.op.op.id],
+      );
+      expect(open.rows[0]!.n).toBe(1);
+      const afterDisable = await other.support.get('/v1/assets');
+      expect(afterDisable.status, afterDisable.raw).toBe(401);
+      expect((await A.admin.del('/v1/settings/support-access')).status).toBe(204);
     });
 
     // security review 2026-12-16 (AUDIT B.109): an API key with organisation:manage granted allow_changes for 7 days

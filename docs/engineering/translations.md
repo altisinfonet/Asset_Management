@@ -10,6 +10,9 @@ The six languages of the product: `en` English (the source), `hi` Hindi, `es` Sp
 `ar` Arabic (right to left; its mirrored layout is a later step of the plan). The list is
 `packages/schemas/src/languages.ts` (`LANGUAGES`); a seventh language is one more entry there, then files as below.
 
+The phone shows the language the server chose (`Me.effective_language` is always a language the operator switched
+on), else English; the phone's own language never picks the texts (signed out: English), only the regional format.
+
 ## Where the texts are
 
 | Texts | English source | Translations | Loaded |
@@ -86,7 +89,7 @@ keep their choice for when it comes back.
 | `en` English | source | source | source | source | | |
 | `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
 | `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
-| `de` German | | | | | | |
+| `de` German | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/de.json`) | [glossary-de.md](../translations/glossary-de.md) | waiting for a native speaker: offer as beta only |
 | `ar` Arabic | | | | | | step 3 (right to left) |
 
 ## Regional formats are not languages

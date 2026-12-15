@@ -35,7 +35,8 @@
     "locales": {
       "es": "./locales/es.json",
       "fr": "./locales/fr.json",
-      "hi": "./locales/hi.json"
+      "hi": "./locales/hi.json",
+      "de": "./locales/de.json"
     },
     "plugins": [
       "expo-router",

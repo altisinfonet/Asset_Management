@@ -70,6 +70,15 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   ([translations/glossary-hi.md](translations/glossary-hi.md)). Nothing changes until the operator offers Hindi in
   **Languages** (as beta). The Hindi invoice PDF needs the embedded Devanagari font (built separately); do not offer
   Hindi before it is released.
+- **German (beta)**, step 2 of the international plan (plan decision 37): a careful machine draft of every text of
+  the web app (`apps/web/src/i18n/locales/de.json`), the e-mails, the notifications and the invoice and credit note
+  PDF (`apps/api/src/{mail,notifications,billing}/locales/de.json`, registered in `CATALOGUES` /
+  `INVOICE_CATALOGUES`) and the phone app (`apps/mobile/src/i18n/messages/de.ts`). Formal "Sie", standard German with
+  ß; the terms are in [translations/glossary-de.md](translations/glossary-de.md). Nothing changes for customers until
+  the operator offers German (console, **Languages**); it shows as "Deutsch (beta)" until a native speaker has
+  reviewed it.
+- The phone's native permission texts (camera, photo library) in German, through Expo's `locales` in `app.json`
+  (`apps/mobile/locales/de.json`, `CFBundleAllowMixedLocalizations`): they take effect with the next store build.
 
 ### Changed
 

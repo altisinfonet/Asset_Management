@@ -94,15 +94,18 @@ are shown to people only where a screen displays them.
    text shows in English). It may be split per area like English. Keep every `{placeholder}`; give the plural forms
    the language has (Hindi and French: `_one` for 0 and 1; Arabic: `_zero`, `_one`, `_two`, `_few`, `_many`,
    `_other`).
-2. In `src/i18n/languages.ts` set `catalogue` to it and `available: true`. For Arabic (`rtl`) only after step 3 (the
-   mirrored layout).
+2. In `src/i18n/languages.ts` set `catalogue` to it. That is enough for the phone to show the language after
+   sign-in when the server chose it (`Me.effective_language`, always a language the operator switched on). Leave
+   `available` false: `available: true` also shows the language from the phone's own language before sign-in, when
+   the phone cannot know whether the operator offers it (since 0.8.1; German is `catalogue: de`, `available: false`).
+   For Arabic (`rtl`) only after step 3 (the mirrored layout).
 3. Add a test that the catalogue has no key English lacks and the same placeholders as English.
 4. The native permission texts (section 6) for the stores.
 5. A first draft by machine translation, reviewed by a native speaker before it is switched on (plan 2.1).
 
-Hindi (0.8.1) is the first: `messages/hi.ts`, its test `messages/hi.test.ts`, `available: true` in `languages.ts`
-and `locales/hi.json` (section 6). It shows only when the server's `Me` says Hindi, so it is offered exactly when the
-operator switched Hindi on.
+Hindi, Spanish, French and German (0.8.1) are the first: `messages/<code>.ts`, their tests, `available: true` in
+`languages.ts` and `locales/<code>.json` (section 6). A language shows only when the server's `Me` names it, so it is
+offered exactly when the operator switched it on; signed out, the phone is in English.
 
 ## 6. Native permission texts
 
@@ -125,7 +128,7 @@ The texts iOS and Android show in their own permission dialogs are not in the ap
 Step 2 of the plan translates them per language with the store configuration of `expo-localization`
 (`expo.locales` in `app.json` pointing at one JSON file per language, for example `locales/de.json` with
 `{ "ios": { "NSCameraUsageDescription": "..." }, "android": { ... } }`, and `CFBundleAllowMixedLocalizations`),
-which also tells iOS the app's languages so the per-app language setting appears. Hindi, Spanish and French are the first (0.8.1):
+which also tells iOS the app's languages so the per-app language setting appears. Hindi, Spanish, French and German are the first (0.8.1):
 `expo.locales.<code>` points at `locales/<code>.json` (camera and photo library texts, the name kept "Asset Tracker") and
 `ios.infoPlist.CFBundleAllowMixedLocalizations` is true; the core `locales` field needs no extra package. Android
 shows its own system texts for permissions; only `app_name` is in the file. `expo-localization` is not a

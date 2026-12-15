@@ -1,3 +1,5 @@
+import de from './locales/de.json' with { type: 'json' };
+
 import type { NotificationType } from './types.js';
 import es from './locales/es.json' with { type: 'json' };
 import fr from './locales/fr.json' with { type: 'json' };
@@ -97,7 +99,7 @@ export const en: Catalogue = {
   'notification.digest.more': '...and {count} more. Open the notification bell to see them all.',
 };
 
-export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi };
+export const CATALOGUES: Record<string, Catalogue> = { en, es, fr, hi, de };
 export const DEFAULT_LOCALE = 'en';
 
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;

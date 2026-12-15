@@ -194,6 +194,17 @@ The lawyer and the pictures take the longest.
     "Points for the reviewer" (check out = "asignar", stocktake = "inventario", seat = "puesto", "Añadir" vs
     "Agregar", "costo" vs "coste"), then the web app with Spanish switched on as beta, the e-mails and a test invoice
     PDF, and the phone app. Corrections go into the glossary and the files; then untick **Beta**.
+- [ ] **German reviewer (0.8.1, the German draft is in):** a native German speaker (Germany, Austria or Switzerland;
+      ideally someone who uses business software at work) reviews the German texts before you untick **Beta** for
+      German in the operator console (**Languages**). What to review, in this order: (1) the glossary
+      [translations/glossary-de.md](translations/glossary-de.md) and its "For the reviewer" points (Asset vs.
+      Inventargegenstand, ausgeben/zurücknehmen, Besitzer/Inhaber, Tarif, Gutschrift, Lizenzplatz, Verwahrung, Testlauf);
+      (2) the web app in German (switch German on as beta, choose Deutsch on Account > Security): dashboard, assets,
+      an asset, check-out, stocktakes, Settings, Plan and billing, the sign-in and sign-up pages; (3) the e-mails and
+      notifications (`apps/api/src/mail/locales/de.json`, `apps/api/src/notifications/locales/de.json`); (4) the
+      invoice PDF texts (`apps/api/src/billing/locales/de.json`; the titles keep "(TAX INVOICE)" because it is an
+      Indian GST invoice); (5) the phone app; (6) the account deletion page (a legal draft, still marked as a draft).
+      Corrections can be sent as a list of "screen, current text, better text"; I apply them.
 - [ ] **A Paddle account** (step 4, Merchant of Record for customers outside India). Paddle approves only a live
       public website with prices, terms of service, a privacy policy and a refund policy: open it once the website is
       online.

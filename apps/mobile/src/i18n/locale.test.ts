@@ -1,4 +1,4 @@
-import { availableLanguage, directionOf, LANGUAGES } from './languages';
+import { availableLanguage, cataloguedLanguage, directionOf, LANGUAGES } from './languages';
 import { readMeLocale, resolveLocale, validLocale } from './locale';
 
 /** A `Me` as the contract of 0.7.2 has it: no language fields. */
@@ -64,6 +64,19 @@ describe('resolveLocale', () => {
       resolveLocale({ effective_language: 'en', effective_locale: 'en-IN' }, ['hi-IN']),
     ).toEqual({ language: 'en', locale: 'en-IN', dir: 'ltr' });
   });
+
+  it('German (beta): shown when the server chose it, never from the phone alone', () => {
+    // the server only answers a language the operator switched on
+    expect(
+      resolveLocale({ effective_language: 'de', effective_locale: 'de-AT' }, ['en-IN']),
+    ).toEqual({ language: 'de', locale: 'de-AT', dir: 'ltr' });
+    // signed out: the phone cannot know whether the operator offers German, so English texts
+    expect(resolveLocale(null, ['de-DE'])).toEqual({ language: 'en', locale: 'en-DE', dir: 'ltr' });
+    // the server chose English although the phone is German (German switched off)
+    expect(
+      resolveLocale({ effective_language: 'en', effective_locale: 'de-DE' }, ['de-DE']),
+    ).toEqual({ language: 'en', locale: 'de-DE', dir: 'ltr' });
+  });
 });
 
 describe('languages', () => {
@@ -72,7 +85,8 @@ describe('languages', () => {
     expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toContain('hi');
     expect(availableLanguage('ar')).toBeUndefined();
     expect(availableLanguage('en-GB')?.code).toBe('en');
-    expect(availableLanguage('de')).toBeUndefined();
+    expect(availableLanguage('ar')).toBeUndefined();
+    expect(cataloguedLanguage('de-DE')?.code).toBe('de');
   });
 
   it('exposes the writing direction (Arabic right to left)', () => {

@@ -94,6 +94,10 @@ describe('notification types and texts (M2-NOT-01)', () => {
     expect(renderNotification('asset.checked_out', 'hi-IN', { asset: 'LAP-1' }).title).toBe(
       'LAP-1 आपको जारी किया गया',
     );
+    // German (0.8.1, beta): its own texts, the same placeholders
+    expect(renderNotification('asset.checked_out', 'de-AT', { asset: 'LAP-1' }).title).toBe(
+      'LAP-1 wurde an Sie ausgegeben',
+    );
     expect(renderMore('en', 12)).toContain('12 more');
   });
 

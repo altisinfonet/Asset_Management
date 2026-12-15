@@ -124,3 +124,14 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 commits = ["98d3fc8731b62033ffcffeecd1212764311791e2"]
 paths = ['''(^|/)apps/api/test/operator/operator-audit\.e2e\.test\.ts$''']
+
+[[allowlists]]
+description = "False positive in one commit (c77c2f3e): the refund operation's contract example used a UUID-shaped `idempotency_key`; replaced by `rf-example-refund-0001` in the next commits (db7b7b98). Not a credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["c77c2f3eafdc217daad02ef8e9913f1fb0cc7fdd"]
+paths = [
+  '''(^|/)docs/engineering/openapi\.yaml$''',
+  '''(^|/)docs/engineering/tools/gen\.mjs$''',
+  '''(^|/)packages/api-client/src/generated/schema\.ts$''',
+]

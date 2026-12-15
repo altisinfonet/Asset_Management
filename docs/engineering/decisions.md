@@ -4813,3 +4813,88 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   8. **Refunds by hand** (partial, goodwill) are done on the provider's dashboard and need a credit note.
      Recommendation: add an operator "Refund" action with the credit note in phase 2.
 - **Milestone.** M6 (unreleased, in 0.7.0).
+
+## ED-88. The price list per currency in the operator console, and the customer chooses the payment provider (amends ED-85's routing)
+
+- **Context** (plan decision 37, founder 2026-12-15; [INTERNATIONAL-PLAN.md](../INTERNATIONAL-PLAN.md) 2.2 and 2.3, step
+  1 part C; unreleased, in 0.8.0, AUDIT B.98). Asset Tracker is sold worldwide. Until 0.7.2 the prices were written in
+  `catalogue.ts` (INR only, plan decision 34; a change needed a release, ED-85 founder question 2) and the operator's
+  routing rules sent a checkout to the FIRST matching provider ("the customer never chooses"). The founder decided: a
+  price list per plan, billing period and currency kept in the console; the customer pays in the currency of the
+  paying country; the customer chooses the provider from those the operator enabled for the country and currency,
+  the operator's preferred one first and preselected. The number ED-88 was taken because sibling changes of the same
+  step (the organisation's country, the language, the phone's texts) were written in parallel.
+- **Decision.**
+  - **The price list in the database** (`identity.plan_price`, migration 0798, expand-only, seeded with plan decision
+    34's INR prices so nothing changes for existing customers): plan (Starter, Pro), billing period, ISO 4217 currency,
+    the amount in minor units **before tax**. `PriceList` (`billing/prices.ts`) reads it on the sign-in pool for each
+    checkout, plan page, sign-up step and renewal (no cache: a change applies at once). `catalogue.ts` keeps only the
+    shapes and the calendar arithmetic. Operator operations: `GET /v1/operator/prices`,
+    `PUT /v1/operator/prices/{currency}` (the four prices of a currency; `null` removes one; the authenticator code
+    again, like provider keys; audited `operator.billing.prices_updated`).
+  - **The currency of a checkout** (`resolveCurrency`, pure): the paying country (the billing details' country, which
+    the sibling change keeps in `billing_profile.country`; else `BILLING_DEFAULT_COUNTRY`) maps to the operator's
+    exception (`identity.billing_currency_rule`, `PUT /v1/operator/country-currencies`, audited
+    `operator.billing.currency_rules_updated`), else to the default: India INR, the euro area (21 members since
+    Bulgaria joined on 2026-01-01) and the four states using the euro by agreement EUR, the United Kingdom GBP,
+    everyone else USD. **While that currency has no price at all, the customer pays in INR** (`FALLBACK_CURRENCY`, as in
+    0.7.x). Once it has some prices, a plan or period without one is "not available in your currency"
+    (`checkout-unavailable` before anything is recorded; the operator's pages warn). This fallback is our choice, not
+    the founder's: it keeps every existing customer abroad able to pay exactly as before until the operator prices
+    their currency, and keeps the e2e suites (which share one database and use made-up countries) independent; the
+    founder may prefer "not available" instead (FOUNDER-TODO).
+  - **Price changes** (`priceChange`, `renewalAmount`, pure; the clock injected in the tests). New checkouts pay the
+    list price at once. Against what existing subscriptions pay today: a **decrease** applies at each subscription's
+    next renewal; an **increase** reaches them only for renewals whose period starts on or after `existing_from` (the
+    change + 30 days): until then they pay `previous_amount`, and the payers of every live subscription it reaches
+    (not cancelled at the period end) are mailed the notice after the change committed
+    (`BillingEngine.noticePriceIncrease`). A subscription bought after the notice (`notice_at`) pays the new price. A
+    further increase during a notice starts a new 30 days; going back to or below the price in force ends the notice.
+    A price **removed** from the list: the subscription renews at the price it was bought at.
+  - **The availability list** (amends ED-85's routing): the rows of `identity.payment_route` are unchanged (no data
+    migration; only the table's comment). A new checkout offers every **enabled** provider whose rule matches the
+    currency and the country, in the order of the rules, each once (`ProviderRegistry.eligible`); no rule at all =
+    every enabled provider, oldest first; nothing = the built-in fake outside production. The first offered is
+    preselected and is what 0.7.x's "first match" chose, so customers see no change until the operator lists a second
+    provider for them. `route()` stays (the first offered).
+  - **The customer's choice in the API** (additive, contract block `[PRICES-CHOICE]`): `payment_providers`
+    (`id`, `kind`, the **public name** from `PROVIDER_NAMES`, never the operator's own label; `methods`;
+    `phone_required`) on `GET /v1/plan` (with its `currency`), on the subscription (for "Approve your renewal" and "Pay
+    now") and on the sign-up step; an optional `provider_id` on `POST /v1/plan/checkout`,
+    `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`.
+    Left out: the first. One not offered for this checkout: `422` at `/provider_id` (`provider-unavailable`), before
+    anything is recorded (`chooseProvider`). The card or UPI choice (AUDIT B.95) and the mobile number (`requiresPhone`)
+    follow the chosen provider. `payment_methods` and `phone_required` stay, describing the first provider. No logos
+    yet: the page shows the name and the methods.
+  - **Renewals and refunds stay with the provider that holds the mandate.** "Approve your renewal" and "Pay now" offer
+    the subscription's own provider first (enabled or not, as before), then the others offered for its currency and
+    the paying country. A renewal paid through another provider moves the subscription there when it is paid
+    (`markPaid`: `provider_id`, `provider_kind`, the new mandate); the old mandate is cancelled at ITS provider
+    (`stopMandate` now reads the mandate's own provider, not the subscription's). An approval started through another
+    provider and left unpaid goes back to the subscription's provider in the next run of the renewals.
+- **Rationale.** Keeping the routing rows and reading them as an ordered offer migrates every operator's set-up with
+  its meaning intact (the preselected provider is the old routed one). A price list in the database, read each time,
+  removes the release from a price change; the 30-day notice for increases follows common SaaS and consumer-law
+  practice, and measuring "increase" against what existing subscriptions pay (not the list price) makes repeated edits
+  during a notice safe.
+- **Consequences.** Migration 0798 (`identity.plan_price`, `identity.billing_currency_rule`; `app_identity` SELECT,
+  `app_operator` SELECT, INSERT, UPDATE, DELETE; the role audit and the table count updated). Contract: three operator
+  operations (365), two audit actions, `PaymentProviderOption`, `payment_providers`, `currency`, `provider_id`.
+  **Found by the e2e test:** a saved card or UPI AutoPay is set up for at most the first payment's amount, so after an
+  increase the first renewal above it waits for the customer's approval ("Approve your renewal", a new mandate for the
+  new amount); automatic debits resume after it. Tests: unit `prices.test.ts` (currency resolution, notice timing,
+  the provider chosen); e2e `test/billing/prices.e2e.test.ts` (direct and through PgBouncer; it prices only XTS, ISO
+  4217's test code, and its own countries). Web: the operator's Prices page and the availability list's wording and
+  warnings; the provider choice in Settings > Plan and billing, Approve your renewal / Pay now, the paid sign-up and
+  Create an organisation.
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **USD, EUR and GBP prices**: none are set; customers abroad keep paying INR until the operator sets them.
+     Recommendation: the proposal in AUDIT B.98 and FOUNDER-TODO, set in the console before the Merchant of Record
+     (step 4) goes live.
+  2. **The INR fallback** for a currency without prices. Recommendation: keep until USD, EUR and GBP are priced; then
+     it no longer applies to those countries.
+  3. **The mandate's maximum** after an increase. Recommendation: accept the one approval for now; later set up new
+     mandates with a higher maximum (for example 1.5 times the amount, within the RBI and NPCI limits) so a modest
+     increase is debited automatically.
+  4. **Provider logos** at checkout. Recommendation: names only until the providers' brand guidelines are checked.
+- **Milestone.** International plan step 1 (unreleased, in 0.8.0).

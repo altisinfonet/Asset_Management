@@ -44,6 +44,31 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.0)
+
+### Added
+
+- **Prices per currency in the operator console** (plan decision 37, ED-88, AUDIT B.98): the plan prices move from the
+  code into a price list per plan, billing period and currency (before tax), on the console's new **Prices** page.
+  Adding a currency or changing an amount asks for the authenticator code again and is audited. A price increase
+  reaches existing subscriptions only for renewals 30 days after a notice e-mail; a decrease at the next renewal. The
+  customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP,
+  everyone else USD, or the operator's exception); until a currency has prices, its customers pay in INR as before. A
+  plan without a price in the customer's currency says "Not available in your currency". Seeded with today's INR
+  prices: nothing changes for existing customers. Migration 0798.
+- **The customer chooses the payment provider** (ED-88): where the operator offers more than one provider for a
+  country and currency, Settings > Plan and billing, Approve your renewal / Pay now, the paid sign-up and Create an
+  organisation list them (name, the ways each takes) with the operator's preferred one chosen already; with one there is
+  nothing to choose. Card or UPI AutoPay and the mobile number follow the chosen provider. API (additive):
+  `payment_providers`, `currency` and `provider_id`; three operator operations for the price list.
+
+### Changed
+
+- **The routing rules are the availability list** (ED-88, amends ED-85): every enabled provider whose rule matches is
+  offered, in the rules' order; the first is the one the rules chose before, so it stays preselected. The warnings on
+  the Payment providers page follow the new meaning. Renewals and refunds stay with the provider that holds the saved
+  payment method; paying Approve your renewal through another provider moves the subscription there.
+
 ## 0.7.2 - 2026-12-15 - Payment follow-ups: sign-up mobile number, refunds, routing warnings
 
 ### Added

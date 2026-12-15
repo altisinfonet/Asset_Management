@@ -178,8 +178,26 @@ The lawyer and the pictures take the longest.
       online.
 - [ ] **The lawyer:** privacy policy and terms for every market (GDPR, UK GDPR, India's DPDP Act), the data processing
       agreement for business customers, the cookie notice (step 5).
-- [ ] **Prices in other currencies** (USD, EUR, GBP at least) for Starter and Pro, monthly and yearly; I bring a
-      proposal with step 1.
+- [ ] **Prices in other currencies** (USD, EUR, GBP at least) for Starter and Pro, monthly and yearly (0.8.0, ED-88:
+      you set them yourself in the operator console, **Prices**, with your authenticator code; nothing is set yet, and
+      until a currency has prices its customers pay in INR). My proposal, before tax (reasons and sources in AUDIT
+      B.98): is it right, or what do you want instead?
+
+      | Plan and period | INR today | USD | EUR | GBP |
+      | --- | --- | --- | --- | --- |
+      | Starter, monthly | 3,499 | 39 | 39 | 33 |
+      | Starter, yearly | 34,990 | 390 | 390 | 330 |
+      | Pro, monthly | 10,999 | 119 | 119 | 99 |
+      | Pro, yearly | 1,09,990 | 1,190 | 1,190 | 990 |
+
+- [ ] **Decide (0.8.0, ED-88):** (1) a customer whose currency has no price at all pays in **INR** (as before 0.8.0).
+      Keep that, or show "Not available in your currency" instead? I recommend keeping it until USD, EUR and GBP have
+      prices. (2) **Logos** of the payment companies at checkout: names only for now; do you want the logos (I check
+      each company's brand rules first)? (3) **After a price increase** existing customers approve their first renewal
+      at the new price once (their saved card or UPI AutoPay covers at most the amount it was set up for). Accept that,
+      or should new saved payment methods be set up with a higher maximum (for example 1.5 times the price) so a
+      modest increase is charged automatically? (4) Which payment company to list **first** per country in **Payment
+      providers** (it is preselected; customers can pick the others you enable).
 
 ### Payments of 0.7.0 (ED-85, plan decision 36)
 

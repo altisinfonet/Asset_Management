@@ -6671,6 +6671,53 @@ S_.Me.required.push('mfa_policy');
 }
 // [PAY-REVIEW] END
 
+// [PUBLIC-PRICES] BEGIN - the public price list for the website (0.8.1): the list prices the app charges per plan and
+// billing period for every priced currency, and the currency a country pays in (the checkout's own rule), so the
+// public website shows exactly what a checkout charges, in the visitor's currency. Additive only: one public operation.
+{
+  const CURRENCY = str({ pattern: '^[A-Z]{3}$', examples: ['INR'] });
+  const PRICE = { ...int({ minimum: 1, maximum: 100000000000 }), type: ['integer', 'null'], examples: [349900], description: 'Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency.' };
+  const PERIODS = obj({ monthly: PRICE, yearly: PRICE }, ['monthly', 'yearly']);
+  S_.PublicCurrencyPrices = obj({
+    currency: CURRENCY,
+    tax: en(['gst', 'local'], { description: 'What is added on top at checkout: `gst` GST (18 %) for customers in India (INR); `local` the local tax of the customer\'s country, if any. Clients must accept values they do not know.' }),
+    prices: obj({ starter: PERIODS, pro: PERIODS }, ['starter', 'pro']),
+  }, ['currency', 'tax', 'prices'], { description: 'The list prices of one currency (0.8.1).' });
+  S_.PublicPrices = obj({
+    country: str({ pattern: '^[A-Z]{2}$', examples: ['IN'], description: 'The country the `currency` is for: the `country` asked (upper case), else the server\'s default country (`BILLING_DEFAULT_COUNTRY`).' }),
+    currency: { ...CURRENCY, description: 'The currency a checkout from `country` pays in, by the checkout\'s own rule (ED-88): the operator\'s exception for the country, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`.' },
+    fallback_currency: { ...CURRENCY, description: 'The currency paid while a country\'s own currency has no price at all (INR).' },
+    currencies: arr(S('PublicCurrencyPrices'), { maxItems: 200, description: 'Every currency with at least one price, INR first, then by code.' }),
+  }, ['country', 'currency', 'fallback_currency', 'currencies'], { description: 'The public price list (0.8.1): the operator\'s list prices (the console\'s Prices page) and the currency of a country.' });
+  addOp('/v1/public/prices', 'get', {
+    tag: 'Billing', id: 'getPublicPrices', summary: 'The public price list', anon: true, noAuthError: true, hasId: false,
+    params: [
+      qp('country', str({ pattern: '^[A-Za-z]{2}$', examples: ['DE'] }), 'ISO 3166-1 alpha-2 country (any letter case), e.g. the region of the visitor\'s browser language: `currency` is the one a checkout from it pays in. Left out: the server\'s default country.'),
+      { name: 'If-None-Match', in: 'header', required: false, description: 'The `ETag` of a cached copy: unchanged, the answer is `304` with no body.', schema: str({ maxLength: 200 }) },
+    ],
+    description: '[0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console\'s **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor\'s browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website\'s origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address: `BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES`, counted apart from the payment URLs; over it `429 too-many-requests` with `Retry-After`.',
+    success: { 200: okResp(200, 'The price list and the country\'s currency.', S('PublicPrices'), { replay: false }) },
+  });
+  const op = doc.paths['/v1/public/prices'].get;
+  const PRICES_ETAG = { description: 'Weak entity tag of this answer (`W/"<hash>"`): send it back as `If-None-Match` to revalidate a cached copy.', schema: str({ examples: ['W/"example-prices-1"'] }) };
+  Object.assign(op.responses['200'].headers, {
+    ETag: PRICES_ETAG,
+    'Cache-Control': { description: 'Always `public, max-age=300`.', schema: str({ examples: ['public, max-age=300'] }) },
+    'Access-Control-Allow-Origin': { description: 'The request\'s `Origin` when it is one of the website\'s (`SITE_URL`); absent otherwise.', schema: str({ examples: ['https://assettrack.com'] }) },
+  });
+  op.responses['200'].content['application/json'].example = {
+    country: 'DE', currency: 'EUR', fallback_currency: 'INR',
+    currencies: [
+      { currency: 'INR', tax: 'gst', prices: { starter: { monthly: 349900, yearly: 3499000 }, pro: { monthly: 1099900, yearly: 10999000 } } },
+      { currency: 'EUR', tax: 'local', prices: { starter: { monthly: 3900, yearly: 39000 }, pro: { monthly: 11900, yearly: null } } },
+    ],
+  };
+  op.responses['304'] = { description: 'Not modified: the cached copy (its `ETag` sent as `If-None-Match`) is current. No body.', headers: { ETag: PRICES_ETAG, 'X-Request-Id': H('RequestId') } };
+  op.responses = Object.fromEntries(Object.entries(op.responses).sort(([a], [b]) => a.localeCompare(b)));
+  doc.info.description += '\n\n## Public prices (0.8.1)\n`GET /v1/public/prices` answers the list prices per plan, billing period and currency (minor units, before tax) and the currency a country pays in, without a sign-in; the public website shows them in the visitor\'s currency. Cached for 5 minutes.';
+}
+// [PUBLIC-PRICES] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

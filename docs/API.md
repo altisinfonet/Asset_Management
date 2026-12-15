@@ -413,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **368 operations on 269 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **369 operations on 270 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -1032,6 +1032,7 @@ The payment providers' webhooks (ED-85): one URL per provider account. Called by
 | POST   | `/v1/billing/checkout-return/{checkoutId}` | public     | -        | Return from a hosted checkout (PayU) |
 | POST   | `/v1/billing/razorpay/webhook`             | public     | -        | Razorpay webhook                     |
 | POST   | `/v1/billing/webhooks/{providerId}`        | public     | -        | Payment provider webhook             |
+| GET    | `/v1/public/prices`                        | public     | -        | The public price list                |
 
 ### Support
 

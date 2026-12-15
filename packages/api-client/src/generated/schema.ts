@@ -4744,6 +4744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The public price list
+         * @description [0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console's **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor's browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website's origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address: `BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES`, counted apart from the payment URLs; over it `429 too-many-requests` with `Retry-After`.
+         */
+        get: operations["getPublicPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repairs": {
         parameters: {
             query?: never;
@@ -14389,6 +14409,62 @@ export interface components {
             available?: boolean;
             /** @description Show it as "beta" (a machine translation not yet reviewed; English: never, `true` is `422`). */
             beta?: boolean;
+        };
+        /** @description The list prices of one currency (0.8.1). */
+        PublicCurrencyPrices: {
+            /** @example INR */
+            currency: string;
+            /**
+             * @description What is added on top at checkout: `gst` GST (18 %) for customers in India (INR); `local` the local tax of the customer's country, if any. Clients must accept values they do not know.
+             * @enum {string}
+             */
+            tax: "gst" | "local";
+            prices: {
+                starter: {
+                    /**
+                     * @description Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency.
+                     * @example 349900
+                     */
+                    monthly: number | null;
+                    /**
+                     * @description Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency.
+                     * @example 349900
+                     */
+                    yearly: number | null;
+                };
+                pro: {
+                    /**
+                     * @description Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency.
+                     * @example 349900
+                     */
+                    monthly: number | null;
+                    /**
+                     * @description Minor units (paise, cents) BEFORE tax, what a new checkout pays; `null`: that plan and period cannot be bought in this currency.
+                     * @example 349900
+                     */
+                    yearly: number | null;
+                };
+            };
+        };
+        /** @description The public price list (0.8.1): the operator's list prices (the console's Prices page) and the currency of a country. */
+        PublicPrices: {
+            /**
+             * @description The country the `currency` is for: the `country` asked (upper case), else the server's default country (`BILLING_DEFAULT_COUNTRY`).
+             * @example IN
+             */
+            country: string;
+            /**
+             * @description The currency a checkout from `country` pays in, by the checkout's own rule (ED-88): the operator's exception for the country, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD; while that currency has no price at all, `fallback_currency`.
+             * @example INR
+             */
+            currency: string;
+            /**
+             * @description The currency paid while a country's own currency has no price at all (INR).
+             * @example INR
+             */
+            fallback_currency: string;
+            /** @description Every currency with at least one price, INR first, then by code. */
+            currencies: components["schemas"]["PublicCurrencyPrices"][];
         };
     };
     responses: {
@@ -42789,6 +42865,92 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPublicPrices: {
+        parameters: {
+            query?: {
+                /** @description ISO 3166-1 alpha-2 country (any letter case), e.g. the region of the visitor's browser language: `currency` is the one a checkout from it pays in. Left out: the server's default country. */
+                country?: string;
+            };
+            header?: {
+                /** @description The `ETag` of a cached copy: unchanged, the answer is `304` with no body. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The price list and the country's currency. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    /** @description Weak entity tag of this answer (`W/"<hash>"`): send it back as `If-None-Match` to revalidate a cached copy. */
+                    ETag?: string;
+                    /** @description Always `public, max-age=300`. */
+                    "Cache-Control"?: string;
+                    /** @description The request's `Origin` when it is one of the website's (`SITE_URL`); absent otherwise. */
+                    "Access-Control-Allow-Origin"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "country": "DE",
+                     *       "currency": "EUR",
+                     *       "fallback_currency": "INR",
+                     *       "currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "tax": "gst",
+                     *           "prices": {
+                     *             "starter": {
+                     *               "monthly": 349900,
+                     *               "yearly": 3499000
+                     *             },
+                     *             "pro": {
+                     *               "monthly": 1099900,
+                     *               "yearly": 10999000
+                     *             }
+                     *           }
+                     *         },
+                     *         {
+                     *           "currency": "EUR",
+                     *           "tax": "local",
+                     *           "prices": {
+                     *             "starter": {
+                     *               "monthly": 3900,
+                     *               "yearly": 39000
+                     *             },
+                     *             "pro": {
+                     *               "monthly": 11900,
+                     *               "yearly": null
+                     *             }
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PublicPrices"];
+                };
+            };
+            /** @description Not modified: the cached copy (its `ETag` sent as `If-None-Match`) is current. No body. */
+            304: {
+                headers: {
+                    /** @description Weak entity tag of this answer (`W/"<hash>"`): send it back as `If-None-Match` to revalidate a cached copy. */
+                    ETag?: string;
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };

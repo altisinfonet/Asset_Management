@@ -14,6 +14,7 @@ import { PriceList } from './prices.js';
 import { ProviderRegistry } from './providers.service.js';
 import { RefundService } from './refunds.js';
 import { PaymentWebhookController } from './razorpay-webhook.controller.js';
+import { PublicPricesController } from './public-prices.controller.js';
 import { UNFINISHED_SIGNUPS_JOB, UnfinishedSignupsSweep } from './unfinished-signups.js';
 
 export const RENEWALS_JOB = 'billing.renewals';
@@ -27,7 +28,7 @@ export const RENEWALS_JOB = 'billing.renewals';
  */
 @Module({
   imports: [AuthModule],
-  controllers: [BillingController, PaymentWebhookController],
+  controllers: [BillingController, PaymentWebhookController, PublicPricesController],
   providers: [
     PlanService,
     PriceList,

@@ -86,6 +86,8 @@ describe('contract coverage', () => {
         'joinSignupInvitation',
         // ED-87: the languages of the app (the sign-in and sign-up pages read them)
         'listLanguages',
+        // 0.8.1: the public price list the website reads (the operator's list prices, no private data)
+        'getPublicPrices',
         'checkoutSignup',
         // ED-79: Razorpay's webhook (the signature over the raw body is the credential; deprecated in ED-85)
         'receiveRazorpayWebhook',

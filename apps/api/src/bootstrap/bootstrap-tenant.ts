@@ -1,4 +1,4 @@
-import { initialTimeZone } from '@assettracker/schemas';
+import { initialCountry, initialTimeZone, organisationDefaults } from '@assettracker/schemas';
 import { z } from 'zod';
 import { generateToken, hashToken, type IdentityDb } from '../identity/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
@@ -30,10 +30,21 @@ const inputSchema = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, 'slug must be 3-40 chars of a-z, 0-9 and -')
     .optional(),
+  /** Left out: the country's usual currency (ED-86; it was always USD before 0.8.0). */
   baseCurrency: z
     .string()
     .regex(/^[A-Z]{3}$/)
-    .default('USD'),
+    .optional(),
+  /**
+   * [ORG-INTL] ED-86: the organisation's country, usually from the creating browser (`navigator.languages`, else its
+   * `Accept-Language`). Any value is accepted: an ISO 3166-1 code is used, anything else (or none) gives IN. The
+   * currency (unless given), the first day of the week and the financial year start follow from it.
+   */
+  country: z
+    .string()
+    .max(10)
+    .nullish()
+    .transform((v) => initialCountry(v)),
   /**
    * ED-84: the organisation's time zone, usually the creating browser's (`Intl...resolvedOptions().timeZone`). Any
    * value is accepted: a zone of the list is stored under its current IANA name, anything else (or none) gives
@@ -141,10 +152,18 @@ async function bootstrapOnce(
   const created = !existing;
 
   return tenancy.withTenantTx({ tenantId }, async (trx) => {
+    // [ORG-INTL] ED-86: the country's currency, first day of the week and financial year start
+    const defaults = organisationDefaults(input.country);
+    const baseCurrency = input.baseCurrency ?? defaults.base_currency;
     if (created) {
-      await trx.$executeRaw`select app.provision_tenant(${tenantId}::uuid, ${input.name}, ${slug}, ${input.baseCurrency}, 'us-1')`;
-      // ED-84: the new organisation's day and mail hour follow its zone
-      await trx.$executeRaw`update app.tenant set time_zone = ${input.timeZone} where id = ${tenantId}::uuid`;
+      await trx.$executeRaw`select app.provision_tenant(${tenantId}::uuid, ${input.name}, ${slug}, ${baseCurrency}, 'us-1')`;
+      // ED-84: the new organisation's day and mail hour follow its zone; ED-86: its country and what follows from it
+      await trx.$executeRaw`
+        update app.tenant
+           set time_zone = ${input.timeZone}, country = ${defaults.country},
+               first_day_of_week = ${defaults.first_day_of_week}::smallint,
+               financial_year_start_month = ${defaults.financial_year_start_month}::smallint
+         where id = ${tenantId}::uuid`;
     }
     await ensureDefaultCategories(trx, tenantId);
     // M2-TAG-02: the fixed label templates (own function, idempotent; also fills a tenant that lacks them)
@@ -160,7 +179,17 @@ async function bootstrapOnce(
       );
       // audit_log is a partitioned table: written with a tagged-template raw statement.
       const diff = JSON.stringify({
-        after: { name: input.name, slug, adminEmail: input.adminEmail, time_zone: input.timeZone },
+        after: {
+          name: input.name,
+          slug,
+          adminEmail: input.adminEmail,
+          time_zone: input.timeZone,
+          // [ORG-INTL] ED-86
+          country: defaults.country,
+          base_currency: baseCurrency,
+          first_day_of_week: defaults.first_day_of_week,
+          financial_year_start_month: defaults.financial_year_start_month,
+        },
       });
       await trx.$executeRaw`
         insert into app.audit_log (id, tenant_id, actor_type, action, entity_type, entity_id, diff)

@@ -382,6 +382,8 @@ export async function seedDemoData(
         slug: spec.slug,
         adminEmail: `owner@${spec.domain}`,
         adminName: `${spec.name} Owner`,
+        // the demo data's costs are in US dollars (ED-86: a new organisation otherwise takes its country's)
+        baseCurrency: 'USD',
       },
       // Demo organisations are already set up: no first-run guide (M4-TOPS-03).
       { offerSetupGuide: false },

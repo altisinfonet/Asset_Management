@@ -245,7 +245,15 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
       const t = await createTenant(h.app, tenancy, 'onborg');
       const got = await t.admin.get('/v1/settings/organisation');
       expect(got.status, got.raw).toBe(200);
-      expect(got.body).toEqual({ name: t.name, base_currency: 'USD', time_zone: 'UTC' });
+      expect(got.body).toEqual({
+        name: t.name,
+        base_currency: 'USD',
+        time_zone: 'UTC',
+        // ED-86 (0.8.0): a fixture without a country hint is in India
+        country: 'IN',
+        first_day_of_week: 7,
+        financial_year_start_month: 4,
+      });
       const etag = String(got.headers.etag);
 
       const body = { name: `  Acme Schools ${uniq()}  `, base_currency: 'INR' };
@@ -278,7 +286,14 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
         headers: { 'if-match': etag },
       });
       expect(put.status, put.raw).toBe(200);
-      expect(put.body).toEqual({ name: body.name.trim(), base_currency: 'INR', time_zone: 'UTC' });
+      expect(put.body).toEqual({
+        name: body.name.trim(),
+        base_currency: 'INR',
+        time_zone: 'UTC',
+        country: 'IN',
+        first_day_of_week: 7,
+        financial_year_start_month: 4,
+      });
       expect(put.headers.etag).not.toBe(etag);
       const me = await t.admin.get('/v1/auth/me');
       expect(me.body.tenant).toMatchObject({ name: body.name.trim(), base_currency: 'INR' });

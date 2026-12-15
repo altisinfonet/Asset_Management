@@ -504,6 +504,9 @@ describe.skipIf(!dbEnabled)(`reports and dashboard (${mode})`, () => {
       depreciated: { amount_minor: 62500, currency: 'USD' },
       fully_depreciated_on: monthsAgo(25 - 36),
       fully_depreciated: false,
+      // ED-86 (0.8.0): the organisation's financial year (organisation-country.e2e.test.ts checks the amounts)
+      financial_year_start: expect.stringMatching(/^\d{4}-\d{2}-01$/),
+      depreciated_this_financial_year: expect.objectContaining({ currency: 'USD' }),
     });
     const two = (await a().get(`/v1/assets/${fx.a2.id}/depreciation`)).body;
     expect(two).toMatchObject({

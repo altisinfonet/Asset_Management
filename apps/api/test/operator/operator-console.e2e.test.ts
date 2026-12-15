@@ -555,6 +555,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
             'active_assets',
             'activation',
             'counted_at',
+            // ED-86: the organisation's country and the paying country (nothing else of the billing details)
+            'country',
+            'paying_country',
             'created_at',
             'id',
             'name',

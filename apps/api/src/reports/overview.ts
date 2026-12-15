@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ApiProblem } from '../platform/index.js';
 import { assetScopeSql } from '../registry/index.js';
 import { STOCKTAKE_SQL } from '../stocktakes/index.js';
-import { dayInZone, startOfDayInZone } from '@assettracker/schemas';
+import { dayInZone, startOfDayInZone, weekStartOf } from '@assettracker/schemas';
 import {
   Prisma,
   type Tx,
@@ -16,8 +16,9 @@ import {
  * to compare it with, and activity series over a period with the previous period of the same length. Built only from
  * what the tenant already records (assignments, assets, repairs, people, stock movements, licence seats, stocktakes):
  * one grouped statement per card or series, a plain range on the event's own timestamp (index-friendly), no per-row
- * correlated subquery inside an aggregate (AUDIT B.49). Days, weeks (Monday first) and months are the days of the
- * organisation's time zone (ED-84; UTC before 0.6.9).
+ * correlated subquery inside an aggregate (AUDIT B.49). Days, weeks and months are the days of the organisation's time
+ * zone (ED-84; UTC before 0.6.9); weeks start on the organisation's first day of the week (ED-86; always Monday before
+ * 0.8.0, still the day of every organisation created before it).
  *
  * Every function here runs inside the caller's tenant transaction (row-level security) and reads the location scope
  * the service sets for the card's or the series' own permission.
@@ -66,6 +67,8 @@ export interface OverviewPeriod {
   buckets: OverviewBucket[];
   /** The organisation's time zone (ED-84): the days, weeks and months are its days. */
   zone: string;
+  /** [ORG-INTL] ED-86: the day its weeks start on (ISO: 1 Monday ... 7 Sunday). */
+  firstDayOfWeek: number;
   /** ISO instants: the start of the previous period, of the period and the end of the period (exclusive). */
   at: { previousStart: string; start: string; end: string };
 }
@@ -84,13 +87,11 @@ export function autoInterval(days: number): OverviewInterval {
   return 'month';
 }
 
-/** The start of the day, ISO week (Monday) or month holding `date`. */
-export function truncDate(date: string, interval: OverviewInterval): string {
+/** The start of the day, week (starting on `firstDay`, ISO 1 Monday ... 7 Sunday; ED-86) or month holding `date`. */
+export function truncDate(date: string, interval: OverviewInterval, firstDay = 1): string {
   if (interval === 'day') return date;
-  const d = new Date(`${date}T00:00:00Z`);
   if (interval === 'month') return `${date.slice(0, 7)}-01`;
-  const weekday = (d.getUTCDay() + 6) % 7; // Monday 0 ... Sunday 6
-  return addDays(date, -weekday);
+  return weekStartOf(date, firstDay);
 }
 
 function nextStart(key: string, interval: OverviewInterval): string {
@@ -106,9 +107,10 @@ export function overviewBuckets(
   from: string,
   to: string,
   interval: OverviewInterval,
+  firstDay = 1,
 ): OverviewBucket[] {
   const buckets: OverviewBucket[] = [];
-  for (let key = truncDate(from, interval); key <= to; key = nextStart(key, interval)) {
+  for (let key = truncDate(from, interval, firstDay); key <= to; key = nextStart(key, interval)) {
     const last = addDays(nextStart(key, interval), -1);
     buckets.push({ key, start: key < from ? from : key, end: last > to ? to : last });
     if (buckets.length > OVERVIEW_MAX_BUCKETS) break;
@@ -120,7 +122,12 @@ export function overviewBuckets(
  * Resolves and checks the period of a request; `today` is the organisation's day of the transaction's clock and
  * `zone` its time zone (ED-84): a day starts at midnight there.
  */
-export function resolvePeriod(query: OverviewQuery, today: string, zone = 'UTC'): OverviewPeriod {
+export function resolvePeriod(
+  query: OverviewQuery,
+  today: string,
+  zone = 'UTC',
+  firstDayOfWeek = 1,
+): OverviewPeriod {
   const to = query.to ?? today;
   if (to > today) throw badRequest('to', `must not be after today (${today} in ${zone})`);
   const from = query.from ?? addDays(to, -(OVERVIEW_DEFAULT_DAYS - 1));
@@ -130,7 +137,7 @@ export function resolvePeriod(query: OverviewQuery, today: string, zone = 'UTC')
     throw badRequest('from', `the period is at most ${OVERVIEW_MAX_DAYS} days`);
   }
   const interval = query.interval ?? autoInterval(days);
-  const buckets = overviewBuckets(from, to, interval);
+  const buckets = overviewBuckets(from, to, interval, firstDayOfWeek);
   if (buckets.length > OVERVIEW_MAX_BUCKETS) {
     throw badRequest(
       'interval',
@@ -147,6 +154,7 @@ export function resolvePeriod(query: OverviewQuery, today: string, zone = 'UTC')
     interval,
     buckets,
     zone,
+    firstDayOfWeek,
     at: {
       previousStart: startOfDayInZone(zone, previousFrom).toISOString(),
       start: startOfDayInZone(zone, from).toISOString(),
@@ -359,9 +367,15 @@ export async function seriesCounts(
   const start = Prisma.sql`${period.at.start}::timestamptz`;
   const shifted = Prisma.sql`case when t.at >= ${start} then t.at
     else t.at + make_interval(days => ${period.days}::integer) end`;
+  const day = Prisma.sql`((${shifted}) at time zone ${period.zone})::date`;
+  // weeks start on the organisation's first day (ED-86): the day minus the days since that weekday
+  const bucket =
+    period.interval === 'week'
+      ? Prisma.sql`(${day} - ((extract(isodow from ${day})::integer - ${period.firstDayOfWeek}::integer + 7) % 7))`
+      : Prisma.sql`date_trunc(${period.interval}, ${day})::date`;
   const rows = await trx.$queryRaw<Array<{ cur: boolean; b: Date; n: bigint | number | null }>>`
     select (t.at >= ${start}) as cur,
-           date_trunc(${period.interval}, (${shifted}) at time zone ${period.zone})::date as b,
+           ${bucket} as b,
            sum(t.v)::bigint as n
       from (select ${s.at} as at, ${s.amount} as v
               from ${s.from()}

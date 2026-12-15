@@ -1,3 +1,4 @@
+import { initialCountry } from '@assettracker/schemas';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientInfo } from '../auth/index.js';
 import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
@@ -71,6 +72,8 @@ interface Snapshot {
   users: number;
   owner: Owner | null;
   activation: Activation;
+  /** [ORG-INTL] ED-86: the organisation's country (`app.tenant.country`). */
+  country: string | null;
 }
 
 export interface CreateOrganisationInput {
@@ -80,6 +83,8 @@ export interface CreateOrganisationInput {
   slug?: string;
   base_currency?: string;
   time_zone?: string;
+  /** [ORG-INTL] ED-86: the organisation's country (else the operator's browser's; else IN). */
+  country?: string;
 }
 
 type DirectoryRow = {
@@ -96,6 +101,7 @@ type DirectoryRow = {
         owner_email: string | null;
         owner_status: string | null;
         refreshed_at: Date;
+        country: string | null;
       } & Activation)
     | null;
 };
@@ -148,6 +154,8 @@ export class OperatorOrganisationsService {
       owner: query.owner,
       setup_guide: query.setup_guide,
       support: query.support,
+      country: query.country,
+      paying_country: query.paying_country,
       created_from: query.created_from,
       created_to: query.created_to,
     };
@@ -215,8 +223,11 @@ export class OperatorOrganisationsService {
       : undefined;
     // M6 (ED-77): the plans of every organisation shown, in one read
     const plans = await this.plans.plansOf(page.rows.map((r) => r.tenant_id));
+    const paying = await this.payingCountries(page.rows.map((r) => r.tenant_id));
     return {
-      data: page.rows.map((r) => this.dto(r, plans.get(r.tenant_id)!)),
+      data: page.rows.map((r) =>
+        this.dto(r, plans.get(r.tenant_id)!, paying.get(r.tenant_id) ?? null),
+      ),
       page: {
         next_cursor: hasMore && last ? encodeCursor(terms, binding, { ...last }) : null,
         has_more: hasMore,
@@ -256,6 +267,24 @@ export class OperatorOrganisationsService {
     if (query.setup_guide) {
       and.push(Prisma.sql`v.guide_status = any(${query.setup_guide}::text[])`);
     }
+    // [ORG-INTL] ED-86: the organisation's country (overview) and the paying country (billing details)
+    if (query.country) and.push(Prisma.sql`v.country = any(${query.country}::text[])`);
+    if (query.paying_country) {
+      const codes = query.paying_country.filter((c) => c !== 'none');
+      const none = query.paying_country.includes('none');
+      and.push(
+        Prisma.sql`(${
+          codes.length > 0
+            ? Prisma.sql`exists (select 1 from identity.billing_profile b
+               where b.tenant_id = d.tenant_id and b.country = any(${codes}::text[]))`
+            : Prisma.sql`false`
+        } or ${
+          none
+            ? Prisma.sql`not exists (select 1 from identity.billing_profile b where b.tenant_id = d.tenant_id)`
+            : Prisma.sql`false`
+        })`,
+      );
+    }
     if (query.support) {
       const granted = Prisma.sql`(d.status = 'active' and exists (
         select 1 from identity.support_grant_lookup g
@@ -283,7 +312,24 @@ export class OperatorOrganisationsService {
       row = await this.directoryRow(tenantId);
     }
     const plans = await this.plans.plansOf([tenantId]);
-    return this.dto(row, plans.get(tenantId)!);
+    const paying = await this.payingCountries([tenantId]);
+    return this.dto(row, plans.get(tenantId)!, paying.get(tenantId) ?? null);
+  }
+
+  /**
+   * [ORG-INTL] ED-86: the paying country of each organisation (its billing details' `country`; absent: none entered).
+   * The operator role reads only this column of the billing details (a column grant, migration 0815).
+   */
+  private async payingCountries(ids: string[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await operatorTx(
+      this.db,
+      (trx) =>
+        trx.$queryRaw<Array<{ tenant_id: string; country: string }>>`
+          select tenant_id::text as tenant_id, country
+            from identity.billing_profile where tenant_id = any(${ids}::uuid[])`,
+    );
+    return new Map(rows.map((r) => [r.tenant_id, r.country]));
   }
 
   private async directoryRow(tenantId: string): Promise<DirectoryRow> {
@@ -294,7 +340,7 @@ export class OperatorOrganisationsService {
     return row;
   }
 
-  private dto(row: DirectoryRow, plan: Entitlements) {
+  private dto(row: DirectoryRow, plan: Entitlements, payingCountry: string | null) {
     const v = row.tenant_overview;
     return {
       id: row.tenant_id,
@@ -306,6 +352,9 @@ export class OperatorOrganisationsService {
       users: v?.users ?? 0,
       owner_email: v?.owner_email ?? null,
       owner_status: (v?.owner_status ?? null) as Owner['status'] | null,
+      // [ORG-INTL] ED-86
+      country: v?.country ?? null,
+      paying_country: payingCountry,
       created_at: row.created_at.toISOString(),
       counted_at: (v?.refreshed_at ?? row.created_at).toISOString(),
       activation: {
@@ -362,7 +411,7 @@ export class OperatorOrganisationsService {
     return this.tenancy.withTenantTx({ tenantId }, async (trx) => {
       const tenant = await trx.tenant.findUnique({
         where: { id: tenantId },
-        select: { name: true },
+        select: { name: true, country: true },
       });
       // M6 (ED-77): active assets as the plans count them (retired, disposed and archived ones never count)
       const counts = { assets: await countActiveAssets(trx), users: await countUsers(trx) };
@@ -377,6 +426,7 @@ export class OperatorOrganisationsService {
         users: counts.users,
         owner: await findOwner(trx, ownerUserId),
         activation: onboarding ?? NO_ACTIVATION,
+        country: tenant?.country ?? null,
       };
     });
   }
@@ -389,6 +439,7 @@ export class OperatorOrganisationsService {
       owner_user_id: s.owner?.id ?? null,
       owner_email: s.owner?.email ?? null,
       owner_status: s.owner?.status ?? null,
+      country: s.country,
       ...s.activation,
       refreshed_at: new Date(),
     };
@@ -481,6 +532,7 @@ export class OperatorOrganisationsService {
             slug,
             baseCurrency: input.base_currency,
             timeZone: input.time_zone ?? null,
+            country: input.country ?? null,
           },
           {
             // Inside the bootstrap transaction (ADR 0004): the invitation mail exists iff the organisation does.
@@ -515,6 +567,7 @@ export class OperatorOrganisationsService {
               users: 1,
               owner: { id: result.adminUserId, email: ownerEmail, status: 'invited' },
               activation: { ...NO_ACTIVATION, guide_status: 'open' },
+              country: initialCountry(input.country),
             },
             operator.operatorId,
           ),
@@ -721,6 +774,7 @@ const DIRECTORY_SELECT = {
       owner_email: true,
       owner_status: true,
       refreshed_at: true,
+      country: true,
       first_asset_at: true,
       hundred_assets_at: true,
       first_label_printed_at: true,

@@ -485,6 +485,10 @@ export class PlanService {
       state_code: p?.state_code ?? null,
       country: p?.country ?? 'IN',
       gstin: p?.gstin ?? null,
+      // [ORG-INTL] ED-86: the region (India: the GST state) and the tax ID with its kind (India: the GSTIN)
+      region: p ? (p.country === 'IN' ? p.state_code : p.region) : null,
+      tax_id_type: p?.gstin ? 'in_gstin' : (p?.tax_id_type ?? null),
+      tax_id: p?.gstin ?? p?.tax_id ?? null,
       email: p?.email ?? null,
       phone,
       updated_at: p?.updated_at.toISOString() ?? null,
@@ -503,6 +507,10 @@ export class PlanService {
           country: body.country,
           state_code: body.state_code ?? null,
           gstin: body.gstin ? 'set' : null,
+          // [ORG-INTL] ED-86
+          region: body.region ?? null,
+          tax_id_type: body.tax_id_type ?? null,
+          tax_id: body.tax_id ? 'set' : null,
         },
         meta: {},
       }),

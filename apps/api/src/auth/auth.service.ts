@@ -686,6 +686,10 @@ export class AuthService {
         base_currency: tenant.base_currency,
         // ED-84: the organisation's day and the hour of its daily mails
         time_zone: tenant.time_zone,
+        // [ORG-INTL] ED-86: the country, the first day of its weeks and the start of its financial year
+        country: tenant.country,
+        first_day_of_week: tenant.first_day_of_week,
+        financial_year_start_month: tenant.financial_year_start_month,
         cell: tenant.cell,
         branding: { logo_url: null, accent_color: null },
       },

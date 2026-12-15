@@ -11480,7 +11480,7 @@
                 "billing-details"
               ]
             },
-            "description": "The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).\n\nRequires permission `organisation:manage`."
+            "description": "The legal name, address, place of supply (GST state) and optional GSTIN printed on the organisation's GST tax invoices (ED-85).\n\nRequires permission `organisation:manage`. Since 0.8.0 (ED-86) for any country: `region` and a tax ID with its kind (`tax_id_type`, `tax_id`)."
           },
           "response": []
         },
@@ -11506,7 +11506,7 @@
                 "billing-details"
               ]
             },
-            "description": "Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).\n\nRequires permission `organisation:manage`.",
+            "description": "Sets the billing details printed on the next invoices (an invoice already issued keeps the details it was issued with). In India the state is required (place of supply); a GSTIN is checked (shape, check character, state). Audited (`plan.billing_details_updated`).\n\nRequires permission `organisation:manage`. **Any country since 0.8.0 (ED-86):** the address in the country's shape (the state, province or region from the list where the country has one: US, Canada, Australia, Brazil, Mexico, Japan; the postal code required and checked where its format is known), any script, and an optional tax ID with its kind. **India is unchanged.** Outside India the invoice stays an export of services (no GST).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"legal_name\": \"Riverside School Trust\",\n  \"address_line1\": \"12 Park Street\",\n  \"city\": \"Kolkata\",\n  \"postal_code\": \"700016\",\n  \"state_code\": \"19\",\n  \"country\": \"IN\",\n  \"gstin\": null,\n  \"email\": \"accounts@example.org\"\n}",
@@ -11701,7 +11701,7 @@
         },
         {
           "id": "1f32770b-0bc2-4772-a55b-2a5e57e7cac7",
-          "name": "Get the organisation's name, currency and time zone",
+          "name": "Get the organisation's settings",
           "request": {
             "method": "GET",
             "header": [],
@@ -11716,13 +11716,13 @@
                 "organisation"
               ]
             },
-            "description": "The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).\n\nRequires permission `organisation:manage`."
+            "description": "The name, the base currency and (since 0.6.9, ED-84) the time zone, with the ETag of the organisation (every signed-in person also sees all three in `GET /v1/auth/me`). Held only through an organisation-wide role assignment (a location-scoped administrator does not have it).\n\nRequires permission `organisation:manage`. Since 0.8.0 (ED-86) also its country, first day of the week and financial year start (also in `GET /v1/auth/me`)."
           },
           "response": []
         },
         {
           "id": "45d1f5a9-6adb-42c4-adce-815be51752f2",
-          "name": "Change the organisation's name, currency and time zone",
+          "name": "Change the organisation's settings",
           "request": {
             "method": "PUT",
             "header": [
@@ -11753,7 +11753,7 @@
                 "organisation"
               ]
             },
-            "description": "Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.\n\nRequires permission `organisation:manage`.",
+            "description": "Replaces the name and the currency, and the time zone when it is sent (ED-84, 0.6.9: left out = unchanged; a new zone moves the organisation's day and the hour of its daily mails at once). `If-Match` is the ETag of `GET` (the organisation's version; the custody and file settings share it). A new currency changes what new costs and imports default to; amounts already recorded are never converted. Audited (`tenant.updated`) with an outbox event. Used by the set-up guide's first two steps and Settings > Organisation.\n\nRequires permission `organisation:manage`. Since 0.8.0 (ED-86) the country, the first day of the week and the financial year start, each optional (left out = unchanged); none of them changes stored data, only how reports group days and years. Audited in the same `tenant.updated` entry (the members that changed).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Acme Schools\",\n  \"base_currency\": \"INR\",\n  \"time_zone\": \"Asia/Kolkata\"\n}",
@@ -12309,6 +12309,18 @@
                   "disabled": true
                 },
                 {
+                  "key": "country",
+                  "value": "",
+                  "description": "[ED-86, 0.8.0] Only organisations in these countries (ISO 3166-1 alpha-2, as of the last count).",
+                  "disabled": true
+                },
+                {
+                  "key": "paying_country",
+                  "value": "",
+                  "description": "[ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet.",
+                  "disabled": true
+                },
+                {
                   "key": "sort",
                   "value": "-created_at",
                   "description": "One sort key, `-` = descending (the id is the tiebreaker).",
@@ -12316,7 +12328,7 @@
                 }
               ]
             },
-            "description": "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.",
+            "description": "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.",
             "auth": {
               "type": "noauth"
             }

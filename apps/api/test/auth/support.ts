@@ -226,7 +226,7 @@ export async function createTenant(
   app: NestFastifyApplication,
   tenancy: TenancyService,
   label: string,
-  opts: { adminEmail?: string; plan?: TestPlan; timeZone?: string } = {},
+  opts: { adminEmail?: string; plan?: TestPlan; timeZone?: string; country?: string } = {},
 ): Promise<TenantFixture> {
   const id = uniq();
   const slug = `a-${label.toLowerCase()}-${id}`;
@@ -239,6 +239,9 @@ export async function createTenant(
       adminEmail,
       adminName: `Admin ${label}`,
       timeZone: opts.timeZone ?? 'UTC',
+      // ED-86: fixtures keep the currency they always had (a new organisation takes its country's)
+      baseCurrency: 'USD',
+      ...(opts.country ? { country: opts.country } : {}),
     },
   );
   await setTestPlan(boot.tenantId, opts.plan ?? 'test');

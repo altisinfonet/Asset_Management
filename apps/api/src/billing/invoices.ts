@@ -1,3 +1,4 @@
+import { languageDirection } from '@assettracker/schemas';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import PDFDocument from 'pdfkit';
 import { APP_CONFIG } from '../config/config.module.js';
@@ -375,7 +376,9 @@ export class InvoiceService {
 
 /**
  * The GST tax invoice (or credit note) as a one-page A4 PDF. Pure apart from pdfkit. 0.8.1: the embedded Noto fonts
- * (pdf-fonts.ts), so a Hindi document and any name in Latin, Greek, Cyrillic or Devanagari script print as text.
+ * (pdf-fonts.ts), so a Hindi document and any name in Latin, Greek, Cyrillic, Devanagari or Arabic script print as
+ * text. A right-to-left language (Arabic) mirrors the page: texts aligned right, the title on the left, the amounts
+ * in the left column and the descriptions in the right one.
  */
 export async function renderInvoicePdf(
   inv: InvoiceRow,
@@ -404,9 +407,26 @@ export async function renderInvoicePdf(
     doc.on('error', reject);
   });
   const credit = inv.kind === 'credit_note';
-  const write = (text: string, options?: WriteOptions) => writeText(doc, text, base, options);
+  // right to left (Arabic): every block mirrored, a box at x of width w moves to the page's other side
+  const rtl = languageDirection(regional.language) === 'rtl';
+  const side = (options?: WriteOptions): WriteOptions | undefined => {
+    if (!rtl) return options;
+    const o = options ?? {};
+    const mirrored: WriteOptions = {
+      ...o,
+      direction: 'rtl',
+      align: o.align === 'right' ? 'left' : 'right',
+    };
+    if (o.x !== undefined) {
+      const width = o.width ?? doc.page.width - doc.page.margins.right - o.x;
+      mirrored.x = doc.page.width - o.x - width;
+      mirrored.width = width;
+    }
+    return mirrored;
+  };
+  const write = (text: string, options?: WriteOptions) => writeText(doc, text, base, side(options));
   const bold = (text: string, options?: WriteOptions) =>
-    writeText(doc, text, base, { ...options, bold: true });
+    writeText(doc, text, base, { ...side(options), bold: true });
   const day = (d: Date | null) => (d ? mailDate(d, regional.locale) : '');
   doc.fontSize(16);
   bold(t(credit ? 'title.credit' : 'title.invoice'), { align: 'right' });

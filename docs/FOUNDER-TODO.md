@@ -168,6 +168,19 @@ The lawyer and the pictures take the longest.
       month or ₹1,09,990 a year (before GST). The test-mode plans exist; I create the live ones when the live keys
       arrive.
 
+### International product (plan decision 37, [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md))
+
+- [ ] **Native-speaker reviewers** for Hindi, Spanish, French and German (step 2) and Arabic (step 3): each reviews the
+      machine draft of the app, the e-mails and the website before that language is switched on (a freelancer or a
+      partner school or company in that country).
+- [ ] **A Paddle account** (step 4, Merchant of Record for customers outside India). Paddle approves only a live
+      public website with prices, terms of service, a privacy policy and a refund policy: open it once the website is
+      online.
+- [ ] **The lawyer:** privacy policy and terms for every market (GDPR, UK GDPR, India's DPDP Act), the data processing
+      agreement for business customers, the cookie notice (step 5).
+- [ ] **Prices in other currencies** (USD, EUR, GBP at least) for Starter and Pro, monthly and yearly; I bring a
+      proposal with step 1.
+
 ### Payments of 0.7.0 (ED-85, plan decision 36)
 
 - [ ] **Company details for the GST invoices**: the legal name, the registered address, the **GSTIN** and the **state**

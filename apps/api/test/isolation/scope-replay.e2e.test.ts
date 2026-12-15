@@ -1215,6 +1215,8 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
       'put /v1/operator/payment-routing':
         'operator console (ED-58, ED-85): no tenant credential is accepted, control-plane rows only (test/billing/payments)',
+      'post /v1/operator/organisations/:id/payments/:paymentId/refund':
+        "operator console (ED-58, ED-85): no tenant credential is accepted; the payment must be the named organisation's (test/billing/payments)",
       'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
       'post /v1/signup':
         'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',

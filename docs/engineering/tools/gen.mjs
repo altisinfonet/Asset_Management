@@ -5728,6 +5728,7 @@ S_.Me.required.push('mfa_policy');
     'operator.support.session_started', 'operator.support.session_ended', 'operator.support.request',
     'operator.billing.provider_added', 'operator.billing.provider_updated', 'operator.billing.provider_keys_changed', 'operator.billing.provider_tested',
     'operator.billing.provider_enabled', 'operator.billing.provider_disabled', 'operator.billing.provider_removed', 'operator.billing.routing_updated',
+    'operator.billing.payment_refunded',
   ];
   const auditAction = S_.OperatorAuditEvent.properties.action;
   auditAction.enum = ACTIONS;
@@ -6207,6 +6208,94 @@ S_.Me.required.push('mfa_policy');
   }
 }
 // [PAYMENT-METHOD] END
+// [PAYMENTS-072] BEGIN Payment follow-ups of 0.7.2 (ED-85 phase 2), additive only: (1) `phone_required` beside
+// `payment_methods` (the routed provider needs the payer's mobile number whatever is chosen: Cashfree, PayU); (2) the
+// operator's Refund... (the organisation's paid payments in the plan settings, a refund through the provider that took
+// the payment with a GST credit note); (3) the priced currencies on the routing rules (the page's warnings).
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PAYMENTS-072] no operation ${id}`);
+  };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const KINDS = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+
+  // ---- (1) the mobile number
+  const PHONE_REQUIRED = (what) => bool({ description: `0.7.2: \`true\` when the provider of ${what} needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as \`phone\`. \`false\`: only \`card\` needs one (where \`payment_methods\` offers the choice). Without it the checkout is \`422\` at \`/phone\` (\`phone-required\`) before anything is recorded.` });
+  S_.CreateOrganisationStep.properties.phone_required = PHONE_REQUIRED('a paid plan of this step');
+  S_.CreateOrganisationStep.required.push('phone_required');
+  S_.OrganisationPlan.properties.phone_required = PHONE_REQUIRED('a new checkout (the operator\'s routing today; a number in the billing details, or the one given at the paid sign-up, is used)');
+  S_.OrganisationPlan.required.push('phone_required');
+  for (const id of ['checkoutSignup', 'createNewOrganisation']) {
+    opById(id).description += ' **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation\'s renewals and shown in its Billing details until they hold their own.';
+  }
+
+  // ---- (2) refunds by an operator
+  const REFUND_STATUS = en(['requested', 'pending', 'processed', 'failed'], { description: '`requested`: sent, the provider\'s answer was lost (the amount stays reserved; do not refund again: the provider\'s webhook settles it); `pending`: accepted by the provider, the money is on its way; `processed`: given back; `failed`: refused or reported failed by the provider (the amount can be refunded again; a credit note already issued stays).' });
+  S_.OperatorRefund = obj({
+    id: uuid(),
+    amount: int({ minimum: 1, examples: [174950], description: 'Minor units (paise), GST included.' }),
+    currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
+    status: REFUND_STATUS,
+    reason: str({ maxLength: 500, examples: ['Charged twice by mistake.'] }),
+    requested_by: str({ examples: ['ops@assettracker.example'], description: 'The operator who refunded.' }),
+    created_at: dt(),
+    processed_at: ndt(),
+    failure_reason: nstr({ maxLength: 300 }),
+    credit_note_number: nstr({ examples: ['CN/2627/00001'], description: 'The GST credit note issued for it (its own series), mailed to the customer and in their invoice list.' }),
+  }, ['id', 'amount', 'currency', 'status', 'reason', 'requested_by', 'created_at', 'processed_at', 'failure_reason', 'credit_note_number'], { description: 'A refund an operator made (0.7.2).' });
+  S_.OperatorPayment = obj({
+    id: uuid(),
+    kind: en(['first', 'renewal']),
+    subscription_id: str({ pattern: '^sub_[0-9a-f]{32}$', examples: ['sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f'] }),
+    plan: en(['starter', 'pro']),
+    interval: en(['monthly', 'yearly']),
+    provider: en(KINDS),
+    provider_label: str({ examples: ['Razorpay India'] }),
+    currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
+    amount: int({ minimum: 1, examples: [412882], description: 'What was paid, minor units, GST included.' }),
+    refunded_amount: int({ minimum: 0, examples: [0], description: 'Given back so far (refunds pending or processed, and one whose answer was lost).' }),
+    refundable_amount: int({ minimum: 0, examples: [412882], description: 'What can still be refunded.' }),
+    paid_at: ndt(),
+    invoice_number: nstr({ examples: ['AT/2627/00001'] }),
+    refunds: arr(S('OperatorRefund')),
+  }, ['id', 'kind', 'subscription_id', 'plan', 'interval', 'provider', 'provider_label', 'currency', 'amount', 'refunded_amount', 'refundable_amount', 'paid_at', 'invoice_number', 'refunds'], { description: 'A paid payment of the organisation and its refunds (0.7.2).' });
+  S_.OperatorPlanDetail.properties.payments = arr(S('OperatorPayment'), { maxItems: 20, description: '0.7.2: the organisation\'s paid payments (newest 20) with their refunds: Refund... in the console.' });
+  S_.OperatorPlanDetail.required.push('payments');
+  S_.OperatorRefundCreate = obj({
+    amount: int({ minimum: 1, examples: [174950], description: 'Minor units (paise), GST included; at most `refundable_amount`. Left out: all that is left (a full refund).' }),
+    reason: str({ minLength: 3, maxLength: 500, examples: ['Charged twice by mistake.'], description: 'Why: kept with the refund and in the operator audit log.' }),
+    code: str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for a refund.' }),
+    idempotency_key: str({ pattern: '^[A-Za-z0-9_-]{8,100}$', examples: ['rf-example-refund-0001'], description: 'Made once per refund (the console: when the dialog opens). A repeat with the same key answers the first refund and never refunds twice (no new code is checked).' }),
+  }, ['reason', 'code', 'idempotency_key'], { additionalProperties: false });
+  S_.OperatorRefundResult = obj({
+    refund: S('OperatorRefund'),
+    payment: S('OperatorPayment'),
+    replayed: bool({ description: '`true`: this key was used before; the first refund is answered as it is now.' }),
+  }, ['refund', 'payment', 'replayed']);
+  addOp('/v1/operator/organisations/{id}/payments/{paymentId}/refund', 'post', {
+    tag: 'Operator', id: 'refundOperatorOrganisationPayment', summary: 'Refund a payment (Refund... action)', idem: 'none', conflict: true, extensions: OPERATOR,
+    params: [ID, { name: 'paymentId', in: 'path', required: true, description: 'The payment (`payments[].id` of the plan settings).', schema: uuid() }],
+    description: 'Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2, ED-85 phase 2). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund\'s state follows the provider\'s signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).',
+    body: jsonBody(S('OperatorRefundCreate'), true, { amount: 174950, reason: 'Charged twice by mistake.', code: '123456', idempotency_key: 'rf-example-refund-0001' }),
+    problems: {
+      401: OP_401, 403: OP_403,
+      404: { codes: ['not-found'], text: 'Unknown organisation or payment (or not this organisation\'s), or the operator console is off.' },
+      409: { codes: ['conflict'], text: 'Not a paid payment, already refunded in full, the provider that took it was removed, or the key was used for another refund.' },
+      422: { codes: ['validation', 'mfa-invalid-code'], text: 'An amount above what is left (`/amount`), a missing reason, or a wrong authenticator code.' },
+      429: { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' },
+      502: { codes: ['payment-provider-error'], text: 'The provider refused the refund (recorded as `failed`, nothing refunded) or could not be reached (the result is not known: do not refund again; its webhook settles it).' },
+    },
+    success: { 200: okResp(200, 'The refund and the payment as they are now.', S('OperatorRefundResult'), { replay: false }) },
+  });
+
+  // ---- (3) the routing rules' priced currencies
+  S_.PaymentRouting.properties.priced_currencies = arr(str({ pattern: '^[A-Z]{3}$' }), { examples: [['INR']], description: '0.7.2: the currencies our price catalogue has prices in; a checkout in another currency is refused, so a rule for one is never used (the console warns).' });
+  S_.PaymentRouting.required.push('priced_currencies');
+}
+// [PAYMENTS-072] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

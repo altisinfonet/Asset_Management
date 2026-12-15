@@ -38,8 +38,15 @@ export interface MockOperatorOrganisation {
 /** M6-BILL-05 (ED-77): the plan an operator set (absent: Free). */
 export type MockOperatorPlan = Omit<
   components['schemas']['OperatorPlanDetail'],
-  'effective' | 'organisation_id' | 'usage' | 'storage_limit_bytes' | 'audit_retention_months'
+  | 'effective'
+  | 'organisation_id'
+  | 'usage'
+  | 'storage_limit_bytes'
+  | 'audit_retention_months'
+  | 'payments'
 > & {
+  /** 0.7.2: the paid payments and their refunds (absent: none). */
+  payments?: components['schemas']['OperatorPayment'][];
   /** ED-81: the operator's storage and audit-retention overrides (absent: the plan's own). */
   storage_limit_bytes?: number | null;
   audit_retention_months?: number | null;
@@ -356,6 +363,54 @@ function seed(): OperatorMockState {
           grace_ends_at: null,
           payment_method: 'Visa ending 1111',
         },
+        // 0.7.2: two paid payments (mock ids); the first was partly refunded
+        payments: [
+          {
+            id: '0190a6b2-0000-7000-8000-00000000fb02',
+            kind: 'renewal',
+            subscription_id: 'sub_0190a6b200007000800000000000fb00',
+            plan: 'pro',
+            interval: 'monthly',
+            provider: 'razorpay',
+            provider_label: 'Razorpay India (live)',
+            currency: 'INR',
+            amount: 1_297_882,
+            refunded_amount: 0,
+            refundable_amount: 1_297_882,
+            paid_at: daysAgo(16),
+            invoice_number: 'AT/2627/00042',
+            refunds: [],
+          },
+          {
+            id: '0190a6b2-0000-7000-8000-00000000fb01',
+            kind: 'first',
+            subscription_id: 'sub_0190a6b200007000800000000000fb00',
+            plan: 'pro',
+            interval: 'monthly',
+            provider: 'razorpay',
+            provider_label: 'Razorpay India (live)',
+            currency: 'INR',
+            amount: 1_297_882,
+            refunded_amount: 100_000,
+            refundable_amount: 1_197_882,
+            paid_at: daysAgo(46),
+            invoice_number: 'AT/2627/00017',
+            refunds: [
+              {
+                id: '0190a6b2-0000-7000-8000-00000000fc01',
+                amount: 100_000,
+                currency: 'INR',
+                status: 'processed',
+                reason: 'Charged for an extra seat by mistake.',
+                requested_by: 'operator@assettracker.test',
+                created_at: daysAgo(40),
+                processed_at: daysAgo(40),
+                failure_reason: null,
+                credit_note_number: 'CN/2627/00003',
+              },
+            ],
+          },
+        ],
       },
       [MOCK_ORGANISATIONS.hooli]: invoiced('enterprise', dayIn(-120)),
       [MOCK_ORGANISATIONS.stark]: invoiced('starter', dayIn(200)),

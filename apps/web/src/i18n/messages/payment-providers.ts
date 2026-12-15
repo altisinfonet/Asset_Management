@@ -198,6 +198,20 @@ export const paymentProvidersMessages = {
       noProviders: 'Add a provider first.',
       updated: 'Last changed {date} by {who}',
       saveFailed: 'We could not save the routing rules.',
+      /** 0.7.2: shown as the rules are edited; Save still works. */
+      warnings: {
+        unreachable:
+          'Never used: rule {position} above it already takes every checkout this rule would match.',
+        disabled:
+          'Skipped: {provider} is disabled, so this rule takes no checkout until you enable it.',
+        thisProvider: 'this provider',
+        unpriced:
+          'Never used: there are no prices in {currency}, so no checkout is made in {currency}.',
+        uncovered:
+          'No rule with an enabled provider takes checkouts in {currency}, the currency of our prices: every new checkout would be refused. Add a rule for {currency} or for any currency.',
+        partlyCovered:
+          'Checkouts in {currency} are taken only for {countries}: customers in other countries could not pay. Add a rule for {currency} with any country.',
+      },
     },
   },
 };

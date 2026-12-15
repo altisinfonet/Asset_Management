@@ -19,6 +19,9 @@ import {
   paymentProviderCreateSchema,
   type PaymentProviderUpdateBody,
   paymentProviderUpdateSchema,
+  paymentRefundParams,
+  type PaymentRefundBody,
+  paymentRefundSchema,
   type PaymentRoutingBody,
   paymentRoutingSchema,
   providerIdParam,
@@ -114,6 +117,20 @@ export class OperatorPaymentsController {
     @Client() client: ClientInfo,
   ) {
     return this.payments.setStatus(params.id, 'disabled', operator, client);
+  }
+
+  /** 0.7.2: Refund... on a paid payment of the organisation (Payments in the console's Actions menu). */
+  @Post('organisations/:id/payments/:paymentId/refund')
+  @OperatorOnly()
+  @HttpCode(200)
+  refund(
+    @Param(new ZodValidationPipe(paymentRefundParams, 'params'))
+    params: { id: string; paymentId: string },
+    @Body(new ZodValidationPipe(paymentRefundSchema)) body: PaymentRefundBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.payments.refund(params.id, params.paymentId, body, operator, client);
   }
 
   @Get('payment-routing')

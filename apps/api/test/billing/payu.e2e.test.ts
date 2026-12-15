@@ -415,10 +415,26 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       expect(confirmed.status).toBe(200);
     });
 
-    it("card or UPI AutoPay: the customer's choice goes into PayU's form; a card needs a mobile number", async () => {
+    it("card or UPI AutoPay: the customer's choice goes into PayU's form; PayU needs a mobile number for both", async () => {
       const t = await freeOrg('payu-method');
-      expect((await t.admin.get('/v1/plan')).body.payment_methods).toEqual(['card', 'upi']);
-      const upi = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'upi' });
+      // 0.7.2: PayU marks the mobile number mandatory: asked whatever the method
+      expect((await t.admin.get('/v1/plan')).body).toMatchObject({
+        payment_methods: ['card', 'upi'],
+        phone_required: true,
+      });
+      const upiNoPhone = await t.admin.post('/v1/plan/checkout', {
+        plan: 'starter',
+        method: 'upi',
+      });
+      expect([upiNoPhone.status, upiNoPhone.body.errors?.[0]?.code]).toEqual([
+        422,
+        'phone-required',
+      ]);
+      const upi = await t.admin.post('/v1/plan/checkout', {
+        plan: 'starter',
+        method: 'upi',
+        phone: '+919000090000',
+      });
       expect(upi.status, upi.raw).toBe(200);
       expect(upi.body.checkout.form.fields.enforce_paymethod).toBe('upi');
       expect(upi.body.checkout.form.fields.hash).toBe(
@@ -461,16 +477,26 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       const token = decodeURIComponent(
         /\/signup\/verify\?token=([A-Za-z0-9_%-]+)/.exec(mail.text)![1]!,
       );
-      await new Client(app).post('/v1/signup/verify', { token });
+      const step = await new Client(app).post('/v1/signup/verify', { token });
+      // 0.7.2: the step asks for the mobile number with the plan (PayU needs one)
+      expect(step.body).toMatchObject({ phone_required: true, payment_methods: ['card', 'upi'] });
       await new Client(app).post('/v1/signup/password', {
         token,
         password: 'Sign-up test passphrase 2026',
       });
       const browser = new Client(app);
+      const organisation = `Paid ${uniq()}`;
+      const noPhone = await browser.post('/v1/signup/checkout', {
+        token,
+        plan: 'starter',
+        organisation_name: organisation,
+      });
+      expect([noPhone.status, noPhone.body.errors?.[0]?.pointer]).toEqual([422, '/phone']);
       const first = await browser.post('/v1/signup/checkout', {
         token,
         plan: 'starter',
-        organisation_name: `Paid ${uniq()}`,
+        organisation_name: organisation,
+        phone: '+919000090021',
       });
       expect([first.status, first.body.status], first.raw).toEqual([202, 'payment_required']);
       expect(first.body.checkout).toMatchObject({ provider: 'payu', prefill: { email } });
@@ -486,12 +512,18 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       });
       expect(created.status, created.raw).toBe(201);
       const row = await ownerSql(
-        `select p.plan_key, p.provider, s.tenant_id::text = p.tenant_id::text as attached
+        `select p.plan_key, p.provider, s.tenant_id::text = p.tenant_id::text as attached, s.customer_phone
          from identity.tenant_plan p join identity.plan_subscription s on s.reference = p.provider_ref
         where p.signup_email = $1`,
         [email],
       );
-      expect(row.rows[0]).toEqual({ plan_key: 'starter', provider: 'payu', attached: true });
+      // the number given at the sign-up stays with the organisation's subscription (its renewals and approvals)
+      expect(row.rows[0]).toEqual({
+        plan_key: 'starter',
+        provider: 'payu',
+        attached: true,
+        customer_phone: '+919000090021',
+      });
     });
 
     it('a return for an unknown checkout changes nothing', async () => {

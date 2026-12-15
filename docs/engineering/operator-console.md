@@ -168,6 +168,28 @@ end (blank = `PLAN_GRACE_DAYS`, 14) and a note (invoice or PO number). The organ
   provider (its label and kind), the status (active, approval needed, payment failed, in grace, cancelled, lapsed), the
   next renewal, the saved payment method and the grace end.
 
+### 6a-1. Payments and Refund... (0.7.2)
+
+**Payments...** in an organisation's row **Actions** menu lists its paid payments (newest 20): amount, plan and period,
+first payment or renewal, the provider that took it, the invoice number, and under each its refunds (status
+**Refunded**, **Pending** at the provider, **Not confirmed**, **Failed**; amount, date, credit note, reason, who).
+
+**Refund...** on a payment with something left:
+
+1. Choose **All that is left** or **Part of it** (an amount in rupees, GST included, at most what is left).
+2. Write the **Reason** (required: it goes into the audit log and onto the credit note).
+3. Type your **authenticator code** (wrong codes count like failed sign-ins), then **Refund ₹...**.
+
+The money goes back **through the provider that took the payment**. Once the provider accepts it, the customer's GST
+**credit note** (CN/..., the GST in proportion for a part) is issued, emailed and listed in their invoices. A refund
+never runs twice: a retry of the same dialog answers the first refund. **The plan is not changed**: it stays until its
+period ends; to end it, use the customer's Cancel subscription or **Plan...**. If the provider **refuses**, nothing is
+refunded (the row says **Failed**) and you can try again. If the provider **does not answer**, the row says **Not
+confirmed** and the amount stays set aside: do not refund again; check the provider's dashboard; its refund webhook
+settles it here. A refund the provider later reports failed keeps its credit note: refund by hand on the provider's
+dashboard. Audited as `operator.billing.payment_refunded` (amount, reason, provider, credit note; `failed` for a wrong
+code or a refusal).
+
 ## 6c. Payment providers (ED-85)
 
 **Payment providers** (in the console's menu) is where the payment companies that take our customers' payments are set
@@ -189,6 +211,10 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   (refused while anything uses it, with the counts: disable it instead).
 - **Routing rules**: an ordered list; a new checkout goes through the first enabled provider whose currency and country
   match (any = blank). With no rule, the oldest enabled provider takes every checkout. The customer never chooses.
+  **Warnings** (0.7.2) show under a rule as you edit, and never stop **Save rules**: "Never used" (a rule above takes
+  every checkout it would match, or there are no prices in its currency), "Skipped" (its provider is disabled), and
+  under the list when no rule with an enabled provider takes INR (every new checkout would be refused) or INR only for
+  some countries (customers elsewhere could not pay).
 - Every change is in the audit log (`operator.billing.provider_added`, `_updated`, `_keys_changed`, `_tested`,
   `_enabled`, `_disabled`, `_removed`, `operator.billing.routing_updated`), with the last 4 characters of a secret at
   most. Wrong authenticator codes count like failed sign-ins.

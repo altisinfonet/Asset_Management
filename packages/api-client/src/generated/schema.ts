@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own.
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -3902,6 +3902,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organisations/{id}/payments/{paymentId}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund a payment (Refund... action)
+         * @description Refunds a paid payment of the organisation, in full or in part (never above `refundable_amount`), through the payment provider that took it (0.7.2, ED-85 phase 2). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). Idempotent by `idempotency_key`: a repeat answers the first refund and nothing is sent to the provider again. Once the provider accepts it, a GST credit note (its own series, CN/...; the GST of a partial refund in proportion) is issued, mailed to the customer and listed in their invoices. The subscription is NOT changed: the plan stays until its period ends (cancelling is a separate action). The refund's state follows the provider's signed refund webhooks. Audited (`operator.billing.payment_refunded`, with the amount, the reason and the credit note; `failed` for a wrong code or a refusal).
+         */
+        post: operations["refundOperatorOrganisationPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organisations/{id}/plan": {
         parameters: {
             query?: never;
@@ -5163,7 +5183,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation on a paid plan
-         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own.
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -11204,7 +11224,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -12004,6 +12024,8 @@ export interface components {
              *     ]
              */
             payment_methods: ("card" | "upi")[];
+            /** @description 0.7.2: `true` when the provider of a new checkout (the operator's routing today; a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
+            phone_required: boolean;
         };
         PlanCheckout: {
             /**
@@ -12077,6 +12099,8 @@ export interface components {
                 audit_retention_in_force_months: number;
                 audit_retention_pending: components["schemas"]["AuditRetentionPending"] | null;
             } | null;
+            /** @description 0.7.2: the organisation's paid payments (newest 20) with their refunds: Refund... in the console. */
+            payments: components["schemas"]["OperatorPayment"][];
         };
         /** @description What the organisation gets now, after overrides, add-ons and a lapsed contract. */
         OrganisationPlanSummary: {
@@ -12313,6 +12337,8 @@ export interface components {
              *     ]
              */
             payment_methods: ("card" | "upi")[];
+            /** @description 0.7.2: `true` when the provider of a paid plan of this step needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
+            phone_required: boolean;
         };
         NewOrganisationCreate: {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
@@ -13583,6 +13609,13 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by: string | null;
+            /**
+             * @description 0.7.2: the currencies our price catalogue has prices in; a checkout in another currency is refused, so a rule for one is never used (the console warns).
+             * @example [
+             *       "INR"
+             *     ]
+             */
+            priced_currencies: string[];
         };
         PaymentRoutingUpdate: {
             rules: {
@@ -13599,6 +13632,107 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+        };
+        /** @description A refund an operator made (0.7.2). */
+        OperatorRefund: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Minor units (paise), GST included.
+             * @example 174950
+             */
+            amount: number;
+            /** @example INR */
+            currency: string;
+            /**
+             * @description `requested`: sent, the provider's answer was lost (the amount stays reserved; do not refund again: the provider's webhook settles it); `pending`: accepted by the provider, the money is on its way; `processed`: given back; `failed`: refused or reported failed by the provider (the amount can be refunded again; a credit note already issued stays).
+             * @enum {string}
+             */
+            status: "requested" | "pending" | "processed" | "failed";
+            /** @example Charged twice by mistake. */
+            reason: string;
+            /**
+             * @description The operator who refunded.
+             * @example ops@assettracker.example
+             */
+            requested_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            processed_at: string | null;
+            failure_reason: string | null;
+            /**
+             * @description The GST credit note issued for it (its own series), mailed to the customer and in their invoice list.
+             * @example CN/2627/00001
+             */
+            credit_note_number: string | null;
+        };
+        /** @description A paid payment of the organisation and its refunds (0.7.2). */
+        OperatorPayment: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "first" | "renewal";
+            /** @example sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f */
+            subscription_id: string;
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /** @enum {string} */
+            interval: "monthly" | "yearly";
+            /** @enum {string} */
+            provider: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
+            /** @example Razorpay India */
+            provider_label: string;
+            /** @example INR */
+            currency: string;
+            /**
+             * @description What was paid, minor units, GST included.
+             * @example 412882
+             */
+            amount: number;
+            /**
+             * @description Given back so far (refunds pending or processed, and one whose answer was lost).
+             * @example 0
+             */
+            refunded_amount: number;
+            /**
+             * @description What can still be refunded.
+             * @example 412882
+             */
+            refundable_amount: number;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** @example AT/2627/00001 */
+            invoice_number: string | null;
+            refunds: components["schemas"]["OperatorRefund"][];
+        };
+        OperatorRefundCreate: {
+            /**
+             * @description Minor units (paise), GST included; at most `refundable_amount`. Left out: all that is left (a full refund).
+             * @example 174950
+             */
+            amount?: number;
+            /**
+             * @description Why: kept with the refund and in the operator audit log.
+             * @example Charged twice by mistake.
+             */
+            reason: string;
+            /**
+             * @description The operator's authenticator code, asked again for a refund.
+             * @example 123456
+             */
+            code: string;
+            /**
+             * @description Made once per refund (the console: when the dialog opens). A repeat with the same key answers the first refund and never refunds twice (no new code is checked).
+             * @example rf-example-refund-0001
+             */
+            idempotency_key: string;
+        };
+        OperatorRefundResult: {
+            refund: components["schemas"]["OperatorRefund"];
+            payment: components["schemas"]["OperatorPayment"];
+            /** @description `true`: this key was used before; the first refund is answered as it is now. */
+            replayed: boolean;
         };
     };
     responses: {
@@ -19171,7 +19305,8 @@ export interface operations {
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
-                     *           ]
+                     *           ],
+                     *           "phone_required": true
                      *         }
                      *       }
                      *     }
@@ -19371,7 +19506,8 @@ export interface operations {
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
-                     *           ]
+                     *           ],
+                     *           "phone_required": true
                      *         }
                      *       }
                      *     }
@@ -20552,7 +20688,8 @@ export interface operations {
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
-                     *           ]
+                     *           ],
+                     *           "phone_required": true
                      *         }
                      *       }
                      *     }
@@ -21321,7 +21458,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -34748,7 +34886,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -34866,7 +35004,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35680,6 +35818,237 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    refundOperatorOrganisationPayment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+                /** @description The payment (`payments[].id` of the plan settings). */
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "amount": 174950,
+                 *       "reason": "Charged twice by mistake.",
+                 *       "code": "123456",
+                 *       "idempotency_key": "rf-example-refund-0001"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorRefundCreate"];
+            };
+        };
+        responses: {
+            /** @description The refund and the payment as they are now. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "refund": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "amount": 174950,
+                     *         "currency": "INR",
+                     *         "status": "requested",
+                     *         "reason": "Charged twice by mistake.",
+                     *         "requested_by": "ops@assettracker.example",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "processed_at": "2026-12-08T09:30:00Z",
+                     *         "failure_reason": "Oak Valley School failure reason",
+                     *         "credit_note_number": "CN/2627/00001"
+                     *       },
+                     *       "payment": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "kind": "first",
+                     *         "subscription_id": "sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f",
+                     *         "plan": "starter",
+                     *         "interval": "monthly",
+                     *         "provider": "razorpay",
+                     *         "provider_label": "Razorpay India",
+                     *         "currency": "INR",
+                     *         "amount": 412882,
+                     *         "refunded_amount": 0,
+                     *         "refundable_amount": 412882,
+                     *         "paid_at": "2026-12-08T09:30:00Z",
+                     *         "invoice_number": "AT/2627/00001",
+                     *         "refunds": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "amount": 174950,
+                     *             "currency": "INR",
+                     *             "status": "requested",
+                     *             "reason": "Charged twice by mistake.",
+                     *             "requested_by": "ops@assettracker.example",
+                     *             "created_at": "2026-12-08T09:30:00Z",
+                     *             "processed_at": "2026-12-08T09:30:00Z",
+                     *             "failure_reason": "Oak Valley School failure reason",
+                     *             "credit_note_number": "CN/2627/00001"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "replayed": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorRefundResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation or payment (or not this organisation's), or the operator console is off. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a paid payment, already refunded in full, the provider that took it was removed, or the key was used for another refund. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An amount above what is left (`/amount`), a missing reason, or a wrong authenticator code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider refused the refund (recorded as `failed`, nothing refunded) or could not be reached (the result is not known: do not refund again; its webhook settles it). Codes: `payment-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-provider-error",
+                     *       "title": "payment provider error",
+                     *       "status": 502,
+                     *       "code": "payment-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getOperatorOrganisationPlan: {
         parameters: {
             query?: never;
@@ -35765,7 +36134,38 @@ export interface operations {
                      *           "months": 1,
                      *           "purge_from": "2027-01-09"
                      *         }
-                     *       }
+                     *       },
+                     *       "payments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "first",
+                     *           "subscription_id": "sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "provider": "razorpay",
+                     *           "provider_label": "Razorpay India",
+                     *           "currency": "INR",
+                     *           "amount": 412882,
+                     *           "refunded_amount": 0,
+                     *           "refundable_amount": 412882,
+                     *           "paid_at": "2026-12-08T09:30:00Z",
+                     *           "invoice_number": "AT/2627/00001",
+                     *           "refunds": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "amount": 174950,
+                     *               "currency": "INR",
+                     *               "status": "requested",
+                     *               "reason": "Charged twice by mistake.",
+                     *               "requested_by": "ops@assettracker.example",
+                     *               "created_at": "2026-12-08T09:30:00Z",
+                     *               "processed_at": "2026-12-08T09:30:00Z",
+                     *               "failure_reason": "Oak Valley School failure reason",
+                     *               "credit_note_number": "CN/2627/00001"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorPlanDetail"];
@@ -35921,7 +36321,38 @@ export interface operations {
                      *           "months": 1,
                      *           "purge_from": "2027-01-09"
                      *         }
-                     *       }
+                     *       },
+                     *       "payments": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "first",
+                     *           "subscription_id": "sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e0f",
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "provider": "razorpay",
+                     *           "provider_label": "Razorpay India",
+                     *           "currency": "INR",
+                     *           "amount": 412882,
+                     *           "refunded_amount": 0,
+                     *           "refundable_amount": 412882,
+                     *           "paid_at": "2026-12-08T09:30:00Z",
+                     *           "invoice_number": "AT/2627/00001",
+                     *           "refunds": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "amount": 174950,
+                     *               "currency": "INR",
+                     *               "status": "requested",
+                     *               "reason": "Charged twice by mistake.",
+                     *               "requested_by": "ops@assettracker.example",
+                     *               "created_at": "2026-12-08T09:30:00Z",
+                     *               "processed_at": "2026-12-08T09:30:00Z",
+                     *               "failure_reason": "Oak Valley School failure reason",
+                     *               "credit_note_number": "CN/2627/00001"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorPlanDetail"];
@@ -37680,7 +38111,10 @@ export interface operations {
                      *         }
                      *       ],
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "Example updated by"
+                     *       "updated_by": "Example updated by",
+                     *       "priced_currencies": [
+                     *         "INR"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["PaymentRouting"];
@@ -37762,7 +38196,10 @@ export interface operations {
                      *         }
                      *       ],
                      *       "updated_at": "2026-12-08T09:30:00Z",
-                     *       "updated_by": "Example updated by"
+                     *       "updated_by": "Example updated by",
+                     *       "priced_currencies": [
+                     *         "INR"
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["PaymentRouting"];
@@ -39429,7 +39866,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -39779,7 +40217,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40065,7 +40504,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40455,7 +40895,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40746,7 +41187,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -43559,7 +44001,8 @@ export interface operations {
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
-                     *           ]
+                     *           ],
+                     *           "phone_required": true
                      *         }
                      *       }
                      *     }
@@ -43850,7 +44293,8 @@ export interface operations {
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
-                     *           ]
+                     *           ],
+                     *           "phone_required": true
                      *         }
                      *       }
                      *     }
@@ -44069,7 +44513,8 @@ export interface operations {
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
-                     *           ]
+                     *           ],
+                     *           "phone_required": true
                      *         }
                      *       }
                      *     }
@@ -44247,7 +44692,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -44423,7 +44869,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -44718,7 +45165,8 @@ export interface operations {
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
-                     *       ]
+                     *       ],
+                     *       "phone_required": true
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];

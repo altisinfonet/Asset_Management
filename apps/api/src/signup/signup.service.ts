@@ -624,7 +624,7 @@ export class SignupService implements SignupResumer {
       // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
       approval_requested: false,
       checkout_available: await this.engine.available(),
-      payment_methods: await this.engine.newCheckoutMethods(),
+      ...(await this.engine.newCheckoutOptions()),
       finish_by: row.expires_at.toISOString(),
       password_confirmed: row.password_confirmed_at !== null,
       invitations: (await this.openInvitations(row.email)).map(invitationDto),
@@ -903,7 +903,7 @@ export class SignupService implements SignupResumer {
       // deprecated (0.6.7): there is no approval of a second Free organisation any more; always false
       approval_requested: false,
       checkout_available: await this.engine.available(),
-      payment_methods: await this.engine.newCheckoutMethods(),
+      ...(await this.engine.newCheckoutOptions()),
       finish_by: null,
       // the live sign-in's own password is used: nothing to confirm
       password_confirmed: true,

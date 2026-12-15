@@ -62,6 +62,20 @@ export type PaymentRoutingBody = z.infer<typeof paymentRoutingSchema>;
 
 export const providerIdParam = z.object({ id: z.uuid() }).strict();
 
+// ---- 0.7.2 (ED-85 phase 2): an operator refunds a paid payment from the console
+export const paymentRefundParams = z.object({ id: z.uuid(), paymentId: z.uuid() }).strict();
+export const paymentRefundSchema = z
+  .object({
+    /** Minor units (paise); absent: all that is left of the payment. */
+    amount: z.number().int().min(1).max(100_000_000_000).optional(),
+    reason: z.string().trim().min(3).max(500),
+    code: z.string().regex(/^\d{6}$/, 'a 6-digit code'),
+    /** Made by the console when the dialog opens: a repeat answers the first refund and never refunds twice. */
+    idempotency_key: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
+  })
+  .strict();
+export type PaymentRefundBody = z.infer<typeof paymentRefundSchema>;
+
 /** Request shapes of the operator console (contract tag Operator). */
 export const operatorLoginSchema = z
   .object({

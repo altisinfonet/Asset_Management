@@ -31,6 +31,11 @@ export type OperatorAuditEvent = components['schemas']['OperatorAuditEvent'];
 export type OperatorAuditEventList = components['schemas']['OperatorAuditEventList'];
 export type OperatorPlanDetail = components['schemas']['OperatorPlanDetail'];
 export type OperatorPlanUpdate = components['schemas']['OperatorPlanUpdate'];
+/** 0.7.2: a paid payment of the organisation with its refunds, and a refund made from the console. */
+export type OperatorPayment = components['schemas']['OperatorPayment'];
+export type OperatorRefund = components['schemas']['OperatorRefund'];
+export type OperatorRefundCreate = components['schemas']['OperatorRefundCreate'];
+export type OperatorRefundResult = components['schemas']['OperatorRefundResult'];
 export type OperatorFunnel = components['schemas']['OperatorFunnel'];
 export type OperatorUnfinishedSignup = components['schemas']['OperatorUnfinishedSignup'];
 export type OperatorUnfinishedSignupList = components['schemas']['OperatorUnfinishedSignupList'];
@@ -161,6 +166,25 @@ export const operatorApi = {
       body,
     });
     return data as OperatorPlanDetail;
+  },
+
+  /**
+   * 0.7.2: Refund... a paid payment through the provider that took it (with the GST credit note); needs the
+   * authenticator code again. `idempotency_key`: one per dialog, so a retry never refunds twice.
+   */
+  async refundPayment(
+    id: string,
+    paymentId: string,
+    body: OperatorRefundCreate,
+  ): Promise<OperatorRefundResult> {
+    const { data } = await http().POST(
+      '/v1/operator/organisations/{id}/payments/{paymentId}/refund',
+      {
+        params: { path: { id, paymentId } },
+        body,
+      },
+    );
+    return data as OperatorRefundResult;
   },
 
   /** ED-81: Razorpay payments for a sign-up whose organisation was never created. */

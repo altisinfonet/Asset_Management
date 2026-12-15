@@ -413,7 +413,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **361 operations on 262 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **362 operations on 263 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -892,39 +892,40 @@ The organisation's own name and currency, and its first-run set-up guide with th
 
 Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a tenant login, MFA always), list organisations with aggregate counts only, create an organisation and invite its first owner, resend that invitation, suspend and reactivate, and read the operator audit log. No access to tenant data.
 
-| Method | Path                                                | Permission               | Requires | Purpose                                            |
-| ------ | --------------------------------------------------- | ------------------------ | -------- | -------------------------------------------------- |
-| GET    | `/v1/operator/audit-events`                         | operator session (ED-58) | -        | Operator audit log                                 |
-| GET    | `/v1/operator/audit-events/export`                  | operator session (ED-58) | -        | Export the operator audit log (CSV)                |
-| POST   | `/v1/operator/auth/login`                           | public                   | -        | Operator sign-in (password and authenticator code) |
-| POST   | `/v1/operator/auth/logout`                          | operator session (ED-58) | -        | Operator sign-out                                  |
-| GET    | `/v1/operator/auth/me`                              | operator session (ED-58) | -        | Current operator                                   |
-| GET    | `/v1/operator/funnel`                               | operator session (ED-58) | -        | The sign-up activation funnel                      |
-| GET    | `/v1/operator/operators`                            | operator session (ED-58) | -        | Operator accounts                                  |
-| GET    | `/v1/operator/organisations`                        | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
-| POST   | `/v1/operator/organisations`                        | operator session (ED-58) | -        | Create an organisation and invite its first owner  |
-| GET    | `/v1/operator/organisations/{id}/plan`              | operator session (ED-58) | -        | An organisation's plan settings                    |
-| PUT    | `/v1/operator/organisations/{id}/plan`              | operator session (ED-58) | -        | Set an organisation's plan (Plan action)           |
-| POST   | `/v1/operator/organisations/{id}/reactivate`        | operator session (ED-58) | -        | Reactivate a suspended organisation                |
-| POST   | `/v1/operator/organisations/{id}/resend-invitation` | operator session (ED-58) | -        | Resend the first owner's invitation                |
-| POST   | `/v1/operator/organisations/{id}/support-sessions`  | operator session (ED-58) | -        | Start a support session                            |
-| POST   | `/v1/operator/organisations/{id}/suspend`           | operator session (ED-58) | -        | Suspend an organisation                            |
-| GET    | `/v1/operator/payment-providers`                    | operator session (ED-58) | -        | Payment providers                                  |
-| POST   | `/v1/operator/payment-providers`                    | operator session (ED-58) | -        | Add a payment provider                             |
-| GET    | `/v1/operator/payment-providers/{id}`               | operator session (ED-58) | -        | A payment provider                                 |
-| PATCH  | `/v1/operator/payment-providers/{id}`               | operator session (ED-58) | -        | Change a payment provider                          |
-| DELETE | `/v1/operator/payment-providers/{id}`               | operator session (ED-58) | -        | Remove a payment provider                          |
-| POST   | `/v1/operator/payment-providers/{id}/disable`       | operator session (ED-58) | -        | Disable a payment provider                         |
-| POST   | `/v1/operator/payment-providers/{id}/enable`        | operator session (ED-58) | -        | Enable a payment provider                          |
-| POST   | `/v1/operator/payment-providers/{id}/test`          | operator session (ED-58) | -        | Test the connection                                |
-| GET    | `/v1/operator/payment-routing`                      | operator session (ED-58) | -        | Payment routing rules                              |
-| PUT    | `/v1/operator/payment-routing`                      | operator session (ED-58) | -        | Set the payment routing rules                      |
-| GET    | `/v1/operator/support-grants`                       | operator session (ED-58) | -        | Organisations that granted support access          |
-| GET    | `/v1/operator/support-requests`                     | operator session (ED-58) | -        | Contact support messages of every organisation     |
-| GET    | `/v1/operator/support-sessions`                     | operator session (ED-58) | -        | Recent support sessions                            |
-| POST   | `/v1/operator/support-sessions/{id}/end`            | operator session (ED-58) | -        | End a support session                              |
-| GET    | `/v1/operator/unfinished-signups`                   | operator session (ED-58) | -        | Paid but unfinished sign-ups                       |
-| POST   | `/v1/operator/unfinished-signups/{id}/resolve`      | operator session (ED-58) | -        | Mark a sign-up's refund as done                    |
+| Method | Path                                                          | Permission               | Requires | Purpose                                            |
+| ------ | ------------------------------------------------------------- | ------------------------ | -------- | -------------------------------------------------- |
+| GET    | `/v1/operator/audit-events`                                   | operator session (ED-58) | -        | Operator audit log                                 |
+| GET    | `/v1/operator/audit-events/export`                            | operator session (ED-58) | -        | Export the operator audit log (CSV)                |
+| POST   | `/v1/operator/auth/login`                                     | public                   | -        | Operator sign-in (password and authenticator code) |
+| POST   | `/v1/operator/auth/logout`                                    | operator session (ED-58) | -        | Operator sign-out                                  |
+| GET    | `/v1/operator/auth/me`                                        | operator session (ED-58) | -        | Current operator                                   |
+| GET    | `/v1/operator/funnel`                                         | operator session (ED-58) | -        | The sign-up activation funnel                      |
+| GET    | `/v1/operator/operators`                                      | operator session (ED-58) | -        | Operator accounts                                  |
+| GET    | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
+| POST   | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | Create an organisation and invite its first owner  |
+| POST   | `/v1/operator/organisations/{id}/payments/{paymentId}/refund` | operator session (ED-58) | -        | Refund a payment (Refund... action)                |
+| GET    | `/v1/operator/organisations/{id}/plan`                        | operator session (ED-58) | -        | An organisation's plan settings                    |
+| PUT    | `/v1/operator/organisations/{id}/plan`                        | operator session (ED-58) | -        | Set an organisation's plan (Plan action)           |
+| POST   | `/v1/operator/organisations/{id}/reactivate`                  | operator session (ED-58) | -        | Reactivate a suspended organisation                |
+| POST   | `/v1/operator/organisations/{id}/resend-invitation`           | operator session (ED-58) | -        | Resend the first owner's invitation                |
+| POST   | `/v1/operator/organisations/{id}/support-sessions`            | operator session (ED-58) | -        | Start a support session                            |
+| POST   | `/v1/operator/organisations/{id}/suspend`                     | operator session (ED-58) | -        | Suspend an organisation                            |
+| GET    | `/v1/operator/payment-providers`                              | operator session (ED-58) | -        | Payment providers                                  |
+| POST   | `/v1/operator/payment-providers`                              | operator session (ED-58) | -        | Add a payment provider                             |
+| GET    | `/v1/operator/payment-providers/{id}`                         | operator session (ED-58) | -        | A payment provider                                 |
+| PATCH  | `/v1/operator/payment-providers/{id}`                         | operator session (ED-58) | -        | Change a payment provider                          |
+| DELETE | `/v1/operator/payment-providers/{id}`                         | operator session (ED-58) | -        | Remove a payment provider                          |
+| POST   | `/v1/operator/payment-providers/{id}/disable`                 | operator session (ED-58) | -        | Disable a payment provider                         |
+| POST   | `/v1/operator/payment-providers/{id}/enable`                  | operator session (ED-58) | -        | Enable a payment provider                          |
+| POST   | `/v1/operator/payment-providers/{id}/test`                    | operator session (ED-58) | -        | Test the connection                                |
+| GET    | `/v1/operator/payment-routing`                                | operator session (ED-58) | -        | Payment routing rules                              |
+| PUT    | `/v1/operator/payment-routing`                                | operator session (ED-58) | -        | Set the payment routing rules                      |
+| GET    | `/v1/operator/support-grants`                                 | operator session (ED-58) | -        | Organisations that granted support access          |
+| GET    | `/v1/operator/support-requests`                               | operator session (ED-58) | -        | Contact support messages of every organisation     |
+| GET    | `/v1/operator/support-sessions`                               | operator session (ED-58) | -        | Recent support sessions                            |
+| POST   | `/v1/operator/support-sessions/{id}/end`                      | operator session (ED-58) | -        | End a support session                              |
+| GET    | `/v1/operator/unfinished-signups`                             | operator session (ED-58) | -        | Paid but unfinished sign-ups                       |
+| POST   | `/v1/operator/unfinished-signups/{id}/resolve`                | operator session (ED-58) | -        | Mark a sign-up's refund as done                    |
 
 ### Notifications
 

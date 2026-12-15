@@ -270,6 +270,9 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     'identity.billing_profile': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.invoice_series': ['SELECT', 'INSERT', 'UPDATE'],
     'identity.billing_invoice': ['SELECT', 'INSERT', 'UPDATE'],
+    // ED-85 phase 2 (0.7.2, migration 0795): an operator's refund runs in the payments engine on this pool (the
+    // refund, its payment and its credit note in one transaction); the providers' webhooks update its state
+    'identity.billing_refund': ['SELECT', 'INSERT', 'UPDATE'],
     // M6-MOBL-02 (ED-80, migration 0580): "Delete my account" and an Administrator's deletion of an account: the
     // request, its confirmation and cancel links (the erasure itself is the retention role's)
     'identity.account_deletion': SIUD,
@@ -487,7 +490,8 @@ export const RETENTION_IDENTITY_TABLES = [
   'billing_subscription',
   'billing_event',
   // M6-BILL-01 (ED-85): the payments engine's subscriptions, mandates, payments, webhook events and billing details
-  // (the invoices and credit notes are kept: statutory retention, no grant)
+  // (the invoices and credit notes are kept: statutory retention, no grant); the refunds (0795) point at the payments
+  'billing_refund',
   'billing_payment',
   'payment_mandate',
   'plan_subscription',

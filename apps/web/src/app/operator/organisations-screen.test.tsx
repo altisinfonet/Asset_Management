@@ -97,7 +97,12 @@ describe('OrganisationsScreen', () => {
     expect(within(row('Acme Schools')).queryByRole('link', { name: /Audit log/ })).toBeNull();
 
     // an active organisation whose owner accepted: no Resend
-    expect(await openActions(user, 'Acme Schools')).toEqual(['Plan...', 'Audit log', 'Suspend...']);
+    expect(await openActions(user, 'Acme Schools')).toEqual([
+      'Plan...',
+      'Payments...',
+      'Audit log',
+      'Suspend...',
+    ]);
     expect(screen.getByRole('menuitem', { name: 'Audit log' })).toHaveAttribute(
       'href',
       expect.stringContaining('/operator/audit?organisation='),
@@ -113,6 +118,7 @@ describe('OrganisationsScreen', () => {
     expect(await openActions(user, 'Initech Labs')).toEqual([
       'Resend invitation',
       'Plan...',
+      'Payments...',
       'Audit log',
       'Suspend...',
     ]);
@@ -121,6 +127,7 @@ describe('OrganisationsScreen', () => {
     // a suspended organisation: Reactivate, and no Resend
     expect(await openActions(user, 'Globex Clinics')).toEqual([
       'Plan...',
+      'Payments...',
       'Audit log',
       'Reactivate...',
     ]);

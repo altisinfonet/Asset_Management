@@ -709,6 +709,40 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await expect(page).not.toHaveURL(/signup/);
   });
 
+  test('0.7.2: a provider that needs the mobile number (Cashfree, PayU) asks for it with any method', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', phoneRequired: true } });
+    await page.goto(`/signup/verify?token=${MOCK_SIGNUP_TOKENS.second}`);
+    await page.getByLabel(/^Organisation name/).fill('Hillside Primary');
+    await page.getByRole('button', { name: 'Create organisation' }).click();
+    const choice = page.getByTestId('payment-method-choice');
+    await expect(choice.getByRole('radio', { name: /UPI AutoPay/ })).toBeChecked();
+    // UPI AutoPay too: the number is asked, with why and the country code
+    const phone = page.getByLabel(/^Mobile number/);
+    await expect(phone).toBeVisible();
+    await expect(page.getByText(/Needed for every payment/)).toBeVisible();
+    await page.getByRole('button', { name: 'Create on Starter' }).click();
+    await expect(page.getByText(/Enter your mobile number/)).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    const dir = process.env.PW_SHOTS_DIR;
+    if (dir) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const mode of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: mode });
+        await settled(page);
+        await page.screenshot({ path: `${dir}/signup-mobile-${mode}.png` });
+      }
+    }
+    await phone.fill('+91 90000 90017');
+    const sent = page.waitForRequest(
+      (r) => r.method() === 'POST' && new URL(r.url()).pathname === '/v1/signup/checkout',
+    );
+    await page.getByRole('button', { name: 'Create on Starter' }).click();
+    expect((await sent).postDataJSON()).toMatchObject({ method: 'upi', phone: '+919000090017' });
+    await expect(page.locator('main#main')).toBeVisible();
+  });
+
   test('an unfinished sign-up signs in: "Confirm your email" first, with Send again', async ({
     page,
   }) => {

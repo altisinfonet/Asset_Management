@@ -79,8 +79,8 @@ describe('shipped migrations', async () => {
     // billing_event (0560, M6-BILL-01), account_deletion (0580, M6-MOBL-02), support_grant_lookup and
     // support_session_lookup (0620, M6-TOPS-04), support_request_lookup (0700, M6-TOPS-06), and the payments engine's
     // payment_provider, payment_route, plan_subscription, payment_mandate, billing_payment, payment_event,
-    // billing_profile, invoice_series and billing_invoice (0780, ED-85)
-    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(40);
+    // billing_profile, invoice_series and billing_invoice (0780, ED-85), billing_refund (0795, ED-85 phase 2)
+    expect(tables.filter((t) => t.startsWith('identity.'))).toHaveLength(41);
     for (const operator of [
       'operator_account',
       'operator_session',

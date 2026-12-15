@@ -32,6 +32,7 @@ import { ControlPlaneMailer } from './control-plane-mailer.js';
 import { money, supplyOf, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { ProviderRegistry } from './providers.service.js';
+import { RefundService } from './refunds.js';
 
 /** Who a checkout belongs to: an organisation (the plan page), a sign-up, or a signed-in person's new organisation. */
 export type CheckoutOwner =
@@ -194,16 +195,16 @@ export function mandateMethodsOf(
  * The method a customer chose for the first payment of a mandate (0.7.1), checked before anything is recorded: one
  * the provider allows (a provider restricted to one method refuses the other), and a card e-mandate only with the
  * payer's mobile number (the bank's pre-debit notifications; Razorpay refuses a card mandate without one). Absent:
- * the adapter's own default. `422 validation` at `/method` or `/phone`. Pure, for the unit tests.
+ * the adapter's own default. 0.7.2: whatever the method, the mobile number a provider needs for every checkout
+ * (Cashfree, PayU: `requiresPhone`). `422 validation` at `/method` or `/phone`. Pure, for the unit tests.
  */
 export function checkMandateMethod(
   adapter: PaymentProviderAdapter,
   method: MandateMethod | null | undefined,
   contact: string | null | undefined,
 ): void {
-  if (!method) return;
   const allowed = mandateMethodsOf(adapter);
-  if (!allowed.includes(method)) {
+  if (method && !allowed.includes(method)) {
     const name = (m: MandateMethod) => (m === 'card' ? 'card' : 'UPI AutoPay');
     throw problem.validation(
       [
@@ -219,19 +220,47 @@ export function checkMandateMethod(
       'This payment method is not offered for this payment.',
     );
   }
-  if (method === 'card' && !contact) {
+  if (!contact && phoneRequired(adapter, method)) {
+    const always = phoneAlwaysRequired(adapter);
     throw problem.validation(
       [
         {
           pointer: '/phone',
           code: 'phone-required',
-          message:
-            "Paying by card sets up a card e-mandate, which needs the payer's mobile number: add one (Billing details, or phone) or choose UPI AutoPay.",
+          message: always
+            ? "This payment provider needs the payer's mobile number for every payment (its notifications and the saved payment method): add one with the country code (phone, or Billing details)."
+            : "Paying by card sets up a card e-mandate, which needs the payer's mobile number: add one (Billing details, or phone) or choose UPI AutoPay.",
         },
       ],
-      'A mobile number is needed to pay by card.',
+      always
+        ? 'A mobile number is needed for this payment.'
+        : 'A mobile number is needed to pay by card.',
     );
   }
+}
+
+/**
+ * Whether the first payment through this adapter needs the payer's mobile number (0.7.2): the adapter says
+ * (`requiresPhone`: Cashfree and PayU always, Razorpay for a card); an adapter that does not say: a card only.
+ */
+export function phoneRequired(
+  adapter: PaymentProviderAdapter | null | undefined,
+  method: MandateMethod | null | undefined,
+): boolean {
+  if (!adapter) return false;
+  return adapter.requiresPhone ? adapter.requiresPhone(method ?? null) : method === 'card';
+}
+
+/**
+ * `phone_required` of the sign-up step and the plan (0.7.2): the routed provider needs the mobile number whatever the
+ * customer chooses (Cashfree, PayU, Razorpay restricted to cards). A card's own need, where the customer chooses, is
+ * known to the page from `payment_methods`.
+ */
+export function phoneAlwaysRequired(adapter: PaymentProviderAdapter | null | undefined): boolean {
+  if (!adapter) return false;
+  const methods = mandateMethodsOf(adapter);
+  const choices: Array<MandateMethod | null> = methods.length > 0 ? methods : [null];
+  return choices.every((m) => phoneRequired(adapter, m)) && phoneRequired(adapter, null);
 }
 
 /**
@@ -280,6 +309,7 @@ export class BillingEngine {
     private readonly securityLog: SecurityLogService,
     readonly registry: ProviderRegistry,
     readonly invoices: InvoiceService,
+    readonly refunds: RefundService,
     private readonly mailer: ControlPlaneMailer,
     @Inject(ENTITLEMENT_SOURCE) private readonly source: EntitlementSource,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
@@ -293,9 +323,42 @@ export class BillingEngine {
 
   /** The methods of a new checkout without billing details (a sign-up): the cell's default country routes. */
   async newCheckoutMethods(): Promise<MandateMethod[]> {
+    return (await this.newCheckoutOptions()).payment_methods;
+  }
+
+  /**
+   * What the page of a new checkout without billing details asks before it (a sign-up, "Create an organisation"):
+   * card or UPI AutoPay (`payment_methods`, 0.7.1) and whether the mobile number is needed whatever is chosen
+   * (`phone_required`, 0.7.2: Cashfree, PayU). The cell's default country routes.
+   */
+  async newCheckoutOptions(): Promise<{
+    payment_methods: MandateMethod[];
+    phone_required: boolean;
+  }> {
     const country = this.config.BILLING_DEFAULT_COUNTRY;
     const route = await this.registry.route(currencyFor(country), country).catch(() => null);
-    return mandateMethodsOf(route?.adapter);
+    return {
+      payment_methods: mandateMethodsOf(route?.adapter),
+      phone_required: phoneAlwaysRequired(route?.adapter),
+    };
+  }
+
+  /**
+   * The payer's mobile number of an organisation (0.7.2): its billing details', else the one given at its newest
+   * paid checkout (a paid sign-up or "Create an organisation" asks for it; the billing details need an address the sign-up
+   * does not ask, so the number is kept on the subscription and used wherever the billing details have none).
+   */
+  async payerPhone(tenantId: string): Promise<string | null> {
+    const profile = await this.profile(tenantId);
+    if (profile?.phone) return profile.phone;
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ customer_phone: string | null }>>`
+          select customer_phone from identity.plan_subscription
+           where tenant_id = ${tenantId}::uuid and customer_phone is not null and activated_at is not null
+           order by activated_at desc limit 1`,
+    );
+    return rows[0]?.customer_phone ?? null;
   }
 
   // ---------------------------------------------------------------------------------------------- rows
@@ -1108,7 +1171,8 @@ export class BillingEngine {
       outcome = updated.length > 0 ? `mandate_${fact.mandateStatus}` : 'unknown_mandate';
       tenantId = updated[0]?.tenant_id ?? null;
     } else if (fact.kind === 'refund') {
-      outcome = 'refund_noted';
+      // 0.7.2: an operator's refund follows the provider's signed refund events (pending, processed, failed)
+      outcome = (await this.refunds.applyWebhook(providerId, fact)) ?? 'refund_noted';
     }
     await this.identity.tx(
       (itx) =>
@@ -1522,7 +1586,9 @@ export class BillingEngine {
     }
     const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
     if (!provider) throw checkoutUnavailable();
-    checkMandateMethod(provider.adapter, method, payer.contact);
+    // the number given at the first checkout when the billing details hold none (Cashfree and PayU require one)
+    const contact = payer.contact ?? sub.customer_phone;
+    checkMandateMethod(provider.adapter, method, contact);
     let pay = await this.payment(
       Prisma.sql`subscription_id = ${sub.id}::uuid and period_start = ${sub.current_period_end} and status in ('created','pending','requires_approval','paid')`,
     );
@@ -1549,8 +1615,7 @@ export class BillingEngine {
         amount: n(pay.amount_total),
         currency: pay.currency,
         description: `${PLANS[sub.plan_key].name} plan renewal`,
-        // the number given at the first checkout when the billing details hold none (Cashfree requires one)
-        payer: { ...payer, contact: payer.contact ?? sub.customer_phone },
+        payer: { ...payer, contact },
         mandate: {
           maxAmount: n(pay.amount_total),
           frequency: sub.billing_interval,

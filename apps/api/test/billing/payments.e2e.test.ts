@@ -85,6 +85,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     fakeProviderControl.charge = 'paid';
     fakeProviderControl.refund = 'processed';
     fakeProviderControl.connection = 'ok';
+    fakeProviderControl.phone = 'card';
   });
 
   // ------------------------------------------------------------------------------------- helpers
@@ -949,6 +950,255 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     expect(events.rows).toEqual([
       { p: a.provider.id, outcome: 'unknown_payment' },
       { p: b.provider.id, outcome: 'unknown_payment' },
+    ]);
+  });
+
+  // ------------------------------------------------------------------------- 0.7.2 follow-ups
+
+  it("a provider that needs the payer's mobile number says so (phone_required); the number given is kept", async () => {
+    fakeProviderControl.phone = 'always';
+    try {
+      const t = await freeOrg('pay-phone');
+      const plan = (await t.admin.get('/v1/plan')).body;
+      expect(plan).toMatchObject({ phone_required: true, payment_methods: ['card', 'upi'] });
+      // UPI AutoPay too: refused without a number, before anything is recorded
+      const none = await t.admin.post('/v1/plan/checkout', { plan: 'starter', method: 'upi' });
+      expect([none.status, none.body.errors?.[0]?.code]).toEqual([422, 'phone-required']);
+      expect(none.body.errors[0].message).toContain('country code');
+      expect(await subscriptionOf(t.tenantId)).toBeUndefined();
+      const paid = await t.admin.post('/v1/plan/checkout', {
+        plan: 'starter',
+        method: 'upi',
+        phone: '+919000090017',
+      });
+      expect(paid.status, paid.raw).toBe(200);
+      // no billing details yet: they show the number given at the checkout, and later payments use it
+      const details = await t.admin.get('/v1/plan/billing-details');
+      expect(details.body).toMatchObject({ phone: '+919000090017', updated_at: null });
+    } finally {
+      fakeProviderControl.phone = 'card';
+    }
+    expect(
+      (await (await freeOrg('pay-phone-card')).admin.get('/v1/plan')).body.phone_required,
+    ).toBe(false);
+  });
+
+  it('an operator refunds a payment in part, then the rest: idempotent, never above what is left, a credit note each, audited; the plan stays', async () => {
+    const t = await freeOrg('pay-refund');
+    await billingDetails(t, '29');
+    await onPlan(t, 'starter');
+    const { op, creds } = await operator();
+    const url = (paymentId: string) =>
+      `/v1/operator/organisations/${t.tenantId}/payments/${paymentId}/refund`;
+    const detail = await op.get(`/v1/operator/organisations/${t.tenantId}/plan`);
+    expect(detail.status, detail.raw).toBe(200);
+    expect(detail.body.payments).toHaveLength(1);
+    const payment = detail.body.payments[0];
+    expect(payment).toMatchObject({
+      kind: 'first',
+      plan: 'starter',
+      amount: 412_882,
+      refunded_amount: 0,
+      refundable_amount: 412_882,
+      refunds: [],
+    });
+    expect(payment.invoice_number).toMatch(/^AT\/\d{4}\/\d{5}$/);
+    const key = `rf-${uniq().replace(/[^A-Za-z0-9]/g, '')}`;
+    const body = { amount: 100_000, reason: 'Charged twice by mistake.', idempotency_key: key };
+
+    // the authenticator code again: a wrong one is refused (and audited), nothing refunded
+    const refunds = fakeProviderControl.refunds.length;
+    const wrong = await op.post(url(payment.id), { ...body, code: '000000' });
+    expect([wrong.status, wrong.body.code]).toEqual([422, 'mfa-invalid-code']);
+    expect(fakeProviderControl.refunds.length).toBe(refunds);
+    expect((await op.post(url(payment.id), { ...body, reason: '', code: '000000' })).status).toBe(
+      422,
+    );
+
+    sent.length = 0;
+    const first = await op.post(url(payment.id), { ...body, code: operatorCode(creds, 0) });
+    expect(first.status, first.raw).toBe(200);
+    expect(first.body).toMatchObject({
+      replayed: false,
+      refund: { amount: 100_000, status: 'processed', reason: 'Charged twice by mistake.' },
+      payment: { refunded_amount: 100_000, refundable_amount: 312_882 },
+    });
+    expect(first.body.refund.credit_note_number).toMatch(/^CN\/\d{4}\/\d{5}$/);
+    expect(fakeProviderControl.refunds.at(-1)).toMatchObject({ amount: 100_000 });
+    expect(fakeProviderControl.refunds.at(-1)!.reference).toMatch(/^atr[0-9a-f]{20}$/);
+    // a repeat of the same request (a retry, a double click): the first refund, nothing sent again
+    const again = await op.post(url(payment.id), { ...body, code: '000000' });
+    expect(again.status, again.raw).toBe(200);
+    expect(again.body).toMatchObject({ replayed: true, refund: { id: first.body.refund.id } });
+    expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
+    // never above what is left
+    const tooMuch = await op.post(url(payment.id), {
+      amount: 312_883,
+      reason: 'Too much',
+      idempotency_key: `${key}b`,
+      code: operatorCode(creds, 1),
+    });
+    expect([tooMuch.status, tooMuch.body.errors?.[0]?.pointer]).toEqual([422, '/amount']);
+    // the rest (no amount: all that is left), by another operator
+    const second = await signedInOperator(app, 'payments');
+    const rest = await second.op.post(url(payment.id), {
+      reason: 'Customer left.',
+      idempotency_key: `${key}c`,
+      code: operatorCode(second.creds, 0),
+    });
+    expect(rest.status, rest.raw).toBe(200);
+    expect(rest.body.payment).toMatchObject({ refunded_amount: 412_882, refundable_amount: 0 });
+    expect(rest.body.payment.refunds).toHaveLength(2);
+    const done = await second.op.post(url(payment.id), {
+      reason: 'Once more',
+      idempotency_key: `${key}d`,
+      code: operatorCode(second.creds, 1),
+    });
+    expect(done.status).toBe(409);
+    // another organisation's id with this payment: not found
+    const other = await freeOrg('pay-refund-other');
+    const third = await signedInOperator(app, 'payments');
+    const foreign = await third.op.post(
+      `/v1/operator/organisations/${other.tenantId}/payments/${payment.id}/refund`,
+      { reason: 'Wrong one', idempotency_key: `${key}e`, code: operatorCode(third.creds, 0) },
+    );
+    expect(foreign.status).toBe(404);
+
+    // the credit notes: their own series, the GST (IGST: another state) in proportion, together the invoice
+    const docs = await invoicesOf(t.tenantId);
+    expect(docs.map((d) => d.kind)).toEqual(['invoice', 'credit_note', 'credit_note']);
+    const [inv, cn1, cn2] = docs;
+    expect(cn1).toMatchObject({ total: 100_000, igst: 15_254, taxable: 84_746, original: inv!.id });
+    expect(cn2).toMatchObject({ total: 312_882, igst: 47_728, original: inv!.id });
+    expect(cn1!.igst + cn2!.igst).toBe(inv!.igst);
+    expect(cn1!.taxable + cn2!.taxable).toBe(inv!.taxable);
+    // the customer sees them in Plan and billing, and got them by mail
+    const list = (await t.admin.get('/v1/plan/invoices')).body.data;
+    expect(list.filter((i: { kind: string }) => i.kind === 'credit_note')).toHaveLength(2);
+    expect(sent.some((m) => m.subject === `Credit note ${cn1!.number}`)).toBe(true);
+    // the subscription is not changed: the plan stays until its period ends
+    expect(await subscriptionOf(t.tenantId)).toMatchObject({
+      status: 'active',
+      plan_key: 'starter',
+    });
+    expect((await t.admin.get('/v1/plan')).body.plan.key).toBe('starter');
+    // the operator audit log: the wrong code, then each refund with its reason and credit note
+    const audit = await ownerSql(
+      `select outcome, detail from identity.operator_audit
+        where action = 'operator.billing.payment_refunded' and tenant_id = $1 order by at`,
+      [t.tenantId],
+    );
+    expect(audit.rows.map((r) => r.outcome)).toEqual(['failed', 'succeeded', 'succeeded']);
+    expect(audit.rows[0].detail).toMatchObject({ reason: 'code' });
+    expect(audit.rows[1].detail).toMatchObject({
+      payment_id: payment.id,
+      amount: 100_000,
+      reason: 'Charged twice by mistake.',
+      credit_note: cn1!.number,
+      full: false,
+    });
+  });
+
+  it("a refund's state follows the provider: refused (released), pending then processed by webhook, a lost answer settled by webhook", async () => {
+    const { op, creds } = await operator();
+    const p = await addFakeProvider(op, creds, `Refunds ${uniq()}`);
+    await op.post(`/v1/operator/payment-providers/${p.provider.id}/test`);
+    await ensureRoute(p.provider.id, { country: 'XR' });
+    await op.post(`/v1/operator/payment-providers/${p.provider.id}/enable`);
+    const t = await freeOrg('pay-refund-state');
+    await t.admin.put('/v1/plan/billing-details', {
+      legal_name: 'Refund Ltd',
+      address_line1: '1 Way',
+      city: 'Somewhere',
+      country: 'XR',
+    });
+    await onPlan(t, 'starter');
+    const payment = (await op.get(`/v1/operator/organisations/${t.tenantId}/plan`)).body
+      .payments[0];
+    expect(payment).toMatchObject({ provider: 'fake', amount: 349_900 });
+    const url = `/v1/operator/organisations/${t.tenantId}/payments/${payment.id}/refund`;
+    const key = `rs-${uniq().replace(/[^A-Za-z0-9]/g, '')}`;
+    const refundsOf = async () =>
+      (await op.get(`/v1/operator/organisations/${t.tenantId}/plan`)).body.payments[0];
+
+    // refused by the provider: failed, nothing refunded, the amount free again
+    fakeProviderControl.refund = 'failed';
+    const refused = await op.post(url, {
+      amount: 50_000,
+      reason: 'Refused one',
+      idempotency_key: `${key}a`,
+      code: operatorCode(creds, 1),
+    });
+    expect([refused.status, refused.body.code]).toEqual([502, 'payment-provider-error']);
+    let now = await refundsOf();
+    expect(now.refunds.map((r: { status: string }) => r.status)).toEqual(['failed']);
+    expect(now).toMatchObject({ refunded_amount: 0, refundable_amount: 349_900 });
+
+    // pending at the provider: the credit note is issued; the provider's webhook processes it
+    fakeProviderControl.refund = 'pending';
+    const a = await signedInOperator(app, 'payments');
+    const pending = await a.op.post(url, {
+      amount: 50_000,
+      reason: 'Partly',
+      idempotency_key: `${key}b`,
+      code: operatorCode(a.creds, 0),
+    });
+    expect(pending.status, pending.raw).toBe(200);
+    expect(pending.body.refund).toMatchObject({ status: 'pending', amount: 50_000 });
+    expect(pending.body.refund.credit_note_number).toMatch(/^CN\//);
+    const theirs = (
+      await ownerSql(`select provider_refund_id from identity.billing_refund where id = $1`, [
+        pending.body.refund.id,
+      ])
+    ).rows[0].provider_refund_id;
+    const processed = await webhook(p.provider.id, p.webhookSecret, {
+      id: `evt_${uniq().replace(/[^A-Za-z0-9]/g, '')}`,
+      event: 'refund.processed',
+      payment_id: 'fakepay_any',
+      refund_id: theirs,
+    });
+    expect(processed.body.outcome).toBe('refund_processed');
+
+    // the provider's answer lost: requested, the amount kept aside, no credit note until its webhook settles it
+    fakeProviderControl.refund = 'unreachable';
+    const lost = await a.op.post(url, {
+      amount: 1_000,
+      reason: 'Lost answer',
+      idempotency_key: `${key}c`,
+      code: operatorCode(a.creds, 1),
+    });
+    expect([lost.status, lost.body.code]).toEqual([502, 'payment-provider-error']);
+    now = await refundsOf();
+    expect(now.refunds.map((r: { status: string }) => r.status)).toEqual([
+      'failed',
+      'processed',
+      'requested',
+    ]);
+    expect(now.refunds[2].credit_note_number).toBeNull();
+    expect(now).toMatchObject({ refunded_amount: 51_000, refundable_amount: 298_900 });
+    const ours = `atr${now.refunds[2].id.replace(/-/g, '').slice(-20)}`;
+    const settled = await webhook(p.provider.id, p.webhookSecret, {
+      id: `evt_${uniq().replace(/[^A-Za-z0-9]/g, '')}`,
+      event: 'refund.processed',
+      payment_id: 'fakepay_any',
+      refund_id: ours,
+    });
+    expect(settled.body.outcome).toBe('refund_processed');
+    now = await refundsOf();
+    expect(now.refunds[2].status).toBe('processed');
+    expect(now.refunds[2].credit_note_number).toMatch(/^CN\//);
+    // a later "failed" for a processed refund changes nothing; an export credit note has no GST
+    const late = await webhook(p.provider.id, p.webhookSecret, {
+      id: `evt_${uniq().replace(/[^A-Za-z0-9]/g, '')}`,
+      event: 'refund.failed',
+      payment_id: 'fakepay_any',
+      refund_id: theirs,
+    });
+    expect(late.body.outcome).toBe('unchanged');
+    const cns = (await invoicesOf(t.tenantId)).filter((d) => d.kind === 'credit_note');
+    expect(cns.map((c) => [c.total, c.igst + c.cgst + c.sgst])).toEqual([
+      [50_000, 0],
+      [1_000, 0],
     ]);
   });
 });

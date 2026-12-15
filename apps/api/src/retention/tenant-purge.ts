@@ -32,7 +32,9 @@ export const IDENTITY_TENANT_TABLES = [
   'billing_subscription',
   'billing_event',
   // M6-BILL-01 (ED-85): the payments engine's rows (payments and mandates point at the subscriptions; the billing
-  // details at the directory row). Invoices and credit notes stay (statutory retention; their own copy of the details)
+  // details at the directory row). Invoices and credit notes stay (statutory retention; their own copy of the details).
+  // The operator's refunds (0795) point at the payments: first
+  'billing_refund',
   'billing_payment',
   'payment_mandate',
   'plan_subscription',

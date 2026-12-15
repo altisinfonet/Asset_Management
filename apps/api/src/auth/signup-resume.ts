@@ -10,6 +10,11 @@ export interface CreateOrganisationStepDto {
   checkout_available: boolean;
   /** 0.7.1: card or UPI AutoPay, chosen before a paid plan's checkout; [] when there is no choice. */
   payment_methods: Array<'card' | 'upi'>;
+  /**
+   * 0.7.2: the provider of a paid plan's checkout needs the payer's mobile number whatever is chosen (Cashfree, PayU):
+   * the step asks for it with the plan. False: only a card needs one (where `payment_methods` offers the choice).
+   */
+  phone_required: boolean;
   finish_by: string | null;
   /** The holder of the link confirmed (or set) the sign-up's password; always true in the app and after signing in. */
   password_confirmed: boolean;

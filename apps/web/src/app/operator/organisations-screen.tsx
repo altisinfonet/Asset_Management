@@ -43,6 +43,7 @@ import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
 import { uiErrorText } from '@/lib/error-text';
+import { formatPrice } from '@/lib/money';
 import { operatorApi, toOperatorError, type OperatorOrganisation } from '@/lib/operator/api';
 import { useOperatorSession } from '@/lib/operator/session';
 import { routes } from '@/lib/routes';
@@ -58,6 +59,7 @@ import {
   type OrganisationFilters,
   type SortKey,
 } from './organisation-filters';
+import { PaymentsDialog } from './payments-dialog';
 import { PlanDialog } from './plan-dialog';
 // M6-TOPS-04 (ED-82): the support console (grant status and Start support session)
 import { useSupportGrants, type OperatorSupportGrant } from '@/lib/operator/support';
@@ -94,7 +96,7 @@ const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; ico
  * confirmation).
  */
 export function OrganisationsScreen() {
-  const { t, formatNumber, formatDate } = useI18n();
+  const { t, formatNumber, formatDate, locale } = useI18n();
   const { toast } = useToast();
   const { ended } = useOperatorSession();
   const router = useRouter();
@@ -116,6 +118,8 @@ export function OrganisationsScreen() {
   const [resending, setResending] = useState<string | null>(null);
   // M6-BILL-05 (ED-77): the Plan action
   const [planOf, setPlanOf] = useState<OperatorOrganisation | null>(null);
+  /** 0.7.2: Payments... (the paid payments and Refund...). */
+  const [paymentsOf, setPaymentsOf] = useState<OperatorOrganisation | null>(null);
   // M6-TOPS-04 (ED-82): the support access grants in force, and the organisation a session starts in
   const grants = useSupportGrants(reload);
   const [supportOf, setSupportOf] = useState<{
@@ -386,6 +390,9 @@ export function OrganisationsScreen() {
                 <DropdownMenuItem onSelect={() => setPlanOf(row)}>
                   {t('operator.organisations.actions.plan')}
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setPaymentsOf(row)}>
+                  {t('operator.organisations.actions.payments')}
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link href={routes.operatorAudit(row.id)}>
                     {t('operator.organisations.actions.audit')}
@@ -536,6 +543,28 @@ export function OrganisationsScreen() {
             title: t('operatorPlan.saved', { name: planOf?.name ?? '' }),
           });
           setReload((n) => n + 1);
+        }}
+      />
+
+      <PaymentsDialog
+        organisation={paymentsOf}
+        onClose={() => setPaymentsOf(null)}
+        onSessionEnded={sessionEnded}
+        onRefunded={(refund) => {
+          const amount = formatPrice(refund.amount, refund.currency, locale);
+          toast({
+            variant: 'success',
+            title:
+              refund.status === 'processed'
+                ? t('operatorRefunds.refunded', {
+                    amount,
+                    number: refund.credit_note_number ?? '-',
+                  })
+                : t('operatorRefunds.refundedPending', {
+                    amount,
+                    number: refund.credit_note_number ?? '-',
+                  }),
+          });
         }}
       />
 

@@ -1,6 +1,7 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthModule, PasswordService } from '../auth/index.js';
+import { BillingModule } from '../billing/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { TenancyService } from '../tenancy/index.js';
@@ -25,8 +26,9 @@ import { OperatorGuard } from './operator.guard.js';
  * TenancyService, ControlPlaneService and the ports MAIL_SENDER and SECRET_BOX.
  */
 @Module({
-  // ED-82: the support console (AuthModule for the support cookie, SupportAccessModule for the organisation's half)
-  imports: [AuthModule, SupportAccessModule],
+  // ED-82: the support console (AuthModule for the support cookie, SupportAccessModule for the organisation's half);
+  // 0.7.2: BillingModule for an operator's refund (the payments engine, on the sign-in pool)
+  imports: [AuthModule, SupportAccessModule, BillingModule],
   controllers: [OperatorController, OperatorSupportController, OperatorPaymentsController],
   providers: [
     {

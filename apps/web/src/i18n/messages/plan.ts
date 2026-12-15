@@ -118,6 +118,12 @@ export const planMessages = {
         'Your bank sends the notice before each renewal to this number. Include the country code, for example +91.',
       phoneInvalid:
         'Enter a mobile number to pay by card: digits, optionally with + and the country code.',
+      phoneHintRequired:
+        'Needed for every payment: the payment provider sends its notices, and the notice before each renewal, to this number. Include the country code, for example +91 98765 43210.',
+      phoneInvalidRequired:
+        'Enter your mobile number: digits, optionally with + and the country code, for example +919876543210.',
+      phoneNeededAlways:
+        'The payment provider needs your mobile number for every payment: add it in Billing details on this page first.',
     },
     checkout: {
       loadFailed:
@@ -423,6 +429,51 @@ export const planMessages = {
       switching: 'Switching to {name}...',
     },
   },
+  /** 0.7.2: Payments... and Refund... of the operator console's organisation row. */
+  operatorRefunds: {
+    title: 'Payments of {name}',
+    description:
+      'The paid payments (newest 20) and what was refunded. A refund goes back through the provider that took the payment.',
+    refundTitle: 'Refund a payment of {name}',
+    refundDescription:
+      'The money goes back through the payment provider that took it, and the customer gets a GST credit note by email.',
+    loadFailed: 'We could not load the payments.',
+    none: 'No paid payments yet.',
+    paymentLine: '{amount}: {plan} plan, {interval}',
+    kinds: { first: 'First payment', renewal: 'Renewal' },
+    refundedSoFar: '{refunded} refunded, {left} left',
+    refundItem: 'Refund...',
+    refundNamed: 'Refund the payment of {amount}',
+    refundedInFull: 'Refunded in full',
+    statuses: {
+      requested: 'Not confirmed',
+      pending: 'Pending',
+      processed: 'Refunded',
+      failed: 'Failed',
+    },
+    planHint:
+      'A refund does not change the plan: it stays until the end of the paid period. To end it, cancel the subscription or set the plan with Plan...',
+    through: 'Paid through {provider}',
+    left: 'Can still be refunded: {left}',
+    howMuch: 'How much',
+    full: 'All that is left ({amount})',
+    partial: 'Part of it',
+    amount: 'Amount ({currency}, GST included)',
+    amountHint: 'At most {left}. The credit note splits the GST in the same proportion.',
+    amountInvalid: 'Enter an amount up to {left}, for example 1750 or 1750.50.',
+    reason: 'Reason',
+    reasonHint: 'Shown in the operator audit log and on the credit note.',
+    reasonRequired: 'Write why you refund (at least 3 characters).',
+    codeHint: 'The 6-digit code of your authenticator app. A refund always needs it again.',
+    notice:
+      'This cannot be undone. If the provider does not answer, do not refund again: check its dashboard; the refund here follows its notice.',
+    back: 'Back to payments',
+    submit: 'Refund',
+    submitAmount: 'Refund {amount}',
+    refunded: 'Refunded {amount}. Credit note {number} was emailed to the customer.',
+    refundedPending:
+      'Refund of {amount} sent; the provider confirms it shortly. Credit note {number} was emailed to the customer.',
+  },
   operatorPlan: {
     column: 'Plan',
     // under "Invoiced by us" in the operator's table, kept short (founder 2026-12-14: the table fits a laptop screen)
@@ -476,7 +527,7 @@ export const planMessages = {
     monthsInvalid: 'Enter 1 to 120 months, or leave it blank.',
     subscription: {
       title: 'Subscription',
-      hint: "Read only. A refund is made on the payment provider's dashboard.",
+      hint: "Read only. To refund a payment, use Payments... in the organisation's Actions menu.",
       provider: 'Payment provider',
       paidThrough: 'Paid through {label} ({provider})',
       id: 'Subscription',

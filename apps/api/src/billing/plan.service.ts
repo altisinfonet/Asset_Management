@@ -32,7 +32,12 @@ import {
   type PlanPrices,
   pricesIn,
 } from './catalogue.js';
-import { BillingEngine, checkoutUnavailable, mandateMethodsOf } from './engine.service.js';
+import {
+  BillingEngine,
+  checkoutUnavailable,
+  mandateMethodsOf,
+  phoneAlwaysRequired,
+} from './engine.service.js';
 import type { InvoiceRow } from './invoices.js';
 type Warning =
   | 'assets_near_limit'
@@ -189,9 +194,12 @@ export class PlanService {
   }
 
   /** The provider a checkout of this organisation goes through today (or its subscription's), and its currency. */
-  private async payingWith(
-    tenantId: string,
-  ): Promise<{ kind: ProviderKind | 'none'; prices: PlanPrices; methods: MandateMethod[] }> {
+  private async payingWith(tenantId: string): Promise<{
+    kind: ProviderKind | 'none';
+    prices: PlanPrices;
+    methods: MandateMethod[];
+    phoneRequired: boolean;
+  }> {
     const profile = await this.engine.profile(tenantId);
     const country = profile?.country ?? this.config.BILLING_DEFAULT_COUNTRY;
     const currency = currencyFor(country);
@@ -200,6 +208,7 @@ export class PlanService {
       kind: route?.kind ?? 'none',
       prices: pricesIn(currency),
       methods: mandateMethodsOf(route?.adapter),
+      phoneRequired: phoneAlwaysRequired(route?.adapter),
     };
   }
 
@@ -236,6 +245,7 @@ export class PlanService {
         kind: 'none' as const,
         prices: NO_PRICES,
         methods: [] as MandateMethod[],
+        phoneRequired: false,
       })),
       admin ? this.engine.view(auth.tenantId) : Promise.resolve(null),
     ]);
@@ -268,11 +278,20 @@ export class PlanService {
     // plan, the limits, the warnings and the modules (the banner, the locked menu items)
     // 0.7.1: card or UPI AutoPay, chosen before the checkout where the provider allows both
     const methods = dto.checkout_available ? paying.methods : [];
+    // 0.7.2: the routed provider needs the payer's mobile number whatever is chosen (Cashfree, PayU)
+    const phoneRequired = dto.checkout_available && paying.phoneRequired;
     return admin
-      ? { ...dto, payment_methods: methods, subscription, soft_limit: softLimit }
+      ? {
+          ...dto,
+          payment_methods: methods,
+          phone_required: phoneRequired,
+          subscription,
+          soft_limit: softLimit,
+        }
       : {
           ...dto,
           payment_methods: methods,
+          phone_required: phoneRequired,
           usage: null,
           contract: null,
           subscription: null,
@@ -384,7 +403,7 @@ export class PlanService {
       payer: {
         name: auth.user.displayName,
         email: auth.user.email,
-        contact: phone ?? (await this.engine.profile(auth.tenantId))?.phone ?? null,
+        contact: phone ?? (await this.engine.payerPhone(auth.tenantId)),
       },
       customerName: orgName,
       createdBy: auth.user.email,
@@ -424,7 +443,7 @@ export class PlanService {
       {
         name: auth.user.displayName,
         email: auth.user.email,
-        contact: (await this.engine.profile(auth.tenantId))?.phone ?? null,
+        contact: await this.engine.payerPhone(auth.tenantId),
       },
       auth.principalId,
       method ?? null,
@@ -455,6 +474,8 @@ export class PlanService {
 
   async billingDetails(auth: AuthContext) {
     const p = await this.engine.profile(auth.tenantId);
+    // 0.7.2: before the details are entered, the mobile number given at the paid sign-up (or its newest checkout)
+    const phone = p?.phone ?? (await this.engine.payerPhone(auth.tenantId));
     return {
       legal_name: p?.legal_name ?? null,
       address_line1: p?.address_line1 ?? null,
@@ -465,7 +486,7 @@ export class PlanService {
       country: p?.country ?? 'IN',
       gstin: p?.gstin ?? null,
       email: p?.email ?? null,
-      phone: p?.phone ?? null,
+      phone,
       updated_at: p?.updated_at.toISOString() ?? null,
     };
   }

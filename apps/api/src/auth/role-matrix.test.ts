@@ -170,6 +170,8 @@ describe('role x operation matrix', () => {
         'disableOperatorPaymentProvider',
         'getOperatorPaymentRouting',
         'setOperatorPaymentRouting',
+        // 0.7.2: Refund... of a paid payment
+        'refundOperatorOrganisationPayment',
       ].sort(),
     );
     for (const op of operatorOps) {

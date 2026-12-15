@@ -147,7 +147,9 @@ describe('operator console: the Plan action (ED-77)', () => {
     expect(within(facts).getByText('Pro, monthly')).toBeVisible();
     expect(within(facts).getByText('No')).toBeVisible();
     expect(
-      within(facts).getByText("Read only. A refund is made on the payment provider's dashboard."),
+      within(facts).getByText(
+        "Read only. To refund a payment, use Payments... in the organisation's Actions menu.",
+      ),
     ).toBeVisible();
     // nothing of it is a form field
     expect(within(facts).queryByRole('textbox')).toBeNull();

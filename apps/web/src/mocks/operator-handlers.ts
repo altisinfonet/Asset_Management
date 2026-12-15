@@ -35,6 +35,9 @@ const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 let sequence = 0;
+/** 0.7.2: the idempotency key each mock refund was made with, and the credit notes issued. */
+const refundKeys = new Map<string, string>();
+let creditNotes = 0;
 function newUuid(): string {
   sequence += 1;
   const hex = (Date.now().toString(16) + sequence.toString(16).padStart(6, '0')).slice(-12);
@@ -156,6 +159,7 @@ function planDetail(id: string) {
   return {
     organisation_id: id,
     ...plan,
+    payments: plan.payments ?? [],
     storage_limit_bytes: plan.storage_limit_bytes ?? null,
     audit_retention_months: plan.audit_retention_months ?? null,
     effective: {
@@ -960,6 +964,7 @@ export const operatorHandlers: HttpHandler[] = [
       updated_by: MOCK_OPERATOR.email,
       // the console never changes the Razorpay subscription (ED-79)
       subscription: planOf(id).subscription ?? null,
+      payments: planOf(id).payments ?? [],
     };
     const before = planOf(id);
     mutateOperator((state) => {
@@ -971,6 +976,108 @@ export const operatorHandlers: HttpHandler[] = [
     });
     return HttpResponse.json(planDetail(id));
   }),
+
+  // 0.7.2: Refund... of a paid payment, as the API does it: the authenticator code again, never above what is left,
+  // idempotent by `idempotency_key`, a credit note per refund, audited. A reason "provider refuses" makes the
+  // provider refuse it (failed, 502); the plan is not changed.
+  http.post(
+    '/v1/operator/organisations/:id/payments/:paymentId/refund',
+    async ({ request, params }) => {
+      const denied = guard(request, true);
+      if (denied) return denied;
+      const id = String(params.id);
+      const org = findOrganisation(id);
+      if (!org) return notFound();
+      const body = await readBody(request);
+      if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
+      const plan = planOf(id);
+      const payment = (plan.payments ?? []).find((p) => p.id === String(params.paymentId));
+      if (!payment)
+        return problem(404, 'not-found', 'No payment with this id in this organisation.');
+      const key = String(body.idempotency_key ?? '');
+      const earlier = payment.refunds.find((r) => refundKeys.get(r.id) === key);
+      if (earlier) return HttpResponse.json({ refund: earlier, payment, replayed: true });
+      const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+      const errors: FieldError[] = [];
+      if (reason.length < 3)
+        errors.push({ pointer: '/reason', message: 'Too short.', code: 'too_small' });
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(key))
+        errors.push({ pointer: '/idempotency_key', message: 'Invalid key.', code: 'invalid' });
+      if (errors.length > 0) return validation(errors);
+      if (body.code !== MOCK_OPERATOR.code) {
+        audit('operator.billing.payment_refunded', 'failed', org, { reason: 'code' });
+        return problem(422, 'mfa-invalid-code', 'Invalid code', {
+          detail: 'The authenticator code is not right.',
+        });
+      }
+      const left = payment.refundable_amount;
+      if (left <= 0) {
+        return problem(409, 'conflict', 'Conflict', {
+          detail: 'This payment was already refunded in full.',
+        });
+      }
+      const amount = typeof body.amount === 'number' ? body.amount : left;
+      if (!Number.isInteger(amount) || amount < 1 || amount > left) {
+        return validation([
+          {
+            pointer: '/amount',
+            code: 'too-large',
+            message: `At most ${(left / 100).toFixed(2)} ${payment.currency} of this payment can still be refunded.`,
+          },
+        ]);
+      }
+      const refused = /provider refuses/i.test(reason);
+      const number = `CN/2627/${String(100 + ++creditNotes).padStart(5, '0')}`;
+      const refund = {
+        id: newUuid(),
+        amount,
+        currency: payment.currency,
+        status: refused ? ('failed' as const) : ('processed' as const),
+        reason,
+        requested_by: MOCK_OPERATOR.email,
+        created_at: new Date().toISOString(),
+        processed_at: refused ? null : new Date().toISOString(),
+        failure_reason: refused ? 'The provider refused the refund: test refusal.' : null,
+        credit_note_number: refused ? null : number,
+      };
+      refundKeys.set(refund.id, key);
+      const next = {
+        ...payment,
+        refunded_amount: payment.refunded_amount + (refused ? 0 : amount),
+        refundable_amount: left - (refused ? 0 : amount),
+        refunds: [...payment.refunds, refund],
+      };
+      mutateOperator((state) => {
+        state.plans = {
+          ...(state.plans ?? {}),
+          [id]: {
+            ...plan,
+            payments: (plan.payments ?? []).map((p) => (p.id === payment.id ? next : p)),
+          },
+        };
+      });
+      if (refused) {
+        audit('operator.billing.payment_refunded', 'failed', org, {
+          payment_id: payment.id,
+          amount,
+          reason,
+        });
+        return problem(502, 'payment-provider-error', 'Payment provider error', {
+          detail: 'The payment provider refused the refund: test refusal. Nothing was refunded.',
+        });
+      }
+      audit('operator.billing.payment_refunded', 'succeeded', org, {
+        payment_id: payment.id,
+        refund_id: refund.id,
+        amount,
+        currency: payment.currency,
+        reason,
+        credit_note: number,
+        full: amount === payment.amount,
+      });
+      return HttpResponse.json({ refund, payment: next, replayed: false });
+    },
+  ),
 
   // ED-81: paid but unfinished sign-ups
   http.get('/v1/operator/unfinished-signups', ({ request }) => {

@@ -10,6 +10,9 @@ type Step =
   | { kind: 'organisation'; organisations: Array<{ slug: string; name: string }> }
   | { kind: 'code'; challengeId: string; recovery: boolean };
 
+/** Stands for `{server}` in the sentence, so the address can be shown in its own (monospace) style. */
+const SERVER_MARK = '\u0001';
+
 /**
  * MOB-01 (second half), M3-MOB-04: the app's first screen (the server address is built in, plan
  * decision 32): email and password, the organisation when the email belongs to several, then the
@@ -86,8 +89,19 @@ export function SignInScreen({
             style={[t.text.caption, t.font.regular, { color: t.colors.muted, fontSize: 14 }]}
             testID="sign-in-server"
           >
-            {`${i18n.t('auth.signIn.toServer')} `}
-            <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
+            {i18n
+              .t('auth.signIn.toServer', { server: SERVER_MARK })
+              .split(SERVER_MARK)
+              .map((part, index) =>
+                index === 0 ? (
+                  part
+                ) : (
+                  <RNText key={index}>
+                    <RNText style={[t.font.mono, { color: t.colors.text }]}>{serverUrl}</RNText>
+                    {part}
+                  </RNText>
+                ),
+              )}
           </RNText>
         ) : null}
       </View>

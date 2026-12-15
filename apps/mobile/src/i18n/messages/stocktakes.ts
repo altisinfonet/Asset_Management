@@ -85,7 +85,8 @@ export const stocktakesMessages = {
       applied_other: '{count} changes applied',
       ignored_one: '{count} left as it was',
       ignored_other: '{count} left as they were',
-      failed: '{count} could not be applied',
+      failed_one: '{count} could not be applied',
+      failed_other: '{count} could not be applied',
     },
 
     /** The words of a stocktake request the server refused (a notice: a title and a line). */
@@ -135,11 +136,12 @@ export const stocktakesMessages = {
 
     /** The lines of the retry queue for stocktake requests. `{stocktake}` is the stocktake's name, `{tag}` an asset's tag. */
     queue: {
-      aStocktake: 'a stocktake',
       theStocktake: 'the stocktake',
       anAsset: 'an asset',
       /** `{what}` is the name, place or filter of the stocktake being started. */
       start: 'Start the stocktake {what}',
+      /** The same when the stocktake has no name, place or filter yet. */
+      startUnnamed: 'Start a new stocktake',
       /** `{code}` is the code scanned. */
       scan: 'Count {code} in {stocktake}',
       markFound: 'Mark {tag} found in {stocktake}',
@@ -167,7 +169,7 @@ export const stocktakesMessages = {
       openHint: 'Opens the stocktake',
       /** A row read aloud: `{name}`, `{status}` ("62%", "Done") and `{found}` ("34 of 55 found"). */
       rowLabel: '{name}: {status}, {found}',
-      starting_one: 'A stocktake starts when the connection is back.',
+      starting_one: '{count} stocktake starts when the connection is back.',
       starting_other: '{count} stocktakes start when the connection is back.',
       offline: {
         title: 'No connection to the server',
@@ -361,11 +363,16 @@ export const stocktakesMessages = {
       unexpectedTitle: 'Unexpected assets',
       /** The choices made for unexpected assets, joined with commas. */
       decisions: {
-        move: '{count} to move here',
-        checkIn: '{count} to check in here',
-        ignore: '{count} ignored',
-        flag: '{count} flagged',
-        undecided: '{count} without a choice (left where they are)',
+        move_one: '{count} to move here',
+        move_other: '{count} to move here',
+        checkIn_one: '{count} to check in here',
+        checkIn_other: '{count} to check in here',
+        ignore_one: '{count} ignored',
+        ignore_other: '{count} ignored',
+        flag_one: '{count} flagged',
+        flag_other: '{count} flagged',
+        undecided_one: '{count} without a choice (left where it is)',
+        undecided_other: '{count} without a choice (left where they are)',
         none: 'None chosen.',
       },
       flaggedTitle: 'Flagged for review',
@@ -373,14 +380,16 @@ export const stocktakesMessages = {
         '{count} item is flagged for review. It stays flagged after you submit and can be decided on the web; nothing is changed for it now.',
       flagged_other:
         '{count} items are flagged for review. They stay flagged after you submit and can be decided on the web; nothing is changed for them now.',
+      /** Shown only when at least one asset is missing. */
       lost: {
-        label_one: 'The {count} missing asset',
+        label_one: 'The missing asset',
         label_other: 'The {count} missing assets',
         keep: 'Leave as they are',
-        markLost: 'Mark the {count} missing as lost',
+        markLost_one: 'Mark the missing asset as lost',
+        markLost_other: 'Mark the {count} missing assets as lost',
       },
       waiting_one:
-        '{count} scan is still saved on this phone: they are sent before the stocktake is completed.',
+        '{count} scan is still saved on this phone: it is sent before the stocktake is completed.',
       waiting_other:
         '{count} scans are still saved on this phone: they are sent before the stocktake is completed.',
       note: 'Note (optional)',

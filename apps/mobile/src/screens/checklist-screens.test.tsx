@@ -164,7 +164,7 @@ describe('step 1: the first screen', () => {
 
   it('a development run names the server it talks to', async () => {
     await wrap(<SignInScreen auth={fakeAuth()} serverUrl={server.url} onSignedIn={jest.fn()} />);
-    expect(screen.getByTestId('sign-in-server')).toHaveTextContent(`to ${server.url}`);
+    expect(screen.getByTestId('sign-in-server')).toHaveTextContent(`Signing in to ${server.url}`);
   });
 });
 

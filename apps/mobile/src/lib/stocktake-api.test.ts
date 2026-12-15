@@ -118,6 +118,13 @@ describe('the stocktake requests (one per queued action, its key on every one)',
     expect(drafts[2]!.summary).toBe('Mark AT-7 missing in Q4');
     expect(drafts[3]!.summary).toBe('Flag MOB00019 for review in Q4');
     expect(drafts[4]!.summary).toBe('Clear the flag of MOB00019 in Q4');
+    expect(drafts[0]!.summary).toBe('Start the stocktake Q4');
+  });
+
+  it('a start without a name, place or filter reads as a whole sentence', () => {
+    const draft = startDraft({}, 'key-start-2');
+    expect(draft.summary).toBe('Start a new stocktake');
+    expect(draft.assetTag).toBe('New stocktake');
   });
 
   it('the start body: a place (with what is below by default) or a saved filter', () => {

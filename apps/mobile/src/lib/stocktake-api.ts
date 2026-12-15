@@ -113,15 +113,14 @@ export function startBody(c: StartChoices): Record<string, unknown> {
 }
 
 export function startDraft(c: StartChoices, key: string): DraftAction {
-  const what =
-    c.name?.trim() || c.locationName || c.savedViewName || t('stocktakes.queue.aStocktake');
+  const what = c.name?.trim() || c.locationName || c.savedViewName;
   return {
     kind: 'stocktake-start',
     // Each start is its own line of the queue (it has no id yet).
     assetId: `stocktake:new:${key}`,
-    assetTag: what,
+    assetTag: what || t('stocktakes.start.title'),
     labelCode: null,
-    summary: t('stocktakes.queue.start', { what }),
+    summary: what ? t('stocktakes.queue.start', { what }) : t('stocktakes.queue.startUnnamed'),
     body: startBody(c),
     key,
     ifMatch: null,

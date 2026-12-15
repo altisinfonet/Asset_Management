@@ -59,7 +59,7 @@ export const hi: Catalogue = {
     },
     signIn: {
       title: 'साइन इन',
-      toServer: 'सर्वर:',
+      toServer: '{server} पर साइन इन',
       submit: 'साइन इन करें',
       organisation: {
         title: 'अपना संगठन चुनें',
@@ -860,7 +860,11 @@ export const hi: Catalogue = {
       beforeReported: 'तारीख मरम्मत रिपोर्ट होने से पहले की नहीं हो सकती।',
       describe: 'बताएँ कि क्या करना है।',
       atMost: 'अधिकतम {max} अक्षर।',
-      amount: '64.00 जैसी कोई राशि दर्ज करें।',
+      amount: '{example} जैसी कोई राशि दर्ज करें।',
+      amountAmbiguous: 'इस राशि को दो तरह से पढ़ा जा सकता है। इसे {example} की तरह लिखें।',
+      amountDecimals_one: '{currency} की राशियों में अधिकतम {count} दशमलव स्थान होता है।',
+      amountDecimals_other: '{currency} की राशियों में अधिकतम {count} दशमलव स्थान होते हैं।',
+      amountNoDecimals: '{currency} की राशियों में दशमलव नहीं होते।',
       field: 'यह फ़ील्ड जाँचें।',
     },
     failure: {
@@ -1208,7 +1212,8 @@ export const hi: Catalogue = {
       applied_other: '{count} बदलाव लागू हुए',
       ignored_one: '{count} जैसा था वैसा छोड़ा गया',
       ignored_other: '{count} जैसे थे वैसे छोड़े गए',
-      failed: '{count} लागू नहीं हो सके',
+      failed_one: '{count} लागू नहीं हो सका',
+      failed_other: '{count} लागू नहीं हो सके',
     },
     problems: {
       generic: {
@@ -1257,10 +1262,10 @@ export const hi: Catalogue = {
       },
     },
     queue: {
-      aStocktake: 'एक स्टॉक सत्यापन',
       theStocktake: 'स्टॉक सत्यापन',
       anAsset: 'एक एसेट',
       start: 'स्टॉक सत्यापन {what} शुरू करें',
+      startUnnamed: 'नया स्टॉक सत्यापन शुरू करें',
       scan: '{stocktake} में {code} गिनें',
       markFound: '{stocktake} में {tag} को मिला चिह्नित करें',
       markMissing: '{stocktake} में {tag} को गायब चिह्नित करें',
@@ -1282,7 +1287,7 @@ export const hi: Catalogue = {
       newHint: 'नया स्टॉक सत्यापन शुरू करता है',
       openHint: 'स्टॉक सत्यापन खोलता है',
       rowLabel: '{name}: {status}, {found}',
-      starting_one: 'एक स्टॉक सत्यापन कनेक्शन लौटने पर शुरू होगा।',
+      starting_one: '{count} स्टॉक सत्यापन कनेक्शन लौटने पर शुरू होगा।',
       starting_other: '{count} स्टॉक सत्यापन कनेक्शन लौटने पर शुरू होंगे।',
       offline: {
         title: 'सर्वर से कनेक्शन नहीं है',
@@ -1449,11 +1454,16 @@ export const hi: Catalogue = {
       pendingNote: 'स्टॉक सत्यापन सबमिट होने पर जो एसेट अभी गिने नहीं गए हैं, उन्हें गायब माना जाता है।',
       unexpectedTitle: 'अप्रत्याशित एसेट',
       decisions: {
-        move: '{count} यहाँ ले जाने हैं',
-        checkIn: '{count} यहाँ वापस लेने हैं',
-        ignore: '{count} अनदेखे',
-        flag: '{count} चिह्नित',
-        undecided: '{count} पर कोई निर्णय नहीं (जहाँ हैं वहीं रहेंगे)',
+        move_one: '{count} यहाँ ले जाना है',
+        move_other: '{count} यहाँ ले जाने हैं',
+        checkIn_one: '{count} यहाँ वापस लेना है',
+        checkIn_other: '{count} यहाँ वापस लेने हैं',
+        ignore_one: '{count} अनदेखा',
+        ignore_other: '{count} अनदेखे',
+        flag_one: '{count} चिह्नित',
+        flag_other: '{count} चिह्नित',
+        undecided_one: '{count} पर कोई निर्णय नहीं (जहाँ है वहीं रहेगा)',
+        undecided_other: '{count} पर कोई निर्णय नहीं (जहाँ हैं वहीं रहेंगे)',
         none: 'कुछ नहीं चुना गया।',
       },
       flaggedTitle: 'समीक्षा के लिए चिह्नित',
@@ -1462,10 +1472,11 @@ export const hi: Catalogue = {
       flagged_other:
         '{count} आइटम समीक्षा के लिए चिह्नित हैं। सबमिट करने के बाद भी ये चिह्नित रहेंगे और इन पर वेब पर निर्णय लिया जा सकता है; अभी इनमें कुछ नहीं बदला जाता।',
       lost: {
-        label_one: '{count} गायब एसेट',
+        label_one: 'गायब एसेट',
         label_other: '{count} गायब एसेट',
         keep: 'जैसे हैं वैसे रहने दें',
-        markLost: '{count} गायब को गुम चिह्नित करें',
+        markLost_one: 'गायब एसेट को गुम चिह्नित करें',
+        markLost_other: '{count} गायब एसेट को गुम चिह्नित करें',
       },
       waiting_one:
         '{count} स्कैन अभी भी इस फ़ोन पर सहेजा गया है: स्टॉक सत्यापन पूरा होने से पहले इसे भेजा जाता है।',

@@ -101,7 +101,15 @@ export const repairsMessages = {
       describe: 'Describe what needs doing.',
       /** `{max}`: the most characters allowed (a number). */
       atMost: 'At most {max} characters.',
-      amount: 'Enter an amount such as 64.00.',
+      /** `{example}`: an amount in the person's format ("1,234.50", "1.234,50"). */
+      amount: 'Enter an amount such as {example}.',
+      /** The amount can be read two ways in the person's format ("1.234,5" where the decimal mark is "."). */
+      amountAmbiguous: 'This amount can be read in two ways. Write it like {example}.',
+      /** `{currency}`: the currency code (USD); `{count}`: how many decimals it has. */
+      amountDecimals_one: 'Amounts in {currency} have at most {count} decimal place.',
+      amountDecimals_other: 'Amounts in {currency} have at most {count} decimal places.',
+      /** For a currency without decimals (JPY). */
+      amountNoDecimals: 'Amounts in {currency} have no decimals.',
       field: 'Check this field.',
     },
     /** What the server refused (title and body of a banner). */

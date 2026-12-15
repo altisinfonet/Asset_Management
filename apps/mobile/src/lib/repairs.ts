@@ -1,5 +1,6 @@
 import type { components } from '@assettracker/api-client';
 import { i18n, t } from '@/i18n';
+import { parseAmount } from './amount';
 import { NetworkError } from './auth-client';
 import { isValidDay, today } from './custody';
 import { OFFLINE_TEXT, problemOf } from './problem';
@@ -32,27 +33,59 @@ export function minorDigits(currency: string): number {
 }
 
 /**
- * An amount typed on the phone ("64", "64.5", "1,250.00") as `Money`; `null` for an empty field and
- * `'invalid'` for anything that is not a non-negative amount with at most the currency's decimals.
+ * An amount typed on the phone ("64", "64.5", "1,250.00" in en-IN; "1.250,00" in de-DE) as `Money`, read in
+ * the person's regional format (./amount); `null` for an empty field and `'invalid'` for anything that is not a
+ * non-negative amount with at most the currency's decimals.
  */
-export function parseMoney(input: string, currency: string): Money | null | 'invalid' {
-  const text = input.trim().replace(/[\s,]/g, '');
-  if (!text) return null;
-  const digits = minorDigits(currency);
-  const match = /^(\d{1,12})(?:\.(\d*))?$/.exec(text);
-  if (!match) return 'invalid';
-  const fraction = match[2] ?? '';
-  if (fraction.length > digits) return 'invalid';
-  const amount = Number(match[1]) * 10 ** digits + Number(fraction.padEnd(digits, '0') || '0');
-  if (!Number.isSafeInteger(amount)) return 'invalid';
-  return { amount_minor: amount, currency };
+export function parseMoney(
+  input: string,
+  currency: string,
+  locale: string = i18n().locale,
+): Money | null | 'invalid' {
+  const read = parseAmount(input, minorDigits(currency), locale);
+  if (read.kind === 'empty') return null;
+  if (read.kind === 'error') return 'invalid';
+  return { amount_minor: read.minor, currency };
 }
 
-/** The editable text of an amount ("64.00"). */
+/** An example amount in the person's format ("1,234.50" in en-IN, "1.234,50" in de-DE, "1 234" for JPY in fr). */
+export function amountExample(currency: string): string {
+  const digits = minorDigits(currency);
+  return i18n().formatNumber(digits > 0 ? 1234.5 : 1234, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+/** The placeholder of an amount field: zero with the currency's decimals in the person's format ("0.00", "0,00"). */
+export function amountPlaceholder(currency: string): string {
+  const digits = minorDigits(currency);
+  return i18n().formatNumber(0, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** Why a typed amount is refused, as the sentence under the field; undefined when it is fine (or empty). */
+export function amountError(input: string, currency: string): string | undefined {
+  const digits = minorDigits(currency);
+  const read = parseAmount(input, digits, i18n().locale);
+  if (read.kind !== 'error') return undefined;
+  const example = amountExample(currency);
+  if (read.reason === 'ambiguous') return t('repairs.validation.amountAmbiguous', { example });
+  if (read.reason === 'decimals')
+    return digits === 0
+      ? t('repairs.validation.amountNoDecimals', { currency })
+      : t('repairs.validation.amountDecimals', { count: digits, currency });
+  return t('repairs.validation.amount', { example });
+}
+
+/** The editable text of an amount in the person's format ("64.00" in en-IN, "64,00" in de-DE; no grouping). */
 export function moneyInputValue(money: Money | null | undefined): string {
   if (!money) return '';
   const digits = minorDigits(money.currency);
-  return (money.amount_minor / 10 ** digits).toFixed(digits);
+  return i18n().formatNumber(money.amount_minor / 10 ** digits, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  });
 }
 
 /**
@@ -152,7 +185,8 @@ export function validateLog(form: LogForm, currency: string, now: Date = new Dat
   if (!form.what.trim()) errors.title = t('repairs.validation.describe');
   else if (form.what.trim().length > TITLE_MAX) errors.title = atMost(TITLE_MAX);
   if (form.details.trim().length > DETAILS_MAX) errors.description = atMost(DETAILS_MAX);
-  if (parseMoney(form.cost, currency) === 'invalid') errors.cost = t('repairs.validation.amount');
+  const costError = amountError(form.cost, currency);
+  if (costError) errors.cost = costError;
   checkDay(form.date, errors, 'reported_at', now);
   return errors;
 }
@@ -166,7 +200,8 @@ export function validateClose(
   const errors: FieldErrors = {};
   if (form.resolution.trim().length > RESOLUTION_MAX)
     errors.resolution_notes = atMost(RESOLUTION_MAX);
-  if (parseMoney(form.cost, currency) === 'invalid') errors.cost = t('repairs.validation.amount');
+  const costError = amountError(form.cost, currency);
+  if (costError) errors.cost = costError;
   checkDay(
     form.date,
     errors,

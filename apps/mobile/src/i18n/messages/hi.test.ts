@@ -39,5 +39,7 @@ describe('the Hindi catalogue (docs/engineering/translations-mobile.md section 5
     const t = createTranslator({ language: 'hi', locale: 'hi-IN', dir: 'ltr' }, hi);
     expect(t.t('common.cancel')).toBe(hi.common?.cancel);
     expect(t.t('common.cancel')).not.toBe(en.common.cancel);
+    // the one-form serves 0 too, so it shows the number
+    expect(t.t('stocktakes.list.starting', { count: 0 })).toMatch(/^0 /);
   });
 });

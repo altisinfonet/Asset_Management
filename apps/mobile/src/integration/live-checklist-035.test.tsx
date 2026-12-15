@@ -533,7 +533,7 @@ async function walk(
   });
   seen.step10 = { counters: counters() };
 
-  // ---- 11. Finish…: the summary; Mark the 2 missing as lost; a note; Submit.
+  // ---- 11. Finish…: the summary; Mark the 2 missing assets as lost; a note; Submit.
   await tap('stocktake-finish');
   await screen.findByTestId('stocktake-finish-screen', {}, { timeout: 8000 });
   await until(() =>
@@ -557,9 +557,12 @@ async function walk(
   });
   expect(summary.decisions).toBe('1 to move here, 1 to check in here');
   await tap('finish-lost-lost');
-  expect(screen.getByTestId('finish-lost-lost')).toHaveTextContent('Mark the 2 missing as lost', {
-    exact: false,
-  });
+  expect(screen.getByTestId('finish-lost-lost')).toHaveTextContent(
+    'Mark the 2 missing assets as lost',
+    {
+      exact: false,
+    },
+  );
   await type('finish-note', `Checklist run ${variant}`);
   await tap('finish-submit');
   expect(

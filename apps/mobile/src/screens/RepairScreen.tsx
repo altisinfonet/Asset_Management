@@ -10,6 +10,7 @@ import { type FileUploader, listStatuses, type StatusLabel } from '@/lib/custody
 import type { OutboxValue } from '@/lib/outbox-context';
 import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
 import {
+  amountPlaceholder,
   closeBody,
   explainRepairFailure,
   type FieldErrors,
@@ -481,7 +482,7 @@ export function RepairScreen({
             value={cost}
             onChangeText={setCost}
             keyboardType="decimal-pad"
-            placeholder="0.00"
+            placeholder={amountPlaceholder(money)}
             error={errors.cost ?? null}
             testID="repair-cost"
           />

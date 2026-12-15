@@ -5547,6 +5547,59 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   so its fallback checks stay deterministic. Screenshots of the pricing page in INR (en), EUR (de) and USD (en-US)
   reviewed.
 
+### B.106 Right-to-left groundwork for Arabic: web, website, phone and invoice PDFs - 2026-12-15 (unreleased, in 0.8.2)
+
+- **Scope:** step 3 of plan decision 37, before the Arabic translation (no Arabic texts are added; no language is
+  offered that was not before). (1) **Web app:** 230 physical Tailwind utilities rewritten to logical ones across 65
+  files (`pl-`/`pr-` 101, `text-left`/`text-right` 69, `left-`/`right-` 31, `ml-`/`mr-` 22, `border-`/`rounded-`
+  sides 7) plus one style object (`paddingInlineStart` of the location tree); the centring of dialogs and the command
+  palette (`left-1/2 -translate-x-1/2`) is the same both ways and marked `rtl-ignore`. Radix's `DirectionProvider`
+  (`@radix-ui/react-direction` 1.2.0, already in the lockfile through Radix, now a direct dependency) in
+  `SessionI18n`; the icon rail's tooltips open towards the page (`useDirection`); the toasts' swipe follows
+  `<html dir>` (`useDocumentDirection`); `DrawerContent side` is `start`/`end`; the slide-in keyframes are
+  `at-slide-in-start`/`-end`, signed by `--at-inline-sign`; one CSS rule mirrors 26 directional Lucide icons by class;
+  a rotating disclosure chevron gets `rtl:-rotate-90`; codes, `mailto:`/`tel:` links and e-mail, phone, URL and numeric
+  inputs stay left to right (isolated, aligned to the start side); the activity chart's SVG is pinned `direction="ltr"`
+  (time axis left to right, decision in translations.md). The translator isolates text values of a sentence in a
+  right-to-left language (U+2068/U+2069), as the phone does. The operator console's navigation now wraps on a phone
+  (it ran off the page in both directions). (2) **Website:** 8 utilities and 4 CSS properties made logical; `<html
+  dir>` from `languageDirection()` (`RTL_LANGUAGES = ['ar']`, kept equal to the product's languages by a test).
+  (3) **Phone:** `src/i18n/direction.ts` (`allowRTL`/`forceRTL` and one `reloadAppAsync` of `expo`, a 10-minute loop
+  guard in the secure store), 46 style keys made logical (12 scan-frame keys over the camera kept physical with
+  `rtl-ignore`), mirrored directional Feather icons in `Icon`, `ltrIsolate()` for e-mails and the server address, the
+  tab bar mirrors as a row; `scripts/check-rtl.mjs` in its lint. (4) **Invoice PDFs:** Noto Sans Arabic 2.013 (OFL),
+  run class `arab`, bidi reordering with `bidi-js` 1.1.0 (published 2026-09-06, its one dependency already locked; no
+  `minimumReleaseAgeExclude`), a mirrored page for a right-to-left document; the left-to-right path unchanged (36
+  en/hi/de/fr/es documents byte-for-byte identical before and after). (5) **CI:** `scripts/ci/rtl-check.mjs` (CI step
+  "Layouts use logical directions", and the web's and the site's `lint`), with `--fix`.
+- **What deliberately does not mirror:** numbers and dates (written left to right in Arabic too), asset tags and other
+  codes, e-mail addresses, phone numbers, web addresses, numeric fields, the charts' time axis (oldest on the left in
+  every language: the same picture in a report, a screenshot or print; the readout and data table mirror), the
+  circular dashboard gauges (like a clock), checks, clocks, the camera, search, scan and QR shapes, media icons, the
+  logo, the camera picture and the scan frame over it, centred overlays.
+- **Verification:** mock Playwright `rtl.spec.ts` (5 tests: `ar` offered in the mock only with the English catalogue as
+  stand-in; dashboard and assets list with the sidebar and the first column on the right, an asset page and the
+  check-out dialog with its close button on the left, Settings > Organisation, Plan and billing, the sign-in page and
+  the operator console, each with axe and `lang="ar" dir="rtl"`); 16 screenshots (8 screens at 1280 and 375 wide,
+  light) reviewed by eye: everything mirrored; found and fixed on review: comma-separated day lists in numeric fields
+  read backwards (numeric inputs now left to right), the operator navigation running off a phone screen. Known stand-in
+  artefacts, not bugs: an English sentence in a right-to-left paragraph puts its final full stop on the left and moves
+  a trailing number ("days late 43"); Arabic text resolves these. The whole mock suite passes, the existing specs unchanged left to
+  right (1,249 tests, 8.3 min, 4 workers). Unit: web `rtl-check.test.ts` (4) and the translator's isolation (1); site (2: the same
+  right-to-left languages as the product, `<html dir="rtl">`); phone 14 (direction sync: reload once, no reload when
+  matching, back to left to right, no loop, one retry after 10 minutes, concurrent syncs, failing store, pseudo
+  right-to-left catalogue; icons; the check on its fixture); API 5 (Arabic runs and fallbacks, visual order of
+  `المبلغ: ₹3,499.00 (AT/2026-27/42)` and what pdfkit receives, Arabic in an English line with Arabic-Indic digits, a
+  mirrored right-to-left invoice with no `?`, an English invoice with an Arabic customer). PDF: a sample Arabic invoice
+  rendered to PNG (pdf.js) next to Chrome rendering the same lines in the same font with `dir=rtl`: the same word order
+  (colons, the Arabic comma, brackets around Latin and Arabic, invoice number, GSTIN, e-mail, dates, the wrapped
+  description), the same joining and lam-alef ligatures; only line spacing differs. Totals: API 1144, web 1583, site
+  172, mobile 516, schemas 56, ui-tokens 22, api-client 16.
+- **Limits and follow-ups:** the phone's reload and mirrored screens are only covered by jest (fake `I18nManager`):
+  try them on a real Android and iPhone before Arabic is switched on; text copied out of an Arabic PDF is in glyph
+  order; `CGST بنسبة 9%` shows `%9` (as in Chrome), so the translation should write `٪`; native `date` inputs follow
+  the browser.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -172,6 +172,10 @@ describe('role x operation matrix', () => {
         'setOperatorPaymentRouting',
         // 0.7.2: Refund... of a paid payment
         'refundOperatorOrganisationPayment',
+        // ED-88 (plan decision 37): the price list and the currency of a paying country
+        'getOperatorPrices',
+        'setOperatorCurrencyPrices',
+        'setOperatorCountryCurrencies',
       ].sort(),
     );
     for (const op of operatorOps) {

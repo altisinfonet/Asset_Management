@@ -275,3 +275,35 @@ export type UnfinishedResolveBody = z.infer<typeof unfinishedResolveSchema>;
 export const funnelQuery = z.object({
   days: z.coerce.number().int().min(1).max(365).optional(),
 });
+
+// ---- plan decision 37 (ED-88): the price list per currency and the currency of a paying country
+const PRICE = z.number().int().min(1).max(100_000_000_000).nullable();
+export const currencyParam = z.object({ currency: z.string().regex(/^[A-Z]{3}$/) }).strict();
+export const currencyPricesSchema = z
+  .object({
+    /** Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+    prices: z
+      .object({
+        starter: z.object({ monthly: PRICE, yearly: PRICE }).strict(),
+        pro: z.object({ monthly: PRICE, yearly: PRICE }).strict(),
+      })
+      .strict(),
+    code: z.string().regex(/^\d{6}$/, 'a 6-digit code'),
+  })
+  .strict();
+export type CurrencyPricesBody = z.infer<typeof currencyPricesSchema>;
+export const countryCurrenciesSchema = z
+  .object({
+    rules: z
+      .array(
+        z
+          .object({
+            country: z.string().regex(/^[A-Z]{2}$/),
+            currency: z.string().regex(/^[A-Z]{3}$/),
+          })
+          .strict(),
+      )
+      .max(250),
+  })
+  .strict();
+export type CountryCurrenciesBody = z.infer<typeof countryCurrenciesSchema>;

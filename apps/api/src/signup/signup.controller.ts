@@ -73,6 +73,8 @@ const payment = {
     .optional(),
   /** Card (card e-mandate) or UPI AutoPay for the first payment (0.7.1): one of `payment_methods` of the step. */
   method: z.enum(['card', 'upi']).optional(),
+  /** The payment provider the customer chose (ED-88): the `id` of one of `payment_providers` of the step. */
+  provider_id: z.uuid().optional(),
   checkout_id: z.uuid().optional(),
   razorpay_payment_id: z
     .string()
@@ -284,6 +286,7 @@ export class SignupController {
         ...(body.interval ? { interval: body.interval } : {}),
         ...(body.phone ? { phone: body.phone } : {}),
         ...(body.method ? { method: body.method } : {}),
+        ...(body.provider_id ? { providerId: body.provider_id } : {}),
         ...(body.time_zone ? { timeZone: body.time_zone } : {}),
         ...(country ? { country } : {}),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),

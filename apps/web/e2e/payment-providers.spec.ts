@@ -54,7 +54,7 @@ test('lists the providers and the routing rules, with no secret on the page', as
   await expect(test.getByTestId('provider-last-test')).toContainText('Failed');
   const routing = page.getByTestId('payment-routing');
   await expect(routing).toContainText(
-    'A new checkout goes through the first enabled provider whose currency and country match; the customer never chooses.',
+    'At checkout the customer chooses among every enabled provider whose rule matches their currency and country, in this order. The first is preselected; with only one there is nothing to choose.',
   );
   await expect(routing.getByTestId('routing-rule')).toHaveCount(2);
   await settled(page);
@@ -180,14 +180,16 @@ test('the routing rules: reorder and save; the audit log names the change', asyn
   await routing.getByRole('button', { name: 'Move rule 2 up' }).click();
   await routing.getByLabel('Country, Rule 1').fill('us');
   await routing.getByRole('button', { name: 'Save rules' }).click();
-  await expect(page.getByText('The routing rules were saved.').first()).toBeVisible();
+  await expect(page.getByText('The availability list was saved.').first()).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('payment-routing').getByLabel('Country, Rule 1')).toHaveValue('US');
   await page.getByRole('link', { name: 'Audit log' }).click();
-  await expect(page.getByText('Changed the payment routing rules').first()).toBeVisible();
+  await expect(
+    page.getByText('Changed where the payment providers are offered').first(),
+  ).toBeVisible();
 });
 
-test('0.7.2: the routing rules warn as they are edited (a disabled provider, a currency without prices, INR only in IN, a rule never used); Save still works', async ({
+test('0.7.2 / 0.8.0: the availability list warns as it is edited (a disabled provider, a currency without prices, INR only in IN, a rule that adds nothing); Save still works', async ({
   page,
 }, info) => {
   await openPage(page);
@@ -199,7 +201,7 @@ test('0.7.2: the routing rules warn as they are edited (a disabled provider, a c
     'Skipped: Razorpay India (test) is disabled',
   );
   await expect(routing.getByTestId('routing-warnings')).toContainText(
-    'Checkouts in INR are taken only for IN',
+    'Providers are offered for INR only in IN',
   );
   // a rule for USD: no prices in it
   await routing.getByRole('button', { name: 'Add rule' }).click();
@@ -208,19 +210,56 @@ test('0.7.2: the routing rules warn as they are edited (a disabled provider, a c
   await expect(rules.nth(2).getByTestId('routing-rule-warnings')).toContainText(
     'Never used: there are no prices in USD',
   );
-  // INR in India again, below rule 1: never used
+  // the same provider for INR in India again, below rule 1: it adds nothing
   await routing.getByRole('button', { name: 'Add rule' }).click();
   await routing.getByRole('combobox', { name: 'Currency, Rule 4' }).click();
   await page.getByRole('option', { name: 'INR' }).click();
   await routing.getByLabel('Country, Rule 4').fill('in');
   await expect(rules.nth(3).getByTestId('routing-rule-warnings')).toContainText(
-    'Never used: rule 1 above it already takes every checkout this rule would match.',
+    'Adds nothing: rule 1 above it already offers this provider for every checkout this rule matches.',
   );
   await expect(routing.getByRole('button', { name: 'Save rules' })).toBeEnabled();
   expect(await violations(page)).toEqual([]);
   await shot(page, info, 'routing-warnings');
   await routing.getByRole('button', { name: 'Save rules' }).click();
-  await expect(page.getByText('The routing rules were saved.').first()).toBeVisible();
+  await expect(page.getByText('The availability list was saved.').first()).toBeVisible();
+});
+
+test('0.8.0: the availability list offers every matching provider in order; the preview shows what a customer sees', async ({
+  page,
+}, info) => {
+  await openPage(page);
+  const routing = page.getByTestId('payment-routing');
+  await expect(
+    routing.getByRole('heading', { name: 'Where each provider is offered' }),
+  ).toBeVisible();
+  const preview = routing.getByTestId('routing-preview');
+  // the seed: only Razorpay live is offered in India for INR
+  await expect(preview.getByTestId('routing-preview-list')).toHaveText(
+    'Razorpay India (live) (preselected)',
+  );
+  // Cashfree for INR in every country, below: offered second
+  await routing.getByRole('button', { name: 'Add rule' }).click();
+  await routing.getByRole('combobox', { name: 'Provider, Rule 3' }).click();
+  await page.getByRole('option', { name: 'Cashfree Payments (live)' }).click();
+  await routing.getByRole('combobox', { name: 'Currency, Rule 3' }).click();
+  await page.getByRole('option', { name: 'INR' }).click();
+  await expect(preview.getByTestId('routing-preview-list').getByRole('listitem')).toHaveText([
+    'Razorpay India (live) (preselected)',
+    'Cashfree Payments (live)',
+  ]);
+  // a customer elsewhere: Cashfree only
+  await preview.getByLabel('Paying country').fill('np');
+  await expect(preview.getByTestId('routing-preview-list')).toHaveText(
+    'Cashfree Payments (live) (preselected)',
+  );
+  await preview.getByLabel('Paying country').fill('in');
+  await expect(routing.getByTestId('routing-warnings')).toHaveCount(0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+  await shot(page, info, 'availability-list');
+  await routing.getByRole('button', { name: 'Save rules' }).click();
+  await expect(page.getByText('The availability list was saved.').first()).toBeVisible();
 });
 
 test('0.7.2: Payments... and Refund...: partial, with a reason and the authenticator code; a credit note follows', async ({

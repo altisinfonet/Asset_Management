@@ -6,8 +6,9 @@ This guide shows where to see your plan and what you use of it, what happens at 
 - Written for **version 0.7.0** (ED-85): plans since 0.6.1 (ED-77), files, the audit log and imports per plan since
   0.6.6 (ED-81), and from 0.7.0 our own subscriptions, renewals and GST invoices. Card plans are paid through the
   payment provider your country uses (Razorpay in India; Cashfree can take them too from 0.7.1); the provider only
-  takes the payment. On a test stack
-  without a payment provider in the operator console, **Change plan** cannot take a payment.
+  takes the payment. From 0.8.0 (ED-88) prices are shown in your currency and, where we work with more than one
+  payment company for your country, you choose which one takes the payment. On a test stack without a payment provider
+  in the operator console, **Change plan** cannot take a payment.
 
 ## The plans
 
@@ -127,13 +128,29 @@ You cannot move to a plan that allows fewer active assets than you use: retire o
 ### Paying online
 
 Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay**, **Cashfree**
-or **PayU**, Indian payment companies); you see one checkout and never choose. We never see or keep your card details:
+or **PayU**, Indian payment companies). Where more than one takes payments for your country and currency, you choose
+one (since 0.8.0, see [Choose the payment company](#choose-the-payment-company)); otherwise there is nothing to choose. We never see or keep your card details:
 you type them into the payment company's own window or page. **Your subscription, its renewals and your invoices are
 ours** (since 0.7.0).
 
 **Prices.** In **Settings > Plan and billing**, above the plans, **Billing period** switches between **Monthly** and
-**Yearly**. Each plan shows its price in rupees **+ GST** (Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month
-or ₹1,09,990 a year). GST (18 %) is added for organisations in India; outside India no GST is charged.
+**Yearly**. Each plan shows its price before tax in **your currency** (since 0.8.0). In India that is rupees **+ GST**
+(Starter ₹3,499 a month or ₹34,990 a year; Pro ₹10,999 a month or ₹1,09,990 a year). GST (18 %) is added for
+organisations in India; outside India no GST is charged.
+
+**Prices in your currency** (since 0.8.0). The currency comes from the **country** in **Billing details** (before you
+save them: the country our service is set up for, India on the Cloud): India pays in rupees (INR), the euro countries
+in euros (EUR), the United Kingdom in pounds (GBP) and every other country in US dollars (USD), unless we agreed
+another currency for your country. Until we have set prices in your currency, you pay in rupees as before. If a plan or
+billing period has no price in your currency, its card says **Not available in your currency** and cannot be bought:
+contact us.
+
+**Price changes** (since 0.8.0). A lower price applies from your next renewal. A higher price applies to new
+subscriptions at once, but to yours only for the renewals that start **30 days** after we email you about it: the email
+**The price of your ... plan changes on (date)** gives the old and the new price. Your saved card or UPI AutoPay was set
+up for the old amount at most, so after an increase your bank asks you to **approve the renewal once** (see
+**Approve your renewal** below); later renewals are taken automatically again. You can change or cancel the plan at
+any time before.
 
 **Billing details first.** Open **Billing details** on the same page and enter your organisation's legal name, address,
 **state** (it decides the GST: in the same state as us the invoice shows CGST and SGST, in another state IGST), your
@@ -144,18 +161,23 @@ explained in [Billing details for any country](#billing-details-for-any-country)
 
 **Pay.**
 
-1. Under **How do you want to pay?** choose **Pay by card** (your card details are saved for the renewals: a card
+1. <a id="choose-the-payment-company"></a>**Choose the payment company** (since 0.8.0). When more than one payment
+   company takes payments for your country and currency, **Pay with** lists them, each with the ways it takes (card,
+   UPI AutoPay). The one we recommend is chosen already; choose another if you prefer it. With only one, the page does
+   not ask. The choices below (card or UPI, the mobile number) follow the company you chose. Your renewals are always
+   taken by the company you paid with, because your saved card or UPI AutoPay is held there.
+2. Under **How do you want to pay?** choose **Pay by card** (your card details are saved for the renewals: a card
    e-mandate) or **UPI AutoPay** (you approve the renewals in your UPI app). **Pay by card** needs the mobile number in
    **Billing details**; without one it is greyed out and the page says so. When we take payments one way only, the page
    does not ask. Some payment companies (Cashfree and PayU) need your mobile number for **every** payment, card or UPI:
    then the page asks you to add it in **Billing details** first (since 0.7.2).
-2. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
-3. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
+3. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
+4. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
    chose (a card, debit or credit, or your UPI app); with **PayU** your browser goes to PayU's payment page instead and
    comes back afterwards. Besides paying, you **allow the renewals** to be charged the same way: your bank or UPI app
    asks you to approve this once. To pay the other way, close the window (or go back from PayU's page), choose again
    and press the button again.
-4. When the payment goes through, the page checks it with our server and shows your new plan. If you close the window
+5. When the payment goes through, the page checks it with our server and shows your new plan. If you close the window
    before paying, nothing was paid and your plan has not changed. Back from PayU's page, **Settings > Plan and
    billing** shows the new plan, or says "Your bank has not confirmed the payment yet" (the plan changes as soon as it
    does; do not pay again) or "The payment did not go through" (nothing changed; try again).
@@ -171,7 +193,10 @@ The plan starts at once. Your **GST tax invoice** is emailed and listed under **
 - **Yearly plans** (and any renewal above ₹15,000): Indian card and UPI rules require **your own approval** of each such
   payment, so we never take it automatically. Seven days before the renewal date you get an email **Approve your
   renewal**, and the page shows the same notice: choose **Pay by card** or **UPI AutoPay** again, press **Approve and
-  pay**, then pay in the checkout as before.
+  pay**, then pay in the checkout as before. Since 0.8.0 **Pay with** also lists the other payment companies we work
+  with for your country: the one that holds your saved payment method comes first. If you pay with another one, your
+  subscription moves there: its new saved payment method takes the following renewals and the old one is cancelled.
+  The same applies to **Pay now** after a failed payment.
 
 **A failed payment.** When a renewal cannot be charged (an expired card, too little money, a cancelled mandate):
 
@@ -209,7 +234,8 @@ time the page and the banner say you are over the limit and until when. After th
 refused as usual: retire or archive assets, or move to a bigger plan. Free and plans invoiced by us have no soft limit.
 
 **Creating an organisation on a paid plan.** When you sign up, or use **Create an organisation**, and choose
-**Create on Starter** or **Create on Pro**, the page may first ask how you want to pay (card or UPI AutoPay) and your
+**Create on Starter** or **Create on Pro**, the page may first ask which payment company to pay with (when there is a
+choice, since 0.8.0; the recommended one is chosen already), how you want to pay (card or UPI AutoPay) and your
 **mobile number**, with the country code (for example +91 98765 43210): the payment company sends its notices, and the
 notice before each renewal, to it. A card always needs it; Cashfree and PayU need it for UPI AutoPay too (since 0.7.2).
 The number is kept for the new organisation's renewals and shows in its **Billing details** until you enter them.
@@ -273,6 +299,9 @@ Kenya paid for by its head office in the United Kingdom.
 | "This is not included in your plan." | The feature needs a bigger plan (for example limiting a person to a site needs Starter). |
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |
 | "Prices are not set yet, so this plan cannot be bought online yet." | No price is set in your currency yet: contact us. |
+| **Not available in your currency** on a plan | That plan or billing period has no price in your currency: choose another, or contact us. |
+| "This payment provider is not offered for this payment." | The payment company you chose no longer takes payments for your country: reload the page and choose again. |
+| **The price of your ... plan changes on ...** (email) | Nothing to do: renewals before that date keep the old price. After it, approve the first renewal once (**Approve your renewal**). |
 | "The payment could not be verified, so nothing was changed." | Nothing changed on your plan. If money was taken, Razorpay refunds it or we sort it out: contact us. |
 | "The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again." | A blocker or a company firewall stops the payment company: allow `checkout.razorpay.com` and `api.razorpay.com` (Razorpay) or `sdk.cashfree.com` and `api.cashfree.com` (Cashfree), or try another network. |
 | "Complete the payment at Cashfree" | Cashfree's payment page opened in a new tab: pay there and approve the saved card or UPI AutoPay, come back and press **I have paid**. No tab? Press **Open the payment page again** (allow pop-ups for this site). |

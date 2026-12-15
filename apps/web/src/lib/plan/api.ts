@@ -35,16 +35,27 @@ export type BillingDetails = S['BillingDetails'];
 export type BillingDetailsUpdate = S['BillingDetailsUpdate'];
 /** 0.7.1: how the first payment sets up the saved payment method (card e-mandate or UPI AutoPay). */
 export type PaymentMethod = NonNullable<S['PlanCheckout']['method']>;
-/** The customer's choice before the payment page opens, and the mobile number a card needs (sign-up). */
+/** 0.8.0 (ED-88): a payment provider the customer may choose at a checkout. */
+export type PaymentProviderOption = S['PaymentProviderOption'];
+/**
+ * The customer's choice before the payment page opens: the provider (ED-88, where several are offered), card or UPI
+ * AutoPay, and the mobile number a card or the provider needs (sign-up).
+ */
 export interface PaymentChoice {
   method?: PaymentMethod;
   phone?: string;
+  providerId?: string;
 }
 /** The request members of a choice (nothing for no choice). */
-function choiceBody(choice?: PaymentChoice): PaymentChoice {
+function choiceBody(choice?: PaymentChoice): {
+  method?: PaymentMethod;
+  phone?: string;
+  provider_id?: string;
+} {
   return {
     ...(choice?.method ? { method: choice.method } : {}),
     ...(choice?.phone ? { phone: choice.phone } : {}),
+    ...(choice?.providerId ? { provider_id: choice.providerId } : {}),
   };
 }
 /** `202` of a paid creation with Razorpay (ED-79): pay first, then send the same request again. */
@@ -95,11 +106,16 @@ export const planApi = {
   },
   /**
    * "Approve your renewal" and "Pay now" (ED-85): the plan with `checkout` for the renewal payment (confirm it like
-   * a checkout), or already renewed (the fake provider). `method`: card or UPI AutoPay (0.7.1).
+   * a checkout), or already renewed (the fake provider). `method`: card or UPI AutoPay (0.7.1); `providerId`: another
+   * provider of `subscription.payment_providers` (ED-88).
    */
-  async approveRenewal(method?: PaymentMethod): Promise<OrganisationPlan> {
+  async approveRenewal(method?: PaymentMethod, providerId?: string): Promise<OrganisationPlan> {
+    const body = {
+      ...(method ? { method } : {}),
+      ...(providerId ? { provider_id: providerId } : {}),
+    };
     const { data } = await http().POST('/v1/plan/subscription/approve-renewal', {
-      ...(method ? { body: { method } } : {}),
+      ...(Object.keys(body).length > 0 ? { body } : {}),
     });
     return data as OrganisationPlan;
   },

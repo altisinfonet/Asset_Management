@@ -11,6 +11,13 @@ import {
   needsMethodChoice,
   PaymentMethodChoice,
 } from '@/components/plan/payment-method-choice';
+import {
+  chosenProvider,
+  needsProviderChoice,
+  PaymentProviderChoice,
+  providerIdToSend,
+  providerKey,
+} from '@/components/plan/payment-provider-choice';
 import { ConfirmDialog } from '@/components/registry/confirm-dialog';
 import { SectionHeader } from '@/components/registry/section-header';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
@@ -30,6 +37,7 @@ import {
   type CardSubscription,
   type OrganisationPlan,
   type PaymentMethod,
+  type PaymentProviderOption,
   type PlanInvoice,
   type PlanOffer,
 } from '@/lib/plan/api';
@@ -42,6 +50,23 @@ import { routes } from '@/lib/routes';
 const CARD_PLANS: readonly string[] = ['starter', 'pro'];
 /** The real providers (our prices, intervals, the provider's checkout, invoices); not the fake one or none. */
 const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu'];
+
+/**
+ * The payment provider before the payment page (0.8.0, ED-88): the choice where several are offered (the first
+ * preselected), and the id to send.
+ */
+function useProviderChoice(providers: readonly PaymentProviderOption[] | undefined) {
+  const [key, setKey] = useState<string | undefined>();
+  const choose = needsProviderChoice(providers);
+  const provider = chosenProvider(providers, key);
+  return {
+    choose,
+    provider,
+    key: provider ? providerKey(provider) : undefined,
+    setKey,
+    providerId: providerIdToSend(providers, provider),
+  };
+}
 
 /**
  * Card or UPI AutoPay before the payment page (0.7.1): the choice where the provider allows both, and the method to
@@ -236,16 +261,34 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [payRequestId, setPayRequestId] = useState<string | undefined>();
-  const renewalMethod = useMethodChoice(sub?.approval_required ? sub.payment_methods : undefined);
-  const methodChoice = renewalMethod.choose ? (
-    <PaymentMethodChoice
-      className="mt-2"
-      value={renewalMethod.method}
-      onChange={renewalMethod.setMethod}
-      phone={{ kind: 'billing', onFile: renewalMethod.phoneOnFile }}
-      disabled={paying}
-    />
-  ) : null;
+  // ED-88: the subscription's own provider first, or another one offered for its currency
+  const renewalProvider = useProviderChoice(
+    sub?.approval_required ? sub.payment_providers : undefined,
+  );
+  const renewalMethod = useMethodChoice(
+    sub?.approval_required ? (renewalProvider.provider?.methods ?? sub.payment_methods) : undefined,
+  );
+  const methodChoice =
+    renewalProvider.choose || renewalMethod.choose ? (
+      <div className="mt-2 flex flex-col gap-3">
+        {renewalProvider.choose && sub ? (
+          <PaymentProviderChoice
+            providers={sub.payment_providers}
+            value={renewalProvider.key}
+            onChange={renewalProvider.setKey}
+            disabled={paying}
+          />
+        ) : null}
+        {renewalMethod.choose ? (
+          <PaymentMethodChoice
+            value={renewalMethod.method}
+            onChange={renewalMethod.setMethod}
+            phone={{ kind: 'billing', onFile: renewalMethod.phoneOnFile }}
+            disabled={paying}
+          />
+        ) : null}
+      </div>
+    ) : null;
   // a failed payment is told once, here with its link to fix it; meter warnings sit in their meters
   const warnings = planWarningLines(plan, t, formatNumber, formatDate).filter(
     (w) => !METER_WARNINGS.includes(w.key) && !(failed && w.key === 'in_grace'),
@@ -275,7 +318,7 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
     setPayError(null);
     setPayRequestId(undefined);
     try {
-      const answer = await planApi.approveRenewal(renewalMethod.method);
+      const answer = await planApi.approveRenewal(renewalMethod.method, renewalProvider.providerId);
       let next = answer;
       if (answer.checkout) {
         const outcome = await openCheckout(answer.checkout, { purpose: 'renewal' });
@@ -805,9 +848,15 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   const offers = plan.offers;
   const bothIntervals = razorpay && offers.some((o) => pricedIntervals(o).length === 2);
   const [interval, setBillingInterval] = useState<BillingInterval>(sub?.interval ?? 'monthly');
+  // ED-88: the provider the customer pays with (the first preselected); its methods and mobile-number need follow
+  const providers = plan.checkout_available ? plan.payment_providers : undefined;
+  const providerChoice = useProviderChoice(providers);
   const payment = useMethodChoice(
-    plan.checkout_available ? plan.payment_methods : undefined,
-    plan.checkout_available && plan.phone_required === true,
+    plan.checkout_available
+      ? (providerChoice.provider?.methods ?? plan.payment_methods)
+      : undefined,
+    plan.checkout_available &&
+      (providerChoice.provider?.phone_required ?? plan.phone_required) === true,
   );
 
   const choose = async (offer: PlanOffer, wanted?: BillingInterval) => {
@@ -820,7 +869,12 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       const answer = await planApi.checkout(
         offer.key as CardPlan,
         wanted,
-        payment.method ? { method: payment.method } : undefined,
+        payment.method || providerChoice.providerId
+          ? {
+              ...(payment.method ? { method: payment.method } : {}),
+              ...(providerChoice.providerId ? { providerId: providerChoice.providerId } : {}),
+            }
+          : undefined,
       );
       let next = answer;
       if (answer.checkout) {
@@ -900,6 +954,14 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
             ))}
           </div>
         </fieldset>
+      ) : null}
+      {providerChoice.choose && providers ? (
+        <PaymentProviderChoice
+          providers={providers}
+          value={providerChoice.key}
+          onChange={providerChoice.setKey}
+          disabled={busy !== null}
+        />
       ) : null}
       {payment.choose ? (
         <PaymentMethodChoice
@@ -986,7 +1048,9 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
                   </div>
                 ) : unpriced ? (
                   <p className="text-sm text-muted" data-testid="plan-offer-price">
-                    {t('plan.offer.pricesNotSet')}
+                    {plan.currency
+                      ? t('plan.offer.notInCurrency', { currency: plan.currency })
+                      : t('plan.offer.pricesNotSet')}
                   </p>
                 ) : offer.price ? (
                   <p className="text-base font-medium text-text" data-testid="plan-offer-price">

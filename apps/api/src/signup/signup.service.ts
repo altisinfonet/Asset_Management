@@ -814,6 +814,7 @@ export class SignupService implements SignupResumer {
       country?: string;
       phone?: string;
       method?: MandateMethod;
+      providerId?: string;
     } = {},
   ) {
     this.assertEnabled();
@@ -842,6 +843,7 @@ export class SignupService implements SignupResumer {
         customerName: name,
         createdBy: 'signup',
         method: opts.method ?? null,
+        providerId: opts.providerId ?? null,
       });
       if (started.status === 'pending') return { paymentRequired: started.checkout };
       paid = started.subscription;
@@ -939,6 +941,7 @@ export class SignupService implements SignupResumer {
       provider_response?: Record<string, string>;
       phone?: string;
       method?: MandateMethod;
+      provider_id?: string;
     },
     client: ClientInfo,
   ) {
@@ -984,6 +987,7 @@ export class SignupService implements SignupResumer {
           customerName: name,
           createdBy: `in_app:${email}`,
           method: input.method ?? null,
+          providerId: input.provider_id ?? null,
         });
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         paid = started.subscription;

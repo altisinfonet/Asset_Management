@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -3838,6 +3838,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/country-currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the currency of paying countries
+         * @description Replaces the operator's exceptions to the default currency of a paying country (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). A country pays in its currency only while that currency has prices (else INR, as before); a plan without a price in it is not available there. Audited (`operator.billing.currency_rules_updated`, before and after).
+         */
+        put: operations["setOperatorCountryCurrencies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/funnel": {
         parameters: {
             query?: never;
@@ -4147,14 +4167,54 @@ export interface paths {
         };
         /**
          * Payment routing rules
-         * @description The ordered routing rules (ED-85): which provider takes a new checkout, per currency and/or country.
+         * @description The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).
          */
         get: operations["getOperatorPaymentRouting"];
         /**
          * Set the payment routing rules
-         * @description Replaces the routing rules, in the order given (a disabled provider is skipped when routing). Audited (`operator.billing.routing_updated`, before and after).
+         * @description Replaces the availability list, in the order given: every enabled provider of a matching rule is offered to the customer, in this order, the first preselected (a disabled provider is skipped). Audited (`operator.billing.routing_updated`, before and after).
          */
         put: operations["setOperatorPaymentRouting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The price list
+         * @description The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator's currency per paying country and the defaults.
+         */
+        get: operations["getOperatorPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/prices/{currency}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the prices of a currency
+         * @description Sets the four prices of one currency (minor units, before tax; `null` removes that price; all `null` removes the currency). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). New checkouts use the new prices at once. A DECREASE applies to existing subscriptions at their next renewal; an INCREASE only to their renewals starting 30 days or more after it: the payers of every subscription it reaches are mailed the notice now (`notices`). A subscription whose price was removed renews at the price it was bought at. Audited (`operator.billing.prices_updated`, before and after).
+         */
+        put: operations["setOperatorCurrencyPrices"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4511,7 +4571,7 @@ export interface paths {
         put?: never;
         /**
          * Move to a paid plan by card
-         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["checkoutOrganisationPlan"];
         delete?: never;
@@ -4595,7 +4655,7 @@ export interface paths {
          * Approve and pay the renewal
          * @description "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
          *
-         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number.
+         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["approveOrganisationRenewal"];
         delete?: never;
@@ -5183,7 +5243,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation on a paid plan
-         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own.
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -11287,7 +11347,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -12102,6 +12162,13 @@ export interface components {
             payment_methods: ("card" | "upi")[];
             /** @description 0.7.2: `true` when the provider of a new checkout (the operator's routing today; a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
             phone_required: boolean;
+            /** @description ED-88 (0.8.0): the payment providers the customer may choose for a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            payment_providers: components["schemas"]["PaymentProviderOption"][];
+            /**
+             * @description ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country's (the billing details' country, else the server's default) as the operator's price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator's exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.
+             * @example INR
+             */
+            currency: string | null;
         };
         PlanCheckout: {
             /**
@@ -12124,6 +12191,11 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+            /**
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
         };
         OperatorPlanDetail: {
             /** Format: uuid */
@@ -12371,6 +12443,11 @@ export interface components {
              */
             method?: "card" | "upi";
             /**
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
+            /**
              * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
              * @example IN
              */
@@ -12425,6 +12502,8 @@ export interface components {
             payment_methods: ("card" | "upi")[];
             /** @description 0.7.2: `true` when the provider of a paid plan of this step needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded. */
             phone_required: boolean;
+            /** @description ED-88 (0.8.0): the payment providers the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`), in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            payment_providers: components["schemas"]["PaymentProviderOption"][];
         };
         NewOrganisationCreate: {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
@@ -12485,6 +12564,11 @@ export interface components {
              */
             method?: "card" | "upi";
             /**
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
+            /**
              * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
              * @example IN
              */
@@ -12497,7 +12581,7 @@ export interface components {
              */
             invitation_id: string;
         };
-        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). */
+        /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). ED-88 (0.8.0): from the operator's price list, before tax (GST is added in India). */
         PlanPrice: {
             /**
              * @description In minor units (paise for INR).
@@ -12507,7 +12591,7 @@ export interface components {
             /** @example INR */
             currency: string;
         };
-        /** @description The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet"). */
+        /** @description The price per interval; `null` = no price is set yet (founder decision F-23: prices come only from the Razorpay plans the operator configured), and that interval cannot be bought ("Prices are not set yet"). ED-88 (0.8.0): the operator's price list in the customer's currency (`currency`), before tax; `null`: not available in this currency. */
         PlanOfferPrices: {
             monthly: components["schemas"]["PlanPrice"] | null;
             yearly: components["schemas"]["PlanPrice"] | null;
@@ -12715,6 +12799,8 @@ export interface components {
              *     ]
              */
             payment_methods: ("card" | "upi")[];
+            /** @description ED-88 (0.8.0): the payment providers the customer may choose for "Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription's own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
+            payment_providers: components["schemas"]["PaymentProviderOption"][];
         };
         /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
         PlanSoftLimit: {
@@ -13729,14 +13815,14 @@ export interface components {
             /** @example IN */
             country: string | null;
         };
-        /** @description The routing rules in order: a new checkout goes through the first ENABLED provider whose currency and country match (`null` = any). No rule: the oldest enabled provider. */
+        /** @description The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first. */
         PaymentRouting: {
             rules: components["schemas"]["PaymentRoutingRule"][];
             /** Format: date-time */
             updated_at: string | null;
             updated_by: string | null;
             /**
-             * @description 0.7.2: the currencies our price catalogue has prices in; a checkout in another currency is refused, so a rule for one is never used (the console warns).
+             * @description 0.7.2: the currencies with prices; ED-88: the operator's price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).
              * @example [
              *       "INR"
              *     ]
@@ -13758,6 +13844,11 @@ export interface components {
              * @enum {string}
              */
             method?: "card" | "upi";
+            /**
+             * Format: uuid
+             * @description ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator's preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.
+             */
+            provider_id?: string;
         };
         /** @description A refund an operator made (0.7.2). */
         OperatorRefund: {
@@ -13859,6 +13950,196 @@ export interface components {
             payment: components["schemas"]["OperatorPayment"];
             /** @description `true`: this key was used before; the first refund is answered as it is now. */
             replayed: boolean;
+        };
+        /** @description A payment provider the customer may choose (ED-88). */
+        PaymentProviderOption: {
+            /**
+             * Format: uuid
+             * @description The provider to send as `provider_id`; `null`: the built-in test provider of a development server (leave `provider_id` out).
+             */
+            id: string | null;
+            /** @enum {string} */
+            kind: "razorpay" | "stripe" | "cashfree" | "payu" | "fake";
+            /**
+             * @description The provider's public name, to show the customer.
+             * @example Razorpay
+             */
+            label: string;
+            /**
+             * @description The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).
+             * @example [
+             *       "card",
+             *       "upi"
+             *     ]
+             */
+            methods: ("card" | "upi")[];
+            /** @description It needs the payer's mobile number whatever method is chosen (Cashfree, PayU): send `phone`. */
+            phone_required: boolean;
+        };
+        /** @description One price of the list (ED-88). */
+        OperatorPrice: {
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /** @enum {string} */
+            interval: "monthly" | "yearly";
+            /** @example INR */
+            currency: string;
+            /**
+             * @description Minor units (paise, cents), BEFORE tax: what new checkouts pay.
+             * @example 349900
+             */
+            amount: number;
+            /**
+             * @description Always `before_tax`: GST is added in India; outside India the Merchant of Record adds its tax (step 4).
+             * @enum {string}
+             */
+            tax: "before_tax";
+            /**
+             * @description An increase under notice: what EXISTING subscriptions keep paying for the renewals that start before `existing_from`. `null`: no notice running.
+             * @example null
+             */
+            existing_amount: number | null;
+            /**
+             * Format: date-time
+             * @description The end of the 30-day notice: renewals starting on or after it pay `amount`.
+             */
+            existing_from: string | null;
+            /**
+             * Format: date-time
+             * @description When the notice e-mails went out.
+             */
+            notice_sent_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @example ops@assettracker.example */
+            updated_by: string;
+        };
+        /** @description The operator's exception: this paying country pays in this currency. */
+        OperatorCountryCurrency: {
+            /** @example DE */
+            country: string;
+            /** @example EUR */
+            currency: string;
+            /** Format: date-time */
+            updated_at: string;
+            updated_by: string;
+        };
+        /** @description The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37). */
+        OperatorPriceList: {
+            prices: components["schemas"]["OperatorPrice"][];
+            /**
+             * @description The currencies with at least one price (INR first).
+             * @example [
+             *       "INR"
+             *     ]
+             */
+            currencies: string[];
+            country_currencies: components["schemas"]["OperatorCountryCurrency"][];
+            /** @description The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD. */
+            default_currencies: {
+                /** @example INR */
+                currency: string;
+                /** @description The paying countries (ISO 3166-1 alpha-2); `null`: every other country. */
+                countries: string[] | null;
+            }[];
+            /**
+             * @description While a country's currency has no price at all its customers pay in this one (INR, as in 0.7.x).
+             * @example INR
+             */
+            fallback_currency: string;
+            /**
+             * @description The notice before an increase reaches existing subscriptions.
+             * @example 30
+             */
+            notice_days: number;
+        };
+        /** @description The 30-day notice of an increase, mailed to the payers of the subscriptions it reaches. */
+        OperatorPriceNotice: {
+            /** @enum {string} */
+            plan: "starter" | "pro";
+            /** @enum {string} */
+            interval: "monthly" | "yearly";
+            /** @example INR */
+            currency: string;
+            /**
+             * @description What existing subscriptions paid (before tax).
+             * @example 349900
+             */
+            from: number;
+            /**
+             * @description The new price (before tax).
+             * @example 399900
+             */
+            to: number;
+            /**
+             * Format: date-time
+             * @description Renewals starting on or after this pay `to`.
+             */
+            existing_from: string;
+            /** @description Subscriptions told. */
+            subscriptions: number;
+            /** @description Notice e-mails delivered to the mail server. */
+            mailed: number;
+        };
+        /** @description The price list after the change, and the notices sent. */
+        OperatorPriceChangeResult: {
+            prices: components["schemas"]["OperatorPrice"][];
+            /**
+             * @description The currencies with at least one price (INR first).
+             * @example [
+             *       "INR"
+             *     ]
+             */
+            currencies: string[];
+            country_currencies: components["schemas"]["OperatorCountryCurrency"][];
+            /** @description The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD. */
+            default_currencies: {
+                /** @example INR */
+                currency: string;
+                /** @description The paying countries (ISO 3166-1 alpha-2); `null`: every other country. */
+                countries: string[] | null;
+            }[];
+            /**
+             * @description While a country's currency has no price at all its customers pay in this one (INR, as in 0.7.x).
+             * @example INR
+             */
+            fallback_currency: string;
+            /**
+             * @description The notice before an increase reaches existing subscriptions.
+             * @example 30
+             */
+            notice_days: number;
+            /** @description The increases of this change and their notices (`[]`: none). */
+            notices: components["schemas"]["OperatorPriceNotice"][];
+        };
+        OperatorCurrencyPricesUpdate: {
+            prices: {
+                starter: {
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    monthly: number | null;
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    yearly: number | null;
+                };
+                pro: {
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    monthly: number | null;
+                    /** @description Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency). */
+                    yearly: number | null;
+                };
+            };
+            /**
+             * @description The operator's authenticator code, asked again for a price change.
+             * @example 123456
+             */
+            code: string;
+        };
+        OperatorCountryCurrenciesUpdate: {
+            rules: {
+                /** @example DE */
+                country: string;
+                /** @example EUR */
+                currency: string;
+            }[];
         };
     };
     responses: {
@@ -19437,7 +19718,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -19638,7 +19931,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -20826,7 +21131,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -21596,7 +21913,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -21788,7 +22117,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`. */
+            /** @description No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -35023,7 +35352,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35141,7 +35470,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -35491,6 +35820,148 @@ export interface operations {
                      *       "title": "not found",
                      *       "status": 404,
                      *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOperatorCountryCurrencies: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "rules": [
+                 *         {
+                 *           "country": "CH",
+                 *           "currency": "EUR"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorCountryCurrenciesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The price list. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "amount": 349900,
+                     *           "tax": "before_tax",
+                     *           "existing_amount": null,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "notice_sent_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "ops@assettracker.example"
+                     *         }
+                     *       ],
+                     *       "currencies": [
+                     *         "INR"
+                     *       ],
+                     *       "country_currencies": [
+                     *         {
+                     *           "country": "DE",
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ],
+                     *       "default_currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "countries": [
+                     *             "DE"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "fallback_currency": "INR",
+                     *       "notice_days": 30
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorPriceList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed country or currency, or a country listed twice. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -38418,6 +38889,277 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    getOperatorPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The price list. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "amount": 349900,
+                     *           "tax": "before_tax",
+                     *           "existing_amount": null,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "notice_sent_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "ops@assettracker.example"
+                     *         }
+                     *       ],
+                     *       "currencies": [
+                     *         "INR"
+                     *       ],
+                     *       "country_currencies": [
+                     *         {
+                     *           "country": "DE",
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ],
+                     *       "default_currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "countries": [
+                     *             "DE"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "fallback_currency": "INR",
+                     *       "notice_days": 30
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorPriceList"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOperatorCurrencyPrices: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description ISO 4217 currency (a new one adds it). */
+                currency: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "prices": {
+                 *         "starter": {
+                 *           "monthly": 1900,
+                 *           "yearly": 19000
+                 *         },
+                 *         "pro": {
+                 *           "monthly": 5900,
+                 *           "yearly": 59000
+                 *         }
+                 *       },
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorCurrencyPricesUpdate"];
+            };
+        };
+        responses: {
+            /** @description The price list and the notices sent. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "prices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "amount": 349900,
+                     *           "tax": "before_tax",
+                     *           "existing_amount": null,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "notice_sent_at": "2026-12-08T09:30:00Z",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "ops@assettracker.example"
+                     *         }
+                     *       ],
+                     *       "currencies": [
+                     *         "INR"
+                     *       ],
+                     *       "country_currencies": [
+                     *         {
+                     *           "country": "DE",
+                     *           "currency": "EUR",
+                     *           "updated_at": "2026-12-08T09:30:00Z",
+                     *           "updated_by": "Oak Valley School updated by"
+                     *         }
+                     *       ],
+                     *       "default_currencies": [
+                     *         {
+                     *           "currency": "INR",
+                     *           "countries": [
+                     *             "DE"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "fallback_currency": "INR",
+                     *       "notice_days": 30,
+                     *       "notices": [
+                     *         {
+                     *           "plan": "starter",
+                     *           "interval": "monthly",
+                     *           "currency": "INR",
+                     *           "from": 349900,
+                     *           "to": 399900,
+                     *           "existing_from": "2026-12-08T09:30:00Z",
+                     *           "subscriptions": 1,
+                     *           "mailed": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorPriceChangeResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed currency or amount, or a wrong authenticator code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listOperatorSupportGrants: {
         parameters: {
             query?: never;
@@ -39951,6 +40693,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -40016,7 +40770,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40308,6 +41075,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -40373,7 +41152,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40595,6 +41387,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -40660,7 +41464,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -40986,6 +41803,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -41051,7 +41880,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -41096,7 +41938,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Codes: `validation`. */
+            /** @description A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -41278,6 +42120,18 @@ export interface operations {
                      *         "payment_methods": [
                      *           "card",
                      *           "upi"
+                     *         ],
+                     *         "payment_providers": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "kind": "razorpay",
+                     *             "label": "Razorpay",
+                     *             "methods": [
+                     *               "card",
+                     *               "upi"
+                     *             ],
+                     *             "phone_required": true
+                     *           }
                      *         ]
                      *       },
                      *       "soft_limit": {
@@ -41343,7 +42197,20 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ],
+                     *       "currency": "INR"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -44164,7 +45031,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -44301,7 +45180,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Codes: `validation`. */
+            /** @description No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -44456,7 +45335,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -44676,7 +45567,19 @@ export interface operations {
                      *             "card",
                      *             "upi"
                      *           ],
-                     *           "phone_required": true
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
                      *         }
                      *       }
                      *     }
@@ -44855,7 +45758,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -45032,7 +45947,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];
@@ -45328,7 +46255,19 @@ export interface operations {
                      *         "card",
                      *         "upi"
                      *       ],
-                     *       "phone_required": true
+                     *       "phone_required": true,
+                     *       "payment_providers": [
+                     *         {
+                     *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *           "kind": "razorpay",
+                     *           "label": "Razorpay",
+                     *           "methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["CreateOrganisationStep"];

@@ -6296,6 +6296,140 @@ S_.Me.required.push('mfa_policy');
   S_.PaymentRouting.required.push('priced_currencies');
 }
 // [PAYMENTS-072] END
+// [PRICES-CHOICE] BEGIN The price list per currency and the customer's choice of payment provider (0.8.0, plan
+// decision 37, ED-88), additive only: (1) the operator's price list (per plan, billing period and currency, before tax;
+// an increase reaches existing subscriptions after a 30-day notice) and the currency of a paying country, with three
+// new operator operations; (2) the providers a checkout offers (`payment_providers`, the first preselected) and the
+// customer's choice (`provider_id`) on the four checkout-starting operations; (3) the routing rules read as the
+// availability list.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PRICES-CHOICE] no operation ${id}`);
+  };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const KINDS = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+  const CURRENCY = str({ pattern: '^[A-Z]{3}$', examples: ['INR'] });
+  const COUNTRY = str({ pattern: '^[A-Z]{2}$', examples: ['DE'] });
+
+  // ---- (2) the customer's choice of payment provider
+  S_.PaymentProviderOption = obj({
+    id: nuuid('The provider to send as `provider_id`; `null`: the built-in test provider of a development server (leave `provider_id` out).'),
+    kind: en(KINDS),
+    label: str({ examples: ['Razorpay'], description: 'The provider\'s public name, to show the customer.' }),
+    methods: arr(en(['card', 'upi']), { uniqueItems: true, maxItems: 2, examples: [['card', 'upi']], description: 'The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).' }),
+    phone_required: bool({ description: 'It needs the payer\'s mobile number whatever method is chosen (Cashfree, PayU): send `phone`.' }),
+  }, ['id', 'kind', 'label', 'methods', 'phone_required'], { description: 'A payment provider the customer may choose (ED-88).' });
+  const PROVIDERS = (what) => arr(S('PaymentProviderOption'), { maxItems: 20, description: `ED-88 (0.8.0): the payment providers the customer may choose for ${what}, in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's \`id\` as \`provider_id\`. \`payment_methods\` and \`phone_required\` describe the first (the 0.7.x answers).` });
+  S_.OrganisationPlan.properties.payment_providers = PROVIDERS('a new checkout (`POST /v1/plan/checkout`); `[]` when no online checkout is possible');
+  S_.OrganisationPlan.required.push('payment_providers');
+  S_.OrganisationPlan.properties.currency = nstr({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: 'ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country\'s (the billing details\' country, else the server\'s default) as the operator\'s price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator\'s exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out.' });
+  S_.OrganisationPlan.required.push('currency');
+  S_.CardSubscription.properties.payment_providers = PROVIDERS('"Approve your renewal" and "Pay now" (`POST /v1/plan/subscription/approve-renewal`): the subscription\'s own provider first (it holds the saved payment method), then the others offered for its currency; choosing another moves the subscription and its saved payment method there once paid. `[]` once it ended');
+  S_.CardSubscription.required.push('payment_providers');
+  S_.CreateOrganisationStep.properties.payment_providers = PROVIDERS('a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`)');
+  S_.CreateOrganisationStep.required.push('payment_providers');
+  const PROVIDER_ID = uuid('ED-88 (0.8.0): the payment provider the customer chose: the `id` of one of `payment_providers`. Left out: the first offered (the operator\'s preferred one). One not offered for this checkout is `422` at `/provider_id` (`provider-unavailable`) before anything is recorded.');
+  S_.PlanCheckout.properties.provider_id = PROVIDER_ID;
+  for (const name of ['SignupCheckout', 'NewOrganisationCreate', 'RenewalApproval']) S_[name].properties.provider_id = PROVIDER_ID;
+  S_.PlanOfferPrices.description += ' ED-88 (0.8.0): the operator\'s price list in the customer\'s currency (`currency`), before tax; `null`: not available in this currency.';
+  S_.PlanPrice.description += ' ED-88 (0.8.0): from the operator\'s price list, before tax (GST is added in India).';
+  const CHOICE_TEXT = ' **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer\'s choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).';
+  for (const id of ['checkoutOrganisationPlan', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) {
+    const op = opById(id);
+    op.description += CHOICE_TEXT;
+    const r = op.responses['422'];
+    if (r && r.description && !r.description.includes('/provider_id')) {
+      r.description = r.description.includes(' Codes:')
+        ? r.description.replace(/ Codes:/, ' Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes:')
+        : `${r.description} Or a \`provider_id\` not offered for this checkout (\`/provider_id\`, \`provider-unavailable\`).`;
+    }
+  }
+  if (!opById('checkoutOrganisationPlan').responses['422']) {
+    opById('checkoutOrganisationPlan').responses['422'] = specificProblem('422', ['validation'], 'A `method` the provider does not offer (`/method`), a missing mobile number (`/phone`), or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`).');
+  }
+
+  // ---- (3) the routing rules are the availability list
+  S_.PaymentRouting.description = 'The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x\'s "first match" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first.';
+  S_.PaymentRouting.properties.priced_currencies.description = '0.7.2: the currencies with prices; ED-88: the operator\'s price list (`GET /v1/operator/prices`). A rule for another currency offers nothing (the console warns).';
+  opById('getOperatorPaymentRouting').description = 'The availability list (ED-88; the routing rules of ED-85): which providers a new checkout offers the customer, per currency and/or country, in order (the first preselected).';
+  opById('setOperatorPaymentRouting').description = 'Replaces the availability list, in the order given: every enabled provider of a matching rule is offered to the customer, in this order, the first preselected (a disabled provider is skipped). Audited (`operator.billing.routing_updated`, before and after).';
+
+  // ---- (1) the price list
+  const AMOUNT = (o = {}) => int({ minimum: 1, maximum: 100000000000, ...o });
+  S_.OperatorPrice = obj({
+    plan: en(['starter', 'pro']),
+    interval: en(['monthly', 'yearly']),
+    currency: CURRENCY,
+    amount: AMOUNT({ examples: [349900], description: 'Minor units (paise, cents), BEFORE tax: what new checkouts pay.' }),
+    tax: en(['before_tax'], { description: 'Always `before_tax`: GST is added in India; outside India the Merchant of Record adds its tax (step 4).' }),
+    existing_amount: { ...int({ minimum: 1 }), type: ['integer', 'null'], examples: [null], description: 'An increase under notice: what EXISTING subscriptions keep paying for the renewals that start before `existing_from`. `null`: no notice running.' },
+    existing_from: ndt({ description: 'The end of the 30-day notice: renewals starting on or after it pay `amount`.' }),
+    notice_sent_at: ndt({ description: 'When the notice e-mails went out.' }),
+    updated_at: dt(),
+    updated_by: str({ examples: ['ops@assettracker.example'] }),
+  }, ['plan', 'interval', 'currency', 'amount', 'tax', 'existing_amount', 'existing_from', 'notice_sent_at', 'updated_at', 'updated_by'], { description: 'One price of the list (ED-88).' });
+  S_.OperatorCountryCurrency = obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] }, updated_at: dt(), updated_by: str() }, ['country', 'currency', 'updated_at', 'updated_by'], { description: 'The operator\'s exception: this paying country pays in this currency.' });
+  S_.OperatorPriceList = obj({
+    prices: arr(S('OperatorPrice')),
+    currencies: arr(CURRENCY, { examples: [['INR']], description: 'The currencies with at least one price (INR first).' }),
+    country_currencies: arr(S('OperatorCountryCurrency')),
+    default_currencies: arr(obj({
+      currency: CURRENCY,
+      countries: { type: ['array', 'null'], items: COUNTRY, description: 'The paying countries (ISO 3166-1 alpha-2); `null`: every other country.' },
+    }, ['currency', 'countries']), { description: 'The default currency of a paying country: India INR, the euro countries EUR, the United Kingdom GBP, every other country USD.' }),
+    fallback_currency: { ...CURRENCY, description: 'While a country\'s currency has no price at all its customers pay in this one (INR, as in 0.7.x).' },
+    notice_days: int({ minimum: 1, examples: [30], description: 'The notice before an increase reaches existing subscriptions.' }),
+  }, ['prices', 'currencies', 'country_currencies', 'default_currencies', 'fallback_currency', 'notice_days'], { description: 'The price list per plan, billing period and currency, and the currency of each paying country (ED-88, plan decision 37).' });
+  S_.OperatorPriceNotice = obj({
+    plan: en(['starter', 'pro']), interval: en(['monthly', 'yearly']), currency: CURRENCY,
+    from: AMOUNT({ examples: [349900], description: 'What existing subscriptions paid (before tax).' }),
+    to: AMOUNT({ examples: [399900], description: 'The new price (before tax).' }),
+    existing_from: dt({ description: 'Renewals starting on or after this pay `to`.' }),
+    subscriptions: int({ minimum: 0, description: 'Subscriptions told.' }),
+    mailed: int({ minimum: 0, description: 'Notice e-mails delivered to the mail server.' }),
+  }, ['plan', 'interval', 'currency', 'from', 'to', 'existing_from', 'subscriptions', 'mailed'], { description: 'The 30-day notice of an increase, mailed to the payers of the subscriptions it reaches.' });
+  S_.OperatorPriceChangeResult = obj({
+    ...S_.OperatorPriceList.properties,
+    notices: arr(S('OperatorPriceNotice'), { description: 'The increases of this change and their notices (`[]`: none).' }),
+  }, [...S_.OperatorPriceList.required, 'notices'], { description: 'The price list after the change, and the notices sent.' });
+  const PRICE = { ...int({ minimum: 1, maximum: 100000000000 }), type: ['integer', 'null'], description: 'Minor units BEFORE tax; `null`: no price (that plan and period cannot be bought in this currency).' };
+  const PERIODS = obj({ monthly: PRICE, yearly: PRICE }, ['monthly', 'yearly'], { additionalProperties: false });
+  S_.OperatorCurrencyPricesUpdate = obj({
+    prices: obj({ starter: PERIODS, pro: PERIODS }, ['starter', 'pro'], { additionalProperties: false }),
+    code: str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for a price change.' }),
+  }, ['prices', 'code'], { additionalProperties: false });
+  S_.OperatorCountryCurrenciesUpdate = obj({
+    rules: arr(obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] } }, ['country', 'currency'], { additionalProperties: false }), { maxItems: 250 }),
+  }, ['rules'], { additionalProperties: false });
+  addOp('/v1/operator/prices', 'get', {
+    tag: 'Operator', id: 'getOperatorPrices', summary: 'The price list', hasId: false, extensions: OPERATOR,
+    description: 'The price list per plan (Starter, Pro), billing period and currency, before tax (ED-88, plan decision 37: prices are kept in the console, not in the code), with any increase under its 30-day notice; the currencies priced; the operator\'s currency per paying country and the defaults.',
+    problems: { 401: OP_401 },
+    success: { 200: okResp(200, 'The price list.', S('OperatorPriceList'), { replay: false }) },
+  });
+  addOp('/v1/operator/prices/{currency}', 'put', {
+    tag: 'Operator', id: 'setOperatorCurrencyPrices', summary: 'Set the prices of a currency', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    params: [{ name: 'currency', in: 'path', required: true, description: 'ISO 4217 currency (a new one adds it).', schema: CURRENCY }],
+    description: 'Sets the four prices of one currency (minor units, before tax; `null` removes that price; all `null` removes the currency). Asks for the operator\'s authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). New checkouts use the new prices at once. A DECREASE applies to existing subscriptions at their next renewal; an INCREASE only to their renewals starting 30 days or more after it: the payers of every subscription it reaches are mailed the notice now (`notices`). A subscription whose price was removed renews at the price it was bought at. Audited (`operator.billing.prices_updated`, before and after).',
+    body: jsonBody(S('OperatorCurrencyPricesUpdate'), true, { prices: { starter: { monthly: 1900, yearly: 19000 }, pro: { monthly: 5900, yearly: 59000 } }, code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed currency or amount, or a wrong authenticator code.' }, 429: { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' } },
+    success: { 200: okResp(200, 'The price list and the notices sent.', S('OperatorPriceChangeResult'), { replay: false }) },
+  });
+  addOp('/v1/operator/country-currencies', 'put', {
+    tag: 'Operator', id: 'setOperatorCountryCurrencies', summary: 'Set the currency of paying countries', hasId: false, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: 'Replaces the operator\'s exceptions to the default currency of a paying country (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). A country pays in its currency only while that currency has prices (else INR, as before); a plan without a price in it is not available there. Audited (`operator.billing.currency_rules_updated`, before and after).',
+    body: jsonBody(S('OperatorCountryCurrenciesUpdate'), true, { rules: [{ country: 'CH', currency: 'EUR' }] }),
+    problems: { 401: OP_401, 403: OP_403, 422: { codes: ['validation'], text: 'A malformed country or currency, or a country listed twice.' } },
+    success: { 200: okResp(200, 'The price list.', S('OperatorPriceList'), { replay: false }) },
+  });
+  S_.OperatorAuditEvent.properties.action.enum.push('operator.billing.prices_updated', 'operator.billing.currency_rules_updated');
+
+  doc.info.description += '\n\n## Prices and the choice of provider (0.8.0, ED-88)\nPrices are kept by the operator per plan, billing period and currency (before tax); the customer pays in the currency of the paying country (India INR, the euro countries EUR, the United Kingdom GBP, else USD, or the operator\'s exception; INR while that currency has no price). An increase reaches existing subscriptions after a 30-day notice; a decrease at the next renewal. A checkout offers the providers the operator enabled for the currency and country (`payment_providers`, the first preselected); the customer chooses one (`provider_id`). Renewals and refunds stay with the provider that holds the saved payment method.';
+}
+// [PRICES-CHOICE] END
 
 // [ORG-INTL] BEGIN The organisation's country and details, billing details for any country (0.8.0, ED-86, plan
 // decision 37), additive only: the organisation's `country`, `first_day_of_week` and `financial_year_start_month`

@@ -1,0 +1,658 @@
+{
+  "common": {
+    "tagline": "Sepa dónde está cada equipo: un registro de activos sencillo, con escaneo desde el teléfono, para escuelas y equipos pequeños.",
+    "skipToContent": "Ir al contenido",
+    "startFree": "Empezar gratis",
+    "signIn": "Iniciar sesión",
+    "contactUs": "Contáctenos",
+    "openGuides": "Abrir las guías"
+  },
+  "header": {
+    "navLabel": "Principal",
+    "menuNavLabel": "Principal (menú)",
+    "menu": "Menú",
+    "features": "Funciones",
+    "pricing": "Precios",
+    "security": "Seguridad",
+    "help": "Ayuda",
+    "contact": "Contacto"
+  },
+  "theme": {
+    "label": "Tema de color",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
+  },
+  "language": {
+    "label": "Idioma",
+    "beta": "Esta página es una traducción automática que todavía se está revisando.",
+    "readInEnglish": "Leerla en inglés"
+  },
+  "footer": {
+    "product": "Producto",
+    "company": "Empresa",
+    "legal": "Legal",
+    "features": "Funciones",
+    "pricing": "Precios",
+    "security": "Seguridad y privacidad",
+    "help": "Ayuda y guías",
+    "contact": "Contacto",
+    "privacy": "Política de privacidad",
+    "terms": "Condiciones del servicio",
+    "deleteAccount": "Eliminar su cuenta",
+    "copyright": "© {year} {company}. Todos los derechos reservados."
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "text": "La página que solicitó no existe o se ha trasladado.",
+    "home": "Ir a la página de inicio"
+  },
+  "home": {
+    "eyebrow": "Para escuelas, organizaciones sin fines de lucro y organizaciones pequeñas",
+    "title": "Sepa dónde está cada equipo.",
+    "lead": "{product} es un registro de activos sencillo para los portátiles, las tabletas y el material que presta, traslada y cuenta. Pegue una etiqueta QR en cada uno y escanéela con su teléfono para registrar su salida, recibirlo de vuelta, registrar una reparación o hacer un inventario.",
+    "freeNote": "Gratis hasta {assets} activos en uso, con usuarios ilimitados.",
+    "card": {
+      "status": "Listo para prestar",
+      "name": "Tableta de ciencias 1",
+      "place": "Laboratorio 2, edificio Norte",
+      "lastCheckIn": "Última entrada",
+      "lastCheckInValue": "Hoy, 09:40",
+      "repairs": "Reparaciones",
+      "repairsValue": "Ninguna abierta",
+      "checkOut": "Registrar salida",
+      "logRepair": "Registrar reparación",
+      "scanned": "Etiqueta escaneada"
+    },
+    "featuresTitle": "Todo lo que necesita un equipo de TI pequeño, y nada que no necesite",
+    "featuresLead": "Un solo lugar para sus equipos, las personas que los tienen y lo que les ha pasado.",
+    "howTitle": "Cómo funciona",
+    "steps": {
+      "import": {
+        "title": "Traiga su lista",
+        "text": "Importe su hoja de cálculo, una exportación de Google Admin o una base de datos de Snipe-IT. Una simulación muestra todos los problemas antes de guardar nada."
+      },
+      "label": {
+        "title": "Etiquete todo",
+        "text": "Imprima etiquetas QR en las hojas que ya tiene, péguelas y compruebe que un escaneo encuentra cada equipo."
+      },
+      "scan": {
+        "title": "Escanee para prestar, recibir y contar",
+        "text": "Escanee una etiqueta con el teléfono o con un lector USB para registrar la salida de un equipo, recibirlo de vuelta, registrar una reparación o hacer un inventario."
+      }
+    },
+    "plansTitle": "Planes que solo cuentan los activos en uso",
+    "plansLead": "Usuarios ilimitados y la API en todos los planes. Los activos retirados, dados de baja y archivados nunca cuentan.",
+    "perMonthGst": "al mes + GST",
+    "assetsUpTo": "Hasta {assets} activos en uso",
+    "assetsOrMore": "{assets}+ activos en uso",
+    "comparePlans": "Comparar los planes",
+    "ctaTitle": "Empiece hoy con su primera sala",
+    "ctaText": "Cree su organización en el plan Free en pocos minutos. Cambie de plan cuando se le quede pequeño.",
+    "seeAllFeatures": "Ver todas las funciones"
+  },
+  "faq": {
+    "title": "Preguntas",
+    "items": {
+      "who": {
+        "q": "¿Para quién es {product}?",
+        "a": "Para escuelas, organizaciones sin fines de lucro y organizaciones pequeñas que prestan, trasladan y cuentan equipos y material: personal de TI y personal administrativo, sin necesidad de conocimientos técnicos."
+      },
+      "retired": {
+        "q": "¿Los equipos retirados cuentan para mi plan?",
+        "a": "No. Los planes solo cuentan los activos en uso: los activos retirados, dados de baja y archivados nunca cuentan, y todos los planes tienen usuarios ilimitados."
+      },
+      "phone": {
+        "q": "¿Hay una aplicación para el teléfono?",
+        "a": "Sí, para iPhone y Android: escanee una etiqueta para ver el activo, registrar su salida o su entrada, tomar fotos, registrar una reparación y hacer un inventario. Ahora está en pruebas y llegará a App Store y Google Play con el lanzamiento público."
+      },
+      "import": {
+        "q": "¿Puedo traer mi lista actual?",
+        "a": "Sí. Importe un archivo CSV o Excel con una simulación que muestra todos los problemas antes de guardar nada, una exportación de Google Admin (ChromeOS) o todo el contenido de una instalación de Snipe-IT en funcionamiento."
+      },
+      "export": {
+        "q": "¿Puedo sacar mis datos?",
+        "a": "En cualquier momento: un Administrador descarga todos los datos de la organización en un único archivo zip, y cada lista se exporta a CSV."
+      },
+      "api": {
+        "q": "¿La API está en todos los planes?",
+        "a": "Sí. La API REST y los webhooks están en todos los planes, incluido Free; solo el número de solicitudes por minuto aumenta con el plan."
+      },
+      "gst": {
+        "q": "¿Los precios incluyen el GST?",
+        "a": "No. Los precios están en rupias indias sin GST, que se añade al pagar. El pago anual cuesta aproximadamente diez meses del precio mensual."
+      }
+    }
+  },
+  "features": {
+    "metaTitle": "Funciones",
+    "metaDescription": "Qué hace {product}: registro de activos, salida por escaneo, etiquetas, inventario, equipos de préstamo, reparaciones, licencias, informes, importación, API y webhooks, registro de auditoría, roles.",
+    "eyebrow": "Funciones",
+    "title": "Qué hace {product}",
+    "lead": "Todo lo que aparece en esta página ya está disponible hoy. ¿Le falta algo que necesita? Díganoslo.",
+    "areasLabel": "Áreas de funciones",
+    "readGuides": "Leer las guías",
+    "areas": {
+      "register": {
+        "title": "Registro de activos",
+        "short": "Cada equipo y artículo con su etiqueta de inventario, número de serie, modelo, ubicación, titular, fotos e historial.",
+        "points": {
+          "p1": "Activos con etiquetas de inventario, números de serie, modelos, categorías y sus propios campos personalizados (texto, números, fechas, listas).",
+          "p2": "Ubicaciones en forma de árbol (sede, edificio, sala), personas con o sin acceso, departamentos.",
+          "p3": "Un historial completo de cada activo: quién lo tuvo, dónde estuvo, qué cambió.",
+          "p4": "Accesorios y consumibles por cantidad, existencias por modelo con un mínimo y una alerta de existencias bajas.",
+          "p5": "Archivos y fotos en los activos, analizados en busca de virus antes de que nadie pueda descargarlos.",
+          "p6": "Vistas guardadas, filtros, ordenación y exportación a CSV de cualquier lista; una búsqueda en todo (Ctrl+K)."
+        }
+      },
+      "custody": {
+        "title": "Salida y entrada por escaneo",
+        "short": "Escanee una etiqueta para prestar, recibir o trasladar un equipo, con una foto opcional de su estado.",
+        "points": {
+          "p1": "Salida a una persona o a una ubicación, entrada, transferencia, marcar como perdido y encontrado, dar de baja.",
+          "p2": "Escanee con un lector de códigos de barras USB o con la cámara en la web, o con la cámara en la aplicación para el teléfono.",
+          "p3": "Fotos en la salida y en la entrada, desde la web o desde el teléfono.",
+          "p4": "Fechas de devolución, con los artículos vencidos señalados en el panel.",
+          "p5": "Es imposible registrar dos veces la salida de un mismo activo, incluso cuando dos personas lo intentan en el mismo instante."
+        }
+      },
+      "labels": {
+        "title": "Etiquetas y códigos QR",
+        "short": "Imprima etiquetas QR (y de código de barras) en hojas Avery habituales o en una impresora de etiquetas.",
+        "points": {
+          "p1": "Plantillas para hojas US Letter y A4 (formatos Avery 5160, 5163, L7160, L7159) e impresoras de etiquetas individuales.",
+          "p2": "Empiece en una hoja usada en parte; imprima para una selección, un filtro o un solo activo.",
+          "p3": "Al escanear la etiqueta se abre el activo al instante."
+        }
+      },
+      "stocktake": {
+        "title": "Inventario",
+        "short": "Haga el inventario de una sala o de una sede entera con el teléfono y resuelva lo que falta o está fuera de lugar.",
+        "points": {
+          "p1": "Haga el inventario de una sala, una categoría o un filtro guardado, en el teléfono o en la web.",
+          "p2": "Vea lo esperado, lo encontrado, lo que falta y lo inesperado a medida que escanea.",
+          "p3": "Termine marcando como perdidos los artículos que faltan o trasladando los que están fuera de lugar; exporte las diferencias."
+        }
+      },
+      "loaners": {
+        "title": "Grupos de equipos de préstamo",
+        "short": "Gestione un mostrador de préstamo de portátiles y tabletas: preste y reciba de vuelta escaneando.",
+        "points": {
+          "p1": "Grupos de equipos de préstamo con una pantalla de mostrador para prestar y recibir devoluciones con rapidez.",
+          "p2": "Un panel con lo que está prestado y lo que está vencido, con recordatorios.",
+          "p3": "Un equipo en reparación no se puede prestar por error."
+        }
+      },
+      "repairs": {
+        "title": "Reparaciones",
+        "short": "Registre una reparación, haga su seguimiento y ciérrela; el historial del equipo conserva el registro.",
+        "points": {
+          "p1": "Registre una reparación con lo ocurrido, el proveedor y el costo; ciérrela cuando el equipo vuelva.",
+          "p2": "El equipo pasa a no disponible mientras está fuera y se restablece cuando la reparación termina.",
+          "p3": "Las reparaciones aparecen en el historial del activo y en los informes."
+        }
+      },
+      "licences": {
+        "title": "Licencias de software",
+        "short": "Registre licencias y puestos, con alertas de vencimiento y la clave guardada cifrada.",
+        "points": {
+          "p1": "Licencias con puestos para personas y equipos que nunca superan la licencia.",
+          "p2": "La clave de licencia se guarda cifrada, solo la ven los Administradores y los Gestores de activos, y cada consulta queda auditada.",
+          "p3": "Alertas de vencimiento y de garantía; importe licencias y puestos desde una hoja de cálculo."
+        }
+      },
+      "reports": {
+        "title": "Informes y panel",
+        "short": "Informes estándar, un panel y el valor contable, exportados a CSV o Excel.",
+        "points": {
+          "p1": "Once informes estándar con filtros, columnas a elegir y ordenación; exportación a CSV o XLSX.",
+          "p2": "Un panel con recuentos, gráficos de estado y de uso, y lo que requiere atención.",
+          "p3": "Depreciación y valor contable."
+        }
+      },
+      "import": {
+        "title": "Importación desde hojas de cálculo y Snipe-IT",
+        "short": "Traiga su lista desde CSV o Excel, Google Admin o una instalación de Snipe-IT en funcionamiento.",
+        "points": {
+          "p1": "Importación de CSV y Excel con plantillas, correspondencia de columnas, una simulación y un informe de errores.",
+          "p2": "Exportaciones de Google Admin (ChromeOS) con las columnas ya asignadas.",
+          "p3": "El importador de Snipe-IT traslada todo desde una instalación de Snipe-IT en funcionamiento, con el historial y los archivos de forma opcional, y puede volver a ejecutarse sin duplicados.",
+          "p4": "Exporte todos sus datos en un único zip en cualquier momento."
+        }
+      },
+      "api": {
+        "title": "API y webhooks",
+        "short": "Una API REST documentada y webhooks firmados en todos los planes.",
+        "points": {
+          "p1": "Una API REST con claves de API y permisos a elegir, en todos los planes.",
+          "p2": "Webhooks con firmas, un registro de entregas, reenvío y rotación del secreto.",
+          "p3": "Documentación para desarrolladores y una colección de Postman."
+        }
+      },
+      "audit": {
+        "title": "Registro de auditoría",
+        "short": "Quién cambió qué y cuándo, con el antes y el después de cada cambio.",
+        "points": {
+          "p1": "Cada cambio queda registrado con quién, cuándo y el antes y el después.",
+          "p2": "Busque y exporte el registro; elija cuánto tiempo se conservan las entradas (hasta el límite de su plan)."
+        }
+      },
+      "roles": {
+        "title": "Roles y limitación por ubicación",
+        "short": "Cinco roles predefinidos, y personas limitadas a su propia sede.",
+        "points": {
+          "p1": "Administrador, Gestor de activos, Técnico, Auditor y Lector.",
+          "p2": "Asigne un rol para una sola sede: esa persona solo ve y modifica esa sede (Starter y superiores).",
+          "p3": "Verificación en dos pasos, con una política de la organización para exigirla.",
+          "p4": "Conceda a nuestro equipo de soporte acceso de solo lectura y por tiempo limitado cuando pida ayuda, y vea lo que hizo."
+        }
+      }
+    }
+  },
+  "pricing": {
+    "metaTitle": "Precios",
+    "metaDescription": "Planes Free, Starter, Pro y Enterprise según los activos en uso, con usuarios ilimitados y la API en todos los planes. Precios en rupias sin GST.",
+    "eyebrow": "Precios",
+    "title": "Planes sencillos según los activos en uso",
+    "lead": "Empiece gratis y cambie de plan cuando tenga más equipos. Los precios están en rupias indias, sin GST.",
+    "plansHeading": "Planes",
+    "gstNote": "El GST (18 %) se añade al pagar. Los precios son provisionales hasta el lanzamiento público. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
+    "includedHeading": "En todos los planes",
+    "points": {
+      "active": {
+        "title": "Solo cuentan los activos en uso",
+        "text": "Los activos retirados, dados de baja y archivados nunca cuentan para su plan."
+      },
+      "users": {
+        "title": "Usuarios ilimitados en todos los planes",
+        "text": "Todas las personas que prestan, reciben o cuentan pueden tener su propio acceso."
+      },
+      "api": {
+        "title": "La API en todos los planes",
+        "text": "La API REST y los webhooks están incluidos desde Free; solo aumenta el número de solicitudes permitidas."
+      },
+      "basics": {
+        "title": "Sin mínimos ni complementos para lo básico",
+        "text": "Todos los planes incluyen el producto completo: registro, etiquetas, aplicación para el teléfono, inventario, préstamos, reparaciones, informes e importación."
+      }
+    },
+    "table": {
+      "period": "Periodo de facturación",
+      "monthly": "Mensual",
+      "yearly": "Anual",
+      "yearlyNote": "Anual: unos dos meses gratis.",
+      "switchNote": "Cambie a anual para obtener unos dos meses gratis.",
+      "perMonth": "al mes + GST",
+      "perYear": "al año + GST",
+      "forever": "para siempre",
+      "choose": "Elegir {plan}"
+    }
+  },
+  "plans": {
+    "free": {
+      "name": "Free",
+      "summary": "Para una escuela o un equipo pequeño que empieza."
+    },
+    "starter": {
+      "name": "Starter",
+      "summary": "Para una escuela u oficina con unos cientos de equipos."
+    },
+    "pro": {
+      "name": "Pro",
+      "summary": "Para varias sedes y parques de equipos más grandes."
+    },
+    "enterprise": {
+      "name": "Enterprise",
+      "summary": "Para distritos, grupos y cualquiera que necesite un acuerdo."
+    },
+    "lines": {
+      "assetsUpTo": "Hasta {assets} activos en uso",
+      "assetsByAgreement": "{assets} activos en uso o más, según acuerdo",
+      "users": "Usuarios ilimitados",
+      "modules": "Todos los módulos: registro, salida, etiquetas, aplicación para el teléfono, inventario, préstamos, reparaciones, informes",
+      "import": "Importación de CSV y Excel, importador de Snipe-IT",
+      "api": "API REST y webhooks",
+      "licencesUnlimited": "Licencias de software ilimitadas",
+      "licencesUpTo": "Hasta {licences} licencias de software",
+      "scoping": "Limitar a una persona a una sede (limitación por ubicación)",
+      "samlAddon": "Inicio de sesión único SAML como complemento de pago (próximamente)",
+      "samlIncluded": "Inicio de sesión único SAML incluido (próximamente)",
+      "storageByAgreement": "Archivos y fotos según acuerdo ({gb} GB para empezar)",
+      "storage": "{gb} GB de archivos y fotos",
+      "auditByAgreement": "Registro de auditoría conservado {months} meses, o según acuerdo",
+      "audit_one": "Registro de auditoría conservado {count} mes",
+      "audit_many": "Registro de auditoría conservado {count} meses",
+      "audit_other": "Registro de auditoría conservado {count} meses",
+      "apiRateByAgreement": "Límite de la API según acuerdo",
+      "apiRate": "API: {rate} solicitudes por minuto",
+      "namedContact": "Contacto asignado y puesta en marcha"
+    }
+  },
+  "security": {
+    "metaTitle": "Seguridad y privacidad",
+    "metaDescription": "Cómo {product} mantiene separados y seguros los datos de cada organización: aislamiento entre clientes en la base de datos, secretos cifrados, verificación en dos pasos, un registro de auditoría y la exportación de sus datos.",
+    "eyebrow": "Seguridad y privacidad",
+    "title": "Su lista de equipos está segura con nosotros",
+    "lead": "Lo que {product} hace hoy para mantener separados y seguros los datos de cada organización, y lo que todavía se está preparando para el lanzamiento.",
+    "planned": "En preparación",
+    "topics": {
+      "isolation": {
+        "title": "Cada organización se mantiene separada",
+        "points": {
+          "p1": "Los datos de cada organización están separados en la propia base de datos (seguridad a nivel de fila), no solo en el código de la aplicación.",
+          "p2": "Pruebas automatizadas demuestran la separación en cada cambio, tanto directamente como a través del agrupador de conexiones.",
+          "p3": "Las contraseñas, las sesiones y los secretos de la verificación en dos pasos están protegidos por su propio rol de base de datos: el rol que sirve sus datos no puede leerlos."
+        }
+      },
+      "signin": {
+        "title": "Inicio de sesión",
+        "points": {
+          "p1": "Las contraseñas se guardan con Argon2id; se rechazan las contraseñas filtradas conocidas y los patrones simples.",
+          "p2": "Los intentos repetidos con una contraseña incorrecta se ralentizan y bloquean la cuenta durante un tiempo.",
+          "p3": "Verificación en dos pasos con una aplicación de autenticación y códigos de recuperación de un solo uso; una organización puede exigirla a los administradores o a todos.",
+          "p4": "Las sesiones terminan tras 30 minutos de inactividad y como máximo tras 12 horas; puede cerrar sus otras sesiones en cualquier momento."
+        }
+      },
+      "encryption": {
+        "title": "Cifrado",
+        "points": {
+          "p1": "Los secretos, como las semillas de la verificación en dos pasos, las claves de licencias de software y los tokens de conexión de las importaciones, se cifran con cifrado de sobre antes de guardarse.",
+          "p2": "Las claves de licencia solo las ven los Administradores y los Gestores de activos, y cada consulta queda registrada.",
+          "p3": "Todas las conexiones al servicio usan HTTPS."
+        }
+      },
+      "files": {
+        "title": "Archivos y fotos",
+        "points": {
+          "p1": "Cada archivo subido se analiza en busca de virus antes de que nadie pueda descargarlo; un archivo infectado se bloquea.",
+          "p2": "Los datos de ubicación (EXIF) pueden eliminarse de las fotos, y la aplicación para el teléfono los elimina antes de subirlas."
+        }
+      },
+      "audit": {
+        "title": "Registro de auditoría",
+        "points": {
+          "p1": "Cada cambio queda registrado con quién lo hizo, cuándo, y el antes y el después.",
+          "p2": "Los Administradores pueden buscar y exportar el registro y elegir cuánto tiempo se conserva, hasta el límite de su plan."
+        }
+      },
+      "support": {
+        "title": "Acceso del soporte solo con su consentimiento",
+        "points": {
+          "p1": "Nuestro equipo de soporte no puede ver sus datos a menos que un Administrador conceda acceso, durante 1 hora, 24 horas o 7 días.",
+          "p2": "El acceso es de solo lectura salvo que usted permita cambios; recibe un correo electrónico cuando empieza una sesión, puede ver lo que se hizo y puede revocarlo al instante."
+        }
+      },
+      "yourData": {
+        "title": "Sus datos siguen siendo suyos",
+        "points": {
+          "p1": "Un Administrador puede descargar todos los datos de la organización en un único archivo zip en cualquier momento.",
+          "p2": "Cada persona puede eliminar su propia cuenta; sus datos personales se borran después de 7 días, y los registros se conservan sin su nombre.",
+          "p3": "Una solicitud sobre datos personales en virtud de la Ley DPDP de la India puede atenderse con la exportación y el borrado de una persona.",
+          "p4": "Una organización que se va puede pedir que se eliminen todos sus datos."
+        }
+      },
+      "hosting": {
+        "title": "Alojamiento y copias de seguridad",
+        "points": {
+          "p1": "El servicio en la nube funcionará en {region}.",
+          "p2": "Se están preparando para el lanzamiento copias de seguridad continuas y cifradas de la base de datos, guardadas en un servicio de almacenamiento independiente y con una restauración probada, además de monitorización y alertas.",
+          "p3": "Está prevista una prueba de penetración independiente antes del lanzamiento público."
+        }
+      }
+    },
+    "certificationsTitle": "Certificaciones",
+    "certifications": "Todavía no tenemos certificaciones de seguridad como ISO 27001 o SOC 2. Si su organización necesita que respondamos un cuestionario de seguridad, {contactLink}. ¿Ha encontrado un problema de seguridad? Escriba a {email}.",
+    "certificationsContactLink": "contáctenos"
+  },
+  "help": {
+    "metaTitle": "Ayuda y guías",
+    "metaDescription": "Guías paso a paso de {product}: importación, etiquetas, días de préstamo, reparaciones, inventario, informes, la API y más.",
+    "eyebrow": "Ayuda",
+    "title": "Guías",
+    "lead": "Guías paso a paso para las personas que configuran y gestionan {product} en una escuela o una organización pequeña. No se requieren conocimientos técnicos.",
+    "englishOnly": "Por ahora las guías están en inglés; sus traducciones llegarán más adelante.",
+    "guideNumber": "Guía {number}",
+    "footer": "¿Ha iniciado sesión? {appHelpLink} enlaza con estas guías y le permite escribirnos. ¿Algo no está claro? {contactLink}.",
+    "appHelpLink": "Ayuda y soporte en la aplicación",
+    "contactLink": "Díganoslo",
+    "breadcrumb": "Ruta de navegación",
+    "moreGuides": "Más guías",
+    "previous": "Anterior: {title}",
+    "next": "Siguiente: {title}"
+  },
+  "contact": {
+    "metaTitle": "Contacto",
+    "metaDescription": "Escriba al equipo de {product}: preguntas, demostraciones, planes Enterprise y soporte.",
+    "eyebrow": "Contacto",
+    "title": "Hable con nosotros",
+    "lead": "Preguntas antes de empezar, una demostración para su equipo, un plan Enterprise o ayuda con su cuenta: leemos todos los mensajes.",
+    "emailTitle": "Correo electrónico",
+    "emailText": "Para preguntas, demostraciones, planes Enterprise y facturación.",
+    "customerTitle": "¿Ya es cliente?",
+    "customerText": "Inicie sesión y abra Ayuda y soporte en la aplicación para contactarnos. Un Administrador también puede conceder a nuestro equipo acceso por tiempo limitado (Configuración, Acceso del soporte) para que revisemos un problema con usted.",
+    "customerLink": "Abrir Ayuda y soporte en la aplicación",
+    "guidesTitle": "Guías",
+    "guidesText": "Ayuda paso a paso para importar, etiquetas, días de préstamo, inventarios y más."
+  },
+  "legal": {
+    "draftMarker": "BORRADOR PARA EL ABOGADO.",
+    "draftBanner": "Este es un borrador de estructura y en lenguaje sencillo preparado para su revisión por un abogado. No constituye asesoramiento jurídico ni está todavía en vigor; el texto entre [corchetes] aún debe completarse.",
+    "lastUpdated": "Última actualización: {date}",
+    "datePlaceholder": "[Fecha]",
+    "contents": "Contenido"
+  },
+  "privacy": {
+    "metaTitle": "Política de privacidad (borrador)",
+    "metaDescription": "Cómo trata {company} los datos personales en {product}. Borrador para revisión jurídica.",
+    "title": "Política de privacidad",
+    "lead": "Cómo trata {company} los datos personales en {product}.",
+    "sections": {
+      "who": {
+        "heading": "Quiénes somos",
+        "paragraphs": {
+          "p1": "{product} es un servicio prestado por {company}, {address} («nosotros»). Esta política explica qué datos personales tratamos cuando usted visita este sitio web, se registra, usa {product} en la web o en el teléfono, o se pone en contacto con nosotros.",
+          "p2": "Para los registros que una organización guarda en {product} (sus personas, sus equipos y su historial), la organización es el responsable fiduciario de datos (Data Fiduciary) y nosotros tratamos esos datos en su nombre y siguiendo sus instrucciones, como su encargado del tratamiento de datos (Data Processor). Para nuestras propias cuentas, nuestra facturación y nuestro sitio web, nosotros somos el responsable fiduciario de datos. [Abogado: confirmar los roles y la redacción del acuerdo de tratamiento de datos.]"
+        }
+      },
+      "data": {
+        "heading": "Qué datos personales tratamos",
+        "items": {
+          "i1": "Datos de la cuenta: nombre, dirección de correo electrónico, contraseña (guardada solo como hash unidireccional), configuración de la verificación en dos pasos, las organizaciones a las que pertenece y su rol.",
+          "i2": "Registros que guarda su organización: personas que tienen equipos (nombre, correo electrónico, número de empleado o de estudiante, departamento, cargo, teléfono, notas), y quién tuvo cada equipo, cuándo y dónde.",
+          "i3": "Fotos y archivos que sube su organización (fotos tomadas en la salida o en la entrada, archivos adjuntos). La aplicación para el teléfono elimina los datos de ubicación de las fotos antes de subirlas.",
+          "i4": "Datos de uso y de seguridad: horas de inicio de sesión, direcciones IP, tipo de dispositivo y de navegador, el registro de auditoría de los cambios e informes de errores.",
+          "i5": "Datos de facturación: el contacto de facturación, las facturas y el estado del pago. Los datos de tarjeta y de UPI los gestiona nuestro proveedor de pagos [Razorpay] y nunca los guardamos nosotros.",
+          "i6": "Conversaciones con el soporte y el acceso de soporte que usted concede.",
+          "i7": "Este sitio web no instala cookies de publicidad ni de analítica. [Actualizar si se añade analítica.]"
+        }
+      },
+      "why": {
+        "heading": "Para qué los usamos",
+        "items": {
+          "i1": "Para prestar {product}: el inicio de sesión, los registros, las etiquetas, las notificaciones y los correos electrónicos que usted solicita.",
+          "i2": "Para mantener la seguridad del servicio: detectar abusos, limitar los intentos repetidos con contraseñas incorrectas, investigar incidentes.",
+          "i3": "Para facturar los planes de pago y cumplir las obligaciones fiscales y contables.",
+          "i4": "Para responder a las solicitudes de soporte, solo con el acceso que usted concede.",
+          "i5": "Para informarle de cambios en el servicio y en estas condiciones. [Correos de marketing solo con consentimiento: el abogado debe confirmarlo.]",
+          "i6": "[Abogado: el aviso de consentimiento y los usos legítimos según la sección 7 de la Ley DPDP para cada finalidad.]"
+        }
+      },
+      "children": {
+        "heading": "Datos de menores",
+        "paragraphs": {
+          "p1": "Las escuelas pueden registrar a estudiantes como las personas que toman equipos en préstamo. La escuela es el responsable fiduciario de datos de esos datos y es responsable de obtener el consentimiento verificable de un padre, una madre o un tutor que exija la Ley DPDP. {product} no está dirigido a menores, y los menores no inician sesión. [Abogado: confirmar las obligaciones relativas a los datos de menores y cualquier exención para instituciones educativas.]"
+        }
+      },
+      "sharing": {
+        "heading": "Con quién los compartimos",
+        "paragraphs": {
+          "p1": "No vendemos datos personales. Usamos estos proveedores de servicios (subencargados del tratamiento), cada uno obligado por contrato a proteger los datos:"
+        },
+        "items": {
+          "i1": "[Proveedor de alojamiento en la nube y región]",
+          "i2": "[Proveedor de envío de correo electrónico]",
+          "i3": "[Razorpay]: pagos",
+          "i4": "[Proveedor de seguimiento de errores y monitorización]",
+          "i5": "Las autoridades, cuando la ley lo exige."
+        }
+      },
+      "where": {
+        "heading": "Dónde se guardan los datos",
+        "paragraphs": {
+          "p1": "El servicio está alojado en {region}. [Abogado: cualquier transferencia fuera de la India y los países a los que pueden ir los datos.]"
+        }
+      },
+      "retention": {
+        "heading": "Cuánto tiempo los conservamos",
+        "items": {
+          "i1": "Los registros se conservan mientras su organización usa el servicio; la organización puede eliminarlos o exportarlos en cualquier momento.",
+          "i2": "El registro de auditoría se conserva durante el periodo que elija su organización, hasta el límite de su plan (de 1 a 36 meses).",
+          "i3": "Cuando usted elimina su cuenta, se desactiva al instante y sus datos personales se borran después de 7 días; los registros de la organización se conservan con «Persona borrada» en lugar de su nombre.",
+          "i4": "Cuando una organización se va, todos sus datos se eliminan [en un plazo de N días]. Las copias de seguridad se sobrescriben según su calendario habitual [N días].",
+          "i5": "Los registros de facturación se conservan durante el tiempo que exige la legislación fiscal [N años]."
+        }
+      },
+      "security": {
+        "heading": "Cómo los protegemos",
+        "paragraphs": {
+          "p1": "Los datos de cada organización están separados en la propia base de datos, los secretos están cifrados, las contraseñas se guardan como hash con Argon2id, la verificación en dos pasos está disponible para todos, y nuestro equipo de soporte solo ve los datos de una organización con el consentimiento por tiempo limitado de un Administrador. Consulte la página de Seguridad para más detalles. Si se produce una violación de datos personales, informamos a las organizaciones afectadas y a la Junta de Protección de Datos de la India (Data Protection Board of India) según lo exija la ley."
+        }
+      },
+      "rights": {
+        "heading": "Sus derechos",
+        "items": {
+          "i1": "Acceso: preguntar qué datos personales tenemos sobre usted y cómo se usan.",
+          "i2": "Rectificación y supresión: corregir, completar, actualizar o borrar sus datos. Puede eliminar su propia cuenta en cualquier momento (consulte «Eliminar su cuenta»).",
+          "i3": "Retirar el consentimiento cuando el tratamiento se basa en el consentimiento.",
+          "i4": "Atención de reclamaciones: presentar una queja ante nuestro Oficial de Reclamaciones (Grievance Officer) y, después, ante la Junta de Protección de Datos de la India.",
+          "i5": "Designar a una persona para ejercer sus derechos en caso de fallecimiento o incapacidad.",
+          "i6": "Si su organización guarda su registro (por ejemplo, como estudiante o empleado), pregunte primero a la organización; nosotros la ayudamos a responder. En otro caso, escriba a {email}."
+        }
+      },
+      "grievance": {
+        "heading": "Oficial de Reclamaciones",
+        "paragraphs": {
+          "p1": "[Nombre], Oficial de Reclamaciones, {company}, {address}. Correo electrónico: [correo de reclamaciones, o {email}]. Respondemos en un plazo de [N días]."
+        }
+      },
+      "changes": {
+        "heading": "Cambios en esta política",
+        "paragraphs": {
+          "p1": "Anunciaremos los cambios importantes por correo electrónico a los Administradores y en la aplicación [N días] antes de que entren en vigor."
+        }
+      }
+    }
+  },
+  "terms": {
+    "metaTitle": "Condiciones del servicio (borrador)",
+    "metaDescription": "Las condiciones de uso de {product}. Borrador para revisión jurídica.",
+    "title": "Condiciones del servicio",
+    "lead": "Las condiciones de uso de {product}.",
+    "sections": {
+      "agreement": {
+        "heading": "El acuerdo",
+        "paragraphs": {
+          "p1": "Estas condiciones constituyen un acuerdo entre {company} y la organización que se registra en {product} en {siteUrl} («usted»). La persona que se registra confirma que está autorizada a aceptarlas en nombre de la organización."
+        }
+      },
+      "accounts": {
+        "heading": "Cuentas",
+        "items": {
+          "i1": "Cada usuario tiene su propio acceso; mantenga a salvo las contraseñas y los códigos de recuperación.",
+          "i2": "Los Administradores deciden quién tiene acceso y con qué rol, y son responsables de las personas que invitan.",
+          "i3": "Una organización Free por persona; más organizaciones con un plan de pago."
+        }
+      },
+      "plans": {
+        "heading": "Planes, precios y pago",
+        "items": {
+          "i1": "Los planes están limitados por los activos en uso; los activos retirados, dados de baja y archivados no cuentan. Los usuarios son ilimitados.",
+          "i2": "Los planes de pago se facturan por adelantado, mensual o anualmente, en rupias indias, más el GST, a través de nuestro proveedor de pagos, y se renuevan automáticamente hasta su cancelación.",
+          "i3": "Cuando una organización supera el límite de su plan, puede seguir viendo, modificando y exportando todo, pero no puede añadir más hasta que cambie de plan o retire activos.",
+          "i4": "[Reembolsos, cancelación y fin de un periodo de pago: lo decidirán el abogado y el fundador.]",
+          "i5": "Los planes Enterprise se acuerdan por escrito; ese acuerdo prevalece sobre estas condiciones cuando difieran.",
+          "i6": "[Cambios de precio: N días de preaviso; una suscripción conserva su precio hasta su renovación.]"
+        }
+      },
+      "use": {
+        "heading": "Uso aceptable",
+        "items": {
+          "i1": "No infrinja la ley ni los derechos de terceros, ni suba software malicioso.",
+          "i2": "No intente acceder a los datos de otra organización, probar nuestra seguridad sin permiso por escrito ni sobrecargar el servicio; la API tiene límites de solicitudes por plan.",
+          "i3": "No revenda el servicio sin un acuerdo con nosotros."
+        }
+      },
+      "data": {
+        "heading": "Sus datos",
+        "items": {
+          "i1": "Usted es el propietario de los datos que introduce. Solo los usamos para prestar el servicio, tal como indica la Política de privacidad.",
+          "i2": "Puede exportar todos sus datos en cualquier momento, también después de que termine un plan de pago [durante N días].",
+          "i3": "Usted es responsable de tener derecho a registrar a las personas de su organización, incluido cualquier consentimiento para estudiantes.",
+          "i4": "[Acuerdo de tratamiento de datos: referencia y cómo firmarlo.]"
+        }
+      },
+      "service": {
+        "heading": "El servicio",
+        "items": {
+          "i1": "Trabajamos para mantener el servicio disponible y seguro, y anunciamos con antelación el mantenimiento planificado. [Nivel de servicio, si lo hay: lo decidirán el abogado y el fundador.]",
+          "i2": "Podemos mejorar y modificar funciones; no eliminaremos una función esencial de un plan de pago durante su periodo pagado sin previo aviso.",
+          "i3": "Nuestro equipo de soporte accede a su organización solo con el consentimiento de un Administrador, tal como se concede en la aplicación."
+        }
+      },
+      "ending": {
+        "heading": "Suspensión y terminación",
+        "items": {
+          "i1": "Puede dejar de usar el servicio en cualquier momento; un Administrador puede exportar los datos antes.",
+          "i2": "Podemos suspender una organización por facturas impagadas [después de N días] o por un incumplimiento grave de estas condiciones, con aviso previo cuando sea posible.",
+          "i3": "Cuando una organización termina, sus datos se eliminan [después de N días]."
+        }
+      },
+      "ip": {
+        "heading": "Propiedad intelectual",
+        "paragraphs": {
+          "p1": "{company} es propietaria de {product}, de su software y de su marca. Usted obtiene el derecho a usarlo conforme a estas condiciones mientras dure su plan."
+        }
+      },
+      "liability": {
+        "heading": "Garantías y responsabilidad",
+        "paragraphs": {
+          "p1": "[Exclusión de garantías, límite de responsabilidad (por ejemplo, las tarifas pagadas en los últimos 12 meses), exclusiones, indemnización: las redactará el abogado.]"
+        }
+      },
+      "law": {
+        "heading": "Legislación aplicable",
+        "paragraphs": {
+          "p1": "Estas condiciones se rigen por las leyes de la India; los tribunales de [ciudad] son los competentes."
+        }
+      },
+      "changes": {
+        "heading": "Cambios y contacto",
+        "paragraphs": {
+          "p1": "Informaremos a los Administradores de los cambios importantes [N días] antes de que entren en vigor. Preguntas: {email}."
+        }
+      }
+    }
+  },
+  "deleteAccount": {
+    "title": "Eliminar su cuenta de {product}",
+    "draft": "Borrador: este texto se está revisando y puede cambiar.",
+    "intro": "Su cuenta de {product} pertenece a una organización (por ejemplo, su escuela o su empresa). Puede eliminarla usted mismo en cualquier momento. Esta página explica cómo hacerlo, qué se elimina, qué se conserva y cuánto tiempo tarda.",
+    "howHeading": "Cómo eliminar su cuenta",
+    "howApp": "En la aplicación móvil: abra Yo y luego Eliminar mi cuenta. Confirme con su contraseña.",
+    "howWeb": "En la web: inicie sesión, abra el menú de su cuenta y luego Seguridad > Eliminar mi cuenta. Confirme con su contraseña.",
+    "howOthers": "Si tiene cuentas en varias organizaciones con el mismo correo electrónico, puede eliminarlas todas a la vez; le enviamos por correo electrónico un enlace para confirmar cada una.",
+    "howEmail": "¿No puede iniciar sesión? Pida a un administrador de su organización que elimine su cuenta, o escriba a {email} desde la dirección de su cuenta.",
+    "deletedHeading": "Qué se elimina",
+    "deletedNow": "De inmediato: su cuenta se desactiva, se cierra su sesión en todos los dispositivos y sus claves de API dejan de funcionar.",
+    "deletedLater": "Después de {days} días: se borran su nombre, dirección de correo electrónico, número de teléfono, número de empleado, departamento, cargo y notas, sus notificaciones y vistas guardadas, los archivos adjuntos a su ficha de persona y el texto de sus mensajes de Contactar con soporte.",
+    "keptHeading": "Qué se conserva",
+    "kept": "Los registros de su organización se conservan, sin sus datos: qué activos tuvo y cuándo, y los inventarios, las reparaciones y los préstamos muestran «Persona borrada». El registro de auditoría conserva quién hizo qué bajo un número, no con su nombre, mientras la organización conserve su registro de auditoría. Las copias de seguridad se sobrescriben según su calendario habitual.",
+    "timingHeading": "Cuánto tiempo tarda",
+    "timing": "Su cuenta se desactiva al instante. Sus datos personales se borran {days} días después. Hasta entonces, puede cancelar la eliminación con el enlace del correo electrónico que le enviamos.",
+    "adminHeading": "Administradores",
+    "admin": "El único Administrador de una organización no puede eliminar su cuenta: primero debe nombrar Administrador a otra persona. Para cerrar una organización completa, exporte sus datos y contacte con soporte.",
+    "contactHeading": "Preguntas",
+    "contact": "Escriba a {email}.",
+    "signIn": "Inicie sesión para eliminar su cuenta"
+  }
+}

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { appLinks, siteConfig, siteUrl } from '../site.config';
@@ -192,4 +192,73 @@ test('skip link moves to the main content', async ({ page }) => {
   await expect(skip).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main#main')).toBeFocused();
+});
+
+/** The other languages (0.8.1): their headings, from the translation files. */
+const TRANSLATED = ['hi', 'es', 'fr', 'de'] as const;
+const catalogue = (lang: string) =>
+  JSON.parse(
+    readFileSync(path.resolve(process.cwd(), `src/i18n/locales/${lang}.json`), 'utf8'),
+  ) as {
+    home: { title: string };
+    pricing: { title: string };
+    legal: { draftMarker: string };
+  };
+
+test.describe('the site in other languages', () => {
+  test.use({ colorScheme: 'light', viewport: { width: 1280, height: 900 } });
+  for (const lang of TRANSLATED) {
+    test(`/${lang}/: html lang, heading, hreflang, beta notice, no axe violations`, async ({
+      page,
+    }) => {
+      const texts = catalogue(lang);
+      for (const [p, h1] of [
+        [`/${lang}/`, texts.home.title],
+        [`/${lang}/pricing/`, texts.pricing.title],
+      ] as const) {
+        const response = await page.goto(p);
+        expect(response?.status()).toBe(200);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(h1);
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+          'href',
+          `${siteUrl}${p}`,
+        );
+        await expect(page.locator('link[rel="alternate"][hreflang="x-default"]')).toHaveCount(1);
+        await expect(page.getByTestId('beta-notice')).toBeVisible();
+        expect(await violations(page)).toEqual([]);
+      }
+      await page.goto(`/${lang}/privacy/`);
+      await expect(page.getByTestId('draft-banner')).toContainText(texts.legal.draftMarker);
+    });
+  }
+
+  test('the language menu switches the same page to another language and back', async ({
+    page,
+  }) => {
+    await page.goto('/pricing/');
+    await page.getByTestId('language-menu').locator('summary').click();
+    await page.getByTestId('language-menu').getByRole('link', { name: 'Deutsch' }).click();
+    await expect(page).toHaveURL(/\/de\/pricing\/$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await page.getByTestId('language-links').getByRole('link', { name: 'English' }).click();
+    await expect(page).toHaveURL(/\/pricing\/$/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
+
+test.describe('phone width in other languages (390 px)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  for (const p of [
+    ...TRANSLATED.flatMap((lang) => [`/${lang}/`, `/${lang}/pricing/`, `/${lang}/contact/`]),
+    '/de/features/',
+    '/fr/privacy/',
+  ]) {
+    test(`${p}: no horizontal scroll`, async ({ page }) => {
+      await page.goto(p);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width).toBeLessThanOrEqual(390);
+    });
+  }
 });

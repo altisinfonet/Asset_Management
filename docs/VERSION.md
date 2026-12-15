@@ -46,6 +46,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.1)
 
+Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and German.
+
 ### Added
 
 - **Spanish (beta)** (step 2 of plan decision 37): a first draft of every text in neutral international Spanish
@@ -68,8 +70,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   1,175), plus the iPhone's camera and photo permission texts (`apps/mobile/locales/hi.json`). Polite आप form, the
   English IT words Indian software keeps (QR, API, CSV, GST, UPI, PDF), one glossary of about 110 terms for all of them
   ([translations/glossary-hi.md](translations/glossary-hi.md)). Nothing changes until the operator offers Hindi in
-  **Languages** (as beta). The Hindi invoice PDF needs the embedded Devanagari font (built separately); do not offer
-  Hindi before it is released.
+  **Languages** (as beta). The Hindi invoice PDF embeds the Devanagari font (below).
 - **German (beta)**, step 2 of the international plan (plan decision 37): a careful machine draft of every text of
   the web app (`apps/web/src/i18n/locales/de.json`), the e-mails, the notifications and the invoice and credit note
   PDF (`apps/api/src/{mail,notifications,billing}/locales/de.json`, registered in `CATALOGUES` /
@@ -80,11 +81,27 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - The phone's native permission texts (camera, photo library) in German, through Expo's `locales` in `app.json`
   (`apps/mobile/locales/de.json`, `CFBundleAllowMixedLocalizations`): they take effect with the next store build.
 
+- **The public website in Hindi, Spanish, French and German** (AUDIT B.102): every page (home, features, pricing,
+  security, help, contact, privacy, terms, delete account) at `/hi/`, `/es/`, `/fr/` and `/de/`, English stays at `/`.
+  Each page has its `<html lang>`, `hreflang` alternates (and `x-default`) and is in the sitemap in every language; a
+  language menu in the header (a list on the phone menu and in the footer) opens the same page in another language. A
+  note on the translated pages says they are machine translations being reviewed, with a link to the English page.
+  The legal drafts are translated and keep their draft banner. The help guides stay in English (their list is
+  translated and says so). Prices stay in rupees before GST, as before, in each language's number format.
+- **Invoices and credit notes print Hindi** (AUDIT B.102): the PDFs embed Noto Sans and Noto Sans Devanagari instead
+  of the standard PDF fonts, so a Hindi invoice prints its text, and a customer name in Devanagari, Greek, Cyrillic or
+  with accents prints as written (before: `?` for anything outside Latin-1).
+
 ### Changed
 
 - **Phone:** the app's language is the server's (`effective_language` of `Me`, only a language the operator switched
   on), else English; the phone's own language no longer picks the texts (signed out: English), only the regional
   format.
+
+
+- The site's English texts moved into a message catalogue (`apps/site/src/i18n/messages/en.ts`) checked by the
+  translation CI check (new set `site`). English pages look as before; on a phone narrower than 420 px the header shows
+  the logo without the product name so a longer "Start free" fits.
 
 ---
 

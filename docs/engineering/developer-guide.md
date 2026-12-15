@@ -346,6 +346,17 @@ Every text of `apps/mobile` is in `apps/mobile/src/i18n/messages/<area>.ts` (sin
 fails on words written in the code or an unknown key. File layout, plurals, dates, the check and adding a language:
 [translations-mobile.md](translations-mobile.md).
 
+### Add or change a text on the public website
+
+The website (`apps/site`, since 0.8.1) is in English at `/` and in Hindi, Spanish, French and German at `/hi/`,
+`/es/`, `/fr/` and `/de/`. Its English texts are `apps/site/src/i18n/messages/en.ts` (with `{product}` for the product
+name, never the name itself); each translation is `apps/site/src/i18n/locales/<code>.json`. A page is a view in
+`apps/site/src/views/` used by two thin routes, `app/(en)/<page>/page.tsx` and `app/[lang]/<page>/page.tsx`; a new
+page needs both and its path in `STATIC_PATHS` (`src/lib/seo.ts`). Change an English text, then the same key in each
+JSON (or remove it there so the check asks for a translation); `pnpm --filter @assettracker/site lint` runs the
+translation check (`--set site`). `pnpm --filter @assettracker/site dev` serves every language on port 3005. Details:
+[translations.md](translations.md).
+
 ### Add a route
 
 1. Put it in the module that owns the data (`apps/api/src/<module>/`); other modules reach it through its

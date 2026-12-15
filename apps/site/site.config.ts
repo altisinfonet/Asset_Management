@@ -31,10 +31,11 @@ export interface SiteConfig {
   contactAddress: string;
   /** Open Graph / social preview image, a path under public/. */
   ogImage: string;
-  /** One line on what the product is, for meta descriptions and the hero. */
-  tagline: string;
-  /** Where the cloud service is hosted, as the security page says it. */
-  hostingRegion: string;
+  /**
+   * Where the cloud service is hosted (ISO 3166 country code), as the security and privacy pages say it; each
+   * language names the country in its own words (`Intl.DisplayNames`: India, भारत, Indien).
+   */
+  hostingCountry: string;
 }
 
 /** The defaults: placeholders until the founder decides the name, domain and company (F-25, F-15). */
@@ -46,9 +47,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   companyName: '[Company name]',
   contactAddress: '[Registered address]',
   ogImage: '/og.png',
-  tagline:
-    'Know where every device is: a simple asset register with phone scanning for schools and small teams.',
-  hostingRegion: 'India',
+  hostingCountry: 'IN',
 };
 
 /** The `NEXT_PUBLIC_SITE_*` variables (see the header). */

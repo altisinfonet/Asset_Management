@@ -1,4 +1,5 @@
 import { PRICES_INR } from '@site/config';
+import { getTranslator, type SiteTranslator } from '@/i18n';
 
 /**
  * The plans as the pricing page shows them. The LIMITS mirror the API's plan table, the one place in the code that
@@ -11,9 +12,8 @@ export type Interval = 'monthly' | 'yearly';
 
 export interface SitePlan {
   key: PlanKey;
+  /** The plan's name as the API's plan table spells it (the pages show `plans.<key>.name` of the catalogue). */
   name: string;
-  /** Who it suits, one line. */
-  summary: string;
   /** Active assets (retired, disposed and archived ones never count); Enterprise: the starting point. */
   assets: number;
   /** Software licence records; null = unlimited. */
@@ -37,7 +37,6 @@ export const SITE_PLANS: readonly SitePlan[] = [
   {
     key: 'free',
     name: 'Free',
-    summary: 'For a small school or team getting started.',
     assets: 250,
     licenses: 25,
     storageGb: 1,
@@ -51,7 +50,6 @@ export const SITE_PLANS: readonly SitePlan[] = [
   {
     key: 'starter',
     name: 'Starter',
-    summary: 'For a school or office with a few hundred devices.',
     assets: 500,
     licenses: null,
     storageGb: 10,
@@ -65,7 +63,6 @@ export const SITE_PLANS: readonly SitePlan[] = [
   {
     key: 'pro',
     name: 'Pro',
-    summary: 'For several sites and larger fleets.',
     assets: 2500,
     licenses: null,
     storageGb: 50,
@@ -79,7 +76,6 @@ export const SITE_PLANS: readonly SitePlan[] = [
   {
     key: 'enterprise',
     name: 'Enterprise',
-    summary: 'For districts, groups and anyone who needs an agreement.',
     assets: 10000,
     licenses: null,
     storageGb: 250,
@@ -94,50 +90,85 @@ export const SITE_PLANS: readonly SitePlan[] = [
 
 /** Rupees in Indian digit grouping, no paise on a whole amount: 109990 -> "₹1,09,990" (as the app shows prices). */
 export function formatInr(rupees: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(rupees);
+  return getTranslator('en').inr(rupees);
 }
 
 /** "2,500" with the grouping the plan table uses. */
 export function formatCount(n: number): string {
-  return new Intl.NumberFormat('en-IN').format(n);
+  return getTranslator('en').number(n);
 }
 
-/** What the plan includes, one line each (same facts as the app's billing page). */
-export function planLines(plan: SitePlan): string[] {
+/**
+ * What the plan includes, one line each (same facts as the app's billing page), in the translator's language
+ * (English by default: the words of the API's plan table, plans.test.ts).
+ */
+export function planLines(plan: SitePlan, tr: SiteTranslator = getTranslator('en')): string[] {
+  const { t, number } = tr;
   const lines = [
     plan.byAgreement
-      ? `${formatCount(plan.assets)} active assets or more, by agreement`
-      : `Up to ${formatCount(plan.assets)} active assets`,
-    'Unlimited users',
-    'Every module: register, check-out, labels, phone app, stocktake, loans, repairs, reports',
-    'CSV and Excel import, Snipe-IT importer',
-    'REST API and webhooks',
+      ? t('plans.lines.assetsByAgreement', { assets: number(plan.assets) })
+      : t('plans.lines.assetsUpTo', { assets: number(plan.assets) }),
+    t('plans.lines.users'),
+    t('plans.lines.modules'),
+    t('plans.lines.import'),
+    t('plans.lines.api'),
     plan.licenses === null
-      ? 'Unlimited software licences'
-      : `Up to ${formatCount(plan.licenses)} software licences`,
+      ? t('plans.lines.licencesUnlimited')
+      : t('plans.lines.licencesUpTo', { licences: number(plan.licenses) }),
   ];
-  if (plan.locationScoping) lines.push('Limit a person to a site (location scoping)');
-  if (plan.saml === 'addon') lines.push('SAML single sign-on as a paid add-on (coming soon)');
-  if (plan.saml === 'included') lines.push('SAML single sign-on included (coming soon)');
+  if (plan.locationScoping) lines.push(t('plans.lines.scoping'));
+  if (plan.saml === 'addon') lines.push(t('plans.lines.samlAddon'));
+  if (plan.saml === 'included') lines.push(t('plans.lines.samlIncluded'));
   lines.push(
     plan.byAgreement
-      ? `Files and photos by agreement (${plan.storageGb} GB to start)`
-      : `${plan.storageGb} GB of files and photos`,
+      ? t('plans.lines.storageByAgreement', { gb: number(plan.storageGb) })
+      : t('plans.lines.storage', { gb: number(plan.storageGb) }),
   );
   lines.push(
     plan.byAgreement
-      ? `Audit log kept for ${plan.auditRetentionMonths} months, or as agreed`
-      : `Audit log kept for ${plan.auditRetentionMonths} ${plan.auditRetentionMonths === 1 ? 'month' : 'months'}`,
+      ? t('plans.lines.auditByAgreement', { months: number(plan.auditRetentionMonths) })
+      : t('plans.lines.audit', { count: plan.auditRetentionMonths }),
   );
   lines.push(
     plan.apiRequestsPerMinute === null
-      ? 'API rate by agreement'
-      : `API: ${plan.apiRequestsPerMinute} requests a minute`,
+      ? t('plans.lines.apiRateByAgreement')
+      : t('plans.lines.apiRate', { rate: number(plan.apiRequestsPerMinute) }),
   );
-  if (plan.byAgreement) lines.push('Named contact and onboarding');
+  if (plan.byAgreement) lines.push(t('plans.lines.namedContact'));
   return lines;
+}
+
+/** The pricing table's plans and labels in the translator's language (src/components/pricing-table.tsx). */
+export function pricingTableProps(tr: SiteTranslator) {
+  const { t, inr } = tr;
+  return {
+    contactHref: tr.path('/contact/'),
+    labels: {
+      period: t('pricing.table.period'),
+      monthly: t('pricing.table.monthly'),
+      yearly: t('pricing.table.yearly'),
+      yearlyNote: t('pricing.table.yearlyNote'),
+      switchNote: t('pricing.table.switchNote'),
+      perMonth: t('pricing.table.perMonth'),
+      perYear: t('pricing.table.perYear'),
+      forever: t('pricing.table.forever'),
+      contactUs: t('common.contactUs'),
+      startFree: t('common.startFree'),
+    },
+    plans: SITE_PLANS.map((plan) => {
+      const name = t(`plans.${plan.key}.name`);
+      return {
+        key: plan.key,
+        name,
+        summary: t(`plans.${plan.key}.summary`),
+        price: plan.price
+          ? { monthly: inr(plan.price.monthly), yearly: inr(plan.price.yearly) }
+          : null,
+        zero: inr(0),
+        byAgreement: plan.byAgreement,
+        choose: t('pricing.table.choose', { plan: name }),
+        lines: planLines(plan, tr),
+      };
+    }),
+  };
 }

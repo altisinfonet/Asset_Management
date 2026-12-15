@@ -5307,6 +5307,45 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   expectations (the due date in the organisation's en-IN format); mock Playwright `languages.spec.ts` (5) with light
   and dark screenshots.
 
+### B.102 The website in five languages, Devanagari in invoice PDFs - 2026-12-15 (unreleased, in 0.8.1)
+
+- **Scope:** international step 2, shared groundwork (plan decision 37). (1) `apps/site`: one root layout per language
+  (`app/(en)` without prefix, `app/[lang]` for hi, es, fr, de with `generateStaticParams`, `dynamicParams = false`),
+  views in `src/views` shared by both, texts in `src/i18n/messages/en.ts` and `src/i18n/locales/<code>.json` (the web
+  app's conventions: nested keys, `{placeholder}`, `_one`/`_other` plurals; lists are keyed objects), `hreflang` and
+  `x-default` alternates on every page and in `sitemap.xml`, `<html lang>`, the language menu and links (plain links,
+  so a language change loads a new document), a beta note on machine translations (`BETA_LANGUAGES`), the 404 as
+  `app/global-not-found.tsx` (Next.js experimental `globalNotFound`, needed with several root layouts). The i18n CI
+  check has a set `site` (also in the site's `lint`). The hosting country is a code (`hostingCountry: 'IN'`) named by
+  `Intl.DisplayNames` in each language; the tagline moved from `site.config.ts` into the catalogue. (2) API: invoice
+  and credit-note PDFs embed Noto Sans and Noto Sans Devanagari (`apps/api/assets/fonts`, SIL OFL 1.1, shipped by
+  `files` of the package and `pnpm deploy`); `billing/pdf-fonts.ts` cuts each text into script runs and writes them
+  on the Latin baseline. (3) Operator Languages page: unchanged; `PATCH /v1/operator/languages/{hi|es|fr|de}` switches
+  any of them on as beta (covered by `languages.e2e.test.ts`).
+- **Decisions:** (a) the site keeps its own rupee prices (`PRICES_INR`) in every language: it does not read the
+  operator's price list, so no currency logic was added (a later step can read the public price list at build time);
+  (b) the help guides stay English only (plan 2.1: translated after the app), their pages have no other `hreflang`,
+  and a language switch from a guide leads to that language's guide list; (c) plan names Free, Starter, Pro and
+  Enterprise are not translated; (d) the PDF's text layer is in glyph order, so copying Hindi out of a PDF reorders the
+  left vowel sign (ि) and the reph (र्); the printed page is correct.
+- **Devanagari shaping in pdfkit:** pdfkit 0.20.2 lays text out with fontkit 2.0.4, whose Indic shaper handles
+  Devanagari. Checked by rendering the same lines (invoice texts plus a conjunct test line: कि र्क र्व र्मि क्ष त्र ज्ञ
+  श्र द्ध द्व ह्म ट्ट ड्ड स्त्र न्त्र) with pdfkit and with Chrome (HarfBuzz) in the same font and comparing the bitmaps
+  side by side: the same glyphs and positions. So Hindi invoices use the full Hindi template, not the English one.
+  Arabic is not built: it needs Noto Sans Arabic and bidi reordering of the runs (fontkit joins Arabic letters but
+  nothing reorders right-to-left runs in pdfkit).
+- **Security review:** the site stays static (no runtime, no new request to the API); translations are plain text
+  rendered by React (escaped), a sentence with a link uses placeholders replaced by elements, never HTML from the
+  catalogue. The fonts are data files under an open licence; no new npm package. gitleaks clean.
+- **Tests:** site unit `site-languages.test.tsx` (every page in every language renders its own heading with no left
+  placeholder or key, canonical and `hreflang` per page and language, `<html lang>`, the language menu, the beta note,
+  the draft banners, the sitemap's alternates, language paths, plurals, number formats), `pricing-table.test.tsx` (+1,
+  German), `config.test.ts` updated; site Playwright (+19: each language's home and pricing with axe, the language menu,
+  phone width for 14 pages); API unit `invoice-pdf-fonts.test.ts` (7: a Hindi invoice embeds both Noto fonts and no
+  standard font, its Devanagari words, Latin names and amounts extract as text, an English invoice and a German credit
+  note with umlauts, script runs, `?` for missing glyphs); `node scripts/ci/i18n-check.mjs`: site hi, es, fr, de 0
+  problems. Screenshots of the home and pricing pages in each language and page 1 of a Hindi invoice reviewed.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

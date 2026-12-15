@@ -22,6 +22,7 @@ on), else English; the phone's own language never picks the texts (signed out: E
 | Notifications (bell and e-mail) | `apps/api/src/notifications/templates.ts` (`en`) | `apps/api/src/notifications/locales/<code>.json` | registered in `CATALOGUES` of that file |
 | Invoice and credit note PDF | `apps/api/src/billing/invoice-texts.ts` (`en`) | `apps/api/src/billing/locales/<code>.json` | registered in `INVOICE_CATALOGUES` |
 | Phone app | its own message files (step 1 of the plan, see its README) | | |
+| Public website (`apps/site`) | `apps/site/src/i18n/messages/en.ts` | `apps/site/src/i18n/locales/<code>.json` | imported by `apps/site/src/i18n/index.ts` (`CATALOGUES`) and `languages.ts` (`SITE_LANGUAGES`) |
 
 The web's translation file has the same nesting as the English catalogue (`{"nav": {"assets": "..."}}`); the API's
 catalogues are flat (`{"auth.invitation.subject": "..."}`). A key missing from a translation is always shown in
@@ -70,8 +71,8 @@ changes meaning, change the key (or delete the translations of it) so the check 
 1. **Draft**: machine-translate the English sources into the new files (`<code>.json` in each folder above), keeping
    the keys, the placeholders and the plural forms. Run the check until it is green.
 2. **Register the API catalogues**: in `mail/i18n.ts`, `notifications/templates.ts` and `billing/invoice-texts.ts`,
-   import the JSON file and add it to the map (one line each). The invoice PDF uses the standard PDF fonts (Latin
-   only): Hindi and Arabic need an embedded font in `billing/invoices.ts` first.
+   import the JSON file and add it to the map (one line each). The invoice PDF has fonts for Latin, Greek, Cyrillic
+   and Devanagari (see "Fonts in the PDFs" below); another script (Arabic) needs its font first.
 3. **Deploy** (the web, the API and a phone release with its files). Nothing is visible yet: the language is off.
 4. **Switch it on as beta**: operator console, **Languages**, **Offer** (and **Beta** stays ticked). Customers see it in
    the language lists as "Deutsch (beta)"; nothing needs a release.
@@ -85,12 +86,57 @@ keep their choice for when it comes back.
 
 | Language | Web | E-mails, notifications, invoices | Phone | Phone permission texts | Glossary | Native review |
 | --- | --- | --- | --- | --- | --- | --- |
-| `hi` Hindi | draft (0.8.1) | draft (0.8.1); the PDF needs the Devanagari font | draft (0.8.1) | iOS (`apps/mobile/locales/hi.json`) | [glossary-hi.md](../translations/glossary-hi.md) | waiting for a native speaker: offer as beta only |
 | `en` English | source | source | source | source | | |
+| `hi` Hindi | draft (0.8.1) | draft (0.8.1); the PDF embeds Noto Sans Devanagari | draft (0.8.1) | iOS (`apps/mobile/locales/hi.json`) | [glossary-hi.md](../translations/glossary-hi.md) | waiting for a native speaker: offer as beta only |
 | `es` Spanish | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/es.json`) | [glossary-es.md](../translations/glossary-es.md) | waiting for a native speaker (beta) |
 | `fr` French | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS, `apps/mobile/locales/fr.json` | [glossary-fr.md](../translations/glossary-fr.md) | not yet: beta |
 | `de` German | draft (0.8.1) | draft (0.8.1) | draft (0.8.1) | iOS (`apps/mobile/locales/de.json`) | [glossary-de.md](../translations/glossary-de.md) | waiting for a native speaker: offer as beta only |
 | `ar` Arabic | | | | | | step 3 (right to left) |
+
+### The website
+
+| Area | Hindi | Spanish | French | German | Arabic |
+| --- | --- | --- | --- | --- | --- |
+| Public website | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | machine draft (0.8.1), beta note | step 3 |
+
+## The public website
+
+The website (`apps/site`) has the same pages in every language of `SITE_LANGUAGES` (`apps/site/src/i18n/languages.ts`):
+English at `/`, the others under their code (`/hi/pricing/`). Its catalogue follows the web's conventions (nested
+keys, `{placeholder}`, `_one` / `_other`); a list (the points of a feature, the sections of a legal draft) is an
+object whose keys keep their order (`p1`, `p2`, ... or `i1`, `i2`, ...), because a catalogue holds only texts. Texts
+may use `{product}` (the product name, never translated nor written out), `{email}`, `{company}`, `{address}`,
+`{region}` (the hosting country, named by the browser's `Intl` in each language) and `{siteUrl}`. `{contactLink}` and
+`{appHelpLink}` are replaced by a link whose words are another key: put them where the sentence needs them.
+
+- **Check:** `node scripts/ci/i18n-check.mjs --set site` (also `pnpm --filter @assettracker/site lint`).
+- **A new language on the site:** its file in `locales/`, its code in `SITE_LANGUAGES` and `LANGUAGE_NAMES`
+  (`languages.ts`) and in `CATALOGUES` (`index.ts`); the build then makes its pages, sitemap entries and `hreflang`
+  links. The site has no operator switch: a language is live with the deploy, so it stays in `BETA_LANGUAGES`
+  (a note on each page, with a link to the English page) until its review is done.
+- **Not translated:** the help guides (`docs/guides`, English until the app's translations are reviewed; the guide
+  list says so), the plan names (Free, Starter, Pro, Enterprise), the product name. Prices stay in rupees before GST in
+  every language (the site does not read the operator's price list).
+- **Legal drafts** (privacy, terms, delete account) are translated with their "draft for the lawyer" banner; the
+  lawyer's final English text will be translated again.
+
+## Fonts in the PDFs
+
+The invoice and credit note PDFs (`apps/api/src/billing`) embed **Noto Sans** (Latin, Greek, Cyrillic) and **Noto
+Sans Devanagari** (`apps/api/assets/fonts`, SIL Open Font License; shipped in the image through `files` of the API's
+`package.json`). `pdf-fonts.ts` cuts every text into runs by script (spaces, digits and punctuation stay in the run
+around them) and writes each run in its font on the same baseline; the document's language only decides the font of
+a text without letters. A character neither font has prints as `?`.
+
+Devanagari shaping: pdfkit lays text out with fontkit, whose Indic shaper reorders the short i (ि), places the reph
+(र्) and forms the conjuncts (क्ष, त्र, ज्ञ, श्र, द्ध, स्त्र...). Checked against Chrome (HarfBuzz) with the same font:
+the glyphs match (AUDIT B.102). One limit: the PDF's text layer is in glyph order, so text **copied** out of a Hindi
+PDF has the ि and र् in the wrong place; the printed and displayed page is right.
+
+**Arabic (step 3):** add Noto Sans Arabic, a run class for Arabic, and reorder right-to-left runs (the Unicode bidi
+algorithm, for example the `bidi-js` package) before writing them; fontkit already joins Arabic letters. Right-aligned
+layout of the whole page follows the document's direction.
+
 
 ## Regional formats are not languages
 

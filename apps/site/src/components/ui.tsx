@@ -55,8 +55,8 @@ export function PageHeader({
   );
 }
 
-/** A banner that marks a page as a draft for the lawyer. */
-export function DraftBanner({ children }: { children: ReactNode }) {
+/** A banner that marks a page as a draft for the lawyer (`marker`: "DRAFT FOR THE LAWYER." in the page's language). */
+export function DraftBanner({ marker, children }: { marker: string; children: ReactNode }) {
   return (
     <div
       role="note"
@@ -64,7 +64,7 @@ export function DraftBanner({ children }: { children: ReactNode }) {
       className="border-b border-warning bg-warning-subtle text-warning-text"
     >
       <Container className="py-3 text-base">
-        <strong className="font-semibold">DRAFT FOR THE LAWYER.</strong> {children}
+        <strong className="font-semibold">{marker}</strong> {children}
       </Container>
     </div>
   );

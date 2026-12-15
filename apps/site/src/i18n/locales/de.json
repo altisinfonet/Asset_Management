@@ -1,0 +1,657 @@
+{
+  "common": {
+    "tagline": "Wissen, wo jedes Gerät ist: ein einfaches Asset-Register mit Scannen per Smartphone für Schulen und kleine Teams.",
+    "skipToContent": "Zum Inhalt springen",
+    "startFree": "Kostenlos starten",
+    "signIn": "Anmelden",
+    "contactUs": "Kontakt aufnehmen",
+    "openGuides": "Anleitungen öffnen"
+  },
+  "header": {
+    "navLabel": "Hauptnavigation",
+    "menuNavLabel": "Hauptnavigation (Menü)",
+    "menu": "Menü",
+    "features": "Funktionen",
+    "pricing": "Preise",
+    "security": "Sicherheit",
+    "help": "Hilfe",
+    "contact": "Kontakt"
+  },
+  "theme": {
+    "label": "Farbschema",
+    "system": "System",
+    "light": "Hell",
+    "dark": "Dunkel"
+  },
+  "language": {
+    "label": "Sprache",
+    "beta": "Diese Seite ist eine maschinelle Übersetzung, die noch geprüft wird.",
+    "readInEnglish": "Auf Englisch lesen"
+  },
+  "footer": {
+    "product": "Produkt",
+    "company": "Unternehmen",
+    "legal": "Rechtliches",
+    "features": "Funktionen",
+    "pricing": "Preise",
+    "security": "Sicherheit und Datenschutz",
+    "help": "Hilfe und Anleitungen",
+    "contact": "Kontakt",
+    "privacy": "Datenschutzerklärung",
+    "terms": "Nutzungsbedingungen",
+    "deleteAccount": "Konto löschen",
+    "copyright": "© {year} {company}. Alle Rechte vorbehalten."
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "text": "Die angeforderte Seite existiert nicht oder wurde verschoben.",
+    "home": "Zur Startseite"
+  },
+  "home": {
+    "eyebrow": "Für Schulen, gemeinnützige Einrichtungen und kleine Organisationen",
+    "title": "Wissen, wo jedes Gerät ist.",
+    "lead": "{product} ist ein einfaches Asset-Register für die Laptops, Tablets und Geräte, die Sie verleihen, umziehen und zählen. Kleben Sie auf jedes ein QR-Etikett und scannen Sie es mit Ihrem Smartphone, um es auszugeben, zurückzunehmen, eine Reparatur zu erfassen oder eine Inventur durchzuführen.",
+    "freeNote": "Kostenlos für bis zu {assets} aktive Assets, mit unbegrenzt vielen Benutzern.",
+    "card": {
+      "status": "Bereit zum Verleihen",
+      "name": "Naturwissenschafts-Tablet 1",
+      "place": "Labor 2, Nordgebäude",
+      "lastCheckIn": "Letzte Rücknahme",
+      "lastCheckInValue": "Heute, 09:40",
+      "repairs": "Reparaturen",
+      "repairsValue": "Keine offen",
+      "checkOut": "Ausgeben",
+      "logRepair": "Reparatur erfassen",
+      "scanned": "Etikett gescannt"
+    },
+    "featuresTitle": "Alles, was ein kleines IT-Team braucht, und nichts, was es nicht braucht",
+    "featuresLead": "Ein Ort für Ihre Geräte, die Personen, die sie haben, und alles, was mit ihnen passiert ist.",
+    "howTitle": "So funktioniert es",
+    "steps": {
+      "import": {
+        "title": "Ihre Liste übernehmen",
+        "text": "Importieren Sie Ihre Tabelle, einen Google Admin-Export oder eine Snipe-IT-Datenbank. Ein Testlauf zeigt jedes Problem, bevor etwas gespeichert wird."
+      },
+      "label": {
+        "title": "Alles etikettieren",
+        "text": "Drucken Sie QR-Etiketten auf die Bögen, die Sie bereits haben, kleben Sie sie auf und prüfen Sie, ob ein Scan jedes Gerät findet."
+      },
+      "scan": {
+        "title": "Scannen zum Verleihen, Zurücknehmen und Zählen",
+        "text": "Scannen Sie ein Etikett mit dem Smartphone oder einem USB-Scanner, um ein Gerät auszugeben, zurückzunehmen, eine Reparatur zu erfassen oder eine Inventur durchzuführen."
+      }
+    },
+    "plansTitle": "Tarife, die nur aktive Assets zählen",
+    "plansLead": "Unbegrenzt viele Benutzer und die API in jedem Tarif. Ausgemusterte, entsorgte und archivierte Assets zählen nie.",
+    "perMonthGst": "pro Monat + GST",
+    "assetsUpTo": "Bis zu {assets} aktive Assets",
+    "assetsOrMore": "{assets}+ aktive Assets",
+    "comparePlans": "Tarife vergleichen",
+    "ctaTitle": "Beginnen Sie noch heute mit Ihrem ersten Raum",
+    "ctaText": "Legen Sie Ihre Organisation in wenigen Minuten im Free-Tarif an. Wechseln Sie in einen höheren Tarif, wenn Sie herausgewachsen sind.",
+    "seeAllFeatures": "Alle Funktionen ansehen"
+  },
+  "faq": {
+    "title": "Fragen",
+    "items": {
+      "who": {
+        "q": "Für wen ist {product} gedacht?",
+        "a": "Für Schulen, gemeinnützige und kleine Organisationen, die Geräte und Ausstattung verleihen, umziehen und zählen: IT-Mitarbeitende und Verwaltungskräfte, ganz ohne technische Vorkenntnisse."
+      },
+      "retired": {
+        "q": "Zählen ausgemusterte Geräte zu meinem Tarif?",
+        "a": "Nein. Die Tarife zählen nur aktive Assets: Ausgemusterte, entsorgte und archivierte Assets zählen nie, und jeder Tarif hat unbegrenzt viele Benutzer."
+      },
+      "phone": {
+        "q": "Gibt es eine Smartphone-App?",
+        "a": "Ja, für iPhone und Android: Scannen Sie ein Etikett, um das Asset zu sehen, es auszugeben oder zurückzunehmen, Fotos aufzunehmen, eine Reparatur zu erfassen und eine Inventur durchzuführen. Sie wird gerade getestet und erscheint mit dem öffentlichen Start im App Store und bei Google Play."
+      },
+      "import": {
+        "q": "Kann ich meine bestehende Liste übernehmen?",
+        "a": "Ja. Importieren Sie eine CSV- oder Excel-Datei mit einem Testlauf, der jedes Problem zeigt, bevor etwas gespeichert wird, einen Google Admin-Export (ChromeOS) oder alles aus einem laufenden Snipe-IT."
+      },
+      "export": {
+        "q": "Kann ich meine Daten exportieren?",
+        "a": "Jederzeit: Ein Administrator lädt alle Daten der Organisation als eine ZIP-Datei herunter, und jede Liste lässt sich als CSV exportieren."
+      },
+      "api": {
+        "q": "Ist die API in jedem Tarif enthalten?",
+        "a": "Ja. Die REST-API und die Webhooks sind in jedem Tarif enthalten, auch in Free; nur die Zahl der Anfragen pro Minute steigt mit dem Tarif."
+      },
+      "gst": {
+        "q": "Sind die Preise inklusive GST?",
+        "a": "Nein. Die Preise sind in indischen Rupien ohne GST angegeben; die GST wird beim Bezahlen hinzugerechnet. Bei jährlicher Zahlung kostet ein Jahr etwa zehn Monatspreise."
+      }
+    }
+  },
+  "features": {
+    "metaTitle": "Funktionen",
+    "metaDescription": "Was {product} kann: Asset-Register, Ausgabe per Scan, Etiketten, Inventur, Leihgeräte, Reparaturen, Lizenzen, Berichte, Import, API und Webhooks, Audit-Protokoll, Rollen.",
+    "eyebrow": "Funktionen",
+    "title": "Was {product} kann",
+    "lead": "Alles auf dieser Seite ist bereits heute verfügbar. Fehlt Ihnen etwas? Sagen Sie es uns.",
+    "areasLabel": "Funktionsbereiche",
+    "readGuides": "Anleitungen lesen",
+    "areas": {
+      "register": {
+        "title": "Asset-Register",
+        "short": "Jedes Gerät und jeder Gegenstand mit Inventarnummer, Seriennummer, Modell, Standort, Inhaber, Fotos und Verlauf.",
+        "points": {
+          "p1": "Assets mit Inventarnummern, Seriennummern, Modellen, Kategorien und eigenen Feldern (Text, Zahlen, Datumsangaben, Listen).",
+          "p2": "Standorte als Baum (Standort, Gebäude, Raum), Personen mit oder ohne Anmeldung, Abteilungen.",
+          "p3": "Ein vollständiger Verlauf zu jedem Asset: wer es hatte, wo es war, was sich geändert hat.",
+          "p4": "Zubehör und Verbrauchsmaterial nach Menge, Modellbestand mit Mindestmenge und Warnung bei niedrigem Bestand.",
+          "p5": "Dateien und Fotos an Assets, auf Viren geprüft, bevor jemand sie herunterladen kann.",
+          "p6": "Gespeicherte Ansichten, Filter, Sortierung und CSV-Export jeder Liste; eine Suche über alles (Strg+K)."
+        }
+      },
+      "custody": {
+        "title": "Ausgabe und Rücknahme per Scan",
+        "short": "Scannen Sie ein Etikett, um ein Gerät zu verleihen, zurückzunehmen oder umzuziehen, optional mit einem Foto seines Zustands.",
+        "points": {
+          "p1": "Ausgabe an eine Person oder einen Standort, Rücknahme, Übertragung, als verloren und gefunden markieren, entsorgen.",
+          "p2": "Scannen mit einem USB-Barcodescanner oder der Kamera im Web oder mit der Kamera in der Smartphone-App.",
+          "p3": "Fotos bei Ausgabe und Rücknahme, im Web oder auf dem Smartphone.",
+          "p4": "Fälligkeitsdaten, überfällige Geräte werden im Dashboard hervorgehoben.",
+          "p5": "Eine doppelte Ausgabe ist unmöglich, selbst wenn zwei Personen es im selben Moment versuchen."
+        }
+      },
+      "labels": {
+        "title": "Etiketten und QR-Codes",
+        "short": "Drucken Sie QR- (und Barcode-)Etiketten auf gängige Avery-Bögen oder mit einem Etikettendrucker.",
+        "points": {
+          "p1": "Vorlagen für Bögen im Format US Letter und A4 (Layouts Avery 5160, 5163, L7160, L7159) und für Einzeletikettendrucker.",
+          "p2": "Beginnen Sie auf einem teilweise benutzten Bogen; drucken Sie für eine Auswahl, einen Filter oder ein einzelnes Asset.",
+          "p3": "Ein Scan des Etiketts öffnet sofort das Asset."
+        }
+      },
+      "stocktake": {
+        "title": "Inventur",
+        "short": "Zählen Sie einen Raum oder einen ganzen Standort mit dem Smartphone und klären Sie, was fehlt oder falsch steht.",
+        "points": {
+          "p1": "Zählen Sie einen Raum, eine Kategorie oder einen gespeicherten Filter, auf dem Smartphone oder im Web.",
+          "p2": "Sehen Sie beim Scannen, was erwartet, gefunden, fehlend und unerwartet ist.",
+          "p3": "Schließen Sie ab, indem Sie fehlende Geräte als verloren markieren oder falsch stehende umziehen; exportieren Sie die Abweichungen."
+        }
+      },
+      "loaners": {
+        "title": "Leihgeräte-Pools",
+        "short": "Betreiben Sie eine Ausleihe für Laptops und Tablets: Verleihen und Zurücknehmen per Scan.",
+        "points": {
+          "p1": "Pools von Leihgeräten mit einer Ausleihansicht für schnelles Verleihen und Zurücknehmen.",
+          "p2": "Ein Dashboard mit allem, was verliehen und überfällig ist, mit Erinnerungen.",
+          "p3": "Ein Gerät in Reparatur kann nicht versehentlich verliehen werden."
+        }
+      },
+      "repairs": {
+        "title": "Reparaturen",
+        "short": "Erfassen Sie eine Reparatur, verfolgen Sie sie und schließen Sie sie ab; der Verlauf des Geräts bewahrt den Nachweis.",
+        "points": {
+          "p1": "Erfassen Sie eine Reparatur mit dem, was passiert ist, dem Dienstleister und den Kosten; schließen Sie sie ab, wenn das Gerät zurückkommt.",
+          "p2": "Das Gerät wird für die Dauer der Reparatur auf „nicht einsetzbar“ gesetzt und nach Abschluss der Reparatur wieder freigegeben.",
+          "p3": "Reparaturen erscheinen im Verlauf des Assets und in den Berichten."
+        }
+      },
+      "licences": {
+        "title": "Softwarelizenzen",
+        "short": "Erfassen Sie Lizenzen und Plätze, mit Warnungen vor dem Ablauf und verschlüsselt gespeichertem Schlüssel.",
+        "points": {
+          "p1": "Lizenzen mit Plätzen für Personen und Geräte, die die Lizenz nie überschreiten.",
+          "p2": "Der Lizenzschlüssel wird verschlüsselt gespeichert, nur Administratoren und Asset-Managern angezeigt, und jede Ansicht wird protokolliert.",
+          "p3": "Warnungen vor dem Ablauf von Lizenzen und Garantien; Import von Lizenzen und Plätzen aus einer Tabelle."
+        }
+      },
+      "reports": {
+        "title": "Berichte und Dashboard",
+        "short": "Standardberichte, ein Dashboard und der Buchwert, exportiert als CSV oder Excel.",
+        "points": {
+          "p1": "Elf Standardberichte mit Filtern, wählbaren Spalten und Sortierung; Export als CSV oder XLSX.",
+          "p2": "Ein Dashboard mit Zahlen, Diagrammen zu Status und Auslastung und allem, was Aufmerksamkeit braucht.",
+          "p3": "Abschreibung und Buchwert."
+        }
+      },
+      "import": {
+        "title": "Import aus Tabellen und Snipe-IT",
+        "short": "Übernehmen Sie Ihre Liste aus CSV oder Excel, Google Admin oder einem laufenden Snipe-IT.",
+        "points": {
+          "p1": "CSV- und Excel-Import mit Vorlagen, Spaltenzuordnung, Testlauf und Fehlerbericht.",
+          "p2": "Google Admin-Exporte (ChromeOS), deren Spalten automatisch zugeordnet werden.",
+          "p3": "Der Snipe-IT-Import übernimmt alles aus einem laufenden Snipe-IT, Verlauf und Dateien optional, und kann ohne Duplikate erneut laufen.",
+          "p4": "Exportieren Sie jederzeit alle Ihre Daten als eine ZIP-Datei."
+        }
+      },
+      "api": {
+        "title": "API und Webhooks",
+        "short": "Eine dokumentierte REST-API und signierte Webhooks in jedem Tarif.",
+        "points": {
+          "p1": "Eine REST-API mit API-Schlüsseln und wählbaren Berechtigungen, in jedem Tarif.",
+          "p2": "Webhooks mit Signaturen, Zustellprotokoll, erneutem Senden und Rotation des Geheimnisses.",
+          "p3": "Entwicklerdokumentation und eine Postman-Collection."
+        }
+      },
+      "audit": {
+        "title": "Audit-Protokoll",
+        "short": "Wer was wann geändert hat, mit dem Vorher und Nachher jeder Änderung.",
+        "points": {
+          "p1": "Jede Änderung wird mit Person, Zeitpunkt sowie Vorher und Nachher erfasst.",
+          "p2": "Durchsuchen und exportieren Sie das Protokoll; legen Sie fest, wie lange Einträge aufbewahrt werden (bis zur Grenze Ihres Tarifs)."
+        }
+      },
+      "roles": {
+        "title": "Rollen und Standortbeschränkung",
+        "short": "Fünf integrierte Rollen und Personen, die auf ihren eigenen Standort beschränkt sind.",
+        "points": {
+          "p1": "Administrator, Asset-Manager, Techniker, Prüfer und Betrachter.",
+          "p2": "Vergeben Sie eine Rolle nur für einen Standort: Diese Person sieht und ändert nur diesen Standort (ab Starter).",
+          "p3": "Zwei-Faktor-Authentifizierung, mit einer Richtlinie der Organisation, die sie vorschreiben kann.",
+          "p4": "Gewähren Sie unserem Support-Team zeitlich begrenzten Lesezugriff, wenn Sie Hilfe brauchen, und sehen Sie, was es getan hat."
+        }
+      }
+    }
+  },
+  "pricing": {
+    "metaTitle": "Preise",
+    "metaDescription": "Die Tarife Free, Starter, Pro und Enterprise nach aktiven Assets, mit unbegrenzt vielen Benutzern und der API in jedem Tarif. Preise in Rupien ohne GST.",
+    "eyebrow": "Preise",
+    "title": "Einfache Tarife nach aktiven Assets",
+    "lead": "Starten Sie kostenlos und wechseln Sie nach oben, wenn Sie mehr Geräte haben. Die Preise sind in indischen Rupien ohne GST angegeben.",
+    "plansHeading": "Tarife",
+    "gstNote": "Die GST (18 %) wird beim Bezahlen hinzugerechnet. Die Preise sind bis zum öffentlichen Start vorläufig. Limits, Speicher und Bedingungen von Enterprise werden mit Ihnen vereinbart.",
+    "includedHeading": "In jedem Tarif",
+    "points": {
+      "active": {
+        "title": "Nur aktive Assets zählen",
+        "text": "Ausgemusterte, entsorgte und archivierte Assets zählen nie zu Ihrem Tarif."
+      },
+      "users": {
+        "title": "Unbegrenzt viele Benutzer in jedem Tarif",
+        "text": "Alle, die verleihen, zurücknehmen oder zählen, können eine eigene Anmeldung haben."
+      },
+      "api": {
+        "title": "Die API in jedem Tarif",
+        "text": "Die REST-API und die Webhooks sind ab Free enthalten; nur die Anfragerate steigt."
+      },
+      "basics": {
+        "title": "Kein Mindestumfang und keine Zusatzmodule für das Wesentliche",
+        "text": "Jeder Tarif enthält das ganze Produkt: Register, Etiketten, Smartphone-App, Inventur, Ausleihen, Reparaturen, Berichte und Import."
+      }
+    },
+    "table": {
+      "period": "Abrechnungszeitraum",
+      "monthly": "Monatlich",
+      "yearly": "Jährlich",
+      "yearlyNote": "Jährlich: etwa zwei Monate gratis.",
+      "switchNote": "Wechseln Sie zur jährlichen Zahlung und erhalten Sie etwa zwei Monate gratis.",
+      "perMonth": "pro Monat + GST",
+      "perYear": "pro Jahr + GST",
+      "forever": "dauerhaft",
+      "choose": "{plan} wählen"
+    }
+  },
+  "plans": {
+    "free": {
+      "name": "Free",
+      "summary": "Für eine kleine Schule oder ein Team, das gerade anfängt."
+    },
+    "starter": {
+      "name": "Starter",
+      "summary": "Für eine Schule oder ein Büro mit einigen hundert Geräten."
+    },
+    "pro": {
+      "name": "Pro",
+      "summary": "Für mehrere Standorte und größere Gerätebestände."
+    },
+    "enterprise": {
+      "name": "Enterprise",
+      "summary": "Für Schulträger, Verbünde und alle, die eine individuelle Vereinbarung brauchen."
+    },
+    "lines": {
+      "assetsUpTo": "Bis zu {assets} aktive Assets",
+      "assetsByAgreement": "{assets} aktive Assets oder mehr, nach Vereinbarung",
+      "users": "Unbegrenzt viele Benutzer",
+      "modules": "Alle Module: Register, Ausgabe, Etiketten, Smartphone-App, Inventur, Ausleihen, Reparaturen, Berichte",
+      "import": "CSV- und Excel-Import, Snipe-IT-Import",
+      "api": "REST-API und Webhooks",
+      "licencesUnlimited": "Unbegrenzt viele Softwarelizenzen",
+      "licencesUpTo": "Bis zu {licences} Softwarelizenzen",
+      "scoping": "Eine Person auf einen Standort beschränken (Standortbeschränkung)",
+      "samlAddon": "SAML-Single-Sign-on als kostenpflichtige Erweiterung (demnächst)",
+      "samlIncluded": "SAML-Single-Sign-on inklusive (demnächst)",
+      "storageByAgreement": "Dateien und Fotos nach Vereinbarung ({gb} GB zum Start)",
+      "storage": "{gb} GB für Dateien und Fotos",
+      "auditByAgreement": "Audit-Protokoll wird {months} Monate aufbewahrt oder wie vereinbart",
+      "audit_one": "Audit-Protokoll wird {count} Monat aufbewahrt",
+      "audit_other": "Audit-Protokoll wird {count} Monate aufbewahrt",
+      "apiRateByAgreement": "API-Rate nach Vereinbarung",
+      "apiRate": "API: {rate} Anfragen pro Minute",
+      "namedContact": "Fester Ansprechpartner und Einrichtungsbegleitung"
+    }
+  },
+  "security": {
+    "metaTitle": "Sicherheit und Datenschutz",
+    "metaDescription": "Wie {product} die Daten jeder Organisation getrennt und sicher hält: Mandantentrennung in der Datenbank, verschlüsselte Geheimnisse, Zwei-Faktor-Authentifizierung, ein Audit-Protokoll und der Export Ihrer Daten.",
+    "eyebrow": "Sicherheit und Datenschutz",
+    "title": "Ihre Geräteliste ist bei uns sicher",
+    "lead": "Was {product} heute tut, um die Daten jeder Organisation getrennt und sicher zu halten, und was für den Start noch vorbereitet wird.",
+    "planned": "In Vorbereitung",
+    "topics": {
+      "isolation": {
+        "title": "Jede Organisation bleibt getrennt",
+        "points": {
+          "p1": "Die Daten jeder Organisation werden in der Datenbank selbst getrennt (Row-Level Security), nicht nur im Anwendungscode.",
+          "p2": "Automatisierte Tests belegen die Trennung bei jeder Änderung, sowohl direkt als auch über den Connection-Pooler.",
+          "p3": "Passwörter, Sitzungen und die Geheimnisse der Zwei-Faktor-Authentifizierung liegen hinter einer eigenen Datenbankrolle: Die Rolle, die Ihre Daten bereitstellt, kann sie nicht lesen."
+        }
+      },
+      "signin": {
+        "title": "Anmeldung",
+        "points": {
+          "p1": "Passwörter werden mit Argon2id gespeichert; bekannte kompromittierte Passwörter und einfache Muster werden abgelehnt.",
+          "p2": "Wiederholte falsche Passwörter werden ausgebremst und sperren das Konto für eine Weile.",
+          "p3": "Zwei-Faktor-Authentifizierung mit einer Authenticator-App und einmaligen Wiederherstellungscodes; eine Organisation kann sie für Administratoren oder für alle vorschreiben.",
+          "p4": "Sitzungen enden nach 30 Minuten Inaktivität und spätestens nach 12 Stunden; Sie können Ihre anderen Sitzungen jederzeit beenden."
+        }
+      },
+      "encryption": {
+        "title": "Verschlüsselung",
+        "points": {
+          "p1": "Geheimnisse wie die Schlüssel der Zwei-Faktor-Authentifizierung, Softwarelizenzschlüssel und Verbindungstoken für Importe werden vor dem Speichern mit Envelope-Verschlüsselung verschlüsselt.",
+          "p2": "Lizenzschlüssel werden nur Administratoren und Asset-Managern angezeigt, und jede Ansicht wird protokolliert.",
+          "p3": "Jede Verbindung zum Dienst nutzt HTTPS."
+        }
+      },
+      "files": {
+        "title": "Dateien und Fotos",
+        "points": {
+          "p1": "Jeder Upload wird auf Viren geprüft, bevor jemand ihn herunterladen kann; eine infizierte Datei wird blockiert.",
+          "p2": "Standortdaten (EXIF) können aus Fotos entfernt werden, und die Smartphone-App entfernt sie vor dem Hochladen."
+        }
+      },
+      "audit": {
+        "title": "Audit-Protokoll",
+        "points": {
+          "p1": "Jede Änderung wird erfasst: wer sie vorgenommen hat, wann, und das Vorher und Nachher.",
+          "p2": "Administratoren können das Protokoll durchsuchen und exportieren und festlegen, wie lange es aufbewahrt wird, bis zur Grenze ihres Tarifs."
+        }
+      },
+      "support": {
+        "title": "Support-Zugriff nur mit Ihrer Zustimmung",
+        "points": {
+          "p1": "Unser Support-Team kann Ihre Daten nicht sehen, es sei denn, ein Administrator gewährt Zugriff, für 1 Stunde, 24 Stunden oder 7 Tage.",
+          "p2": "Der Zugriff ist schreibgeschützt, sofern Sie keine Änderungen erlauben; Sie erhalten eine E-Mail, wenn eine Sitzung beginnt, können sehen, was getan wurde, und den Zugriff sofort widerrufen."
+        }
+      },
+      "yourData": {
+        "title": "Ihre Daten bleiben Ihre Daten",
+        "points": {
+          "p1": "Ein Administrator kann jederzeit alle Daten der Organisation als eine ZIP-Datei herunterladen.",
+          "p2": "Jede Person kann ihr eigenes Konto löschen; ihre personenbezogenen Daten werden nach 7 Tagen gelöscht, und die Datensätze bleiben ohne ihren Namen erhalten.",
+          "p3": "Eine Anfrage zu personenbezogenen Daten nach dem indischen DPDP Act lässt sich mit dem Export und der Löschung einer einzelnen Person beantworten.",
+          "p4": "Eine Organisation, die geht, kann alle ihre Daten löschen lassen."
+        }
+      },
+      "hosting": {
+        "title": "Hosting und Backups",
+        "points": {
+          "p1": "Der Cloud-Dienst wird in {region} betrieben.",
+          "p2": "Fortlaufende verschlüsselte Datenbank-Backups in einem separaten Speicherdienst mit getesteter Wiederherstellung sowie Überwachung und Alarmierung werden für den Start eingerichtet.",
+          "p3": "Ein unabhängiger Penetrationstest ist vor dem öffentlichen Start geplant."
+        }
+      }
+    },
+    "certificationsTitle": "Zertifizierungen",
+    "certifications": "Wir besitzen noch keine Sicherheitszertifizierungen wie ISO 27001 oder SOC 2. Wenn Ihre Organisation einen Sicherheitsfragebogen beantwortet haben möchte, {contactLink}. Sie haben ein Sicherheitsproblem gefunden? Schreiben Sie an {email}.",
+    "certificationsContactLink": "kontaktieren Sie uns"
+  },
+  "help": {
+    "metaTitle": "Hilfe und Anleitungen",
+    "metaDescription": "Schritt-für-Schritt-Anleitungen für {product}: Import, Etiketten, Leihtage, Reparaturen, Inventur, Berichte, die API und mehr.",
+    "eyebrow": "Hilfe",
+    "title": "Anleitungen",
+    "lead": "Schritt-für-Schritt-Anleitungen für die Personen, die {product} in einer Schule oder kleinen Organisation einrichten und betreuen. Technische Vorkenntnisse werden nicht vorausgesetzt.",
+    "englishOnly": "Die Anleitungen sind vorerst auf Englisch; Übersetzungen folgen.",
+    "guideNumber": "Anleitung {number}",
+    "footer": "Sie sind angemeldet? {appHelpLink} verweist auf diese Anleitungen und ermöglicht es Ihnen, uns zu schreiben. Ist etwas unklar? {contactLink}.",
+    "appHelpLink": "Hilfe und Support in der App",
+    "contactLink": "Sagen Sie es uns",
+    "breadcrumb": "Brotkrumennavigation",
+    "moreGuides": "Weitere Anleitungen",
+    "previous": "Zurück: {title}",
+    "next": "Weiter: {title}"
+  },
+  "contact": {
+    "metaTitle": "Kontakt",
+    "metaDescription": "Schreiben Sie dem {product}-Team: Fragen, Demos, Enterprise-Tarife und Support.",
+    "eyebrow": "Kontakt",
+    "title": "Sprechen Sie mit uns",
+    "lead": "Fragen vor dem Start, eine Demo für Ihr Team, ein Enterprise-Tarif oder Hilfe zu Ihrem Konto: Wir lesen jede Nachricht.",
+    "emailTitle": "E-Mail",
+    "emailText": "Für Fragen, Demos, Enterprise-Tarife und Abrechnung.",
+    "customerTitle": "Bereits Kunde?",
+    "customerText": "Melden Sie sich an und öffnen Sie in der App „Hilfe und Support“, um uns zu erreichen. Ein Administrator kann unserem Team außerdem zeitlich begrenzten Zugriff gewähren (Einstellungen, Support-Zugriff), damit wir uns ein Problem gemeinsam mit Ihnen ansehen können.",
+    "customerLink": "Hilfe und Support in der App öffnen",
+    "guidesTitle": "Anleitungen",
+    "guidesText": "Schritt-für-Schritt-Hilfe zu Import, Etiketten, Leihtagen, Inventuren und mehr."
+  },
+  "legal": {
+    "draftMarker": "ENTWURF FÜR DIE ANWALTLICHE PRÜFUNG.",
+    "draftBanner": "Dies ist ein Entwurf zu Aufbau und Inhalt in einfacher Sprache, vorbereitet zur Prüfung durch einen Anwalt. Er ist keine Rechtsberatung und noch nicht in Kraft; Text in [eckigen Klammern] muss noch ergänzt werden.",
+    "lastUpdated": "Zuletzt aktualisiert: {date}",
+    "datePlaceholder": "[Datum]",
+    "contents": "Inhalt"
+  },
+  "privacy": {
+    "metaTitle": "Datenschutzerklärung (Entwurf)",
+    "metaDescription": "Wie {company} personenbezogene Daten in {product} verarbeitet. Entwurf zur rechtlichen Prüfung.",
+    "title": "Datenschutzerklärung",
+    "lead": "Wie {company} personenbezogene Daten in {product} verarbeitet.",
+    "sections": {
+      "who": {
+        "heading": "Wer wir sind",
+        "paragraphs": {
+          "p1": "{product} ist ein Dienst von {company}, {address} („wir“, „uns“). Diese Erklärung beschreibt, welche personenbezogenen Daten wir verarbeiten, wenn Sie diese Website besuchen, sich registrieren, {product} im Web oder auf dem Smartphone nutzen oder uns kontaktieren.",
+          "p2": "Für die Datensätze, die eine Organisation in {product} führt (ihre Personen, Geräte und deren Verlauf), ist die Organisation der Datentreuhänder (Data Fiduciary), und wir verarbeiten diese Daten in ihrem Auftrag und nach ihren Weisungen als ihr Auftragsverarbeiter (Data Processor). Für unsere eigenen Konten, die Abrechnung und die Website sind wir der Datentreuhänder. [Anwalt: Rollen und Wortlaut der Vereinbarung zur Auftragsverarbeitung bestätigen.]"
+        }
+      },
+      "data": {
+        "heading": "Welche personenbezogenen Daten wir verarbeiten",
+        "items": {
+          "i1": "Kontodaten: Name, E-Mail-Adresse, Passwort (nur als Einweg-Hash gespeichert), Einstellungen der Zwei-Faktor-Authentifizierung, die Organisationen, denen Sie angehören, und Ihre Rolle.",
+          "i2": "Datensätze Ihrer Organisation: Personen, die Geräte haben (Name, E-Mail, Personal- oder Schülernummer, Abteilung, Funktion, Telefon, Notizen), und wer welches Gerät wann und wo hatte.",
+          "i3": "Fotos und Dateien, die Ihre Organisation hochlädt (Fotos bei Ausgabe oder Rücknahme, Anhänge). Die Smartphone-App entfernt Standortdaten aus Fotos vor dem Hochladen.",
+          "i4": "Nutzungs- und Sicherheitsdaten: Anmeldezeiten, IP-Adressen, Geräte- und Browsertyp, das Audit-Protokoll der Änderungen und Fehlerberichte.",
+          "i5": "Abrechnungsdaten: der Rechnungskontakt, Rechnungen und der Zahlungsstatus. Karten- und UPI-Daten werden von unserem Zahlungsanbieter [Razorpay] verarbeitet und nie von uns gespeichert.",
+          "i6": "Support-Gespräche und der von Ihnen gewährte Support-Zugriff.",
+          "i7": "Diese Website setzt keine Werbe- oder Analyse-Cookies. [Aktualisieren, falls Analysewerkzeuge hinzukommen.]"
+        }
+      },
+      "why": {
+        "heading": "Wozu wir sie verwenden",
+        "items": {
+          "i1": "Um {product} bereitzustellen: Anmeldung, die Datensätze, Etiketten, Benachrichtigungen und E-Mails, die Sie anfordern.",
+          "i2": "Um den Dienst sicher zu halten: Missbrauch erkennen, wiederholte falsche Passwörter ausbremsen, Vorfälle untersuchen.",
+          "i3": "Um kostenpflichtige Tarife abzurechnen und steuer- und buchhaltungsrechtliche Pflichten zu erfüllen.",
+          "i4": "Um Support-Anfragen zu beantworten, nur mit dem von Ihnen gewährten Zugriff.",
+          "i5": "Um Sie über Änderungen am Dienst und an diesen Bedingungen zu informieren. [Marketing-E-Mails nur mit Einwilligung: vom Anwalt zu bestätigen.]",
+          "i6": "[Anwalt: der Einwilligungshinweis und die berechtigten Verwendungen nach Abschnitt 7 des DPDP Act für jeden Zweck.]"
+        }
+      },
+      "children": {
+        "heading": "Daten von Kindern",
+        "paragraphs": {
+          "p1": "Schulen können Schülerinnen und Schüler als Personen erfassen, die Geräte ausleihen. Die Schule ist für diese Daten der Datentreuhänder und für jede nachprüfbare Einwilligung eines Elternteils oder Erziehungsberechtigten verantwortlich, die der DPDP Act verlangt. {product} richtet sich nicht an Kinder, und Kinder melden sich nicht an. [Anwalt: Pflichten für Daten von Kindern und mögliche Ausnahmen für Bildungseinrichtungen bestätigen.]"
+        }
+      },
+      "sharing": {
+        "heading": "An wen wir sie weitergeben",
+        "paragraphs": {
+          "p1": "Wir verkaufen keine personenbezogenen Daten. Wir setzen folgende Dienstleister (Unterauftragsverarbeiter) ein, die jeweils vertraglich zum Schutz der Daten verpflichtet sind:"
+        },
+        "items": {
+          "i1": "[Cloud-Hosting-Anbieter und Region]",
+          "i2": "[Anbieter für den E-Mail-Versand]",
+          "i3": "[Razorpay]: Zahlungen",
+          "i4": "[Anbieter für Fehlerverfolgung und Überwachung]",
+          "i5": "Behörden, wenn das Gesetz es verlangt."
+        }
+      },
+      "where": {
+        "heading": "Wo die Daten gespeichert werden",
+        "paragraphs": {
+          "p1": "Der Dienst wird in {region} gehostet. [Anwalt: etwaige Übermittlungen außerhalb Indiens und die Länder, in die sie gehen können.]"
+        }
+      },
+      "retention": {
+        "heading": "Wie lange wir sie aufbewahren",
+        "items": {
+          "i1": "Die Datensätze bleiben erhalten, solange Ihre Organisation den Dienst nutzt; die Organisation kann sie jederzeit löschen oder exportieren.",
+          "i2": "Das Audit-Protokoll wird für den von Ihrer Organisation gewählten Zeitraum aufbewahrt, bis zur Grenze ihres Tarifs (1 bis 36 Monate).",
+          "i3": "Wenn Sie Ihr Konto löschen, wird es sofort deaktiviert und Ihre personenbezogenen Daten werden nach 7 Tagen gelöscht; die Datensätze der Organisation bleiben mit „Gelöschte Person“ statt Ihres Namens erhalten.",
+          "i4": "Wenn eine Organisation geht, werden alle ihre Daten gelöscht [innerhalb von N Tagen]. Backups werden nach ihrem regulären Zeitplan überschrieben [N Tage].",
+          "i5": "Abrechnungsunterlagen werden so lange aufbewahrt, wie das Steuerrecht es verlangt [N Jahre]."
+        }
+      },
+      "security": {
+        "heading": "Wie wir sie schützen",
+        "paragraphs": {
+          "p1": "Die Daten jeder Organisation werden in der Datenbank selbst getrennt, Geheimnisse werden verschlüsselt, Passwörter werden mit Argon2id gehasht, die Zwei-Faktor-Authentifizierung steht allen zur Verfügung, und unser Support-Team sieht die Daten einer Organisation nur mit der zeitlich begrenzten Zustimmung eines Administrators. Einzelheiten finden Sie auf der Seite „Sicherheit“. Kommt es zu einer Verletzung des Schutzes personenbezogener Daten, informieren wir die betroffenen Organisationen und die indische Datenschutzbehörde (Data Protection Board of India), wie es das Gesetz verlangt."
+        }
+      },
+      "rights": {
+        "heading": "Ihre Rechte",
+        "items": {
+          "i1": "Auskunft: Fragen Sie, welche personenbezogenen Daten wir über Sie speichern und wie sie verwendet werden.",
+          "i2": "Berichtigung und Löschung: Berichtigen, vervollständigen, aktualisieren oder löschen Sie Ihre Daten. Sie können Ihr eigenes Konto jederzeit löschen (siehe „Konto löschen“).",
+          "i3": "Widerruf der Einwilligung, wo die Verarbeitung auf einer Einwilligung beruht.",
+          "i4": "Beschwerde: Wenden Sie sich an unseren Beschwerdebeauftragten (Grievance Officer) und anschließend an die indische Datenschutzbehörde.",
+          "i5": "Benennung einer Person, die Ihre Rechte im Todesfall oder bei Geschäftsunfähigkeit ausübt.",
+          "i6": "Wenn Ihre Organisation Ihren Datensatz führt (zum Beispiel als Schüler oder Mitarbeiter), wenden Sie sich zuerst an die Organisation; wir helfen ihr bei der Antwort. Andernfalls schreiben Sie an {email}."
+        }
+      },
+      "grievance": {
+        "heading": "Beschwerdebeauftragter",
+        "paragraphs": {
+          "p1": "[Name], Beschwerdebeauftragter, {company}, {address}. E-Mail: [E-Mail-Adresse für Beschwerden oder {email}]. Wir antworten innerhalb von [N Tagen]."
+        }
+      },
+      "changes": {
+        "heading": "Änderungen dieser Erklärung",
+        "paragraphs": {
+          "p1": "Wesentliche Änderungen kündigen wir [N Tage] vor ihrem Inkrafttreten per E-Mail an die Administratoren und in der App an."
+        }
+      }
+    }
+  },
+  "terms": {
+    "metaTitle": "Nutzungsbedingungen (Entwurf)",
+    "metaDescription": "Die Bedingungen für die Nutzung von {product}. Entwurf zur rechtlichen Prüfung.",
+    "title": "Nutzungsbedingungen",
+    "lead": "Die Bedingungen für die Nutzung von {product}.",
+    "sections": {
+      "agreement": {
+        "heading": "Die Vereinbarung",
+        "paragraphs": {
+          "p1": "Diese Bedingungen sind eine Vereinbarung zwischen {company} und der Organisation, die sich unter {siteUrl} für {product} registriert („Sie“). Die Person, die die Registrierung vornimmt, bestätigt, dass sie die Bedingungen für die Organisation annehmen darf."
+        }
+      },
+      "accounts": {
+        "heading": "Konten",
+        "items": {
+          "i1": "Jeder Benutzer hat eine eigene Anmeldung; bewahren Sie Passwörter und Wiederherstellungscodes sicher auf.",
+          "i2": "Administratoren entscheiden, wer mit welcher Rolle Zugriff hat, und sind für die Personen verantwortlich, die sie einladen.",
+          "i3": "Eine Free-Organisation pro Person; weitere Organisationen mit einem kostenpflichtigen Tarif."
+        }
+      },
+      "plans": {
+        "heading": "Tarife, Preise und Zahlung",
+        "items": {
+          "i1": "Tarife sind durch die Zahl aktiver Assets begrenzt; ausgemusterte, entsorgte und archivierte Assets zählen nicht. Die Zahl der Benutzer ist unbegrenzt.",
+          "i2": "Kostenpflichtige Tarife werden monatlich oder jährlich im Voraus in indischen Rupien zuzüglich GST über unseren Zahlungsanbieter abgerechnet und verlängern sich automatisch bis zur Kündigung.",
+          "i3": "Überschreitet eine Organisation das Limit ihres Tarifs, kann sie weiterhin alles sehen, ändern und exportieren, aber nichts mehr hinzufügen, bis sie in einen höheren Tarif wechselt oder Assets ausmustert.",
+          "i4": "[Erstattungen, Kündigung und Ende eines bezahlten Zeitraums: von Anwalt und Gründer zu entscheiden.]",
+          "i5": "Enterprise-Tarife werden schriftlich vereinbart; diese Vereinbarung hat bei Abweichungen Vorrang vor diesen Bedingungen.",
+          "i6": "[Preisänderungen: N Tage Vorankündigung; ein Abonnement behält seinen Preis bis zur Verlängerung.]"
+        }
+      },
+      "use": {
+        "heading": "Zulässige Nutzung",
+        "items": {
+          "i1": "Verstoßen Sie nicht gegen Gesetze, verletzen Sie keine Rechte anderer und laden Sie keine Schadsoftware hoch.",
+          "i2": "Versuchen Sie nicht, auf die Daten einer anderen Organisation zuzugreifen, unsere Sicherheit ohne schriftliche Erlaubnis zu testen oder den Dienst zu überlasten; die API hat Ratenbegrenzungen je Tarif.",
+          "i3": "Verkaufen Sie den Dienst nicht ohne eine Vereinbarung mit uns weiter."
+        }
+      },
+      "data": {
+        "heading": "Ihre Daten",
+        "items": {
+          "i1": "Die Daten, die Sie eingeben, gehören Ihnen. Wir verwenden sie nur zur Bereitstellung des Dienstes, wie in der Datenschutzerklärung beschrieben.",
+          "i2": "Sie können alle Ihre Daten jederzeit exportieren, auch nach dem Ende eines kostenpflichtigen Tarifs [für N Tage].",
+          "i3": "Sie sind dafür verantwortlich, dass Sie die Personen in Ihrer Organisation erfassen dürfen, einschließlich etwaiger Einwilligungen für Schülerinnen und Schüler.",
+          "i4": "[Vereinbarung zur Auftragsverarbeitung: Verweis und wie sie unterzeichnet wird.]"
+        }
+      },
+      "service": {
+        "heading": "Der Dienst",
+        "items": {
+          "i1": "Wir arbeiten daran, den Dienst verfügbar und sicher zu halten, und kündigen geplante Wartungsarbeiten im Voraus an. [Service-Level, falls vorhanden: von Anwalt und Gründer zu entscheiden.]",
+          "i2": "Wir können Funktionen verbessern und ändern; eine Kernfunktion eines kostenpflichtigen Tarifs entfernen wir während des bezahlten Zeitraums nicht ohne Ankündigung.",
+          "i3": "Unser Support-Team greift auf Ihre Organisation nur mit der Zustimmung eines Administrators zu, so wie sie in der App erteilt wurde."
+        }
+      },
+      "ending": {
+        "heading": "Sperrung und Beendigung",
+        "items": {
+          "i1": "Sie können jederzeit aufhören; ein Administrator kann die Daten vorher exportieren.",
+          "i2": "Wir können eine Organisation wegen unbezahlter Rechnungen [nach N Tagen] oder wegen eines schweren Verstoßes gegen diese Bedingungen sperren, nach Möglichkeit mit Vorankündigung.",
+          "i3": "Nach dem Ende einer Organisation werden ihre Daten gelöscht [nach N Tagen]."
+        }
+      },
+      "ip": {
+        "heading": "Geistiges Eigentum",
+        "paragraphs": {
+          "p1": "{company} ist Eigentümer von {product}, seiner Software und seiner Marke. Sie erhalten das Recht, es gemäß diesen Bedingungen zu nutzen, solange Ihr Tarif läuft."
+        }
+      },
+      "liability": {
+        "heading": "Gewährleistung und Haftung",
+        "paragraphs": {
+          "p1": "[Gewährleistungsausschluss, Haftungsobergrenze (zum Beispiel die in den letzten 12 Monaten gezahlten Gebühren), Ausschlüsse, Freistellung: vom Anwalt zu formulieren.]"
+        }
+      },
+      "law": {
+        "heading": "Anwendbares Recht",
+        "paragraphs": {
+          "p1": "Diese Bedingungen unterliegen dem Recht Indiens; zuständig sind die Gerichte in [Stadt]."
+        }
+      },
+      "changes": {
+        "heading": "Änderungen und Kontakt",
+        "paragraphs": {
+          "p1": "Über wesentliche Änderungen informieren wir die Administratoren [N Tage] vor ihrem Inkrafttreten. Fragen: {email}."
+        }
+      }
+    }
+  },
+  "deleteAccount": {
+    "title": "Ihr {product}-Konto löschen",
+    "draft": "Entwurf: Dieser Text wird geprüft und kann sich ändern.",
+    "intro": "Ihr {product}-Konto gehört zu einer Organisation (zum Beispiel Ihrer Schule oder Ihrem Unternehmen). Sie können es jederzeit selbst löschen. Diese Seite erklärt, wie das geht, was gelöscht wird, was erhalten bleibt und wie lange es dauert.",
+    "howHeading": "So löschen Sie Ihr Konto",
+    "howApp": "In der mobilen App: Öffnen Sie „Ich“ und dann „Mein Konto löschen“. Bestätigen Sie mit Ihrem Passwort.",
+    "howWeb": "Im Web: Melden Sie sich an, öffnen Sie Ihr Kontomenü und dann „Sicherheit“ > „Mein Konto löschen“. Bestätigen Sie mit Ihrem Passwort.",
+    "howOthers": "Wenn Sie mit derselben E-Mail-Adresse Konten in mehreren Organisationen haben, können Sie alle auf einmal löschen; wir senden Ihnen für jedes Konto einen Bestätigungslink per E-Mail.",
+    "howEmail": "Sie können sich nicht anmelden? Bitten Sie einen Administrator Ihrer Organisation, Ihr Konto zu löschen, oder schreiben Sie von der Adresse Ihres Kontos an {email}.",
+    "deletedHeading": "Was gelöscht wird",
+    "deletedNow": "Sofort: Ihr Konto wird deaktiviert, Sie werden auf allen Geräten abgemeldet und Ihre API-Schlüssel funktionieren nicht mehr.",
+    "deletedLater": "Nach {days} Tagen: Ihr Name, Ihre E-Mail-Adresse, Telefonnummer, Personalnummer, Abteilung, Funktion und Notizen, Ihre Benachrichtigungen und gespeicherten Ansichten, die an Ihren Personendatensatz angehängten Dateien und der Text Ihrer Nachrichten an den Support werden gelöscht.",
+    "keptHeading": "Was erhalten bleibt",
+    "kept": "Die Datensätze Ihrer Organisation bleiben ohne Ihre Angaben erhalten: Welche Assets Sie wann hatten, Inventuren, Reparaturen und Ausleihen zeigen „Gelöschte Person“. Das Audit-Protokoll hält fest, wer was getan hat, unter einer Nummer statt Ihres Namens, so lange, wie die Organisation ihr Audit-Protokoll aufbewahrt. Backups werden nach ihrem regulären Zeitplan überschrieben.",
+    "timingHeading": "Wie lange es dauert",
+    "timing": "Ihr Konto wird sofort deaktiviert. Ihre personenbezogenen Daten werden {days} Tage später gelöscht. Bis dahin können Sie den Vorgang über den Link in der E-Mail abbrechen, die wir Ihnen senden.",
+    "adminHeading": "Administratoren",
+    "admin": "Der einzige Administrator einer Organisation kann sein Konto nicht löschen: Machen Sie zuerst eine andere Person zum Administrator. Um eine ganze Organisation zu schließen, exportieren Sie ihre Daten und wenden Sie sich an den Support.",
+    "contactHeading": "Fragen",
+    "contact": "Schreiben Sie an {email}.",
+    "signIn": "Melden Sie sich an, um Ihr Konto zu löschen"
+  }
+}

@@ -46,16 +46,20 @@ describe('site settings', () => {
     vi.stubEnv('NEXT_PUBLIC_SITE_APP_URL', 'https://app.trackrova.com');
     vi.resetModules();
     const { appLinks, siteUrl } = await import('@site/config');
-    const { metadata: layoutMetadata } = await import('@/app/layout');
-    const { default: HomePage, metadata } = await import('@/app/page');
+    const { layoutMetadata } = await import('@/components/site-shell');
+    const { HomeView, homeMetadata } = await import('@/views/home');
+    const metadata = homeMetadata('en');
 
     expect(siteUrl).toBe('https://trackrova.com');
     expect(appLinks.signup).toBe('https://app.trackrova.com/signup');
     expect(appLinks.help).toBe('https://app.trackrova.com/help');
-    expect(layoutMetadata.title).toEqual({ default: 'Trackrova', template: '%s | Trackrova' });
+    expect(layoutMetadata('en').title).toEqual({
+      default: 'Trackrova',
+      template: '%s | Trackrova',
+    });
     expect(metadata.alternates?.canonical).toBe('https://trackrova.com/');
 
-    const html = renderToStaticMarkup(HomePage());
+    const html = renderToStaticMarkup(HomeView({ lang: 'en' }));
     expect(html).toContain('Trackrova is a simple asset register');
     expect(html).toContain('href="https://app.trackrova.com/signup"');
     expect(html).toContain('href="https://app.trackrova.com/login"');

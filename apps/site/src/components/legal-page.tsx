@@ -1,45 +1,39 @@
+import { getTranslator, type SiteLanguage } from '@/i18n';
 import { Container, DraftBanner, PageHeader } from './ui';
 
-export interface LegalSection {
-  id: string;
-  heading: string;
-  paragraphs?: readonly string[];
-  items?: readonly string[];
-}
-
 /**
- * A legal draft: the DRAFT FOR THE LAWYER banner, a title, a contents list and numbered sections. Text in [square
- * brackets] is a placeholder the founder or the lawyer fills in.
+ * A legal draft (`privacy` or `terms` of the catalogue): the DRAFT FOR THE LAWYER banner, a title, a contents list and
+ * numbered sections, each with paragraphs and/or a list. Text in [square brackets] is a placeholder the founder or
+ * the lawyer fills in. DRAFT FOR THE LAWYER (F-11, F-31): the lawyer writes the final text; the translations follow.
  */
-export function LegalPage({
-  title,
-  lead,
-  updated,
-  sections,
-}: {
-  title: string;
-  lead: string;
-  updated: string;
-  sections: readonly LegalSection[];
-}) {
+export function LegalPage({ lang, page }: { lang: SiteLanguage; page: 'privacy' | 'terms' }) {
+  const { t, keys, number } = getTranslator(lang);
+  const sections = keys(`${page}.sections`).map((id) => {
+    const at = `${page}.sections.${id}`;
+    return {
+      id,
+      heading: t(`${at}.heading`),
+      paragraphs: keys(`${at}.paragraphs`).map((k) => t(`${at}.paragraphs.${k}`)),
+      items: keys(`${at}.items`).map((k) => t(`${at}.items.${k}`)),
+    };
+  });
   return (
     <>
-      <DraftBanner>
-        This is a structure and plain-language draft prepared for review by a lawyer. It is not
-        legal advice and not yet in force; text in [square brackets] is still to be filled in.
-      </DraftBanner>
-      <PageHeader title={title} lead={lead}>
-        <p className="mt-4 text-sm text-muted">Last updated: {updated}</p>
+      <DraftBanner marker={t('legal.draftMarker')}>{t('legal.draftBanner')}</DraftBanner>
+      <PageHeader title={t(`${page}.title`)} lead={t(`${page}.lead`)}>
+        <p className="mt-4 text-sm text-muted">
+          {t('legal.lastUpdated', { date: t('legal.datePlaceholder') })}
+        </p>
       </PageHeader>
       <Container className="py-12 sm:py-16">
         <div className="grid gap-10 lg:grid-cols-[16rem_1fr]">
-          <nav aria-label="Contents" className="lg:sticky lg:top-24 lg:self-start">
-            <h2 className="text-sm font-semibold">Contents</h2>
+          <nav aria-label={t('legal.contents')} className="lg:sticky lg:top-24 lg:self-start">
+            <h2 className="text-sm font-semibold">{t('legal.contents')}</h2>
             <ol className="mt-3 flex flex-col gap-1.5 text-sm">
               {sections.map((section, i) => (
                 <li key={section.id}>
                   <a href={`#${section.id}`} className="text-muted hover:text-text">
-                    {i + 1}. {section.heading}
+                    {number(i + 1)}. {section.heading}
                   </a>
                 </li>
               ))}
@@ -49,14 +43,14 @@ export function LegalPage({
             {sections.map((section, i) => (
               <section key={section.id} id={section.id} aria-labelledby={`${section.id}-h`}>
                 <h2 id={`${section.id}-h`} className="!mt-0">
-                  {i + 1}. {section.heading}
+                  {number(i + 1)}. {section.heading}
                 </h2>
-                {section.paragraphs?.map((p) => (
+                {section.paragraphs.map((p) => (
                   <p key={p} className="mt-3">
                     {p}
                   </p>
                 ))}
-                {section.items ? (
+                {section.items.length ? (
                   <ul className="mt-3">
                     {section.items.map((item) => (
                       <li key={item}>{item}</li>

@@ -12,6 +12,8 @@ const config: NextConfig = {
   images: { unoptimized: true },
   trailingSlash: true,
   turbopack: { root: path.resolve(__dirname, '../..') },
+  // one root layout per language (app/(en), app/[lang]): the 404 page is its own document (app/global-not-found.tsx)
+  experimental: { globalNotFound: true },
   ...(process.env.SITE_EXPORT_DIR ? { distDir: process.env.SITE_EXPORT_DIR } : {}),
 };
 

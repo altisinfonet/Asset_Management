@@ -139,7 +139,8 @@ or ₹1,09,990 a year). GST (18 %) is added for organisations in India; outside 
 **state** (it decides the GST: in the same state as us the invoice shows CGST and SGST, in another state IGST), your
 **GSTIN** if you have one (it is checked), the email for invoices and a **mobile number** (needed to pay by card: your
 bank sends its notice before each renewal to it; without it you can pay by UPI AutoPay only). **Save.** Invoices already
-issued keep the details they were issued with.
+issued keep the details they were issued with. The billing details are about **who pays**; a payer outside India is
+explained in [Billing details for any country](#billing-details-for-any-country) below.
 
 **Pay.**
 
@@ -225,10 +226,49 @@ form; ask your account manager to change the plan. When the contract ends withou
 grace period (14 days unless agreed otherwise); after that the Free limits apply until it is renewed. Your data is
 never deleted or locked: only adding beyond the Free limits is refused.
 
+
+## Billing details for any country
+
+Since 0.8.0 the billing details work for a payer in any country. They describe **who pays** for the plan, which can be
+another country than your organisation's (guide [27](27-country-week-and-financial-year.md)): for example a school in
+Kenya paid for by its head office in the United Kingdom.
+
+- **Country of the payer.** Type a few letters and pick it from the list. The form changes to that country's address.
+- **India (unchanged).** **State (place of supply)** is required and decides the GST; the **PIN code** is optional; the
+  **GSTIN** is checked as before.
+- **The United States, Canada, Australia, Brazil, Mexico and Japan.** Pick the **State**, **Province or territory** or
+  **Prefecture** from the list (required).
+- **Every other country.** **State, province or region** is free text; leave it empty if addresses there have none.
+- **Postal code.** Its name follows the country (**ZIP code** in the United States, **Postcode** in the United Kingdom
+  and Australia, **CEP** in Brazil, **Eircode** in Ireland, **Postal code** elsewhere). Where the format is known (the
+  United States, Canada, the United Kingdom, Germany, France, the Netherlands, Japan and others) it is required and
+  checked, with an example under the field ("For example 95014"); elsewhere it is optional.
+- **Any alphabet.** Names, streets and cities can be written in any script (Arabic, Chinese, Devanagari ...).
+- **Tax ID** (optional). Choose its kind in **Tax ID type**: the one of the payer's country (an **EU VAT number** in the
+  European Union, **UK VAT number**, **ABN** in Australia, **GST/HST number** in Canada, **VAT number** in Switzerland,
+  Liechtenstein and Norway, **GST registration number** in Singapore, **TRN** in the United Arab Emirates, **VAT number**
+  in Saudi Arabia, **EIN** in the United States) or **Other tax ID** for any other. Spaces, dots and dashes are fine,
+  and an EU VAT number can be typed with or without its country prefix (DE123456789 or 123456789). The format is checked
+  where it is published; **Other tax ID** takes any text up to 50 characters. Schools and people without one choose
+  **No tax ID**.
+- **No GST outside India.** A payer outside India pays the price without GST: our invoice is an export of services (the
+  page says so). Your own country's VAT or sales tax is not added by us.
+
+| Payer | What the form asks |
+| --- | --- |
+| India | State (place of supply, required), PIN code (optional), GSTIN (optional) |
+| United States | State (required), ZIP code (required, 12345 or 12345-6789), EIN (optional) |
+| Germany | State, province or region (optional), Postal code (required, 5 digits), EU VAT number (optional) |
+| Kenya | State, province or region (optional), Postal code (optional), Other tax ID (optional) |
+
 ## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
+| "This is not a ZIP code of United States. For example 95014." (or a postcode, postal code ... of another country) | Type the postal code as the example shows it. |
+| "Choose the state." / "Choose the province or territory." | Pick it from the list: in that country an address needs one. |
+| "This is not a valid EU VAT number." (or another kind) | Check the number on your registration; choose **Other tax ID** if the kind does not match, or **No tax ID**. |
+| "This kind of tax ID is not for the country of the billing details." | Choose the kind of the payer's country, or **Other tax ID**. |
 | "Your plan allows 250 active assets. Retire assets or upgrade." | Retire or archive assets you no longer use, or change plan. |
 | "This is not included in your plan." | The feature needs a bigger plan (for example limiting a person to a site needs Starter). |
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |

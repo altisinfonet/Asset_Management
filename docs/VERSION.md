@@ -46,6 +46,33 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.0)
 
+### Added
+
+- **The organisation's country, first day of the week and financial year** (plan decision 37, ED-86, AUDIT B.99):
+  Settings > Organisation and the set-up guide's first step ask where the organisation is (a searchable list of every
+  country, named in the reader's language). Choosing a country proposes its usual first day of the week (Unicode CLDR:
+  Sunday in India, the US, Canada, Japan ...; Saturday in much of the Middle East; else Monday), its financial year
+  (April in India, the UK and Japan; July in Australia; January in most countries) and its currency; nothing is saved
+  until the administrator saves. A new organisation starts in the creating browser's country (its languages, else
+  `Accept-Language`, else India) with those defaults, including the currency (before: always USD). Existing
+  organisations take the country of their billing details, else India; their weeks keep starting on Monday.
+- **What they change:** the weeks of the Reports overview start on the organisation's day; Reports has **This
+  financial year** and **Last financial year**; an asset's book value and the Depreciation report show **Depreciated
+  this financial year** (an optional column with its total). Stored data never changes. The phone shows the country
+  next to the organisation's name on Me.
+- **Billing details for any country** (ED-86): the payer's country (it can differ from the organisation's), the
+  address in that country's shape (the state, province or prefecture from a list in the US, Canada, Australia, Brazil,
+  Mexico and Japan; the postal code with the country's word, required and checked where its format is known), any
+  script, and an optional tax ID with its kind (EU VAT, UK VAT, ABN, Canadian GST/HST, Swiss, Norwegian, Singapore,
+  UAE and Saudi numbers, US EIN, or other). **India is unchanged** (GST state, GSTIN, our GST invoice); outside India
+  the invoice stays an export of services (no GST).
+- **Operator console:** each organisation's country and paying country (a column), and filters for both (`none`: no
+  billing details yet).
+- Migration 0815 (expand-only): `app.tenant` `country`, `first_day_of_week`, `financial_year_start_month`;
+  `identity.billing_profile` `region`, `tax_id_type`, `tax_id`; `identity.tenant_overview.country`; a column grant of
+  the billing details' `country` to the operator role; `app.tenant_financial_year_start()` and
+  `app.straight_line_value()`. A user guide: [27 Your organisation's country, week and financial year](guides/27-country-week-and-financial-year.md).
+
 ### Changed
 
 - **The phone app's texts are in message files** (plan decision 37, step 1 part D, AUDIT B.98): an i18n system in
@@ -60,6 +87,9 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   locale's grouping (`12,34,567` in India). Times stay on the 24-hour clock.
 - `pnpm --filter @assettracker/mobile lint` also runs `scripts/check-i18n.mjs`: CI fails on words written in the
   phone's code or a text key the English catalogue lacks.
+- Outside India the billing details now need the state (from the list) and the postal code where the payer's country
+  has them, and check their format (`422` at `/region` or `/postal_code`). India's rules did not change.
+- `cli tenant:create` takes `--country` (default IN); without `--currency`, the country's currency.
 
 ### Fixed
 

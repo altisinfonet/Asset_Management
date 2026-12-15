@@ -420,7 +420,7 @@ describe.skipIf(!dbEnabled)(`exports (${mode})`, () => {
       expect((await a().get(`/v1/exports/${regional.id}`)).body.value_format).toBe('regional');
       await runJob(regional.id);
       const text = (await download(a(), regional.id)).raw.body.toString('utf8');
-      const [header, row] = text.replace(/^﻿/, '').split('\r\n');
+      const [header, row] = text.replace(/^\uFEFF/, '').split('\r\n');
       expect(header!.split(';')).toContain('purchase_cost');
       const cells = row!.split(';');
       const at = (name: string) => cells[header!.split(';').indexOf(name)];

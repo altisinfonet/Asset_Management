@@ -135,14 +135,20 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         }
         const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
         const known = median(samples.known);
-        const unknown = median(samples.unknown);
-        // Both paths run exactly one argon2 verification (tens of ms); the rest is noise. The leak this
+        // The ratio of each PAIR (the two requests run back to back), then the median of those: load that comes and
+        // goes during the twenty requests slows both requests of a pair alike. The ratio of the two medians did not
+        // pair them, and a run on a busy workstation ended at 2.34 (AUDIT B.102).
+        const ratio = median(samples.unknown.map((u, i) => u / samples.known[i]!));
+        // Both paths run the same argon2 verifications (tens of ms each); the rest is noise. The leak this
         // guards against is an order of magnitude (no verification for an unknown email: ratio near
         // 0.1; two of them: near 2+), so the band is 0.5-2.0. A 0.6-1.6 band with six samples failed
         // on hosted runners at 1.64 with no code change (AUDIT B.30, B.40, B.42).
-        expect(known).toBeGreaterThan(10);
-        expect(unknown / known).toBeGreaterThan(0.5);
-        expect(unknown / known).toBeLessThan(2.0);
+        const seen = JSON.stringify(samples, (_, v: unknown) =>
+          typeof v === 'number' ? Math.round(v) : v,
+        );
+        expect(known, seen).toBeGreaterThan(10);
+        expect(ratio, seen).toBeGreaterThan(0.5);
+        expect(ratio, seen).toBeLessThan(2.0);
       } finally {
         await slow.app.close();
       }
@@ -155,13 +161,27 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         const res = await new Client(app).post('/v1/auth/password/forgot', { email });
         return { ms: performance.now() - t0, res };
       };
-      const known = await time(u.email);
-      const unknown = await time(`ghost-${uniq()}@nowhere.example`);
-      expect(known.res.status).toBe(202);
-      expect(unknown.res.status).toBe(202);
-      expect(known.res.raw).toBe(unknown.res.raw);
-      expect(Math.abs(known.ms - unknown.ms)).toBeLessThan(250);
-      await app.get(AuthService).drain();
+      // The answer's own time, compared as medians of three pairs after a warm-up request. One pair compared the
+      // route's first request (cold) with one that ran beside the first one's background work (the reset mail), and
+      // a single pause of the test process made it 459 ms apart (AUDIT B.102). The throttle allows three per email.
+      const drain = () => app.get(AuthService).drain();
+      await time(`warm-${uniq()}@nowhere.example`);
+      await drain();
+      const known: number[] = [];
+      const unknown: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const k = await time(u.email);
+        await drain();
+        const n = await time(`ghost-${uniq()}@nowhere.example`);
+        await drain();
+        expect(k.res.status).toBe(202);
+        expect(n.res.status).toBe(202);
+        expect(k.res.raw).toBe(n.res.raw);
+        known.push(k.ms);
+        unknown.push(n.ms);
+      }
+      const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[1]!;
+      expect(Math.abs(median(known) - median(unknown))).toBeLessThan(250);
     });
 
     it('answers unknown, revoked and spent invitation tokens identically', async () => {
@@ -728,22 +748,27 @@ describe.skipIf(!dbEnabled)('auth security', () => {
       const replay = await verify(challenge, hotp(secret, enrolStep));
       expect(replay.status).toBe(401);
       expect(replay.body.code).toBe('mfa-invalid-code');
-      const good = await verify(challenge, codeAt(secret, 1));
+      // The code is computed ONCE and the very same string is replayed below. Computing `codeAt(secret, 1)` again
+      // was not a replay: when a 30 s boundary passed in between it gave the NEXT step's code, a fresh one that the
+      // server rightly accepted (200), and the test failed now and then (AUDIT B.102).
+      const used = codeAt(secret, 1);
+      const good = await verify(challenge, used);
       expect(good.status).toBe(200);
       // The challenge is single use.
-      const spent = await verify(challenge, codeAt(secret, 1));
+      const spent = await verify(challenge, used);
       expect(spent.status).toBe(401);
       expect(spent.body.code).toBe('mfa-challenge-expired');
 
-      // The same code cannot be used twice in a row on a fresh challenge either.
+      // The same code cannot be used twice in a row on a fresh challenge either (however much time has passed).
       const c2 = new Client(app);
       const ch2 = (await c2.login(u.email, u.password)).body.mfa.challenge_id as string;
       const again = await c2.post('/v1/auth/mfa/verify', {
         challenge_id: ch2,
         method: 'totp',
-        code: codeAt(secret, 1),
+        code: used,
       });
       expect(again.status).toBe(401);
+      expect(again.body.code).toBe('mfa-invalid-code');
 
       // Attempts per challenge are bounded: after 5 wrong tries even the right code fails.
       await ownerSql(`delete from identity.auth_throttle where bucket like 'mfa:%'`);

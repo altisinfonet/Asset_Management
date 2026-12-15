@@ -24,7 +24,13 @@ import {
   type TenantFixture,
   uniq,
 } from '../auth/support.js';
-import { operatorCode, signedInOperator } from './support.js';
+import {
+  addRoute,
+  operatorCode,
+  retireProvider,
+  ROUTING_COUNTRY,
+  signedInOperator,
+} from './support.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -33,8 +39,8 @@ const HOUR = 3_600_000;
  * prices a real currency (other suites pay in INR, and their test countries would switch to USD, EUR or GBP once those
  * had prices). XTS is ISO 4217's code "reserved for testing".
  */
-const PAYING = 'XG';
-const CHOOSING = 'XH';
+const PAYING = ROUTING_COUNTRY.pricesPaying;
+const CHOOSING = ROUTING_COUNTRY.pricesChoosing;
 const CUR = 'XTS';
 
 /**
@@ -71,12 +77,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     });
 
     afterAll(async () => {
-      for (const id of ownProviders) {
-        await ownerSql(`update identity.payment_provider set status = 'disabled' where id = $1`, [
-          id,
-        ]);
-        await ownerSql(`delete from identity.payment_route where provider_id = $1`, [id]);
-      }
+      for (const id of ownProviders) await retireProvider(id);
       await ownerSql(`delete from identity.plan_price where currency = $1`, [CUR]);
       await ownerSql(`delete from identity.billing_currency_rule where country in ($1, $2)`, [
         PAYING,
@@ -160,11 +161,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     }
 
     async function route(providerId: string, country: string, currency: string | null = null) {
-      await ownerSql(
-        `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
-       select gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, $2, $3, 'test'`,
-        [providerId, currency, country],
-      );
+      await addRoute(providerId, { country, currency });
     }
 
     async function enable(providerId: string) {

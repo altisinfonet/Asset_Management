@@ -26,12 +26,21 @@ import {
   type TenantFixture,
   uniq,
 } from '../auth/support.js';
-import { type OperatorClient, operatorCode, signedInOperator } from './support.js';
+import {
+  addRoute,
+  type OperatorClient,
+  operatorCode,
+  retireProvider,
+  ROUTING_COUNTRY,
+  signedInOperator,
+  withRoutingLock,
+} from './support.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
-/** The suite's own "country": the routing rules it adds match only its own checkouts (other suites run alongside). */
-const COUNTRY = 'XP';
+/** The suite's own "countries": the routing rules it adds match only its own checkouts (other suites run alongside). */
+const COUNTRY = ROUTING_COUNTRY.payments;
+const ROUTING = ROUTING_COUNTRY.paymentsRouting;
 
 /**
  * The payments engine (ED-85, plan decision 36) with the FAKE provider, on the real database (direct and through
@@ -69,12 +78,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
 
   afterAll(async () => {
     // never leave an enabled provider of this suite behind (the routing of the other suites)
-    for (const id of ownProviders) {
-      await ownerSql(`update identity.payment_provider set status = 'disabled' where id = $1`, [
-        id,
-      ]);
-      await ownerSql(`delete from identity.payment_route where provider_id = $1`, [id]);
-    }
+    for (const id of ownProviders) await retireProvider(id);
     vi.restoreAllMocks();
     await app?.close();
     await tenancy?.onModuleDestroy();
@@ -168,19 +172,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     return { provider: res.body, webhookSecret };
   }
 
-  /** A routing rule of this suite (kept next to the other suites' rules). */
-  async function ensureRoute(
-    providerId: string,
-    extra: { currency?: string; country?: string } = {},
-  ) {
-    await ownerSql(
-      `insert into identity.payment_route (id, position, provider_id, currency, country, updated_by)
-       select gen_random_uuid(), coalesce((select max(position) from identity.payment_route), 0) + 1, $1, $2, $3, 'test'
-        where not exists (select 1 from identity.payment_route where provider_id = $1 and country is not distinct from $3
-                            and currency is not distinct from $2)`,
-      [providerId, extra.currency ?? null, extra.country ?? COUNTRY],
-    );
-  }
+  /** A routing rule of this suite (kept next to the other suites' rules; support.ts addRoute). */
+  const ensureRoute = (providerId: string, extra: { currency?: string; country?: string } = {}) =>
+    addRoute(providerId, { country: extra.country ?? COUNTRY, currency: extra.currency ?? null });
 
   async function webhook(
     providerId: string,
@@ -353,62 +347,72 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     for (const p of [a, b]) {
       await op.post(`/v1/operator/payment-providers/${p.provider.id}/test`);
     }
-    // the API keeps the other suites' rules: GET, then PUT them back with ours in front
-    const before = await op.get('/v1/operator/payment-routing');
-    expect(before.status).toBe(200);
-    const kept = before.body.rules.map(
-      (r: { provider_id: string; currency: string | null; country: string | null }) => ({
-        provider_id: r.provider_id,
-        currency: r.currency,
-        country: r.country,
-      }),
-    );
-    const put = await op.put('/v1/operator/payment-routing', {
-      rules: [
-        { provider_id: b.provider.id, currency: 'USD', country: 'XQ' },
-        { provider_id: a.provider.id, currency: 'INR', country: 'XQ' },
-        ...kept,
-      ],
+    // The API replaces the WHOLE list, the other suites' rules too: GET, then PUT them back with ours in front, and
+    // finally PUT back what was read. Under the routing lock: a rule another suite added or removed in between was
+    // lost or brought back (AUDIT B.102).
+    await withRoutingLock(async () => {
+      const before = await op.get('/v1/operator/payment-routing');
+      expect(before.status).toBe(200);
+      const kept = before.body.rules.map(
+        (r: { provider_id: string; currency: string | null; country: string | null }) => ({
+          provider_id: r.provider_id,
+          currency: r.currency,
+          country: r.country,
+        }),
+      );
+      const put = await op.put('/v1/operator/payment-routing', {
+        rules: [
+          { provider_id: b.provider.id, currency: 'USD', country: ROUTING },
+          { provider_id: a.provider.id, currency: 'INR', country: ROUTING },
+          ...kept,
+        ],
+      });
+      expect(put.status, put.raw).toBe(200);
+      expect(put.body.rules.slice(0, 2)).toMatchObject([
+        {
+          position: 1,
+          provider_id: b.provider.id,
+          currency: 'USD',
+          country: ROUTING,
+          provider_status: 'disabled',
+        },
+        { position: 2, provider_id: a.provider.id, currency: 'INR', country: ROUTING },
+      ]);
+      const unknown = await op.put('/v1/operator/payment-routing', {
+        rules: [{ provider_id: uuidv7() }, ...kept],
+      });
+      expect(unknown.status).toBe(422);
+      for (const p of [a, b])
+        await op.post(`/v1/operator/payment-providers/${p.provider.id}/enable`);
+      const registry = app.get(ProviderRegistry);
+      expect((await registry.route('USD', ROUTING))?.id).toBe(b.provider.id);
+      expect((await registry.route('INR', ROUTING))?.id).toBe(a.provider.id);
+      // another country: the built-in fake (development and tests), never these
+      expect(
+        (await registry.route('INR', ROUTING_COUNTRY.paymentsUnrouted))?.id ?? null,
+      ).toBeNull();
+      // B disabled: USD in XQ falls through to no match (the built-in fake)
+      await op.post(`/v1/operator/payment-providers/${b.provider.id}/disable`);
+      expect((await registry.route('USD', ROUTING))?.id ?? null).toBeNull();
+      // the change is audited with before and after
+      const audit = await ownerSql(
+        `select detail from identity.operator_audit where action = 'operator.billing.routing_updated' and operator_id = $1`,
+        [creds.id],
+      );
+      expect(audit.rows).toHaveLength(1);
+      // put the rules back as they were (with this suite's own), A disabled first: with no rule at all every enabled
+      // provider is offered, and A must not take the other suites' checkouts
+      await op.post(`/v1/operator/payment-providers/${a.provider.id}/disable`);
+      const restored = await op.put('/v1/operator/payment-routing', { rules: kept });
+      expect(restored.status, restored.raw).toBe(200);
     });
-    expect(put.status, put.raw).toBe(200);
-    expect(put.body.rules.slice(0, 2)).toMatchObject([
-      {
-        position: 1,
-        provider_id: b.provider.id,
-        currency: 'USD',
-        country: 'XQ',
-        provider_status: 'disabled',
-      },
-      { position: 2, provider_id: a.provider.id, currency: 'INR', country: 'XQ' },
-    ]);
-    const unknown = await op.put('/v1/operator/payment-routing', {
-      rules: [{ provider_id: uuidv7() }, ...kept],
-    });
-    expect(unknown.status).toBe(422);
-    for (const p of [a, b]) await op.post(`/v1/operator/payment-providers/${p.provider.id}/enable`);
-    const registry = app.get(ProviderRegistry);
-    expect((await registry.route('USD', 'XQ'))?.id).toBe(b.provider.id);
-    expect((await registry.route('INR', 'XQ'))?.id).toBe(a.provider.id);
-    // another country: the built-in fake (development and tests), never these
-    expect((await registry.route('INR', 'XZ'))?.id ?? null).toBeNull();
-    // B disabled: USD in XQ falls through to no match (the built-in fake)
-    await op.post(`/v1/operator/payment-providers/${b.provider.id}/disable`);
-    expect((await registry.route('USD', 'XQ'))?.id ?? null).toBeNull();
-    // the change is audited with before and after
-    const audit = await ownerSql(
-      `select detail from identity.operator_audit where action = 'operator.billing.routing_updated' and operator_id = $1`,
-      [creds.id],
-    );
-    expect(audit.rows).toHaveLength(1);
-    // put the rules back as they were (with this suite's own)
-    await op.put('/v1/operator/payment-routing', { rules: kept });
   });
 
   it('a checkout goes through the routed provider; remove is refused while it is in use (409 with the counts)', async () => {
     const { op, creds } = await operator();
     const p = await addFakeProvider(op, creds, `In use ${uniq()}`);
     await op.post(`/v1/operator/payment-providers/${p.provider.id}/test`);
-    await ensureRoute(p.provider.id, { country: 'XU' });
+    await ensureRoute(p.provider.id, { country: ROUTING_COUNTRY.paymentsInUse });
     await op.post(`/v1/operator/payment-providers/${p.provider.id}/enable`);
     const t = await freeOrg('pay-routed');
     // the organisation's billing details say its country: routed by it
@@ -416,7 +420,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       legal_name: 'Routed Ltd',
       address_line1: '1 Way',
       city: 'Somewhere',
-      country: 'XU',
+      country: ROUTING_COUNTRY.paymentsInUse,
     });
     expect(det.status, det.raw).toBe(200);
     await onPlan(t, 'starter');
@@ -450,11 +454,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     expect(removed.body).toMatchObject({ subscriptions: 1, mandates: 1, pending_payments: 0 });
     // disabled: no new checkout; the subscription keeps its provider
     await op.post(`/v1/operator/payment-providers/${p.provider.id}/disable`);
-    expect((await app.get(ProviderRegistry).route('INR', 'XU'))?.id ?? null).toBeNull();
+    expect(
+      (await app.get(ProviderRegistry).route('INR', ROUTING_COUNTRY.paymentsInUse))?.id ?? null,
+    ).toBeNull();
     // an unused provider is removed (secrets erased), its rules too
     const { op: op2, creds: creds2 } = await operator();
     const spare = await addFakeProvider(op2, creds2, `Spare ${uniq()}`);
-    await ensureRoute(spare.provider.id, { country: 'XV' });
+    await ensureRoute(spare.provider.id, { country: ROUTING_COUNTRY.paymentsSpare });
     const gone = await op2.del(`/v1/operator/payment-providers/${spare.provider.id}`);
     expect(gone.status).toBe(204);
     const row = await ownerSql(
@@ -912,14 +918,14 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
 
     // a renewal pending at provider A completes by its webhook
     await op.post(`/v1/operator/payment-providers/${a.provider.id}/test`);
-    await ensureRoute(a.provider.id, { country: 'XW' });
+    await ensureRoute(a.provider.id, { country: ROUTING_COUNTRY.paymentsWebhooks });
     await op.post(`/v1/operator/payment-providers/${a.provider.id}/enable`);
     const t = await freeOrg('pay-hook');
     await t.admin.put('/v1/plan/billing-details', {
       legal_name: 'Hook Ltd',
       address_line1: '1',
       city: 'C',
-      country: 'XW',
+      country: ROUTING_COUNTRY.paymentsWebhooks,
     });
     await onPlan(t, 'starter');
     const sub = await subscriptionOf(t.tenantId);
@@ -1103,14 +1109,14 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     const { op, creds } = await operator();
     const p = await addFakeProvider(op, creds, `Refunds ${uniq()}`);
     await op.post(`/v1/operator/payment-providers/${p.provider.id}/test`);
-    await ensureRoute(p.provider.id, { country: 'XR' });
+    await ensureRoute(p.provider.id, { country: ROUTING_COUNTRY.paymentsRefunds });
     await op.post(`/v1/operator/payment-providers/${p.provider.id}/enable`);
     const t = await freeOrg('pay-refund-state');
     await t.admin.put('/v1/plan/billing-details', {
       legal_name: 'Refund Ltd',
       address_line1: '1 Way',
       city: 'Somewhere',
-      country: 'XR',
+      country: ROUTING_COUNTRY.paymentsRefunds,
     });
     await onPlan(t, 'starter');
     const payment = (await op.get(`/v1/operator/organisations/${t.tenantId}/plan`)).body

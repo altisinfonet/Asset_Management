@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApiApp } from '../src/app.js';
 import { loadConfig } from '../src/config/env.js';
 import { uuidv7 } from '../src/ids/uuidv7.js';
-import { counters, DemoModule } from './support/demo-module.js';
+import { counters, DemoModule, holdGate } from './support/demo-module.js';
 import {
   createFixtureTenant,
   dbEnabled,
@@ -40,8 +40,10 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
         IDENTITY_DATABASE_URL: env.identityUrl!,
         LOG_LEVEL: 'silent',
         GIT_SHA: 'e2e',
-        // A duplicate request waits this long for the first before answering 409.
-        IDEMPOTENCY_LOCK_TIMEOUT_MS: '500',
+        // A duplicate request waits for the first up to IDEMPOTENCY_LOCK_TIMEOUT_MS before answering 409: the
+        // production default (3 s) here. It was 500 ms so that a 1.5 s handler would outlive it, which left the
+        // concurrent-duplicates test a few hundred ms between the first request's work and the duplicates' 409 on a
+        // loaded runner; the 409 test now holds the first request with a gate instead (AUDIT B.102).
       }),
       [DemoModule],
       // These fixtures fake authentication with their own guard (see support/demo-module.ts).
@@ -606,6 +608,8 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
     it('concurrent duplicates: the handler runs once, every caller gets the same 201, the rest are replays', async () => {
       const k = key();
       const t = tag('RACE');
+      // The duplicates wait on the first one's claim for its whole run (measured on a workstation: up to 230 ms, the
+      // eight requests up to 550 ms), which must stay inside the lock timeout: the production 3 s, see beforeAll.
       const responses = await Promise.all(
         Array.from({ length: 8 }, () =>
           post(
@@ -625,28 +629,23 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
     it('a duplicate that outlives the wait gets 409 idempotency-key-in-flight; a later retry replays', async () => {
       const k = key();
       const t = tag('SLOW');
-      const slow = post(
-        '/v1/demo/assets',
-        { asset_tag: t, delay_ms: 1500 },
-        as(A, principalA, { 'idempotency-key': k }),
-      );
-      await new Promise((r) => setTimeout(r, 200)); // let the first claim the key
-      const early = await post(
-        '/v1/demo/assets',
-        { asset_tag: t, delay_ms: 1500 },
-        as(A, principalA, { 'idempotency-key': k }),
-      );
+      // The first request holds the key until the test releases it: no sleep decides the order. (A 200 ms pause was
+      // to let the first claim the key, and its 1.5 s of work to outlive the duplicate's 500 ms wait; on a loaded
+      // runner neither was certain. AUDIT B.102.)
+      const gate = holdGate();
+      const body = { asset_tag: t, hold: gate.name };
+      const headers = as(A, principalA, { 'idempotency-key': k });
+      const slow = post('/v1/demo/assets', body, headers);
+      await gate.entered; // its handler runs: the key is claimed, and stays claimed until the release
+      const early = await post('/v1/demo/assets', body, headers);
+      gate.release();
       expect(early.statusCode).toBe(409);
       expect(problemOf(early)).toMatchObject({ code: 'idempotency-key-in-flight', status: 409 });
       expect(early.headers['retry-after']).toBe('1');
 
       const first = await slow;
       expect(first.statusCode).toBe(201);
-      const retry = await post(
-        '/v1/demo/assets',
-        { asset_tag: t, delay_ms: 1500 },
-        as(A, principalA, { 'idempotency-key': k }),
-      );
+      const retry = await post('/v1/demo/assets', body, headers);
       expect(retry.statusCode).toBe(201);
       expect(retry.headers['idempotent-replayed']).toBe('true');
       expect(counters.executions).toBe(1);

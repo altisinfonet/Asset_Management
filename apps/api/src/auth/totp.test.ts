@@ -33,6 +33,20 @@ describe('TOTP (RFC 6238 / RFC 4226)', () => {
     expect(matchTotp(RFC_SECRET, hotp(RFC_SECRET, step - 2), now)).toBeNull();
   });
 
+  it('a code keeps its own step however late it is checked, so the replay guard sees it as used (AUDIT B.102)', () => {
+    // The replay guard (MfaService.verifyTotp) accepts a code only when its step is AFTER the last accepted one. That
+    // holds across a step boundary only because a code always maps to the step it was made for, never to "now".
+    const start = 1_700_000_000_000;
+    const step = totpStep(start);
+    const code = hotp(RFC_SECRET, step + 1);
+    for (const later of [0, 1, 2]) {
+      const now = (step + later) * 30_000 + 29_999; // the last millisecond of the step `step + later`
+      expect(matchTotp(RFC_SECRET, code, now), `checked at step +${later}`).toBe(step + 1);
+    }
+    // and the next step's code is a different code (what the flaky e2e computed by mistake and was rightly accepted)
+    expect(hotp(RFC_SECRET, step + 2)).not.toBe(code);
+  });
+
   it('ignores spaces and rejects malformed codes', () => {
     const now = 1_700_000_000_000;
     const code = hotp(RFC_SECRET, totpStep(now));

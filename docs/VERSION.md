@@ -44,6 +44,20 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.1)
+
+### Fixed
+
+- Three API end-to-end tests that failed now and then (AUDIT B.102), all in the tests, none in the product: the
+  Idempotency-Key tests order their concurrent requests with a gate instead of sleeps and run with the production lock
+  wait (3 s); the payment suites each route a country of their own (the refund test and the Razorpay suite both used
+  XR) and change the shared routing rules under one lock; the TOTP replay test replays the very code it used (it
+  recomputed the code, which after a 30-second boundary is the next, unused one). A replayed authenticator code is
+  refused across a step boundary, as before. Two timing tests of the sign-in found on the way
+  compare paired or warmed-up samples.
+
+---
+
 ## 0.8.0 - 2026-12-15 - International foundations
 
 ### Added

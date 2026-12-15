@@ -46,6 +46,35 @@ import { type Prisma, TenancyService } from '../../src/tenancy/index.js';
  */
 export const counters = { executions: 0 };
 
+/**
+ * A gate the test opens by hand. A create with `hold: gate.name` marks the gate entered (the handler runs, so the
+ * request already holds its Idempotency-Key claim) and waits until the test calls `release()`. The idempotency tests
+ * order concurrent requests with it instead of with sleeps (AUDIT B.102).
+ */
+export interface HoldGate {
+  readonly name: string;
+  /** Resolves when a request reached the handler. */
+  readonly entered: Promise<void>;
+  release(): void;
+}
+const gates = new Map<string, { enter: () => void; released: Promise<void> }>();
+export function holdGate(): HoldGate {
+  const name = `gate-${uuidv7()}`;
+  let enter!: () => void;
+  let open!: () => void;
+  const entered = new Promise<void>((resolve) => (enter = resolve));
+  const released = new Promise<void>((resolve) => (open = resolve));
+  gates.set(name, { enter, released });
+  return {
+    name,
+    entered,
+    release: () => {
+      gates.delete(name);
+      open();
+    },
+  };
+}
+
 @Injectable()
 export class TestAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -63,6 +92,8 @@ const createSchema = z.strictObject({
   asset_tag: z.string().min(1).max(40).regex(/^\S+$/, 'must not contain whitespace'),
   name: z.string().min(1).max(200).optional(),
   delay_ms: z.number().int().min(0).max(5000).default(0),
+  /** A `holdGate()` name: the handler waits until the test releases the gate. */
+  hold: z.string().min(1).max(64).optional(),
 });
 const bulkSchema = z.strictObject({ items: z.array(createSchema).max(1000) });
 const patchSchema = z.strictObject({ name: z.string().min(1).max(200) });
@@ -129,6 +160,11 @@ export class DemoController {
   ) {
     counters.executions++;
     if (body.delay_ms) await new Promise((r) => setTimeout(r, body.delay_ms));
+    const gate = body.hold ? gates.get(body.hold) : undefined;
+    if (gate) {
+      gate.enter();
+      await gate.released;
+    }
     const asset = await this.insertAsset(p, body);
     setEtag(reply, asset.version);
     void reply.header('location', `/v1/demo/assets/${asset.id}`);

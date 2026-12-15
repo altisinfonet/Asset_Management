@@ -5307,6 +5307,72 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   expectations (the due date in the organisation's en-IN format); mock Playwright `languages.spec.ts` (5) with light
   and dark screenshots.
 
+### B.102 Intermittent API e2e failures (Idempotency-Key, refund, TOTP replay): causes and fixes - 2026-12-15 (unreleased, in 0.8.1)
+
+- **Scope:** three e2e tests that each failed once and passed on a rerun (several full runs by different agents, and
+  CI), and two timing tests that failed once each in the repetitions. Each was reproduced or its window measured on
+  an own stack (Postgres 18, PgBouncer 1.26.1 with the repo's config, compose project `atflaky`), the cause found,
+  and the test fixed. **No product defect**: all five were in the tests.
+- **1. Idempotency-Key concurrency (`api-conventions.e2e.test.ts`).** The app ran with a 500 ms lock wait
+  (`IDEMPOTENCY_LOCK_TIMEOUT_MS`) so that the "a duplicate that outlives the wait gets 409" test (a 1.5 s handler)
+  could outlive it. The same app ran "concurrent duplicates", whose seven duplicates wait on the first request's
+  claim for its whole run, and must not reach that 500 ms. Measured with `log_lock_waits` over 100 repetitions: waits
+  of 183 ms (median) to 230 ms on a 28-core workstation, the eight requests taking up to 550 ms: almost half the
+  margin used without a loaded runner. The failure itself did not come back here (150 repetitions in one process,
+  during a full-suite run; 60 of the 409 test): a 4-vCPU CI runner with four test files, Postgres and PgBouncer on it
+  is where the rest of the margin can go (409 instead of 201). The 409 test had a second window: a 200 ms sleep "to
+  let the first claim the key", after which the duplicate could still claim it first. **Fix:** the
+  409 test holds the first request with a gate (`holdGate()` in `test/support/demo-module.ts`: the handler marks
+  the gate entered, so the key is claimed, and waits until the test releases it), so it no longer needs a short lock
+  wait nor a sleep, and the suite runs with the production lock wait (3 s).
+- **2. Payments refund (`payments.e2e.test.ts`, "a refund's state follows the provider").** Found by running the
+  billing files repeatedly: the refund test routed its checkouts by the test country **XR**, and so did the Razorpay
+  suite. When both ran at once the first matching rule was Razorpay's, the refund test's checkout went to Razorpay
+  with the payments suite's settings and failed (502 "Authentication failed"). The same runs showed three more
+  collisions on the one routing table the suites share: (a) rules added as `max(position) + 1` by two suites at once
+  took the same position (`payment_route_position_key`, a suite's `beforeAll` failed; PayU's suite retried around
+  it); (b) the routing test reads the whole list, PUTs it with its own rules in front and later PUTs the read list
+  back: a rule another suite added or removed in between was lost or brought back; (c) the Cashfree, PayU and Razorpay
+  suites deleted their rule before disabling their provider, and with no rule at all every enabled provider is
+  offered, so another suite's checkout could go to it. **Fix:** `test/billing/support.ts` lists every routing country
+  of the suites once (`ROUTING_COUNTRY`, checked unique when loaded; the refund test now uses XS), adds rules
+  (`addRoute`) and retires a suite's provider (`retireProvider`: disabled first, then its rules) under one advisory
+  lock, and the routing test holds that lock (`withRoutingLock`) from its read to its restore, disabling its provider
+  before it restores the list. The PayU retry is gone.
+- **3. TOTP replay (`auth/auth-security.e2e.test.ts`, "rejects a replayed or wrong TOTP code...", expected 401, got
+  200).** The test called `codeAt(secret, 1)` again for "the same code" on a fresh challenge. When a 30 s step
+  boundary passed after the accepted code, that call returned the NEXT step's code: a code never used, which the
+  server rightly accepted. Shown both ways by forcing a boundary before the second request: the recomputed code got
+  200, the very code used got 401. It does not use `awayFromStepEnd()`, and needs no wait: **fix:** the test computes
+  the code once and replays that string (and checks the 401 is `mfa-invalid-code`). **Not a security bug:**
+  `MfaService.verifyTotp` matches a code to the step it was made for (`matchTotp`, the previous, current and next
+  step) and accepts it only when that step is after the factor's `last_used_step`, claimed atomically
+  (`updateMany ... where last_used_step < step`); a replayed code keeps its step at any later time. New unit test in
+  `src/auth/totp.test.ts`: a code checked one and two steps later still maps to its own step.
+- **4. Found on the way (`auth/auth-security.e2e.test.ts`, "password reset requests answer the same for known and
+  unknown emails, in similar time", 459 ms apart against at most 250, once in 30 runs).** One pair of requests: the
+  route's first request (cold) against one that ran beside the first one's background work (the reset mail is issued
+  after the answer). **Fix:** a warm-up request, the background work drained after each request, and the medians of
+  three pairs compared (the throttle allows three per email). The answer path is the same for both by construction
+  (the throttle and the lookup, the tokens issued in the background).
+- **5. Also found on the way (same file, "spends the same time on an unknown email as on a wrong password", ratio
+  2.34 against at most 2.0, once in 30 pooled runs).** The test compared the median of ten unknown-email sign-ins
+  with the median of ten known ones, unpaired, so load that came and went during the twenty requests could land on
+  more of one side. **Fix:** the ratio of each back-to-back pair, then the median of the ten ratios (same band,
+  0.5-2.0); the samples are printed when it fails.
+- **Verification:** before the fixes the billing directory alone failed 3 of 9 runs without other load (the Cashfree
+  suite's `beforeAll`, the refund test's 502, the Razorpay suite). After: `api-conventions`, `auth-security`
+  and the five routing billing files (145 tests), 30 runs in a row DIRECT: 30/30 green; 30 THROUGH PgBouncer: the
+  billing and conventions files 30/30, one run failing in item 5, fixed afterwards; then `auth-security` and
+  `api-conventions` in their final form (85 tests) 30/30 direct and 30/30 pooled with 16 CPU-burning threads
+  alongside. Full API e2e suite as CI runs it, on a fresh database (migrate twice, schema lint): direct 122 files,
+  1352/1352; pooled 122 files, 1352/1352; `assert-no-skips` clean. `pnpm turbo run lint typecheck test build
+  --concurrency=2` and `pnpm format:check` green; gitleaks clean on a `git archive HEAD` export.
+- **Seen, not changed:** the audit retention purge (`purgeExpiredAuditEntries`) visits every organisation of the
+  database, so its two e2e tests (`audit-log`, `plan-limits`) slow down as a database collects organisations: on a
+  workstation database with about 2,800 of them from repeated runs, under load, they passed their 60 s and 30 s
+  limits; on a fresh database (as in CI) they pass well inside.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

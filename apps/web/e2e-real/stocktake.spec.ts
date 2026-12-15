@@ -242,7 +242,8 @@ test('a checked-out asset found in its own room reads as checked out, found here
   await expect(tab).toContainText('1');
   await tab.click();
   const row = page.getByRole('row', { name: new RegExp(held.tag) });
-  await expect(row).toContainText(`Checked out to ${holderName}, due Jan 15, 2099`);
+  // the organisation's regional format (en-IN for organisations from before 0.8.0, ED-87)
+  await expect(row).toContainText(`Checked out to ${holderName}, due 15 Jan 2099`);
   await expect(row).toContainText(roomC.name);
   await page.getByRole('combobox', { name: `When finishing, ${held.tag}` }).click();
   await expect(page.getByRole('option', { name: 'Check in here' })).toBeVisible();

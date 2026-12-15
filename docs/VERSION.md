@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.0** (step 1 of the international plan: the organisation's country, week and financial year; billing details for any country with tax IDs; language and regional format for the organisation and each person; mails and invoices in the recipient's language; import and export in regional formats; prices per currency and the customer's choice of payment provider; the phone's texts in message files). Tag `v0.8.0`; see the entry below for the commit.
+**Current version: 0.8.1** (step 2 of the international plan: Hindi, Spanish, French and German as beta in the app, e-mails and invoices; the public website in five languages with live prices in the visitor's currency; Hindi invoices; the payments security review fixes and the GST rule of a payment; Account > Preferences). Tag `v0.8.1`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.1)
+## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 
 Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and German.
 

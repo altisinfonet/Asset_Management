@@ -211,8 +211,7 @@ export const paymentProvidersMessages = {
       warnings: {
         redundant:
           'Adds nothing: rule {position} above it already offers this provider for every checkout this rule matches.',
-        disabled:
-          'Skipped: {provider} is disabled, so it is not offered until you enable it.',
+        disabled: 'Skipped: {provider} is disabled, so it is not offered until you enable it.',
         thisProvider: 'this provider',
         unpriced:
           'Never used: there are no prices in {currency}, so no checkout is made in {currency}.',

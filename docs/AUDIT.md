@@ -5668,6 +5668,71 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   `plan.offer.auditRetention` and `operatorPlan.usage` insert the `plan.months` text as a value; `uiErrorText`'s plan
   sizes format in English. The new translations are drafts for the native review like the rest.
 
+### B.108 Arabic as a beta draft everywhere, and the last English leftovers of B.107 - 2026-12-15 (unreleased, in 0.8.2)
+
+- **Scope:** step 3 of plan decision 37, part 2 (after the right-to-left groundwork of B.106). (1) **English leftovers
+  of B.107**, fixed in English and in Hindi, Spanish, French and German: notification titles and bodies with a number
+  have plural forms picked by the named variable (`PLURAL_BY` of `notifications/templates.ts`: labels ready, days
+  overdue, items still checked out, export rows, data export days, failed webhook attempts, the digest's title and
+  "...and N more"); the support session's `{level}` and `{ends_at}` (`access` and `ends_at_iso` raw, written per
+  recipient: "read-only" / "changes allowed", the day and time in UTC in the recipient's format); the data export's
+  `{size}` and the storage notice's `{used}` / `{limit}` from raw bytes (`fileSizeText` decimal like the web's files
+  screens, "150 kB"; `storageText` binary like the plan pages), replacing the API's English `sizeText`; the English
+  fallbacks of `subscriptions.ts` ("unknown", "a file", "a virus", "your organisation", "an unexpected error.", "the end
+  of the grace period", "the end of the notice period") are catalogue texts (`notification.fallback.*`) filled only when
+  the value is missing; a missing plan name is left out (the sentence reads "the plan"). Web: `plan.retention.pending`,
+  `plan.offer.auditRetention`, `plan.warnings.audit_retention_reducing`, `operatorPlan.usage`, `usageUnlimited`,
+  `usagePending` and `retentionMonthsHint` are whole sentences with plural forms (`plan.months` removed in every
+  language); `uiErrorText`'s plan refusals write the size and the limit in the reader's format (`t` carries its
+  `locale` since 0.8.2, so the 86 callers are unchanged); `dashboard.stockPanel.inStock` has plural forms. (2)
+  **Arabic** (glossary [translations/glossary-ar.md](translations/glossary-ar.md), 115 entries with conventions, the six plural forms and
+  points for the reviewer): Modern Standard Arabic, masculine singular address, verbal-noun buttons, `٪`, Western
+  digits, Latin product, plan, tax and file-format names. Files and texts: web `locales/ar.json` 6,465 (5,817 English
+  keys; 162 plural texts in six forms), e-mails 108, notifications 135 (79 English keys, 14 plural texts), invoices 27,
+  phone `messages/ar.ts` 1,338 (1,186; 38 plural texts) with `ar.test.ts`, the phone's iOS texts `locales/ar.json` (one `locales` and one `infoPlist` key in
+  `app.json`, checked with a JSON parser and a key count), website `locales/ar.json` 403 (399). Registered: the three
+  API catalogue maps, `languages.ts` of the phone (`available: true`, `catalogue: ar`, `dir: 'rtl'`), the website's
+  `SITE_LANGUAGES`, `LANGUAGE_NAMES`, `CATALOGUES`, `OG_LOCALES`, `BETA_LANGUAGES` and `NUMBER_LOCALES` (`ar-AE`:
+  Western digits). Translated by 13 parallel drafts over chunks of the English sources, each validated with the
+  repository's checks plus no Latin `%` after a number and no Arabic-Indic digits; one term for the phone's "Me" tab
+  everywhere (`حسابي`).
+- **Looked at** (24 PNGs: the dashboard, the assets list, an asset page, the check-out dialog, Settings >
+  Organisation, Account > Preferences, Plan and billing, sign-in and the operator console at 1280 and 375 wide, light,
+  from the mock Playwright `rtl.spec.ts` now in the real Arabic catalogue; the website's home and pricing in Arabic at
+  1280 and 375; an Arabic invoice rendered with pdf.js), and **fixed**: (a) a cut-off English value in an Arabic row lost
+  its beginning ("…king station", "…ary > Main building > Storage"): `:where([dir='rtl'] .truncate)` gets
+  `unicode-bidi: plaintext` and stays right-aligned (zero specificity, so `text-center`/`text-end` still win); checked in
+  Chromium first, then on the dashboard; (b) amounts in US dollars read "$US 289.00" (`Intl`'s Arabic pattern writes
+  `289.00 US$` and the bidi algorithm moved the `$`): `formatCurrencyText` (packages/schemas) isolates a currency symbol
+  with letters left to right for a right-to-left locale, used by the translator's `formatCurrency` and `formatPrice`;
+  `currencyText` on the website; (c) on the invoice an English address line put its house number at the end ("Park
+  Street, Kolkata 700016 1"): `paragraphDirection` keeps a line without Arabic letters left to right, still aligned
+  right; (d) texts: "API: 600 طلب في الدقيقة" (a Latin word, colon and number make one left-to-right run) now "طلبات
+  API في الدقيقة: 600" (app and website), and "66 من 143 أصول" (plural noun only right for 3-10) now "66 من أصل 143 من
+  الأصول القابلة للاستخدام". Seen and correct: mirrored sidebar, tables, dialogs, chevrons; plural forms ("خلال 3
+  أيام", "تأخر 43 يومًا", "اثنان في المخزون"); `٪` in GST lines; codes, e-mails and URLs in order; no horizontal
+  overflow on the website at 375. Not translated by design: organisation data (status names, models, locations) and the
+  operator console's dates and country names, which follow the operator's English regional format.
+- **Verification:** `node scripts/ci/i18n-check.mjs` 0 problems in every set, each with `ar` (web, api-mail,
+  api-notifications, api-invoices, site); the phone's `check-i18n` (1,186 English texts) and `check-rtl` clean;
+  `rtl-check` clean (495 files); `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 tasks: API 1157 unit
+  tests, web 1621, site 192, mobile 532, schemas 57, ui-tokens 22, api-client 16. New tests: API notifications (plural
+  bodies in en/fr/de/es, the support level and end in en/de, sizes in fr/de, fallbacks), `fileSizeText` /
+  `storageText`, the Arabic invoice catalogue and `paragraphDirection`; web plan refusals in de-DE, the Arabic catalogue
+  loading and the sign-in page in Arabic; schemas `formatCurrencyText`; website Arabic pages, hreflang with `ar`, an
+  Arabic USD price; phone `ar.test.ts` (keys, six plural forms, placeholders, no Arabic-Indic digits or Latin `%`,
+  0/1/2/3/11/100 rendered) and Arabic resolving right to left from the server only. `app.json`: one `locales` and one
+  `infoPlist` key, valid JSON. Mock Playwright, the whole suite: 1,250 passed (10.0 min; `rtl.spec.ts` 6 in Arabic).
+  API e2e on an own stack (compose `-p atar`, ports 53041-53047, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV,
+  `down -v` after): direct 1375/1375 and through PgBouncer 1375/1375, `assert-no-skips` 0 skipped. `pnpm format:check`
+  clean; gitleaks on a clean `git archive HEAD` export: no leaks.
+- **Limits and follow-ups:** the phone's restart into right to left and its mirrored screens are covered only by jest
+  (fake `I18nManager`): try them on a real Android and iPhone before Arabic is switched on (FOUNDER-TODO). Texts whose
+  English has a bare number without plural forms (`{days}` in deletion notices, `{seconds}` of undo, "{n} rows" in a
+  few headers) read correctly only for some numbers in Arabic; the translators listed them; they need plural keys in
+  English. A sentence that starts with a Latin product word and a number can still form one left-to-right run; the
+  reviewer should watch for it. The Arabic texts are a draft for the native review.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

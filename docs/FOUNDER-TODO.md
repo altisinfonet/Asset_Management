@@ -210,6 +210,26 @@ The lawyer and the pictures take the longest.
       invoice PDF texts (`apps/api/src/billing/locales/de.json`; the titles keep "(TAX INVOICE)" because it is an
       Indian GST invoice); (5) the phone app; (6) the account deletion page (a legal draft, still marked as a draft).
       Corrections can be sent as a list of "screen, current text, better text"; I apply them.
+- [ ] **Try the phone's right-to-left switch on a real Android and a real iPhone BEFORE switching Arabic on**
+      (0.8.2, AUDIT B.106/B.108; it is only covered by tests with a fake `I18nManager`). With a development or
+      TestFlight/internal build: switch Arabic on as beta in the operator console, choose العربية on Account >
+      Preferences (web), then open the phone app signed in as that person. Check: (1) the app restarts once by itself
+      and comes back mirrored (tab bar order, back arrows, lists), and does not restart again; (2) choose English again
+      on the web: the app restarts once and is left to right; (3) Home, Scan (the camera frame is NOT mirrored), an
+      asset, check-out, a stocktake count, the retry queue, Me; (4) the iOS camera permission text in Arabic (set the
+      iPhone's language to Arabic, or the app's own language in iOS Settings). Send screenshots of anything that looks
+      wrong.
+- [ ] **A native Arabic reviewer** (0.8.2, the Arabic draft is in; Modern Standard Arabic, ideally someone who uses
+      business software in Arabic at work, from the Gulf, the Levant or North Africa). What to review, in this order:
+      (1) the glossary [translations/glossary-ar.md](translations/glossary-ar.md) and its "For the reviewer" points
+      (أصل for asset, رمز الأصل for asset tag, تسليم / إرجاع for check out / check in, العهدة for custody, الحالة
+      المادية for condition, الجرد, مقعد for a licence seat, الخطة, المؤسسة; masculine singular address); a change there
+      I apply everywhere at once; (2) the plural forms of the visible counts (dashboard, assets list, stocktake, the
+      bell); (3) the web app with Arabic switched on as beta (dashboard, assets, an asset, check-out, Settings >
+      Organisation, Account > Preferences, Plan and billing, sign-in, the operator console); (4) the e-mails, the
+      notifications and one invoice PDF in Arabic (ask your accountant whether the Arabic GST invoice should also carry
+      the English title); (5) the phone app; (6) the website's `/ar/` pages and the legal drafts. Corrections as a list
+      of "screen, current text, better text"; then untick **Beta** for Arabic.
 - [ ] **A Paddle account** (step 4, Merchant of Record for customers outside India). Paddle approves only a live
       public website with prices, terms of service, a privacy policy and a refund policy: open it once the website is
       online.

@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OutboxDelivery } from '../outbox/index.js';
 import { FakeNotifier } from '../ports/fakes.js';
 import type { Tx } from '../tenancy/index.js';
-import { payloadUser } from './recipients.js';
+import { ORG_ONLY_PERMISSIONS } from '../auth/index.js';
+import { payloadUser, usersWithPermission } from './recipients.js';
 import { NotificationSubscribers } from './subscribers.js';
-import { NOTIFICATION_SUBSCRIPTIONS, type Subscription } from './subscriptions.js';
+import { NOTIFICATION_SUBSCRIPTIONS, type Subscription, webhookHost } from './subscriptions.js';
 import {
   CATALOGUES,
   en,
@@ -306,6 +307,87 @@ describe('NotificationSubscribers.handle', () => {
       ]),
     );
     expect(orgWide.requests[0]).toMatchObject({ recipients: [USER] });
+  });
+
+  // security review 2026-12-16 (AUDIT B.109): a subject that is not location-bound
+  it('tells a location-scoped user about an organisation-wide subject only when addressed personally', async () => {
+    const aboutWebhook = (recipients: Subscription['recipients']) =>
+      sub({
+        recipients,
+        describe: () =>
+          Promise.resolve({ vars: {}, entity: { type: 'webhook_endpoint', id: USER } }),
+      });
+    const scopedAdmin = [{ user_id: USER, scope_type: 'location', scope_location_id: SITE }];
+    const holders = notifier();
+    await subscribers(holders).handle(
+      aboutWebhook(() => Promise.resolve([USER])),
+      delivery(),
+      txWith(null, scopedAdmin),
+    );
+    expect(holders.requests).toEqual([]);
+
+    const own = notifier();
+    await subscribers(own).handle(
+      aboutWebhook(payloadUser('uploaded_by')),
+      delivery(),
+      txWith(null, scopedAdmin),
+    );
+    expect(own.requests[0]).toMatchObject({ recipients: [USER] });
+
+    // re-addressed to a role by an administrator: never personal
+    const readdressed = notifier();
+    const roleTx = txWith({ enabled: true, recipient_roles: ['tenant_admin'] }, scopedAdmin);
+    Object.assign(roleTx, { $queryRaw: vi.fn().mockResolvedValue([{ id: USER }]) });
+    await subscribers(readdressed).handle(
+      { ...aboutWebhook(payloadUser('uploaded_by')), type: 'license.expiring' },
+      delivery(),
+      roleTx,
+    );
+    expect(readdressed.requests).toEqual([]);
+
+    const orgWide = notifier();
+    await subscribers(orgWide).handle(
+      aboutWebhook(() => Promise.resolve([USER])),
+      delivery(),
+      txWith(null, [{ user_id: USER, scope_type: 'tenant', scope_location_id: null }]),
+    );
+    expect(orgWide.requests[0]).toMatchObject({ recipients: [USER] });
+  });
+});
+
+describe('holders of a permission (security review 2026-12-16, AUDIT B.109)', () => {
+  const tx = (rows: Array<{ id: string; permissions: string[]; scope_type: string }>) =>
+    ({ $queryRaw: vi.fn().mockResolvedValue(rows) }) as unknown as Tx;
+  const LOC_ADMIN = '0192a000-0000-7000-8000-000000000002';
+  const rows = [
+    { id: USER, permissions: ['*'], scope_type: 'tenant' },
+    { id: LOC_ADMIN, permissions: ['*'], scope_type: 'location' },
+  ];
+
+  it('a location-scoped grant never holds an organisation-only permission', async () => {
+    for (const permission of ORG_ONLY_PERMISSIONS) {
+      expect(await usersWithPermission(tx(rows), permission), permission).toEqual([USER]);
+    }
+  });
+
+  it('a location-scoped grant holds the permissions a site can bound', async () => {
+    expect((await usersWithPermission(tx(rows), 'consumable:manage')).sort()).toEqual(
+      [USER, LOC_ADMIN].sort(),
+    );
+    expect(
+      await usersWithPermission(
+        tx([{ id: LOC_ADMIN, permissions: ['user:*'], scope_type: 'location' }]),
+        'user:manage',
+      ),
+    ).toEqual([]);
+  });
+
+  it('the webhook notification names the host of the URL only', () => {
+    expect(webhookHost('https://hooks.example.com:8443/services/abc?token=x')).toBe(
+      'hooks.example.com:8443',
+    );
+    expect(webhookHost('https://user:pw@hooks.example.com/x')).toBe('hooks.example.com');
+    expect(webhookHost('not a url')).toBe('');
   });
 });
 

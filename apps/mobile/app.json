@@ -12,7 +12,13 @@
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true
       }
+    },
+    "locales": {
+      "hi": "./locales/hi.json"
     },
     "android": {
       "package": "app.assettracker.mobile",

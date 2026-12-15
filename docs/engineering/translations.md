@@ -78,6 +78,17 @@ changes meaning, change the key (or delete the translations of it) so the check 
 Switching a language off hides it at once; people who chose it read their organisation's language (else English) and
 keep their choice for when it comes back.
 
+## Status of each language
+
+| Language | Web | E-mails, notifications, invoice | Phone (texts, iPhone permission texts) | Glossary | Review |
+| --- | --- | --- | --- | --- | --- |
+| `en` English | source | source | source | | |
+| `hi` Hindi | draft (0.8.1) | draft (0.8.1); the PDF needs the Devanagari font | draft (0.8.1) | [glossary-hi.md](../translations/glossary-hi.md) | waiting for a native speaker: offer as beta only |
+| `es` Spanish | | | | | |
+| `fr` French | | | | | |
+| `de` German | | | | | |
+| `ar` Arabic | | | | | step 3 (right to left) |
+
 ## Regional formats are not languages
 
 How dates and numbers are written follows the **regional format** (a BCP 47 tag such as `en-IN`, `de-DE`; the list is

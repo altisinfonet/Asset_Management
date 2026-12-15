@@ -44,6 +44,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.1)
+
+### Added
+
+- **Hindi (beta)** (step 2 of the international plan, plan decision 37): a first draft of every text in Hindi, to be
+  reviewed by a native speaker: the web app (`apps/web/src/i18n/locales/hi.json`, 5,786 texts), the e-mails (107),
+  the notifications (45), the GST invoice and credit note (27) and the phone app (`apps/mobile/src/i18n/messages/hi.ts`,
+  1,175), plus the iPhone's camera and photo permission texts (`apps/mobile/locales/hi.json`). Polite आप form, the
+  English IT words Indian software keeps (QR, API, CSV, GST, UPI, PDF), one glossary of about 110 terms for all of them
+  ([translations/glossary-hi.md](translations/glossary-hi.md)). Nothing changes until the operator offers Hindi in
+  **Languages** (as beta). The Hindi invoice PDF needs the embedded Devanagari font (built separately); do not offer
+  Hindi before it is released.
+
+### Changed
+
+- **Phone:** the app's language is the server's (`effective_language` of `Me`, only a language the operator switched
+  on), else English; the phone's own language no longer picks the texts (signed out: English), only the regional
+  format.
+
 ## 0.8.0 - 2026-12-15 - International foundations
 
 ### Added

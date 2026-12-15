@@ -1,3 +1,4 @@
+import hi from './locales/hi.json' with { type: 'json' };
 /**
  * Message catalogues for transactional mail (M1-PLAT-09). English only in M1, but the mechanism is
  * the final one: a catalogue per locale, keys looked up with fallback locale -> language -> `en`,
@@ -162,7 +163,7 @@ export const en: Catalogue = {
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */
-export const CATALOGUES: Record<string, Catalogue> = { en };
+export const CATALOGUES: Record<string, Catalogue> = { en, hi };
 
 export const DEFAULT_LOCALE = 'en';
 

@@ -76,7 +76,10 @@ describe('notification types and texts (M2-NOT-01)', () => {
     expect(t.body).toContain('Eicar');
     const blank = renderNotification('asset.checked_out', 'en', { asset: 'LAP-1' });
     expect(blank.body).toBe('LAP-1 is now assigned to you.');
-    expect(Object.keys(CATALOGUES)).toEqual(['en']);
+    expect(Object.keys(CATALOGUES)).toContain('en');
+    expect(renderNotification('asset.checked_out', 'hi-IN', { asset: 'LAP-1' }).title).toBe(
+      'LAP-1 आपको जारी किया गया',
+    );
     expect(renderMore('en', 12)).toContain('12 more');
   });
 

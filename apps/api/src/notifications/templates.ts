@@ -1,4 +1,5 @@
 import type { NotificationType } from './types.js';
+import hi from './locales/hi.json' with { type: 'json' };
 
 /**
  * Notification texts (M2-NOT-01): the in-app title and body of every type, from a message catalogue
@@ -94,7 +95,7 @@ export const en: Catalogue = {
   'notification.digest.more': '...and {count} more. Open the notification bell to see them all.',
 };
 
-export const CATALOGUES: Record<string, Catalogue> = { en };
+export const CATALOGUES: Record<string, Catalogue> = { en, hi };
 export const DEFAULT_LOCALE = 'en';
 
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;

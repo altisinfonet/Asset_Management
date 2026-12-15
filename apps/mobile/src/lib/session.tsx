@@ -29,7 +29,7 @@ import {
 } from './auth-client';
 import { type AppServer, appServer, configuredServerUrl } from './config';
 import { forgetSummaries } from './home-summary';
-import { applyMe, t } from '@/i18n';
+import { applyMe, syncLayoutDirection, t } from '@/i18n';
 import { effectiveZone, setTimeZones } from './time-zone';
 import { forgetLabels } from './label-names';
 import { problemOf } from './problem';
@@ -234,6 +234,12 @@ export function SessionProvider({
     });
     return () => subscription.remove();
   }, []);
+
+  // Signed out the app is in English, left to right: an Arabic layout (step 3) goes back with one reload. Not while
+  // loading or switching organisation (the language is not known then); with a `Me`, `applyMe` sets the direction.
+  useEffect(() => {
+    if (phase === 'sign-in') void syncLayoutDirection('ltr');
+  }, [phase]);
 
   // Start: the stored tokens decide the first screen.
   useEffect(() => {

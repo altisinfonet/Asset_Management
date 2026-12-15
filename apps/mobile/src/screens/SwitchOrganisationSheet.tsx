@@ -180,8 +180,8 @@ export function SwitchOrganisationSheet({
             style={{
               position: 'absolute',
               top: 0,
-              left: 0,
-              right: 0,
+              start: 0,
+              end: 0,
               bottom: 0,
               backgroundColor: alpha(t.colors.scrim, 0.6),
             }}
@@ -191,8 +191,8 @@ export function SwitchOrganisationSheet({
             style={{
               maxHeight: Math.round(screen.height * SHEET_MAX_HEIGHT),
               backgroundColor: t.colors.surface,
-              borderTopLeftRadius: t.radius.sheet,
-              borderTopRightRadius: t.radius.sheet,
+              borderTopStartRadius: t.radius.sheet,
+              borderTopEndRadius: t.radius.sheet,
               borderTopWidth: 1,
               borderColor: t.colors.border,
               paddingTop: 10,
@@ -213,8 +213,8 @@ export function SwitchOrganisationSheet({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: t.space[2],
-                paddingLeft: t.space[5],
-                paddingRight: t.space[2],
+                paddingStart: t.space[5],
+                paddingEnd: t.space[2],
                 paddingTop: t.space[2],
               }}
             >

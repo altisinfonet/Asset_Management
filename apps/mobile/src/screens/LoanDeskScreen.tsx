@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { isOtherDone } from '@/lib/actions';
-import { useI18n } from '@/i18n';
+import { ltrIsolate, useI18n } from '@/i18n';
 import { type Choice, searchPeople } from '@/lib/custody-api';
 import {
   defaultDueDate,
@@ -542,7 +542,7 @@ export function LoanDeskScreen({
                 <ListItem
                   key={p.id}
                   title={p.display_name}
-                  subtitle={p.email ?? p.employee_ref ?? null}
+                  subtitle={ltrIsolate(p.email ?? p.employee_ref ?? '') || null}
                   trailing={i18n.t('loans.desk.borrower.choose')}
                   onPress={() => choosePerson(p)}
                   testID={`borrower-candidate-${p.id}`}

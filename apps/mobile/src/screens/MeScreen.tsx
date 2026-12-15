@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useI18n } from '@/i18n';
+import { ltrIsolate, useI18n } from '@/i18n';
 import { useAppUpdate } from '@/lib/app-update';
 import type {
   DeletionPreview,
@@ -123,7 +123,7 @@ export function MeScreen({
         </Text>
         {me?.user.email ? (
           <Text muted variant="caption" style={{ textAlign: 'center' }}>
-            {me.user.email}
+            {ltrIsolate(me.user.email)}
           </Text>
         ) : null}
         {me ? (

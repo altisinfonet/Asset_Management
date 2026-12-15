@@ -107,8 +107,8 @@ export function SearchPicker({
             gap: t.space[2],
             flexWrap: 'wrap',
             minHeight: t.size.input,
-            paddingLeft: t.space[4],
-            paddingRight: t.space[1],
+            paddingStart: t.space[4],
+            paddingEnd: t.space[1],
             paddingVertical: t.space[1],
             backgroundColor: t.colors.sunken,
             borderColor: t.colors.borderStrong,
@@ -155,8 +155,8 @@ export function SearchPicker({
                 alignItems: 'center',
                 gap: 6,
                 minHeight: REMOVE_TARGET,
-                paddingLeft: t.space[2],
-                paddingRight: t.space[3],
+                paddingStart: t.space[2],
+                paddingEnd: t.space[3],
                 borderRadius: t.radius.full,
                 borderWidth: 1.5,
                 borderColor: t.colors.borderStrong,
@@ -211,13 +211,13 @@ export function SearchPicker({
               borderColor: error ? t.colors.danger.text : t.colors.borderStrong,
               borderWidth: 1.5,
               borderRadius: t.radius.button,
-              paddingLeft: 44,
-              paddingRight: t.space[4],
+              paddingStart: 44,
+              paddingEnd: t.space[4],
               paddingVertical: t.space[3],
             },
           ]}
         />
-        <View pointerEvents="none" style={{ position: 'absolute', left: 14 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', start: 14 }}>
           <Icon name="search" size={20} color={t.colors.muted} />
         </View>
       </View>

@@ -10,6 +10,13 @@ import { problem } from '../platform/index.js';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
 import { Prisma } from '../tenancy/index.js';
 import { invoiceTexts } from './invoice-texts.js';
+import {
+  printable,
+  registerPdfFonts,
+  scriptOfLanguage,
+  writeText,
+  type WriteOptions,
+} from './pdf-fonts.js';
 import { ControlPlaneMailer } from './control-plane-mailer.js';
 import {
   documentNumber,
@@ -110,7 +117,7 @@ export interface InvoiceInput {
  * Our GST tax invoices and credit notes (ED-85). One invoice per successful payment, numbered in a consecutive series
  * per financial year: the number is taken from `identity.invoice_series` INSIDE the transaction that records the
  * payment (the series row stays locked until it commits; a rolled-back transaction gives the number back), so the
- * series has no gap and no duplicate under concurrency. The PDF (pdfkit, standard fonts) is rendered after the commit,
+ * series has no gap and no duplicate under concurrency. The PDF (pdfkit, embedded Noto fonts) is rendered after the commit,
  * stored under `tenants/<BILLING_DOCUMENTS_OWNER>/<year>/<id>.pdf` (no organisation's prefix) and mailed; a failed render or mail is retried by the
  * renewal job (`pdf_key` / `emailed_at` still empty) and the download renders it again when missing.
  */
@@ -361,24 +368,30 @@ export class InvoiceService {
   }
 }
 
-/** The GST tax invoice (or credit note) as a one-page A4 PDF. Pure apart from pdfkit; standard fonts (WinAnsi). */
+/**
+ * The GST tax invoice (or credit note) as a one-page A4 PDF. Pure apart from pdfkit. 0.8.1: the embedded Noto fonts
+ * (pdf-fonts.ts), so a Hindi document and any name in Latin, Greek, Cyrillic or Devanagari script print as text.
+ */
 export async function renderInvoicePdf(
   inv: InvoiceRow,
   regional: { language?: string | null; locale?: string | null } = {},
 ): Promise<Buffer> {
   // ED-87: the texts in the organisation's language, days and amounts in its regional format
   const t = invoiceTexts(regional.language);
+  const base = scriptOfLanguage(regional.language);
   const money = (minor: number, currency: string) => mailMoney(minor, currency, regional.locale);
   const doc = new PDFDocument({
     size: 'A4',
     margin: 50,
     compress: true,
+    lang: (regional.language ?? 'en').toLowerCase(),
     info: {
       Title: t(inv.kind === 'credit_note' ? 'meta.credit' : 'meta.invoice', { number: inv.number }),
       Producer: 'Asset Tracker',
       Creator: 'Asset Tracker',
     },
   });
+  registerPdfFonts(doc);
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));
   const finished = new Promise<void>((resolve, reject) => {
@@ -386,19 +399,22 @@ export async function renderInvoicePdf(
     doc.on('error', reject);
   });
   const credit = inv.kind === 'credit_note';
-  const ascii = (s: string | null | undefined) => (s ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+  const write = (text: string, options?: WriteOptions) => writeText(doc, text, base, options);
+  const bold = (text: string, options?: WriteOptions) =>
+    writeText(doc, text, base, { ...options, bold: true });
   const day = (d: Date | null) => (d ? mailDate(d, regional.locale) : '');
-  doc
-    .font('Helvetica-Bold')
-    .fontSize(16)
-    .text(t(credit ? 'title.credit' : 'title.invoice'), { align: 'right' });
-  doc.font('Helvetica').fontSize(9).text(t('original'), { align: 'right' });
+  doc.fontSize(16);
+  bold(t(credit ? 'title.credit' : 'title.invoice'), { align: 'right' });
+  doc.fontSize(9);
+  write(t('original'), { align: 'right' });
   doc.moveDown();
-  doc.font('Helvetica-Bold').fontSize(11).text(ascii(inv.supplier.legal_name));
-  doc.font('Helvetica').fontSize(9).text(ascii(inv.supplier.address));
-  doc.text(t('gstin', { gstin: inv.supplier.gstin ?? t('gstin.unset') }));
+  doc.fontSize(11);
+  bold(printable(inv.supplier.legal_name));
+  doc.fontSize(9);
+  write(printable(inv.supplier.address));
+  write(t('gstin', { gstin: inv.supplier.gstin ?? t('gstin.unset') }));
   if (inv.supplier.state_code) {
-    doc.text(
+    write(
       t('state', {
         name: GST_STATES[inv.supplier.state_code] ?? '',
         code: inv.supplier.state_code,
@@ -406,31 +422,28 @@ export async function renderInvoicePdf(
     );
   }
   doc.moveDown();
-  doc
-    .font('Helvetica-Bold')
-    .text(t(credit ? 'number.credit' : 'number.invoice', { number: inv.number }));
-  doc.font('Helvetica').text(t('issued', { day: day(inv.issued_on) }));
-  doc.text(t('place-of-supply', { place: ascii(inv.place_of_supply) }));
-  doc.text(t('reverse-charge'));
+  bold(t(credit ? 'number.credit' : 'number.invoice', { number: inv.number }));
+  write(t('issued', { day: day(inv.issued_on) }));
+  write(t('place-of-supply', { place: printable(inv.place_of_supply) }));
+  write(t('reverse-charge'));
   doc.moveDown();
-  doc.font('Helvetica-Bold').text(t('bill-to'));
+  bold(t('bill-to'));
   const c = inv.customer;
-  doc.font('Helvetica').text(ascii(c.legal_name));
+  write(printable(c.legal_name));
   for (const line of [
     c.address_line1,
     c.address_line2,
     [c.city, c.postal_code].filter(Boolean).join(' '),
   ]) {
-    if (line) doc.text(ascii(line));
+    if (line) write(printable(line));
   }
-  if (c.state_code)
-    doc.text(t('state', { name: GST_STATES[c.state_code] ?? '', code: c.state_code }));
-  if (c.country && c.country !== 'IN') doc.text(t('country', { country: c.country }));
-  doc.text(t('gstin', { gstin: c.gstin ?? t('gstin.unregistered') }));
+  if (c.state_code) write(t('state', { name: GST_STATES[c.state_code] ?? '', code: c.state_code }));
+  if (c.country && c.country !== 'IN') write(t('country', { country: c.country }));
+  write(t('gstin', { gstin: c.gstin ?? t('gstin.unregistered') }));
   doc.moveDown();
   const rows: Array<[string, string]> = [
     [
-      t('line', { description: ascii(inv.description), sac: inv.sac }),
+      t('line', { description: printable(inv.description), sac: inv.sac }),
       money(n(inv.amount_taxable), inv.currency),
     ],
   ];
@@ -447,8 +460,10 @@ export async function renderInvoicePdf(
   const w = doc.page.width - 100;
   for (const [label, value] of rows) {
     const y = doc.y;
-    doc.font('Helvetica').text(label, x, y, { width: w - 130 });
-    doc.text(value, x + w - 130, y, { width: 130, align: 'right' });
+    write(label, { x, y, width: w - 130 });
+    const after = doc.y;
+    write(value, { x: x + w - 130, y, width: 130, align: 'right' });
+    doc.y = Math.max(after, doc.y);
     doc.moveDown(0.4);
   }
   const y = doc.y + 4;
@@ -458,19 +473,19 @@ export async function renderInvoicePdf(
     .stroke();
   doc.moveDown(0.6);
   const ty = doc.y;
-  doc
-    .font('Helvetica-Bold')
-    .text(t(credit ? 'total.credit' : 'total.invoice'), x, ty, { width: w - 130 });
-  doc.text(money(n(inv.amount_total), inv.currency), x + w - 130, ty, {
+  bold(t(credit ? 'total.credit' : 'total.invoice'), { x, y: ty, width: w - 130 });
+  bold(money(n(inv.amount_total), inv.currency), {
+    x: x + w - 130,
+    y: ty,
     width: 130,
     align: 'right',
   });
   doc.moveDown(2);
-  doc.font('Helvetica').fontSize(8);
-  doc.text(t(credit ? 'note.credit' : 'note.invoice'), x, doc.y, { width: w });
+  doc.fontSize(8);
+  write(t(credit ? 'note.credit' : 'note.invoice'), { x, y: doc.y, width: w });
   doc.moveDown(2);
-  doc.text(t('for', { supplier: ascii(inv.supplier.legal_name) }), { width: w, align: 'right' });
-  doc.text(t('signatory'), { width: w, align: 'right' });
+  write(t('for', { supplier: printable(inv.supplier.legal_name) }), { width: w, align: 'right' });
+  write(t('signatory'), { width: w, align: 'right' });
   doc.end();
   await finished;
   return Buffer.concat(chunks);

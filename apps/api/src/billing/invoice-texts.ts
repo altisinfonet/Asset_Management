@@ -1,8 +1,9 @@
 /**
  * ED-87: the texts of our GST tax invoice and credit note PDFs, a catalogue per language like the mails'
  * (`mail/i18n.ts`). English is the only one for now; a missing key falls back to English. A new language is a new
- * catalogue in {@link INVOICE_CATALOGUES}, no code change. (The PDF uses the standard PDF fonts, Latin-1 only: Hindi
- * and Arabic need an embedded font before their catalogues are added; see docs/engineering/translations.md.)
+ * catalogue in {@link INVOICE_CATALOGUES}, no code change. (0.8.1: the PDF embeds Noto Sans and Noto Sans Devanagari,
+ * pdf-fonts.ts, so Hindi prints; Arabic still needs its font and right-to-left reordering; see
+ * docs/engineering/translations.md.)
  */
 export type InvoiceCatalogue = Record<string, string>;
 

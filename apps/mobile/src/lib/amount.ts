@@ -58,7 +58,9 @@ export function separators(locale: string): Separators {
       if (decimal)
         return { decimal, group: normaliseSpace(group ?? (decimal === ',' ? '.' : ',')) };
     }
-    const marks = [...format.format(12345.6).replace(DIGITS, '')].filter((c) => !/[\u200e\u200f\u061c]/.test(c));
+    const marks = [...format.format(12345.6).replace(DIGITS, '')].filter(
+      (c) => !/[\u200e\u200f\u061c]/.test(c),
+    );
     if (marks.length >= 2)
       return { group: normaliseSpace(marks[0]!), decimal: marks[marks.length - 1]! };
     if (marks.length === 1) {

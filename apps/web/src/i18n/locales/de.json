@@ -1618,6 +1618,7 @@
     },
     "scanInfected": "In dieser Datei wurde ein Virus gefunden, daher wurde sie abgelehnt.",
     "scanInfectedNamed": "In dieser Datei wurde ein Virus gefunden ({name}), daher wurde sie abgelehnt.",
+    "scanUncheckable": "Diese Datei konnte nicht vollständig geprüft werden (zu tief verschachtelt, zu viele Teile, zu groß oder verschlüsselt), daher wurde sie abgelehnt.",
     "scanError": "Diese Datei konnte nicht geprüft werden und kann daher nicht verwendet werden.",
     "scanErrorNamed": "Diese Datei konnte nicht geprüft werden ({reason}) und kann daher nicht verwendet werden.",
     "uploads": "Uploads",

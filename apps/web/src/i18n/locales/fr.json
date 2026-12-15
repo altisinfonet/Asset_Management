@@ -1671,6 +1671,7 @@
     },
     "scanInfected": "Un virus a été détecté dans ce fichier, il a donc été rejeté.",
     "scanInfectedNamed": "Un virus a été détecté dans ce fichier ({name}), il a donc été rejeté.",
+    "scanUncheckable": "Ce fichier n'a pas pu être vérifié jusqu'au bout (trop d'imbrications, trop d'éléments, trop volumineux ou chiffré), il a donc été rejeté.",
     "scanError": "Ce fichier n'a pas pu être analysé, il ne peut donc pas être utilisé.",
     "scanErrorNamed": "Ce fichier n'a pas pu être analysé ({reason}), il ne peut donc pas être utilisé.",
     "uploads": "Envois",

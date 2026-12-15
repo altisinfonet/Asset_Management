@@ -1671,6 +1671,7 @@
     },
     "scanInfected": "Se encontró un virus en este archivo, por lo que se rechazó.",
     "scanInfectedNamed": "Se encontró un virus en este archivo ({name}), por lo que se rechazó.",
+    "scanUncheckable": "No se pudo revisar este archivo hasta el final (demasiado anidado, demasiadas partes, demasiado grande o cifrado), así que se rechazó.",
     "scanError": "No se pudo analizar este archivo, por lo que no se puede usar.",
     "scanErrorNamed": "No se pudo analizar este archivo ({reason}), por lo que no se puede usar.",
     "uploads": "Subidas",

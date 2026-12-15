@@ -244,8 +244,12 @@ describe('Billing details for any country (ED-86)', () => {
     expect(await within(card).findByText('This is not a valid EU VAT number.')).toBeVisible();
     await user.clear(vat);
     await user.type(vat, '123 456 789');
+    // ED-88: the payer's country decides the plan's currency and the providers of Pay with: the plan is read again
+    const planReads = vi.spyOn(planApi, 'get');
     await user.click(within(card).getByRole('button', { name: 'Save billing details' }));
     expect(await screen.findByText('Billing details saved.')).toBeVisible();
+    await waitFor(() => expect(planReads).toHaveBeenCalled());
+    planReads.mockRestore();
     expect(await planApi.billingDetails()).toMatchObject({
       country: 'DE',
       legal_name: 'Grünwald Schulverbund e.V.',

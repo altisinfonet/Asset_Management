@@ -77,7 +77,45 @@ provider is no longer needed for customers abroad and stays "Coming soon".
 - **Tax IDs:** besides the Indian GSTIN, a customer can enter their VAT number or other tax ID (the Merchant of Record
   uses it for business customers).
 
-### 2.6 Phone app stores
+### 2.6 The organisation: its country and its details
+
+Researched 2026-12-15 (how Paddle, Stripe and workspace products such as Zoho and SmartSuite do it; web.dev and W3C
+guidance on international addresses). The common pattern is two separate sets of details: **how the organisation
+works** (used every day, by everybody) and **who pays** (used only for billing and tax).
+
+**How the organisation works** (Settings > Organisation; asked once in the set-up guide):
+
+| Setting | Why | Default |
+| --- | --- | --- |
+| **Country** (new) | Starting point for every other default below; shown to the operator | From the browser at sign-up |
+| Time zone (0.6.9) | Today, overdue, reports, reminder e-mails | From the browser |
+| **Language** (new) | The organisation's default; each person can choose their own | From the browser |
+| **Date and number format** (new) | 15/12/2026 or 12/15/2026, 1,234.50 or 1.234,50: follows a regional format such as English (India) or German (Germany), each person can override | From the country and language |
+| **First day of the week** (new) | Calendars and weekly reports | Monday, Sunday in the US and a few others |
+| **Financial year start** (new) | Depreciation and yearly reports: India and the UK start in April, Australia in July, most countries in January | From the country |
+| Currency of asset values (exists) | Purchase prices and depreciation (not the plan's price) | From the country |
+
+Each person keeps their own language, regional format and time zone (as for time zones since 0.6.9). Changing any of
+these never changes stored data. Sites in other countries keep their own address (a location already has one); a
+time zone per site is a later option.
+
+**Who pays** (Settings > Plan and billing > Billing details; asked at the first payment):
+
+- **Country** of the paying entity: it decides the currency of the plan price, the tax and which payment providers
+  are offered. It can differ from the organisation's country (a school group paid by its head office abroad).
+- **Address in that country's shape:** one or two street lines, city, postal code, and the state, province or region
+  only where that country uses one (India, the US, Canada, Australia, Brazil, ...), with that country's words
+  ("PIN code", "ZIP code", "postcode"). Any alphabet is accepted, no Latin-only checks.
+- **Tax ID with its type:** GSTIN in India (checked as today), EU VAT number, UK VAT, Australian ABN, Canadian GST/HST
+  and so on; optional for people and schools without one. Outside India the Merchant of Record checks it and applies
+  the reverse charge for businesses.
+- Legal name, invoice e-mail and mobile number (as today).
+- **India** keeps today's form (state for CGST + SGST or IGST). **Outside India** the Merchant of Record's checkout
+  also asks for what it needs (at least the country, and the postal code in some countries) and issues the invoice.
+
+The operator console shows each organisation's country and paying country, and its filters gain both.
+
+### 2.7 Phone app stores
 
 The App Store and Google Play listings, screenshots and descriptions in every language.
 
@@ -85,7 +123,7 @@ The App Store and Google Play listings, screenshots and descriptions in every la
 
 | Step | Version | What | Needs from the founder |
 | --- | --- | --- | --- |
-| 1 | 0.8.0 | **Foundations:** the language setting on web and phone; the phone's texts moved into message files; the CI check; prices per currency in the console; the customer's choice of provider; import and export with other number and date formats. Everything still in English. | Nothing |
+| 1 | 0.8.0 | **Foundations:** the organisation's country, language, regional format, first day of the week and financial year (2.6); billing details for any country with tax IDs; the language setting on web and phone; the phone's texts moved into message files; the CI check; prices per currency in the console; the customer's choice of provider; import and export with other number and date formats. Everything still in English. | Nothing |
 | 2 | 0.8.x | **Hindi, Spanish, French and German** on the web, the phone, the e-mails, the invoices and the website (machine draft, marked "beta" until reviewed). | A native-speaker reviewer per language |
 | 3 | 0.8.x | **Arabic and right-to-left** layouts on the web and the phone. | An Arabic reviewer |
 | 4 | 0.9.0 | **Merchant of Record** for customers outside India (Paddle first): checkout, its webhooks, our plan following its subscription, refunds from the console. | A Paddle account (it needs the public website with prices, terms and a refund policy before it approves us) |

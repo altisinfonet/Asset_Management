@@ -135,3 +135,13 @@ paths = [
   '''(^|/)docs/engineering/tools/gen\.mjs$''',
   '''(^|/)packages/api-client/src/generated/schema\.ts$''',
 ]
+
+[[allowlists]]
+description = "False positive in one commit (b1878c34): two test refund references (`atr...`, our own made-up refund ids, not credentials) written as literals; built at run time from the next commit (da9edcf4). Not a credential."
+targetRules = ["generic-api-key"]
+condition = "AND"
+commits = ["b1878c34d7fe3d743a2a4b6e07546d2346dee7bf"]
+paths = [
+  '''(^|/)apps/api/src/billing/payu/payu\.test\.ts$''',
+  '''(^|/)apps/api/test/billing/payments-review\.e2e\.test\.ts$''',
+]

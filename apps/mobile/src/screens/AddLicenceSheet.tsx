@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import {
   expiryBadge,
   expiryState,
@@ -59,6 +60,7 @@ export function AddLicenceSheet({
   onClose: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -167,8 +169,8 @@ export function AddLicenceSheet({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Closes Add licence"
+            accessibilityLabel={i18n.t('licences.add.close')}
+            accessibilityHint={i18n.t('licences.add.closeHint')}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
             onPress={close}
@@ -218,11 +220,11 @@ export function AddLicenceSheet({
                 testID="licence-sheet-title"
                 style={[t.text.title, t.font.semibold, { flex: 1, color: t.colors.text }]}
               >
-                Add licence
+                {i18n.t('licences.add.title')}
               </RNText>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={i18n.t('licences.add.close')}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 onPress={close}
@@ -252,12 +254,12 @@ export function AddLicenceSheet({
             >
               <Text muted variant="caption">
                 {holder.type === 'asset'
-                  ? `A seat for the asset ${holder.label}`
-                  : `A seat for ${holder.label}`}
+                  ? i18n.t('licences.add.seatForAsset', { holder: holder.label })
+                  : i18n.t('licences.add.seatFor', { holder: holder.label })}
               </Text>
               <TextField
-                label="Search licences"
-                placeholder="Product, order number or licensed to"
+                label={i18n.t('licences.add.search')}
+                placeholder={i18n.t('licences.add.searchPlaceholder')}
                 value={query}
                 onChangeText={(v) => {
                   setQuery(v);
@@ -274,16 +276,16 @@ export function AddLicenceSheet({
               ) : null}
               {failed ? (
                 <Banner tone="warning" testID="licence-sheet-failed">
-                  The licences could not be searched. Check the connection and try again.
+                  {i18n.t('licences.add.searchFailed')}
                 </Banner>
               ) : results === null ? (
                 <ActivityIndicator
-                  accessibilityLabel="Searching the licences"
+                  accessibilityLabel={i18n.t('licences.add.searching')}
                   color={t.colors.primary.solid}
                 />
               ) : results.length === 0 ? (
                 <Text muted testID="licence-sheet-empty">
-                  No licence matches.
+                  {i18n.t('licences.add.noMatch')}
                 </Text>
               ) : (
                 <View accessibilityRole="list">
@@ -304,18 +306,27 @@ export function AddLicenceSheet({
                 </View>
               )}
               <Button
-                label={chosen ? `Give a seat to ${holder.label}` : 'Choose a licence'}
+                label={
+                  chosen
+                    ? i18n.t('licences.add.give', { holder: holder.label })
+                    : i18n.t('licences.add.choose')
+                }
                 icon="key"
                 disabled={!chosen}
                 loading={busy}
                 onPress={() => void give()}
                 accessibilityHint={
-                  chosen ? `Gives ${holder.label} one seat of ${chosen.name}` : undefined
+                  chosen
+                    ? i18n.t('licences.add.giveHint', {
+                        holder: holder.label,
+                        licence: chosen.name,
+                      })
+                    : undefined
                 }
                 testID="licence-sheet-give"
               />
               <Button
-                label="Cancel"
+                label={i18n.t('common.cancel')}
                 variant="ghost"
                 onPress={close}
                 disabled={busy}
@@ -346,6 +357,7 @@ function LicenceOption({
   onPress: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const badge = expiryBadge(expiryState(license));
   const disabled = !check.ok;
   const reason = check.ok ? null : check.reason;
@@ -357,7 +369,7 @@ function LicenceOption({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={disabled ? undefined : 'Chooses this licence'}
+      accessibilityHint={disabled ? undefined : i18n.t('licences.add.chooseHint')}
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}

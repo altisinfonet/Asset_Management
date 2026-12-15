@@ -1,4 +1,5 @@
 import { ApiError } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 
 /** One field error of a `422` (or of a refused bulk item). */
@@ -29,8 +30,13 @@ export function problemOf(err: unknown): Problem | null {
 
 /** The words every flow uses when nothing came back. */
 export const OFFLINE_TEXT = {
-  title: 'Could not reach the server',
-  body: 'Saved on this phone; it is sent when the connection is back. Nothing is applied twice.',
+  // getters: read in the language of the moment, never frozen at import (0.8.0)
+  get title() {
+    return t('common.offline.title');
+  },
+  get body() {
+    return t('common.offline.body');
+  },
 };
 
 export function isOffline(err: unknown): boolean {

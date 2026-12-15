@@ -1,3 +1,4 @@
+import { i18n } from '@/i18n';
 import { type AppVersionGate, versionedFetch } from './app-version';
 import type { PkcePair } from './pkce';
 import type { StoredTokens, TokenStore } from './storage';
@@ -43,7 +44,7 @@ export class AuthError extends Error {
 
 /** Thrown when there was no answer at all (offline, wrong network, server down). */
 export class NetworkError extends Error {
-  constructor(message = 'No connection to the server.') {
+  constructor(message = i18n().t('auth.errors.noConnection')) {
     super(message);
     this.name = 'NetworkError';
   }
@@ -56,7 +57,7 @@ export class NetworkError extends Error {
  */
 export class UpdateRequiredError extends NetworkError {
   readonly code = 'app-update-required';
-  constructor(message = 'This server needs a newer version of the app.') {
+  constructor(message = i18n().t('auth.errors.updateRequired')) {
     super(message);
     this.name = 'UpdateRequiredError';
   }
@@ -69,7 +70,7 @@ export class UpdateRequiredError extends NetworkError {
  */
 export class SessionChangedError extends NetworkError {
   readonly code = 'session-changed';
-  constructor(message = 'This phone is now signed in to another organisation.') {
+  constructor(message = i18n().t('auth.errors.sessionChanged')) {
     super(message);
     this.name = 'SessionChangedError';
   }
@@ -113,7 +114,6 @@ export type SwitchResult =
  * them in again); the app says "This workspace is not active" instead of a network error.
  */
 export const TENANT_INACTIVE = 'tenant-inactive';
-export const TENANT_INACTIVE_TEXT = 'This workspace is not active. Contact your administrator.';
 
 /** Codes after which the stored tokens are worthless: wipe and sign in again. */
 const ENDED = new Set([
@@ -204,7 +204,7 @@ export class AuthClient {
     method: 'totp' | 'recovery_code',
     code: string,
   ): Promise<AuthorizeResult> {
-    if (!this.pending) throw new AuthError(0, 'no-sign-in', 'Start the sign-in again.');
+    if (!this.pending) throw new AuthError(0, 'no-sign-in', i18n().t('auth.errors.startAgain'));
     const body = await this.post('/v1/auth/mobile/authorize/mfa', {
       challenge_id: challengeId,
       method,
@@ -229,18 +229,14 @@ export class AuthClient {
           organisations: body.tenants as Array<{ slug: string; name: string }>,
         };
       default:
-        throw new AuthError(
-          0,
-          'unexpected',
-          'The server answered in a way this app does not know.',
-        );
+        throw new AuthError(0, 'unexpected', i18n().t('auth.errors.unexpected'));
     }
   }
 
   private async redeem(code: string): Promise<void> {
     const pending = this.pending;
     this.pending = null;
-    if (!pending) throw new AuthError(0, 'no-sign-in', 'Start the sign-in again.');
+    if (!pending) throw new AuthError(0, 'no-sign-in', i18n().t('auth.errors.startAgain'));
     const body = (await this.post('/v1/auth/mobile/token', {
       grant_type: 'authorization_code',
       code,
@@ -288,7 +284,7 @@ export class AuthClient {
    */
   private async currentAccess(expect?: string): Promise<{ access: string; sessionId: string }> {
     const tokens = await this.deps.tokens.load();
-    if (!tokens) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    if (!tokens) throw new AuthError(401, 'signed-out', i18n().t('auth.errors.signedOut'));
     if (expect !== undefined && tokens.sessionId !== expect) throw new SessionChangedError();
     if (tokens.accessExpiresAt - REFRESH_MARGIN_MS > this.now()) {
       return { access: tokens.access, sessionId: tokens.sessionId };
@@ -313,7 +309,7 @@ export class AuthClient {
 
   private async doRefresh(): Promise<StoredTokens> {
     const tokens = await this.deps.tokens.load();
-    if (!tokens) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    if (!tokens) throw new AuthError(401, 'signed-out', i18n().t('auth.errors.signedOut'));
     try {
       const body = (await this.post('/v1/auth/mobile/token', {
         grant_type: 'refresh_token',
@@ -427,7 +423,7 @@ export class AuthClient {
     // A refresh on its way would store the old sign-in's tokens over the new ones: let it land first.
     if (this.refreshing) await this.refreshing.catch(() => undefined);
     const before = await this.deps.tokens.load();
-    if (!before) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    if (!before) throw new AuthError(401, 'signed-out', i18n().t('auth.errors.signedOut'));
     const code = mfa
       ? mfa.method === 'totp'
         ? mfa.code.replace(/\s+/g, '')
@@ -447,7 +443,7 @@ export class AuthClient {
     if (json.status === 'mfa_required') return { status: 'mfa' };
     const tokens = json.tokens as TokenResponse | undefined;
     if (json.status !== 'authenticated' || !tokens?.access_token) {
-      throw new AuthError(0, 'unexpected', 'The server answered in a way this app does not know.');
+      throw new AuthError(0, 'unexpected', i18n().t('auth.errors.unexpected'));
     }
     this.pending = null;
     await this.store(tokens);
@@ -481,7 +477,7 @@ export class AuthClient {
     allOrganisations?: boolean;
   }): Promise<DeletionResult> {
     const before = await this.deps.tokens.load();
-    if (!before) throw new AuthError(401, 'signed-out', 'Not signed in.');
+    if (!before) throw new AuthError(401, 'signed-out', i18n().t('auth.errors.signedOut'));
     const res = await this.fetchAs(
       `${this.deps.server.url}/v1/auth/me/deletion`,
       {
@@ -567,7 +563,9 @@ function problemError(res: Response, json: Record<string, unknown>): AuthError {
   return new AuthError(
     res.status,
     typeof json.code === 'string' ? json.code : undefined,
-    typeof json.detail === 'string' ? json.detail : `The server answered ${res.status}.`,
+    typeof json.detail === 'string'
+      ? json.detail
+      : i18n().t('auth.errors.serverAnswered', { status: res.status }),
     Number.isFinite(retry) && retry > 0 ? retry : undefined,
   );
 }
@@ -581,32 +579,49 @@ async function problemCode(res: Response): Promise<string | undefined> {
   }
 }
 
+/** "Too many attempts. Try again in 3 min." / "... later." (sign-in, Switch organisation, Delete my account). */
+export function tooManyAttempts(err: AuthError): string {
+  return err.retryAfterSeconds
+    ? i18n().t('auth.problems.tooManyAttemptsIn', {
+        minutes: Math.ceil(err.retryAfterSeconds / 60),
+      })
+    : i18n().t('auth.problems.tooManyAttemptsLater');
+}
+
+/** After these the sign-in cannot go on: the screen goes back to the email and password. */
+export function signInRestarts(err: unknown): boolean {
+  return (
+    err instanceof AuthError &&
+    (err.code === 'mfa-challenge-expired' ||
+      err.code === 'invalid-grant' ||
+      err.code === 'no-sign-in')
+  );
+}
+
 /** The sentence the sign-in screen shows for a failed step. */
 export function signInMessage(err: unknown): string {
-  if (err instanceof UpdateRequiredError)
-    return 'This server needs a newer version of the app. Update the app, then sign in.';
-  if (err instanceof NetworkError)
-    return 'No connection to the server. Check the network and try again.';
-  if (!(err instanceof AuthError)) return 'Something went wrong. Try again.';
+  if (err instanceof UpdateRequiredError) return i18n().t('auth.problems.updateRequired');
+  if (err instanceof NetworkError) return i18n().t('auth.problems.network');
+  if (!(err instanceof AuthError)) return i18n().t('auth.problems.generic');
   switch (err.code) {
     case 'invalid-credentials':
-      return 'The email or password is incorrect.';
+      return i18n().t('auth.problems.invalidCredentials');
     case 'account-locked':
     case 'too-many-requests':
-      return `Too many attempts. Try again${err.retryAfterSeconds ? ` in ${Math.ceil(err.retryAfterSeconds / 60)} min` : ' later'}.`;
+      return tooManyAttempts(err);
     case 'mfa-invalid-code':
-      return 'That code is not right, or it was already used. Enter the current code.';
+      return i18n().t('auth.problems.invalidCode');
     case 'mfa-challenge-expired':
     case 'invalid-grant':
     case 'no-sign-in':
-      return 'The sign-in took too long. Start again.';
+      return i18n().t('auth.problems.expired');
     case 'invalid-client':
-      return 'This server does not accept this app. Check the server address.';
+      return i18n().t('auth.problems.invalidClient');
     case TENANT_INACTIVE:
-      return TENANT_INACTIVE_TEXT;
+      return i18n().t('auth.problems.tenantInactive');
     case 'forbidden':
       return err.message;
     default:
-      return err.message || 'Sign-in failed. Try again.';
+      return err.message || i18n().t('auth.problems.failed');
   }
 }

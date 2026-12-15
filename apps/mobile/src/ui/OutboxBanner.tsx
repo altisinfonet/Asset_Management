@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text as RNText, View } from 'react-native';
 import type { OutboxSnapshot } from '@/lib/outbox';
-import { waitingText } from '@/lib/outbox';
+import { useI18n } from '@/i18n';
 import { Banner } from './kit';
 import { Chip } from './controls';
 import { type Tone, useTheme } from './theme';
@@ -25,6 +25,7 @@ export function OutboxBanner({
   assetId?: string;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const entries = snapshot.entries.filter((e) => !assetId || e.assetId === assetId);
   const failed = entries.filter((e) => e.state === 'failed');
   const waiting = entries.filter((e) => e.state === 'waiting');
@@ -42,8 +43,10 @@ export function OutboxBanner({
     <View
       style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap', marginTop: t.space[1] }}
     >
-      {retry ? <Chip label="Retry now" onPress={onRetry} testID="outbox-retry" /> : null}
-      <Chip label="View" onPress={onView} testID="outbox-view" />
+      {retry ? (
+        <Chip label={i18n.t('common.retryNow')} onPress={onRetry} testID="outbox-retry" />
+      ) : null}
+      <Chip label={i18n.t('queue.banner.view')} onPress={onView} testID="outbox-view" />
     </View>
   );
 
@@ -52,10 +55,15 @@ export function OutboxBanner({
     return (
       <Banner
         tone="danger"
-        title={`${failed.length} ${failed.length === 1 ? 'action' : 'actions'} failed`}
+        title={i18n.t('queue.banner.failed', { count: failed.length })}
         testID="outbox-banner"
       >
-        <BodyText tone="danger">{`${first.summary}: ${first.error?.title ?? 'refused'}.`}</BodyText>
+        <BodyText tone="danger">
+          {i18n.t('queue.banner.failedBody', {
+            summary: first.summary,
+            reason: first.error?.title ?? i18n.t('queue.refused'),
+          })}
+        </BodyText>
         {actions(false)}
       </Banner>
     );
@@ -65,7 +73,7 @@ export function OutboxBanner({
       <Banner
         tone="info"
         icon="refresh-cw"
-        title={`Sending ${waitingText(waiting.length).replace(' waiting to send', '')}…`}
+        title={i18n.t('queue.banner.sending', { count: waiting.length })}
         testID="outbox-banner"
       >
         {actions(false)}
@@ -78,16 +86,20 @@ export function OutboxBanner({
       <Banner
         tone="warning"
         icon={offline ? 'wifi-off' : 'clock'}
-        title={offline ? 'No connection' : 'Waiting to send'}
+        title={offline ? i18n.t('queue.banner.noConnection') : i18n.t('queue.title')}
         testID="outbox-banner"
       >
-        <BodyText tone="warning">{`${waitingText(waiting.length)}.`}</BodyText>
+        <BodyText tone="warning">
+          {i18n.t('queue.banner.waitingBody', {
+            waiting: i18n.t('queue.waiting', { count: waiting.length }),
+          })}
+        </BodyText>
         {actions(true)}
       </Banner>
     );
   }
   if (sentShown && !assetId) {
-    return <Banner tone="success" title="All sent." testID="outbox-banner" />;
+    return <Banner tone="success" title={i18n.t('queue.banner.sent')} testID="outbox-banner" />;
   }
   return null;
 }

@@ -1,7 +1,8 @@
 import type { components } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { dateAfter, isValidDay, today } from './custody';
-import { SCANNED_LABEL, sentenceStart } from './label-names';
+import { isScannedLabel, scannedLabel, sentenceStart } from './label-names';
 import { OFFLINE_TEXT, problemOf, type Problem } from './problem';
 import { organisationToday } from './time-zone';
 
@@ -46,18 +47,26 @@ export function latestDueDate(
   return max ? dateAfter({ days: max }, now) : null;
 }
 
-/** The chips under the due date (the desk's presets). */
+/** The chips under the due date, each with a stable `id` for test ids (the label is translated). */
+export function duePresetChips(
+  pool: PoolDays | null | undefined,
+  now: Date = new Date(),
+): Array<{ id: string; label: string; value: string }> {
+  const latest = latestDueDate(pool, now);
+  const chips = [
+    { id: 'tomorrow', label: t('loans.due.tomorrow'), value: dateAfter({ days: 1 }, now) },
+    { id: 'in-a-week', label: t('loans.due.inAWeek'), value: dateAfter({ days: 7 }, now) },
+    { id: 'pool-default', label: t('loans.due.poolDefault'), value: defaultDueDate(pool, now) },
+  ];
+  return chips.filter((c) => !latest || c.value <= latest);
+}
+
+/** The chips under the due date (the desk's presets): label and date. */
 export function duePresets(
   pool: PoolDays | null | undefined,
   now: Date = new Date(),
 ): Array<{ label: string; value: string }> {
-  const latest = latestDueDate(pool, now);
-  const chips = [
-    { label: 'Tomorrow', value: dateAfter({ days: 1 }, now) },
-    { label: 'In a week', value: dateAfter({ days: 7 }, now) },
-    { label: 'Pool default', value: defaultDueDate(pool, now) },
-  ];
-  return chips.filter((c) => !latest || c.value <= latest);
+  return duePresetChips(pool, now).map(({ label, value }) => ({ label, value }));
 }
 
 /** The desk's checks of a due date ('' when it is fine). */
@@ -66,11 +75,11 @@ export function dueDateProblem(
   pool: Pick<LoanerPool, 'max_loan_days'> | null | undefined,
   now: Date = new Date(),
 ): string {
-  if (!value) return 'Choose a due date.';
-  if (!isValidDay(value)) return 'Enter the date as YYYY-MM-DD, for example 2026-12-18.';
-  if (value < today(now)) return 'The due date cannot be in the past.';
+  if (!value) return t('loans.due.problem.choose');
+  if (!isValidDay(value)) return t('loans.due.problem.format');
+  if (value < today(now)) return t('loans.due.problem.past');
   const latest = latestDueDate(pool, now);
-  if (latest && value > latest) return `The pool allows loans until ${latest} at most.`;
+  if (latest && value > latest) return t('loans.due.problem.tooLate', { date: latest });
   return '';
 }
 
@@ -97,7 +106,7 @@ export function lateDays(
 
 /** "3 days late", "1 day late". */
 export function daysText(count: number, word: 'late' | 'left'): string {
-  return `${count} ${count === 1 ? 'day' : 'days'} ${word}`;
+  return t(word === 'late' ? 'loans.days.late' : 'loans.days.left', { count });
 }
 
 /** The badge and the line of a loan in the pool's list. */
@@ -110,14 +119,20 @@ export function loanBadge(
   line: string;
 } {
   if (loan.state === 'overdue') {
-    return { label: 'Overdue', tone: 'danger', line: daysText(loan.days_overdue, 'late') };
+    return {
+      label: t('loans.badge.overdue'),
+      tone: 'danger',
+      line: daysText(loan.days_overdue, 'late'),
+    };
   }
-  if (loan.state === 'due_today') return { label: 'Due today', tone: 'warning', line: 'Due today' };
+  if (loan.state === 'due_today') {
+    return { label: t('loans.badge.dueToday'), tone: 'warning', line: t('loans.badge.dueToday') };
+  }
   const left = daysBetween(todayUtc(now), loan.expected_return);
   return {
-    label: 'On loan',
+    label: t('loans.badge.onLoan'),
     tone: 'primary',
-    line: left > 0 ? `due in ${left} ${left === 1 ? 'day' : 'days'}` : 'On loan',
+    line: left > 0 ? t('loans.badge.dueIn', { count: left }) : t('loans.badge.onLoan'),
   };
 }
 
@@ -217,68 +232,66 @@ export function loanRefusalText(
   kind: 'loan' | 'loan-next' | 'return',
   err: unknown,
   code: string,
-  name = 'The borrower',
+  name = t('loans.theBorrower'),
   statusName?: string | null,
 ): string {
   if (err instanceof NetworkError) return OFFLINE_TEXT.body;
   const p = problemOf(err);
-  if (!p) return `${code}: that did not work.`;
-  if (p.status === 403)
-    return 'Your role does not allow loans. Ask an administrator if you need it.';
-  if (p.status === 429 && p.code !== 'loan-limit-reached')
-    return 'Too many lookups found nothing. Wait a few minutes, then try again.';
+  if (!p) return t('loans.refusal.failed', { code });
+  if (p.status === 403) return t('loans.refusal.forbidden');
+  if (p.status === 429 && p.code !== 'loan-limit-reached') return t('loans.refusal.tooManyLookups');
   // The whole request (the pool, the borrower, the date) first: those are not about the device.
   switch (requestFailure(p)) {
     case 'pool_inactive':
-      return 'This pool is switched off and lends nothing.';
+      return t('loans.refusal.poolInactive');
     case 'not_eligible':
-      return `${name} is not one of the people this pool lends to.`;
+      return t('loans.refusal.notEligible', { name });
     case 'borrower_inactive':
-      return `${name} is inactive and cannot borrow.`;
+      return t('loans.refusal.borrowerInactive', { name });
     case 'borrower_not_found':
-      return 'Nobody matches that borrower (or the person is outside your locations).';
+      return t('loans.refusal.borrowerNotFound');
     case 'no_device':
-      return 'No device of this pool is free.';
+      return t('loans.refusal.noDevice');
     case 'past':
-      return 'The due date cannot be in the past.';
-    case 'too_late':
-      return p.errors.find((e) => e.pointer === '/expected_return')?.message
-        ? `The due date is too late: ${p.errors.find((e) => e.pointer === '/expected_return')!.message}.`
-        : 'The due date is later than the pool allows.';
+      return t('loans.refusal.past');
+    case 'too_late': {
+      const message = p.errors.find((e) => e.pointer === '/expected_return')?.message;
+      return message ? t('loans.refusal.tooLateWith', { message }) : t('loans.refusal.tooLate');
+    }
     case 'limit':
       return kind === 'loan-next'
-        ? `${name} already holds the most devices this pool allows.`
-        : `${code}: ${name} already holds the most devices this pool allows.`;
+        ? t('loans.refusal.limitNext', { name })
+        : t('loans.refusal.limit', { code, name });
     default:
       break;
   }
   switch (itemFailure(p)) {
     case 'not_found':
-      return `No device matches ${quoted(code)}.`;
+      return t('loans.refusal.noMatch', { code: quoted(code) });
     case 'ambiguous':
-      return `Several devices share ${quoted(code)}. Scan the label or type the asset tag.`;
+      return t('loans.refusal.ambiguous', { code: quoted(code) });
     case 'not_in_pool':
       return kind === 'return'
-        ? `${code} is not a loaner device.`
-        : `${code} is not in this loaner pool. Add it to the pool first.`;
+        ? t('loans.refusal.notLoaner', { code })
+        : t('loans.refusal.notInPool', { code });
     case 'already_out':
-      return `${code} is already out.`;
+      return t('loans.refusal.alreadyOut', { code });
     case 'not_deployable':
       return statusName
-        ? `${code} is ${statusName} and cannot be lent. Choose another device.`
-        : `${code} cannot be lent right now.`;
+        ? t('loans.refusal.notDeployableStatus', { code, status: statusName })
+        : t('loans.refusal.notDeployable', { code });
     case 'not_checked_out':
-      return `${code} is not on loan.`;
+      return t('loans.refusal.notOnLoan', { code });
     default:
-      return p.detail ?? `${code}: that did not work.`;
+      return p.detail ?? t('loans.refusal.failed', { code });
   }
 }
 
 /** A code inside a sentence: quoted as typed, but "the scanned label" (B.51) reads as words. */
 function quoted(code: string): string {
-  return code === sentenceStart(SCANNED_LABEL) || code === SCANNED_LABEL
-    ? SCANNED_LABEL
-    : `"${code}"`;
+  return code === sentenceStart(scannedLabel()) || isScannedLabel(code)
+    ? scannedLabel()
+    : t('loans.quoted', { code });
 }
 
 /** The queue's words for a failed loan or return (MOB-10). */
@@ -290,23 +303,23 @@ export function explainLoanFailure(
   const p = problemOf(err);
   if (p?.code === 'idempotency-key-in-flight') {
     return {
-      title: 'Still being processed',
-      body: 'The server is still working on this request. It is tried again shortly; nothing is applied twice.',
+      title: t('loans.failure.inFlight.title'),
+      body: t('loans.failure.inFlight.body'),
     };
   }
   return {
-    title: kind === 'return' ? 'Not returned' : 'Not lent',
-    body: loanRefusalText(kind, err, 'The device'),
+    title: kind === 'return' ? t('loans.failure.notReturned') : t('loans.failure.notLent'),
+    body: loanRefusalText(kind, err, t('loans.theDevice')),
   };
 }
 
 /** The line of the done list: "AT-00311 lent to A. Chen, due 18 Dec 2026." */
 export function lentText(tag: string, name: string, dueText: string): string {
-  return `${tag} lent to ${name}, due ${dueText}.`;
+  return t('loans.done.lent', { tag, name, due: dueText });
 }
 
 export function returnedText(tag: string, late: number): string {
   return late > 0
-    ? `${tag} returned, ${late} ${late === 1 ? 'day' : 'days'} late.`
-    : `${tag} returned.`;
+    ? t('loans.done.returnedLate', { tag, count: late })
+    : t('loans.done.returned', { tag });
 }

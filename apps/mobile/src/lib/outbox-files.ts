@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import type { FileUploader } from './custody-api';
 import type { OutboxStorage } from './outbox';
@@ -121,6 +122,6 @@ export const nativeUploader: FileUploader = async (request, onProgress) => {
     if (result.status >= 200 && result.status < 300) onProgress?.(1);
     return { status: result.status };
   } catch (err) {
-    throw new NetworkError(err instanceof Error ? err.message : 'The upload failed.');
+    throw new NetworkError(err instanceof Error ? err.message : t('photos.error.uploadFailed'));
   }
 };

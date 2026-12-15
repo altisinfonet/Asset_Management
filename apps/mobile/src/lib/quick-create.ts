@@ -1,4 +1,5 @@
 import { extractScanCode } from '@assettracker/schemas';
+import { i18n, t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import { OFFLINE_TEXT, problemOf } from './problem';
 
@@ -71,10 +72,17 @@ function looksLikeTag(text: string, shape: TagShape): boolean {
   return /^[A-Z]{1,8}[-_]?\d{3,}$/.test(upper);
 }
 
+// getters: read in the language of the moment, never frozen at import (0.8.0)
 export const USE_LABELS: Record<CodeUse, string> = {
-  tag: 'Asset tag',
-  serial: 'Serial number',
-  none: 'Neither (tag made automatically)',
+  get tag() {
+    return t('assets.create.use.tag');
+  },
+  get serial() {
+    return t('assets.create.use.serial');
+  },
+  get none() {
+    return t('assets.create.use.none');
+  },
 };
 
 export interface CreateForm {
@@ -90,10 +98,13 @@ export type FieldErrors = Record<string, string>;
 
 export function validateCreate(form: CreateForm): FieldErrors {
   const errors: FieldErrors = {};
-  if (!form.categoryId) errors.category_id = 'Choose a category.';
+  if (!form.categoryId) errors.category_id = t('assets.create.validation.category');
   if (form.use === 'tag' && (!form.code || form.code.length > TAG_MAX || /\s/.test(form.code)))
-    errors.asset_tag = `A tag is 1 to ${TAG_MAX} characters without spaces. Use the code as the serial number instead.`;
-  if (form.name.trim().length > 200) errors.name = 'At most 200 characters.';
+    errors.asset_tag = t('assets.create.validation.tag', { max: TAG_MAX });
+  if (form.name.trim().length > 200)
+    errors.name = t('assets.create.validation.name', {
+      max: i18n().formatNumber(200, { useGrouping: false }),
+    });
   return errors;
 }
 
@@ -113,46 +124,62 @@ export function createBody(form: CreateForm): Record<string, unknown> {
 export function explainCreateFailure(err: unknown): { title: string; body: string } {
   if (err instanceof NetworkError) return OFFLINE_TEXT;
   const p = problemOf(err);
-  if (!p) return { title: 'Something went wrong', body: 'Try again.' };
+  if (!p) {
+    return {
+      title: t('assets.create.failure.generic.title'),
+      body: t('assets.create.failure.generic.body'),
+    };
+  }
   if (p.code === 'idempotency-key-in-flight')
     return {
-      title: 'Still being processed',
-      body: 'The server is still working on this request. It is tried again shortly; nothing is applied twice.',
+      title: t('assets.create.failure.inFlight.title'),
+      body: t('assets.create.failure.inFlight.body'),
     };
   if (
     p.errors.some((e) => e.pointer === '/asset_tag') ||
     (p.status === 409 && /tag/i.test(p.detail ?? ''))
   )
     return {
-      title: 'This tag is taken',
-      body: 'Another asset of your organisation already has this tag. Use the code as the serial number, or let the tag be made automatically.',
+      title: t('assets.create.failure.tagTaken.title'),
+      body: t('assets.create.failure.tagTaken.body'),
     };
   switch (p.status) {
     case 403:
       return {
-        title: 'Not allowed',
-        body: 'Your role cannot create assets. Ask an asset manager or an administrator.',
+        title: t('assets.create.failure.forbidden.title'),
+        body: t('assets.create.failure.forbidden.body'),
       };
     case 404:
       return {
-        title: 'Not found',
-        body: 'The category, model or location is gone or outside your locations.',
+        title: t('assets.create.failure.notFound.title'),
+        body: t('assets.create.failure.notFound.body'),
       };
     case 409:
     case 422:
-      return { title: 'Check the form', body: p.detail ?? 'Some fields need attention.' };
+      return {
+        title: t('assets.create.failure.invalid.title'),
+        body: p.detail ?? t('assets.create.failure.invalid.body'),
+      };
     case 401:
-      return { title: 'Signed out', body: 'Your sign-in ended. Sign in again.' };
+      return {
+        title: t('assets.create.failure.signedOut.title'),
+        body: t('assets.create.failure.signedOut.body'),
+      };
     default:
       return {
-        title: 'The server could not do this',
-        body: `It answered ${p.status}. Try again; nothing is applied twice.`,
+        title: t('assets.create.failure.server.title'),
+        body: t('assets.create.failure.server.body', { status: p.status }),
       };
   }
 }
 
 /** The words a label of Asset Tracker that matches nothing gets (no Create asset). */
 export const LABEL_NOT_CREATABLE = {
-  title: 'This label cannot start a new asset',
-  body: 'It is an Asset Tracker label, and its code is made by the server for one asset. Create the asset in the web app and print a new label, or scan the barcode of the device itself.',
+  // getters: read in the language of the moment (0.8.0)
+  get title() {
+    return t('assets.create.labelNotCreatable.title');
+  },
+  get body() {
+    return t('assets.create.labelNotCreatable.body');
+  },
 };

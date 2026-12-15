@@ -5,10 +5,25 @@
  * instead of showing the code. Typed tags and barcodes that are the tag itself stay as they are.
  */
 
+import { t } from '@/i18n';
+
 const LABEL_CODE = /^[0-9a-f]{32}$/i;
 
-/** What a label code is called while its tag is not known. */
+/**
+ * What a label code is called while its tag is not known, in English. Kept for the code that compares a text
+ * with it; text shown to people is `scannedLabel()` (the language of the moment). In English they are equal.
+ */
 export const SCANNED_LABEL = 'the scanned label';
+
+/** What a label code is called while its tag is not known, in the person's language. */
+export function scannedLabel(): string {
+  return t('scan.label.scanned');
+}
+
+/** Whether `text` is what `scannedLabel()` says (in the person's language or in English). */
+export function isScannedLabel(text: string): boolean {
+  return text === scannedLabel() || text === SCANNED_LABEL;
+}
 
 /** Codes remembered (the most recent kept): one stocktake or a day at the desk fits many times. */
 const LIMIT = 2000;
@@ -45,12 +60,12 @@ export function knownTag(code: string): string | null {
 /** The scanned code as the screens show it: the tag if known, "the scanned label", or the code as is. */
 export function shownCode(code: string): string {
   if (!isLabelCode(code)) return code;
-  return knownTag(code) ?? SCANNED_LABEL;
+  return knownTag(code) ?? scannedLabel();
 }
 
 /** At the start of a sentence: "The scanned label …" (a tag or a typed code is left as it is). */
 export function sentenceStart(name: string): string {
-  return name === SCANNED_LABEL ? 'The scanned label' : name;
+  return isScannedLabel(name) ? t('scan.label.scannedStart') : name;
 }
 
 /** Sign-out and "Use another server": nothing of the last sign-in stays. Also for tests. */

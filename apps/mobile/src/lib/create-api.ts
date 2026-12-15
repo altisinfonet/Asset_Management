@@ -1,4 +1,5 @@
 import type { components, TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import {
   type Choice,
   type FileUploader,
@@ -77,9 +78,9 @@ export function createDraft(args: {
   return {
     kind: 'create',
     assetId: `new:${args.key}`,
-    assetTag: String(args.body.asset_tag ?? 'New asset'),
+    assetTag: String(args.body.asset_tag ?? t('assets.create.newAsset')),
     labelCode: null,
-    summary: `Create an asset (${what})`,
+    summary: t('assets.create.summary', { what }),
     body: args.body,
     key: args.key,
     ifMatch: null,
@@ -116,7 +117,7 @@ export async function setNewAssetPhoto(
     const deadline = options.waitMs ?? 90_000;
     for (let waited = 0; status !== 'clean' && waited < deadline;) {
       if (status === 'infected' || status === 'error') {
-        onStep({ state: 'failed', reason: 'The photo was rejected by the file check.' });
+        onStep({ state: 'failed', reason: t('assets.create.photo.rejected') });
         return false;
       }
       const step = options.pollMs ?? 1500;
@@ -127,8 +128,7 @@ export async function setNewAssetPhoto(
     if (status !== 'clean') {
       onStep({
         state: 'failed',
-        reason:
-          'The virus check took too long. The photo is under the asset’s files; set it as the photo in the web app.',
+        reason: t('assets.create.photo.tooLong'),
       });
       return false;
     }
@@ -145,7 +145,10 @@ export async function setNewAssetPhoto(
   } catch (err) {
     onStep({
       state: 'failed',
-      reason: `The photo could not be set${err instanceof Error && err.message ? `: ${err.message}` : ''}. Add it with Edit in the web app.`,
+      reason:
+        err instanceof Error && err.message
+          ? t('assets.create.photo.failedWith', { error: err.message })
+          : t('assets.create.photo.failed'),
     });
     return false;
   }

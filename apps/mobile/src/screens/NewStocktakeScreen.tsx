@@ -2,6 +2,7 @@ import type { TypedClient } from '@assettracker/api-client';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useI18n } from '@/i18n';
 import { isOtherDone } from '@/lib/actions';
 import { type Choice, searchLocations } from '@/lib/custody-api';
 import type { OutboxValue } from '@/lib/outbox-context';
@@ -39,6 +40,7 @@ export function NewStocktakeScreen({
   onQueued: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [by, setBy] = useState<By>('place');
   const [place, setPlace] = useState<Choice | null>(null);
   const [below, setBelow] = useState<'yes' | 'no'>('yes');
@@ -108,12 +110,12 @@ export function NewStocktakeScreen({
     <Screen testID="new-stocktake-screen">
       <View style={{ gap: t.space[1] }}>
         <BackLink
-          label="Back"
-          accessibilityLabel="Back"
+          label={i18n.t('common.back')}
+          accessibilityLabel={i18n.t('common.back')}
           onPress={onBack}
           testID="new-stocktake-back"
         />
-        <Text variant="heading">New stocktake</Text>
+        <Text variant="heading">{i18n.t('stocktakes.start.title')}</Text>
       </View>
 
       <Card
@@ -127,10 +129,10 @@ export function NewStocktakeScreen({
         <StepNumber n={1} state={ready ? 'done' : 'current'} />
         <View style={{ flex: 1, gap: t.space[3] }}>
           <Segmented
-            label="What to count"
+            label={i18n.t('stocktakes.start.by.label')}
             options={[
-              { value: 'place', label: 'A place' },
-              { value: 'filter', label: 'A saved filter' },
+              { value: 'place', label: i18n.t('stocktakes.start.by.place') },
+              { value: 'filter', label: i18n.t('stocktakes.start.by.filter') },
             ]}
             value={by}
             onChange={(v) => {
@@ -143,20 +145,24 @@ export function NewStocktakeScreen({
           {needsPlace ? (
             <>
               <SearchPicker
-                label={by === 'filter' ? 'Place (your role is limited to some locations)' : 'Place'}
+                label={
+                  by === 'filter'
+                    ? i18n.t('stocktakes.start.place.limitedLabel')
+                    : i18n.t('stocktakes.start.place.label')
+                }
                 value={place}
                 onChange={setPlace}
                 search={(q) =>
                   api ? searchLocations(api, q) : Promise.reject(new Error('offline'))
                 }
-                placeholder="Search locations"
+                placeholder={i18n.t('stocktakes.start.place.search')}
                 testID="new-stocktake-place"
               />
               <Segmented
-                label="Rooms and shelves below it"
+                label={i18n.t('stocktakes.start.below.label')}
                 options={[
-                  { value: 'yes', label: 'Include them' },
-                  { value: 'no', label: 'This place only' },
+                  { value: 'yes', label: i18n.t('stocktakes.start.below.include') },
+                  { value: 'no', label: i18n.t('stocktakes.start.below.only') },
                 ]}
                 value={below}
                 onChange={setBelow}
@@ -167,17 +173,19 @@ export function NewStocktakeScreen({
 
           {by === 'filter' ? (
             filters === null ? (
-              <Text muted>Loading the saved filters…</Text>
+              <Text muted>{i18n.t('stocktakes.start.filters.loading')}</Text>
             ) : filters.length === 0 ? (
               <Text muted testID="new-stocktake-no-filters">
-                There is no saved filter. Save a filter of the asset list in the web app first.
+                {i18n.t('stocktakes.start.filters.none')}
               </Text>
             ) : (
               <Segmented
-                label="Saved filter"
+                label={i18n.t('stocktakes.start.filters.label')}
                 options={filters.map((f) => ({
                   value: f.id,
-                  label: f.shared ? `${f.name} (shared)` : f.name,
+                  label: f.shared
+                    ? i18n.t('stocktakes.start.filters.shared', { name: f.name })
+                    : f.name,
                 }))}
                 value={filter}
                 onChange={setFilter}
@@ -199,8 +207,8 @@ export function NewStocktakeScreen({
         <StepNumber n={2} state={ready ? 'current' : 'next'} />
         <View style={{ flex: 1 }}>
           <TextField
-            label="Name (optional)"
-            hint="By default: the place or filter and today's date."
+            label={i18n.t('stocktakes.start.name.label')}
+            hint={i18n.t('stocktakes.start.name.hint')}
             value={name}
             onChangeText={setName}
             maxLength={200}
@@ -216,12 +224,12 @@ export function NewStocktakeScreen({
       ) : null}
 
       <Button
-        label="Start"
+        label={i18n.t('stocktakes.start.start')}
         icon="play"
         onPress={() => void start()}
         disabled={!ready}
         loading={busy}
-        accessibilityHint="Takes the list of expected assets now and opens the counting screen"
+        accessibilityHint={i18n.t('stocktakes.start.startHint')}
         testID="new-stocktake-start"
       />
     </Screen>

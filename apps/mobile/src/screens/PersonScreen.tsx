@@ -1,6 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { useI18n } from '@/i18n';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { Avatar, BackLink, Banner, Screen, Text } from '@/ui/kit';
 import { OutboxBanner } from '@/ui/OutboxBanner';
@@ -21,7 +22,7 @@ export function PersonScreen({
   canManageLicenses = false,
   onBack,
   onViewQueue,
-  backLabel = 'Back',
+  backLabel,
 }: {
   api: TypedClient | null;
   personId: string;
@@ -34,6 +35,7 @@ export function PersonScreen({
   onViewQueue?: () => void;
   backLabel?: string;
 }) {
+  const i18n = useI18n();
   const [person, setPerson] = useState<{ name: string; detail: string | null } | null>(
     name ? { name, detail: null } : null,
   );
@@ -64,7 +66,7 @@ export function PersonScreen({
     })();
   }, [api, personId, signal]);
 
-  const shown = person?.name ?? 'Person';
+  const shown = person?.name ?? i18n.t('custody.person.fallbackName');
   return (
     <Screen
       testID="person-screen"
@@ -77,7 +79,7 @@ export function PersonScreen({
         }, 300);
       }}
     >
-      <BackLink label={backLabel} onPress={onBack} testID="person-back" />
+      <BackLink label={backLabel ?? i18n.t('common.back')} onPress={onBack} testID="person-back" />
       {outbox ? (
         <OutboxBanner
           snapshot={outbox.snapshot}
@@ -111,7 +113,7 @@ export function PersonScreen({
         />
       ) : (
         <Banner tone="info" testID="person-no-licences">
-          Your role does not show licences.
+          {i18n.t('custody.person.noLicences')}
         </Banner>
       )}
     </Screen>

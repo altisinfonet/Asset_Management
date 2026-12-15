@@ -29,7 +29,8 @@ import {
 } from './auth-client';
 import { type AppServer, appServer, configuredServerUrl } from './config';
 import { forgetSummaries } from './home-summary';
-import { setTimeZones } from './time-zone';
+import { applyMe, t } from '@/i18n';
+import { effectiveZone, setTimeZones } from './time-zone';
 import { forgetLabels } from './label-names';
 import { problemOf } from './problem';
 import { scanTimings } from './scan-timings';
@@ -112,13 +113,17 @@ interface SessionValue {
 
 const SessionContext = createContext<SessionValue | null>(null);
 
-const NOTICES: Record<Exclude<SignOutReason, 'user'>, string> = {
-  revoked:
-    'You were signed out on this phone (the sign-in was ended, for example from the Security page). Sign in again.',
-  expired: 'Your sign-in on this phone expired. Sign in again.',
-  reused:
-    'For your safety this phone was signed out (a sign-in token was used twice). Sign in again.',
-};
+/** The words shown once on the sign-in screen after the server ended the sign-in (read when it happens). */
+function signOutNotice(reason: Exclude<SignOutReason, 'user'>): string {
+  switch (reason) {
+    case 'revoked':
+      return t('auth.notices.revoked');
+    case 'expired':
+      return t('auth.notices.expired');
+    case 'reused':
+      return t('auth.notices.reused');
+  }
+}
 
 function platform(): 'ios' | 'android' | 'other' {
   return Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'other';
@@ -147,9 +152,11 @@ export function SessionProvider({
   const server = useMemo(() => appServer(serverUrl ?? configuredServerUrl()), [serverUrl]);
   const [phase, setPhase] = useState<Phase>('loading');
   const [me, setMeState] = useState<Me | null>(null);
-  // ED-84: the zones the helpers of ./time-zone read are set at the same moment as `me`
+  // ED-84: the zones the helpers of ./time-zone read are set at the same moment as `me`; so are the language and
+  // the regional format (0.8.0: `effective_language` / `effective_locale` when the server sends them, see @/i18n)
   const setMe = useCallback((next: Me | null) => {
     setTimeZones(next);
+    applyMe(next, effectiveZone());
     setMeState(next);
   }, []);
   const [notice, setNotice] = useState<string | null>(null);
@@ -180,7 +187,7 @@ export function SessionProvider({
         setApi(null);
         forgetSignInMemory();
         setWorkspaceInactive(false);
-        setNotice(reason === 'user' ? null : NOTICES[reason]);
+        setNotice(reason === 'user' ? null : signOutNotice(reason));
         setPhase('sign-in');
       });
       const offInactive = client.onWorkspaceInactive(() => setWorkspaceInactive(true));
@@ -301,7 +308,7 @@ export function SessionProvider({
       }
     },
     async switchOrganisation(slug, mfa) {
-      if (!auth) throw new AuthError(401, 'signed-out', 'Not signed in.');
+      if (!auth) throw new AuthError(401, 'signed-out', t('auth.errors.signedOut'));
       const result = await auth.switchOrganisation(slug, mfa);
       if (result.status !== 'switched') return result;
       // The phone now holds the other organisation's sign-in: drop everything shown or kept of the
@@ -321,18 +328,16 @@ export function SessionProvider({
       return result;
     },
     async setTimeZone(zone) {
-      if (!auth) throw new Error('Not signed in.');
+      if (!auth) throw new Error(t('auth.errors.signedOut'));
       const typed = api ?? createTypedClient({ baseUrl: server.url, fetch: auth.authorizedFetch });
       let data: Me | undefined;
       try {
         ({ data } = await typed.PATCH('/v1/auth/me', { body: { timezone: zone } }));
       } catch (err) {
         if (err instanceof NetworkError || !(err instanceof ApiError)) {
-          throw new Error(
-            'No connection to the server. Changing the time zone needs a connection.',
-          );
+          throw new Error(t('me.timeZone.problems.offline'));
         }
-        throw new Error(problemOf(err)?.detail ?? 'Saving the time zone failed. Try again.');
+        throw new Error(problemOf(err)?.detail ?? t('me.timeZone.problems.failed'));
       }
       if (data) setMe(data);
     },

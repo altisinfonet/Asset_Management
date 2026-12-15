@@ -1,5 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { t } from '@/i18n';
 import { AuthError, type Organisation } from '@/lib/auth-client';
 import { APP_LINKS, IS_DEV } from '@/lib/config';
 import { useOutbox } from '@/lib/outbox-context';
@@ -41,7 +42,11 @@ export default function MeTab() {
       onSwitchOrganisation={async (slug, mfa) => {
         // ED-59: an action is only ever sent to the organisation it was taken in.
         if (outbox.snapshot.entries.length > 0 || outbox.snapshot.draining) {
-          throw new AuthError(0, 'queue-not-empty', 'Send the waiting actions first, then switch.');
+          throw new AuthError(
+            0,
+            'queue-not-empty',
+            t('me.switchOrganisation.problems.queueNotEmpty'),
+          );
         }
         const result = await session.switchOrganisation(slug, mfa);
         if (result.status === 'switched') router.replace('/home');

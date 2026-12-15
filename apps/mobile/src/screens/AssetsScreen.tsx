@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useI18n } from '@/i18n';
 import { stateTone } from '@/lib/asset-card';
 import {
   ASSET_FILTERS,
@@ -39,6 +40,7 @@ export function AssetsScreen({
   debounceMs?: number;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<AssetFilter>('all');
@@ -95,9 +97,9 @@ export function AssetsScreen({
   const header = (
     <View style={{ gap: t.space[4], paddingBottom: t.space[2] }}>
       <View style={{ gap: 2 }}>
-        <Text variant="heading">Assets</Text>
+        <Text variant="heading">{i18n.t('assets.title')}</Text>
         <Text muted variant="caption">
-          In your scope
+          {i18n.t('assets.scope')}
         </Text>
       </View>
       <View
@@ -115,8 +117,8 @@ export function AssetsScreen({
       >
         <Icon name="search" size={18} color={t.colors.muted} />
         <TextInput
-          accessibilityLabel="Search assets"
-          placeholder="Search by name, tag or serial"
+          accessibilityLabel={i18n.t('assets.search.label')}
+          placeholder={i18n.t('assets.search.placeholder')}
           placeholderTextColor={t.colors.muted}
           selectionColor={t.colors.focus}
           keyboardAppearance={t.scheme}
@@ -150,11 +152,11 @@ export function AssetsScreen({
       </ScrollView>
       {error ? (
         <View style={{ gap: t.space[2] }}>
-          <Banner tone="warning" title="Could not load the assets." testID="assets-error">
-            Check the connection and try again.
+          <Banner tone="warning" title={i18n.t('assets.list.errorTitle')} testID="assets-error">
+            {i18n.t('assets.list.errorBody')}
           </Banner>
           <Button
-            label="Try again"
+            label={i18n.t('common.retry')}
             variant="secondary"
             size="regular"
             icon="refresh-cw"
@@ -211,7 +213,7 @@ export function AssetsScreen({
               iconColor={t.colors[tone].text}
               badge={
                 overdue
-                  ? { label: 'Overdue', tone: 'danger' }
+                  ? { label: i18n.t('assets.overdue'), tone: 'danger' }
                   : status
                     ? { label: status.name, tone }
                     : null
@@ -219,7 +221,7 @@ export function AssetsScreen({
               {...(code
                 ? {
                     onPress: () => onOpenAsset(code),
-                    accessibilityHint: 'Opens the asset card',
+                    accessibilityHint: i18n.t('assets.list.rowHint'),
                   }
                 : {})}
               testID={`asset-row-${a.asset_tag}`}
@@ -230,7 +232,7 @@ export function AssetsScreen({
           items === null ? (
             loading ? (
               <ActivityIndicator
-                accessibilityLabel="Loading"
+                accessibilityLabel={i18n.t('assets.list.loading')}
                 color={t.colors.primary.solid}
                 style={{ marginTop: t.space[6] }}
               />
@@ -239,7 +241,9 @@ export function AssetsScreen({
             <View style={{ alignItems: 'center', gap: t.space[2], marginTop: t.space[8] }}>
               <Icon name="inbox" size={28} color={t.colors.muted} />
               <RNText style={[t.text.body, t.font.medium, { color: t.colors.muted }]}>
-                {query.trim() || filter !== 'all' ? 'No assets match.' : 'No assets yet.'}
+                {query.trim() || filter !== 'all'
+                  ? i18n.t('assets.list.noMatch')
+                  : i18n.t('assets.list.none')}
               </RNText>
             </View>
           )
@@ -247,7 +251,7 @@ export function AssetsScreen({
         ListFooterComponent={
           items && next ? (
             <ActivityIndicator
-              accessibilityLabel="Loading more"
+              accessibilityLabel={i18n.t('assets.list.loadingMore')}
               color={t.colors.primary.solid}
               style={{ marginVertical: t.space[4] }}
             />

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { t as translate, useI18n } from '@/i18n';
 import type { Picture } from '@/lib/photos';
 import { Button, Icon, type IconName, Text } from './kit';
 import { Chip } from './controls';
@@ -37,21 +38,23 @@ export interface SheetPhoto {
 export function photoStatusText(p: SheetPhoto): string {
   switch (p.status) {
     case 'preparing':
-      return 'Preparing…';
+      return translate('photos.status.preparing');
     case 'uploading':
-      return `Uploading ${Math.round(p.progress * 100)}%`;
+      return translate('photos.status.uploading', { percent: Math.round(p.progress * 100) });
     case 'scanning':
-      return 'Uploaded, being checked for viruses';
+      return translate('photos.status.scanning');
     case 'ready':
-      return 'Ready';
+      return translate('photos.status.ready');
     case 'kept':
-      return 'Uploaded and set as the photo once the asset is created';
+      return translate('photos.status.kept');
     case 'later':
-      return 'No connection: sent with the action when the connection is back';
+      return translate('photos.status.later');
     case 'rejected':
-      return 'Rejected by the file check: it will be left out';
+      return translate('photos.status.rejected');
     case 'failed':
-      return p.error ? `Could not upload: ${p.error}` : 'Could not upload';
+      return p.error
+        ? translate('photos.status.failedWith', { error: p.error })
+        : translate('photos.status.failed');
   }
 }
 
@@ -74,11 +77,12 @@ export function PhotoField({
   takePicture?: () => Promise<Picture | null>;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [camera, setCamera] = useState(false);
   return (
     <View style={{ gap: t.space[2] }}>
       <RNText style={[t.text.caption, t.font.medium, { color: t.colors.muted }]}>
-        Photos (optional)
+        {i18n.t('photos.title')}
       </RNText>
       {photos.map((p, i) => (
         <View
@@ -88,7 +92,7 @@ export function PhotoField({
         >
           <Image
             source={{ uri: p.uri }}
-            accessibilityLabel={`Photo ${i + 1}`}
+            accessibilityLabel={i18n.t('photos.photoN', { n: i + 1 })}
             style={{
               width: TILE,
               height: TILE,
@@ -102,7 +106,10 @@ export function PhotoField({
             <View
               accessible
               accessibilityLiveRegion="polite"
-              accessibilityLabel={`Photo ${i + 1}: ${photoStatusText(p)}`}
+              accessibilityLabel={i18n.t('photos.photoStatus', {
+                n: i + 1,
+                status: photoStatusText(p),
+              })}
             >
               <Text
                 variant="caption"
@@ -121,9 +128,17 @@ export function PhotoField({
             </View>
             <View style={{ flexDirection: 'row', gap: t.space[2], flexWrap: 'wrap' }}>
               {p.status === 'failed' ? (
-                <Chip label="Try again" onPress={() => onRetry(p.id)} testID={`photo-${i}-retry`} />
+                <Chip
+                  label={i18n.t('common.retry')}
+                  onPress={() => onRetry(p.id)}
+                  testID={`photo-${i}-retry`}
+                />
               ) : null}
-              <Chip label="Remove" onPress={() => onRemove(p.id)} testID={`photo-${i}-remove`} />
+              <Chip
+                label={i18n.t('photos.remove')}
+                onPress={() => onRemove(p.id)}
+                testID={`photo-${i}-remove`}
+              />
             </View>
           </View>
         </View>
@@ -131,12 +146,17 @@ export function PhotoField({
       {photos.length < max ? (
         <View style={{ flexDirection: 'row', gap: t.space[3], flexWrap: 'wrap' }}>
           <AddTile
-            label="Take photo"
+            label={i18n.t('photos.take')}
             icon="camera"
             onPress={() => setCamera(true)}
             testID="photo-take"
           />
-          <AddTile label="Choose from gallery" icon="image" onPress={onPick} testID="photo-pick" />
+          <AddTile
+            label={i18n.t('photos.chooseFromGallery')}
+            icon="image"
+            onPress={onPick}
+            testID="photo-pick"
+          />
         </View>
       ) : null}
       <CameraModal
@@ -217,6 +237,7 @@ function CameraModal({
   takePicture?: () => Promise<Picture | null>;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const [permission, requestPermission] = useCameraPermissions();
   const ref = useRef<CameraView>(null);
   const [busy, setBusy] = useState(false);
@@ -255,18 +276,21 @@ function CameraModal({
               backgroundColor: t.colors.bg,
             }}
           >
-            <Text variant="title">Camera access needed</Text>
-            <Text>To photograph the asset, allow Asset Tracker to use the camera.</Text>
+            <Text variant="title">{i18n.t('photos.camera.permissionTitle')}</Text>
+            <Text>{i18n.t('photos.camera.permissionBody')}</Text>
             {permission && !permission.canAskAgain ? (
-              <Button label="Open settings" onPress={() => void Linking.openSettings()} />
+              <Button
+                label={i18n.t('common.openSettings')}
+                onPress={() => void Linking.openSettings()}
+              />
             ) : (
               <Button
-                label="Allow camera"
+                label={i18n.t('photos.camera.allow')}
                 onPress={() => void requestPermission()}
                 testID="photo-allow"
               />
             )}
-            <Button label="Cancel" variant="secondary" onPress={onClose} />
+            <Button label={i18n.t('common.cancel')} variant="secondary" onPress={onClose} />
           </View>
         ) : (
           <View style={{ flex: 1 }}>
@@ -277,13 +301,13 @@ function CameraModal({
                   style={[t.text.body, t.font.regular, { color: '#fff' }]}
                   accessibilityRole="alert"
                 >
-                  The picture could not be taken. Try again.
+                  {i18n.t('photos.camera.failed')}
                 </RNText>
               ) : null}
               <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center' }}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Cancel"
+                  accessibilityLabel={i18n.t('common.cancel')}
                   onPress={onClose}
                   style={{
                     minHeight: t.size.touch,
@@ -291,11 +315,13 @@ function CameraModal({
                     justifyContent: 'center',
                   }}
                 >
-                  <RNText style={[t.text.body, t.font.semibold, { color: '#fff' }]}>Cancel</RNText>
+                  <RNText style={[t.text.body, t.font.semibold, { color: '#fff' }]}>
+                    {i18n.t('common.cancel')}
+                  </RNText>
                 </Pressable>
                 <View style={{ flex: 1 }}>
                   <Button
-                    label="Take photo"
+                    label={i18n.t('photos.take')}
                     onPress={() => void shoot()}
                     loading={busy}
                     testID="photo-shutter"

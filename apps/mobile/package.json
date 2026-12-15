@@ -11,7 +11,7 @@
     "start": "expo start --lan --port 8081",
     "start:tunnel": "expo start --tunnel",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-i18n.mjs",
     "test": "jest",
     "test:live": "jest --config jest.integration.config.js --runInBand",
     "check:expo-go": "node scripts/check-expo-go.mjs",

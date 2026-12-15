@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, Text as RNText, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { t as translate, useI18n } from '@/i18n';
 import { can } from '@/lib/home';
 import { brandShadow, Icon, type IconName } from './kit';
 import { useTheme } from './theme';
@@ -54,6 +55,8 @@ export function TabBar({
   current: string;
   onPress: (name: string) => void;
 }) {
+  // re-render when the language changes (the tabs' labels are read at render)
+  useI18n();
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const groups = splitTabs(tabs);
@@ -173,11 +176,42 @@ export function TabBar({
 
 /** The tabs in order; Assets needs `asset:read`, Loaners `loaner:checkout`. */
 export const ALL_TABS: TabSpec[] = [
-  { name: 'home', label: 'Home', icon: 'home' },
-  { name: 'assets', label: 'Assets', icon: 'box' },
-  { name: 'scan', label: 'Scan', icon: 'maximize', raised: true },
-  { name: 'loaners', label: 'Loaners', icon: 'repeat' },
-  { name: 'me', label: 'Me', icon: 'user' },
+  {
+    name: 'home',
+    get label() {
+      return translate('app.tabs.home');
+    },
+    icon: 'home',
+  },
+  {
+    name: 'assets',
+    get label() {
+      return translate('app.tabs.assets');
+    },
+    icon: 'box',
+  },
+  {
+    name: 'scan',
+    get label() {
+      return translate('app.tabs.scan');
+    },
+    icon: 'maximize',
+    raised: true,
+  },
+  {
+    name: 'loaners',
+    get label() {
+      return translate('app.tabs.loaners');
+    },
+    icon: 'repeat',
+  },
+  {
+    name: 'me',
+    get label() {
+      return translate('app.tabs.me');
+    },
+    icon: 'user',
+  },
 ];
 
 export function visibleTabs(permissions: readonly string[]): TabSpec[] {

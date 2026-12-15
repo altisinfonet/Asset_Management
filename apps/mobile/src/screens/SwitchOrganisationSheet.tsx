@@ -10,7 +10,14 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AuthError, NetworkError, type Organisation, type SwitchResult } from '@/lib/auth-client';
+import { i18n as translator, useI18n } from '@/i18n';
+import {
+  AuthError,
+  NetworkError,
+  type Organisation,
+  type SwitchResult,
+  tooManyAttempts,
+} from '@/lib/auth-client';
 import { Segmented } from '@/ui/controls';
 import { alpha, Banner, Button, Icon, ListItem, Text, TextField } from '@/ui/kit';
 import { useReducedMotion } from '@/ui/LaunchScreen';
@@ -20,25 +27,25 @@ type Method = 'totp' | 'recovery_code';
 
 /** "1 action is" / "3 actions are". */
 export function queuedSentence(n: number): string {
-  return n === 1 ? '1 action is waiting to be sent' : `${n} actions are waiting to be sent`;
+  return translator().t('me.queued.title', { count: n });
 }
 
 /** The sentence for a refused switch. */
 export function switchMessage(err: unknown): string {
   if (err instanceof NetworkError) {
-    return 'No connection to the server. Switching organisation needs a connection.';
+    return translator().t('me.switchOrganisation.problems.offline');
   }
-  if (!(err instanceof AuthError)) return 'Something went wrong. Try again.';
+  if (!(err instanceof AuthError)) return translator().t('auth.problems.generic');
   switch (err.code) {
     case 'not-found':
-      return 'That organisation is no longer available to you.';
+      return translator().t('me.switchOrganisation.problems.notFound');
     case 'conflict':
-      return 'You are already signed in to that organisation.';
+      return translator().t('me.switchOrganisation.problems.conflict');
     case 'account-locked':
     case 'too-many-requests':
-      return `Too many attempts. Try again${err.retryAfterSeconds ? ` in ${Math.ceil(err.retryAfterSeconds / 60)} min` : ' later'}.`;
+      return tooManyAttempts(err);
     default:
-      return err.message || 'Switching failed. Try again.';
+      return err.message || translator().t('me.switchOrganisation.problems.failed');
   }
 }
 
@@ -78,6 +85,7 @@ export function SwitchOrganisationSheet({
   onClose: () => void;
 }) {
   const t = useTheme();
+  const i18n = useI18n();
   const insets = useSafeAreaInsets();
   const screen = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -119,7 +127,7 @@ export function SwitchOrganisationSheet({
     if (!target) return;
     const needs = askCode;
     if (needs && !code.trim()) {
-      setCodeError('Enter the code.');
+      setCodeError(i18n.t('me.switchOrganisation.enterCode'));
       return;
     }
     setBusy(true);
@@ -132,7 +140,7 @@ export function SwitchOrganisationSheet({
       else if (result.status === 'switched') onClose();
     } catch (err) {
       if (err instanceof AuthError && err.code === 'mfa-invalid-code') {
-        setCodeError('That code is not right, or it was already used. Enter the current code.');
+        setCodeError(i18n.t('auth.problems.invalidCode'));
       } else {
         setError(switchMessage(err));
         if (err instanceof AuthError && err.code === 'not-found') {
@@ -164,8 +172,8 @@ export function SwitchOrganisationSheet({
           {/* The dimmed backdrop: a tap closes, except while a switch is being sent. */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close"
-            accessibilityHint="Closes Switch organisation"
+            accessibilityLabel={i18n.t('me.close')}
+            accessibilityHint={i18n.t('me.switchOrganisation.closeHint')}
             accessibilityState={{ disabled: busy }}
             disabled={busy}
             onPress={close}
@@ -216,11 +224,11 @@ export function SwitchOrganisationSheet({
                 testID="switch-organisation"
                 style={[t.text.title, t.font.semibold, { flex: 1, color: t.colors.text }]}
               >
-                Switch organisation
+                {i18n.t('me.switchOrganisation.title')}
               </RNText>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={i18n.t('me.close')}
                 accessibilityState={{ disabled: busy }}
                 disabled={busy}
                 onPress={close}
@@ -249,20 +257,17 @@ export function SwitchOrganisationSheet({
               }}
             >
               <Text muted variant="caption">
-                {current ? `You are in ${current.name}. ` : ''}Your other organisations:
+                {current
+                  ? i18n.t('me.switchOrganisation.inCurrent', { name: current.name })
+                  : i18n.t('me.switchOrganisation.others')}
               </Text>
               {queued > 0 ? (
                 <>
-                  <Banner
-                    tone="warning"
-                    title={`${queuedSentence(queued)}`}
-                    testID="switch-blocked"
-                  >
-                    Send them first (Retry now in the queue, or discard what failed), then switch.
-                    An action is only ever sent to the organisation it was taken in.
+                  <Banner tone="warning" title={queuedSentence(queued)} testID="switch-blocked">
+                    {i18n.t('me.switchOrganisation.blocked')}
                   </Banner>
                   <Button
-                    label="Open the queue"
+                    label={i18n.t('common.openQueue')}
                     variant="secondary"
                     icon="upload-cloud"
                     onPress={() => {
@@ -278,13 +283,15 @@ export function SwitchOrganisationSheet({
                     <ListItem
                       key={o.slug}
                       title={o.name}
-                      subtitle={o.mfa_required ? 'Asks for your authenticator code' : null}
+                      subtitle={o.mfa_required ? i18n.t('me.switchOrganisation.asksForCode') : null}
                       icon={target?.slug === o.slug ? 'check-circle' : 'briefcase'}
                       iconColor={
                         target?.slug === o.slug ? t.colors.success.text : t.colors.violet.text
                       }
                       onPress={() => choose(o)}
-                      accessibilityHint={`Chooses ${o.name}`}
+                      accessibilityHint={i18n.t('me.switchOrganisation.chooseHint', {
+                        name: o.name,
+                      })}
                       last={i === others.length - 1}
                       testID={`switch-to-${o.slug}`}
                     />
@@ -299,15 +306,24 @@ export function SwitchOrganisationSheet({
               {target && queued === 0 ? (
                 <View style={{ gap: t.space[3] }}>
                   <Banner tone="info">
-                    {`This phone signs in to ${target.name}. What it shows and keeps of ${current?.name ?? 'this organisation'} (the scan timings, Home's counts, the stocktake you were in) is cleared; nothing is lost on the server.`}
+                    {i18n.t('me.switchOrganisation.willClear', {
+                      target: target.name,
+                      current: current?.name ?? i18n.t('me.thisOrganisation'),
+                    })}
                   </Banner>
                   {askCode ? (
                     <>
                       <Segmented
-                        label={`Verify for ${target.name} with`}
+                        label={i18n.t('me.switchOrganisation.verifyFor', { name: target.name })}
                         options={[
-                          { value: 'totp', label: 'Authenticator code' },
-                          { value: 'recovery_code', label: 'Recovery code' },
+                          {
+                            value: 'totp',
+                            label: i18n.t('me.switchOrganisation.authenticatorCode'),
+                          },
+                          {
+                            value: 'recovery_code',
+                            label: i18n.t('me.switchOrganisation.recoveryCode'),
+                          },
                         ]}
                         value={method}
                         onChange={(m) => {
@@ -318,8 +334,12 @@ export function SwitchOrganisationSheet({
                         testID="switch-method"
                       />
                       <TextField
-                        label={method === 'totp' ? 'Authentication code' : 'Recovery code'}
-                        hint={`The code of your sign-in to ${target.name}`}
+                        label={
+                          method === 'totp'
+                            ? i18n.t('me.switchOrganisation.codeLabel')
+                            : i18n.t('me.switchOrganisation.recoveryCode')
+                        }
+                        hint={i18n.t('me.switchOrganisation.codeHint', { name: target.name })}
                         value={code}
                         onChangeText={setCode}
                         keyboardType={method === 'totp' ? 'number-pad' : 'default'}
@@ -332,7 +352,7 @@ export function SwitchOrganisationSheet({
                     </>
                   ) : null}
                   <Button
-                    label={`Switch to ${target.name}`}
+                    label={i18n.t('me.switchOrganisation.confirm', { name: target.name })}
                     icon="repeat"
                     loading={busy}
                     onPress={() => void submit()}
@@ -341,7 +361,7 @@ export function SwitchOrganisationSheet({
                 </View>
               ) : null}
               <Button
-                label="Cancel"
+                label={i18n.t('common.cancel')}
                 variant="ghost"
                 onPress={close}
                 disabled={busy}

@@ -1,5 +1,7 @@
 import type { TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { type Asset, type ScanResolveResult } from './scan';
+import { dayText } from './time-zone';
 
 /**
  * The asset card (M3-SCAN-02, wireframe MOB-03): what the phone shows of a scanned asset, built from
@@ -67,7 +69,7 @@ function basics(asset: Asset): Omit<AssetCard, 'allowed'> {
       ? {
           type: holder.target_type,
           id: holder.target_id,
-          name: holder.target_name ?? 'Someone outside your view',
+          name: holder.target_name ?? t('assets.card.holderHidden'),
         }
       : null,
     locationId: asset.location_id ?? null,
@@ -277,25 +279,9 @@ export function cardFor(code: string): AssetCard | undefined {
   return cards.get(code);
 }
 
-/** `2026-12-18` as the phone shows dates ("18 Dec 2026"), without time-zone shifts. */
+/** `2026-12-18` as the phone shows dates ("18 Dec 2026" in English (India)), without time-zone shifts. */
 export function formatDay(day: string): string {
-  const [y, m, d] = day.split('-').map((n) => Number.parseInt(n, 10));
-  if (!y || !m || !d) return day;
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return `${d} ${months[m - 1] ?? ''} ${y}`;
+  return dayText(day);
 }
 
 /**

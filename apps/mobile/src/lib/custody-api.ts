@@ -1,4 +1,5 @@
 import { ApiError, type components, type TypedClient } from '@assettracker/api-client';
+import { t } from '@/i18n';
 import { NetworkError } from './auth-client';
 import type { CustodyBody, CustodyKind } from './custody';
 
@@ -46,7 +47,7 @@ export function withTimeout<T>(ms: number, call: (signal: AbortSignal) => Promis
     // is dropped (a retry with the same key replays it).
     const timer = setTimeout(() => {
       controller.abort();
-      reject(new NetworkError('The server did not answer in time.'));
+      reject(new NetworkError(t('custody.timeout')));
     }, ms);
     call(controller.signal).then(
       (value) => {
@@ -57,7 +58,7 @@ export function withTimeout<T>(ms: number, call: (signal: AbortSignal) => Promis
         clearTimeout(timer);
         reject(
           controller.signal.aborted && !(err instanceof ApiError)
-            ? new NetworkError('The server did not answer in time.')
+            ? new NetworkError(t('custody.timeout'))
             : err,
         );
       },
@@ -297,7 +298,7 @@ export async function uploadPhoto(
   // were stored): the file is there, so complete it.
   if (status === 409 && created.upload.url.includes('/files/')) status = 200;
   if (status < 200 || status >= 300) {
-    throw new PhotoError('storage', `The file storage answered ${status}.`);
+    throw new PhotoError('storage', t('photos.error.storageAnswered', { status }));
   }
   try {
     const { data } = await withTimeout(REQUEST_TIMEOUT_MS, (signal) =>
@@ -311,7 +312,7 @@ export async function uploadPhoto(
     );
     const done = data as Attachment;
     if (done.scan_status === 'infected' || done.scan_status === 'error') {
-      throw new PhotoError('rejected', 'The photo was rejected by the file check.');
+      throw new PhotoError('rejected', t('photos.error.rejected'));
     }
     return done;
   } catch (err) {
@@ -324,7 +325,7 @@ function photoFailure(err: unknown, otherwise: 'refused' | 'storage'): PhotoErro
   if (err instanceof NetworkError) return new PhotoError('network', err.message);
   if (err instanceof ApiError) {
     if (err.status === 409 && err.code === 'idempotency-key-in-flight') {
-      return new PhotoError('network', 'Still being processed.');
+      return new PhotoError('network', t('photos.error.inFlight'));
     }
     if (err.status >= 500 || err.status === 429) return new PhotoError('network', err.message);
     const detail = (err.body as { detail?: unknown } | undefined)?.detail;

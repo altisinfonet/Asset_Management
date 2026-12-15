@@ -1,0 +1,76 @@
+import { availableLanguage, directionOf, LANGUAGES } from './languages';
+import { readMeLocale, resolveLocale, validLocale } from './locale';
+
+/** A `Me` as the contract of 0.7.2 has it: no language fields. */
+const oldMe = {
+  id: 'u1',
+  effective_time_zone: 'Asia/Kolkata',
+  tenant: { time_zone: 'Asia/Kolkata' },
+};
+
+describe('readMeLocale (the adapter for effective_language / effective_locale)', () => {
+  it('finds nothing in a Me without the fields, or without a Me', () => {
+    expect(readMeLocale(oldMe)).toEqual({});
+    expect(readMeLocale(null)).toEqual({});
+    expect(readMeLocale('en')).toEqual({});
+  });
+
+  it('reads the fields when the server sends them', () => {
+    expect(readMeLocale({ ...oldMe, effective_language: 'de', effective_locale: 'de-de' })).toEqual(
+      { language: 'de', locale: 'de-DE' },
+    );
+    expect(readMeLocale({ effective_language: 'en-IN' })).toEqual({ language: 'en' });
+  });
+
+  it('ignores values that are not language tags', () => {
+    expect(readMeLocale({ effective_language: 42, effective_locale: '' })).toEqual({});
+    expect(readMeLocale({ effective_locale: 'not a locale!' })).toEqual({});
+  });
+});
+
+describe('resolveLocale', () => {
+  it('without the fields: the device language and region, English texts', () => {
+    expect(resolveLocale(oldMe, ['en-IN'])).toEqual({
+      language: 'en',
+      locale: 'en-IN',
+      dir: 'ltr',
+    });
+    expect(resolveLocale(null, ['en-US'])).toEqual({ language: 'en', locale: 'en-US', dir: 'ltr' });
+  });
+
+  it('a device language the phone has no texts for yet: English texts in the device region', () => {
+    expect(resolveLocale(null, ['de-DE'])).toEqual({ language: 'en', locale: 'en-DE', dir: 'ltr' });
+    expect(resolveLocale(null, [])).toEqual({ language: 'en', locale: 'en', dir: 'ltr' });
+  });
+
+  it('with the fields: the server decides the regional format', () => {
+    expect(
+      resolveLocale({ ...oldMe, effective_language: 'en', effective_locale: 'en-GB' }, ['en-US']),
+    ).toEqual({ language: 'en', locale: 'en-GB', dir: 'ltr' });
+  });
+
+  it('a server language that is not switched on yet falls back to English texts', () => {
+    expect(
+      resolveLocale({ effective_language: 'hi', effective_locale: 'hi-IN' }, ['en-IN']),
+    ).toEqual({ language: 'en', locale: 'hi-IN', dir: 'ltr' });
+  });
+});
+
+describe('languages', () => {
+  it('has the six planned languages; only English is available in this step', () => {
+    expect(LANGUAGES.map((l) => l.code)).toEqual(['en', 'hi', 'es', 'fr', 'de', 'ar']);
+    expect(LANGUAGES.filter((l) => l.available).map((l) => l.code)).toEqual(['en']);
+    expect(availableLanguage('en-GB')?.code).toBe('en');
+    expect(availableLanguage('fr')).toBeUndefined();
+  });
+
+  it('exposes the writing direction (Arabic right to left)', () => {
+    expect(directionOf('ar-EG')).toBe('rtl');
+    expect(directionOf('en')).toBe('ltr');
+  });
+
+  it('validLocale canonicalises tags', () => {
+    expect(validLocale('en_in')).toBe('en-IN');
+    expect(validLocale(undefined)).toBeUndefined();
+  });
+});

@@ -197,6 +197,37 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect(events).toEqual(['attachment.created', 'attachment.uploaded', 'attachment.scanned']);
     });
 
+    it('the upload URL creates the object once: after the scan it cannot replace the file (security review 2026-12-16)', async () => {
+      const body = pdf();
+      const created = await createAttachment(A.admin, {
+        ...pngOwner(),
+        filename: 'once.pdf',
+        content_type: 'application/pdf',
+        size_bytes: body.length,
+      });
+      if (driver === 's3') expect(created.upload.headers['if-none-match']).toBe('*');
+      expect((await putBytes(h, created.upload, body)).status).toBe(200);
+      expect((await A.admin.post(`/v1/attachments/${created.attachment.id}/complete`)).status).toBe(
+        200,
+      );
+      await drainJobs(h, ['attachment.scan']);
+      const clean = await scanStatus(created.attachment.id);
+      expect(clean.scan_status).toBe('clean');
+      // other bytes of the same size through the same (unexpired) URL: refused by the store (S3: 412)
+      const evil = Buffer.from(body.toString('latin1').replace('%PDF', '%PDX'), 'latin1');
+      expect(evil.length).toBe(body.length);
+      const again = await putBytes(h, created.upload, evil);
+      expect(again.status).toBeGreaterThanOrEqual(400);
+      if (driver === 's3') expect(again.status).toBe(412);
+      // without the signed header the URL does not match its signature (MinIO 400, AWS 403)
+      if (driver === 's3')
+        expect(
+          (await putBytes(h, created.upload, evil, { 'content-type': 'application/pdf' })).status,
+        ).toBeGreaterThanOrEqual(400);
+      const file = await fetchUrl(h, (await scanStatus(created.attachment.id)).download_url);
+      expect(file.body.equals(body)).toBe(true);
+    });
+
     it('a clean image gets a WebP thumbnail without any metadata', async () => {
       const body = await png(800, 400);
       const { id } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {

@@ -67,12 +67,16 @@ export interface BuildResult {
   counts: Record<string, number>;
   fileCount: number;
   missingFiles: string[];
+  /** Attachments whose stored object is not the one that was scanned (its ETag changed): left out, listed. */
+  changedFiles: string[];
 }
 
 interface FileRow {
   id: string;
   filename: string;
   storage_key: string;
+  /** The ETag of the object as confirmed and scanned (or as the server re-wrote it). */
+  etag: string | null;
 }
 
 /** A name that is safe as one path segment of a zip entry on every system (no separators, no dots only). */
@@ -238,14 +242,22 @@ async function build(
 
   // ---- files/<id>/<filename>
   const missing: string[] = [];
+  const changed: string[] = [];
   let fileCount = 0;
   let fileBytes = 0;
   let sinceStep = 0;
   await pageFiles(tx, async (f) => {
     try {
-      const body = await input.storage.read(f.storage_key);
-      fileBytes += await zip.addStream(filePath(f.id, f.filename), body);
-      fileCount += 1;
+      // only the object that was scanned (security review 2026-12-16): one replaced after its scan is left out
+      const info = f.etag ? await input.storage.head(f.storage_key) : null;
+      if (f.etag && !info) throw new StorageNotFoundError(f.storage_key);
+      if (info?.etag && info.etag !== f.etag) {
+        changed.push(f.id);
+      } else {
+        const body = await input.storage.read(f.storage_key);
+        fileBytes += await zip.addStream(filePath(f.id, f.filename), body);
+        fileCount += 1;
+      }
     } catch (err) {
       if (!(err instanceof StorageNotFoundError)) throw err;
       missing.push(f.id);
@@ -272,7 +284,7 @@ async function build(
     audit_log_window_days: AUDIT_WINDOW_DAYS,
     entities: manifestEntities,
     import_files: importFiles,
-    files: { count: fileCount, bytes: fileBytes, missing },
+    files: { count: fileCount, bytes: fileBytes, missing, changed },
     not_exported: NOT_EXPORTED,
   };
   await zip.addText('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
@@ -287,7 +299,7 @@ async function build(
     }),
   );
   const sizeBytes = await zip.finish();
-  return { path, sizeBytes, counts, fileCount, missingFiles: missing };
+  return { path, sizeBytes, counts, fileCount, missingFiles: missing, changedFiles: changed };
 }
 
 /** A JSON value as one CSV cell: text as is, objects and arrays as JSON. */
@@ -378,7 +390,7 @@ async function pageFiles(tx: Tx, emit: (f: FileRow) => Promise<void>): Promise<v
   for (;;) {
     const after: Prisma.Sql = last ? Prisma.sql`and x.id > ${last}::uuid` : Prisma.empty;
     const rows = await tx.$queryRaw<FileRow[]>`
-      select x.id, x.filename, x.storage_key
+      select x.id, x.filename, x.storage_key, x.etag
         from app.attachment x
        where ${INCLUDED_FILE} ${after}
        order by x.id

@@ -966,7 +966,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in with email and password
-         * @description Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password.
+         * @description Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.
          */
         post: operations["login"];
         delete?: never;
@@ -1074,7 +1074,7 @@ export interface paths {
         put?: never;
         /**
          * Start TOTP enrolment
-         * @description Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before.
          */
         post: operations["startMfaEnrolment"];
         delete?: never;
@@ -1094,7 +1094,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm TOTP enrolment
-         * @description Verify-then-activate: a valid current code activates the factor, generates ten single-use recovery codes (stored hashed) and returns them **once**. If the session was limited it becomes a full session and `mfa_verified` is true. The session id is rotated (new cookie) and the response carries the new `csrf_token`. Works on a limited session. Attempts are throttled. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Verify-then-activate: a valid current code activates the factor, generates ten single-use recovery codes (stored hashed) and returns them **once**. If the session was limited it becomes a full session and `mfa_verified` is true. The session id is rotated (new cookie) and the response carries the new `csrf_token`. Works on a limited session. Attempts are throttled. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2 (security review 2026-12-16): every OTHER sign-in of the person (browser sessions and phone sign-ins) ends at once (`sessions_revoked` in the audit row `auth.mfa.enabled`): one opened with the password alone must not become a full sign-in; they sign in again with the factor. A browser or phone sign-in that never passed the second factor is never accepted while the login has one (`401 session-expired`, the phone `401 device-signed-out`).
          */
         post: operations["confirmMfaEnrolment"];
         delete?: never;
@@ -8887,7 +8887,7 @@ export interface components {
                 /** @description True when the policy requires THIS user to have two-step verification (always false for API keys). While true, "Turn off" is refused with `403 mfa-required-by-policy`. */
                 required: boolean;
                 /**
-                 * @description Who the organisation requires to use two-step verification: nobody, administrators (roles holding `*` or `user:manage`), or everybody.
+                 * @description Who the organisation requires to use two-step verification: nobody, administrators (anyone holding a role with `*` or `user:manage`, organisation-wide OR at a location: a site Administrator counts too, since 0.8.2), or everybody.
                  * @enum {string}
                  */
                 scope: "off" | "admins" | "all";
@@ -8897,7 +8897,7 @@ export interface components {
                 /** @description The roots of the subtrees the principal is limited to, by path. Empty when the scoped assignments name no location any more. */
                 locations: components["schemas"]["ScopeLocation"][];
             } | null;
-            /** @description [ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator's email) and `permissions` leave out everything a support session may never do. */
+            /** @description [ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator's email) and `permissions` leave out everything a support session may never do. Since 0.8.2 `user.email` of a support session is the team's support address, not the operator's. */
             support?: components["schemas"]["SupportPrincipal"] | null;
             /**
              * @description [ED-87, 0.8.0] The language the apps show texts in for this person: their own (`user.language`, set with `PATCH /v1/auth/me`), else the organisation's (`tenant.language`), else `en`; always one the operator switched on. A support session reads the organisation's.
@@ -9059,7 +9059,7 @@ export interface components {
             /** Format: uuid */
             role_id: string;
             /**
-             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).
+             * @description `tenant`: the whole organisation. `location`: the location named by `location_id` and everything below it (ED-26); the org-only permissions of the role (`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `organisation:manage`, `webhook:manage`, `license:manage`, `license:reveal`) do not apply. `company`: company scoping is not built yet, so a NEW company grant is refused with `422` (`company-scope-not-supported` at `/role_assignments/<n>/scope_type`, or `/scope_type` on `POST /v1/users/{id}/role-assignments`); a company grant a user already holds keeps working (enforced like `tenant`) and may be sent back unchanged in a `PATCH` (AT-010, ED-68).
              * @default tenant
              * @enum {string}
              */
@@ -13577,7 +13577,11 @@ export interface components {
             /** Format: uuid */
             session_id: string;
             operator_name: string;
-            /** Format: email */
+            /**
+             * Format: email
+             * @deprecated
+             * @description [Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Asset Tracker team's support address (`SUPPORT_EMAIL`), never the operator's own email (security review 2026-12-16): the organisation sees the operator's name (`operator_name`); the operator's email is kept for the operator audit log only.
+             */
             operator_email: string;
             organisation_name: string;
             /**
@@ -14465,6 +14469,11 @@ export interface components {
             fallback_currency: string;
             /** @description Every currency with at least one price, INR first, then by code. */
             currencies: components["schemas"]["PublicCurrencyPrices"][];
+        };
+        /** @description [0.8.2] Optional body of `POST /v1/auth/mfa/enrol`. */
+        MfaEnrolStartRequest: {
+            /** @description The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise. */
+            password?: string;
         };
     };
     responses: {
@@ -21040,7 +21049,16 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "password": "your-current-password"
+                 *     }
+                 */
+                "application/json": components["schemas"]["MfaEnrolStartRequest"];
+            };
+        };
         responses: {
             /** @description Pending factor. */
             200: {
@@ -21061,8 +21079,9 @@ export interface operations {
                     "application/json": components["schemas"]["MfaEnrolment"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Needs a browser session (not an API key) with a valid `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            /** @description Needs a browser session (not an API key) with a valid `X-CSRF-Token`; on a limited session, the password sent is wrong. Codes: `forbidden`, `csrf-invalid`, `reauth-failed`. */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -21094,6 +21113,25 @@ export interface operations {
                      *       "title": "mfa already enrolled",
                      *       "status": 409,
                      *       "code": "mfa-already-enrolled",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A limited session sent no `password` (pointer `/password`). Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

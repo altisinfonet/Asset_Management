@@ -6718,6 +6718,44 @@ S_.Me.required.push('mfa_policy');
 }
 // [PUBLIC-PRICES] END
 
+// [AUTH-REVIEW] BEGIN - the independent security review of 2026-12-16, authentication and sessions (0.8.2). Additive
+// only: an optional request body, a deprecated member (still sent), descriptions; and the tenant-isolation review of
+// the same day: the "admins" MFA policy counts location-scoped Administrators, and the org-only list names
+// `organisation:manage`.
+{
+  S_.MfaEnrolStartRequest = obj({
+    password: str({ minLength: 1, maxLength: 1024, description: 'The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise.' }),
+  }, [], { additionalProperties: false, description: '[0.8.2] Optional body of `POST /v1/auth/mfa/enrol`.' });
+  const enrol = doc.paths['/v1/auth/mfa/enrol'].post;
+  enrol.requestBody = jsonBody(S('MfaEnrolStartRequest'), false, { password: 'your-current-password' });
+  enrol.description += ' Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before.';
+  enrol.responses['400'] = R('BadRequest');
+  enrol.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'reauth-failed'], 'Needs a browser session (not an API key) with a valid `X-CSRF-Token`; on a limited session, the password sent is wrong.');
+  enrol.responses['422'] = specificProblem('422', ['validation'], 'A limited session sent no `password` (pointer `/password`).');
+  enrol.responses = Object.fromEntries(Object.entries(enrol.responses).sort(([a], [b]) => a.localeCompare(b)));
+  doc.paths['/v1/auth/mfa/enrol/confirm'].post.description += ' Since 0.8.2 (security review 2026-12-16): every OTHER sign-in of the person (browser sessions and phone sign-ins) ends at once (`sessions_revoked` in the audit row `auth.mfa.enabled`): one opened with the password alone must not become a full sign-in; they sign in again with the factor. A browser or phone sign-in that never passed the second factor is never accepted while the login has one (`401 session-expired`, the phone `401 device-signed-out`).';
+  doc.paths['/v1/auth/login'].post.description += ' Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.';
+  const me = S_.Me.properties.support;
+  const principal = S_.SupportPrincipal;
+  principal.properties.operator_email = {
+    ...principal.properties.operator_email,
+    deprecated: true,
+    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Asset Tracker team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email (security review 2026-12-16): the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
+  };
+  me.description += ' Since 0.8.2 `user.email` of a support session is the team\'s support address, not the operator\'s.';
+  S_.Me.properties.mfa_policy.properties.scope.description = 'Who the organisation requires to use two-step verification: nobody, administrators (anyone holding a role with `*` or `user:manage`, organisation-wide OR at a location: a site Administrator counts too, since 0.8.2), or everybody.';
+  const ORG_ONLY = '(`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`)';
+  const ORG_ONLY_FIXED = '(`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `organisation:manage`, `webhook:manage`, `license:manage`, `license:reveal`)';
+  const scope = S_.RoleAssignment.properties.scope_type;
+  scope.description = scope.description.replace(ORG_ONLY, ORG_ONLY_FIXED);
+  doc.info.description = doc.info.description.replace(
+    '`notification:manage`, `integration:manage` (ED-71),',
+    '`notification:manage`, `integration:manage` (ED-71), `organisation:manage` (the organisation\'s own settings, its data export and the set-up guide),',
+  );
+  doc.info.description += '\n\n## Invalid credentials (0.8.2)\nA request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; from one address, more than `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (120 by default) of them in a minute answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.';
+}
+// [AUTH-REVIEW] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

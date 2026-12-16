@@ -5075,3 +5075,37 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   the browser; "+ GST" only for INR, a neutral "local taxes are added at checkout" otherwise. `PRICES_INR` stays as the
   fallback in the static HTML (shown first, kept when the API cannot be reached). Rejected: fetching at build time
   only (prices would lag the console until the next deploy) and a website server (the site stays static). AUDIT B.105.
+- **Amendment 2026-12-16 (0.8.2): payers outside India; methods and providers by currency.** The founder set the
+  billing country to United States with USD prices: the plan page showed "$100 a month" correctly, but also the fixed
+  "18% GST is added for organisations in India", the "Pay by card / UPI AutoPay" choice for a USD payment, and in
+  Billing details "Outside India no GST is charged", which contradicts the GST rule of 2026-12-15 (ED-85 note, AUDIT
+  B.103: an Indian card or UPI always pays GST; only a card from abroad is an export). Decided:
+  - **Why this currency** (founder approved): `GET /v1/plan` answers `currency_reason` (`billing_country`,
+    `default_country` without billing details, `fallback` for the INR fallback), `paying_country` and
+    `wanted_currency`; the page says it above the plans ("Prices in USD because your billing country is United
+    States. Change it in Billing details.", "Prices in INR: prices in USD are not available yet.").
+  - **The tax sentence by situation** (`tax_note`): INR prices "Prices are before GST; 18% GST is added." (the rate
+    from `GST_RATE_BP`), plus, for a payer outside India, that a card issued abroad gets the GST back at once (B.103);
+    another currency "Prices are before tax." with the rule as it is built: a payment in another currency is taken
+    from a card issued outside India without GST (`supplyForPayment`), so an Indian card or UPI pays in rupees with GST
+    (the page says to choose India in Billing details). Not built: GST on a non-INR payment by an Indian card (the
+    amount is fixed before the payment and cannot be raised afterwards; India's providers take other currencies from
+    foreign cards; FOUNDER-TODO). Billing details: "GST is added when you pay with a card or UPI from India. If you pay
+    with a card issued outside India, the invoice is an export of services without GST." The website's non-INR note
+    no longer says "local taxes are added at checkout" (nothing is added outside India until a Merchant of Record).
+  - **UPI AutoPay only for INR**: `payment_methods` and `payment_providers[].methods` hold `card` alone in another
+    currency (no choice shown); `method: upi` outside INR is `422` at `/method` (`checkMandateMethod` takes the
+    currency); a checkout without a method outside INR is a card (Razorpay would otherwise make an order without a
+    mobile number UPI AutoPay), so `phone_required` is true where a card needs the number.
+  - **Providers by currency**: each adapter declares the currencies it takes for recurring payments
+    (`supportedCurrencies()`, `PROVIDER_CURRENCY_SUPPORT`): Razorpay any (cards in its international currencies once
+    International payments is activated on the account; UPI and e-mandates INR only), Cashfree INR, PayU INR, the fake
+    any; sources in [payments.md](payments.md) section 2b. The operator sets **Currencies accepted** per provider
+    (`settings.currencies`, INR by default, only currencies of the kind's list, audited with
+    `operator.billing.provider_updated`). The availability list and the checkout skip a provider that cannot take the
+    payer's currency (also one restricted to UPI outside INR); when none takes it, `no_payment_option` and "There is no
+    way to pay in USD online yet" (the prices are still shown). The console warns about a rule for a currency its
+    provider does not accept and about a priced currency no enabled provider accepts. Renewals of existing
+    subscriptions are not affected (they are charged by their own provider whatever its currencies).
+  - **Consequence for operators:** a provider added before 0.8.2 accepts INR only until its Currencies accepted are
+    set: an operator who sells in USD through Razorpay ticks USD after activating International payments. AUDIT B.112.

@@ -208,7 +208,7 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   on test stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret; Cashfree: **Account**
   Test or Live, the **App id** and the **Secret key**, which also signs its webhooks; PayU: the **Merchant key**, the
   **Salt** and **Mode** test or live, since a PayU key does not say), optionally restrict the first payment to card or
-  UPI, then your **authenticator code** again. It is saved **disabled**. The page then shows the provider's **webhook
+  UPI, its **Currencies accepted** (since 0.8.2, below), then your **authenticator code** again. It is saved **disabled**. The page then shows the provider's **webhook
   URL**: set it on the provider's dashboard (Razorpay with the webhook secret, [razorpay.md](razorpay.md); Cashfree
   under Developers > Webhooks > Subscriptions, version 2025-01-01, [payments.md section 9](payments.md#9-cashfree-071);
   PayU under Developer > Webhooks, [payments.md section 10](payments.md#10-payu-india-071-ed-85-phase-2)). For PayU
@@ -216,11 +216,19 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
 - The list shows each provider's mode (test or live), status, key id, the secrets as `•••• last4` (never more), the last
   connection test and what uses it (subscriptions, saved payment methods, pending payments). **Actions** (⋯): **Test
   connection**, **Enable** (only after a passing test), **Disable** (no new checkout; subscriptions already on it keep
-  renewing), **Change keys** (the code again; the test must be repeated), **Rename**, **Copy webhook URL**, **Remove**
+  renewing), **Change keys** (the code again; the test must be repeated), **Name and settings...** (the label, the
+  first-payment method and the Currencies accepted; no code), **Copy webhook URL**, **Remove**
   (refused while anything uses it, with the counts: disable it instead). **Changing the mode** (test or live, Cashfree
   and PayU) is a key change since 0.8.1 (AUDIT B.103): it asks for your authenticator code, resets the connection test
   and **disables** the provider until you test and enable it again; the operator audit log records the mode and status
   before and after (`provider_keys_changed`).
+- **Currencies accepted** (since 0.8.2, AUDIT B.112): the currencies a new checkout may go through this provider in;
+  **INR** unless you tick others (providers added before 0.8.2 too). The list under the provider's name says them.
+  Cashfree and PayU take recurring payments in INR only (INR is fixed). Razorpay takes other currencies by card once
+  **International payments** is activated on your Razorpay account (Account & Settings > International payments); UPI
+  AutoPay is INR only, so a provider restricted to UPI is never offered outside INR. A customer whose currency no
+  enabled provider accepts sees "There is no way to pay in USD online yet". Renewals of subscriptions already on a
+  provider continue whatever its currencies. Changes are audited (`provider_updated`, the currencies before and after).
 - **Automatic refunds** (since 0.8.1, AUDIT B.103) appear in an organisation's **Payments...** like yours, requested by
   `system`, and in the operator audit log (`payment_refunded` with `automatic: true` and the cause): a payment made
   after its checkout expired (24 hours, `BILLING_CHECKOUT_EXPIRY_HOURS`), a renewal debited after the customer cancelled,
@@ -236,7 +244,9 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   broader currency and country), "Never used" (there are no prices in its currency), "Skipped" (its provider is
   disabled), and under
   the list when no rule with an enabled provider offers a priced currency (its checkouts would be refused) or offers it
-  only for some countries (customers elsewhere could not pay).
+  only for some countries (customers elsewhere could not pay). Since 0.8.2 also "Offers nothing" under a rule for a
+  currency its provider does not accept, and under the list a priced currency that no enabled provider accepts (its
+  payers have no way to pay online); the preview offers only the providers that accept the currency.
 - Renewals and refunds always stay with the provider that holds the customer's saved payment method. A customer who
   pays **Approve your renewal** or **Pay now** through another offered provider moves the subscription there.
 - Every change is in the audit log (`operator.billing.provider_added`, `_updated`, `_keys_changed`, `_tested`,

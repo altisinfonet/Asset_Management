@@ -145,6 +145,16 @@ another currency for your country. Until we have set prices in your currency, yo
 billing period has no price in your currency, its card says **Not available in your currency** and cannot be bought:
 contact us.
 
+**Why this currency** (since 0.8.2). Above the plans one line says which currency the prices are in and why, for
+example "Prices in USD because your billing country is United States. Change it in Billing details.", "Prices in INR:
+no billing details yet, so India is assumed." or, while your country's currency has no prices yet, "Prices in INR:
+prices in USD are not available yet." Under it the tax: in rupees "Prices are before GST; 18% GST is added." (a payer
+outside India is also told that a card issued abroad gets the GST back right after the payment); in another currency
+"Prices are before tax.": such a payment is made with a card issued outside India, without GST, so to pay with an
+Indian card or UPI choose India in **Billing details** and pay in rupees + GST. If no payment company we work with takes
+your currency yet, the page says "There is no way to pay in USD online yet. Contact us to change your plan." and
+shows the prices without buttons.
+
 **Price changes** (since 0.8.0). A lower price applies from your next renewal. A higher price applies to new
 subscriptions at once, but to yours only for the renewals that start **30 days** after we email you about it: the email
 **The price of your ... plan changes on (date)** gives the old and the new price. Your saved card or UPI AutoPay was set
@@ -169,7 +179,8 @@ explained in [Billing details for any country](#billing-details-for-any-country)
 2. Under **How do you want to pay?** choose **Pay by card** (your card details are saved for the renewals: a card
    e-mandate) or **UPI AutoPay** (you approve the renewals in your UPI app). **Pay by card** needs the mobile number in
    **Billing details**; without one it is greyed out and the page says so. When we take payments one way only, the page
-   does not ask. Some payment companies (Cashfree and PayU) need your mobile number for **every** payment, card or UPI:
+   does not ask. **UPI AutoPay works in rupees only** (since 0.8.2): when your prices are in another currency you pay by
+   card, so the page does not ask, and it needs the mobile number in **Billing details**. Some payment companies (Cashfree and PayU) need your mobile number for **every** payment, card or UPI:
    then the page asks you to add it in **Billing details** first (since 0.7.2).
 3. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
 4. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
@@ -312,7 +323,12 @@ in India or in another country. A country typed into a form cannot prove that, s
   in rupees is first taken **with** GST; as soon as the payment company tells us the card is foreign, your invoice is
   issued as an export and **the GST part is refunded at once** to the same card, with a credit note under **Invoices**.
   Your renewals on that card are then charged without GST.
-- Payments in another currency (US dollars, euros, ...) are only taken from cards issued outside India: no GST.
+- Payments in another currency (US dollars, euros, ...) are only taken from cards issued outside India: no GST. UPI
+  AutoPay works in rupees only.
+
+For a billing country outside India, **Billing details** says the same in one line (since 0.8.2): "GST is added when
+you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services
+without GST. Your own sales tax or VAT is not added."
 
 ## If something goes wrong
 
@@ -326,6 +342,7 @@ in India or in another country. A country typed into a form cannot prove that, s
 | "This is not included in your plan." | The feature needs a bigger plan (for example limiting a person to a site needs Starter). |
 | "Online payment is not available yet. Contact us to change your plan." | Payment by card is not switched on yet: contact us. |
 | "Prices are not set yet, so this plan cannot be bought online yet." | No price is set in your currency yet: contact us. |
+| "There is no way to pay in USD online yet" (or another currency) | No payment company we work with takes your currency yet: contact us, or pay in rupees with India as the country in **Billing details** if you pay from India. |
 | **Not available in your currency** on a plan | That plan or billing period has no price in your currency: choose another, or contact us. |
 | "This payment provider is not offered for this payment." | The payment company you chose no longer takes payments for your country: reload the page and choose again. |
 | **The price of your ... plan changes on ...** (email) | Nothing to do: renewals before that date keep the old price. After it, approve the first renewal once (**Approve your renewal**). |

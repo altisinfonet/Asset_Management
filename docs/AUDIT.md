@@ -5733,6 +5733,39 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   English. A sentence that starts with a Latin product word and a number can still form one left-to-right run; the
   reviewer should watch for it. The Arabic texts are a draft for the native review.
 
+### B.112 Payers outside India: the currency and why, the tax sentence by currency, UPI AutoPay only in INR, providers by Currencies accepted - 2026-12-16 (unreleased, in 0.8.2)
+
+- **Found by the founder** (test with the billing country United States and USD prices set in the console): the plan
+  page showed "$100 a month" correctly, but also (1) the fixed "Prices are before GST; 18% GST is added for
+  organisations in India.", (2) "Pay by card / UPI AutoPay" with UPI preselectable for a USD payment, and (3) in Billing
+  details "Outside India no GST is charged: our invoice is an export of services", which contradicts the GST rule of
+  2026-12-15 (B.103: an Indian card or UPI always pays GST; only a card from abroad is an export).
+- **Built** (ED-88 amendment 2026-12-16, [payments.md section 2b](engineering/payments.md)): (1) **why this currency**
+  (founder approved): `GET /v1/plan` answers `currency_reason` (`billing_country`, `default_country`, `fallback`),
+  `paying_country`, `wanted_currency`; the page says it above the plans. (2) **The tax sentence by situation**
+  (`tax_note`): the GST sentence only for INR prices (rate from `GST_RATE_BP`), with the GST refund of a card from
+  abroad for a payer outside India; "Prices are before tax." in another currency, with the rule as built (a payment in
+  another currency is taken from a card issued outside India, without GST; an Indian card or UPI pays in rupees); a
+  renewal in another currency no longer says "incl. GST"; the website's non-INR notes no longer say "local taxes are
+  added". (3) **UPI AutoPay only for INR**: `mandateMethodsOf(adapter, currency)`, `checkMandateMethod(..., currency)`
+  (`422` at `/method` for `upi` outside INR, a card when no method is sent, `phone_required` where the card needs the
+  number), for the checkout, the sign-up step, Create an organisation and the renewal approval. (4) **Providers by
+  currency**: `supportedCurrencies()` on every adapter (`PROVIDER_CURRENCY_SUPPORT`: Razorpay any, by card once
+  International payments is activated; Cashfree INR; PayU INR; the fake any; sources cited in payments.md), the
+  operator's **Currencies accepted** (`settings.currencies`, INR by default, checked against the kind, `PATCH` keeps the
+  settings it does not name, audited before and after), `ProviderRegistry.eligible` skipping a provider that does not
+  take the currency (or only UPI outside it), `no_payment_option` and "There is no way to pay in USD online yet" (the
+  prices still shown), warnings on the availability list and its preview. Renewals of existing subscriptions are
+  unchanged. (5) Billing details: "GST is added when you pay with a card or UPI from India. If you pay with a card
+  issued outside India, the invoice is an export of services without GST."; guide 21 says the same. Contract block
+  `[PLAN-CURRENCY]` (additive; `method: upi` outside INR now refused). Every new or changed text in hi, es, fr, de and
+  ar (web 28 keys, website 3).
+- **Not built (founder question, FOUNDER-TODO):** GST on a payment in another currency by an Indian card: the engine
+  treats every non-INR payment as an export (`supplyForPayment`), since the amount is fixed before the payment and
+  India's providers take other currencies from foreign cards; the page tells an Indian payer to pay in rupees.
+- **Consequence:** a provider added before 0.8.2 is offered for INR only until its Currencies accepted are set; the
+  founder's Razorpay needs USD ticked (after activating International payments) for USD payers to pay online.
+- **Verification:** VERIFICATION-PLACEHOLDER
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

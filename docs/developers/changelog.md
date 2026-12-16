@@ -10,6 +10,28 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.2) - Payers outside India: currency, tax note, methods and providers by currency
+
+369 operations (none added). All changes are additive, except that `method: upi` is now refused outside INR.
+
+- **Added:** `currency_reason` (`billing_country`, `default_country`, `fallback`), `paying_country`,
+  `wanted_currency`, `tax_note` (`gst`, `before_tax`) and `no_payment_option` on `OrganisationPlan`
+  (`GET /v1/plan`): why the prices are in their currency, the tax sentence under them, and whether online payment
+  works but no payment provider takes the payer's currency yet.
+- **Changed:** UPI AutoPay is offered only for a payment in INR. `payment_methods` (of the plan, the card
+  subscription, the sign-up step) and `methods` of `PaymentProviderOption` hold `card` alone in any other currency, and
+  `method: upi` for a checkout or renewal approval that is not in INR is `422` at `/method` (`method-unavailable`).
+  Outside INR the first payment is by card also when `method` is left out (so a provider whose card needs the mobile
+  number answers `phone_required: true`).
+- **Added (operator):** `settings.currencies` ("Currencies accepted", INR when not set) on `PaymentProvider`,
+  `PaymentProviderCreate` and `PaymentProviderUpdate`, and `currencies` on `PaymentProviderList.kinds[]` (the kind's
+  own list; `null`: any). A currency the kind cannot take is `422` at `/settings/currencies/{i}`
+  (`currency-unsupported`); Cashfree and PayU take INR only. **Changed:** a new checkout is offered only the
+  providers whose "Currencies accepted" hold its currency (renewals of existing subscriptions are not affected), and
+  `PATCH /v1/operator/payment-providers/{id}` keeps a setting left out of `settings` (it used to replace them all).
+- **Changed (description only):** `tax: local` of `GET /v1/public/prices` means "before tax, no GST for a card issued
+  outside India"; nothing local is added.
+
 ## 0.8.1 - 2026-12-15 - The public price list
 
 369 operations (one added). All changes are additive.

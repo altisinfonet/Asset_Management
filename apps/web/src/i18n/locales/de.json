@@ -6253,7 +6253,7 @@
       "needsPhone": "Benötigt Ihre Mobilnummer"
     },
     "checkout": {
-      "loadFailed": "Die Zahlungsseite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung oder erlauben Sie checkout.razorpay.com und sdk.cashfree.com, und versuchen Sie es erneut.",
+      "loadFailed": "Die Zahlungsseite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung oder erlauben Sie checkout.razorpay.com, sdk.cashfree.com, cdn.paddle.com und buy.paddle.com, und versuchen Sie es erneut.",
       "dismissed": "Die Zahlungsseite wurde geschlossen. Es wurde nichts bezahlt, und Ihr Tarif ist unverändert.",
       "cashfree": {
         "title": "Zahlung bei Cashfree abschließen",
@@ -6306,7 +6306,7 @@
     },
     "invoices": {
       "title": "Rechnungen",
-      "description": "Unsere GST-Rechnungen und Gutschriften, neueste zuerst. Jede als PDF herunterladbar.",
+      "description": "Ihre Rechnungen und Gutschriften, neueste zuerst. Jede als PDF herunterladbar.",
       "show": "Rechnungen anzeigen",
       "hide": "Rechnungen ausblenden",
       "loading": "Rechnungen werden geladen",

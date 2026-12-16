@@ -1111,7 +1111,7 @@ export function RenameProviderDialog({
               />
             )}
           </Field>
-          <MethodSelect value={method} onChange={setMethod} />
+          {shown?.kind === 'paddle' ? null : <MethodSelect value={method} onChange={setMethod} />}
           {shown ? (
             <CurrenciesField
               kind={shown.kind}

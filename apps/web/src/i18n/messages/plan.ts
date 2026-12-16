@@ -163,7 +163,7 @@ export const planMessages = {
     },
     checkout: {
       loadFailed:
-        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again.',
+        'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com, sdk.cashfree.com, cdn.paddle.com and buy.paddle.com, and try again.',
       dismissed: 'The payment page was closed. Nothing was paid and your plan has not changed.',
       /** ED-89: Paddle's overlay completed, the API has not seen the transaction completed yet. */
       paddlePending:
@@ -244,7 +244,7 @@ export const planMessages = {
     },
     invoices: {
       title: 'Invoices',
-      description: 'Our GST tax invoices and credit notes, newest first. Download each as a PDF.',
+      description: 'Your invoices and credit notes, newest first. Download each as a PDF.',
       show: 'Show invoices',
       hide: 'Hide invoices',
       loading: 'Loading the invoices',

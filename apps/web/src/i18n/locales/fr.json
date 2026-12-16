@@ -6406,7 +6406,7 @@
       "needsPhone": "Nécessite votre numéro de mobile"
     },
     "checkout": {
-      "loadFailed": "Impossible de charger la page de paiement. Vérifiez votre connexion, ou autorisez checkout.razorpay.com et sdk.cashfree.com, puis réessayez.",
+      "loadFailed": "Impossible de charger la page de paiement. Vérifiez votre connexion, ou autorisez checkout.razorpay.com, sdk.cashfree.com, cdn.paddle.com et buy.paddle.com, puis réessayez.",
       "dismissed": "La page de paiement a été fermée. Rien n'a été payé et votre formule n'a pas changé.",
       "cashfree": {
         "title": "Terminez le paiement chez Cashfree",
@@ -6459,7 +6459,7 @@
     },
     "invoices": {
       "title": "Factures",
-      "description": "Nos factures fiscales GST et nos avoirs, les plus récents en premier. Téléchargez chacun au format PDF.",
+      "description": "Vos factures et avoirs, les plus récents en premier. Téléchargez chacun au format PDF.",
       "show": "Afficher les factures",
       "hide": "Masquer les factures",
       "loading": "Chargement des factures",

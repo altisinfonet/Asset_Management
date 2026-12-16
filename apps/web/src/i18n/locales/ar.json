@@ -6865,7 +6865,7 @@
       "needsPhone": "يحتاج إلى رقم هاتفك المحمول"
     },
     "checkout": {
-      "loadFailed": "تعذّر تحميل صفحة الدفع. تحقّق من اتصالك، أو اسمح بـ checkout.razorpay.com وsdk.cashfree.com، ثم حاول مرة أخرى.",
+      "loadFailed": "تعذّر تحميل صفحة الدفع. تحقّق من اتصالك، أو اسمح بـ checkout.razorpay.com وsdk.cashfree.com وcdn.paddle.com وbuy.paddle.com، ثم حاول مرة أخرى.",
       "dismissed": "أُغلقت صفحة الدفع. لم يُدفع أي مبلغ ولم تتغيّر خطتك.",
       "cashfree": {
         "title": "أكمل الدفع في Cashfree",
@@ -6918,7 +6918,7 @@
     },
     "invoices": {
       "title": "الفواتير",
-      "description": "فواتيرنا الضريبية لـ GST وإشعاراتنا الدائنة، الأحدث أولًا. نزّل كلًا منها بصيغة PDF.",
+      "description": "فواتيرك وإشعاراتك الدائنة، الأحدث أولًا. نزّل كلًا منها بصيغة PDF.",
       "show": "عرض الفواتير",
       "hide": "إخفاء الفواتير",
       "loading": "جارٍ تحميل الفواتير",

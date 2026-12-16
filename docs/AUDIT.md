@@ -6224,6 +6224,9 @@ section 6b (DIO-01..07).
   `gen-dev-docs --check`, api-client `generate:check`, UI-API parity 0 problems, Redocly build; migration classifier
   OK (0870: 18 expand); Prisma `db:pull` reproduces `schema.prisma`; schema lint and role audit OK; `i18n-check` 0
   problems, `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks.
+- **Review follow-ups (before the merge):** Name and settings no longer offers the card/UPI restriction for a Paddle
+  provider; the checkout load-failure text also names `cdn.paddle.com` and `buy.paddle.com`; the invoice card's
+  subtitle no longer says "Our GST tax invoices" (Paddle's invoices are in the list too). Six languages each.
 
 ## C. Open items
 

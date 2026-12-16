@@ -131,7 +131,8 @@ not affected**: a subscription is charged by its own provider (`byId`), whatever
 otherwise). The page says which currency and why above the plans, then the tax sentence: INR "Prices are before GST;
 18% GST is added." (plus, for a payer outside India, that a card issued abroad gets the GST back at once, section 6);
 another currency "Prices are before tax." and that such a payment is taken from a card issued outside India without
-GST (an Indian card or UPI pays in rupees: India in Billing details).
+GST (an Indian card or UPI pays in rupees: India in Billing details). Since 0.8.3 that is enforced: a payment in another
+currency from a customer the evidence places in India is refused and refunded in full (section 6b).
 
 **Warnings (0.8.2).** The availability list warns about a rule for a currency its provider does not accept ("Offers
 nothing") and about a priced currency no enabled provider accepts ("customers who pay in USD have no way to pay
@@ -190,7 +191,7 @@ a higher maximum at the first checkout would avoid it (FOUNDER-TODO).
 | --- | --- |
 | `incomplete` | checkout started, first payment not verified |
 | `active` | paid through `current_period_end` |
-| `pending_approval` | the next renewal needs the customer (above INR 15,000, or no active mandate) |
+| `pending_approval` | the next renewal needs the customer (above INR 15,000, no active mandate, or since 0.8.3 a saved card issued in India on a subscription not in INR: section 6b) |
 | `past_due` | a renewal charge failed before the period end; tried again |
 | `grace` | the period ended unpaid; works until `grace_ends_at` (`BILLING_PAYMENT_GRACE_DAYS`, 7) |
 | `cancelled` | cancelled at the period end |
@@ -282,8 +283,10 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
   verified payment shows a foreign card, its invoice is issued as an export of the whole amount charged
   (`amount_taxable` = the total, no tax; `billing_payment.payer_international`) and the GST part is refunded at once
   with a credit note (net: the price without GST). The mandate keeps the card's country
-  (`payment_mandate.international`): its renewals are charged and invoiced as exports without GST. A non-INR payment a
-  provider reported as Indian is invoiced as charged and logged for the founder (not expected).
+  (`payment_mandate.international`): its renewals are charged and invoiced as exports without GST. Since 0.8.3 (ED-88
+  amendment, AUDIT B.113) a non-INR payment is an export only when the evidence does not place the customer in India:
+  one made with an Indian card or UPI (or, with no card country reported, from a billing or IP country of India) is
+  refused and refunded in full instead of being invoiced as charged and logged (section 6b).
 - The PDF (pdfkit) is stored under the reserved owner `00000000-0000-4000-8000-00000000b111` of the storage key
   scheme, mailed to the invoice email, listed in **Invoices** and downloadable (`GET /v1/plan/invoices/{id}/pdf`,
   rendered again from the issued details when the file is missing).
@@ -314,6 +317,120 @@ payer is mailed and can "Pay now". Invoices whose PDF or mail failed are retried
 
 **A refund does not change the subscription** (decision, 0.7.2): the plan stays until its period ends; cancelling is a
 separate action (the customer's Cancel subscription, or the operator's Plan...).
+
+## 6b. The customer's location: evidence, not the typed country (0.8.3)
+
+Founder decision 2026-12-16 (ED-88 amendment, AUDIT B.113; `billing/location.ts`, migration 0860). The billing
+country is typed by the customer, so it is not enough to decide where the customer is. Each payment records three
+pieces of evidence:
+
+- **the billing details' country**, when the checkout, the renewal or the approval is created
+  (`billing_payment.billing_country`);
+- **the country of the client IP address** when the checkout or the approval starts (the trusted-proxy client address,
+  `TRUST_PROXY`, looked up offline, below; `ip_country`, null when unknown and for an automatic renewal). Recorded by
+  `POST /v1/plan/checkout`, `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and
+  `POST /v1/auth/new-organisation`;
+- **the card's country** as the provider reports it after the payment (`card_country`): Cashfree's
+  `payment_method.card.card_country` (alpha-2, or India's alpha-3 `IND`, read as `IN`; `cardCountryOf`), Razorpay's
+  `international` (`false`: `IN`), PayU's `cardCategory` (domestic: `IN`); UPI is always `IN`; the fake provider in
+  the tests (`fakeProviderControl.international`, `cardCountry`). A named country wins over the `international` flag.
+
+**The rule** (`decideLocation`, pure, applied in this order):
+
+1. The card (or UPI) was issued in India: the customer is in India. In INR, GST as before (section 6). In another
+   currency the payment is **refused** (`card_issued_in_india`): an Indian customer pays in rupees with GST.
+2. The card was issued outside India: an export. In INR the GST charged is refunded with a credit note (as in 0.8.1,
+   AUDIT B.103).
+3. The provider did not report the card's country: in INR, India (as before, `inr_unreported`). In another currency the
+   billing and IP countries decide: when either says India the customer is in India (conservative for GST) and the
+   payment is **refused** (`located_in_india`); otherwise an export (`billing_and_ip`).
+
+| Card (provider's report) | Currency | Billing / IP country | Location | `basis` | Outcome | `mismatch` |
+| --- | --- | --- | --- | --- | --- | --- |
+| Indian card or UPI | INR | any | india | `card_india` | GST (CGST + SGST or IGST) | when the billing country is outside India |
+| Indian card or UPI | other | any | india | `card_india` | refused, refunded in full | always |
+| Issued outside India | INR | any | abroad | `card_abroad` | export; the GST refunded with a credit note | when the billing country is India |
+| Issued outside India | other | any | abroad | `card_abroad` | export, no GST | when the billing country is India |
+| Not reported | INR | any | india | `inr_unreported` | GST, as before | when billing and IP are both known and disagree on India |
+| Not reported | other | either is IN | india | `billing_or_ip_india` | refused, refunded in full | always |
+| Not reported | other | neither is IN (or unknown) | abroad | `billing_and_ip` | export, no GST | no |
+
+A **mismatch** (the evidence disagrees, or a payment is refused) is stored with the payment, logged as a warning with
+the three countries and the decision, and counted on the operator console. A payment that is unwanted anyway (its
+checkout expired, the subscription was cancelled or replaced) keeps its own refund (section 5) and is not refused for
+its location.
+
+**Why** (sources read 2026-12-16; described in our own words):
+
+- **India.** A supply of services is an export only when, among other conditions, the recipient is located outside
+  India and the payment is received in convertible foreign exchange (IGST Act 2017, section 2(6)). The CBIC's circulars
+  161/17/2021-GST and 202/14/2023-GST clarify conditions of that section. A country typed into a form does not show
+  where the recipient is; an Indian card does.
+- **The EU's rule for digital services** (Council Implementing Regulation (EU) No 282/2011, articles 24b and 24f, as
+  amended by Council Implementing Regulation (EU) No 1042/2013): the supplier decides where the customer is from two
+  pieces of evidence that do not contradict each other, from a list that includes the billing address, the IP address
+  of the device and the country of the bank or card. We follow the same idea: never the typed country alone.
+- **Industry practice.** Stripe Tax, Paddle and Intuit collect location evidence (billing address, IP address, card
+  country) for the same reason.
+
+**The IP database.** DB-IP's **IP to Country Lite** (`https://db-ip.com/db/download/ip-to-country-lite`), a free CSV
+published monthly under the Creative Commons Attribution 4.0 International licence. The attribution "IP Geolocation by
+DB-IP" with a link to `https://db-ip.com` is required: it is in the README's third-party notices. Offline: no licence
+key, no account, no request at run time. `IP_COUNTRY_DB` names the file (plain CSV or `.gz`); `IpCountryService`
+(`billing/ip-country.ts`) loads it once when the API starts (about 711,000 ranges in about 2 seconds; IPv4 in typed
+arrays, IPv6 in pairs of 64-bit arrays, about 25 MB) and logs the number of ranges, or an error when the file cannot be
+read. Rows are `first,last,country` (IPv4 or IPv6, inclusive); `ZZ` and anything unlisted are unknown; IPv4-mapped IPv6
+addresses are looked up as IPv4. Without the file every address is unknown and the card decides alone (as before
+0.8.3). `node scripts/ops/ip-country-update.mjs [target]` (default `./data/dbip-country-lite.csv.gz`) downloads the
+month's file (else the previous month's), checks it (at least 100,000 lines, every line `first,last,CC`) and only then
+replaces the target (a temporary file and a rename); run it monthly and restart the API. An IP country is country-level
+and a VPN can hide it; that is why it only matters when the provider reports no card country, and only to place a
+customer in India.
+
+**A refused payment** (decided in `markPaid` before any invoice):
+
+- **First payment** (a checkout, a paid sign-up, Create an organisation): refunded in full through the provider that
+  took it (`RefundService.refundAutomatically`, key `auto-location-<payment id>`; no invoice was issued, so no credit
+  note), the payment `failed` with the reason (`LOCATION_REFUSED`), its subscription `abandoned`, nothing activated or
+  created. The customer gets `409 payment-location-mismatch` (extension members `reason`: `card_issued_in_india` or
+  `located_in_india`, and `currency`) on `POST /v1/plan/checkout` (the fake provider pays at once),
+  `/v1/plan/checkout/confirm`, `/v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and
+  `POST /v1/auth/new-organisation`. A refusal that arrives by webhook is shown afterwards: `GET /v1/plan` answers
+  `location_refusal` (`reason`, `currency`, `at`; for Administrators) for 7 days after it, unless a plan was paid since.
+  The plan page says "Your card was issued in India, so this plan is billed in India in rupees with GST. Set India as
+  the billing country in Billing details and pay again." (for `located_in_india`: "Your billing details or your
+  connection place you in India, so ...").
+- **Audit:** `operator.billing.payment_refunded` (`automatic: true`, `cause: location_mismatch`, `refusal`, the
+  amount and currency, `full: true`, and `evidence`: `billing_country`, `ip_country`, `card_country`,
+  `card_international`, `location`, `basis`, `mismatch`); `failed` when the provider did not take the refund.
+- **A late report** of the same payment (a webhook or a poll after the refusal) changes nothing.
+
+**Renewals.** A saved card (mandate) reported as Indian (`payment_mandate.international = false`) on a subscription not
+in INR is **never charged**: the renewal becomes an approval (`pending_approval`, section 5) and the "Approve your
+renewal" mail says why (mail key `billing.approve.why.location`, in the six languages). The subscription answers
+`location_action: card_issued_in_india`, which drives a banner on the plan page. The customer either sets India in
+Billing details and chooses the plan again (INR with GST), or approves the renewal with a card issued outside India. A
+renewal or approval that is still paid with an Indian card in another currency is refused like a first payment
+(refunded in full, the payment `failed`, no invoice), its mandate is marked Indian and an active subscription goes to
+`pending_approval` with the same mail.
+
+**Storage and retention** (migration 0860, expand-only, ED-64). `identity.billing_payment`: `billing_country`,
+`ip_country`, `card_country` (ISO alpha-2), `location` (`india`, `abroad`; null before 0.8.3 or unpaid),
+`location_basis`, `location_mismatch` (a partial index on `paid_at` where true). `identity.billing_invoice`:
+`location_evidence` (jsonb `{billing_country, ip_country, card_country, card_international, location, basis,
+mismatch}`), kept with the invoice for the statutory period (invoices are never purged). Payment rows are purged with
+the organisation; the evidence of a refused payment stays in the operator audit.
+
+**The operator's view** ([operator-console.md](operator-console.md) sections 6a-1 and 6b). `payments[]` of
+`GET /v1/operator/organisations/{id}/plan` (the console's **Payments...**) also lists the refused payments
+(`status: refused`) and each payment's `location` (`OperatorPaymentLocation`: `billing_country`, `ip_country`,
+`card_country`, `card_international`, `decided`, `basis`, `mismatch`; null before 0.8.3). `GET /v1/operator/funnel`
+answers `location_mismatches` (`total`, `refused`) for the last 30 days (the **Sign-ups** page).
+
+**Tests.** Unit `billing/location.test.ts` (the decision table, every combination of currency, card, billing and IP
+country with only a non-INR payment refused, the recorded card country, country codes, the stored evidence; the
+`IpCountryTable` over IPv4, IPv6 and IPv4-mapped addresses, reserved and unlisted addresses unknown) and
+`cashfree/cashfree.test.ts` (`cardCountryOf`); e2e `test/billing/payment-location.e2e.test.ts` (section 8).
 
 ## 7. Webhooks
 
@@ -363,7 +480,7 @@ paying country, an increase's notice then the renewals with the clock injected, 
 provider, an approval through another provider, Create an organisation; it prices only XTS, ISO 4217's test code, and
 its own test countries, so the suites running beside it keep paying INR),
 `apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`),
-`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment), `apps/api/test/billing/public-prices.e2e.test.ts` (0.8.1, AUDIT B.105: the public price list, the currency of a country as the checkout's, cache headers and ETag, CORS, the per-address limit; it prices only XBB and its own countries) and unit `public-prices.test.ts`, `apps/api/test/billing/plan-currency.e2e.test.ts` (0.8.2, AUDIT B.112: the reason of the currency, the tax note, card only and `upi` refused outside INR, Currencies accepted and a provider skipped for a currency it does not take, no payment option on a console-only server; it prices only XBC and its own countries XJ, XK, XL); unit tests `engine.test.ts` (0.8.2: methods and providers by currency), `prices.test.ts` (currency resolution, notice timing, the provider chosen),
+`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment), `apps/api/test/billing/public-prices.e2e.test.ts` (0.8.1, AUDIT B.105: the public price list, the currency of a country as the checkout's, cache headers and ETag, CORS, the per-address limit; it prices only XBB and its own countries) and unit `public-prices.test.ts`, `apps/api/test/billing/plan-currency.e2e.test.ts` (0.8.2, AUDIT B.112: the reason of the currency, the tax note, card only and `upi` refused outside INR, Currencies accepted and a provider skipped for a currency it does not take, no payment option on a console-only server; it prices only XBC and its own countries XJ, XK, XL; since 0.8.3 its provider reports no card country), `apps/api/test/billing/payment-location.e2e.test.ts` (0.8.3, AUDIT B.113, section 6b: with `IP_COUNTRY_DB` set to the fixture `ip-country.fixture.csv`, whose RFC 5737 documentation addresses are India and the United States; an Indian card outside INR refunded in full with no invoice, nothing activated and `409 payment-location-mismatch`, then `location_refusal`, the audit with the evidence, the operator's refused payment and funnel count, and after India in Billing details the same card pays in INR with GST and the notice is gone; no card country and an Indian address refused; a foreign card outside INR an export with the evidence on the invoice; no card country with billing and address abroad an export; INR with an Indian card pays GST; INR with a foreign card gets the GST back with a note of the Indian billing country; UPI is Indian; INR with no card country and disagreeing billing and address stays India with the mismatch noted; a saved Indian card on a non-INR subscription turns the renewal into an approval with the mail's reason and `location_action`, and approving with the same card is refused and refunded; it prices only XBD and its own country), unit `location.test.ts` (0.8.3: the decision table and the IP database); unit tests `engine.test.ts` (0.8.2: methods and providers by currency), `prices.test.ts` (currency resolution, notice timing, the provider chosen),
 `razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.

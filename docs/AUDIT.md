@@ -5999,6 +5999,58 @@ section 6b (DIO-01..07).
 - **Consequence:** a provider added before 0.8.2 is offered for INR only until its Currencies accepted are set; the
   founder's Razorpay needs USD ticked (after activating International payments) for USD payers to pay online.
 - **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 (API 1182 unit tests, web 1635, site 194, mobile 533, schemas 57, ui-tokens 22, api-client 16); new tests: API unit (methods by currency, `upi` refused outside INR, the card default and its mobile number, `takesCurrency`, `acceptedCurrencies`), API e2e `plan-currency.e2e.test.ts` (5: the default country, the INR fallback with `wanted_currency` USD, a payer in XBC with card only and `upi` refused at `/method` before anything is recorded, an INR-only provider skipped for XBC then offered once XBC is accepted (audited, PayU refused with `currency-unsupported`), no payment option on a console-only server), the prices, payments and Cashfree suites updated (a USD rule offers nothing until USD is accepted); web unit (the plan page in INR, USD, the fallback, without billing details and with no payment option; Currencies accepted in the dialog; the routing warnings and preview by currency); mock Playwright `plan-currency.spec.ts` (3, with review screenshots of INR, USD, the fallback and no payment option at 1280, light, looked at). API e2e on an own stack (compose `-p atcur`, ports 61025-61090, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV; `down -v` after): direct 1413/1413, through PgBouncer 1413/1413 (a first pooled run failed once in `retention.e2e.test.ts`, a foreign-key race of the offboarding purge, unrelated; it passed alone and in the full rerun), `assert-no-skips` 0 skipped. Mock Playwright, the whole suite: 1252 passed and 1 timing failure in `loaners.spec.ts` (passed 9/9 on rerun). `i18n-check` 0 problems in every set, `rtl-check` clean, `pnpm format:check` clean, `gen.mjs`, `gen-api-md --check`, `gen-dev-docs --check`, `generate:check` and the UI-API parity current; gitleaks `dir` on a clean `git archive HEAD` export: no leaks.
+
+### B.113 The customer's location from evidence: an Indian card pays in rupees with GST, a non-INR payment from India refused and refunded - 2026-12-16 (unreleased, in 0.8.3)
+
+- **Decided by the founder** (2026-12-16): the typed billing country is not enough evidence of where the customer is.
+  Under 0.8.2 a customer who typed United States could pay in USD with an Indian card, and every non-INR payment was an
+  export without GST (`supplyForPayment`); a non-INR payment reported Indian was only logged (B.112's open founder
+  question).
+- **Built** (ED-88 amendment 0.8.3, [payments.md section 6b](engineering/payments.md)): (1) **evidence per payment**:
+  the billing details' country when the payment is created, the client IP address's country when the checkout or
+  approval starts (the trusted-proxy address in an offline DB-IP "IP to Country Lite" file, CC BY 4.0, `IP_COUNTRY_DB`,
+  loaded once at start, `billing/ip-country.ts`; `scripts/ops/ip-country-update.mjs` downloads and checks the month's
+  file), the card's country after the payment (Cashfree `card_country` via `cardCountryOf`, Razorpay `international`,
+  PayU `cardCategory`, UPI Indian). (2) **The rule** `decideLocation` (`billing/location.ts`, pure): an Indian card or
+  UPI is India (INR: GST; another currency: refused, `card_issued_in_india`); a card from abroad is an export (INR: the
+  GST refunded with a credit note as in B.103); no card country: INR India as before, another currency India and
+  refused when the billing or IP country is India (`located_in_india`), else an export. Evidence that disagrees, and
+  every refusal, is a mismatch (logged, stored, counted). (3) **A refusal** is decided in `markPaid` before any invoice:
+  refunded in full through the provider (`refundAutomatically`, no invoice so no credit note), the payment `failed`
+  with the reason, a first payment's subscription `abandoned` and nothing activated; `409 payment-location-mismatch`
+  (members `reason`, `currency`) on the checkout, its confirmation, the renewal approval, the paid sign-up and Create an
+  organisation; `GET /v1/plan` `location_refusal` for 7 days unless a plan was paid since; the operator audit
+  `payment_refunded` with `cause: location_mismatch`, `refusal` and `evidence`; a late report of the same payment
+  changes nothing. (4) **Renewals**: a saved Indian card on a non-INR subscription is never charged (an approval, the
+  mail's new reason `billing.approve.why.location` in six languages, `subscription.location_action`); a renewal or
+  approval paid with an Indian card in another currency is refused like a first payment and its mandate marked Indian.
+  (5) **Storage**: migration 0860 (expand-only): `billing_payment.billing_country`, `ip_country`, `card_country`,
+  `location`, `location_basis`, `location_mismatch` (partial index), `billing_invoice.location_evidence` (kept with the
+  invoice for the statutory period). (6) **Operator**: `payments[]` of an organisation's plan lists refused payments
+  (`status: refused`) and each payment's `location`; `GET /v1/operator/funnel` answers `location_mismatches` (`total`,
+  `refused`). (7) The README's third-party notices carry DB-IP's attribution.
+- **Sources** (payments.md 6b): IGST Act 2017 s.2(6); CBIC circulars 161/17/2021-GST and 202/14/2023-GST; Council
+  Implementing Regulation (EU) No 282/2011 art. 24b and 24f as amended by 1042/2013 (two non-contradictory pieces of
+  evidence); the practice of Stripe Tax, Paddle and Intuit.
+- **Files:** `apps/api/src/billing/location.ts`, `ip-country.ts`, `engine.service.ts`, `refunds.ts`,
+  `plan.service.ts`, `billing.controller.ts`, `adapters/*.ts`, `apps/api/src/signup/signup.service.ts`,
+  `apps/api/src/operator/operator-plans.service.ts`, `apps/api/src/platform/problem.ts`, `apps/api/src/config/env.ts`,
+  the mail catalogues, `apps/api/migrations/0860_payment_location_evidence.sql`, `scripts/ops/ip-country-update.mjs`;
+  the contract (`gen.mjs`, `openapi.yaml`, `API.md`, the generated client, `errors.md`, the Postman collection).
+- **Tests:** unit `location.test.ts` (the decision table over every combination of currency, card, billing and IP
+  country; country codes; the stored evidence; `IpCountryTable` over IPv4, IPv6 and IPv4-mapped addresses),
+  `cashfree.test.ts` (`cardCountryOf`); e2e `payment-location.e2e.test.ts` (9, with the fixture
+  `ip-country.fixture.csv`: Indian card outside INR refused and refunded with the audit, the operator's view and the
+  funnel count, then paid in INR after India is set; no card country with an Indian address refused; foreign card an
+  export with the evidence on the invoice; billing and address abroad an export; INR Indian card GST; INR foreign card
+  GST refunded; UPI Indian; INR with disagreeing billing and address India with the mismatch; a saved Indian card's
+  renewal an approval, its approval with the same card refused); `plan-currency.e2e.test.ts` updated (its provider
+  reports no card country).
+- **For the founder (FOUNDER-TODO):** the chartered accountant to confirm the rule; the monthly DB-IP download and
+  `IP_COUNTRY_DB` on the servers; the console's location mismatches monthly.
+- **Verification:**
+VERIFICATION-PENDING
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

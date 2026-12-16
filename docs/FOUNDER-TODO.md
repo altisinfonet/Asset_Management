@@ -231,11 +231,30 @@ The lawyer and the pictures take the longest.
       change it). To sell in USD (or EUR, GBP) through Razorpay: activate **International payments** on the Razorpay
       dashboard (Account & Settings > International payments), then tick USD there. Until then a payer whose prices are
       in USD sees "There is no way to pay in USD online yet". Cashfree and PayU take recurring payments in INR only.
-- [ ] **Decide: GST on a USD payment from an Indian card** (0.8.2). Today a payment in another currency than INR is
-      always an export without GST (India's providers take other currencies from foreign cards), and the plan page tells
-      an Indian payer to choose India in Billing details and pay in rupees + GST. If an Indian card ever pays in USD, the
-      GST cannot be added afterwards (the amount is fixed before the payment). Recommendation: keep it so; confirm with
-      the CA, and with Razorpay whether its international currencies accept Indian cards at all.
+- [x] **Decide: GST on a USD payment from an Indian card** (0.8.2). Decided 2026-12-16 (0.8.3, ED-88 amendment,
+      AUDIT B.113): the customer's location comes from evidence, not the typed country; such a payment is refunded in
+      full and the customer pays in rupees with GST. See the next three items.
+- [ ] **Ask your chartered accountant to confirm the location rule** (0.8.3, AUDIT B.113; the rule in
+      [engineering/payments.md](engineering/payments.md) section 6b). What is built: (1) a payment **not in INR** from
+      a customer the evidence places in India (a card or UPI issued in India; or, when the payment company does not say
+      where the card is from, a billing country or a connection in India) is **refused**: refunded in full, no invoice,
+      and the customer is asked to set India and pay in rupees with GST; (2) a payment **in INR with a card issued
+      outside India** is an export: the GST is refunded with a credit note (as since 0.8.1); (3) the evidence (billing
+      country, the country of the connection, the card's country and the decision) is **kept** with the payment and on
+      the invoice for the statutory period, and for a refused payment in our audit log. Ask in particular: is this
+      evidence enough to support an export (IGST Act section 2(6)), and how long must the evidence be kept?
+- [ ] **Set up the monthly IP-to-country download on the servers** (0.8.3). Without it the country of a payer's
+      connection is unknown and only the card decides. On each API server: run
+      `node scripts/ops/ip-country-update.mjs /data/dbip-country-lite.csv.gz` once a month (a cron job, for example on
+      the 2nd of the month; DB-IP publishes at the start of each month), set `IP_COUNTRY_DB=/data/dbip-country-lite.csv.gz`
+      and restart the API (it reads the file when it starts; the log says how many ranges it loaded). No account or
+      key is needed. The licence (CC BY 4.0) **requires the attribution** "IP Geolocation by DB-IP" with a link to
+      https://db-ip.com: it is in the README; keep it there, and add it to the website's legal pages when they are
+      written.
+- [ ] **Look at the location mismatches once a month** (0.8.3): operator console, **Sign-ups**, "Location mismatches in
+      the last 30 days: N, of which refused: M". Open the organisation's **Payments...** for details (billing country, IP
+      country, card country, the decision). Many refusals, or the same customer refused again and again, are worth an
+      email to the customer.
 - [ ] **A native Arabic reviewer** (0.8.2, the Arabic draft is in; Modern Standard Arabic, ideally someone who uses
       business software in Arabic at work, from the Gulf, the Levant or North Africa). What to review, in this order:
       (1) the glossary [translations/glossary-ar.md](translations/glossary-ar.md) and its "For the reviewer" points

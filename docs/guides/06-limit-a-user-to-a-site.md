@@ -82,7 +82,8 @@ Good to know:
 - **The tracker's catalogue is shared.** Categories, models, manufacturers, status labels, suppliers, custom fields and
   departments are the same for everybody who may read them.
 - **Notifications** reach them only for things at their site (apart from what concerns them personally, such as their own
-  check-outs).
+  check-outs and exports). News about the whole organisation (a paused webhook, the plan and its payments, a support
+  session, a deleted account, licences, a model's stock) goes to administrators for the whole organisation only.
 
 ### Records with no location are hidden
 

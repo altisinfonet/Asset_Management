@@ -363,6 +363,24 @@ B.83.
 
 No finding was opened by this review.
 
+## 6b. Independent review: tenant isolation and authorisation (2026-12-16)
+
+An independent reviewer read `main` at `783884fd` (0.8.2 unreleased) with an adversarial brief for tenant isolation
+and authorisation and confirmed each finding with a throwaway test against a live stack. The authentication findings
+and the file, webhook and import findings of the same review are fixed and recorded separately. Fixed and verified
+in [AUDIT.md](../AUDIT.md) **B.109**; every fix has a regression test that failed before it.
+
+| Id | Severity | Finding | Fix |
+| -- | -------- | ------- | --- |
+| TI-1 | Medium | **A location administrator received organisation-only notifications.** The recipients of a notification "for the holders of a permission" were matched against the role's raw permission list, ignoring the assignment's scope, and `keepInScope` filtered only assets, stock, models and licences. A location-scoped Administrator (`*` at one site) got `webhook_endpoint.paused` with the endpoint's full URL (which can carry the receiver's token), `user.account_deleted`, the plan notices and `support.session_started`, in the bell and by e-mail. | Holders are resolved through `grantPermissions` (a location-scoped grant never holds an org-only permission, as in authorisation); `keepInScope` keeps only org-wide users, and the users an entry addresses personally, for every subject that is not location-bound, also when an administrator re-addresses a type to roles. The webhook notification names the host only. Test: `test/isolation/notification-scope.e2e.test.ts`, a replay over every entry of `NOTIFICATION_SUBSCRIPTIONS` that fails for a subscription without a case. |
+| TI-2 | Low | **An API key could grant and revoke support access.** A key with `organisation:manage` granted `allow_changes` for 7 days (`201`) and revoked a grant (`204`). | The writes of Settings > Support access need a browser session; an API key or the phone app's sign-in gets `403` (documented in the contract), like the data export (SR-02). |
+| TI-3 | Low | **`operator:reset` left the operator's support sessions running, and the authentication of a support session never looked at the operator account.** | A reset ends the operator's support sessions (as `operator:disable` does); the session lookup joins `identity.operator_account` and accepts a session only while its operator is `active` (migration 0850: the sign-in role reads the id and status columns only). |
+| TI-4 | Info | **`app_user` reads every organisation's directory row and plan columns.** | Needed (pre-tenant resolution, the scheduler's and worker's fan-out, entitlements read outside a tenant transaction, provisioning); no change. Reasons in [database-roles.md](database-roles.md). |
+
+Still open (founder decision): the operator console is served from the same origin as the customers' web app; a
+separate origin for it would keep a script injected into the web app away from an operator's session. Recorded in
+AUDIT section C together with the web CSP's missing `script-src` (SR-16), which it would complement.
+
 ## 7. Keeping this current
 
 Re-run sections 2 to 5 before general availability (M6) and after any new credential type, cross-organisation

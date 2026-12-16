@@ -5,7 +5,9 @@ they may, for how long and whether they may change anything. Nobody from our sid
 without it, everything they look at or do is recorded, and you can stop it at any time. This guide shows how.
 
 - Written for **version 0.6.6** (unreleased; ED-82).
-- Only an **Administrator** of the whole organisation can grant support access (Settings > Support access).
+- Only an **Administrator** of the whole organisation can grant support access (Settings > Support access), signed
+  in to the **web app**. An API key or the phone app cannot grant or revoke it, even with the permission to manage the
+  organisation (since 0.8.2).
 - Never send anybody your password or your authenticator code: support never needs them.
 
 ## Grant support access
@@ -65,4 +67,4 @@ with it.
 ## The phone app
 
 The phone app has no support mode: support looks in through the web app only, and your phone sign-ins are not
-affected.
+affected. Granting and revoking support access is done in the web app too.

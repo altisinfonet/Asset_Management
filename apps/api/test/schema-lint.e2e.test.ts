@@ -346,75 +346,87 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
               await new Promise((r) => setTimeout(r, 100 * attempt));
             }
       });
+    // The other files write assets at the same moment, so the rotation may retry for a while (up to ~50 s above);
+    // its own limit must be longer, or a timed-out test keeps retrying in the background and creates the partitions
+    // after the next test dropped them (CI 2026-12-16, PgBouncer: "expected 0 to be 9").
+    const PARTITION_TEST_TIMEOUT_MS = 180_000;
     beforeAll(dropFutureYear);
     afterAll(dropFutureYear);
 
-    it('creating future partitions needs no manual step, is idempotent, and every partition is FORCE-RLS with no grants', async () => {
-      await withClient(env.migratorUrl!, async (c) => {
-        await c.query("set time zone 'UTC'");
-        // "Advance the clock": ask for 3 months starting in a far-future month.
-        // Three tables are partitioned (audit_log and asset_history since M2 wave 1, ED-09; webhook_delivery since
-        // 0.5.4, ED-74): one call covers all of them, so 3 months create 3 partitions of each.
-        // ensurePartitions waits at most 200 ms for its locks and gives up (the scheduler tries again on its next
-        // tick); the other files of the suite write assets at the same moment, so the test tries again too
-        const ensure = async (): Promise<number> => {
-          for (let attempt = 1; ; attempt++) {
-            try {
-              return await ensurePartitions(c, new Date(`${year}-01-15T00:00:00Z`), 3);
-            } catch (err) {
-              if (attempt >= 100 || !/could not obtain lock/.test(String(err))) throw err;
-              await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
+    it(
+      'creating future partitions needs no manual step, is idempotent, and every partition is FORCE-RLS with no grants',
+      async () => {
+        await withClient(env.migratorUrl!, async (c) => {
+          await c.query("set time zone 'UTC'");
+          // "Advance the clock": ask for 3 months starting in a far-future month.
+          // Three tables are partitioned (audit_log and asset_history since M2 wave 1, ED-09; webhook_delivery since
+          // 0.5.4, ED-74): one call covers all of them, so 3 months create 3 partitions of each.
+          // ensurePartitions waits at most 200 ms for its locks and gives up (the scheduler tries again on its next
+          // tick); the other files of the suite write assets at the same moment, so the test tries again too
+          const ensure = async (): Promise<number> => {
+            for (let attempt = 1; ; attempt++) {
+              try {
+                return await ensurePartitions(c, new Date(`${year}-01-15T00:00:00Z`), 3);
+              } catch (err) {
+                if (attempt >= 100 || !/could not obtain lock/.test(String(err))) throw err;
+                await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
+              }
             }
-          }
-        };
-        expect(await ensure()).toBe(9);
-        expect(await ensure()).toBe(0);
-        for (const table of ['audit_log', 'asset_history', 'webhook_delivery']) {
-          const { rows } = await c.query(
-            `select c.relname, c.relrowsecurity and c.relforcerowsecurity as forced, c.relacl::text as acl,
+          };
+          expect(await ensure()).toBe(9);
+          expect(await ensure()).toBe(0);
+          for (const table of ['audit_log', 'asset_history', 'webhook_delivery']) {
+            const { rows } = await c.query(
+              `select c.relname, c.relrowsecurity and c.relforcerowsecurity as forced, c.relacl::text as acl,
                     pg_get_expr(c.relpartbound, c.oid) as bound
                from pg_class c where c.relkind = 'r' and c.relname like $1 order by c.relname`,
-            [`${table}_${year}_%`],
-          );
-          expect(rows.map((r) => r.relname)).toEqual([
-            `${table}_${year}_01`,
-            `${table}_${year}_02`,
-            `${table}_${year}_03`,
-          ]);
-          for (const r of rows) {
-            expect(r.forced).toBe(true);
-            expect(String(r.acl ?? '')).not.toMatch(/app_user/);
+              [`${table}_${year}_%`],
+            );
+            expect(rows.map((r) => r.relname)).toEqual([
+              `${table}_${year}_01`,
+              `${table}_${year}_02`,
+              `${table}_${year}_03`,
+            ]);
+            for (const r of rows) {
+              expect(r.forced).toBe(true);
+              expect(String(r.acl ?? '')).not.toMatch(/app_user/);
+            }
+            expect(rows[0].bound).toContain(`${year}-01-01 00:00:00+00`);
           }
-          expect(rows[0].bound).toContain(`${year}-01-01 00:00:00+00`);
-        }
-        expect(await schemaLint(c)).toEqual([]);
-      });
-    });
+          expect(await schemaLint(c)).toEqual([]);
+        });
+      },
+      PARTITION_TEST_TIMEOUT_MS,
+    );
 
-    it('never deadlocks with a custody write: it waits for the writer instead of holding locks the writer needs (B.27)', async () => {
-      await dropFutureYear();
-      // A custody action: it locks app.asset (its UPDATE), then inserts into asset_history.
-      const writer = await connect(env.migratorUrl!);
-      const rotator = await connect(env.migratorUrl!);
-      try {
-        await writer.query('begin');
-        // the writer must never be kept waiting by the rotation (before 0180 it waited for the
-        // deadlock check, ~1 s, and was the victim whenever its check ran first: a 500 to the user)
-        await writer.query("set local lock_timeout = '400ms'");
-        await writer.query('lock table app.asset in row exclusive mode');
-        // the rotation starts while the writer holds app.asset; before 0180 it took asset_history
-        // first and then waited for app.asset, so the writer's next step closed the cycle (40P01)
-        const rotation = ensurePartitions(rotator, new Date(`${year}-01-15T00:00:00Z`), 3);
-        await new Promise((resolve) => setTimeout(resolve, 150));
-        await writer.query('lock table app.asset_history in row exclusive mode');
-        await writer.query('lock table app.audit_log in row exclusive mode');
-        await writer.query('commit');
-        // the rotation retried (55P03) and finished once the writer was done
-        expect(await rotation).toBe(9);
-      } finally {
-        await writer.end();
-        await rotator.end();
-      }
-    });
+    it(
+      'never deadlocks with a custody write: it waits for the writer instead of holding locks the writer needs (B.27)',
+      async () => {
+        await dropFutureYear();
+        // A custody action: it locks app.asset (its UPDATE), then inserts into asset_history.
+        const writer = await connect(env.migratorUrl!);
+        const rotator = await connect(env.migratorUrl!);
+        try {
+          await writer.query('begin');
+          // the writer must never be kept waiting by the rotation (before 0180 it waited for the
+          // deadlock check, ~1 s, and was the victim whenever its check ran first: a 500 to the user)
+          await writer.query("set local lock_timeout = '400ms'");
+          await writer.query('lock table app.asset in row exclusive mode');
+          // the rotation starts while the writer holds app.asset; before 0180 it took asset_history
+          // first and then waited for app.asset, so the writer's next step closed the cycle (40P01)
+          const rotation = ensurePartitions(rotator, new Date(`${year}-01-15T00:00:00Z`), 3);
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          await writer.query('lock table app.asset_history in row exclusive mode');
+          await writer.query('lock table app.audit_log in row exclusive mode');
+          await writer.query('commit');
+          // the rotation retried (55P03) and finished once the writer was done
+          expect(await rotation).toBe(9);
+        } finally {
+          await writer.end();
+          await rotator.end();
+        }
+      },
+      PARTITION_TEST_TIMEOUT_MS,
+    );
   });
 });

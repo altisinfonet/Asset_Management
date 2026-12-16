@@ -7,8 +7,6 @@ export const timeZoneMessages = {
     label: 'Time zone',
     placeholder: 'Search, for example Kolkata or London',
     empty: 'No time zone matches.',
-    organisationHint:
-      "The organisation's day follows this zone: what is due today or overdue, the days of reports and the daily reminder emails, which arrive at about 08:00 there.",
     invalid: 'Choose a time zone from the list.',
     account: {
       heading: 'Time zone',

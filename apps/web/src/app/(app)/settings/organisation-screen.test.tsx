@@ -25,7 +25,29 @@ describe('Settings > Organisation', () => {
     expect(screen.queryByText(/not built yet/)).not.toBeInTheDocument();
     // an organisation-wide Administrator changes the name and currency here (M4-TOPS-03)
     expect(await screen.findByLabelText('Organisation name')).toHaveValue('Acme Schools');
-    expect(screen.getByRole('combobox', { name: /^Currency/ })).toHaveTextContent(/^USD/);
+    expect(screen.getByRole('combobox', { name: /^Currency of costs/ })).toHaveTextContent(/^USD/);
+    // 0.8.2: the groups, in order, and labels that say what is the organisation's and what is a default
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'About',
+      'Region and time',
+      'Defaults for people',
+      'Money',
+    ]);
+    expect(screen.getByRole('combobox', { name: /^Organisation time zone/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^Default language/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^Default date and number format/ })).toBeVisible();
+    expect(
+      screen.getByText('Each person can change these for themselves in Account > Preferences.'),
+    ).toBeVisible();
+    // the longer explanation of the time zone is behind the "i" button, by keyboard too
+    const about = screen.getByRole('button', { name: 'More about region and time' });
+    expect(screen.queryByText(/at about 08:00 there/)).not.toBeInTheDocument();
+    about.focus();
+    await userEvent.setup().keyboard('{Enter}');
+    expect(about).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(/at about 08:00 there/)).toBeVisible();
+    await userEvent.setup().keyboard('{Escape}');
+    expect(screen.queryByText(/at about 08:00 there/)).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Check-out defaults' })).toBeVisible();
     expect(await screen.findByLabelText(/^Largest upload \(MB\)/)).toBeVisible();
     await expectNoA11yViolations(container);
@@ -70,11 +92,9 @@ describe('Settings > Organisation', () => {
   it('an Administrator picks the time zone from a searchable list (ED-84)', async () => {
     const user = userEvent.setup();
     const { container } = renderApp(<SettingsSectionScreen section="organisation" />);
-    const zone = await screen.findByRole('combobox', { name: /^Time zone/ });
+    const zone = await screen.findByRole('combobox', { name: /^Organisation time zone/ });
     await waitFor(() => expect(zone).toHaveValue('(UTC+05:30) Asia/Kolkata'));
-    expect(
-      screen.getByText(/daily reminder emails, which arrive at about 08:00 there/),
-    ).toBeVisible();
+    expect(screen.getByText('Sets what is due today or overdue.')).toBeVisible();
     await expectNoA11yViolations(container);
     await user.clear(zone);
     await user.type(zone, 'new_york');

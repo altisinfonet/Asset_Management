@@ -507,7 +507,9 @@
   },
   "accountPreferences": {
     "title": "Persönliche Einstellungen",
-    "description": "Wählen Sie Ihre Sprache, wie Datumsangaben und Zahlen für Sie geschrieben werden, und Ihre Zeitzone."
+    "description": "Wählen Sie Ihre Sprache, wie Datumsangaben und Zahlen für Sie geschrieben werden, und Ihre Zeitzone.",
+    "scope": "Diese Einstellungen gelten nur für Sie. Was fällig oder überfällig ist und wann Erinnerungen verschickt werden, bestimmen weiterhin die Einstellungen der Organisation.",
+    "organisationLink": "Einstellungen der Organisation ändern"
   },
   "access": {
     "deniedTitle": "Sie haben keinen Zugriff auf diese Seite",
@@ -3573,7 +3575,7 @@
       "heading": "Allgemein",
       "name": "Name",
       "plan": "Tarif",
-      "currency": "Währung",
+      "currency": "Währung der Kosten",
       "currencyHint": "Kosten und Reparaturbeträge werden in dieser Währung geführt.",
       "readOnly": "Name, Tarif und Währung werden beim Anlegen der Organisation festgelegt.",
       "editHint": "Ein Administrator kann Name und Währung ändern."
@@ -4669,7 +4671,7 @@
     "steps": {
       "details": {
         "title": "Angaben zur Organisation",
-        "body": "Prüfen Sie den Namen Ihrer Organisation und ihre Zeitzone. Der Name erscheint in der App, in E-Mails an Ihr Team und auf gedruckten Etiketten; die Zeitzone bestimmt, was „heute“ und „überfällig“ bedeuten und wann die täglichen Erinnerungen eintreffen.",
+        "body": "Prüfen Sie Namen, Land und Zeitzone Ihrer Organisation. Der Name erscheint in der App, in E-Mails an Ihr Team und auf gedruckten Etiketten.",
         "save": "Speichern und weiter"
       },
       "currency": {
@@ -4712,8 +4714,35 @@
     "name": "Name der Organisation",
     "nameRequired": "Geben Sie den Namen Ihrer Organisation ein.",
     "nameTooLong": "Verwenden Sie höchstens 200 Zeichen.",
-    "currency": "Währung",
-    "currencyHint": "Neue Kosten und Importe verwenden diese Währung. Bereits eingegebene Beträge werden nicht umgerechnet.",
+    "currency": "Währung der Kosten",
+    "currencyHint": "Für neue Kosten und Importe.",
+    "timeZone": "Zeitzone der Organisation",
+    "timeZoneHint": "Bestimmt, was heute fällig oder überfällig ist.",
+    "language": "Standardsprache",
+    "languageHint": "Für die App, die E-Mails und die Rechnungen.",
+    "locale": "Standard-Datums- und Zahlenformat",
+    "localeHint": "Auch für Importe und Exporte.",
+    "region": {
+      "heading": "Region und Zeit",
+      "description": "Gilt für alle in der Organisation.",
+      "about": "Mehr zu Region und Zeit",
+      "zone": "Die Zeitzone der Organisation bestimmt, was heute fällig oder überfällig ist, welche Tage ein Bericht umfasst und wann die täglichen Erinnerungs-E-Mails eintreffen: dort gegen 08:00 Uhr.",
+      "financialYear": "Das Geschäftsjahr gilt für „In diesem Geschäftsjahr abgeschrieben“ und für die Geschäftsjahreszeiträume in den Berichten. Es beginnt im April in Indien und im Vereinigten Königreich, im Juli in Australien und im Januar in den meisten Ländern.",
+      "personal": "Jede Person kann Uhrzeiten weiterhin in ihrer eigenen Zeitzone sehen. Fälligkeitsdaten bleiben Tage der Organisation."
+    },
+    "defaults": {
+      "heading": "Standards für Personen",
+      "description": "Jede Person kann sie für sich selbst unter Konto > Persönliche Einstellungen ändern.",
+      "about": "Mehr zu den Standards für Personen",
+      "text": "Die Sprache gilt für die App, die E-Mails und die Rechnungen; das Format bestimmt, wie Datumsangaben und Zahlen geschrieben werden. Beides gilt für alle, die nichts Eigenes gewählt haben. Gespeicherte Daten ändern sich nie."
+    },
+    "money": {
+      "heading": "Finanzen",
+      "about": "Mehr zur Währung der Kosten",
+      "text": "Ein Wechsel der Währung rechnet nichts um: Bereits eingegebene Beträge behalten ihre eigene Währung.",
+      "billing": "Wer den Tarif bezahlt und aus welchem Land, wird unter Einstellungen > Tarif und Abrechnung festgelegt."
+    },
+    "learnMore": "Mehr dazu in der Anleitung",
     "save": "Speichern",
     "saved": "Organisation gespeichert",
     "loadFailed": "Die Einstellungen der Organisation konnten nicht geladen werden.",
@@ -6942,7 +6971,6 @@
     "label": "Zeitzone",
     "placeholder": "Suchen, zum Beispiel Berlin oder London",
     "empty": "Keine passende Zeitzone.",
-    "organisationHint": "Der Tag der Organisation richtet sich nach dieser Zone: was heute fällig oder überfällig ist, die Tage der Berichte und die täglichen Erinnerungs-E-Mails, die dort gegen 08:00 Uhr eintreffen.",
     "invalid": "Wählen Sie eine Zeitzone aus der Liste.",
     "account": {
       "heading": "Zeitzone",
@@ -6959,15 +6987,15 @@
       "label": "Land",
       "placeholder": "Suchen, zum Beispiel Indien oder Deutschland",
       "empty": "Kein passendes Land.",
-      "hint": "Wo die Organisation ihren Sitz hat. Daraus werden der erste Wochentag, das Geschäftsjahr und die Währung unten vorgeschlagen. Wer zahlt, wird separat in den Rechnungsdaten festgelegt."
+      "hint": "Die Auswahl schlägt die übrigen Einstellungen vor."
     },
     "weekStart": {
       "label": "Erster Wochentag",
-      "hint": "Wöchentliche Berichte beginnen ihre Wochen an diesem Tag."
+      "hint": "Wochen in Berichten beginnen an diesem Tag."
     },
     "financialYear": {
       "label": "Geschäftsjahr beginnt im",
-      "hint": "Das Jahr von „In diesem Geschäftsjahr abgeschrieben“ und der Geschäftsjahreszeiträume in den Berichten. Zum Beispiel April in Indien und im Vereinigten Königreich, Juli in Australien, Januar in den meisten Ländern.",
+      "hint": "Für Abschreibungen und Berichte.",
       "value": "{month} bis {endMonth}"
     },
     "suggestion": {
@@ -7061,8 +7089,6 @@
     "sample": "Zum Beispiel {date} und {number}",
     "searchFormats": "Suchen, zum Beispiel Indien oder Deutschland",
     "noFormat": "Kein passendes Format.",
-    "organisationLanguageHint": "Die Sprache der App, der E-Mails und der Rechnungen für alle, die keine eigene gewählt haben.",
-    "organisationLocaleHint": "Wie Datumsangaben und Zahlen für alle geschrieben werden, die kein eigenes Format gewählt haben, und der Ausgangspunkt für Importe und Exporte. Gespeicherte Daten ändern sich nie.",
     "onlyEnglish": "Weitere Sprachen folgen. Vorerst ist alles auf Englisch.",
     "sameAsOrganisation": "Wie die Organisation ({name})",
     "organisationFormat": "Organisation: {name}",

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
@@ -29,6 +29,23 @@ describe('Account > Preferences (0.8.1)', () => {
       'Organisation: English (US)',
     );
     await expectNoA11yViolations(container);
+  });
+
+  it('says these are only the person’s own; an Administrator gets a link to the organisation (0.8.2)', async () => {
+    renderApp(<PreferencesScreen />);
+    const scope = await screen.findByTestId('preferences-scope');
+    expect(scope).toHaveTextContent(/^These apply only to you\./);
+    expect(
+      within(scope).getByRole('link', { name: "Change the organisation's settings" }),
+    ).toHaveAttribute('href', '/settings/organisation');
+  });
+
+  it('someone who cannot manage the organisation gets the line without the link', async () => {
+    seedSession(MOCK_ACCOUNTS.viewer);
+    renderApp(<PreferencesScreen />);
+    const scope = await screen.findByTestId('preferences-scope');
+    expect(scope).toHaveTextContent(/^These apply only to you\./);
+    expect(within(scope).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('Security no longer has the time zone or the language', async () => {

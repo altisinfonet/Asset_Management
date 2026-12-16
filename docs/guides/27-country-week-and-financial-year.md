@@ -10,7 +10,11 @@ Germany.
 **Organisation** but cannot change them.
 **How long it takes:** a minute.
 
-This guide describes version **0.8.0**. The words in **bold** are the labels on the screen.
+This guide describes version **0.8.0**. The words in **bold** are the labels on the screen. Since 0.8.2 the
+**Country** is in the page's first group, **About**, and the **First day of the week** and **Financial year starts
+in** are in the group **Region and time** ("applies to everyone in the organisation"). Unlike the time zone and the
+language, these three have no personal version: guide [28](28-language-and-regional-format.md), "Organisation
+settings or your own preferences?", shows which settings each person can change.
 
 ## The three settings at a glance
 
@@ -20,7 +24,7 @@ This guide describes version **0.8.0**. The words in **bold** are the labels on 
 | **First day of the week** | The weeks of **Reports**: when you look at activity by week, each week starts on this day. | Your country's usual first day: **Sunday** in India, the United States, Canada, Japan, Brazil, Israel, Saudi Arabia and some others; **Saturday** in much of the Middle East; **Monday** elsewhere (Unicode CLDR, the data computers use for calendars). |
 | **Financial year starts in** | The year of **Depreciated this financial year** on an asset and in the Depreciation report, and of the **This financial year** and **Last financial year** periods in **Reports**. | Your country's usual month: **April** in India, the United Kingdom, Japan, New Zealand, Hong Kong and Sri Lanka; **March** in South Africa; **July** in Australia, Pakistan and Bangladesh; **January** everywhere else. |
 
-The **Currency** of asset values (on the same page) also starts from the country: rupees (INR) in India, euros (EUR) in
+The **Currency of costs** (on the same page, group **Money**) also starts from the country: rupees (INR) in India, euros (EUR) in
 Germany, US dollars (USD) in the United States.
 
 **Organisations created before version 0.8.0** were given the country of their **Billing details** if they had entered

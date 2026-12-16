@@ -527,7 +527,9 @@
   },
   "accountPreferences": {
     "title": "Préférences",
-    "description": "Choisissez votre langue, la façon dont les dates et les nombres s'affichent pour vous, et votre fuseau horaire."
+    "description": "Choisissez votre langue, la façon dont les dates et les nombres s'affichent pour vous, et votre fuseau horaire.",
+    "scope": "Ces préférences ne s'appliquent qu'à vous. Les paramètres de l'organisation décident toujours de ce qui arrive à échéance ou est en retard et du moment où partent les rappels.",
+    "organisationLink": "Modifier les paramètres de l'organisation"
   },
   "access": {
     "deniedTitle": "Vous n'avez pas accès à cette page",
@@ -3673,7 +3675,7 @@
       "heading": "À propos",
       "name": "Nom",
       "plan": "Formule",
-      "currency": "Devise",
+      "currency": "Devise des coûts",
       "currencyHint": "Les coûts et les montants des réparations sont conservés dans cette devise.",
       "readOnly": "Le nom, la formule et la devise sont définis à la création de l'organisation.",
       "editHint": "Un administrateur peut modifier le nom et la devise."
@@ -4779,7 +4781,7 @@
     "steps": {
       "details": {
         "title": "Informations de l'organisation",
-        "body": "Vérifiez le nom de votre organisation et son fuseau horaire. Le nom apparaît dans l'application, dans les e-mails envoyés à votre équipe et sur les étiquettes imprimées ; le fuseau horaire détermine ce que signifient « aujourd'hui » et « en retard » et le moment où arrivent les rappels quotidiens.",
+        "body": "Vérifiez le nom, le pays et le fuseau horaire de votre organisation. Le nom apparaît dans l'application, dans les e-mails envoyés à votre équipe et sur les étiquettes imprimées.",
         "save": "Enregistrer et continuer"
       },
       "currency": {
@@ -4822,8 +4824,35 @@
     "name": "Nom de l'organisation",
     "nameRequired": "Saisissez le nom de votre organisation.",
     "nameTooLong": "Utilisez 200 caractères au maximum.",
-    "currency": "Devise",
-    "currencyHint": "Les nouveaux coûts et les importations utilisent cette devise. Les montants déjà saisis ne sont pas convertis.",
+    "currency": "Devise des coûts",
+    "currencyHint": "Pour les nouveaux coûts et les importations.",
+    "timeZone": "Fuseau horaire de l'organisation",
+    "timeZoneHint": "Détermine ce qui arrive à échéance ou est en retard.",
+    "language": "Langue par défaut",
+    "languageHint": "Pour l'application, les e-mails et les factures.",
+    "locale": "Format des dates et des nombres par défaut",
+    "localeHint": "Aussi pour les importations et les exportations.",
+    "region": {
+      "heading": "Région et heure",
+      "description": "S'applique à toute l'organisation.",
+      "about": "En savoir plus sur la région et l'heure",
+      "zone": "Le fuseau horaire de l'organisation détermine ce qui arrive à échéance aujourd'hui ou est en retard, les jours couverts par un rapport et l'heure d'arrivée des e-mails de rappel quotidiens : vers 08:00 dans ce fuseau.",
+      "financialYear": "L'exercice sert pour « Amorti sur cet exercice » et pour les périodes d'exercice dans les rapports. Il commence en avril en Inde et au Royaume-Uni, en juillet en Australie et en janvier dans la plupart des pays.",
+      "personal": "Chaque personne peut toujours voir les heures dans son propre fuseau horaire. Les échéances restent les jours de l'organisation."
+    },
+    "defaults": {
+      "heading": "Valeurs par défaut des personnes",
+      "description": "Chaque personne peut les modifier pour elle-même dans Compte > Préférences.",
+      "about": "En savoir plus sur les valeurs par défaut des personnes",
+      "text": "La langue sert pour l'application, les e-mails et les factures ; le format détermine la façon d'écrire les dates et les nombres. Les deux s'appliquent à toutes les personnes qui n'ont pas choisi les leurs. Les données enregistrées ne changent jamais."
+    },
+    "money": {
+      "heading": "Finances",
+      "about": "En savoir plus sur la devise des coûts",
+      "text": "Changer de devise ne convertit rien : les montants déjà saisis gardent leur propre devise.",
+      "billing": "Qui paie la formule, et depuis quel pays, se définit dans Paramètres > Formule et facturation."
+    },
+    "learnMore": "En savoir plus dans le guide",
     "save": "Enregistrer",
     "saved": "Organisation enregistrée",
     "loadFailed": "Impossible de charger les paramètres de l'organisation.",
@@ -7102,7 +7131,6 @@
     "label": "Fuseau horaire",
     "placeholder": "Rechercher, par exemple Kolkata ou Londres",
     "empty": "Aucun fuseau horaire ne correspond.",
-    "organisationHint": "Le jour de l'organisation suit ce fuseau : ce qui arrive à échéance aujourd'hui ou est en retard, les jours des rapports et les e-mails de rappel quotidiens, qui arrivent vers 08:00 dans ce fuseau.",
     "invalid": "Choisissez un fuseau horaire dans la liste.",
     "account": {
       "heading": "Fuseau horaire",
@@ -7119,15 +7147,15 @@
       "label": "Pays",
       "placeholder": "Rechercher, par exemple Inde ou Allemagne",
       "empty": "Aucun pays ne correspond.",
-      "hint": "Le pays où l'organisation est établie. Il sert à suggérer ci-dessous le premier jour de la semaine, l'exercice et la devise. Le pays du payeur se définit séparément, dans les coordonnées de facturation."
+      "hint": "Son choix suggère les autres paramètres."
     },
     "weekStart": {
       "label": "Premier jour de la semaine",
-      "hint": "Les rapports hebdomadaires font commencer leurs semaines ce jour-là."
+      "hint": "Les semaines des rapports commencent ce jour-là."
     },
     "financialYear": {
       "label": "L'exercice commence en",
-      "hint": "L'année de « Amorti sur cet exercice » et des périodes d'exercice dans les rapports. Par exemple avril en Inde et au Royaume-Uni, juillet en Australie, janvier dans la plupart des pays.",
+      "hint": "Pour les amortissements et les rapports.",
       "value": "{month} à {endMonth}"
     },
     "suggestion": {
@@ -7221,8 +7249,6 @@
     "sample": "Par exemple {date} et {number}",
     "searchFormats": "Rechercher, par exemple Inde ou Allemagne",
     "noFormat": "Aucun format ne correspond.",
-    "organisationLanguageHint": "La langue de l'application, des e-mails et des factures pour toutes les personnes qui n'ont pas choisi la leur.",
-    "organisationLocaleHint": "La façon d'écrire les dates et les nombres pour toutes les personnes qui n'ont pas choisi la leur, et le point de départ des importations et des exportations. Les données enregistrées ne changent jamais.",
     "onlyEnglish": "D'autres langues arrivent. Pour l'instant, tout est en anglais.",
     "sameAsOrganisation": "Identique à l'organisation ({name})",
     "organisationFormat": "Organisation : {name}",

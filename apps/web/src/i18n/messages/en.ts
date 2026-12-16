@@ -564,6 +564,10 @@ export const en = {
     title: 'Preferences',
     description:
       'Choose your language, how dates and numbers are written for you, and your time zone.',
+    /** 0.8.2: what these are not (a client asked why the organisation has a time zone and a language too). */
+    scope:
+      "These apply only to you. The organisation's settings still decide what is due or overdue and when reminders are sent.",
+    organisationLink: "Change the organisation's settings",
   },
   access: {
     deniedTitle: 'You do not have access to this page',

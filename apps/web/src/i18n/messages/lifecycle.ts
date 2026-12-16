@@ -88,7 +88,7 @@ export const lifecycleMessages = {
       heading: 'About',
       name: 'Name',
       plan: 'Plan',
-      currency: 'Currency',
+      currency: 'Currency of costs',
       currencyHint: 'Costs and repair amounts are kept in this currency.',
       readOnly: 'The name, plan and currency are set when the organisation is created.',
       editHint: 'An administrator can change the name and currency.',

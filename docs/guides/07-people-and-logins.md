@@ -233,6 +233,11 @@ the emails sent to you; your date and number format is how dates and numbers are
 for now; more languages appear in the list as soon as they are ready. See guide
 [28](28-language-and-regional-format.md).
 
+Since 0.8.2 **Preferences** says at the top that these settings apply only to you; Administrators also get a link to
+**Settings**, **Organisation**, where the same settings appear as the **Organisation time zone**, the **Default
+language** and the **Default date and number format** for everybody. Guide [28](28-language-and-regional-format.md),
+"Organisation settings or your own preferences?", has a table of what each one decides and who sees it.
+
 ### Signing in: passwords and lockout
 
 - **Passwords** are 12 to 128 characters, with no rules about capitals or digits; a long sentence works best. Refused:

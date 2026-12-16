@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { SectionHeader } from '@/components/registry/section-header';
 import { OrganisationForm } from '@/components/onboarding/organisation-form';
@@ -46,27 +46,30 @@ export function OrganisationScreen() {
         description={t('organisation.description')}
         section="organisation"
       />
-      <section
-        aria-labelledby="org-about"
-        className="flex max-w-2xl flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+      {/* 0.8.2: one card of groups (About, Region and time, Defaults for people, Money), the plan and the data
+          export link in its footer */}
+      <div
+        data-testid="org-settings-card"
+        className="flex max-w-2xl flex-col gap-6 rounded-lg border border-border bg-surface p-4"
       >
-        <h2 id="org-about" className="text-lg font-semibold text-text">
-          {t('organisation.about.heading')}
-        </h2>
         {canEdit ? (
-          <>
-            <OrganisationForm
-              fields="both"
-              onSaved={() => {
-                toastSaved({ variant: 'success', title: t('organisationEdit.saved') });
-              }}
-            />
+          <OrganisationForm
+            fields="both"
+            onSaved={() => {
+              toastSaved({ variant: 'success', title: t('organisationEdit.saved') });
+            }}
+          />
+        ) : (
+          <ReadOnlyAbout />
+        )}
+        {canEdit ? (
+          <div className="flex flex-col gap-1 border-t border-border pt-4 text-sm text-muted">
             {tenant?.plan ? (
-              <p className="text-sm text-muted">
+              <p>
                 {t('organisation.about.plan')}: {tenant.plan}
               </p>
             ) : null}
-            <p className="text-sm text-muted" data-testid="org-data-export">
+            <p data-testid="org-data-export">
               {t('dataExport.organisationLink')}{' '}
               <Link
                 href={routes.settings('data-export')}
@@ -75,11 +78,9 @@ export function OrganisationScreen() {
                 {t('dataExport.organisationLinkAction')}
               </Link>
             </p>
-          </>
-        ) : (
-          <ReadOnlyAbout />
-        )}
-      </section>
+          </div>
+        ) : null}
+      </div>
       {can('catalog:read') ? (
         <>
           <CustodyDefaults
@@ -94,14 +95,17 @@ export function OrganisationScreen() {
   );
 }
 
-/** The name, plan and currency for people who cannot change them. */
+/**
+ * The organisation's settings for people who cannot change them, in the groups of the form (0.8.2): About, Region
+ * and time, Money.
+ */
 function ReadOnlyAbout() {
   const { t, locale } = useI18n();
   const { me } = useAuth();
   const tenant = me?.tenant;
   return (
     <>
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[max-content_1fr]">
+      <ReadOnlyGroup id="org-about" heading={t('organisation.about.heading')}>
         <dt className="text-sm text-muted">{t('organisation.about.name')}</dt>
         <dd className="text-base text-text" data-testid="org-name">
           {tenant?.name ?? ''}
@@ -112,18 +116,6 @@ function ReadOnlyAbout() {
             <dd className="text-base text-text">{tenant.plan}</dd>
           </>
         ) : null}
-        <dt className="text-sm text-muted">{t('organisation.about.currency')}</dt>
-        <dd className="text-base text-text">
-          <span className="font-tag" data-testid="org-currency">
-            {tenant?.base_currency ?? ''}
-          </span>
-          <span className="block text-sm text-muted">{t('organisation.about.currencyHint')}</span>
-        </dd>
-        <dt className="text-sm text-muted">{t('timeZone.label')}</dt>
-        <dd className="text-base text-text">
-          <span data-testid="org-time-zone-value">{tenant?.time_zone ?? ''}</span>
-          <span className="block text-sm text-muted">{t('timeZone.organisationHint')}</span>
-        </dd>
         {/* [ORG-INTL] ED-86 */}
         {tenant?.country ? (
           <>
@@ -131,6 +123,21 @@ function ReadOnlyAbout() {
             <dd className="text-base text-text" data-testid="org-country-value">
               {countryName(tenant.country, locale)}
             </dd>
+          </>
+        ) : null}
+      </ReadOnlyGroup>
+      <ReadOnlyGroup
+        id="org-region"
+        heading={t('organisationEdit.region.heading')}
+        description={t('organisationEdit.region.description')}
+      >
+        <dt className="text-sm text-muted">{t('organisationEdit.timeZone')}</dt>
+        <dd className="text-base text-text">
+          <span data-testid="org-time-zone-value">{tenant?.time_zone ?? ''}</span>
+          <span className="block text-sm text-muted">{t('organisationEdit.timeZoneHint')}</span>
+        </dd>
+        {tenant?.country ? (
+          <>
             <dt className="text-sm text-muted">{t('orgIntl.readOnly.weekStart')}</dt>
             <dd className="text-base text-text">{weekdayName(tenant.first_day_of_week, locale)}</dd>
             <dt className="text-sm text-muted">{t('orgIntl.readOnly.financialYear')}</dt>
@@ -142,9 +149,48 @@ function ReadOnlyAbout() {
             </dd>
           </>
         ) : null}
-      </dl>
+      </ReadOnlyGroup>
+      <ReadOnlyGroup id="org-money" heading={t('organisationEdit.money.heading')}>
+        <dt className="text-sm text-muted">{t('organisation.about.currency')}</dt>
+        <dd className="text-base text-text">
+          <span className="font-tag" data-testid="org-currency">
+            {tenant?.base_currency ?? ''}
+          </span>
+          <span className="block text-sm text-muted">{t('organisation.about.currencyHint')}</span>
+        </dd>
+      </ReadOnlyGroup>
       <p className="text-sm text-muted">{t('organisation.about.editHint')}</p>
     </>
+  );
+}
+
+/** A group of the read-only settings: a heading (and one short line), then label and value pairs. */
+function ReadOnlyGroup({
+  id,
+  heading,
+  description,
+  children,
+}: {
+  id: string;
+  heading: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-3 border-t border-border pt-6 first:border-t-0 first:pt-0"
+    >
+      <div className="flex flex-col gap-0.5">
+        <h3 id={id} className="text-base font-semibold text-text">
+          {heading}
+        </h3>
+        {description ? <p className="text-sm text-muted">{description}</p> : null}
+      </div>
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-[minmax(10rem,max-content)_1fr]">
+        {children}
+      </dl>
+    </section>
   );
 }
 

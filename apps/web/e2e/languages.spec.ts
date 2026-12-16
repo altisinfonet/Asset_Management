@@ -29,9 +29,11 @@ test.describe('language and regional format', () => {
     page,
   }, info) => {
     await gotoApp(page, '/settings/organisation');
-    const format = page.getByRole('combobox', { name: /^Date and number format/ });
+    const format = page.getByRole('combobox', { name: /^Default date and number format/ });
     await expect(format).toHaveValue('English (United States)');
-    await expect(page.getByRole('combobox', { name: /^Language/ })).toContainText('English');
+    await expect(page.getByRole('combobox', { name: /^Default language/ })).toContainText(
+      'English',
+    );
     await settled(page);
     expect(await violations(page)).toEqual([]);
     await format.fill('germany');
@@ -43,9 +45,9 @@ test.describe('language and regional format', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Organisation saved').first()).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('combobox', { name: /^Date and number format/ })).toHaveValue(
-      'German (Germany)',
-    );
+    await expect(
+      page.getByRole('combobox', { name: /^Default date and number format/ }),
+    ).toHaveValue('German (Germany)');
     await page.getByTestId('org-language').scrollIntoViewIfNeeded();
     await shot(page, info, 'org-language');
   });

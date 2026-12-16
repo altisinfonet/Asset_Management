@@ -9,15 +9,15 @@ export const orgIntlMessages = {
       label: 'Country',
       placeholder: 'Search, for example India or Germany',
       empty: 'No country matches.',
-      hint: 'Where the organisation is based. It suggests the first day of the week, the financial year and the currency below. Who pays is set separately, in Billing details.',
+      hint: 'Choosing it suggests the other settings.',
     },
     weekStart: {
       label: 'First day of the week',
-      hint: 'Weekly reports start their weeks on this day.',
+      hint: 'Weeks in reports start on this day.',
     },
     financialYear: {
       label: 'Financial year starts in',
-      hint: 'The year of "Depreciated this financial year" and of the financial-year periods in Reports. For example April in India and the UK, July in Australia, January in most countries.',
+      hint: 'Used for depreciation and reports.',
       value: '{month} to {endMonth}',
     },
     suggestion: {

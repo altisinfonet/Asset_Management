@@ -13,7 +13,7 @@ const FMT = (zone: string, at: string) =>
 test.describe('time zones', () => {
   test("an Administrator sets the organisation's time zone; it is kept", async ({ page }) => {
     await gotoApp(page, '/settings/organisation');
-    const zone = page.getByRole('combobox', { name: /^Time zone/ });
+    const zone = page.getByRole('combobox', { name: /^Organisation time zone/ });
     await expect(zone).toHaveValue('(UTC+05:30) Asia/Kolkata');
     await settled(page);
     expect(await violations(page)).toEqual([]);
@@ -22,7 +22,7 @@ test.describe('time zones', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Organisation saved').first()).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('combobox', { name: /^Time zone/ })).toHaveValue(
+    await expect(page.getByRole('combobox', { name: /^Organisation time zone/ })).toHaveValue(
       /\(UTC\+0[01]:00\) Europe\/London/,
     );
   });

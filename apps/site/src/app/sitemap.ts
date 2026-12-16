@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { localePath, SITE_LANGUAGES } from '@/i18n';
+import { docsEnabled } from '@/lib/docs-links';
 import { listGuides } from '@/lib/guides';
 import { absoluteUrl, languageAlternates, STATIC_PATHS } from '@/lib/seo';
 
@@ -11,12 +12,15 @@ export const dynamic = 'force-static';
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
-    ...STATIC_PATHS.flatMap((path) =>
+    // with the documentation site published, /help/ only forwards there: not listed
+    ...STATIC_PATHS.filter((path) => !(docsEnabled() && path === '/help/')).flatMap((path) =>
       SITE_LANGUAGES.map((lang) => ({
         url: absoluteUrl(localePath(lang, path)),
         alternates: { languages: languageAlternates(path) },
       })),
     ),
-    ...listGuides().map((guide) => ({ url: absoluteUrl(`/help/${guide.slug}/`) })),
+    ...(docsEnabled() ? [] : listGuides()).map((guide) => ({
+      url: absoluteUrl(`/help/${guide.slug}/`),
+    })),
   ];
 }

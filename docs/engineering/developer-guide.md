@@ -69,6 +69,8 @@ Demo data: the compose `migrate` service runs with `SEED_DEMO_DATA=true` and cre
 | 6432 | pgbouncer              | transaction pooling; `app_user`, `app_operator` (ED-58), `app_identity` (ED-61) and `app_retention` (ED-62), each its own pool, never the owner. `PGBOUNCER_PORT` |
 | 1025 | mailpit SMTP           | `MAILPIT_SMTP_PORT`                                                                         |
 | 8025 | mailpit UI and API     | http://localhost:8025, API at `/api/v1/...`; `MAILPIT_UI_PORT`                              |
+| 3005 | website (`apps/site`)  | `pnpm --filter @assettracker/site dev` or `serve` (not in compose)                           |
+| 3006 | docs (`apps/docs`)     | `pnpm --filter @assettracker/docs dev` or `serve` (not in compose; ADR 0013)                 |
 | 9000 / 9001 | minio, console  | `minioadmin` / `minioadmin-dev`; `MINIO_PORT`, `MINIO_CONSOLE_PORT`                         |
 | 9464 | ops server (internal)  | `/metrics` (all roles), `/healthz` + `/readyz` (worker, scheduler). **Never published**: inside the container network only |
 
@@ -109,6 +111,7 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `SESSION_COOKIE_SECURE`                | api                    | Default `true`: cookie `__Host-at_session` with `Secure`. `false`: `at_session` without `Secure` (plain HTTP from a LAN address). **Dev only**: refused at start-up when `NODE_ENV=production` (ED-30) |
 | `DEV_ALLOWED_ORIGINS`                  | web dev server         | Comma list of hosts/IPs allowed to load the Next dev server from another device (`allowedDevOrigins`); not used by the static build |
 | `NEXT_PUBLIC_SITE_URL`                 | web build, web dev server | The public website the Help page links the guides to (`${NEXT_PUBLIC_SITE_URL}/help/<slug>/`, ED-83). Inlined at **build** time: set it for the production export (Coolify build environment), e.g. `https://assettrack.com`. Default `http://localhost:3005` (the local site) |
+| `NEXT_PUBLIC_DOCS_URL`                 | web build, web dev server | The documentation site (apps/docs, ADR 0013). Set: the Help page links the guides to `${NEXT_PUBLIC_DOCS_URL}/guides/<slug>/`; empty (default): to the website's `/help/<slug>/`. Build time, like `NEXT_PUBLIC_SITE_URL`. The website's own switch is `NEXT_PUBLIC_SITE_DOCS_URL` (`apps/site/site.config.ts`), the docs site's settings are `NEXT_PUBLIC_DOCS_*` (`apps/docs/docs.config.ts`), the phone app's `EXPO_PUBLIC_DOCS_URL` |
 | `PAYMENT_PROVIDER`, `BILLING_PAYMENT_GRACE_DAYS`, `BILLING_DEBIT_LEAD_HOURS`, `BILLING_APPROVAL_LEAD_DAYS`, `BILLING_AFA_LIMIT_MINOR`, `BILLING_RETRY_HOURS`, `BILLING_DEFAULT_COUNTRY`, `BILLING_SUPPLIER_*`, `BILLING_SAC_CODE`, `BILLING_GST_RATE_BP`, `BILLING_INVOICE_PREFIX`, `BILLING_CREDIT_NOTE_PREFIX`, `API_PUBLIC_URL`, `PLAN_SOFT_LIMIT_DAYS`, `PLAN_SOFT_LIMIT_PERCENT`; development only `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET[_FILE]`, `RAZORPAY_WEBHOOK_SECRET[_FILE]` | api, worker, scheduler; CLI `billing:provider-import-env` | Card plans (ED-77, ED-85): `PAYMENT_PROVIDER` is a switch (`none`; `fake` or unset outside production adds the built-in fake provider); the providers and their keys are managed in the operator console; renewals, the automatic-debit limit and our GST invoices ([payments.md](payments.md)); the soft asset limit of paid card plans |
 | `ACCOUNT_DELETION_GRACE_DAYS`, `ACCOUNT_DELETION_CONFIRM_HOURS` | api, scheduler | "Delete my account" (ED-80): days between a deleted account being switched off and its erasure by the scheduler's hourly `account.deletion-erase` job (7; the job needs `RETENTION_DATABASE_URL`), and how long the confirmation link of a login in another organisation works (72) |
 | `SEED_DEMO_DATA`                       | migrate                | create Acme and Globex after migrating (refused in production)                                            |
@@ -358,6 +361,28 @@ page needs both and its path in `STATIC_PATHS` (`src/lib/seo.ts`). Change an Eng
 JSON (or remove it there so the check asks for a translation); `pnpm --filter @assettracker/site lint` runs the
 translation check (`--set site`). `pnpm --filter @assettracker/site dev` serves every language on port 3005. Details:
 [translations.md](translations.md).
+
+### Write or preview a documentation page
+
+The documentation site (`apps/docs`, ADR 0013, served at `docs.<domain>`) shows the Markdown of `docs/guides` (User
+guides), `docs/developers` (Developers), `docs/guides/changelog.md` (Changelog) and the API reference of
+`docs/engineering/openapi.yaml`, read at build time. Write the page in the repository as usual: links between documents
+stay repository links (`19-api-keys.md#revoke-a-key`, `../developers/errors.md`) and become site links; a link to an
+engineering document is shown as plain text there. A new guide or developer page also needs its place in the sidebar
+(`apps/docs/src/lib/nav.ts`) and, for a guide, its entry in `GUIDES` (`packages/schemas/src/guides.ts`): the unit tests
+fail otherwise, and on any link to a missing page or `#anchor`. Repository-only notes go between
+`<!-- docs-site:hide:start -->` and `<!-- docs-site:hide:end -->`.
+
+```sh
+pnpm --filter @assettracker/docs dev     # http://localhost:3006, reloads on change (search needs a build)
+pnpm --filter @assettracker/docs build   # apps/docs/out, with the Pagefind search index
+pnpm --filter @assettracker/docs serve   # that build on http://localhost:3006
+pnpm --filter @assettracker/docs test    # every page renders; the link checker
+DOCS_E2E_PORT=64306 pnpm --filter @assettracker/docs test:e2e   # Playwright + axe (DOCS_SCREENSHOTS=<dir> saves shots)
+```
+
+The menus and labels of the docs are translated like the website's (`apps/docs/src/i18n`, `i18n-check.mjs --set docs`).
+Deploying it (Coolify, a static site behind the edge, its headers): ADR 0013, "Build, serve and deploy".
 
 ### Write a layout that mirrors right to left (Arabic)
 

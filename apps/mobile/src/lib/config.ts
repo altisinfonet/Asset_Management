@@ -68,6 +68,29 @@ export function configuredSiteUrl(
   return CLOUD_SITE_URL;
 }
 
+/**
+ * The documentation site (apps/docs, `docs.<domain>`, ADR 0013) built into the app: empty until the founder chooses
+ * the domain, so Help and support opens the website's guides (`/help/`) as before. Set it here (with CLOUD_SITE_URL)
+ * when the docs site is published; Help then opens `${docs}/guides/`.
+ */
+export const CLOUD_DOCS_URL = '';
+
+/**
+ * The documentation site this build links to: `EXPO_PUBLIC_DOCS_URL` when set (development: the PC's network address
+ * of the local docs site, e.g. `http://192.168.1.101:3006`), otherwise CLOUD_DOCS_URL (empty: no docs site yet).
+ */
+export function configuredDocsUrl(
+  fromEnv: string | undefined = process.env.EXPO_PUBLIC_DOCS_URL,
+  allowHttp: boolean = ALLOW_HTTP,
+): string {
+  if (fromEnv && fromEnv.trim()) {
+    const normalized = normalizeServerUrl(fromEnv, { allowHttp });
+    if (normalized.ok) return normalized.url;
+    console.warn(`EXPO_PUBLIC_DOCS_URL "${fromEnv}" is not usable here; using the built-in one.`);
+  }
+  return CLOUD_DOCS_URL;
+}
+
 /** The server of the app: the configured address and the app's OAuth client. */
 export interface AppServer {
   /** Base URL (`https://app.assettracker.example`; `http://192.168.1.101:3001` in development). */

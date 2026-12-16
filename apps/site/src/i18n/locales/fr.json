@@ -15,6 +15,7 @@
     "pricing": "Tarifs",
     "security": "Sécurité",
     "help": "Aide",
+    "docs": "Documentation",
     "contact": "Contact"
   },
   "theme": {
@@ -426,7 +427,10 @@
     "breadcrumb": "Fil d’Ariane",
     "moreGuides": "Autres guides",
     "previous": "Précédent : {title}",
-    "next": "Suivant : {title}"
+    "next": "Suivant : {title}",
+    "movedTitle": "Les guides ont déménagé",
+    "movedText": "Les guides sont désormais sur le site de documentation de {product}, avec la documentation pour les développeurs et la référence de l'API.",
+    "movedLink": "Ouvrir les guides"
   },
   "contact": {
     "metaTitle": "Contact",

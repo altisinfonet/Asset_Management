@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Right-to-left check (plan decision 37, step 3). The web app and the public website mirror for Arabic
+// Right-to-left check (plan decision 37, step 3). The web app, the public website and the docs site mirror for Arabic
 // (`<html dir="rtl">`), so their code uses **logical** directions: `ms-`/`me-`, `ps-`/`pe-`, `start-`/`end-`,
 // `text-start`/`text-end`, `border-s`/`border-e`, `rounded-s`/`rounded-e`... (Tailwind v4) and in CSS or style
 // objects `margin-inline-start`, `inset-inline-end`, `text-align: start`. This check fails on a **physical** one
@@ -8,8 +8,8 @@
 // chart's time axis, a switch knob that moves with `rtl:` already) gets `rtl-ignore: <reason>` in a comment on its
 // line or the line above. Developer rules: docs/engineering/translations.md, "Right to left".
 //
-//   node scripts/ci/rtl-check.mjs                 check the web app and the website (CI, `lint` of both)
-//   node scripts/ci/rtl-check.mjs --set web|site  one of them
+//   node scripts/ci/rtl-check.mjs                 check the web app, the website and the docs (CI, `lint` of each)
+//   node scripts/ci/rtl-check.mjs --set web|site|docs  one of them
 //   node scripts/ci/rtl-check.mjs --fix           rewrite the mechanical cases (class names), report the rest
 //   node scripts/ci/rtl-check.mjs <files...>      only these files (its own test)
 //
@@ -23,6 +23,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 export const SETS = {
   web: { dirs: ['apps/web/src'] },
   site: { dirs: ['apps/site/src'] },
+  docs: { dirs: ['apps/docs/src'] },
 };
 
 const SKIP = [

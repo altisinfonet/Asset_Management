@@ -174,6 +174,33 @@ jobs:
           path: apps/site/test-results
           retention-days: 7
 
+  # ------------------------------------------------------------------ M6-GTM-01 (ADR 0013)
+  # The documentation site (apps/docs, static export with the Pagefind index): home, guides, a developer page, the
+  # API reference (Redoc) and the operations list in light and dark at 1280 and 375 px with axe, search, the copy
+  # buttons, Arabic right to left, downloads, sitemap/robots, 404. Not a required check (like site-e2e); lint (with the
+  # i18n and rtl checks), typecheck, the unit tests (every page renders, the link checker) and the build run in
+  # `check` through turbo.
+  docs-e2e:
+    name: Docs site e2e (apps/docs, optional)
+    runs-on: ubuntu-latest
+    needs: check
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          filter: '@assettracker/docs...'
+      - run: pnpm turbo run build --filter=@assettracker/docs...
+      - run: pnpm --filter @assettracker/docs exec playwright install --with-deps chromium
+      - run: pnpm --filter @assettracker/docs test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: docs-e2e-traces
+          path: apps/docs/test-results
+          retention-days: 7
+
   # ------------------------------------------------------------------ M1-CI-02
   api-e2e:
     name: API e2e + tenant isolation (Postgres ${{ matrix.postgres }})

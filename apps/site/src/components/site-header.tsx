@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { appLinks, siteConfig } from '@site/config';
 import { localePath, splitLocalePath, type SiteLanguage } from '@/i18n/languages';
+import { docsEnabled, guidesHref } from '@/lib/docs-links';
 import { LanguageLinks, LanguageMenu } from './language-switcher';
 import { LogoMark } from './logo-mark';
 import { ThemeToggle, type ThemeLabels } from './theme-toggle';
@@ -21,6 +22,8 @@ export const NAV = [
 /** The header's texts in the page's language (built on the server: the catalogues stay there). */
 export interface HeaderLabels {
   nav: Record<(typeof NAV)[number]['key'], string>;
+  /** The guides' link when they are on the documentation site (`docsUrl`): "Docs" instead of "Help". */
+  docs: string;
   navLabel: string;
   menuNavLabel: string;
   menu: string;
@@ -38,11 +41,16 @@ function isCurrent(pathname: string, href: string) {
 
 export function SiteHeader({ lang, labels }: { lang: SiteLanguage; labels: HeaderLabels }) {
   const pathname = usePathname() ?? '/';
-  const nav = NAV.map((item) => ({
-    href: localePath(lang, item.href),
-    current: isCurrent(pathname, item.href),
-    label: labels.nav[item.key],
-  }));
+  const docs = docsEnabled();
+  const nav = NAV.map((item) =>
+    item.key === 'help' && docs
+      ? { href: guidesHref(lang), current: false, label: labels.docs }
+      : {
+          href: localePath(lang, item.href),
+          current: isCurrent(pathname, item.href),
+          label: labels.nav[item.key],
+        },
+  );
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">

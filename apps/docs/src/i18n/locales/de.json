@@ -1,0 +1,116 @@
+{
+  "common": {
+    "docs": "Dokumentation",
+    "tagline": "Anleitungen, Entwicklerdokumentation und die API-Referenz von {product}.",
+    "skipToContent": "Zum Inhalt springen",
+    "website": "Website",
+    "signIn": "Anmelden",
+    "englishOnly": "Diese Seite ist auf Englisch. Die Menüs sind übersetzt; die Anleitungen folgen, sobald eine geprüfte Übersetzung vorliegt.",
+    "readInEnglish": "Auf Englisch lesen"
+  },
+  "nav": {
+    "label": "Dokumentation",
+    "home": "Start",
+    "overview": "Überblick",
+    "guides": "Anleitungen",
+    "developers": "Entwickler",
+    "api": "API-Referenz",
+    "changelog": "Neuerungen",
+    "menu": "Menü",
+    "sidebar": "Seiten in diesem Bereich",
+    "language": "Sprache"
+  },
+  "groups": {
+    "gettingStarted": "Erste Schritte",
+    "assetsCustody": "Assets und Ausgabe",
+    "labelsScanning": "Etiketten und Scannen",
+    "stockLicences": "Bestand und Lizenzen",
+    "loansStocktakes": "Ausleihen und Inventuren",
+    "reportsExports": "Berichte und Exporte",
+    "imports": "Importe",
+    "settingsAdmin": "Einstellungen und Verwaltung",
+    "plansBilling": "Tarife und Abrechnung",
+    "securitySupport": "Sicherheit und Support",
+    "devStart": "Hier beginnen",
+    "devBehaviour": "Wie sich die API verhält",
+    "devReference": "Referenz und Werkzeuge"
+  },
+  "toc": {
+    "title": "Auf dieser Seite"
+  },
+  "pager": {
+    "label": "Vorherige und nächste Seite",
+    "previous": "Zurück",
+    "next": "Weiter"
+  },
+  "search": {
+    "button": "Suchen",
+    "shortcut": "Drücken Sie / oder Strg K zum Suchen",
+    "dialogTitle": "Dokumentation durchsuchen",
+    "placeholder": "Anleitungen und Entwicklerdokumentation durchsuchen",
+    "close": "Schließen",
+    "loading": "Suche läuft...",
+    "empty": "Keine Ergebnisse für „{query}“.",
+    "hint": "Geben Sie mindestens zwei Buchstaben ein.",
+    "unavailable": "Die Suche ist hier nicht verfügbar: Sie funktioniert auf der gebauten Website (pnpm --filter @assettracker/docs build).",
+    "results": "Ergebnisse"
+  },
+  "code": {
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyLabel": "Code kopieren"
+  },
+  "heading": {
+    "anchor": "Link zu diesem Abschnitt"
+  },
+  "theme": {
+    "label": "Design",
+    "system": "Systemeinstellung verwenden",
+    "light": "Hell",
+    "dark": "Dunkel"
+  },
+  "home": {
+    "title": "Dokumentation von {product}",
+    "lead": "Schritt-für-Schritt-Anleitungen für alle, die {product} betreuen, und alles, was Entwickler brauchen, um ein Skript oder ein anderes System anzubinden.",
+    "guidesText": "Organisation einrichten, Geräte importieren, Etiketten drucken, ausleihen, reparieren und zählen.",
+    "developersText": "API-Schlüssel, Ihr erster Aufruf, Fehler, Paginierung, Wiederholungen, Webhooks und die Ratenlimits.",
+    "apiText": "Jede Operation der REST-API mit Parametern, Beispielen und einem curl-Beispiel.",
+    "changelogText": "Was sich in {product} geändert hat, Version für Version, in einfachen Worten.",
+    "popular": "Beliebte Anleitungen",
+    "open": "Öffnen"
+  },
+  "guides": {
+    "title": "Anleitungen",
+    "lead": "Jede Anleitung hat dieselben Teile: Bevor Sie beginnen, nummerierte Schritte, was tun, wenn etwas schiefgeht, und verwandte Anleitungen.",
+    "number": "Anleitung {number}"
+  },
+  "developers": {
+    "postman": "Postman-Sammlung",
+    "postmanText": "Jede Operation als Anfrage, in einem Ordner pro Bereich. Importieren Sie sie in Postman oder Insomnia und setzen Sie dann baseUrl und apiKey.",
+    "download": "Herunterladen"
+  },
+  "api": {
+    "title": "API-Referenz",
+    "lead": "Jede Operation der REST-API von {product}: Parameter, die benötigte Berechtigung, eine Beispielanfrage und -antwort und ein curl-Beispiel zum Kopieren.",
+    "loading": "API-Referenz wird geladen...",
+    "noScript": "Die interaktive Referenz benötigt JavaScript. Die Liste aller Operationen funktioniert auch ohne.",
+    "failed": "Die API-Referenz konnte nicht geladen werden. Laden Sie die Seite neu oder nutzen Sie die Liste der Operationen.",
+    "tryIt": "Es gibt keine Schaltfläche „Ausprobieren“: Die API nimmt keine Aufrufe von der Adresse dieser Website an. Senden Sie die curl-Beispiele stattdessen von Ihrem Computer.",
+    "operations": "Alle Operationen",
+    "operationsLead": "Jede Operation der API, nach Bereich. Jede verweist auf ihre vollständige Beschreibung.",
+    "downloadSpec": "Vertrag herunterladen (OpenAPI 3.1, JSON)",
+    "count": "Operationen"
+  },
+  "changelog": {
+    "developers": "Änderungen an der API stehen im API-Änderungsprotokoll."
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "text": "Die angeforderte Seite existiert nicht oder wurde verschoben. Durchsuchen Sie die Dokumentation oder beginnen Sie auf der Startseite.",
+    "home": "Startseite der Dokumentation"
+  },
+  "footer": {
+    "copyright": "Dokumentation von {product}",
+    "support": "Support: {email}"
+  }
+}

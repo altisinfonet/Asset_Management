@@ -73,3 +73,9 @@ when `yaml` is not installed). Add new problem codes to both `PROBLEM_CATALOG` (
 6. On Git Bash, prefix `docker exec`/`cp`/volume paths with `MSYS_NO_PATHCONV=1`.
 7. Update the maintained project docs (`API.md`, `FEATURES.md`, `VERSION.md`, `AUDIT.md`, `STATUS.md`) when the
    change affects them.
+8. **Release:** when the release changes something a customer can see, add its entry at the top of the customer
+   changelog `docs/guides/changelog.md` (the documentation site's `/changelog/`, ADR 0013): the version and date as
+   `## 0.x.y (16 December 2026)`, then a few bullets in the plain words of the user guides (what a person on the web or
+   the phone notices, linking the guide that explains it), never audit numbers, decision ids or endpoints. API changes
+   go to `docs/developers/changelog.md`; the engineering history stays in `VERSION.md`. `pnpm --filter
+   @assettracker/docs test` checks that every link of the entry resolves.

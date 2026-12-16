@@ -58,3 +58,28 @@ export function guidesIndexUrl(siteUrl: string): string {
 export function guideUrl(siteUrl: string, slug: string): string {
   return `${guidesIndexUrl(siteUrl)}${slug}/`;
 }
+
+/**
+ * Where Help links the guides (ADR 0013): the documentation site (`docs.<domain>`, apps/docs) when its address is
+ * configured, else the public website's /help/ pages, as before. The docs site keeps the guides' file names, so
+ * `/help/<slug>/` there is `/guides/<slug>/`.
+ */
+export interface HelpSites {
+  /** The public website, e.g. `https://assettrack.com`. */
+  siteUrl: string;
+  /** The documentation site, e.g. `https://docs.assettrack.com`; empty or missing: not published yet. */
+  docsUrl?: string | undefined;
+}
+
+const docsBase = (docsUrl: string | undefined) => (docsUrl ?? '').trim().replace(/\/+$/, '');
+
+/** The guide index Help opens: `${docsUrl}/guides/`, or the website's `/help/`. */
+export function helpGuidesIndexUrl({ siteUrl, docsUrl }: HelpSites): string {
+  const docs = docsBase(docsUrl);
+  return docs ? `${docs}/guides/` : guidesIndexUrl(siteUrl);
+}
+
+/** One guide: `${docsUrl}/guides/<slug>/`, or the website's `/help/<slug>/`. */
+export function helpGuideUrl(sites: HelpSites, slug: string): string {
+  return `${helpGuidesIndexUrl(sites)}${slug}/`;
+}

@@ -5999,6 +5999,55 @@ section 6b (DIO-01..07).
 - **Consequence:** a provider added before 0.8.2 is offered for INR only until its Currencies accepted are set; the
   founder's Razorpay needs USD ticked (after activating International payments) for USD payers to pay online.
 - **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 (API 1182 unit tests, web 1635, site 194, mobile 533, schemas 57, ui-tokens 22, api-client 16); new tests: API unit (methods by currency, `upi` refused outside INR, the card default and its mobile number, `takesCurrency`, `acceptedCurrencies`), API e2e `plan-currency.e2e.test.ts` (5: the default country, the INR fallback with `wanted_currency` USD, a payer in XBC with card only and `upi` refused at `/method` before anything is recorded, an INR-only provider skipped for XBC then offered once XBC is accepted (audited, PayU refused with `currency-unsupported`), no payment option on a console-only server), the prices, payments and Cashfree suites updated (a USD rule offers nothing until USD is accepted); web unit (the plan page in INR, USD, the fallback, without billing details and with no payment option; Currencies accepted in the dialog; the routing warnings and preview by currency); mock Playwright `plan-currency.spec.ts` (3, with review screenshots of INR, USD, the fallback and no payment option at 1280, light, looked at). API e2e on an own stack (compose `-p atcur`, ports 61025-61090, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV; `down -v` after): direct 1413/1413, through PgBouncer 1413/1413 (a first pooled run failed once in `retention.e2e.test.ts`, a foreign-key race of the offboarding purge, unrelated; it passed alone and in the full rerun), `assert-no-skips` 0 skipped. Mock Playwright, the whole suite: 1252 passed and 1 timing failure in `loaners.spec.ts` (passed 9/9 on rerun). `i18n-check` 0 problems in every set, `rtl-check` clean, `pnpm format:check` clean, `gen.mjs`, `gen-api-md --check`, `gen-dev-docs --check`, `generate:check` and the UI-API parity current; gitleaks `dir` on a clean `git archive HEAD` export: no leaks.
+
+### B.113 The documentation site (apps/docs): guides, developer docs, API reference, changelog, search - 2026-12-16 (unreleased, in 0.8.3)
+
+- **Asked by the founder** (2026-12-16; ED-76 published the developer docs at launch; M6-GTM-01): a public docs site at
+  `docs.<domain>` (domain open: a setting) with the user guides, the developer docs, the API reference, a changelog
+  and search; the website, the web app and the phone link it. Decision ADR 0013.
+- **Built:** `apps/docs` (Next.js 16 static export like `apps/site`, the tokens of `packages/ui-tokens`): a content
+  loader over `docs/guides` and `docs/developers` (no copies; repository links rewritten to site links, unpublished
+  documents shown as text, `docs-site:hide` blocks for repository notes, product name from the settings), the
+  sidebar by topic (`src/lib/nav.ts`), "On this page", heading anchors, copy buttons, previous / next; the API
+  reference with Redoc 2.5.4's standalone bundle themed from the tokens in light and dark, and `/api/operations/` (a
+  static list of the 332 public operations); the public contract and Postman collection leave the operator console
+  (37 operations) out; Pagefind 1.6.0 search (`/`, Ctrl K; 261 pages indexed, one index per language); six languages
+  for the chrome (`i18n-check --set docs`), Arabic right to left, the English pages marked `lang="en" dir="ltr"`
+  with a note and canonical on the English page; sitemap, robots, Open Graph, `global-not-found` 404. New developer
+  page `docs/developers/rate-limits.md`; the customer changelog `docs/guides/changelog.md` (release step 8 of
+  contributing.md). Links: `NEXT_PUBLIC_SITE_DOCS_URL` (website header and footer "Docs", features / contact / 404
+  links, `/help/` and `/help/<slug>/` forward with `<meta http-equiv="refresh">`, noindex, out of the sitemap),
+  `NEXT_PUBLIC_DOCS_URL` (web Help page), `EXPO_PUBLIC_DOCS_URL` / `CLOUD_DOCS_URL` (phone Help and support), via
+  `helpGuidesIndexUrl` / `helpGuideUrl` of `@assettracker/schemas`; all empty by default, so every app keeps the
+  website's `/help/`. The API's problem `type` URLs are identifiers, not docs links: unchanged.
+- **Found by the new link checker:** `21-plans-and-billing.md` links `#choose-the-payment-company`, an anchor written
+  as inline HTML (`<a id>`); the checker now counts HTML ids as anchors (no broken link in the guides or developer
+  docs). Stale rate-limit text ("120 for now") in `authentication.md` and guide 19 replaced by the plan rates of the
+  contract (Free 60, Starter 120, Pro 600).
+- **Accessibility of the reference:** Redoc's fixed colours failed axe in dark mode (method badges, response tabs,
+  the dropdowns, the pattern and constraint labels) and its scrollable samples were not focusable; fixed with the
+  theme, `globals.css` overrides (three by styled-component id, stable for the pinned 2.5.4) and `tabindex="0"` on
+  its `<pre>` elements. Axe clean in light and dark at 1280 and 375 px.
+- **Dependencies (all at least two weeks old, licences checked):** `pagefind` 1.6.0 (MIT, with its platform
+  binaries), `redoc` 2.5.4 (MIT; peers mobx, styled-components, core-js installed, only the standalone bundle ships;
+  `core-js` build script not allowed) and their dependencies (MIT, ISC, BSD, `dompurify` MPL-2.0 OR Apache-2.0);
+  `openapi-sampler` pinned to 1.7.11 by a pnpm override (1.7.12 was two days old). No `minimumReleaseAgeExclude`.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 32/32 (docs 12 unit tests: every guide
+  and developer page renders, every sidebar entry exists and every page has one, no broken internal link or anchor,
+  every image exists, link rewriting, headings, copy buttons, tables, the public operations; site 197 (+3: the docs
+  links, the forwarding `/help/` page, the sitemap without `/help/`), schemas 59 (+2), web 1638 (+1), mobile 534
+  (+1), API 1182, ui-tokens 22, api-client 16). Docs Playwright (`docs.spec.ts`, 38 tests on the static export): home,
+  guide list, a guide, a developer page, the operations list, the changelog and the API reference in light and dark
+  at 1280 and 375 px (status, h1, title, canonical, Open Graph, no horizontal scroll, axe WCAG 2.2 AA clean), search
+  with `/`, Ctrl K and Escape, the search dialog on a phone in dark (axe), sidebar / "On this page" / anchors /
+  previous-next, a copy button, the theme toggle remembered, the reference with curl samples and no "Try it", Arabic
+  right to left with the English-only note (axe), the downloads without operator requests, sitemap / robots / 404;
+  screenshots of every page looked at and polished (bidi of English text on Arabic pages, search headings without
+  the anchor sign, readable operation excerpts). Website Playwright 66/66 (default settings); a website export with
+  `NEXT_PUBLIC_SITE_DOCS_URL` checked by hand (`/help/03-...` and `/de/help/` forward to the docs' guides, the
+  header links the docs, no `/help/` in the sitemap). `i18n-check` 0 problems in every set (docs added), `rtl-check`
+  clean (538 files, docs added), `pnpm format:check` clean; gitleaks `dir` on a clean `git archive HEAD` export:
+  GITLEAKS_RESULT.
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

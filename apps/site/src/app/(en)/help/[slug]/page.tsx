@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Container } from '@/components/ui';
 import { getTranslator } from '@/i18n';
+import { docsEnabled, guideHref } from '@/lib/docs-links';
 import { getGuide, listGuides } from '@/lib/guides';
+import { MovedToDocs } from '@/views/help';
 import { pageMetadata } from '@/lib/seo';
 
 /** One page per public guide, rendered at build time; any other slug is a 404. */
@@ -16,6 +18,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const guide = getGuide(slug);
   if (!guide) return {};
+  if (docsEnabled())
+    return {
+      title: guide.title,
+      robots: { index: false },
+      alternates: { canonical: guideHref(slug) },
+    };
   return pageMetadata({
     path: `/help/${slug}/`,
     title: guide.title,
@@ -29,6 +37,8 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const guide = getGuide(slug);
   if (!guide) notFound();
+  // the guide is on the documentation site now (same file name): this old address forwards there
+  if (docsEnabled()) return <MovedToDocs lang="en" href={guideHref(slug)} />;
   const guides = listGuides();
   const index = guides.findIndex((g) => g.slug === slug);
   const prev = guides[index - 1];

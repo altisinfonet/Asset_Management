@@ -15,6 +15,7 @@
     "pricing": "Preise",
     "security": "Sicherheit",
     "help": "Hilfe",
+    "docs": "Dokumentation",
     "contact": "Kontakt"
   },
   "theme": {
@@ -425,7 +426,10 @@
     "breadcrumb": "Brotkrumennavigation",
     "moreGuides": "Weitere Anleitungen",
     "previous": "Zurück: {title}",
-    "next": "Weiter: {title}"
+    "next": "Weiter: {title}",
+    "movedTitle": "Die Anleitungen sind umgezogen",
+    "movedText": "Die Anleitungen stehen jetzt auf der Dokumentationswebsite von {product}, zusammen mit der Entwicklerdokumentation und der API-Referenz.",
+    "movedLink": "Anleitungen öffnen"
   },
   "contact": {
     "metaTitle": "Kontakt",

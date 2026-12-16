@@ -1,4 +1,11 @@
-import { CLOUD_API_URL, CLOUD_SITE_URL, configuredServerUrl, configuredSiteUrl } from './config';
+import {
+  CLOUD_API_URL,
+  CLOUD_DOCS_URL,
+  CLOUD_SITE_URL,
+  configuredDocsUrl,
+  configuredServerUrl,
+  configuredSiteUrl,
+} from './config';
 
 describe('configuredServerUrl (plan decision 32: one Cloud address, built in)', () => {
   it('is the Cloud address unless EXPO_PUBLIC_API_URL says otherwise', () => {
@@ -37,5 +44,13 @@ describe('configuredSiteUrl (the public website: Help and support opens its guid
     expect(configuredSiteUrl('http://192.168.1.101:3005', false)).toBe(CLOUD_SITE_URL);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+});
+
+describe('configuredDocsUrl (the documentation site, ADR 0013)', () => {
+  it('is empty until the docs site is published, so Help opens the website', () => {
+    expect(CLOUD_DOCS_URL).toBe('');
+    expect(configuredDocsUrl(undefined, false)).toBe('');
+    expect(configuredDocsUrl('http://192.168.1.101:3006/', true)).toBe('http://192.168.1.101:3006');
   });
 });

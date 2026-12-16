@@ -14,6 +14,10 @@
  *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
  *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.trackrova.com" (no trailing slash; default:
  *                                                     the app's URL, where the edge serves the API under /v1)
+ *   NEXT_PUBLIC_SITE_DOCS_URL        docsUrl          the documentation site (apps/docs), e.g. "https://docs.trackrova.com"
+ *                                                     (no trailing slash). Set: the header's "Docs" and every guide link
+ *                                                     lead there, and /help/... forwards to it. Empty (the default): the
+ *                                                     guides stay on this site's /help/ pages.
  *
  * Example: `NEXT_PUBLIC_SITE_PRODUCT_NAME=Trackrova pnpm --filter @assettracker/site build`.
  */
@@ -45,6 +49,11 @@ export interface SiteConfig {
    * language names the country in its own words (`Intl.DisplayNames`: India, भारत, Indien).
    */
   hostingCountry: string;
+  /**
+   * The documentation site's address (apps/docs, `docs.<domain>`), or empty while it is not published: then the guides
+   * are this site's /help/ pages, as before. See src/lib/docs-links.ts.
+   */
+  docsUrl: string;
 }
 
 /** The defaults: placeholders until the founder decides the name, domain and company (F-25, F-15). */
@@ -58,6 +67,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   contactAddress: '[Registered address]',
   ogImage: '/og.png',
   hostingCountry: 'IN',
+  docsUrl: '',
 };
 
 /** The `NEXT_PUBLIC_SITE_*` variables (see the header). */
@@ -69,6 +79,7 @@ export interface SiteEnv {
   NEXT_PUBLIC_SITE_COMPANY_NAME?: string | undefined;
   NEXT_PUBLIC_SITE_CONTACT_ADDRESS?: string | undefined;
   NEXT_PUBLIC_SITE_API_URL?: string | undefined;
+  NEXT_PUBLIC_SITE_DOCS_URL?: string | undefined;
 }
 
 const pick = (value: string | undefined, fallback: string) => value?.trim() || fallback;
@@ -90,6 +101,7 @@ export function resolveSiteConfig(
     supportEmail: pick(env.NEXT_PUBLIC_SITE_SUPPORT_EMAIL, base.supportEmail),
     companyName: pick(env.NEXT_PUBLIC_SITE_COMPANY_NAME, base.companyName),
     contactAddress: pick(env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS, base.contactAddress),
+    docsUrl: pick(env.NEXT_PUBLIC_SITE_DOCS_URL, base.docsUrl).replace(/\/+$/, ''),
   };
 }
 
@@ -102,6 +114,7 @@ export const siteConfig: SiteConfig = resolveSiteConfig({
   NEXT_PUBLIC_SITE_COMPANY_NAME: process.env.NEXT_PUBLIC_SITE_COMPANY_NAME,
   NEXT_PUBLIC_SITE_CONTACT_ADDRESS: process.env.NEXT_PUBLIC_SITE_CONTACT_ADDRESS,
   NEXT_PUBLIC_SITE_API_URL: process.env.NEXT_PUBLIC_SITE_API_URL,
+  NEXT_PUBLIC_SITE_DOCS_URL: process.env.NEXT_PUBLIC_SITE_DOCS_URL,
 });
 
 /** The site's own origin, e.g. `https://assettrack.com`. */

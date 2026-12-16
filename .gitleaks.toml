@@ -145,3 +145,11 @@ paths = [
   '''(^|/)apps/api/src/billing/payu/payu\.test\.ts$''',
   '''(^|/)apps/api/test/billing/payments-review\.e2e\.test\.ts$''',
 ]
+
+[[allowlists]]
+description = "Test fixture (history only): a made-up Paddle subscription id ('sub_01hv8x29kz0t586xy6zn1a62ny') in the Paddle adapter's unit test of commit 323c4ccc (ED-89, AUDIT B.116); the test now generates its ids per run"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''(^|/)apps/api/src/billing/paddle/paddle\.test\.ts$''']
+regexes = ['''sub_01hv8x29kz0t586xy6zn1a62ny''']

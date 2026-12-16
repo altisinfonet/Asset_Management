@@ -47,6 +47,34 @@ export interface Payer {
 export type MandateMethod = 'card' | 'upi';
 export const MANDATE_METHODS: readonly MandateMethod[] = ['card', 'upi'];
 
+/** The currency of UPI AutoPay (and of India's e-mandates): a payment in any other currency is by card only (0.8.2). */
+export const UPI_CURRENCY = 'INR';
+
+/**
+ * The currencies each kind of provider can take for RECURRING payments (a mandate and the renewals on it), from the
+ * providers' own documentation (0.8.2; docs/engineering/payments.md, "Currencies a provider accepts"); `any`: whatever
+ * the account is set up for. The operator's "Currencies accepted" of a provider (`settings.currencies`, INR by
+ * default) can only name currencies of this list.
+ *
+ *  - Razorpay: cards in its supported international currencies once International payments is activated on the
+ *    account ("Enable this to accept recurring payments via cards for your subscriptions in any of our supported
+ *    international currencies"); UPI and e-mandates INR only ("Only INR is supported").
+ *  - Cashfree Subscriptions: INR (its plans and limits are in rupees; international cards pay in INR).
+ *  - PayU standing instructions: INR ("Transaction currency is INR", SI on international cards).
+ *  - Stripe (phase 2, not built): any. The fake provider (development and tests): any.
+ */
+export const PROVIDER_CURRENCY_SUPPORT: Readonly<Record<ProviderKind, readonly string[] | 'any'>> =
+  {
+    razorpay: 'any',
+    cashfree: ['INR'],
+    payu: ['INR'],
+    stripe: 'any',
+    fake: 'any',
+  };
+
+/** "Currencies accepted" of a provider the operator did not set: INR (the 0.7.x behaviour). */
+export const DEFAULT_ACCEPTED_CURRENCIES: readonly string[] = ['INR'];
+
 export interface MandateTerms {
   /** The most one automatic charge may take (minor units). */
   maxAmount: number;
@@ -196,11 +224,18 @@ export interface PaymentProviderAdapter {
   readonly kind: ProviderKind;
   /** The largest charge of a mandate without the customer's own authentication (minor units), or null: no limit. */
   autoDebitLimit(currency: string): number | null;
+  /**
+   * The currencies this provider can take for recurring payments (0.8.2, {@link PROVIDER_CURRENCY_SUPPORT}); `any`:
+   * whatever the account is set up for. What a provider row is offered for is the operator's "Currencies accepted"
+   * within this list.
+   */
+  supportedCurrencies(): readonly string[] | 'any';
   /** Checks the credentials against the provider (a harmless authenticated read). */
   testConnection(): Promise<{ ok: true } | { ok: false; error: string }>;
   /**
    * The methods the customer may choose for the first payment of a mandate, asked in OUR page before the checkout is
    * created (`CheckoutRequest.method`). Absent or empty: the provider's own checkout offers what it allows (no choice).
+   * The engine offers UPI AutoPay only for a payment in INR ({@link methodsForCurrency}, 0.8.2).
    */
   mandateMethods?(): readonly MandateMethod[];
   /**
@@ -314,6 +349,33 @@ export class VerificationError extends Error {
   constructor(readonly reason: string) {
     super(`payment verification failed: ${reason}`);
   }
+}
+
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+
+/**
+ * The currencies a provider row is offered for (0.8.2): the operator's "Currencies accepted" (`settings.currencies`;
+ * not set or empty: INR) that the kind can take ({@link PROVIDER_CURRENCY_SUPPORT}), in the operator's order, each
+ * once. Pure, for the unit tests.
+ */
+export function acceptedCurrencies(
+  kind: ProviderKind,
+  settings: Record<string, unknown> | null | undefined,
+): string[] {
+  const raw = Array.isArray(settings?.currencies) ? settings.currencies : [];
+  const set = raw.filter((c): c is string => typeof c === 'string' && CURRENCY_CODE.test(c));
+  const wanted = set.length > 0 ? set : DEFAULT_ACCEPTED_CURRENCIES;
+  const support = PROVIDER_CURRENCY_SUPPORT[kind];
+  return [...new Set(wanted)].filter((c) => support === 'any' || support.includes(c));
+}
+
+/** The methods of the first payment in `currency` (0.8.2): UPI AutoPay only in INR, so elsewhere a card only. Pure. */
+export function methodsForCurrency(
+  methods: readonly MandateMethod[],
+  currency: string | null | undefined,
+): MandateMethod[] {
+  if (!currency || currency === UPI_CURRENCY) return [...methods];
+  return methods.filter((m) => m !== 'upi');
 }
 
 /** The last 4 characters of a secret, the only part ever shown again. */

@@ -230,6 +230,12 @@ export function PaymentProvidersScreen() {
               {t(`operatorPayments.kinds.${p.kind}`)}
               {p.settings.method ? ` · ${t(`operatorPayments.methods.${p.settings.method}`)}` : ''}
             </span>
+            {/* 0.8.2: the currencies new checkouts may go through it in */}
+            <span className="text-xs text-muted" data-testid="provider-currencies">
+              {t('operatorPayments.currenciesList', {
+                list: (p.settings.currencies ?? ['INR']).join(', '),
+              })}
+            </span>
           </span>
         ),
       },
@@ -431,6 +437,7 @@ export function PaymentProvidersScreen() {
       />
       <RenameProviderDialog
         provider={renameOf}
+        kinds={list?.kinds ?? []}
         onClose={() => setRenameOf(null)}
         onRenamed={(provider) => {
           setRenameOf(null);
@@ -578,15 +585,26 @@ function RoutingEditor({
         });
       case 'unpriced':
         return t('operatorPayments.routing.warnings.unpriced', { currency: w.currency });
+      case 'not_accepted':
+        return t('operatorPayments.routing.warnings.notAccepted', {
+          provider: w.provider,
+          currency: w.currency,
+        });
     }
   };
-  const generalWarningText = (w: RoutingWarning): string =>
-    w.kind === 'uncovered'
-      ? t('operatorPayments.routing.warnings.uncovered', { currency: w.currency })
-      : t('operatorPayments.routing.warnings.partlyCovered', {
+  const generalWarningText = (w: RoutingWarning): string => {
+    switch (w.kind) {
+      case 'uncovered':
+        return t('operatorPayments.routing.warnings.uncovered', { currency: w.currency });
+      case 'no_provider':
+        return t('operatorPayments.routing.warnings.noProvider', { currency: w.currency });
+      case 'partly_covered':
+        return t('operatorPayments.routing.warnings.partlyCovered', {
           currency: w.currency,
           countries: w.countries.join(', '),
         });
+    }
+  };
 
   const update = (index: number, patch: Partial<PaymentRoutingRuleInput>) =>
     setDraft((rules) => rules.map((r, i) => (i === index ? { ...r, ...patch } : r)));

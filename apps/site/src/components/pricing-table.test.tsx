@@ -136,7 +136,7 @@ describe('PricingTable', () => {
     expect(screen.getByTestId('price-starter')).not.toHaveTextContent('GST');
     expect(screen.getByTestId('price-free')).toHaveTextContent('$0 forever');
     expect(screen.getByTestId('tax-note')).toHaveTextContent(
-      'Prices are before tax; local taxes are added at checkout.',
+      'Prices are before tax; a payment with a card issued outside India has no GST.',
     );
     expect(screen.getByTestId('currency-switcher')).toHaveValue('USD');
   });

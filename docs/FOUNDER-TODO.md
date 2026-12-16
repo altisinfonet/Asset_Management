@@ -226,6 +226,16 @@ The lawyer and the pictures take the longest.
       asset, check-out, a stocktake count, the retry queue, Me; (4) the iOS camera permission text in Arabic (set the
       iPhone's language to Arabic, or the app's own language in iOS Settings). Send screenshots of anything that looks
       wrong.
+- [ ] **Currencies accepted of your payment providers** (0.8.2, AUDIT B.112). A provider is now offered only for the
+      currencies ticked under **Payment providers > ⋯ > Name and settings... > Currencies accepted** (INR until you
+      change it). To sell in USD (or EUR, GBP) through Razorpay: activate **International payments** on the Razorpay
+      dashboard (Account & Settings > International payments), then tick USD there. Until then a payer whose prices are
+      in USD sees "There is no way to pay in USD online yet". Cashfree and PayU take recurring payments in INR only.
+- [ ] **Decide: GST on a USD payment from an Indian card** (0.8.2). Today a payment in another currency than INR is
+      always an export without GST (India's providers take other currencies from foreign cards), and the plan page tells
+      an Indian payer to choose India in Billing details and pay in rupees + GST. If an Indian card ever pays in USD, the
+      GST cannot be added afterwards (the amount is fixed before the payment). Recommendation: keep it so; confirm with
+      the CA, and with Razorpay whether its international currencies accept Indian cards at all.
 - [ ] **A native Arabic reviewer** (0.8.2, the Arabic draft is in; Modern Standard Arabic, ideally someone who uses
       business software in Arabic at work, from the Gulf, the Levant or North Africa). What to review, in this order:
       (1) the glossary [translations/glossary-ar.md](translations/glossary-ar.md) and its "For the reviewer" points

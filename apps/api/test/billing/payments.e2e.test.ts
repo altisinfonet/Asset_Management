@@ -385,6 +385,12 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       for (const p of [a, b])
         await op.post(`/v1/operator/payment-providers/${p.provider.id}/enable`);
       const registry = app.get(ProviderRegistry);
+      // 0.8.2: B accepts INR only (the default "Currencies accepted"): its USD rule offers nothing yet
+      expect((await registry.route('USD', ROUTING))?.id ?? null).toBeNull();
+      const accepts = await op.patch(`/v1/operator/payment-providers/${b.provider.id}`, {
+        settings: { currencies: ['INR', 'USD'] },
+      });
+      expect(accepts.status, accepts.raw).toBe(200);
       expect((await registry.route('USD', ROUTING))?.id).toBe(b.provider.id);
       expect((await registry.route('INR', ROUTING))?.id).toBe(a.provider.id);
       // another country: the built-in fake (development and tests), never these

@@ -4846,6 +4846,7 @@
       "actions": "الإجراءات"
     },
     "secretNotSet": "غير معيّن",
+    "currenciesList": "العملات: {list}",
     "secretName": "{name}:",
     "secretMasked": "•••• {last4}",
     "lastTest": {
@@ -4880,7 +4881,7 @@
       "enable": "تفعيل",
       "disable": "تعطيل",
       "changeKeys": "تغيير المفاتيح...",
-      "rename": "إعادة التسمية...",
+      "rename": "الاسم والإعدادات...",
       "copyWebhook": "نسخ عنوان URL الخاص بـ Webhook",
       "remove": "إزالة..."
     },
@@ -4960,9 +4961,9 @@
       "save": "تغيير المفاتيح"
     },
     "renameDialog": {
-      "title": "إعادة تسمية {name}",
+      "title": "اسم {name} وإعداداته",
       "label": "الاسم في وحدة التحكم",
-      "save": "إعادة التسمية"
+      "save": "حفظ"
     },
     "removeDialog": {
       "title": "هل تريد إزالة {name}؟",
@@ -5010,8 +5011,21 @@
         "thisProvider": "هذا المزوّد",
         "unpriced": "غير مستخدَمة أبدًا: لا توجد أسعار بعملة {currency}، لذا لا تتم أي عملية دفع بعملة {currency}.",
         "uncovered": "لا يُعرض أي مزوّد مفعّل لعملة {currency}، وهي عملة لها أسعار: سيُرفض كل دفع جديد بها. أضف قاعدة لعملة {currency} أو لأي عملة.",
+        "notAccepted": "لا يعرض شيئًا: {provider} لا يقبل {currency}. أضف {currency} إلى عملاته المقبولة (الاسم والإعدادات).",
+        "noProvider": "لا يقبل أي مزوّد مفعّل عملة {currency}، وهي عملة لها أسعار: لا يستطيع العملاء الذين يدفعون بعملة {currency} الدفع عبر الإنترنت. أضف {currency} إلى العملات المقبولة لمزوّد يقبلها.",
         "partlyCovered": "لا يُعرض مزوّدون لعملة {currency} إلا في {countries}: لن يتمكن العملاء الذين يدفعون بعملة {currency} في أماكن أخرى من الدفع. أضف قاعدة لعملة {currency} مع أي دولة."
       }
+    },
+    "currencies": {
+      "label": "العملات المقبولة",
+      "hint": "لا يُعرض هذا المزوّد لعمليات الدفع الجديدة بعملات أخرى. تستمر التجديدات المرتبطة به حاليًا.",
+      "hintRazorpay": "تتطلّب العملات غير INR تفعيل International payments في حساب Razorpay لديك، ويُدفع بها بالبطاقة فقط (UPI AutoPay يقبل INR فقط). لا يُعرض هذا المزوّد لعمليات الدفع الجديدة بعملات أخرى؛ وتستمر التجديدات المرتبطة به حاليًا.",
+      "inrOnly": "يقبل {provider} المدفوعات المتكررة بعملة INR فقط.",
+      "other": "عملة أخرى",
+      "otherPlaceholder": "أخرى، مثل AUD",
+      "otherInvalid": "ثلاثة أحرف، مثل AUD.",
+      "add": "إضافة",
+      "required": "اختر عملة واحدة على الأقل."
     }
   },
   "operatorPrices": {
@@ -6776,20 +6790,23 @@
       "pricesNotSet": "لم تُحدَّد الأسعار بعد",
       "notInCurrency": "غير متاحة بعملتك ({currency})",
       "plusGst": "+ GST",
-      "gstNote": "الأسعار قبل GST؛ تُضاف GST بنسبة {rate} للمؤسسات في الهند.",
+      "gstNote": "الأسعار قبل GST؛ تُضاف GST بنسبة {rate}.",
+      "gstRefundAbroad": "إذا دفعت ببطاقة صادرة خارج الهند، تُستردّ GST مباشرةً بعد الدفع.",
+      "taxNote": "الأسعار قبل الضرائب.",
+      "taxNoteAbroad": "يتم الدفع بعملة {currency} ببطاقة صادرة خارج الهند، دون GST. للدفع ببطاقة هندية أو UPI، اختر الهند في بيانات الفوترة وادفع بالروبية + GST.",
       "perMonth": "{amount} شهريًا",
       "perYear": "{amount} سنويًا",
       "perMonthEquivalent": "أي ما يعادل {amount} شهريًا",
       "storage": "{size} من الملفات والصور",
       "storageAgreement": "الملفات والصور بالاتفاق ({size} في البداية)",
       "storageUnlimited": "بلا حد للملفات والصور",
-      "auditRetention_zero": "الاحتفاظ بسجل التدقيق لمدة {count} شهر",
       "auditRetention_one": "الاحتفاظ بسجل التدقيق لمدة شهر واحد",
+      "auditRetention_other": "الاحتفاظ بسجل التدقيق لمدة {count} شهر",
+      "switchInterval": "الدفع {interval} بدلًا من ذلك",
+      "auditRetention_zero": "الاحتفاظ بسجل التدقيق لمدة {count} شهر",
       "auditRetention_two": "الاحتفاظ بسجل التدقيق لمدة شهرين",
       "auditRetention_few": "الاحتفاظ بسجل التدقيق لمدة {count} أشهر",
-      "auditRetention_many": "الاحتفاظ بسجل التدقيق لمدة {count} شهرًا",
-      "auditRetention_other": "الاحتفاظ بسجل التدقيق لمدة {count} شهر",
-      "switchInterval": "الدفع {interval} بدلًا من ذلك"
+      "auditRetention_many": "الاحتفاظ بسجل التدقيق لمدة {count} شهرًا"
     },
     "interval": {
       "label": "فترة الفوترة",
@@ -6847,6 +6864,7 @@
       },
       "renewsOn": "يتجدّد في {date}",
       "renewsOnAmount": "يتجدّد في {date} ({amount} شاملًا GST)",
+      "renewsOnAmountNoTax": "يتجدّد في {date} ({amount})",
       "paidWith": "مدفوع عبر {method}",
       "renewalInProgress": "التجديد قيد التنفيذ (يُشعرك مصرفك أو تطبيق UPI قبل الخصم)",
       "approveTitle": "وافق على تجديدك",
@@ -6978,6 +6996,12 @@
     "locked": {
       "pro": "متاح في Pro",
       "starter": "متاح في Starter وما فوقها"
+    },
+    "currency": {
+      "billingCountry": "الأسعار بعملة {currency} لأن دولة الفوترة لديك هي {country}. غيّرها في بيانات الفوترة.",
+      "defaultCountry": "الأسعار بعملة {currency}: لا توجد بيانات فوترة بعد، لذا تُفترض {country}. أدخل بياناتك في بيانات الفوترة.",
+      "fallback": "الأسعار بعملة {currency}: الأسعار بعملة {wanted} غير متاحة بعد.",
+      "noPaymentOption": "لا توجد بعد طريقة للدفع عبر الإنترنت بعملة {currency}. تواصل معنا لتغيير خطتك."
     }
   },
   "signup": {
@@ -7652,7 +7676,7 @@
     "billing": {
       "payingCountry": "دولة الجهة الدافعة",
       "payingCountryHint": "دولة الجهة التي تدفع مقابل الخطة، مثل مقر رئيسي في الخارج. وقد تختلف عن دولة المؤسسة.",
-      "exportNote": "خارج الهند لا تُحتسب ضريبة GST: فاتورتنا تصدير للخدمات. ولا تُضاف ضريبة المبيعات أو ضريبة القيمة المضافة الخاصة بك.",
+      "exportNote": "تُضاف GST عند الدفع ببطاقة أو UPI من الهند. إذا دفعت ببطاقة صادرة خارج الهند، تكون الفاتورة تصديرًا للخدمات دون GST. ولا تُضاف ضريبة المبيعات أو ضريبة القيمة المضافة الخاصة بك.",
       "postal": {
         "pin_code": "رمز PIN",
         "zip_code": "الرمز البريدي (ZIP)",

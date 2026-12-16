@@ -37,7 +37,7 @@ export const orgIntlMessages = {
       payingCountryHint:
         "The country of whoever pays for the plan, for example a head office abroad. It can differ from the organisation's country.",
       exportNote:
-        'Outside India no GST is charged: our invoice is an export of services. Your own sales tax or VAT is not added.',
+        'GST is added when you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services without GST. Your own sales tax or VAT is not added.',
       postal: {
         pin_code: 'PIN code',
         zip_code: 'ZIP code',

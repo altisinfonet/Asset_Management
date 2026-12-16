@@ -5966,6 +5966,39 @@ section 6b (DIO-01..07).
   no web change). Contract `--check`s, parity, i18n-check (with `ar`, 0 problems; no new translatable text), rtl-check,
   migration classifier, `schema:lint` and role audit clean; gitleaks over the commits: no leaks.
 
+### B.112 Payers outside India: the currency and why, the tax sentence by currency, UPI AutoPay only in INR, providers by Currencies accepted - 2026-12-16 (unreleased, in 0.8.2)
+
+- **Found by the founder** (test with the billing country United States and USD prices set in the console): the plan
+  page showed "$100 a month" correctly, but also (1) the fixed "Prices are before GST; 18% GST is added for
+  organisations in India.", (2) "Pay by card / UPI AutoPay" with UPI preselectable for a USD payment, and (3) in Billing
+  details "Outside India no GST is charged: our invoice is an export of services", which contradicts the GST rule of
+  2026-12-15 (B.103: an Indian card or UPI always pays GST; only a card from abroad is an export).
+- **Built** (ED-88 amendment 2026-12-16, [payments.md section 2b](engineering/payments.md)): (1) **why this currency**
+  (founder approved): `GET /v1/plan` answers `currency_reason` (`billing_country`, `default_country`, `fallback`),
+  `paying_country`, `wanted_currency`; the page says it above the plans. (2) **The tax sentence by situation**
+  (`tax_note`): the GST sentence only for INR prices (rate from `GST_RATE_BP`), with the GST refund of a card from
+  abroad for a payer outside India; "Prices are before tax." in another currency, with the rule as built (a payment in
+  another currency is taken from a card issued outside India, without GST; an Indian card or UPI pays in rupees); a
+  renewal in another currency no longer says "incl. GST"; the website's non-INR notes no longer say "local taxes are
+  added". (3) **UPI AutoPay only for INR**: `mandateMethodsOf(adapter, currency)`, `checkMandateMethod(..., currency)`
+  (`422` at `/method` for `upi` outside INR, a card when no method is sent, `phone_required` where the card needs the
+  number), for the checkout, the sign-up step, Create an organisation and the renewal approval. (4) **Providers by
+  currency**: `supportedCurrencies()` on every adapter (`PROVIDER_CURRENCY_SUPPORT`: Razorpay any, by card once
+  International payments is activated; Cashfree INR; PayU INR; the fake any; sources cited in payments.md), the
+  operator's **Currencies accepted** (`settings.currencies`, INR by default, checked against the kind, `PATCH` keeps the
+  settings it does not name, audited before and after), `ProviderRegistry.eligible` skipping a provider that does not
+  take the currency (or only UPI outside it), `no_payment_option` and "There is no way to pay in USD online yet" (the
+  prices still shown), warnings on the availability list and its preview. Renewals of existing subscriptions are
+  unchanged. (5) Billing details: "GST is added when you pay with a card or UPI from India. If you pay with a card
+  issued outside India, the invoice is an export of services without GST."; guide 21 says the same. Contract block
+  `[PLAN-CURRENCY]` (additive; `method: upi` outside INR now refused). Every new or changed text in hi, es, fr, de and
+  ar (web 28 keys, website 3).
+- **Not built (founder question, FOUNDER-TODO):** GST on a payment in another currency by an Indian card: the engine
+  treats every non-INR payment as an export (`supplyForPayment`), since the amount is fixed before the payment and
+  India's providers take other currencies from foreign cards; the page tells an Indian payer to pay in rupees.
+- **Consequence:** a provider added before 0.8.2 is offered for INR only until its Currencies accepted are set; the
+  founder's Razorpay needs USD ticked (after activating International payments) for USD payers to pay online.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 (API 1182 unit tests, web 1635, site 194, mobile 533, schemas 57, ui-tokens 22, api-client 16); new tests: API unit (methods by currency, `upi` refused outside INR, the card default and its mobile number, `takesCurrency`, `acceptedCurrencies`), API e2e `plan-currency.e2e.test.ts` (5: the default country, the INR fallback with `wanted_currency` USD, a payer in XBC with card only and `upi` refused at `/method` before anything is recorded, an INR-only provider skipped for XBC then offered once XBC is accepted (audited, PayU refused with `currency-unsupported`), no payment option on a console-only server), the prices, payments and Cashfree suites updated (a USD rule offers nothing until USD is accepted); web unit (the plan page in INR, USD, the fallback, without billing details and with no payment option; Currencies accepted in the dialog; the routing warnings and preview by currency); mock Playwright `plan-currency.spec.ts` (3, with review screenshots of INR, USD, the fallback and no payment option at 1280, light, looked at). API e2e on an own stack (compose `-p atcur`, ports 61025-61090, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV; `down -v` after): direct 1413/1413, through PgBouncer 1413/1413 (a first pooled run failed once in `retention.e2e.test.ts`, a foreign-key race of the offboarding purge, unrelated; it passed alone and in the full rerun), `assert-no-skips` 0 skipped. Mock Playwright, the whole suite: 1252 passed and 1 timing failure in `loaners.spec.ts` (passed 9/9 on rerun). `i18n-check` 0 problems in every set, `rtl-check` clean, `pnpm format:check` clean, `gen.mjs`, `gen-api-md --check`, `gen-dev-docs --check`, `generate:check` and the UI-API parity current; gitleaks `dir` on a clean `git archive HEAD` export: no leaks.
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

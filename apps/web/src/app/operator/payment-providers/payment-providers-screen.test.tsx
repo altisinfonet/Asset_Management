@@ -308,17 +308,51 @@ describe('Operator console: Payment providers (ED-85)', () => {
     );
   });
 
-  it('Rename changes the name in the list and in the routing rules', async () => {
+  it('Name and settings changes the name in the list and in the routing rules', async () => {
     renderScreen();
     await screen.findByText('Razorpay India (test)');
-    await openActions('Razorpay India (test)', 'Rename...');
-    const dialog = await screen.findByRole('dialog', { name: 'Rename Razorpay India (test)' });
+    await openActions('Razorpay India (test)', 'Name and settings...');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Name and settings of Razorpay India (test)',
+    });
     const label = within(dialog).getByLabelText(/^Name in the console/);
     await userEvent.clear(label);
     await userEvent.type(label, 'Razorpay sandbox');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Rename' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Renamed to Razorpay sandbox.')).toBeVisible();
     expect(lastAudit().action).toBe('operator.billing.provider_updated');
+  });
+
+  it('Currencies accepted (0.8.2): INR by default; Razorpay takes USD by card; Cashfree INR only', async () => {
+    renderScreen();
+    await screen.findAllByText('Razorpay India (live)');
+    expect(
+      within(row('Razorpay India (live)')).getByTestId('provider-currencies'),
+    ).toHaveTextContent('Currencies: INR');
+    await openActions('Razorpay India (live)', 'Name and settings...');
+    let dialog = await screen.findByRole('dialog', {
+      name: 'Name and settings of Razorpay India (live)',
+    });
+    expect(within(dialog).getByText(/need International payments activated/)).toBeVisible();
+    expect(within(dialog).getByRole('checkbox', { name: 'INR' })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'USD' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        within(row('Razorpay India (live)')).getByTestId('provider-currencies'),
+      ).toHaveTextContent('Currencies: INR, USD'),
+    );
+    expect(lastAudit().action).toBe('operator.billing.provider_updated');
+    // Cashfree takes recurring payments in INR only: fixed
+    await openActions('Cashfree Payments (live)', 'Name and settings...');
+    dialog = await screen.findByRole('dialog', {
+      name: 'Name and settings of Cashfree Payments (live)',
+    });
+    expect(
+      within(dialog).getByText('Cashfree takes recurring payments in INR only.'),
+    ).toBeVisible();
+    expect(within(dialog).getByRole('checkbox', { name: 'INR' })).toBeDisabled();
+    expect(within(dialog).queryByRole('checkbox', { name: 'USD' })).not.toBeInTheDocument();
   });
 
   it('the routing editor: reorder, change a rule, add and remove one, then Save sends the list in order', async () => {

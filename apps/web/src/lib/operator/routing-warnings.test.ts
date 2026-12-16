@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { covers, offeredFor, routingWarnings, type RoutingProvider } from './routing-warnings';
 
+/** 0.8.2: every provider here accepts these currencies, so only the 0.7.x/0.8.0 rules speak. */
+const ALL = { currencies: ['INR', 'USD', 'EUR'] };
 const P: RoutingProvider[] = [
-  { id: 'rzp', label: 'Razorpay India', status: 'enabled' },
-  { id: 'cf', label: 'Cashfree', status: 'enabled' },
-  { id: 'off', label: 'PayU (old)', status: 'disabled' },
+  { id: 'rzp', label: 'Razorpay India', status: 'enabled', settings: ALL },
+  { id: 'cf', label: 'Cashfree', status: 'enabled', settings: ALL },
+  { id: 'off', label: 'PayU (old)', status: 'disabled', settings: ALL },
 ];
 const INR = ['INR'];
 const rule = (
@@ -113,6 +115,55 @@ describe('routing rule warnings (0.7.2)', () => {
       { kind: 'disabled', provider: 'PayU (old)' },
       { kind: 'unpriced', currency: 'EUR' },
       { kind: 'redundant', by: 0 },
+    ]);
+  });
+});
+
+describe('Currencies accepted in the availability list (0.8.2)', () => {
+  /** Without the setting: INR only, the API's default. */
+  const P0: RoutingProvider[] = P.map(({ settings: _settings, ...p }) => p);
+  const usd: RoutingProvider[] = [
+    {
+      id: 'rzp',
+      label: 'Razorpay India',
+      status: 'enabled',
+      settings: { currencies: ['INR', 'USD'] },
+    },
+    { id: 'cf', label: 'Cashfree', status: 'enabled', settings: { currencies: ['INR'] } },
+  ];
+
+  it('a rule for a currency its provider does not accept offers nothing', () => {
+    const w = routingWarnings([rule('cf', 'USD'), rule('rzp')], usd, ['INR', 'USD']);
+    expect(w.rules[0]).toEqual([{ kind: 'not_accepted', provider: 'Cashfree', currency: 'USD' }]);
+    expect(w.rules[1]).toEqual([]);
+    expect(w.general).toEqual([]);
+    // a provider without the setting accepts INR only (the API's default)
+    expect(routingWarnings([rule('rzp', 'USD')], P0, ['INR', 'USD']).rules[0]).toEqual([
+      { kind: 'not_accepted', provider: 'Razorpay India', currency: 'USD' },
+    ]);
+  });
+
+  it('a priced currency no enabled provider accepts: no payment option for its payers', () => {
+    expect(routingWarnings([], P0, ['INR', 'USD']).general).toEqual([
+      { kind: 'no_provider', currency: 'USD' },
+    ]);
+    expect(routingWarnings([rule('rzp')], P0, ['INR', 'USD']).general).toEqual([
+      { kind: 'no_provider', currency: 'USD' },
+    ]);
+    // Razorpay takes USD, but only Cashfree's rule matches it: uncovered
+    expect(routingWarnings([rule('cf')], usd, ['INR', 'USD']).general).toEqual([
+      { kind: 'uncovered', currency: 'USD' },
+    ]);
+  });
+
+  it('the preview offers only the providers that accept the currency', () => {
+    expect(offeredFor([], usd, 'USD', 'US').map((p) => p.id)).toEqual(['rzp']);
+    expect(offeredFor([rule('cf'), rule('rzp')], usd, 'USD', 'US').map((p) => p.id)).toEqual([
+      'rzp',
+    ]);
+    expect(offeredFor([rule('cf'), rule('rzp')], usd, 'INR', 'IN').map((p) => p.id)).toEqual([
+      'cf',
+      'rzp',
     ]);
   });
 });

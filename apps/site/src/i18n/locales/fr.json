@@ -120,7 +120,7 @@
       },
       "gst": {
         "q": "Les prix incluent-ils les taxes ?",
-        "a": "Non. Les prix sont affichés hors taxes : en Inde, la GST (18 %) est ajoutée au moment du paiement ; ailleurs, la taxe locale applicable. Le paiement annuel coûte environ dix mois du prix mensuel."
+        "a": "Non. Les prix sont affichés hors taxes. La GST (18 %) est ajoutée lorsque vous payez avec une carte ou UPI d'Inde ; un paiement avec une carte émise hors d'Inde est une exportation de services sans GST. Le paiement annuel coûte environ dix mois du prix mensuel."
       }
     }
   },
@@ -257,7 +257,7 @@
     "lead": "Commencez gratuitement et passez à la formule supérieure quand vous avez plus d’appareils. Les prix sont affichés dans votre devise, hors taxes.",
     "plansHeading": "Formules",
     "gstNote": "La GST (18 %) est ajoutée au moment du paiement. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
-    "taxNoteLocal": "Les prix sont hors taxes ; les taxes locales sont ajoutées au moment du paiement. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
+    "taxNoteLocal": "Les prix sont hors taxes ; un paiement avec une carte émise hors d'Inde est sans GST. Les prix sont provisoires jusqu’au lancement public. Les limites, le stockage et les conditions de la formule Enterprise sont convenus avec vous.",
     "includedHeading": "Dans toutes les formules",
     "points": {
       "active": {
@@ -294,7 +294,7 @@
     "plusGst": "+ GST",
     "notAvailable": "Non disponible dans cette devise",
     "noteGst": "Prix hors GST ; la GST (18 %) est ajoutée au moment du paiement.",
-    "noteLocal": "Prix hors taxes ; les taxes locales sont ajoutées au moment du paiement."
+    "noteLocal": "Prix hors taxes ; un paiement avec une carte émise hors d'Inde est sans GST."
   },
   "plans": {
     "free": {

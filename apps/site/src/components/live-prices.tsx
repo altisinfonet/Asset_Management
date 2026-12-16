@@ -155,7 +155,7 @@ export function PlanPrice({
   );
 }
 
-/** One of two texts by the tax added on top of the chosen currency: GST (INR) or the local tax. */
+/** One of two texts by the tax of the chosen currency: GST added (INR), or before tax without GST (0.8.2). */
 export function TaxNote({
   gst,
   local,

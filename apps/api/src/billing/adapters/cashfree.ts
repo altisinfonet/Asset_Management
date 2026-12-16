@@ -22,6 +22,7 @@ import {
   type RefundResult,
   VerificationError,
   type WebhookFact,
+  PROVIDER_CURRENCY_SUPPORT,
 } from './adapter.js';
 
 export interface CashfreeAdapterOptions {
@@ -142,6 +143,11 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
   /** Cashfree requires the customer's mobile number for every subscription checkout (card or UPI AutoPay). */
   requiresPhone(): boolean {
     return true;
+  }
+
+  /** The currencies of its recurring payments (0.8.2, `PROVIDER_CURRENCY_SUPPORT`). */
+  supportedCurrencies(): readonly string[] | 'any' {
+    return PROVIDER_CURRENCY_SUPPORT.cashfree;
   }
 
   autoDebitLimit(currency: string): number | null {

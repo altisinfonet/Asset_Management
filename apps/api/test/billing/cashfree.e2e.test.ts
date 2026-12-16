@@ -176,7 +176,22 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         available: true,
         key_id_label: 'App id',
         secrets: ['secret_key'],
+        // 0.8.2: Cashfree takes recurring payments in INR only
+        currencies: ['INR'],
       });
+      const usd = await op.post('/v1/operator/payment-providers', {
+        kind: 'cashfree',
+        label: 'Dollars',
+        mode: 'test',
+        key_id: fake.appId,
+        secrets: { secret_key: 'not-the-secret-key-x' },
+        settings: { currencies: ['INR', 'USD'] },
+        code: operatorCode(creds, 0),
+      });
+      expect([usd.status, usd.body.errors?.[0]]).toMatchObject([
+        422,
+        { pointer: '/settings/currencies/1', code: 'currency-unsupported' },
+      ]);
       const bad = await op.post('/v1/operator/payment-providers', {
         kind: 'cashfree',
         label: 'Wrong keys',

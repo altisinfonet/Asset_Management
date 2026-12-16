@@ -38,7 +38,7 @@ takes `method` on `POST /v1/plan/checkout`, `POST /v1/plan/subscription/approve-
 and `POST /v1/auth/new-organisation`. The engine checks it before recording anything (`checkMandateMethod`): another
 method than the provider takes is `422` at `/method` (`method-unavailable`); `card` without the payer's mobile number
 (the request's `phone`, else the billing details') is `422` at `/phone` (`phone-required`). No method: the adapter's
-default, as in 0.7.0.
+default, as in 0.7.0. Since 0.8.2 UPI AutoPay only for a payment in INR, a card otherwise ([section 2b](#2b-currencies-upi-autopay-only-in-inr-providers-by-currencies-accepted-082)).
 
 Environment: no provider keys. `PAYMENT_PROVIDER=none` switches online checkout off; outside production unset (or
 `fake`) adds the built-in fake provider when no console provider routes. `cli billing:provider-import-env` (development)
@@ -91,6 +91,51 @@ for the number when the CHOSEN one needs it); the paid sign-up and Create an org
 kept on the subscription (`customer_phone`), not in a billing profile: Billing details need a legal name and an
 address for the invoice that the sign-up does not ask; `GET /v1/plan/billing-details` shows the number until the
 details are saved.
+
+## 2b. Currencies: UPI AutoPay only in INR, providers by "Currencies accepted" (0.8.2)
+
+**UPI AutoPay takes INR only** (`UPI_CURRENCY`, `methodsForCurrency`). For a payment in any other currency the engine
+offers `card` alone: `mandateMethodsOf(adapter, currency)` answers `payment_methods` and
+`payment_providers[].methods` without `upi` (nothing to choose), `checkMandateMethod(adapter, method, contact,
+currency)` refuses `method: upi` with `422` at `/method` (`method-unavailable`, before anything is recorded) and uses
+a card when no method is sent (`defaultMethodFor`), so a provider whose card e-mandate needs the payer's mobile number
+answers `phone_required: true` outside INR. The same holds for "Approve your renewal" and "Pay now" (the
+subscription's currency).
+
+**Which currencies a provider takes.** Each adapter declares the currencies of its recurring payments
+(`supportedCurrencies()`, the table `PROVIDER_CURRENCY_SUPPORT` in `adapters/adapter.ts`), from the providers'
+documentation (read 2026-12-16):
+
+| Kind | Recurring currencies | Source |
+| --- | --- | --- |
+| `razorpay` | any of its international currencies, cards only, once **International payments** is activated on the account; UPI AutoPay and e-mandates INR only | Razorpay Subscriptions FAQ, settings: "Enable this to accept recurring payments via cards for your subscriptions in any of our supported international currencies", UPI and eMandate: "Only INR is supported", "Only card payments support international currencies" ([razorpay.com/docs/build/llm-docs/payments/subscriptions/faqs.md](https://razorpay.com/docs/build/llm-docs/payments/subscriptions/faqs.md)); activation under Account & Settings, International payments ([razorpay.com/docs/payments/international-payments](https://razorpay.com/docs/payments/international-payments/)) |
+| `cashfree` | INR | Subscriptions plans are created with `plan_currency` INR in every example and their limits are in rupees; international cards are accepted for standing instructions but the plan is in INR ([cashfree.com/docs/payments/subscription/payment-modes](https://www.cashfree.com/docs/payments/subscription/payment-modes.md), [create a plan](https://www.cashfree.com/docs/api-reference/payments/latest/subscription/plans/create)); no non-INR subscription currency is documented |
+| `payu` | INR | "SI on International Cards", current scope: "Card Issuer is Non-Indian, Merchant is registered in India, and Transaction currency is INR" ([docs.payu.in/docs/international-cards-integration-recurring-payments](https://docs.payu.in/docs/international-cards-integration-recurring-payments)); the adapter refused other currencies already |
+| `fake` | any | development and tests |
+| `stripe` | any | phase 2, not built |
+
+The operator chooses per provider which of them it is offered for: **Currencies accepted** (`settings.currencies` of
+`identity.payment_provider`, no migration: the jsonb settings), **INR when not set** (so every provider added before
+0.8.2 keeps its INR-only behaviour), only currencies of the kind's list (`422` at `/settings/currencies/{i}`,
+`currency-unsupported`), audited before and after in `operator.billing.provider_added` / `provider_updated`. A
+`PATCH` keeps the settings it does not name (Name and settings... sends the method and the currencies).
+`acceptedCurrencies(kind, settings)` is what the registry reads; `ProviderRegistry.eligible(currency, country)` skips a
+provider that does not accept the currency, or that has no first-payment method left in it (restricted to UPI
+outside INR: `takesCurrency`). Nothing offered: as before, the built-in fake in development, else no checkout:
+`GET /v1/plan` answers `no_payment_option: true` (online payment works, `engine.available()`, but nobody takes this
+currency) and the checkout is `403 checkout-unavailable` ("There is no way to pay in USD online yet."). **Renewals are
+not affected**: a subscription is charged by its own provider (`byId`), whatever its currencies now.
+
+**The plan page's currency and tax sentence.** `GET /v1/plan` also answers `currency_reason` (`billing_country`,
+`default_country`, `fallback`), `paying_country`, `wanted_currency` and `tax_note` (`gst` for INR, `before_tax`
+otherwise). The page says which currency and why above the plans, then the tax sentence: INR "Prices are before GST;
+18% GST is added." (plus, for a payer outside India, that a card issued abroad gets the GST back at once, section 6);
+another currency "Prices are before tax." and that such a payment is taken from a card issued outside India without
+GST (an Indian card or UPI pays in rupees: India in Billing details).
+
+**Warnings (0.8.2).** The availability list warns about a rule for a currency its provider does not accept ("Offers
+nothing") and about a priced currency no enabled provider accepts ("customers who pay in USD have no way to pay
+online"); the preview offers only the providers that accept the currency.
 
 ## 3. Prices (0.8.0, ED-88)
 
@@ -318,7 +363,7 @@ paying country, an increase's notice then the renewals with the clock injected, 
 provider, an approval through another provider, Create an organisation; it prices only XTS, ISO 4217's test code, and
 its own test countries, so the suites running beside it keep paying INR),
 `apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`),
-`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment), `apps/api/test/billing/public-prices.e2e.test.ts` (0.8.1, AUDIT B.105: the public price list, the currency of a country as the checkout's, cache headers and ETag, CORS, the per-address limit; it prices only XBB and its own countries) and unit `public-prices.test.ts`; unit tests `engine.test.ts`, `prices.test.ts` (currency resolution, notice timing, the provider chosen),
+`apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment), `apps/api/test/billing/public-prices.e2e.test.ts` (0.8.1, AUDIT B.105: the public price list, the currency of a country as the checkout's, cache headers and ETag, CORS, the per-address limit; it prices only XBB and its own countries) and unit `public-prices.test.ts`, `apps/api/test/billing/plan-currency.e2e.test.ts` (0.8.2, AUDIT B.112: the reason of the currency, the tax note, card only and `upi` refused outside INR, Currencies accepted and a provider skipped for a currency it does not take, no payment option on a console-only server; it prices only XBC and its own countries XJ, XK, XL); unit tests `engine.test.ts` (0.8.2: methods and providers by currency), `prices.test.ts` (currency resolution, notice timing, the provider chosen),
 `razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.

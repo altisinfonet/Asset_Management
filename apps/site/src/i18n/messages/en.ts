@@ -135,7 +135,7 @@ export const en = {
       },
       gst: {
         q: 'Do the prices include tax?',
-        a: 'No. Prices are shown before tax: in India GST (18 %) is added at checkout, elsewhere any local tax. Paying yearly costs about ten months of the monthly price.',
+        a: 'No. Prices are shown before tax. GST (18 %) is added when you pay with a card or UPI from India; a payment with a card issued outside India is an export of services without GST. Paying yearly costs about ten months of the monthly price.',
       },
     },
   },
@@ -279,7 +279,7 @@ export const en = {
     gstNote:
       'GST (18 %) is added at checkout. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
     taxNoteLocal:
-      'Prices are before tax; local taxes are added at checkout. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
+      'Prices are before tax; a payment with a card issued outside India has no GST. Prices are provisional until the public launch. Enterprise limits, storage and terms are agreed with you.',
     includedHeading: 'On every plan',
     points: {
       active: {
@@ -317,7 +317,7 @@ export const en = {
     plusGst: '+ GST',
     notAvailable: 'Not available in this currency',
     noteGst: 'Prices before GST; GST (18 %) is added at checkout.',
-    noteLocal: 'Prices before tax; local taxes are added at checkout.',
+    noteLocal: 'Prices before tax; a payment with a card issued outside India has no GST.',
   },
   plans: {
     free: { name: 'Free', summary: 'For a small school or team getting started.' },

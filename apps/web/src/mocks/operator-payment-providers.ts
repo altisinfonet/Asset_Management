@@ -62,6 +62,48 @@ const KEY_ID_LABEL: Record<Kind, string | null> = {
 };
 const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'fake'];
 const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+/** 0.8.2: the currencies each kind takes for recurring payments (null: any), as the API's `kinds[].currencies`. */
+const SUPPORTED: Record<Kind, string[] | null> = {
+  razorpay: null,
+  stripe: null,
+  cashfree: ['INR'],
+  payu: ['INR'],
+  fake: null,
+};
+const CURRENCY = /^[A-Z]{3}$/;
+
+/** 0.8.2: "Currencies accepted" checked as the API does (`422` at `/settings/currencies/{i}`). */
+function currencyErrors(kind: Kind, currencies: unknown) {
+  if (currencies === undefined) return [];
+  if (!Array.isArray(currencies) || currencies.length === 0)
+    return [
+      {
+        pointer: '/settings/currencies',
+        code: 'too_small',
+        message: 'Choose at least one currency.',
+      },
+    ];
+  const supported = SUPPORTED[kind];
+  return currencies.flatMap((c, i) =>
+    typeof c !== 'string' || !CURRENCY.test(c)
+      ? [
+          {
+            pointer: `/settings/currencies/${i}`,
+            code: 'invalid',
+            message: 'an ISO 4217 code, for example INR',
+          },
+        ]
+      : supported && !supported.includes(c)
+        ? [
+            {
+              pointer: `/settings/currencies/${i}`,
+              code: 'currency-unsupported',
+              message: `${kind} takes recurring payments in ${supported.join(', ')} only.`,
+            },
+          ]
+        : [],
+  );
+}
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]{6,40}$/;
 const CASHFREE_APP_ID = /^[A-Za-z0-9]{8,64}$/;
 
@@ -84,7 +126,7 @@ function seed(): MockPaymentsState {
           { name: 'key_secret', set: true, last4: 'x9Qa' },
           { name: 'webhook_secret', set: true, last4: 'h7Lm' },
         ],
-        settings: { method: null },
+        settings: { method: null, currencies: ['INR'] },
         webhook_url: webhookUrl(MOCK_PAYMENT_PROVIDERS.live),
         last_test: { at: daysAgo(3), ok: true, error: null },
         usage: { subscriptions: 2, mandates: 2, pending_payments: 0 },
@@ -104,7 +146,7 @@ function seed(): MockPaymentsState {
           { name: 'key_secret', set: true, last4: 'T3st' },
           { name: 'webhook_secret', set: true, last4: 'W8hk' },
         ],
-        settings: { method: 'upi' },
+        settings: { method: 'upi', currencies: ['INR'] },
         webhook_url: webhookUrl(MOCK_PAYMENT_PROVIDERS.test),
         last_test: {
           at: daysAgo(1),
@@ -127,7 +169,7 @@ function seed(): MockPaymentsState {
         status: 'enabled',
         key_id: 'EXAMPLEonlyCashfreeAppId',
         secrets: [{ name: 'secret_key', set: true, last4: 'cF42' }],
-        settings: { method: null },
+        settings: { method: null, currencies: ['INR'] },
         webhook_url: webhookUrl(MOCK_PAYMENT_PROVIDERS.cashfree),
         last_test: { at: daysAgo(2), ok: true, error: null },
         usage: { subscriptions: 0, mandates: 0, pending_payments: 0 },
@@ -187,7 +229,11 @@ onMockReset(() => {
 function view(p: MockProvider): PaymentProvider {
   const { broken: _broken, ...rest } = p;
   void _broken;
-  return rest;
+  // a state saved before 0.8.2 has no currencies: INR, as the API answers
+  return {
+    ...rest,
+    settings: { ...rest.settings, currencies: rest.settings.currencies ?? ['INR'] },
+  };
 }
 
 function routingView() {
@@ -304,6 +350,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
         available: AVAILABLE.includes(kind),
         key_id_label: KEY_ID_LABEL[kind],
         secrets: SECRETS[kind],
+        currencies: SUPPORTED[kind],
       })),
     });
   }),
@@ -325,7 +372,10 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       });
     }
     const label = typeof body.label === 'string' ? body.label.trim() : '';
-    const errors = credentialErrors(kind, body.key_id, body.secrets, false);
+    const errors = [
+      ...credentialErrors(kind, body.key_id, body.secrets, false),
+      ...currencyErrors(kind, (body.settings as Body | undefined)?.currencies),
+    ];
     if (!label || label.length > 80)
       errors.unshift({ pointer: '/label', code: 'required', message: 'Enter a name.' });
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
@@ -350,6 +400,9 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       })),
       settings: {
         method: METHODS.has(method as string | null) ? (method as 'card' | 'upi' | null) : null,
+        currencies: ((body.settings as Body | undefined)?.currencies as string[] | undefined) ?? [
+          'INR',
+        ],
       },
       webhook_url: webhookUrl(id),
       last_test: null,
@@ -386,7 +439,10 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
     const body = await readBody(request);
     if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
     const keys = body.key_id !== undefined || body.secrets !== undefined;
-    const errors = credentialErrors(p.kind, body.key_id, body.secrets, true);
+    const errors = [
+      ...credentialErrors(p.kind, body.key_id, body.secrets, true),
+      ...currencyErrors(p.kind, (body.settings as Body | undefined)?.currencies),
+    ];
     if (body.label !== undefined && (typeof body.label !== 'string' || !body.label.trim()))
       errors.push({ pointer: '/label', code: 'required', message: 'Enter a name.' });
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
@@ -403,7 +459,10 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       if (typeof body.label === 'string') current.label = body.label.trim();
       const method = (body.settings as Body | undefined)?.method;
       if (method !== undefined && METHODS.has(method as string | null))
-        current.settings = { method: method as 'card' | 'upi' | null };
+        current.settings = { ...current.settings, method: method as 'card' | 'upi' | null };
+      const currencies = (body.settings as Body | undefined)?.currencies;
+      if (Array.isArray(currencies))
+        current.settings = { ...current.settings, currencies: currencies as string[] };
       if (keys) {
         if (typeof body.key_id === 'string') {
           current.key_id = body.key_id;

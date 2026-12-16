@@ -221,7 +221,11 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     // ED-85: our prices are before GST
     expect(within(screen.getByTestId('plan-offer-starter')).getByText('+ GST')).toBeVisible();
     expect(screen.getByTestId('plan-gst-note')).toHaveTextContent(
-      'Prices are before GST; 18% GST is added for organisations in India.',
+      /^Prices are before GST; 18% GST is added\.$/,
+    );
+    // 0.8.2: why INR (the seeded billing details are in India)
+    expect(screen.getByTestId('plan-currency-reason')).toHaveTextContent(
+      'Prices in INR because your billing country is India. Change it in Billing details.',
     );
     expect(price('free')).toHaveTextContent('Free');
     expect(price('enterprise')).toHaveTextContent('Price on request');
@@ -839,5 +843,104 @@ describe('Settings > Plan and billing with PayU (ED-85 phase 2)', () => {
       /The payment could not be confirmed\. .*could not be verified/,
     );
     expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  });
+});
+
+/**
+ * Payers outside India (0.8.2): which currency and why, the tax sentence by situation, card only outside INR, and no
+ * payment option when no provider takes the payer's currency.
+ */
+describe('Settings > Plan and billing outside India (0.8.2)', () => {
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+  });
+
+  it('USD from the billing country: why, before tax, card only (no choice), no "incl. GST" on the renewal', async () => {
+    setMockPlan({
+      key: 'starter',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      currency: 'USD',
+      payingCountry: 'US',
+      razorpayPrices: { starter: { monthly: 10000, yearly: 100000 }, pro: { monthly: 30000 } },
+    });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.getByTestId('plan-currency-reason')).toHaveTextContent(
+      'Prices in USD because your billing country is United States. Change it in Billing details.',
+    );
+    const note = screen.getByTestId('plan-gst-note');
+    expect(note).toHaveTextContent(
+      /^Prices are before tax\. A payment in USD is made with a card issued outside India, without GST\./,
+    );
+    expect(note).not.toHaveTextContent('18% GST is added');
+    expect(
+      within(screen.getByTestId('plan-offer-pro')).getByTestId('plan-offer-price'),
+    ).toHaveTextContent(/^\$300 a month$/);
+    expect(
+      within(screen.getByTestId('plan-offer-pro')).queryByText('+ GST'),
+    ).not.toBeInTheDocument();
+    // UPI AutoPay only in INR: nothing to choose
+    expect(screen.queryByTestId('payment-method-choice')).not.toBeInTheDocument();
+    expect(screen.queryByText('UPI AutoPay')).not.toBeInTheDocument();
+    expect(screen.getByTestId('plan-subscription-period')).not.toHaveTextContent('GST');
+    await expectNoA11yViolations(container);
+  });
+
+  it('the INR fallback says why; a payer outside India is told about the GST refund of a foreign card', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      currencyReason: 'fallback',
+      payingCountry: 'US',
+      wantedCurrency: 'USD',
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.getByTestId('plan-currency-reason')).toHaveTextContent(
+      'Prices in INR: prices in USD are not available yet.',
+    );
+    expect(screen.getByTestId('plan-gst-note')).toHaveTextContent(
+      'Prices are before GST; 18% GST is added. If you pay with a card issued outside India, the GST is refunded right after the payment.',
+    );
+    // INR: card or UPI AutoPay as before
+    expect(screen.getByTestId('payment-method-choice')).toBeVisible();
+  });
+
+  it('no billing details yet: the default country is said', async () => {
+    setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 }, { billing: 'empty' });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.getByTestId('plan-currency-reason')).toHaveTextContent(
+      'Prices in INR: no billing details yet, so India is assumed. Enter yours in Billing details.',
+    );
+  });
+
+  it('no provider takes the currency: no way to pay in it online yet', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      currency: 'USD',
+      payingCountry: 'US',
+      noPaymentOption: true,
+      razorpayPrices: { starter: { monthly: 10000, yearly: null }, pro: { monthly: 30000 } },
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-no-payment-option')).toHaveTextContent(
+      'There is no way to pay in USD online yet. Contact us to change your plan.',
+    );
+    expect(screen.queryByText(/Online payment is not available yet/)).not.toBeInTheDocument();
+    // the prices are shown, not bought
+    expect(
+      within(screen.getByTestId('plan-offer-starter')).getByTestId('plan-offer-price'),
+    ).toHaveTextContent(/^\$100 a month$/);
+    expect(screen.queryByRole('button', { name: /^(Upgrade to|Move to)/ })).not.toBeInTheDocument();
   });
 });

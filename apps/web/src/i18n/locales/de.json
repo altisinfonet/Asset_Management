@@ -4418,6 +4418,7 @@
       "actions": "Aktionen"
     },
     "secretNotSet": "nicht festgelegt",
+    "currenciesList": "Währungen: {list}",
     "secretName": "{name}:",
     "secretMasked": "•••• {last4}",
     "lastTest": {
@@ -4440,7 +4441,7 @@
       "enable": "Aktivieren",
       "disable": "Deaktivieren",
       "changeKeys": "Schlüssel ändern …",
-      "rename": "Umbenennen …",
+      "rename": "Name und Einstellungen …",
       "copyWebhook": "Webhook-URL kopieren",
       "remove": "Entfernen …"
     },
@@ -4520,9 +4521,9 @@
       "save": "Schlüssel ändern"
     },
     "renameDialog": {
-      "title": "{name} umbenennen",
+      "title": "Name und Einstellungen von {name}",
       "label": "Name in der Konsole",
-      "save": "Umbenennen"
+      "save": "Speichern"
     },
     "removeDialog": {
       "title": "{name} entfernen?",
@@ -4570,8 +4571,21 @@
         "thisProvider": "dieser Anbieter",
         "unpriced": "Nie verwendet: Es gibt keine Preise in {currency}, daher findet kein Bezahlvorgang in {currency} statt.",
         "uncovered": "Für {currency}, eine Währung mit Preisen, wird kein aktivierter Anbieter angeboten: Jeder neue Bezahlvorgang darin würde abgelehnt. Fügen Sie eine Regel für {currency} oder für jede Währung hinzu.",
+        "notAccepted": "Bietet nichts an: {provider} akzeptiert {currency} nicht. Fügen Sie {currency} zu seinen akzeptierten Währungen hinzu (Name und Einstellungen).",
+        "noProvider": "Kein aktivierter Anbieter akzeptiert {currency}, eine Währung mit Preisen: Kunden, die in {currency} zahlen, können nicht online bezahlen. Fügen Sie {currency} zu den akzeptierten Währungen eines Anbieters hinzu, der sie unterstützt.",
         "partlyCovered": "Für {currency} werden nur in {countries} Anbieter angeboten: Kunden, die anderswo in {currency} zahlen, könnten nicht bezahlen. Fügen Sie eine Regel für {currency} mit jedem Land hinzu."
       }
+    },
+    "currencies": {
+      "label": "Akzeptierte Währungen",
+      "hint": "Für neue Bezahlvorgänge in anderen Währungen wird dieser Anbieter nicht angeboten. Bestehende Verlängerungen darüber laufen weiter.",
+      "hintRazorpay": "Andere Währungen als INR erfordern aktivierte International payments in Ihrem Razorpay-Konto und werden nur per Karte bezahlt (UPI AutoPay nimmt nur INR). Für neue Bezahlvorgänge in anderen Währungen wird dieser Anbieter nicht angeboten; bestehende Verlängerungen darüber laufen weiter.",
+      "inrOnly": "{provider} nimmt wiederkehrende Zahlungen nur in INR an.",
+      "other": "Andere Währung",
+      "otherPlaceholder": "Andere, zum Beispiel AUD",
+      "otherInvalid": "Drei Buchstaben, zum Beispiel AUD.",
+      "add": "Hinzufügen",
+      "required": "Wählen Sie mindestens eine Währung."
     }
   },
   "operatorPrices": {
@@ -6168,7 +6182,10 @@
       "pricesNotSet": "Preise sind noch nicht festgelegt",
       "notInCurrency": "In Ihrer Währung ({currency}) nicht verfügbar",
       "plusGst": "+ GST",
-      "gstNote": "Preise verstehen sich vor GST; für Organisationen in Indien kommen {rate} GST hinzu.",
+      "gstNote": "Preise verstehen sich vor GST; {rate} GST kommen hinzu.",
+      "gstRefundAbroad": "Wenn Sie mit einer außerhalb Indiens ausgestellten Karte zahlen, wird die GST direkt nach der Zahlung erstattet.",
+      "taxNote": "Preise verstehen sich vor Steuern.",
+      "taxNoteAbroad": "Eine Zahlung in {currency} erfolgt mit einer außerhalb Indiens ausgestellten Karte, ohne GST. Um mit einer indischen Karte oder UPI zu zahlen, wählen Sie Indien in den Rechnungsdaten und zahlen Sie in Rupien + GST.",
       "perMonth": "{amount} pro Monat",
       "perYear": "{amount} pro Jahr",
       "perMonthEquivalent": "Das sind {amount} pro Monat",
@@ -6235,6 +6252,7 @@
       },
       "renewsOn": "Verlängert sich am {date}",
       "renewsOnAmount": "Verlängert sich am {date} ({amount} inkl. GST)",
+      "renewsOnAmountNoTax": "Verlängert sich am {date} ({amount})",
       "paidWith": "Bezahlt mit {method}",
       "renewalInProgress": "Verlängerung läuft (Ihre Bank oder UPI-App benachrichtigt Sie vor der Abbuchung)",
       "approveTitle": "Verlängerung genehmigen",
@@ -6252,11 +6270,11 @@
       "cancelTitle": "Kartenabonnement kündigen?",
       "cancelDescription": "Ihr Tarif {plan} bleibt bis zum Ende des bezahlten Zeitraums ({date}) bestehen. Es wird nichts mehr abgebucht (eine bereits laufende Verlängerungszahlung wird gestoppt oder vollständig erstattet, falls Ihre Bank sie dennoch abbucht); nach diesem Datum gelten die Grenzen von Free.",
       "cancelDescriptionNoDate": "Ihr Tarif {plan} bleibt bis zum Ende des bezahlten Zeitraums bestehen. Es wird nichts mehr abgebucht (eine bereits laufende Verlängerungszahlung wird gestoppt oder vollständig erstattet, falls Ihre Bank sie dennoch abbucht); danach gelten die Grenzen von Free.",
-      "cancelConfirm": "Abonnement kündigen",
-      "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen.",
       "renewalDebitStopped": "Die bereits angeforderte Verlängerungszahlung wurde gestoppt: Es wird nichts abgebucht.",
       "renewalDebitRefund": "Die Verlängerungszahlung war bereits unterwegs und konnte nicht gestoppt werden. Falls Ihre Bank sie abbucht, erstatten wir sie vollständig mit einer Gutschrift; Ihr Tarif endet trotzdem am Ende des bezahlten Zeitraums.",
-      "renewalDebitRefunded": "Die nach Ihrer Kündigung abgebuchte Verlängerungszahlung wurde vollständig erstattet; die Gutschrift finden Sie bei Ihren Rechnungen."
+      "renewalDebitRefunded": "Die nach Ihrer Kündigung abgebuchte Verlängerungszahlung wurde vollständig erstattet; die Gutschrift finden Sie bei Ihren Rechnungen.",
+      "cancelConfirm": "Abonnement kündigen",
+      "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen."
     },
     "invoices": {
       "title": "Rechnungen",
@@ -6362,6 +6380,12 @@
     "locked": {
       "pro": "Verfügbar mit Pro",
       "starter": "Verfügbar ab Starter"
+    },
+    "currency": {
+      "billingCountry": "Preise in {currency}, weil Ihr Rechnungsland {country} ist. Ändern Sie es in den Rechnungsdaten.",
+      "defaultCountry": "Preise in {currency}: Noch keine Rechnungsdaten, daher wird {country} angenommen. Geben Sie Ihre in den Rechnungsdaten ein.",
+      "fallback": "Preise in {currency}: Preise in {wanted} sind noch nicht verfügbar.",
+      "noPaymentOption": "In {currency} kann noch nicht online bezahlt werden. Kontaktieren Sie uns, um Ihren Tarif zu ändern."
     }
   },
   "signup": {
@@ -7012,7 +7036,7 @@
     "billing": {
       "payingCountry": "Land des Zahlers",
       "payingCountryHint": "Das Land dessen, der den Tarif bezahlt, zum Beispiel eine Zentrale im Ausland. Es kann vom Land der Organisation abweichen.",
-      "exportNote": "Außerhalb Indiens wird keine GST berechnet: Unsere Rechnung ist ein Dienstleistungsexport. Ihre eigene Umsatz- oder Mehrwertsteuer wird nicht hinzugefügt.",
+      "exportNote": "GST kommt hinzu, wenn Sie mit einer Karte oder UPI aus Indien zahlen. Wenn Sie mit einer außerhalb Indiens ausgestellten Karte zahlen, ist die Rechnung ein Dienstleistungsexport ohne GST. Ihre eigene Umsatz- oder Mehrwertsteuer wird nicht hinzugefügt.",
       "postal": {
         "pin_code": "PIN-Code",
         "zip_code": "ZIP-Code",

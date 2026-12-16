@@ -87,7 +87,7 @@ test.describe('India (en-IN)', () => {
     await page.getByTestId('currency-switcher').selectOption('EUR');
     await expect(page.getByTestId('price-starter')).toHaveText('€39 a month');
     await expect(page.getByTestId('tax-note')).toContainText(
-      'Prices are before tax; local taxes are added at checkout.',
+      'Prices are before tax; a payment with a card issued outside India has no GST.',
     );
     await page.reload();
     await expect(page.getByTestId('price-starter')).toHaveText('€39 a month');

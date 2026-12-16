@@ -195,7 +195,10 @@ describe('Billing details for any country (ED-86)', () => {
     expect(within(card).queryByRole('textbox', { name: /^GSTIN/ })).not.toBeInTheDocument();
     expect(within(card).getByRole('textbox', { name: /^ZIP code/ })).toBeVisible();
     expect(within(card).getByRole('combobox', { name: /^State/ })).toBeVisible();
-    expect(within(card).getByTestId('billing-export-note')).toHaveTextContent(/No GST is charged/i);
+    // 0.8.2: the GST rule of 2026-12-15 (an Indian card or UPI pays GST; a card from abroad is an export)
+    expect(within(card).getByTestId('billing-export-note')).toHaveTextContent(
+      'GST is added when you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services without GST.',
+    );
     // the ZIP code and the state are asked for, before anything is sent
     const zip = within(card).getByRole('textbox', { name: /^ZIP code/ });
     await user.clear(zip);

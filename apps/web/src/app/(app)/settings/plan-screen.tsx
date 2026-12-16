@@ -29,6 +29,7 @@ import { useToast } from '@/components/ui/toast';
 import { type TranslationKey, useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { countryName } from '@/lib/country';
 import { storageSize, uiErrorText } from '@/lib/error-text';
 import { formatPrice } from '@/lib/money';
 import {
@@ -415,10 +416,16 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                   {ends
                     ? t('plan.subscription.endsOn', { date: formatDate(sub.current_period_end) })
                     : sub.renewal_amount
-                      ? t('plan.subscription.renewsOnAmount', {
-                          date: formatDate(sub.renews_on ?? sub.current_period_end),
-                          amount: formatPrice(sub.renewal_amount, sub.currency, locale),
-                        })
+                      ? t(
+                          // 0.8.2: "incl. GST" only for a renewal in INR (another currency pays no GST)
+                          sub.currency === 'INR'
+                            ? 'plan.subscription.renewsOnAmount'
+                            : 'plan.subscription.renewsOnAmountNoTax',
+                          {
+                            date: formatDate(sub.renews_on ?? sub.current_period_end),
+                            amount: formatPrice(sub.renewal_amount, sub.currency, locale),
+                          },
+                        )
                       : t('plan.subscription.renewsOn', {
                           date: formatDate(sub.renews_on ?? sub.current_period_end),
                         })}
@@ -853,8 +860,9 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
   const [error, setError] = useState<UiError | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  // a real provider (Razorpay, PayU): our prices, intervals and the provider's checkout
-  const razorpay = ONLINE.includes(plan.payment_provider);
+  // a real provider (Razorpay, PayU): our prices, intervals and the provider's checkout; 0.8.2: the prices also when
+  // no provider takes the payer's currency yet (shown, not bought)
+  const razorpay = ONLINE.includes(plan.payment_provider) || plan.no_payment_option === true;
   const sub = plan.subscription;
   const offers = plan.offers;
   const bothIntervals = razorpay && offers.some((o) => pricedIntervals(o).length === 2);
@@ -921,19 +929,20 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
         </h3>
         <p className="text-base text-muted">{t('plan.upgradeDescription')}</p>
       </div>
+      {razorpay || plan.no_payment_option ? <CurrencyReason plan={plan} /> : null}
       {plan.checkout_available && plan.checkout_placeholder ? (
         <Banner tone="info">{t('plan.placeholder')}</Banner>
       ) : null}
-      {!plan.checkout_available ? (
+      {plan.no_payment_option && plan.currency ? (
+        <Banner tone="info">
+          <span data-testid="plan-no-payment-option">
+            {t('plan.currency.noPaymentOption', { currency: plan.currency })}
+          </span>
+        </Banner>
+      ) : !plan.checkout_available ? (
         <Banner tone="info">{t('plan.checkoutUnavailable')}</Banner>
       ) : null}
-      {razorpay && plan.checkout_available ? (
-        <p className="text-sm text-muted" data-testid="plan-gst-note">
-          {t('plan.offer.gstNote', {
-            rate: formatNumber(GST_RATE_BP / 10_000, { style: 'percent' }),
-          })}
-        </p>
-      ) : null}
+      {razorpay && plan.checkout_available ? <TaxNote plan={plan} /> : null}
       {razorpay && sub && sub.payment_state !== 'cancelled' && plan.checkout_available ? (
         <p className="text-sm text-muted" data-testid="plan-change-note">
           {t('plan.changeNote')}
@@ -1151,6 +1160,63 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
         })}
       </ul>
     </section>
+  );
+}
+
+/**
+ * Which currency the prices are in, and why (0.8.2, founder 2026-12-16): the billing country's, the default country's
+ * while no billing details are entered, or INR while the paying country's own currency has no prices yet.
+ */
+function CurrencyReason({ plan }: { plan: OrganisationPlan }) {
+  const { t, locale } = useI18n();
+  const currency = plan.currency;
+  if (!currency || !plan.currency_reason) return null;
+  const country = plan.paying_country ? countryName(plan.paying_country, locale) : '';
+  const text =
+    plan.currency_reason === 'fallback'
+      ? t('plan.currency.fallback', { currency, wanted: plan.wanted_currency ?? '' })
+      : plan.currency_reason === 'default_country'
+        ? t('plan.currency.defaultCountry', { currency, country })
+        : plan.currency_reason === 'billing_country'
+          ? t('plan.currency.billingCountry', { currency, country })
+          : null;
+  if (!text) return null;
+  return (
+    <p
+      className="text-sm text-text"
+      data-testid="plan-currency-reason"
+      data-reason={plan.currency_reason}
+    >
+      {text}
+    </p>
+  );
+}
+
+/**
+ * The tax sentence under the prices (0.8.2, GST rule of 2026-12-15): INR prices are before GST and GST is added (an
+ * Indian card or UPI always pays it; a payer outside India is told that a foreign card gets it back); another
+ * currency is before tax, paid by a card issued outside India without GST.
+ */
+function TaxNote({ plan }: { plan: OrganisationPlan }) {
+  const { t, formatNumber } = useI18n();
+  const gst = (plan.tax_note ?? (plan.currency === 'INR' ? 'gst' : 'before_tax')) === 'gst';
+  const abroad = !!plan.paying_country && plan.paying_country !== 'IN';
+  return (
+    <p
+      className="text-sm text-muted"
+      data-testid="plan-gst-note"
+      data-tax={gst ? 'gst' : 'before_tax'}
+    >
+      {gst
+        ? t('plan.offer.gstNote', {
+            rate: formatNumber(GST_RATE_BP / 10_000, { style: 'percent' }),
+          })
+        : t('plan.offer.taxNote')}
+      {gst && abroad ? <> {t('plan.offer.gstRefundAbroad')}</> : null}
+      {!gst && plan.currency ? (
+        <> {t('plan.offer.taxNoteAbroad', { currency: plan.currency })}</>
+      ) : null}
+    </p>
   );
 }
 

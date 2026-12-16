@@ -2,8 +2,8 @@
  * The operator's availability list (0.8.0, ED-88; the routing rules of 0.7.x), checked as it is edited: plain warnings
  * next to the rules that never block Save. Pure, for the unit tests (routing-warnings.test.ts). A new checkout OFFERS
  * the customer every enabled provider whose rule matches its currency and country, in the rules' order, each once;
- * the first is preselected (a disabled provider's rule is skipped); with rules but none matching, the checkout is
- * refused; a currency without prices is never checked out in.
+ * the first is preselected (a disabled provider's rule is skipped, and 0.8.2 one whose provider does not accept the
+ * currency); with rules but none matching, the checkout is refused; a currency without prices is never checked out in.
  */
 
 /** A rule as the editor holds it: `null` (or empty) currency or country = any. */
@@ -18,6 +18,13 @@ export interface RoutingProvider {
   id: string;
   label: string;
   status: 'enabled' | 'disabled';
+  /** 0.8.2: its "Currencies accepted" (absent: INR only, the API's default). */
+  settings?: { currencies?: readonly string[] | undefined } | undefined;
+}
+
+/** 0.8.2: whether a new checkout in `currency` may go through this provider (its "Currencies accepted"). */
+export function accepts(provider: RoutingProvider | undefined, currency: string): boolean {
+  return (provider?.settings?.currencies ?? ['INR']).includes(currency);
 }
 
 export type RuleWarning =
@@ -29,13 +36,17 @@ export type RuleWarning =
   /** Its provider is disabled (or gone): skipped when routing. */
   | { kind: 'disabled'; provider: string | null }
   /** A currency without prices: no checkout is made in it. */
-  | { kind: 'unpriced'; currency: string };
+  | { kind: 'unpriced'; currency: string }
+  /** 0.8.2: its provider does not accept the rule's currency ("Currencies accepted"): the rule offers nothing. */
+  | { kind: 'not_accepted'; provider: string; currency: string };
 
 export type RoutingWarning =
   /** No enabled rule takes this priced currency: its checkouts would be refused. */
   | { kind: 'uncovered'; currency: string }
   /** Only for some countries: customers elsewhere could not pay in it. */
-  | { kind: 'partly_covered'; currency: string; countries: string[] };
+  | { kind: 'partly_covered'; currency: string; countries: string[] }
+  /** 0.8.2: no enabled provider accepts this priced currency at all: its payers have no payment option. */
+  | { kind: 'no_provider'; currency: string };
 
 export interface RoutingWarnings {
   /** One list per rule, in the rules' order. */
@@ -67,6 +78,10 @@ export function routingWarnings(
     if (!enabled(rule))
       out.push({ kind: 'disabled', provider: byId.get(rule.provider_id)?.label ?? null });
     if (!priced(rule)) out.push({ kind: 'unpriced', currency: rule.currency as string });
+    const provider = byId.get(rule.provider_id);
+    // (a currency without prices is already "never used": nothing more to say about it)
+    if (provider && rule.currency && priced(rule) && !accepts(provider, rule.currency))
+      out.push({ kind: 'not_accepted', provider: provider.label, currency: rule.currency });
     const by = rules.findIndex(
       (earlier, i) =>
         i < index && earlier.provider_id === rule.provider_id && covers(earlier, rule),
@@ -75,10 +90,21 @@ export function routingWarnings(
     return out;
   });
   const general: RoutingWarning[] = [];
+  const anyEnabled = providers.some((p) => p.status === 'enabled');
+  for (const currency of pricedCurrencies) {
+    // 0.8.2: no enabled provider accepts it at all, whatever the rules
+    if (anyEnabled && !providers.some((p) => p.status === 'enabled' && accepts(p, currency))) {
+      general.push({ kind: 'no_provider', currency });
+    }
+  }
   if (rules.length > 0) {
     for (const currency of pricedCurrencies) {
+      if (general.some((w) => w.kind === 'no_provider' && w.currency === currency)) continue;
       const taking = rules.filter(
-        (r) => enabled(r) && (any(r.currency) || r.currency === currency),
+        (r) =>
+          enabled(r) &&
+          (any(r.currency) || r.currency === currency) &&
+          accepts(byId.get(r.provider_id), currency),
       );
       if (taking.length === 0) {
         general.push({ kind: 'uncovered', currency });
@@ -105,7 +131,8 @@ export function offeredFor(
   currency: string,
   country: string,
 ): RoutingProvider[] {
-  const enabled = providers.filter((p) => p.status === 'enabled');
+  // 0.8.2: only the providers that accept the currency
+  const enabled = providers.filter((p) => p.status === 'enabled' && accepts(p, currency));
   if (rules.length === 0) return enabled;
   const out: RoutingProvider[] = [];
   for (const r of rules) {

@@ -52,6 +52,18 @@ Arabic on).
 
 ### Added
 
+- **Payers outside India** (AUDIT B.112, ED-88 amendment): Settings > Plan and billing says above the plans which
+  currency the prices are in and why ("Prices in USD because your billing country is United States. Change it in
+  Billing details.", the default country while no billing details are entered, or "Prices in INR: prices in USD are not
+  available yet." while that currency has no prices); GET /v1/plan answers currency_reason, paying_country,
+  wanted_currency, 	ax_note and 
+o_payment_option.
+- **Currencies accepted** per payment provider in the operator console (Name and settings..., and Add provider):
+  a new checkout is offered only the providers that take the payer's currency (INR by default; Cashfree and PayU take
+  recurring payments in INR only; Razorpay other currencies by card once International payments is activated on the
+  account). When none takes it, the plan page says "There is no way to pay in USD online yet" and shows the prices
+  without buttons. The availability list warns about a rule for a currency its provider does not accept and about a
+  priced currency no enabled provider accepts. Renewals of existing subscriptions are not affected.
 - **Arabic (beta)** (AUDIT B.108): a complete first draft of every text in Modern Standard Arabic: the web app
   (6,465 texts), the e-mails (108), the notifications (135), the GST invoice and credit note PDF (27), the phone app
   (1,338, with its iOS permission texts) and the public website (403, every page under `/ar/` with the beta note).
@@ -79,6 +91,18 @@ Arabic on).
 
 ### Changed
 
+- **The tax sentence follows the price** (AUDIT B.112): "Prices are before GST; 18% GST is added." only for prices in
+  INR (a payer outside India is also told that a card issued abroad gets the GST back); in another currency "Prices are
+  before tax." and that such a payment is made with a card issued outside India without GST. A renewal in another
+  currency no longer says "incl. GST". Billing details outside India now states the GST rule of 2026-12-15 ("GST is
+  added when you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an
+  export of services without GST.") instead of "Outside India no GST is charged". The website's note for other
+  currencies no longer says that local taxes are added. All texts in Hindi, Spanish, French, German and Arabic.
+- **UPI AutoPay only for INR** (AUDIT B.112): a payment in another currency is by card (no choice shown; the mobile
+  number is needed where the card needs it); method: upi for a checkout or renewal approval outside INR is 422 at
+  /method.
+- Operator console: **Rename...** of a provider is **Name and settings...** (the label, the first-payment method and
+  the Currencies accepted); a PATCH of a provider keeps the settings it does not name.
 - **Web and website:** 243 physical direction utilities and CSS properties rewritten to logical ones (231 in the web
   app, 12 on the website); `DrawerContent side` is `start` / `end`; the slide-in animations are `at-slide-in-start` /
   `at-slide-in-end`. Left to right, every screen looks as before.

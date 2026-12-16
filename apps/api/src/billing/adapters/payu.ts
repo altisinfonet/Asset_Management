@@ -25,6 +25,7 @@ import {
   type RefundResult,
   VerificationError,
   type WebhookFact,
+  PROVIDER_CURRENCY_SUPPORT,
 } from './adapter.js';
 
 export interface PayuAdapterOptions {
@@ -146,6 +147,11 @@ export class PayuAdapter implements PaymentProviderAdapter {
         timeoutMs: Math.min(opts.timeoutMs, 15_000),
         ...(opts.retryDelayMs !== undefined ? { retryDelayMs: opts.retryDelayMs } : {}),
       });
+  }
+
+  /** The currencies of its recurring payments (0.8.2, `PROVIDER_CURRENCY_SUPPORT`). */
+  supportedCurrencies(): readonly string[] | 'any' {
+    return PROVIDER_CURRENCY_SUPPORT.payu;
   }
 
   autoDebitLimit(currency: string): number | null {

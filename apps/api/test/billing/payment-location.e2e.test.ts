@@ -19,7 +19,7 @@ import {
   type TenantFixture,
   uniq,
 } from '../auth/support.js';
-import { operatorCode, ROUTING_COUNTRY, signedInOperator } from './support.js';
+import { operatorCode, ROUTING_COUNTRY, setCurrencyRules, signedInOperator } from './support.js';
 
 const HOUR = 3_600_000;
 /** The suite's payer outside India and its test currency (ISO 4217 X-codes are never a real currency). */
@@ -71,16 +71,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         code: operatorCode(creds, 0),
       });
       expect(priced.status, priced.raw).toBe(200);
-      await ownerSql(
-        `insert into identity.billing_currency_rule (country, currency, updated_by) values ($1, $2, 'test')
-       on conflict (country) do update set currency = excluded.currency`,
-        [PAYING, CUR],
-      );
+      // under the suites' lock: prices.e2e reads and replaces the whole list (AUDIT B.115)
+      await setCurrencyRules([[PAYING, CUR]]);
     });
 
     afterAll(async () => {
       await ownerSql(`delete from identity.plan_price where currency = $1`, [CUR]);
-      await ownerSql(`delete from identity.billing_currency_rule where country = $1`, [PAYING]);
+      await setCurrencyRules([[PAYING, null]]);
       vi.restoreAllMocks();
       await app?.close();
       await tenancy?.onModuleDestroy();

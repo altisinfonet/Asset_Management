@@ -89,6 +89,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   for the customer ("Approve your renewal" says why, in six languages): set India and choose the plan again in rupees,
   or approve with a card issued outside India.
 
+### Fixed
+
+- **Billing e2e failures caused by suites sharing one database** (AUDIT B.115; tests and a test option only, nothing
+  changes for customers): CI on `main` failed once through PgBouncer in prices.e2e ("Create an organisation ... takes
+  provider_id": 400 payment-verification-failed). The cause: payments-review.e2e ran the sweep of unfinished sign-ups
+  with the clock 8 days ahead, and that sweep took every paid creation in the database that had not been claimed yet.
+  It took prices.e2e's creation between its payment and its claim. A paid public sign-up has the same gap between
+  payment and claim, which matches razorpay.e2e's paid sign-up failing once under load. The sweep now takes `only` (row ids, as the renewals and the checkout expiry already do),
+  and the tests sweep only their own rows. Four more cross-suite problems found while repeating the billing suites are
+  fixed too:
+  - public-prices.e2e used plan-currency.e2e's country XJ, so its rule and its cleanup removed plan-currency's rule;
+    it now has its own codes, XE and XF.
+  - prices.e2e reads the country currencies and replaces the whole list, which could undo another suite's change. That
+    read and replace, and every other suite's change to the list, now hold one lock.
+  - The ETag test of the public price list asks again when another suite changed the list between its two requests.
+  - payments-review's unsigned-PayU test uses fresh addresses: the fixed ones reached the per-address limit after six
+    runs.
+
 ## 0.8.2 - 2026-12-16 - Arabic, the security reviews' fixes, payers outside India
 
 Step 3 of the international plan (plan decision 37): the right-to-left groundwork for Arabic, then the Arabic

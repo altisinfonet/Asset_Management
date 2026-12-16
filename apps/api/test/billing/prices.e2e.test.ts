@@ -29,7 +29,9 @@ import {
   operatorCode,
   retireProvider,
   ROUTING_COUNTRY,
+  setCurrencyRules,
   signedInOperator,
+  withCurrencyRulesLock,
 } from './support.js';
 
 const DAY = 86_400_000;
@@ -79,9 +81,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     afterAll(async () => {
       for (const id of ownProviders) await retireProvider(id);
       await ownerSql(`delete from identity.plan_price where currency = $1`, [CUR]);
-      await ownerSql(`delete from identity.billing_currency_rule where country in ($1, $2)`, [
-        PAYING,
-        CHOOSING,
+      await setCurrencyRules([
+        [PAYING, null],
+        [CHOOSING, null],
       ]);
       vi.restoreAllMocks();
       await app?.close();
@@ -127,21 +129,27 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       return { res, creds };
     }
 
-    /** The operator's currency exceptions, keeping the other rules as they are. */
+    /**
+     * The operator's currency exceptions, keeping the other rules as they are. The PUT replaces the whole list: read
+     * and put back under the suites' lock, so another suite's rule added or removed meanwhile is never undone (AUDIT
+     * B.115).
+     */
     async function setException(country: string, currency: string | null) {
       const { op } = await operator();
-      const now = await op.get('/v1/operator/prices');
-      const kept = now.body.country_currencies
-        .filter((r: { country: string }) => r.country !== country)
-        .map((r: { country: string; currency: string }) => ({
-          country: r.country,
-          currency: r.currency,
-        }));
-      const res = await op.put('/v1/operator/country-currencies', {
-        rules: currency ? [...kept, { country, currency }] : kept,
+      return withCurrencyRulesLock(async () => {
+        const now = await op.get('/v1/operator/prices');
+        const kept = now.body.country_currencies
+          .filter((r: { country: string }) => r.country !== country)
+          .map((r: { country: string; currency: string }) => ({
+            country: r.country,
+            currency: r.currency,
+          }));
+        const res = await op.put('/v1/operator/country-currencies', {
+          rules: currency ? [...kept, { country, currency }] : kept,
+        });
+        expect(res.status, res.raw).toBe(200);
+        return res;
       });
-      expect(res.status, res.raw).toBe(200);
-      return res;
     }
 
     async function addFakeProvider(label: string): Promise<string> {

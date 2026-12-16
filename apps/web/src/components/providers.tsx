@@ -2,7 +2,7 @@
 
 import { DirectionProvider } from '@radix-ui/react-direction';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { languageDirection } from '@assettracker/schemas';
+import { languageDirection, validateWithoutEval } from '@assettracker/schemas';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DocumentLanguage, I18nProvider } from '@/i18n';
 import { sessionRegional, useAnonymousRegional } from '@/lib/languages';
@@ -12,6 +12,9 @@ import { createQueryClient } from '@/lib/query-client';
 import { ThemeProvider } from '@/lib/theme';
 import { MockBoundary } from '@/components/mock-boundary';
 import { ToastProvider } from '@/components/ui/toast';
+
+// SR-16: no `new Function` under the app's Content Security Policy (before any schema validates)
+validateWithoutEval();
 
 /**
  * Client providers for the whole app: theme, i18n (English only for now), toasts, the optional

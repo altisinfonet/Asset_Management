@@ -38,11 +38,29 @@ export async function seedSession(page: Page, email: string): Promise<void> {
   );
 }
 
+/**
+ * SR-16 (AUDIT B.119): every page runs under the production Content Security Policy (the static server sends it,
+ * the export carries its script hashes). A violation is logged by the browser as a console error that names the
+ * policy; any such message fails the test that caused it. The static server also collects the reports of the whole
+ * run and the global teardown fails the run when there is one (scripts/lib/e2e-csp.mjs at the repository root), for the specs that do not use
+ * this fixture.
+ */
+export function watchCsp(page: Page): string[] {
+  const violations: string[] = [];
+  page.on('console', (message) => {
+    const text = message.text();
+    if (/Content Security Policy|Content-Security-Policy/i.test(text)) violations.push(text);
+  });
+  return violations;
+}
+
 export const test = base.extend<{ session: SessionOption }>({
   session: [MOCK_ACCOUNTS.owner, { option: true }],
   page: async ({ page, session }, provide) => {
+    const csp = watchCsp(page);
     if (session !== 'none') await seedSession(page, session);
     await provide(page);
+    expect(csp, 'Content Security Policy violations').toEqual([]);
   },
 });
 

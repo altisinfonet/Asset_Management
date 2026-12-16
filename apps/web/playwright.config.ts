@@ -1,4 +1,5 @@
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
+import { cspReportLog } from '../../scripts/lib/e2e-csp.mjs';
 
 /**
  * Routing and smoke e2e for the web app.
@@ -22,8 +23,21 @@ const fallback = process.env.E2E_FALLBACK ?? '404';
 const port =
   Number(process.env.E2E_PORT) || (target === 'dev' ? 3101 : target === 'real' ? 4174 : 4173);
 const apiUrl = process.env.E2E_API_URL ?? 'http://localhost:3000';
+// the real stack's object storage, as the browser reaches it (S3_PUBLIC_ENDPOINT): allowed by the CSP
+const filesOrigin = process.env.E2E_FILES_ORIGIN ?? 'http://localhost:9000';
+// SR-16 (AUDIT B.119): the static server collects the run's CSP violation reports; the teardown fails on any
+const cspLog = cspReportLog('web', port);
+process.env.AT_CSP_REPORT_LOG = target === 'dev' ? '' : cspLog;
+const cspHooks: PlaywrightTestConfig =
+  target === 'dev'
+    ? {}
+    : {
+        globalSetup: '../../scripts/lib/e2e-csp-setup.mjs',
+        globalTeardown: '../../scripts/lib/e2e-csp-teardown.mjs',
+      };
 
 const common: PlaywrightTestConfig = {
+  ...cspHooks,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -46,7 +60,7 @@ export default target === 'real'
       timeout: 60_000,
       projects: [{ name: 'real', testDir: './e2e-real' }],
       webServer: {
-        command: `node scripts/serve-static.mjs out --port=${port} --fallback=${fallback} --proxy=${apiUrl}`,
+        command: `node scripts/serve-static.mjs out --port=${port} --fallback=${fallback} --proxy=${apiUrl} --files-origin=${filesOrigin} --csp-report=${cspLog}`,
         port,
         // Never reuse: a leftover server on this port may proxy /v1 to a different (or dead) API stack.
         reuseExistingServer: false,
@@ -71,7 +85,7 @@ export default target === 'real'
               timeout: 120_000,
             }
           : {
-              command: `node scripts/serve-static.mjs out-mock --port=${port} --fallback=${fallback}${
+              command: `node scripts/serve-static.mjs out-mock --port=${port} --fallback=${fallback} --csp-report=${cspLog}${
                 process.env.E2E_REDIRECT_SLASH ? ' --redirect-slash' : ''
               }`,
               port,

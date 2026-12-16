@@ -1,10 +1,13 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 
-const axePath = require.resolve('axe-core');
+// Evaluated through the DevTools protocol, not added as an inline <script>: the pages run under a Content Security
+// Policy without 'unsafe-inline' (SR-16), which refuses a script tag the test adds.
+const axeSource = readFileSync(require.resolve('axe-core'), 'utf8');
 
 /** Run axe (WCAG 2.2 A/AA, including colour contrast) in the real browser; returns readable violations. */
 export async function violations(page: Page): Promise<string[]> {
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(axeSource);
   return page.evaluate(async () => {
     const axe = (
       window as unknown as {

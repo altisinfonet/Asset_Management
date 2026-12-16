@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { withCspMeta } from '../../../../scripts/lib/export-csp.mjs';
+import { siteMetaDirectives } from '../../scripts/lib/security-headers.mjs';
 import { createStaticServer } from '../../scripts/serve-static.mjs';
 
 /**
@@ -55,5 +57,41 @@ describe('the website static server sends the security headers (review 2026-12-1
   it('HSTS only behind HTTPS', async () => {
     const res = await get(port, '/', { 'x-forwarded-proto': 'https' });
     expect(res.headers['strict-transport-security']).toMatch(/^max-age=\d+/);
+    expect(res.headers['content-security-policy']).toContain('upgrade-insecure-requests');
+  });
+
+  it("SR-16 (AUDIT B.119): the page's own scripts and API origin join a policy that allows nothing else", async () => {
+    writeFileSync(
+      path.join(root, 'index.html'),
+      withCspMeta(
+        '<!doctype html><html><head><meta charSet="utf-8"/></head></html>',
+        siteMetaDirectives('https://api.example.test')
+          .map(([name, sources]) => `${name} ${sources.join(' ')}`)
+          .join('; ')
+          .replace("script-src 'self'", "script-src 'self' 'sha256-page'"),
+      ),
+    );
+    const csp = String((await get(port, '/')).headers['content-security-policy']);
+    expect(csp).toMatch(
+      /^default-src 'none'; script-src 'self' 'sha256-page'; connect-src 'self' https:\/\/api\.example\.test; style-src 'self'; /,
+    );
+    expect(csp).not.toContain('unsafe-inline');
+    expect(csp).not.toContain('unsafe-eval');
+    // a page without its meta tag runs no script
+    expect(
+      String((await get(port, '/no-such-page')).headers['content-security-policy']),
+    ).not.toContain('script-src');
+  });
+
+  it('AUDIT B.119: reads only', async () => {
+    const res = await new Promise<number>((resolve, reject) => {
+      request({ host: '127.0.0.1', port, path: '/', method: 'POST' }, (r) => {
+        r.resume();
+        resolve(r.statusCode ?? 0);
+      })
+        .on('error', reject)
+        .end('x');
+    });
+    expect(res).toBe(405);
   });
 });

@@ -20,7 +20,8 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE_HSTS, SITE_SECURITY_HEADERS } from './lib/security-headers.mjs';
+import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
+import { SITE_HSTS, SITE_SECURITY_HEADERS, siteCsp } from './lib/security-headers.mjs';
 import { segmentPrefetchNestedPath } from './lib/segment-prefetch.mjs';
 
 const TYPES = /** @type {Record<string, string>} */ ({
@@ -45,16 +46,28 @@ async function isFile(p) {
   }
 }
 
-/** @param {{ root: string }} options */
-export function createStaticServer({ root }) {
+/** A short plain-text answer that still carries the security headers. */
+const plain = { ...SITE_SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' };
+
+/** @param {{ root: string, cspReportLog?: string }} options  cspReportLog: test runs only (see --csp-report) */
+export function createStaticServer({ root, cspReportLog }) {
   const absRoot = path.resolve(root);
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
+      if (cspReportLog && url.pathname === CSP_REPORT_PATH && req.method === 'POST') {
+        takeCspReport(req, res, cspReportLog);
+        return;
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res.writeHead(405, { ...plain, allow: 'GET, HEAD' }).end('method not allowed');
+        return;
+      }
+      const https = req.headers['x-forwarded-proto'] === 'https';
       const pathname = decodeURIComponent(url.pathname);
       const target = path.join(absRoot, path.normalize(pathname).replace(/^([/\\])+/, ''));
       if (target !== absRoot && !target.startsWith(absRoot + path.sep)) {
-        res.writeHead(403).end('forbidden');
+        res.writeHead(403, plain).end('forbidden');
         return;
       }
       /** @type {string | undefined} */
@@ -74,20 +87,27 @@ export function createStaticServer({ root }) {
       const status = file ? 200 : 404;
       file ??= path.join(absRoot, '404.html');
       const body = await readFile(file);
+      // SR-16: the page's own script and fetch policy (its meta tag, written by `pnpm build`) joins the header
+      const csp = pageCsp(
+        siteCsp({ https, ...(cspReportLog ? { reportUri: CSP_REPORT_PATH } : {}) }),
+        path.extname(file) === '.html' ? body.toString('utf8') : null,
+        [['script-src', ["'self'"]]],
+      );
       res.writeHead(status, {
         ...SITE_SECURITY_HEADERS,
+        'content-security-policy': csp,
         // HSTS only when the request reached us over HTTPS (a TLS proxy in front says so); never on plain HTTP
-        ...(req.headers['x-forwarded-proto'] === 'https'
-          ? { 'strict-transport-security': SITE_HSTS }
-          : {}),
+        ...(https ? { 'strict-transport-security': SITE_HSTS } : {}),
         'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         'cache-control': file.includes(`${path.sep}_next${path.sep}static`)
           ? 'public, max-age=31536000, immutable'
           : 'no-cache',
       });
-      res.end(body);
+      res.end(req.method === 'HEAD' ? undefined : body);
     } catch (err) {
-      res.writeHead(500).end(String(err));
+      console.error(err);
+      if (!res.headersSent) res.writeHead(500, plain);
+      res.end('internal error');
     }
   });
 }
@@ -96,7 +116,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const args = process.argv.slice(2);
   const root = args.find((a) => !a.startsWith('--')) ?? 'out';
   const port = Number(args.find((a) => a.startsWith('--port='))?.slice(7) ?? '3005');
-  createStaticServer({ root }).listen(port, () => {
+  const cspReportLog = args.find((a) => a.startsWith('--csp-report='))?.slice(13) || undefined;
+  createStaticServer({ root, cspReportLog }).listen(port, () => {
     console.log(`serving ${path.resolve(root)} on http://localhost:${port}`);
   });
 }

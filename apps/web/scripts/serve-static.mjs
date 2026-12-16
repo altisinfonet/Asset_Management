@@ -17,8 +17,17 @@
  *   --fallback=index    unknown paths get `index.html` (what `serve -s` does)
  *   --fallback=none     unknown paths get `404.html` with status 404 (a plain static host)
  *   --redirect-slash    redirect `/dir` to `/dir/` like Caddy `file_server` (query string preserved)
- *   --proxy=URL         forward `/v1/*` to the API at URL (what CloudFront / Caddy do in production), so
- *                       the page and the API share one origin; used by the real-stack e2e suite
+ *   --proxy=URL         forward `/v1/*` to the API at URL (what the production edge does), so the page and the API
+ *                       share one origin; used by the real-stack e2e suite and the web runtime image
+ *   --files-origin=URL  origin(s) of the object storage's presigned URLs (photos, uploads), allowed by the CSP
+ *                       (env WEB_FILES_ORIGIN; comma separated). Unset outside production: http://localhost:9000, the
+ *                       compose MinIO. In production (NODE_ENV=production) unset means no files origin.
+ *   --api-origin=URL    an API origin other than this one, allowed by the CSP's connect-src (env WEB_API_ORIGIN)
+ *   --csp-report=FILE   test runs: adds `report-uri` to the CSP and appends every violation report to FILE
+ *
+ * Every answer carries lib/security-headers.mjs's headers; an HTML page's CSP also carries the page's own `script-src`
+ * (the meta tag `pnpm build` wrote, SR-16). HSTS and `upgrade-insecure-requests` only when a TLS proxy in front says
+ * the request came over HTTPS (`X-Forwarded-Proto: https`).
  *
  * Usage: node scripts/serve-static.mjs [outDir] [--port=4173] [--fallback=404|index|none] [--proxy=http://localhost:3000]
  */
@@ -26,7 +35,14 @@ import { createServer, request as httpRequest } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EDGE_SECURITY_HEADERS } from './lib/security-headers.mjs';
+import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
+import {
+  EDGE_HSTS,
+  EDGE_SECURITY_HEADERS,
+  WEB_META_DIRECTIVES,
+  originList,
+  webCsp,
+} from './lib/security-headers.mjs';
 import { segmentPrefetchNestedPath } from './lib/segment-prefetch.mjs';
 
 const TYPES = /** @type {Record<string, string>} */ ({
@@ -42,7 +58,14 @@ const TYPES = /** @type {Record<string, string>} */ ({
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.map': 'application/json',
+  '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
 });
+
+/** A short plain-text answer that still carries the security headers. */
+const plain = { ...EDGE_SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' };
 
 /** @param {string} p */
 async function isFile(p) {
@@ -54,9 +77,25 @@ async function isFile(p) {
 }
 
 /**
- * @param {{ root: string, fallback?: '404' | 'index' | 'none', redirectSlash?: boolean, proxy?: string }} options
+ * @param {{
+ *   root: string,
+ *   fallback?: '404' | 'index' | 'none',
+ *   redirectSlash?: boolean,
+ *   proxy?: string,
+ *   filesOrigins?: readonly string[],
+ *   apiOrigins?: readonly string[],
+ *   cspReportLog?: string,
+ * }} options
  */
-export function createStaticServer({ root, fallback = '404', redirectSlash = false, proxy }) {
+export function createStaticServer({
+  root,
+  fallback = '404',
+  redirectSlash = false,
+  proxy,
+  filesOrigins = [],
+  apiOrigins = [],
+  cspReportLog,
+}) {
   const absRoot = path.resolve(root);
   const upstream = proxy ? new URL(proxy) : undefined;
 
@@ -67,17 +106,33 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
         forward(upstream, req, res);
         return;
       }
+      if (cspReportLog && url.pathname === CSP_REPORT_PATH && req.method === 'POST') {
+        takeCspReport(req, res, cspReportLog);
+        return;
+      }
+      // a static export answers reads only (AUDIT B.119: a POST to a page got the page)
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        res
+          .writeHead(405, {
+            ...EDGE_SECURITY_HEADERS,
+            allow: 'GET, HEAD',
+            'content-type': 'text/plain; charset=utf-8',
+          })
+          .end('method not allowed');
+        return;
+      }
+      const https = req.headers['x-forwarded-proto'] === 'https';
       const pathname = decodeURIComponent(url.pathname);
       // Independent security review 2026-12-16 (INFO 1): a path that decodes to `//host...` or `/\host...` is never
       // ours (it was an open redirect through --redirect-slash: `Location: //evil.example/...`).
       if (/^[/\\]{2}/.test(pathname) || /^[/\\]{2}/.test(url.pathname)) {
-        res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+        res.writeHead(400, plain).end('bad request');
         return;
       }
       const rel = path.normalize(pathname).replace(/^([/\\])+/, '');
       const target = path.join(absRoot, rel);
       if (target !== absRoot && !target.startsWith(absRoot + path.sep)) {
-        res.writeHead(403).end('forbidden');
+        res.writeHead(403, plain).end('forbidden');
         return;
       }
 
@@ -96,7 +151,12 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
         if (await isFile(dirIndex)) {
           if (redirectSlash && !pathname.endsWith('/')) {
             // the path as it came, still percent-encoded: a decoded `%2F` or `%5C` never becomes a separator
-            res.writeHead(308, { location: `${url.pathname}/${url.search}` }).end();
+            res
+              .writeHead(308, {
+                ...EDGE_SECURITY_HEADERS,
+                location: `${url.pathname}/${url.search}`,
+              })
+              .end();
             return;
           }
           file = dirIndex;
@@ -109,7 +169,7 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
       if (!file) {
         if (hasExt) {
           // A missing asset is a real 404, never the SPA shell (would hide broken chunk URLs).
-          res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
+          res.writeHead(404, plain).end('not found');
           return;
         }
         file = path.join(absRoot, fallback === 'index' ? 'index.html' : '404.html');
@@ -117,16 +177,39 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
       }
 
       const body = await readFile(file);
+      const html = path.extname(file) === '.html' ? body.toString('utf8') : null;
+      // The mock build's service worker (out-mock/ only; `pnpm build` fails on mock code) passes the page's requests
+      // through with its own fetch, which a worker's own policy governs: the page's policy already decided them.
+      const mockWorker = path.basename(file) === 'mockServiceWorker.js';
+      const csp = mockWorker
+        ? "default-src 'none'; connect-src *"
+        : pageCsp(
+            webCsp({
+              filesOrigins,
+              apiOrigins,
+              https,
+              ...(cspReportLog ? { reportUri: CSP_REPORT_PATH } : {}),
+            }),
+            html,
+            WEB_META_DIRECTIVES,
+          );
       res.writeHead(status, {
         ...EDGE_SECURITY_HEADERS,
+        'content-security-policy': csp,
+        ...(https ? { 'strict-transport-security': EDGE_HSTS } : {}),
         'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         'cache-control': file.includes(`${path.sep}_next${path.sep}static`)
           ? 'public, max-age=31536000, immutable'
           : 'no-cache',
       });
-      res.end(body);
+      res.end(req.method === 'HEAD' ? undefined : body);
     } catch (err) {
-      res.writeHead(500).end(String(err));
+      // the cause stays in the server's log, never in the answer (AUDIT B.119)
+      console.error(err);
+      if (!res.headersSent) {
+        res.writeHead(500, plain);
+      }
+      res.end('internal error');
     }
   });
 }
@@ -157,7 +240,8 @@ function forward(upstream, req, res, attempt = 1) {
         ...req.headers,
         host: upstream.host,
         'x-forwarded-host': req.headers.host ?? '',
-        'x-forwarded-proto': 'http',
+        // behind a TLS proxy (the production edge) the browser's scheme is what that proxy says
+        'x-forwarded-proto': req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http',
       },
     },
     (upstreamRes) => {
@@ -170,8 +254,10 @@ function forward(upstream, req, res, attempt = 1) {
       setTimeout(() => forward(upstream, req, res, attempt + 1), 200);
       return;
     }
-    if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain' });
-    res.end(`API unreachable: ${err.message}`);
+    // the cause (an internal address) goes to the log only (AUDIT B.119)
+    console.error(`API unreachable: ${err.message}`);
+    if (!res.headersSent) res.writeHead(502, plain);
+    res.end('API unreachable');
   });
   if (bodiless) proxied.end();
   else req.pipe(proxied);
@@ -182,18 +268,39 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const flag = (/** @type {string} */ name, /** @type {string} */ dflt) =>
     args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? dflt;
   const root = args.find((a) => !a.startsWith('--')) ?? 'out';
-  const port = Number(flag('port', '4173'));
+  const port = Number(flag('port', process.env.PORT ?? '4173'));
   const fallback = /** @type {'404' | 'index' | 'none'} */ (flag('fallback', '404'));
-  const proxy = flag('proxy', '') || undefined;
+  const proxy = flag('proxy', process.env.API_PROXY_URL ?? '') || undefined;
+  const production = process.env.NODE_ENV === 'production';
+  // outside production the compose MinIO (docker-compose.yml S3_PUBLIC_ENDPOINT default) is the files origin
+  const filesOrigins = originList(
+    flag(
+      'files-origin',
+      process.env.WEB_FILES_ORIGIN ?? (production ? '' : 'http://localhost:9000'),
+    ),
+  );
+  const apiOrigins = originList(flag('api-origin', process.env.WEB_API_ORIGIN ?? ''));
+  const cspReportLog = flag('csp-report', '') || undefined;
   const server = createStaticServer({
     root,
     fallback,
     redirectSlash: args.includes('--redirect-slash'),
     proxy,
+    filesOrigins,
+    apiOrigins,
+    cspReportLog,
   });
   server.listen(port, () => {
     console.log(
-      `serving ${path.resolve(root)} on http://localhost:${port} (fallback=${fallback}${proxy ? `, /v1 -> ${proxy}` : ''})`,
+      `serving ${path.resolve(root)} on http://localhost:${port} (fallback=${fallback}${proxy ? `, /v1 -> ${proxy}` : ''}; ` +
+        `files origin ${filesOrigins.join(' ') || 'none'}${cspReportLog ? `; CSP reports to ${cspReportLog}` : ''})`,
     );
   });
+  // the runtime image runs this as PID 1: stop at once on `docker stop`
+  for (const signal of /** @type {const} */ (['SIGTERM', 'SIGINT'])) {
+    process.on(signal, () => {
+      server.closeAllConnections();
+      server.close(() => process.exit(0));
+    });
+  }
 }

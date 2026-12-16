@@ -64,10 +64,12 @@ Until these exist, the app runs only in Expo Go. They are the only thing blockin
       (trademark search, the app stores, a domain).
 - [ ] **Domain and business email** on it (F-03). Apple asks for a website and a domain email.
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
-- [ ] **D-U-N-S number** for the company (F-05). Free, but it can take weeks; **start this first**.
-- [ ] **Apple Developer Program**, organisation account (F-06): **$99 per year**. Needs the D-U-N-S number.
-- [ ] **Google Play Console**, organisation account (F-07): **$25 once**. When it exists, check whether Google asks for
-      a 14-day closed test with 12 testers; if it does, we plan those 14 days.
+- [x] **D-U-N-S number** for the company (F-05): done (the Apple organisation account exists, founder 2026-12-16).
+- [x] **Apple Developer Program**, organisation account (F-06): **exists** (founder 2026-12-16). Still to do: add me
+      (or the Expo account) to App Store Connect with the App Manager role when the first iPhone build is made.
+- [x] **Google Play Console**, organisation account (F-07): **exists** (founder 2026-12-16). Still to do: check whether
+      Google asks for a 14-day closed test with 12 testers (new personal accounts do; organisation accounts usually
+      not); if it does, we plan those 14 days; and give the release access for the first Android build.
 - [ ] **Expo account** (F-08): **free**. Invite me by giving me access, or send me the account name.
 - [ ] **Test phones** (F-02): one low-end Android phone, one older iPhone, a current phone of each kind. The app needs
       **iOS 16.4 or later** and **Android 7 or later**.
@@ -346,8 +348,8 @@ The lawyer and the pictures take the longest.
 
 | What | Cost | When |
 |---|---|---|
-| Apple Developer Program | $99 per year | Before the first iPhone build |
-| Google Play Console | $25 once | Before the first Android build |
+| Apple Developer Program | $99 per year | Done (exists) |
+| Google Play Console | $25 once | Done (exists) |
 | Expo | Free (paid plans only for signed over-the-air updates, decided at M6) | Now |
 | npm organisation (public packages) | Free | At launch |
 | Domain and business email | Domain and mail provider prices | Before the store accounts |

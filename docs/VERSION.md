@@ -139,6 +139,33 @@ What the Hindi, Spanish, French and German translators found after 0.8.1 (AUDIT 
   symbol with letters is isolated left to right (web and website). On an Arabic invoice, an English address line put
   its house number at the end ("Park Street, Kolkata 700016 1"): a line without Arabic letters keeps its own order.
 
+### Security
+
+The independent security review of 2026-12-16 (data input and output; AUDIT B.109,
+[security-review-2026-12.md](engineering/security-review-2026-12.md) section 6b):
+
+- **Outbound requests have a total deadline** (connect, headers and the whole body): a server dripping its answer can
+  no longer hold a webhook attempt or a Snipe-IT request (webhooks 10 s, Snipe-IT 30 s, `OUTBOUND_TIMEOUT_MS`). A
+  webhook is POSTed with no database transaction open; a timed-out attempt counts as a failed attempt (backoff,
+  auto-pause and the delivery log work as for any failure).
+- **The Snipe-IT importer stages a bounded amount:** rows cut to the page size, answers of at most 8 MiB, at most the
+  plan's import rows per kind of object, 1,000,000 records per run and, for all the organisation's unfinished runs
+  together, its file storage or 512 MiB (`SNIPEIT_MAX_STAGED_RECORDS`, `SNIPEIT_MAX_STAGED_BYTES`); a run past a limit
+  stops with a plain sentence (translated on the web); reading stops when a source sends the same page again.
+- **The virus scan rejects what it cannot check to the end:** clamd runs with `AlertExceedsMax` and
+  `AlertEncryptedArchive` (compose, CI; required on the Cloud server), so a file nested too deep or with too many parts
+  is rejected instead of marked clean; the web says the file could not be checked to the end. **An Office or
+  OpenDocument upload must be one** (its zip directory is read); a plain zip under such a name is refused.
+- **An upload link works once:** the presigned S3 upload signs `If-None-Match: *`, so a file cannot be replaced after
+  its virus scan (the bucket's CORS must allow the `if-none-match` header); the full data export leaves out (and lists
+  in `manifest.json`, `files.changed`) a file whose stored object changed after its scan.
+- **Photos lose their location and camera data (EXIF, GPS) by default** when the server processes them (the
+  orientation is applied); Settings > Organisation > Files and photos turns it off for organisations that need the
+  originals. The website says so.
+- The address check of webhooks and the importer also refuses the IPv4-compatible and IPv4-translated IPv6 forms
+  (`::/96`, `::ffff:0:0:0/96`). `pnpm audit --prod`: 5 moderate advisories in the phone's build tooling, not
+  reachable, not changed (majors outside their parents' ranges; see the review).
+
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 
 Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and German.

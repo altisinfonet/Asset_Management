@@ -132,7 +132,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     /**
      * The operator's currency exceptions, keeping the other rules as they are. The PUT replaces the whole list: read
      * and put back under the suites' lock, so another suite's rule added or removed meanwhile is never undone (AUDIT
-     * B.114).
+     * B.115).
      */
     async function setException(country: string, currency: string | null) {
       const { op } = await operator();

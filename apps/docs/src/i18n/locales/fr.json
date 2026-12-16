@@ -1,0 +1,116 @@
+{
+  "common": {
+    "docs": "Documentation",
+    "tagline": "Guides, documentation pour les développeurs et référence de l'API de {product}.",
+    "skipToContent": "Aller au contenu",
+    "website": "Site web",
+    "signIn": "Se connecter",
+    "englishOnly": "Cette page est en anglais. Les menus sont traduits ; les guides suivront dès qu'une traduction relue existera.",
+    "readInEnglish": "Lire en anglais"
+  },
+  "nav": {
+    "label": "Documentation",
+    "home": "Accueil",
+    "overview": "Vue d'ensemble",
+    "guides": "Guides d'utilisation",
+    "developers": "Développeurs",
+    "api": "Référence de l'API",
+    "changelog": "Nouveautés",
+    "menu": "Menu",
+    "sidebar": "Pages de cette section",
+    "language": "Langue"
+  },
+  "groups": {
+    "gettingStarted": "Premiers pas",
+    "assetsCustody": "Actifs et attributions",
+    "labelsScanning": "Étiquettes et scan",
+    "stockLicences": "Stock et licences",
+    "loansStocktakes": "Prêts et inventaires",
+    "reportsExports": "Rapports et exports",
+    "imports": "Imports",
+    "settingsAdmin": "Paramètres et administration",
+    "plansBilling": "Offres et facturation",
+    "securitySupport": "Sécurité et assistance",
+    "devStart": "Commencer ici",
+    "devBehaviour": "Comment l'API se comporte",
+    "devReference": "Référence et outils"
+  },
+  "toc": {
+    "title": "Sur cette page"
+  },
+  "pager": {
+    "label": "Page précédente et suivante",
+    "previous": "Précédent",
+    "next": "Suivant"
+  },
+  "search": {
+    "button": "Rechercher",
+    "shortcut": "Appuyez sur / ou Ctrl K pour rechercher",
+    "dialogTitle": "Rechercher dans la documentation",
+    "placeholder": "Rechercher dans les guides et la documentation développeurs",
+    "close": "Fermer",
+    "loading": "Recherche...",
+    "empty": "Aucun résultat pour « {query} ».",
+    "hint": "Saisissez au moins deux lettres.",
+    "unavailable": "La recherche n'est pas disponible ici : elle fonctionne sur le site construit (pnpm --filter @assettracker/docs build).",
+    "results": "Résultats"
+  },
+  "code": {
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyLabel": "Copier le code"
+  },
+  "heading": {
+    "anchor": "Lien vers cette section"
+  },
+  "theme": {
+    "label": "Thème",
+    "system": "Utiliser le réglage du système",
+    "light": "Clair",
+    "dark": "Sombre"
+  },
+  "home": {
+    "title": "Documentation de {product}",
+    "lead": "Des guides pas à pas pour les personnes qui gèrent {product}, et tout ce qu'un développeur doit savoir pour connecter un script ou un autre système.",
+    "guidesText": "Configurez votre organisation, importez vos appareils, imprimez des étiquettes, prêtez, réparez et comptez.",
+    "developersText": "Clés d'API, votre premier appel, erreurs, pagination, nouvelles tentatives, webhooks et limites de débit.",
+    "apiText": "Chaque opération de l'API REST avec ses paramètres, des exemples et un exemple curl.",
+    "changelogText": "Ce qui a changé dans {product}, version après version, en termes simples.",
+    "popular": "Guides les plus consultés",
+    "open": "Ouvrir"
+  },
+  "guides": {
+    "title": "Guides d'utilisation",
+    "lead": "Chaque guide a les mêmes parties : avant de commencer, des étapes numérotées, que faire en cas de problème, et des guides liés.",
+    "number": "Guide {number}"
+  },
+  "developers": {
+    "postman": "Collection Postman",
+    "postmanText": "Chaque opération sous forme de requête, dans un dossier par domaine. Importez-la dans Postman ou Insomnia, puis renseignez baseUrl et apiKey.",
+    "download": "Télécharger"
+  },
+  "api": {
+    "title": "Référence de l'API",
+    "lead": "Chaque opération de l'API REST de {product} : paramètres, permission requise, exemple de requête et de réponse, et un exemple curl à copier.",
+    "loading": "Chargement de la référence de l'API...",
+    "noScript": "La référence interactive nécessite JavaScript. La liste de toutes les opérations fonctionne sans.",
+    "failed": "La référence de l'API n'a pas pu être chargée. Rechargez la page ou utilisez la liste des opérations.",
+    "tryIt": "Il n'y a pas de bouton « Essayer » : l'API n'accepte pas les appels depuis l'adresse de ce site ; envoyez plutôt les exemples curl depuis votre ordinateur.",
+    "operations": "Toutes les opérations",
+    "operationsLead": "Chaque opération de l'API, par domaine. Chacune renvoie vers sa description complète.",
+    "downloadSpec": "Télécharger le contrat (OpenAPI 3.1, JSON)",
+    "count": "Opérations"
+  },
+  "changelog": {
+    "developers": "Les changements de l'API figurent dans le journal des modifications de l'API."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "text": "La page demandée n'existe pas ou a été déplacée. Recherchez dans la documentation ou repartez de la page d'accueil.",
+    "home": "Accueil de la documentation"
+  },
+  "footer": {
+    "copyright": "Documentation de {product}",
+    "support": "Assistance : {email}"
+  }
+}

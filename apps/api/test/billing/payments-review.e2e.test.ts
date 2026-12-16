@@ -213,7 +213,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
   /**
    * The sweep of unfinished sign-ups 8 days ahead, for THIS row only. Unscoped, a clock moved 8 days ahead takes every
    * paid creation of the shared database that is not claimed yet: prices.e2e's "Create an organisation" was paid and
-   * swept before its claim, and answered 400 payment-verification-failed (CI, 2026-12-16, PgBouncer; AUDIT B.114).
+   * swept before its claim, and answered 400 payment-verification-failed (CI, 2026-12-16, PgBouncer; AUDIT B.115).
    */
   const sweepOnly = (subId: string) =>
     app.get(UnfinishedSignupsSweep).run(new Date(Date.now() + 8 * DAY), { only: [subId] });
@@ -366,7 +366,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     ).toBeNull();
   });
 
-  it('1: a sweep limited to some rows (`only`) leaves every other paid creation alone, even 8 days ahead (AUDIT B.114)', async () => {
+  it('1: a sweep limited to some rows (`only`) leaves every other paid creation alone, even 8 days ahead (AUDIT B.115)', async () => {
     const paidCreation = async (label: string) => {
       const email = newEmail(label);
       const started = await engine.startCheckout({
@@ -407,7 +407,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     const url = `/v1/billing/webhooks/${added.body.id}`;
     const statuses: number[] = [];
     // fresh addresses: the per-address limit is counted in the shared throttle table, and fixed ones (203.0.113.70-75)
-    // reached it after six runs within one window (429, AUDIT B.114)
+    // reached it after six runs within one window (429, AUDIT B.115)
     for (let i = 0; i < 4; i++) {
       const res = await app.inject({
         method: 'POST',

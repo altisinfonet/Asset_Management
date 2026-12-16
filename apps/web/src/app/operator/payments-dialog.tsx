@@ -19,6 +19,7 @@ import { Input, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
+import { countryName } from '@/lib/country';
 import { uiErrorText } from '@/lib/error-text';
 import { formatPrice, moneyExample, moneyProblemText, parseMoney } from '@/lib/money';
 import {
@@ -31,6 +32,41 @@ import {
 
 const CODE = /^\d{6}$/;
 /** An amount typed in rupees ("1750", "1,750.50") as paise; undefined when it is not one. */
+/**
+ * 0.8.3 (ED-88 amendment): the evidence of the customer's location of a payment: the billing details' country, the
+ * client address's country, the card's country, and what was decided (marked when the pieces disagree).
+ */
+function PaymentLocation({ location }: { location: NonNullable<OperatorPayment['location']> }) {
+  const { t, locale } = useI18n();
+  const unknown = t('operatorRefunds.locationUnknown');
+  const country = (code: string | null) => (code ? countryName(code, locale) : unknown);
+  const card = location.card_country
+    ? countryName(location.card_country, locale)
+    : location.card_international
+      ? t('operatorRefunds.cardAbroad')
+      : unknown;
+  return (
+    <span
+      className="text-sm text-muted"
+      data-testid="operator-payment-location"
+      data-mismatch={location.mismatch ? 'true' : 'false'}
+    >
+      {t('operatorRefunds.location', {
+        billing: country(location.billing_country),
+        ip: country(location.ip_country),
+        card,
+        decided: t(`operatorRefunds.decided.${location.decided}`),
+        basis: location.basis,
+      })}
+      {location.mismatch ? (
+        <span className="ms-1 font-medium text-danger-text">
+          {t('operatorRefunds.locationMismatch')}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function amountInMinor(value: string, currency: string, locale: string): number | undefined {
   // in the operator's regional format (0.8.2): "1.750,50" in de-DE, "1,750.50" in en-IN
   const money = parseMoney(value, currency, locale);
@@ -172,6 +208,11 @@ function PaymentList({
                       plan: t(`operatorPlan.plans.${p.plan}`),
                       interval: t(`operatorPlan.subscription.interval.${p.interval}`),
                     })}
+                    {p.status === 'refused' ? (
+                      <Badge tone="danger" className="ms-2" data-testid="operator-payment-refused">
+                        {t('operatorRefunds.refused')}
+                      </Badge>
+                    ) : null}
                   </span>
                   <span className="text-sm text-muted">
                     {[
@@ -183,6 +224,7 @@ function PaymentList({
                       .filter(Boolean)
                       .join(' · ')}
                   </span>
+                  {p.location ? <PaymentLocation location={p.location} /> : null}
                   {p.refunded_amount > 0 ? (
                     <span className="text-sm text-muted" data-testid="operator-payment-refunded">
                       {t('operatorRefunds.refundedSoFar', {

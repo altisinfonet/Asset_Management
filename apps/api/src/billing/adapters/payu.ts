@@ -406,6 +406,8 @@ export class PayuAdapter implements PaymentProviderAdapter {
           : category.startsWith('domestic')
             ? false
             : null;
+    // 0.8.3: PayU names no country; a domestic card, UPI or a bank mandate is Indian
+    const cardCountry = international === false ? 'IN' : null;
     const mandate: MandateResult | null =
       status === 'paid' && source === 'sist' && mihpayid && MIHPAYID.test(mihpayid)
         ? {
@@ -422,6 +424,7 @@ export class PayuAdapter implements PaymentProviderAdapter {
                     : null,
             status: 'active',
             international,
+            cardCountry,
           }
         : null;
     return {
@@ -436,6 +439,7 @@ export class PayuAdapter implements PaymentProviderAdapter {
           : null,
       mandate,
       international,
+      cardCountry,
     };
   }
 

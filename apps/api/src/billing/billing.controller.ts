@@ -12,7 +12,14 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { Authenticated, CurrentAuth, RequirePermission, type AuthContext } from '../auth/index.js';
+import {
+  Authenticated,
+  Client,
+  type ClientInfo,
+  CurrentAuth,
+  RequirePermission,
+  type AuthContext,
+} from '../auth/index.js';
 import { ZodValidationPipe } from '../platform/index.js';
 // [ORG-INTL] ED-86: billing details for any country (India unchanged)
 import { billingDetailsSchema, type BillingDetailsBody } from './billing-details.js';
@@ -117,6 +124,7 @@ export class BillingController {
   checkout(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(planCheckoutSchema)) body: z.infer<typeof planCheckoutSchema>,
+    @Client() client: ClientInfo,
   ) {
     return this.plans.checkout(
       auth,
@@ -125,6 +133,7 @@ export class BillingController {
       body.phone,
       body.method,
       body.provider_id,
+      client.ip,
     );
   }
 
@@ -151,8 +160,9 @@ export class BillingController {
   approveRenewal(
     @CurrentAuth() auth: AuthContext,
     @Body(new ZodValidationPipe(approveRenewalSchema)) body: z.infer<typeof approveRenewalSchema>,
+    @Client() client: ClientInfo,
   ) {
-    return this.plans.approveRenewal(auth, body?.method, body?.provider_id);
+    return this.plans.approveRenewal(auth, body?.method, body?.provider_id, client.ip);
   }
 
   @Get('invoices')

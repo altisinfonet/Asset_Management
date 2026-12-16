@@ -12,7 +12,7 @@ import { ROUTING_COUNTRY, setCurrencyRules } from './support.js';
  * The suite's own currency and "countries": the e2e files share one database and run side by side, so this suite
  * never prices a real currency (other suites pay in INR; their countries would move to USD, EUR or GBP once those had
  * prices). XBB is an ISO 4217 code for a bond-market unit nobody prices; the countries are user-assigned codes of the
- * suites' one registry (AUDIT B.114: XJ was plan-currency's paying country too, and this suite's rule and its removal
+ * suites' one registry (AUDIT B.115: XJ was plan-currency's paying country too, and this suite's rule and its removal
  * in afterAll took plan-currency's XJ -> XBC away while it ran).
  */
 const CUR = 'XBB';
@@ -114,7 +114,7 @@ describe.skipIf(!dbEnabled)(`the public price list (0.8.1; ${mode})`, () => {
   it('is cached for 5 minutes with a weak ETag; If-None-Match answers 304 with no body', async () => {
     // the answer lists every priced currency, and the suites beside this one add and remove theirs (XTS, XBC): when
     // the list changed between the two requests, the second has another tag and is answered in full; asked again
-    // (AUDIT B.114). An unchanged tag answered 200 still fails.
+    // (AUDIT B.115). An unchanged tag answered 200 still fails.
     let first;
     let etag = '';
     let again;

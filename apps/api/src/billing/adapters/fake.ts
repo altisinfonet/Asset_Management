@@ -42,8 +42,13 @@ export const fakeProviderControl: {
   checkout: 'paid' | 'browser';
   /** AUDIT B.102: whether a pending renewal charge can still be stopped (`cancelCharge`). */
   chargeCancel: 'cancelled' | 'not_cancellable';
-  /** GST rule of 2026-12-15: the payer's card is reported as issued outside India. */
-  international: boolean;
+  /**
+   * GST rule of 2026-12-15: the payer's card is reported as issued outside India (true), in India (false), or not
+   * reported (null, the default since 0.8.3). UPI AutoPay is always reported Indian.
+   */
+  international: boolean | null;
+  /** 0.8.3: the card's issuing country the fake names (null: none, the default). */
+  cardCountry: string | null;
   /** Test helper: the payer pays the order of a `browser` checkout; answers the payment id. */
   payByOrder(orderId: string, opts?: { amount?: number | null }): string;
 } = {
@@ -57,7 +62,8 @@ export const fakeProviderControl: {
   cancelledMandates: [],
   checkout: 'paid',
   chargeCancel: 'cancelled',
-  international: false,
+  international: null,
+  cardCountry: null,
   payByOrder(orderId, opts = {}) {
     const found = [...fakeProviderControl.payments.values()].find(
       (p) => p.providerOrderId === orderId,
@@ -124,6 +130,10 @@ export class FakeAdapter implements PaymentProviderAdapter {
   }
 
   async createCheckout(req: CheckoutRequest): Promise<CheckoutStart> {
+    // UPI AutoPay is Indian; a card is what the test set
+    const upi = req.method === 'upi';
+    const international = upi ? false : fakeProviderControl.international;
+    const cardCountry = upi ? 'IN' : fakeProviderControl.cardCountry;
     const providerPaymentId = `fakepay_${randomUUID().replace(/-/g, '')}`;
     const providerOrderId = `fakeorder_${randomUUID().replace(/-/g, '')}`;
     const mandate = req.mandate
@@ -133,7 +143,8 @@ export class FakeAdapter implements PaymentProviderAdapter {
           method: req.method === 'upi' ? ('upi' as const) : ('card' as const),
           label: req.method === 'upi' ? 'Test UPI AutoPay (fake)' : 'Test card ending 4242',
           status: 'active' as const,
-          international: fakeProviderControl.international,
+          international,
+          cardCountry,
         }
       : null;
     const browser = fakeProviderControl.checkout === 'browser';
@@ -145,7 +156,8 @@ export class FakeAdapter implements PaymentProviderAdapter {
       currency: req.currency,
       failureReason: null,
       mandate,
-      international: fakeProviderControl.international,
+      international,
+      cardCountry,
     });
     if (browser) {
       return {
@@ -165,7 +177,8 @@ export class FakeAdapter implements PaymentProviderAdapter {
       providerOrderId,
       providerPaymentId,
       mandate,
-      international: fakeProviderControl.international,
+      international,
+      cardCountry,
     };
   }
 

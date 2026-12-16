@@ -15,6 +15,7 @@
     "pricing": "Precios",
     "security": "Seguridad",
     "help": "Ayuda",
+    "docs": "Documentación",
     "contact": "Contacto"
   },
   "theme": {
@@ -426,7 +427,10 @@
     "breadcrumb": "Ruta de navegación",
     "moreGuides": "Más guías",
     "previous": "Anterior: {title}",
-    "next": "Siguiente: {title}"
+    "next": "Siguiente: {title}",
+    "movedTitle": "Las guías se han trasladado",
+    "movedText": "Las guías están ahora en el sitio de documentación de {product}, junto con la documentación para desarrolladores y la referencia de la API.",
+    "movedLink": "Abrir las guías"
   },
   "contact": {
     "metaTitle": "Contacto",

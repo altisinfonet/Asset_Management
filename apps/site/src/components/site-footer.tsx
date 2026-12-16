@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { appLinks, siteConfig } from '@site/config';
 import { getTranslator, type SiteLanguage } from '@/i18n';
+import { docsEnabled, guidesHref } from '@/lib/docs-links';
 import { LanguageLinks } from './language-switcher';
 import { LogoMark } from './logo-mark';
 
@@ -59,7 +60,11 @@ export function SiteFooter({ lang }: { lang: SiteLanguage }) {
             <ul className="mt-3 flex flex-col gap-2">
               {column.links.map((link) => (
                 <li key={link.key}>
-                  {link.external ? (
+                  {link.key === 'help' && docsEnabled() ? (
+                    <a href={guidesHref(lang)} className="text-sm text-muted hover:text-text">
+                      {t('header.docs')}
+                    </a>
+                  ) : link.external ? (
                     <a href={link.href} className="text-sm text-muted hover:text-text">
                       {label(link.key)}
                     </a>

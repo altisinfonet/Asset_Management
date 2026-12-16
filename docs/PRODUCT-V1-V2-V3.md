@@ -92,7 +92,7 @@ of v1 [plan 5.4]; v2 multi-company uses the `company_id` column that v1 already 
 agent's software inventory [plan 5.4]; v3 SaaS discovery and reclamation build on v2 licence compliance; the v3 EU
 region is a second "cell", which v1 prepared by mapping every organisation to a cell from day one [plan 6.1, D2].
 
-### 1.3 Where v1 stands today (2026-12-07)
+### 1.3 Where v1 stands today (2026-12-07; see the note below for 2026-12-16)
 
 | Milestone                                | What it delivers                                                                     | Status                                                                                                                                |
 | ---------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -105,6 +105,13 @@ region is a second "cell", which v1 prepared by mapping every organisation to a 
 
 Story counts per milestone: M1 63 · M2 63 · M3 22 · M4 25 · M5 27 · M6 21 (plus 17 for the postponed Self-hosted
 edition) [PLAN-OVERVIEW 1].
+
+**Update 2026-12-16.** Since this table, v1 grew by plan decision 37 (2026-12-15, an international product): six
+languages, prices per currency, billing details for any country, the organisation's country, week and financial year,
+several payment providers and our own GST invoices (0.7.0-0.8.2). M5 is complete and most of M6's product work is
+built; what remains of M6 is mostly the live Cloud service, monitoring, the external penetration test, SSO and the app
+stores. Current details: [STATUS.md](STATUS.md). Moved from v2 into v1: V2-L6 (languages), the multi-currency part of
+V2-E3, V2-E4 (straight-line depreciation, already a v1 Should) and the alerts of V2-E8.
 
 ---
 
@@ -955,7 +962,7 @@ F-07, F-08, F-30); store-readiness check 🟡 0.3.6 (`M3-QA-02`); "please update
 **S1. The web app itself** — Must · ✅ 0.1.0 (`M1-WEB-01`, `M1-WEB-02`, `M1-WEB-10`, `M1-WEB-11`)
 
 - **What:** sidebar, keyboard shortcuts, light, dark and system theme, automatic accessibility checks in both themes,
-  all text ready for translation (English only, as planned) [P4, D17]. Built as plain files with no special server
+  all text ready for translation [P4]; since 0.8.0-0.8.2 in six languages (plan decision 37, which supersedes D17). Built as plain files with no special server
   [plan 6.2].
 
 **S2. User guides** — Must · ✅ drafts 0.2.7, more added through 0.4.0 (`M2-DOC-01`)
@@ -1366,14 +1373,17 @@ decided).
 - **What:** purchase price plus repairs and maintenance plus licences, per asset, rolled up.
 - **Why:** table-stakes [matrix 7.6]; v1 stores the purchase cost and repair costs.
 
-**V2-E3. Multi-currency, ledger (GL) codes and cost centres** — Must
+**V2-E3. Multi-currency, ledger (GL) codes and cost centres** — Must · 🟡 **multi-currency part moved into v1** (plan
+decision 37): every amount keeps its own currency (since 0.2.11), the organisation's currency of costs, plan prices per
+currency and the customer's currency (0.8.0). **Ledger codes and cost centres remain v2.**
 
 - **What:** amounts in several currencies, accounting codes, and cost centres or departments for allocation.
 - **Why:** differentiator [matrix 7.3]; basic cost-centre tagging comes before full showback (v3) [plan 4 M7].
 - **How it would be built:** money is already stored as minor units plus a currency code, with an organisation base
   currency, from v1 [plan 7.2]; `CostCenter` / `Department` records [plan 7.1].
 
-**V2-E4. Straight-line depreciation** — Must (a v1 Should, `M5-RPT-04`)
+**V2-E4. Straight-line depreciation** — Must (a v1 Should, `M5-RPT-04`) · ✅ **done in v1** (M5, the book value and the
+depreciation report; "depreciated this financial year" with the organisation's financial year since 0.8.0)
 
 **V2-E5. Other depreciation methods** — Should [plan 5.2]
 
@@ -1388,8 +1398,8 @@ decided).
 
 **V2-E7. Vendor contacts and documents** — Should [plan 5.2 row 7.4]
 
-**V2-E8. Warranty alerts and warranty reports** — Should [plan 5.2 row 7.5] (the backlog brings the alerts into M5;
-see section 8.2)
+**V2-E8. Warranty alerts and warranty reports** — Should [plan 5.2 row 7.5] · 🟡 **alerts done in v1** (M5, as the
+backlog planned; see section 8.2); warranty reports remain v2
 
 **V2-E9. Lease tracking** — Should [matrix 2.12]
 
@@ -1578,7 +1588,10 @@ v2)
 
 **V2-L5. SOC 2 Type I complete, Type II window running** — Must (exit criterion) [D15]
 
-**V2-L6. Three or four more languages** — no priority given; English only until then [D17]
+**V2-L6. Three or four more languages** — ✅ **moved into v1 and done** (founder decision 2026-12-15, plan decision 37):
+six languages (English, Hindi, Spanish, French, German, Arabic with right-to-left layouts) in the web app, phone app,
+e-mails, invoices and website, as beta drafts until native-speaker review (0.8.0-0.8.2;
+[INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md)). D17 (English only in v1) is superseded.
 
 #### M. Labels and register data
 
@@ -2065,7 +2078,7 @@ Every feature → its version. For v1, the status today and the area code from s
 2. **Pull discovery forward?** Only if more than half of the design partners say it blocks a purchase [D9].
 3. **Promise offline mode?** Validate offline needs with beta customers before committing [risk 8, val 6].
 4. **MSP console:** a Could until 5 MSP interviews or a beta signal show demand [D6].
-5. **Which 3-4 languages first** in v2 [D17].
+5. ~~**Which 3-4 languages first** in v2 [D17].~~ Answered 2026-12-15: six languages in v1 (plan decision 37).
 6. **Importer formats:** Lansweeper and Freshservice exports are unverified; check before promising the v2 importers
    [plan 10 item 1].
 7. **Plan placement of v2 features 8.2 is silent on:** offline app, licence compliance, kits, components, requests

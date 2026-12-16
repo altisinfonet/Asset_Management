@@ -131,6 +131,8 @@ export type CheckoutStart =
       mandate: MandateResult | null;
       /** GST rule of 2026-12-15: as {@link ProviderPayment.international}. */
       international?: boolean | null;
+      /** 0.8.3: as {@link ProviderPayment.cardCountry}. */
+      cardCountry?: string | null;
     }
   /** The browser must pay at the provider; the server verifies the answer before anything changes. */
   | {
@@ -151,6 +153,8 @@ export interface MandateResult {
    * say (null/absent: treated as Indian). The renewals on this mandate follow it.
    */
   international?: boolean | null;
+  /** 0.8.3: the saved card's issuing country when the provider names it (`IN` for UPI); see ProviderPayment. */
+  cardCountry?: string | null;
 }
 
 /** The browser's answer after paying, as the provider's checkout handed it over (Razorpay: three `razorpay_*`). */
@@ -170,6 +174,11 @@ export interface ProviderPayment {
    * no GST), in India (false), or does not say (null/absent: treated as Indian, GST charged).
    */
   international?: boolean | null;
+  /**
+   * 0.8.3 (location evidence, ED-88 amendment): the issuing country of the card when the provider names it (Cashfree's
+   * `card_country`), `IN` for UPI, an Indian card or account; null/absent when not named. Read with `international`.
+   */
+  cardCountry?: string | null;
 }
 
 export interface ChargeRequest {

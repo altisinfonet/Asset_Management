@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Placeholder mark until the real logo is decided (F-15); same drawing as src/components/logo-mark.tsx. -->
+  <rect width="32" height="32" rx="8" fill="#0F766E"/>
+  <g fill="#FFFFFF">
+    <path fill-rule="evenodd" d="M7 7h8v8H7zm2 2v4h4V9z"/>
+    <path fill-rule="evenodd" d="M17 7h8v8h-8zm2 2v4h4V9z"/>
+    <path fill-rule="evenodd" d="M7 17h8v8H7zm2 2v4h4v-4z"/>
+    <rect x="17" y="17" width="3" height="3" rx="0.5"/>
+    <rect x="22" y="17" width="3" height="3" rx="0.5"/>
+    <rect x="19.5" y="19.5" width="3" height="3" rx="0.5"/>
+    <rect x="17" y="22" width="3" height="3" rx="0.5"/>
+    <rect x="22" y="22" width="3" height="3" rx="0.5"/>
+  </g>
+</svg>

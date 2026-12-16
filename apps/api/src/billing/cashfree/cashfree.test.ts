@@ -4,7 +4,12 @@ import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import { OutboundPolicy } from '../../outbound/index.js';
 import { VerificationError } from '../adapters/adapter.js';
-import { CashfreeAdapter, cardInternational, cashfreePhone } from '../adapters/cashfree.js';
+import {
+  CashfreeAdapter,
+  cardCountryOf,
+  cardInternational,
+  cashfreePhone,
+} from '../adapters/cashfree.js';
 import { CASHFREE_API_VERSION, CashfreeApi, CashfreeError } from './cashfree-api.js';
 import { timestampMs, verifyWebhookSignature, webhookSignature } from './signatures.js';
 
@@ -309,8 +314,10 @@ describe('the Cashfree adapter: Subscriptions with an ON_DEMAND plan, recorded f
         label: 'Visa ending 1111',
         status: 'active',
         international: null,
+        cardCountry: null,
       },
       international: null,
+      cardCountry: null,
     });
   });
 
@@ -642,6 +649,15 @@ describe('the Cashfree adapter: Subscriptions with an ON_DEMAND plan, recorded f
     expect(cardInternational({ payment_group: 'card', payment_method: { card: {} } })).toBeNull();
     expect(cardInternational({ payment_group: 'upi', payment_method: { upi: {} } })).toBe(false);
     expect(cardInternational(null)).toBeNull();
+    // 0.8.3: the country itself is location evidence (India's alpha-3 read as IN; UPI is Indian)
+    expect(
+      cardCountryOf({ payment_group: 'card', payment_method: { card: { card_country: 'US' } } }),
+    ).toBe('US');
+    expect(
+      cardCountryOf({ payment_group: 'card', payment_method: { card: { card_country: 'IND' } } }),
+    ).toBe('IN');
+    expect(cardCountryOf({ payment_group: 'upi', payment_method: { upi: {} } })).toBe('IN');
+    expect(cardCountryOf({ payment_group: 'card', payment_method: { card: {} } })).toBeNull();
   });
 
   it('tests the connection and keeps the RBI automatic-debit limit for INR only', async () => {

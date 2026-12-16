@@ -914,6 +914,7 @@ export class SignupService implements SignupResumer {
           createdBy: 'signup',
           method: opts.method ?? null,
           providerId: opts.providerId ?? null,
+          clientIp: client.ip,
         });
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         paid = started.subscription;
@@ -1080,6 +1081,7 @@ export class SignupService implements SignupResumer {
           createdBy: `in_app:${email}`,
           method: input.method ?? null,
           providerId: input.provider_id ?? null,
+          clientIp: client.ip,
         });
         if (started.status === 'pending') return { paymentRequired: started.checkout };
         paid = started.subscription;

@@ -61,7 +61,7 @@ export class UnfinishedSignupsSweep {
   /**
    * `only` limits the run to these subscriptions (row ids), like `runRenewals` and `expireCheckouts`: a run with a
    * clock moved days ahead otherwise takes EVERY paid creation of the database that is not claimed yet, including one
-   * paid a moment ago whose creation is about to claim it (AUDIT B.114).
+   * paid a moment ago whose creation is about to claim it (AUDIT B.115).
    */
   async run(now: Date = new Date(), opts: { only?: string[] } = {}): Promise<SweepOutcome[]> {
     const before = new Date(

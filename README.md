@@ -211,3 +211,11 @@ Developer reference (setup per OS, ports, e2e modes, troubleshooting):
 [`docs/engineering/developer-guide.md`](docs/engineering/developer-guide.md); threat model:
 [`docs/engineering/threat-model.md`](docs/engineering/threat-model.md); decisions:
 [`docs/adr/`](docs/adr/README.md).
+
+## Third-party notices
+
+- **IP to Country Lite** by DB-IP: [IP Geolocation by DB-IP](https://db-ip.com), licensed under
+  [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/). Used
+  offline, unmodified, to find the country of a payer's IP address as location evidence of a payment (0.8.3,
+  [docs/engineering/payments.md](docs/engineering/payments.md) section 6b). The file is not in the repository: the
+  operator downloads it with `node scripts/ops/ip-country-update.mjs` and sets `IP_COUNTRY_DB`.

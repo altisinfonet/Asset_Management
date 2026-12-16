@@ -3,13 +3,13 @@ import {
   SUPPORT_EMAIL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
-  guidesIndexUrl,
+  helpGuidesIndexUrl,
   type SupportCategory,
 } from '@assettracker/schemas';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { i18n as translator, useI18n } from '@/i18n';
-import { configuredSiteUrl } from '@/lib/config';
+import { configuredDocsUrl, configuredSiteUrl } from '@/lib/config';
 import { isOffline, problemOf } from '@/lib/problem';
 import type { SupportRequest } from '@/lib/support-api';
 import { Segmented } from '@/ui/controls';
@@ -75,14 +75,17 @@ export function HelpScreen({
   onSend,
   onBack,
   openLink = (url: string) => void Linking.openURL(url).catch(() => undefined),
-  guidesUrl = guidesIndexUrl(configuredSiteUrl()),
+  guidesUrl = helpGuidesIndexUrl({ siteUrl: configuredSiteUrl(), docsUrl: configuredDocsUrl() }),
 }: {
   /** The signed-in person's email: where support replies. */
   email: string | null;
   onSend: (input: { category: SupportCategory; message: string }) => Promise<SupportRequest>;
   onBack: () => void;
   openLink?: (url: string) => void;
-  /** The guide index on the public website (`EXPO_PUBLIC_SITE_URL` or the Cloud website, `/help/`). */
+  /**
+   * The guide index: the documentation site's `/guides/` (`EXPO_PUBLIC_DOCS_URL` or CLOUD_DOCS_URL, ADR 0013), else
+   * the public website's `/help/` (`EXPO_PUBLIC_SITE_URL` or the Cloud website).
+   */
   guidesUrl?: string;
 }) {
   const t = useTheme();

@@ -1,0 +1,40 @@
+{
+  "name": "@assettracker/docs",
+  "version": "0.8.2",
+  "private": true,
+  "description": "Public documentation site (Next.js 16 static export, docs.<domain>): the user guides of docs/guides, the developer docs of docs/developers, the API reference of docs/engineering/openapi.yaml (Redoc) and the customer changelog, with Pagefind search. Settings in docs.config.ts, texts in src/i18n",
+  "scripts": {
+    "predev": "node scripts/prepare-assets.mjs",
+    "dev": "next dev --port 3006",
+    "prebuild": "node scripts/prepare-assets.mjs",
+    "build": "next build && node scripts/build-search-index.mjs",
+    "lint": "eslint . && node ../../scripts/ci/i18n-check.mjs --set docs && node ../../scripts/ci/rtl-check.mjs --set docs",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "serve": "node scripts/serve-static.mjs out --port=3006"
+  },
+  "dependencies": {
+    "@assettracker/ui-tokens": "workspace:*",
+    "@fontsource-variable/inter": "5.3.0",
+    "marked": "18.2.1",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
+    "pagefind": "1.6.0",
+    "postcss": "8.5.33",
+    "redoc": "2.5.4",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0",
+    "yaml": "2.9.1"
+  }
+}

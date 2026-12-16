@@ -1,0 +1,314 @@
+@import 'tailwindcss';
+
+/* The app's design tokens (packages/ui-tokens): Tailwind theme with light defaults, then the light/dark variables. */
+@import '@assettracker/ui-tokens/tailwind-theme.css';
+@import '@assettracker/ui-tokens/tokens.css';
+@import './fonts.css';
+
+/* Larger display size for the page titles (the app's type scale stops at 3xl), as on the website. */
+@theme static {
+  --text-4xl: 36px;
+  --text-4xl--line-height: 44px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 80px;
+  }
+
+  body {
+    background: var(--color-bg);
+    color: var(--color-text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-text);
+  }
+}
+
+@layer components {
+  /* Soft primary glow behind the home page's title, from theme tokens (follows light and dark). */
+  .hero-glow {
+    background:
+      radial-gradient(
+        ellipse 70% 60% at 50% 0%,
+        color-mix(in srgb, var(--color-primary) 14%, transparent),
+        transparent 70%
+      ),
+      var(--color-bg);
+  }
+
+  /* Rendered Markdown: the guides, the developer pages and the changelog. */
+  .prose {
+    font-size: 16px;
+    line-height: 26px;
+    overflow-wrap: break-word;
+  }
+  .prose > * + * {
+    margin-top: 1em;
+  }
+  .prose h2 {
+    margin-top: 2em;
+    font-size: var(--text-2xl);
+    line-height: var(--text-2xl--line-height);
+    font-weight: 600;
+  }
+  .prose h3 {
+    margin-top: 1.6em;
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+    font-weight: 600;
+  }
+  .prose h4 {
+    margin-top: 1.4em;
+    font-weight: 600;
+  }
+  .prose a {
+    color: var(--color-primary-text);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose .heading-anchor {
+    margin-inline-start: 0.25em;
+    color: var(--color-muted);
+    text-decoration: none;
+    opacity: 0;
+  }
+  .prose h2:hover .heading-anchor,
+  .prose h3:hover .heading-anchor,
+  .prose h4:hover .heading-anchor,
+  .prose .heading-anchor:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .prose .heading-anchor {
+      opacity: 0.6;
+    }
+  }
+  .prose ul,
+  .prose ol {
+    padding-inline-start: 1.5em;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose li + li {
+    margin-top: 0.35em;
+  }
+  .prose li > ul,
+  .prose li > ol {
+    margin-top: 0.35em;
+  }
+  .prose code {
+    font-family: var(--font-mono);
+    font-size: 0.875em;
+    background: var(--color-sunken);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.3em;
+  }
+  .prose .code-block {
+    position: relative;
+  }
+  .prose pre {
+    overflow-x: auto;
+    background: var(--color-sunken);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    padding: 12px 16px;
+    padding-inline-end: 80px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .prose pre code {
+    background: none;
+    padding: 0;
+    font-size: inherit;
+  }
+  .prose .copy-button {
+    position: absolute;
+    top: 8px;
+    inset-inline-end: 8px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    color: var(--color-text);
+    padding: 2px 10px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .prose .copy-button:hover {
+    background: var(--color-bg);
+  }
+  .prose .copy-button[data-done] {
+    color: var(--color-success-text);
+    border-color: var(--color-success-text);
+  }
+  .prose img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+  .prose blockquote {
+    border-inline-start: 3px solid var(--color-primary);
+    padding-inline-start: 1em;
+    color: var(--color-muted);
+  }
+  .prose hr {
+    border-color: var(--color-border);
+  }
+  .prose .table-wrap {
+    overflow-x: auto;
+  }
+  .prose table {
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 20px;
+  }
+  .prose th,
+  .prose td {
+    border: 1px solid var(--color-border);
+    padding: 6px 10px;
+    text-align: start;
+    vertical-align: top;
+  }
+  .prose th {
+    background: var(--color-sunken);
+    font-weight: 600;
+  }
+
+  /* Code is always written left to right, also on an Arabic page. */
+  .prose pre,
+  .prose code {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  /* The search dialog. */
+  .search-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-scrim) 55%, transparent);
+  }
+  .search-excerpt mark {
+    background: var(--color-primary-subtle);
+    color: var(--color-primary-text);
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+
+  /*
+   * Redoc (the API reference) in the site's colours. Redoc takes its theme from src/components/api-reference.tsx;
+   * these rules cover what its theme does not reach (form controls, the search box, the sample tabs) so the
+   * reference reads well in light and dark and its texts keep the WCAG contrast.
+   */
+  .api-reference {
+    color: var(--color-text);
+  }
+  .api-reference .redoc-wrap {
+    background: var(--color-bg);
+  }
+  .api-reference .menu-content {
+    border-inline-end: 1px solid var(--color-border);
+  }
+  .api-reference .menu-content input,
+  .api-reference .search-input {
+    background: var(--color-surface);
+    color: var(--color-text);
+    border-color: var(--color-border-strong);
+  }
+  .api-reference .menu-content label span,
+  .api-reference .menu-content li > label {
+    color: var(--color-text);
+  }
+  .api-reference [role='search'] input::placeholder,
+  .api-reference .search-input::placeholder {
+    color: var(--color-muted);
+  }
+  .api-reference .api-content a {
+    color: var(--color-primary-text);
+  }
+  .api-reference .api-content table td,
+  .api-reference .api-content table th {
+    color: var(--color-text);
+  }
+  .api-reference .api-content h5 {
+    color: var(--color-muted) !important;
+  }
+  .api-reference .api-content h5 > span {
+    color: var(--color-text) !important;
+  }
+  .api-reference .property-name {
+    color: var(--color-text);
+  }
+  /* the code panel is dark in both schemes: its syntax colours keep 4.5:1 there */
+  .api-reference .token.boolean,
+  .api-reference .token.deleted {
+    color: #fca5a5 !important;
+  }
+  .api-reference [role='tab'][aria-selected='false'] {
+    color: #e5e9f0 !important;
+  }
+  .api-reference .api-content caption {
+    color: var(--color-muted) !important;
+  }
+  /* the selected sample tab is light (#e5e9f0) in both schemes */
+  .api-reference [role='tab'][aria-selected='true'].tab-success {
+    color: #166534 !important;
+  }
+  .api-reference [role='tab'][aria-selected='true'].tab-error {
+    color: #b91c1c !important;
+  }
+  .api-reference [role='tab'][aria-selected='true'].tab-redirect {
+    color: #92400e !important;
+  }
+  .api-reference [role='tab'][aria-selected='true'].tab-info {
+    color: #075985 !important;
+  }
+  /* Redoc's dropdowns (content type, OAuth flow; `sc-dtInlm`, see below) in the theme's surface colours */
+  .api-reference .sc-dtInlm {
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
+  }
+  .api-reference .sc-dtInlm label {
+    color: inherit !important;
+  }
+  .api-reference .api-content a[download] {
+    color: var(--color-primary-text) !important;
+    border-color: var(--color-primary-text) !important;
+  }
+  /*
+   * Redoc 2.5.4 writes a property's pattern in a fixed #0e7c86 (3.8:1 on the dark background): its styled component
+   * (`sc-bypJrT`, stable for the pinned version; the e2e axe check fails if an upgrade renames it) takes the theme's
+   * colour instead.
+   */
+  .api-reference .sc-bypJrT,
+  .api-reference .sc-fxwrCY,
+  .api-reference .sc-fUnMCh {
+    color: var(--color-primary-text) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -102,7 +102,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       fakeProviderControl.connection = 'ok';
       fakeProviderControl.phone = 'card';
       fakeProviderControl.checkout = 'paid';
-      fakeProviderControl.international = false;
+      // 0.8.3: the provider says nothing about the card (an Indian card outside INR is refused: payment-location.e2e)
+      fakeProviderControl.international = null;
+      fakeProviderControl.cardCountry = null;
     });
 
     const freeOrg = (label: string, on = app): Promise<TenantFixture> =>

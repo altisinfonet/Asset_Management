@@ -203,6 +203,17 @@ settles it here. A refund the provider later reports failed keeps its credit not
 dashboard. Audited as `operator.billing.payment_refunded` (amount, reason, provider, credit note; `failed` for a wrong
 code or a refusal).
 
+**Refused payments and the location evidence** (since 0.8.3, AUDIT B.114; [payments.md](payments.md) section 6b).
+**Payments...** also lists the payments refused for the customer's location, with a **Refused** badge: a payment not
+in INR made with a card or UPI issued in India (or, with no card country reported, from a billing or IP country of
+India). They were refunded in full automatically and have no invoice; there is nothing to refund. Under each payment
+(paid or refused) a **Location** line shows the billing country, the IP country (the client address when the checkout
+started), the card country the provider reported and the decision (India or abroad, and how it was decided); payments
+made before 0.8.3 have none. Each refusal is also in the **Audit log** as `operator.billing.payment_refunded` with
+`cause: location_mismatch`, the refusal (`card_issued_in_india` or `located_in_india`) and the evidence
+(`billing_country`, `ip_country`, `card_country`, `card_international`, `location`, `basis`, `mismatch`). API:
+`payments[]` of `GET /v1/operator/organisations/{id}/plan` (`status`: `paid` or `refused`; `location`).
+
 ## 6c. Payment providers (ED-85)
 
 **Payment providers** (in the console's menu) is where the payment companies that take our customers' payments are set
@@ -236,8 +247,9 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
 - **Automatic refunds** (since 0.8.1, AUDIT B.103) appear in an organisation's **Payments...** like yours, requested by
   `system`, and in the operator audit log (`payment_refunded` with `automatic: true` and the cause): a payment made
   after its checkout expired (24 hours, `BILLING_CHECKOUT_EXPIRY_HOURS`), a renewal debited after the customer cancelled,
-  the GST part of a payment made with a card from outside India, and a payment paid twice (`cause: paid_twice`, refunded
-  straight through the provider). One the provider refused or could not take is logged for you: refund it on the
+  the GST part of a payment made with a card from outside India, a payment paid twice (`cause: paid_twice`, refunded
+  straight through the provider), and since 0.8.3 a payment refused for the customer's location
+  (`cause: location_mismatch`, section 6a-1). One the provider refused or could not take is logged for you: refund it on the
   provider's dashboard.
 - **The availability list** (the routing rules; since 0.8.0, ED-88): an ordered list of rules (provider, currency,
   country; any = blank). A new checkout OFFERS the customer every enabled provider whose rule matches its currency and
@@ -293,6 +305,13 @@ here, not in the code, and a change needs no release ([payments.md section 3](pa
 **Sign-ups** (in the console's menu) shows the **funnel** card and the **Paid but unfinished sign-ups** (ED-81). The
 funnel counts, for the last 30 days: sign-ups started, emails verified, organisations created, paid checkouts, and how
 many of those organisations reached the first asset, 100 assets and the first labels.
+
+**Location mismatches** (since 0.8.3, AUDIT B.114): "Location mismatches in the last 30 days: N, of which refused: M": the
+payments of the last 30 days whose location evidence disagreed (the billing country against the card's country, or
+the billing country against the IP country when the provider reported no card), and how many of them were refused and
+refunded (a payment not in INR from a customer placed in India). Look at it monthly; the details are in each
+organisation's **Payments...** (section 6a-1). API: `location_mismatches` (`total`, `refused`) of
+`GET /v1/operator/funnel`.
 
 **A second Free organisation for someone** (plan decision 30): a verified email may create one Free organisation; any
 other needs a paid plan, for customers and in the console alike. There is no approval of a second Free organisation

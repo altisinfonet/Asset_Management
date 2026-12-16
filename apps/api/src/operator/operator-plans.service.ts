@@ -501,7 +501,11 @@ export class OperatorPlansService {
           from identity.signup_funnel f
           join identity.tenant_overview v on v.tenant_id = f.tenant_id
          where f.event = 'organisation_created' and f.at >= ${since}`;
-      return { events, activation };
+      // 0.8.3: payments whose location evidence disagreed (refused ones included)
+      const [mismatches] = await trx.$queryRaw<Array<{ n: number; refused: number }>>`
+        select count(*)::int as n, count(*) filter (where status = 'failed')::int as refused
+          from identity.billing_payment where location_mismatch and paid_at >= ${since}`;
+      return { events, activation, mismatches };
     });
     const of = (event: string) => counts.events.find((e) => e.event === event)?.n ?? 0;
     return {
@@ -515,6 +519,10 @@ export class OperatorPlansService {
         first_asset: counts.activation?.first_asset ?? 0,
         hundred_assets: counts.activation?.hundred_assets ?? 0,
         first_label_printed: counts.activation?.first_label_printed ?? 0,
+      },
+      location_mismatches: {
+        total: counts.mismatches?.n ?? 0,
+        refused: counts.mismatches?.refused ?? 0,
       },
     };
   }

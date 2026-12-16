@@ -26,7 +26,7 @@ export const siteViewport: Viewport = {
   ],
 };
 
-function headerLabels(lang: SiteLanguage): HeaderLabels {
+export function headerLabels(lang: SiteLanguage): HeaderLabels {
   const { t } = getTranslator(lang);
   return {
     nav: {
@@ -36,6 +36,7 @@ function headerLabels(lang: SiteLanguage): HeaderLabels {
       help: t('header.help'),
       contact: t('header.contact'),
     },
+    docs: t('header.docs'),
     navLabel: t('header.navLabel'),
     menuNavLabel: t('header.menuNavLabel'),
     menu: t('header.menu'),

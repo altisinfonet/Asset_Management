@@ -324,11 +324,41 @@ in India or in another country. A country typed into a form cannot prove that, s
   issued as an export and **the GST part is refunded at once** to the same card, with a credit note under **Invoices**.
   Your renewals on that card are then charged without GST.
 - Payments in another currency (US dollars, euros, ...) are only taken from cards issued outside India: no GST. UPI
-  AutoPay works in rupees only.
+  AutoPay works in rupees only. Since 0.8.3 a payment in another currency with an Indian card is refunded (see
+  [An Indian card pays in rupees with GST](#an-indian-card-pays-in-rupees-with-gst-since-083)).
 
 For a billing country outside India, **Billing details** says the same in one line (since 0.8.2): "GST is added when
 you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services
 without GST. Your own sales tax or VAT is not added."
+
+### An Indian card pays in rupees with GST (since 0.8.3)
+
+**Why.** If you are in India, Indian law says you pay GST, whatever country you type. A country typed into a form
+proves nothing on its own, so we look at what each payment shows: the country in **Billing details**, the country your
+internet connection comes from when you start the payment, and the country the payment company reports for your card.
+A card or UPI from India means you are in India: you pay in **rupees with GST**.
+
+**You chose another country and paid with an Indian card.** For example, you set United States in **Billing details**
+and paid the dollar price with a card issued in India. Then:
+
+- the payment is **refunded in full at once** to the same card (no invoice is issued);
+- your plan does **not** change;
+- the page says "Your card was issued in India, so this plan is billed in India in rupees with GST. Set India as the
+  billing country in Billing details and pay again." (If the payment company did not say where your card is from, but
+  your billing details or your connection are in India, it says "Your billing details or your connection place you in
+  India, so ...".)
+
+What to do: open **Billing details**, choose **India** (and your state), save, then choose the plan again. The prices
+are now in rupees + GST, and the same card pays them. If you really are outside India, pay with a card issued in your
+country.
+
+**A renewal with an Indian card on a plan not in rupees.** If your saved card turns out to be Indian and your plan is
+in another currency, we **never charge it automatically**. Before the renewal date you get **Approve your renewal**,
+which says why, and the plan page shows the same notice. Either set **India** in **Billing details** and choose the plan
+again (in rupees with GST), or approve the renewal with a card issued outside India. A renewal paid with an Indian card
+in another currency is refunded in full, like a first payment.
+
+We keep the countries we saw with each payment and on its invoice, as the tax rules require.
 
 ## If something goes wrong
 
@@ -356,6 +386,9 @@ without GST. Your own sales tax or VAT is not added."
 | You paid a payment page you had left open for more than a day | The page had expired: the money is refunded in full at once and your plan did not change. Choose the plan again. |
 | You cancelled and your bank still took the renewal | It is refunded in full at once, with a credit note under **Invoices**; your plan ends at the end of the paid period. |
 | A refund of the GST part right after paying | Your card was issued outside India: the payment is an export without GST (see [GST and payments from outside India](#gst-and-payments-from-outside-india)). |
+| "Your card was issued in India, so this plan is billed in India in rupees with GST. ..." | Your payment was refunded in full. Choose **India** in **Billing details** and pay again in rupees (see [An Indian card pays in rupees with GST](#an-indian-card-pays-in-rupees-with-gst-since-083)). |
+| "Your billing details or your connection place you in India, so ..." | The same: your payment was refunded; choose **India** in **Billing details** and pay again in rupees, or, if you are outside India, check your billing country and pay with a card from your country. |
+| **Approve your renewal** saying your saved card was issued in India | Your plan is not in rupees: choose **India** in **Billing details** and the plan again, or approve with a card issued outside India. |
 | **Plan payment failed** | Press **Pay now** in the summary within the 7 days. |
 | **Approve your renewal** | A yearly renewal (above ₹15,000) needs your approval: **Approve and pay** before the renewal date. |
 | "The contact field is required for recurring links", or **Pay by card** is greyed out | Enter a mobile number in **Billing details**, then pay again, or choose **UPI AutoPay**. |

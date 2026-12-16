@@ -420,6 +420,12 @@ const envSchema = z
      */
     BILLING_APPROVAL_LEAD_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     /**
+     * 0.8.3 (ED-88 amendment): the offline IP-to-country database of the location evidence of a payment, DB-IP's
+     * "IP to Country Lite" CSV (plain or .gz; CC BY 4.0, `scripts/ops/ip-country-update.mjs` downloads it). Unset: the
+     * client address's country is unknown and the card's country decides alone.
+     */
+    IP_COUNTRY_DB: z.string().min(1).optional(),
+    /**
      * The customer's country for routing and currency while it has no billing details (a sign-up, an organisation that
      * never entered them): the Cloud cell's country (ED-85). ISO 3166-1 alpha-2.
      */

@@ -28,6 +28,7 @@ export const en = {
     pricing: 'Pricing',
     security: 'Security',
     help: 'Help',
+    docs: 'Docs',
     contact: 'Contact',
   },
   theme: {
@@ -445,6 +446,10 @@ export const en = {
     moreGuides: 'More guides',
     previous: 'Previous: {title}',
     next: 'Next: {title}',
+    movedTitle: 'The guides have moved',
+    movedText:
+      'The guides are now on the {product} documentation site, with the developer documentation and the API reference.',
+    movedLink: 'Open the guides',
   },
   contact: {
     metaTitle: 'Contact',

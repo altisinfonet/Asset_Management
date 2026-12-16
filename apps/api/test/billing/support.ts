@@ -55,6 +55,8 @@ export const ROUTING_COUNTRY = {
   planCurrencyDefault: 'XK',
   /** plan-currency.e2e: a country whose own currency (USD) has no price: the INR fallback */
   planCurrencyFallback: 'XL',
+  /** payment-location.e2e: the payer outside India (its currency the test currency XBD) */
+  locationPaying: 'XM',
   /** public-prices.e2e: the operator's exception (its currency the test currency XBB) */
   publicPricesException: 'XE',
   /** public-prices.e2e: a country whose own currency (USD) has no price (no rule may ever name it) */
@@ -125,7 +127,7 @@ const CURRENCY_RULES_LOCK = 8_510_113;
 /**
  * The country currencies (`identity.billing_currency_rule`) are ONE list for the deployment, like the routing rules,
  * and `PUT /v1/operator/country-currencies` REPLACES it: prices.e2e reads the list and puts it back with its own
- * exception, so a rule another suite added or removed in between was undone (plan-currency's XJ rule lost, AUDIT B.114).
+ * exception, so a rule another suite added or removed in between was undone (plan-currency's XJ rule lost, AUDIT B.115).
  * Every change of the list in the e2e suites (the API's read and put, a fixture's insert or delete) holds this lock.
  */
 export async function withCurrencyRulesLock<T>(fn: () => Promise<T>): Promise<T> {

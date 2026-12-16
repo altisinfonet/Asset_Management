@@ -29,6 +29,28 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/docs/guides/**"],
       "outputs": ["out/**", ".next/**", "!.next/cache/**"]
     },
+    "@assettracker/docs#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!public/guides/**",
+        "!public/downloads/**",
+        "!public/api-reference/**",
+        "$TURBO_ROOT$/docs/guides/**",
+        "$TURBO_ROOT$/docs/developers/**",
+        "$TURBO_ROOT$/docs/engineering/openapi.yaml"
+      ],
+      "outputs": ["out/**", ".next/**", "!.next/cache/**"]
+    },
+    "@assettracker/docs#test": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/docs/guides/**",
+        "$TURBO_ROOT$/docs/developers/**",
+        "$TURBO_ROOT$/docs/engineering/openapi.yaml"
+      ]
+    },
     "@assettracker/site#typecheck": {
       "dependsOn": ["^build"],
       "inputs": [

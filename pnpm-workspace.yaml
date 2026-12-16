@@ -10,6 +10,8 @@ allowBuilds:
   prisma: true
   # msw's postinstall only prints a notice (we copy the service worker ourselves).
   msw: false
+  # a peer of redoc (apps/docs uses only its standalone bundle); core-js's postinstall only prints a funding notice.
+  core-js: false
 
 injectWorkspacePackages: true
 
@@ -22,6 +24,10 @@ overrides:
   # 7.1.0. Expo SDK 58 (@expo/spawn-async, @expo/cli, ...) and React Native 0.88 (@react-native/debugger-shell)
   # still resolve ^7.0.x to 7.0.6; the patch release keeps the same API and dependencies.
   'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
+  # Not a security fix: redoc 2.5.4 (apps/docs) asks for openapi-sampler ^1.6.2, which resolved to 1.7.12, published
+  # two days before the docs site was added (2026-12-16); new packages must be at least two weeks old. Remove once
+  # 1.7.12 or newer is older than two weeks.
+  'redoc>openapi-sampler': 1.7.11
 
 minimumReleaseAgeExclude:
   - '@nestjs/common@12.5.1'

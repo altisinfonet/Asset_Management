@@ -92,6 +92,7 @@
   "billing.approve.body": "Su plan {plan} se renueva el {day} por {amount} (GST incluido cuando corresponda). {why} Apruebe y pague la renovación en Configuración > Plan y facturación antes del {day} para mantener el plan sin interrupciones.",
   "billing.approve.why.limit": "Las normas indias para tarjetas y UPI exigen su aprobación expresa para un pago automático superior a INR 15.000, por lo que no realizamos el cobro en su método de pago guardado.",
   "billing.approve.why.cannot": "No se puede realizar el cobro en su método de pago guardado.",
+  "billing.approve.why.location": "Su tarjeta guardada se emitió en la India, y un cliente en la India paga en rupias con GST, por lo que no realizamos el cobro en esta moneda. Elija la India en Datos de facturación y vuelva a elegir su plan para pagar en rupias, o apruebe la renovación con una tarjeta emitida fuera de la India.",
   "billing.renews.title": "Su plan {plan} se renueva el {day}",
   "billing.renews.body": "Hemos solicitado el cobro de {amount} en su método de pago guardado ({method}) para el período que empieza el {day}. Su banco o su aplicación de UPI le enviará un aviso al menos 24 horas antes del cargo. Para detenerlo, cancele la suscripción en Configuración > Plan y facturación.",
   "billing.renews.method": "tarjeta o UPI",

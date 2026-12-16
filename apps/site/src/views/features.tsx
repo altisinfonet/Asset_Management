@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { appLinks } from '@site/config';
 import { Check, Container, PageHeader, buttonClass } from '@/components/ui';
 import { getTranslator, type SiteLanguage } from '@/i18n';
+import { guidesHref } from '@/lib/docs-links';
 import { pageMetadata } from '@/lib/seo';
 
 export function featuresMetadata(lang: SiteLanguage) {
@@ -19,7 +20,7 @@ export function featuresMetadata(lang: SiteLanguage) {
  * that page.
  */
 export function FeaturesView({ lang }: { lang: SiteLanguage }) {
-  const { t, keys, path } = getTranslator(lang);
+  const { t, keys } = getTranslator(lang);
   const areas = keys('features.areas');
   return (
     <>
@@ -71,7 +72,7 @@ export function FeaturesView({ lang }: { lang: SiteLanguage }) {
           <a href={appLinks.signup} className={buttonClass('primary', 'lg')}>
             {t('common.startFree')}
           </a>
-          <Link href={path('/help/')} className={buttonClass('secondary', 'lg')}>
+          <Link href={guidesHref(lang)} className={buttonClass('secondary', 'lg')}>
             {t('features.readGuides')}
           </Link>
         </div>

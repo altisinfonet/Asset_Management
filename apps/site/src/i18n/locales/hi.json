@@ -15,6 +15,7 @@
     "pricing": "कीमतें",
     "security": "सुरक्षा",
     "help": "सहायता",
+    "docs": "दस्तावेज़",
     "contact": "संपर्क"
   },
   "theme": {
@@ -425,7 +426,10 @@
     "breadcrumb": "ब्रेडक्रम्ब",
     "moreGuides": "और गाइड",
     "previous": "पिछला: {title}",
-    "next": "अगला: {title}"
+    "next": "अगला: {title}",
+    "movedTitle": "गाइड नई जगह पर हैं",
+    "movedText": "गाइड अब {product} की दस्तावेज़ साइट पर हैं, डेवलपर दस्तावेज़ और API संदर्भ के साथ।",
+    "movedLink": "गाइड खोलें"
   },
   "contact": {
     "metaTitle": "संपर्क",

@@ -5133,3 +5133,35 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     subscriptions are not affected (they are charged by their own provider whatever its currencies).
   - **Consequence for operators:** a provider added before 0.8.2 accepts INR only until its Currencies accepted are
     set: an operator who sells in USD through Razorpay ticks USD after activating International payments. AUDIT B.112.
+- **Amendment 2026-12-16 (0.8.3): the customer's location from evidence.** The founder decided that the typed billing
+  country is not enough evidence of where the customer is: anybody can type United States and pay in USD with an
+  Indian card, which 0.8.2 treated as an export without GST. Each payment now records three pieces of evidence: the
+  billing details' country (when the checkout, renewal or approval is created), the country of the client IP address
+  when the checkout or approval starts (the trusted-proxy address looked up in an offline DB-IP "IP to Country Lite"
+  file, CC BY 4.0, `IP_COUNTRY_DB`; unknown without it) and the card's country as the provider reports it after the
+  payment (Cashfree `card_country`; Razorpay `international`; PayU `cardCategory`; UPI is Indian). Decided
+  (`decideLocation`, `billing/location.ts`), in this order:
+  - **(a) a card or UPI issued in India: the customer is in India.** In INR: GST, as before. In another currency: the
+    payment is **refused** (`card_issued_in_india`): refunded in full, no invoice, nothing activated, and the customer
+    told to set India in Billing details and pay in rupees with GST (`409 payment-location-mismatch`).
+  - **(b) a card issued outside India: an export.** In INR the GST charged is refunded with a credit note (as in 0.8.1,
+    AUDIT B.103).
+  - **(c) no card country reported.** In INR: India, as before. In another currency: when the billing country or the IP
+    country is India the customer is treated as in India (conservative for GST) and the payment is refused
+    (`located_in_india`); otherwise an export.
+  - **Renewals:** a saved card reported Indian on a subscription not in INR is never charged; the renewal waits for the
+    customer's approval and the mail says why (`location_action: card_issued_in_india`). A renewal or approval paid
+    with an Indian card in another currency is refused like a first payment.
+  - **Kept:** the evidence and the decision with the payment, and on the invoice for the statutory period
+    (`location_evidence`, migration 0860); a disagreement of the evidence (and every refusal) is a mismatch, logged,
+    shown in the console's Payments... and counted on its Sign-ups page; a refusal is in the operator audit with the
+    evidence.
+  - **Rationale:** an export of services needs the recipient outside India and payment in convertible foreign exchange
+    (IGST Act 2017 s.2(6); CBIC circulars 161/17/2021-GST and 202/14/2023-GST); the EU decides the customer's place
+    from two non-contradictory pieces of evidence (Implementing Regulation 282/2011 art. 24b and 24f, as amended by
+    1042/2013), and Stripe Tax, Paddle and Intuit collect the same kinds of evidence. Refusing (instead of charging GST
+    afterwards) because the amount is fixed before the payment and cannot be raised. This closes the founder question
+    of 0.8.2 ("GST on a USD payment from an Indian card"). Rejected: the typed country alone (no evidence); the IP
+    country alone (VPNs, travel); asking the provider for the card's country before the payment (none of ours reports
+    it then). To be confirmed by the chartered accountant (FOUNDER-TODO). Details:
+    [payments.md](payments.md) section 6b. AUDIT B.114.

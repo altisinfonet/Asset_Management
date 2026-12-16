@@ -1,0 +1,6 @@
+# copied by scripts/prepare-assets.mjs (predev / prebuild) from docs/ and node_modules: docs/ is the one source
+public/guides/
+public/downloads/
+public/api-reference/
+# extra exports built with other settings (DOCS_EXPORT_DIR)
+out-*/

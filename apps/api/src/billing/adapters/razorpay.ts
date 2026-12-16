@@ -269,6 +269,8 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
         : typeof p.card?.international === 'boolean'
           ? p.card.international
           : null;
+    // 0.8.3: Razorpay names no country, only whether the card or account is international; UPI is Indian
+    const cardCountry = p.method === 'upi' || international === false ? 'IN' : null;
     const mandate: MandateResult | null = p.token_id
       ? {
           customerId: p.customer_id ?? null,
@@ -282,6 +284,7 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
                 : null,
           status: 'active',
           international,
+          cardCountry,
         }
       : null;
     return {
@@ -298,6 +301,7 @@ export class RazorpayAdapter implements PaymentProviderAdapter {
           : null,
       mandate,
       international,
+      cardCountry,
     };
   }
 

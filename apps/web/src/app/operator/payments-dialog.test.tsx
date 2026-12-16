@@ -59,8 +59,22 @@ describe('operator console: Payments... and Refund... (0.7.2)', () => {
     await screen.findByText('Acme Schools');
     const dialog = await openPayments('Acme Schools');
     const rows = await within(dialog).findAllByTestId('operator-payment');
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
     expect(within(rows[1]!).getByTestId('operator-refund')).toHaveTextContent('CN/2627/00003');
+    // 0.8.3: the location evidence of a payment; a payment refused for it (refunded in full, no invoice)
+    expect(within(rows[0]!).getByTestId('operator-payment-location')).toHaveTextContent(
+      'Location: billing India, IP India, card India. Decided: India (card_india).',
+    );
+    expect(within(rows[1]!).queryByTestId('operator-payment-location')).toBeNull();
+    expect(within(rows[2]!).getByTestId('operator-payment-refused')).toHaveTextContent(
+      'Refused: location',
+    );
+    const refusedLocation = within(rows[2]!).getByTestId('operator-payment-location');
+    expect(refusedLocation).toHaveAttribute('data-mismatch', 'true');
+    expect(refusedLocation).toHaveTextContent(
+      'Location: billing United States, IP United States, card India. Decided: India (card_india).The evidence disagrees.',
+    );
+    expect(within(rows[2]!).getByRole('button', { name: /Refund the payment/ })).toBeDisabled();
     expect(within(rows[1]!).getByTestId('operator-payment-refunded')).toHaveTextContent(
       '₹1,000 refunded',
     );

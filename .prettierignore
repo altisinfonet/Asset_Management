@@ -6,7 +6,7 @@ out-mock
 .turbo
 coverage
 pnpm-lock.yaml
-docs
+/docs
 research
 asset_management_systems.md
 **/next-env.d.ts
@@ -20,3 +20,7 @@ apps/api/src/auth/data
 
 packages/api-client/src/generated
 apps/site/out-*
+apps/docs/out-*
+apps/docs/public/guides
+apps/docs/public/downloads
+apps/docs/public/api-reference

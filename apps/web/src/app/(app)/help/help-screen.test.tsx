@@ -6,7 +6,13 @@ import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { resetSupportRequests, sentSupportRequests } from '@/mocks/help-handlers';
 import { resetMockState } from '@/mocks/state';
 import { expectNoA11yViolations } from '@/test/axe';
-import { DEFAULT_SITE_URL, resolveSiteUrl, SITE_URL } from '@/lib/site-url';
+import {
+  DEFAULT_SITE_URL,
+  DOCS_URL,
+  resolveDocsUrl,
+  resolveSiteUrl,
+  SITE_URL,
+} from '@/lib/site-url';
 import { resetRouter } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
 import { HelpScreen } from './help-screen';
@@ -60,6 +66,12 @@ describe('Help and support (M6-TOPS-06, ED-83)', () => {
     expect(resolveSiteUrl(' https://site.example/ ')).toBe('https://site.example');
     expect(resolveSiteUrl('')).toBe(DEFAULT_SITE_URL);
     expect(resolveSiteUrl(undefined)).toBe(DEFAULT_SITE_URL);
+  });
+
+  it('the docs address: NEXT_PUBLIC_DOCS_URL without a trailing slash, else empty (the guides stay on the website)', () => {
+    expect(DOCS_URL).toBe('');
+    expect(resolveDocsUrl(' https://docs.site.example/ ')).toBe('https://docs.site.example');
+    expect(resolveDocsUrl(undefined)).toBe('');
   });
 
   it('tells a person who is not an Administrator to ask their Administrator', async () => {

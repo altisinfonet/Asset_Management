@@ -6386,6 +6386,12 @@
       "defaultCountry": "Preise in {currency}: Noch keine Rechnungsdaten, daher wird {country} angenommen. Geben Sie Ihre in den Rechnungsdaten ein.",
       "fallback": "Preise in {currency}: Preise in {wanted} sind noch nicht verfügbar.",
       "noPaymentOption": "In {currency} kann noch nicht online bezahlt werden. Kontaktieren Sie uns, um Ihren Tarif zu ändern."
+    },
+    "location": {
+      "refusedTitle": "Zahlung erstattet",
+      "refusedCard": "Ihre Karte wurde in Indien ausgestellt, daher wird dieser Tarif in Indien in Rupien mit GST abgerechnet. Wir haben die Zahlung vollständig erstattet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und zahlen Sie erneut.",
+      "refusedLocated": "Ihre Rechnungsdaten oder Ihre Verbindung verorten Sie in Indien, daher wird dieser Tarif in Indien in Rupien mit GST abgerechnet. Wir haben die Zahlung vollständig erstattet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und zahlen Sie erneut.",
+      "renewalCard": "Ihre gespeicherte Karte wurde in Indien ausgestellt, daher verlängert sich dieser Tarif nicht in {currency}: In Indien wird er in Rupien mit GST abgerechnet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und wählen Sie Ihren Tarif erneut, oder genehmigen Sie die Verlängerung mit einer außerhalb Indiens ausgestellten Karte."
     }
   },
   "signup": {
@@ -6536,7 +6542,16 @@
     "submit": "Erstatten",
     "submitAmount": "{amount} erstatten",
     "refunded": "{amount} erstattet. Gutschrift {number} wurde dem Kunden per E-Mail gesendet.",
-    "refundedPending": "Erstattung über {amount} gesendet; der Anbieter bestätigt sie in Kürze. Gutschrift {number} wurde dem Kunden per E-Mail gesendet."
+    "refundedPending": "Erstattung über {amount} gesendet; der Anbieter bestätigt sie in Kürze. Gutschrift {number} wurde dem Kunden per E-Mail gesendet.",
+    "refused": "Abgelehnt: Standort",
+    "location": "Standort: Rechnung {billing}, IP {ip}, Karte {card}. Entscheidung: {decided} ({basis}).",
+    "locationMismatch": "Die Angaben widersprechen sich.",
+    "locationUnknown": "unbekannt",
+    "cardAbroad": "außerhalb Indiens",
+    "decided": {
+      "india": "Indien",
+      "abroad": "außerhalb Indiens"
+    }
   },
   "operatorPlan": {
     "column": "Tarif",
@@ -6669,7 +6684,8 @@
         "first_asset": "Erstes Asset",
         "hundred_assets": "100 Assets",
         "first_label_printed": "Erste Etiketten gedruckt"
-      }
+      },
+      "locationMismatches": "Standortabweichungen in den letzten {days} Tagen: {total}, davon abgelehnt: {refused}"
     }
   },
   "accountDeletion": {

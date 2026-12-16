@@ -51,6 +51,11 @@ const isNotFound = (err: unknown): boolean => {
  * Upload URLs sign `content-type` and `content-length`: a PUT with another type or size is rejected
  * by the store itself. This is defence in depth only; the size is verified again (HEAD) when the
  * client confirms the upload and while the object is scanned.
+ *
+ * They also sign `If-None-Match: *` (a conditional write): the URL CREATES the object once and cannot replace it
+ * afterwards, so bytes swapped in after the scan (security review 2026-12-16) are refused with 412 by the store. A
+ * PUT without the header does not match the signature (403). AWS S3 (conditional writes, 2024), Cloudflare R2 and
+ * MinIO evaluate it atomically; the bucket's CORS rule must allow the `if-none-match` request header.
  */
 export class S3StorageAdapter implements StorageAdapter {
   readonly driver = 's3' as const;
@@ -111,16 +116,17 @@ export class S3StorageAdapter implements StorageAdapter {
         Key: input.key,
         ContentType: input.contentType,
         ContentLength: input.sizeBytes,
+        IfNoneMatch: '*',
       }),
       {
         expiresIn: input.ttlSeconds,
-        signableHeaders: new Set(['content-type', 'content-length']),
+        signableHeaders: new Set(['content-type', 'content-length', 'if-none-match']),
       },
     );
     return {
       method: 'PUT',
       url,
-      headers: { 'content-type': input.contentType },
+      headers: { 'content-type': input.contentType, 'if-none-match': '*' },
       expiresAt: new Date(Date.now() + input.ttlSeconds * 1000),
     };
   }

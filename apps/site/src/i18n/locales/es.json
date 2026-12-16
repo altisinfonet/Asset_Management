@@ -373,7 +373,7 @@
         "title": "Archivos y fotos",
         "points": {
           "p1": "Cada archivo subido se analiza en busca de virus antes de que nadie pueda descargarlo; un archivo infectado se bloquea.",
-          "p2": "Los datos de ubicación (EXIF) pueden eliminarse de las fotos, y la aplicación para el teléfono los elimina antes de subirlas."
+          "p2": "Los datos de ubicación y de la cámara (EXIF) se eliminan de las fotos subidas de forma predeterminada (una organización puede conservar los originales), y la aplicación para el teléfono los elimina antes de subirlas."
         }
       },
       "audit": {

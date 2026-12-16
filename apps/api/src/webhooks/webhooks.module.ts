@@ -61,7 +61,7 @@ export class WebhooksModule implements OnModuleInit {
     this.outbox.subscribe('*', async (event, { tx }) => {
       await this.dispatcher.fanOut(event, tx);
     });
-    this.registry.registerTenant(WEBHOOK_DELIVER_JOB, (payload, ctx) =>
+    this.registry.registerTenantSteps(WEBHOOK_DELIVER_JOB, (payload, ctx) =>
       this.dispatcher.deliver(payload, ctx).then(() => undefined),
     );
     this.registry.registerTenant(WEBHOOK_SWEEP_JOB, (payload, ctx) =>

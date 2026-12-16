@@ -243,7 +243,11 @@ jobs:
           docker run -d --name minio -p 9000:9000 --user 0 \
             -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin-dev \
             chainguard/minio:latest server /data
+          # the limits of docker-compose.yml, and a file clamd cannot scan to the end (too deep, too many entries,
+          # too large) or a zip with encrypted entries is a detection, not OK (security review 2026-12-16)
           docker run -d --name clamav -p 3310:3310 \
+            -e CLAMD_CONF_StreamMaxLength=105M -e CLAMD_CONF_MaxFileSize=105M -e CLAMD_CONF_MaxScanSize=210M \
+            -e CLAMD_CONF_AlertExceedsMax=yes -e CLAMD_CONF_AlertEncryptedArchive=yes \
             --health-cmd /usr/local/bin/clamdcheck.sh --health-interval 10s --health-retries 60 \
             clamav/clamav:stable
           for _ in $(seq 1 90); do

@@ -624,4 +624,48 @@ describe.skipIf(!dbEnabled)(`full data export (${mode})`, () => {
       expect(names('vendors')).toContain('CDW Direct');
     });
   });
+
+  // security review 2026-12-16: a file replaced in the storage after its scan never ships in the archive
+  it('a stored file that changed after its scan is left out of the archive and listed in the manifest', async () => {
+    const D = await createTenant(h().app, tenancy, 'dxd');
+    const asset = await D.admin.post('/v1/assets', {
+      category_id: (await D.admin.post('/v1/categories', { name: 'Kit', tag_prefix: 'KIT-' })).body
+        .id,
+      name: 'Kit one',
+    });
+    expect(asset.status, asset.raw).toBe(201);
+    const pdfOf = (s: string) =>
+      Buffer.from(
+        `%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n% ${s}\n%%EOF\n`,
+      );
+    const up = async (name: string, body: Buffer) => {
+      const u = await uploadFile(
+        h(),
+        D.admin,
+        D.tenantId,
+        { entity_type: 'asset', entity_id: asset.body.id as string },
+        { filename: name, content_type: 'application/pdf', body },
+      );
+      await ownerTenantSql(
+        D.tenantId,
+        "update app.attachment set scan_status = 'clean', scanned_at = now() where id = $1",
+        [u.id],
+      );
+      return u;
+    };
+    const kept = await up('kept.pdf', pdfOf('kept'));
+    const swapped = await up('swapped.pdf', pdfOf('swapped'));
+    // the object is replaced behind the scan's back (another size, so its ETag changes)
+    await h().storage.write(swapped.key, pdfOf('EVIL replacement bytes'), {
+      contentType: 'application/pdf',
+    });
+    const { files } = await exportAndDownload(D);
+    const manifest = JSON.parse(files.get('manifest.json')!.toString('utf8')) as Json;
+    expect(manifest.files).toMatchObject({ count: 1, missing: [], changed: [swapped.id] });
+    const names = [...files.keys()];
+    expect(names.some((n) => n.startsWith(`files/${kept.id}/`))).toBe(true);
+    expect(names.some((n) => n.startsWith(`files/${swapped.id}/`))).toBe(false);
+    for (const [, body] of files)
+      expect(body.includes(Buffer.from('EVIL replacement'))).toBe(false);
+  });
 });

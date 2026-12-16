@@ -31,6 +31,12 @@ const FRAME_MAX = 64 * 1024;
  * `OK` is clean, `FOUND` infected (the signature name is kept for the audit trail), anything else
  * (including "INSTREAM size limit exceeded", a connection error or a timeout) rejects with
  * {@link ScannerUnavailableError}, so a failed scan retries instead of being mistaken for clean.
+ *
+ * clamd must run with `AlertExceedsMax yes` and `AlertEncryptedArchive yes` (docker-compose.yml, CI, the Cloud set-up):
+ * without them a file it cannot scan to the end (nested deeper than MaxRecursion, more than MaxFiles entries, larger
+ * than its size limits) is answered `OK` (security review 2026-12-16: EICAR inside 21 nested zips, or after 10,050
+ * entries). With them the answer is `Heuristics.Limits.Exceeded.* FOUND` / `Heuristics.Encrypted.* FOUND`, which,
+ * like every `FOUND`, rejects the upload.
  */
 export class ClamdScanner implements VirusScanner {
   readonly enabled = true;

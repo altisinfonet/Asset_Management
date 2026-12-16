@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
+import { PlanEnforcement } from '../control-plane/index.js';
 import { DepartmentsModule, DepartmentsService } from '../departments/index.js';
 import { AttachmentsService, FilesModule } from '../files/index.js';
 import { ImportModule } from '../importer/index.js';
@@ -61,6 +62,7 @@ import { SnipeItRunsService } from './snipeit/runs.service.js';
         AccessoriesService,
         ConsumablesService,
         APP_CONFIG,
+        PlanEnforcement,
       ],
       useFactory: (
         connections: ConnectionsService,
@@ -79,6 +81,7 @@ import { SnipeItRunsService } from './snipeit/runs.service.js';
         accessories: AccessoriesService,
         consumables: ConsumablesService,
         config: AppConfig,
+        plans: PlanEnforcement,
       ) =>
         new SnipeItRunner({
           connections,
@@ -97,6 +100,16 @@ import { SnipeItRunsService } from './snipeit/runs.service.js';
           accessories,
           consumables,
           config,
+          // security review 2026-12-16: a run stages at most the plan's rows of one import per kind of object, and
+          // the organisation's runs together at most its file storage
+          planQuotas: async (tx, tenantId) => {
+            const e = await plans.entitlements(tenantId, tx);
+            return {
+              importRows: e.quotas.importRows,
+              storageBytes: e.quotas.storageBytes,
+              plan: e.plan.name,
+            };
+          },
         }),
     },
     SnipeItRunsService,

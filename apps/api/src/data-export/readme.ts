@@ -25,7 +25,7 @@ export function readme(input: {
     '| `data/<name>.csv` | One file per kind of record, every column, one row per record (the list is below). |',
     '| `data.json` | The same records as one JSON document: `entities.<name>` is the list of the rows of `data/<name>.csv`, with exact values (numbers, true/false, lists, nested settings). |',
     '| `import/*.csv` | Locations, departments, people and assets in the layout of the import wizard, ready to import into a new organisation. |',
-    '| `files/<id>/<name>` | The original of every file and picture (the `file` column of `data/attachments.csv` gives the path). |',
+    '| `files/<id>/<name>` | The original of every file and picture (the `file` column of `data/attachments.csv` gives the path). A file missing from the storage, or changed after its virus scan, is left out and listed in `manifest.json` (`files.missing`, `files.changed`). |',
     '',
     '## The records (`data/`)',
     '',

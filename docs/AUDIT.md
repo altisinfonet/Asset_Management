@@ -5733,6 +5733,96 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   English. A sentence that starts with a Latin product word and a number can still form one left-to-right run; the
   reviewer should watch for it. The Arabic texts are a draft for the native review.
 
+### B.109 Independent security review 2026-12-16: data input and output - 2026-12-16 (unreleased, in 0.8.2)
+
+Credit: **independent security review 2026-12-16: data input and output** (outbound HTTP, the Snipe-IT importer,
+uploads and the virus scan, presigned URLs, the data export). The reviewer's throwaway scripts (`drip.mts`,
+`jsonbomb.mjs`, `clambypass.mjs`, `reput.mjs`, `ifnonematch.mjs`) were turned into regression tests; none is in the
+repository as is. Each test below **failed before its fix** (run against the code of `main` `783884fd` with the test
+in place) and passes after. Summary table: [security-review-2026-12.md](engineering/security-review-2026-12.md)
+section 6b (DIO-01..07).
+
+- **DIO-01 (Medium) outbound HTTP had no total deadline** (`a3d60457`). `timeout` of `http.request` was the socket's
+  idle timeout, so a receiver dripping a byte every few seconds held a webhook attempt inside the job's tenant
+  transaction until the 30 s transaction timeout rolled it back (attempt count, failures and auto-pause never moved; the
+  sweep re-queued it). Fix: `outboundRequest` arms a timer at the start that destroys the request at `timeoutMs`
+  (connect, headers and body; "No complete answer within N s."), used by webhooks (10 s) and the Snipe-IT client
+  (30 s, `OUTBOUND_TIMEOUT_MS`, now documented as total). `webhook.deliver` is an `ownTransactions` queue (new in the
+  job catalogue; `registerTenantSteps`, the worker passes `ctx.withTx` instead of an open transaction): (1) claim in a
+  short transaction (row `for update skip locked`, due check, endpoint and secrets; `next_attempt_at` moved past the
+  deadline + 60 s so the sweep and a duplicate job leave it alone), (2) the POST with no transaction open, (3) record in
+  a second transaction only `where attempt_count = <claimed>` (so it is recorded once), queue the next attempt, the
+  endpoint's health and auto-pause from the endpoint row as it is then. A crash between 2 and 3 lets the claim expire
+  and the sweep re-queue (at least once). Tests: `outbound.test.ts` "a server that drips its answer cannot hold a
+  request past the total deadline" (failed before: 15 s test timeout) and "a server that accepts the connection and
+  never answers"; `webhooks.e2e.test.ts` "a receiver dripping its answer is cut off at the total deadline: a failed
+  attempt, counted, retried" (failed before: `succeeded` after 8 s) and "the POST is sent with no transaction open: the
+  delivery row is not locked while the receiver works" (failed before: `55P03`), "two jobs of the same attempt at once:
+  one sends ... recorded once"; `jobs.test.ts` (an `ownTransactions` queue takes `registerTenantSteps` only).
+- **DIO-02 (Medium) the Snipe-IT importer staged unlimited data** (`145a379a`, web `810e712c`). Fix: `page()` cuts the
+  rows to the page size; `JSON_MAX_BYTES` 64 MiB -> 8 MiB; `storeRecords` counts new records (`xmax = 0`) and the bytes
+  written into the run's checkpoint (`staging`); per step the run may hold at most the plan's import rows per kind of
+  object (history ten times that), `SNIPEIT_MAX_STAGED_RECORDS` (1,000,000) and, with the organisation's other
+  unfinished runs, its plan's file storage or `SNIPEIT_MAX_STAGED_BYTES` (512 MiB); past a limit the run fails with a
+  plain sentence and a `staging-limit` reason (the web shows `snipeit.done.stagingLimit` in en, hi, es, fr, de, ar); a
+  full page that brings nothing new ends that kind with a `source-not-advancing` reason; `forget()` clears the counter.
+  Tests: `client.test.ts` "a source answering more rows than asked for is cut to the page size" and "an answer larger
+  than 8 MiB of JSON is refused" (both failed before); `snipeit.e2e.test.ts` (the fake Snipe-IT gains `flood` and
+  `stuck` modes) "a source that answers more rows than asked for, forever: rows cut to the page, the run fails at the
+  plan limit" (failed before: "run did not settle" after 20 steps), "the bytes staged by the organisation are capped"
+  and "a source that ignores the offset: reading stops when a full page brings nothing new" (failed before); web
+  `snipeit.test.tsx` with the mock's `DEMO-SNIPE-FLOOD` token (failed before: the English server text).
+- **DIO-03 (Medium) ClamAV answered OK past its limits; OOXML/ODF accepted a plain zip** (`c531aa12`, web `f21f00ab`).
+  Fix: `CLAMD_CONF_AlertExceedsMax: 'yes'` and `CLAMD_CONF_AlertEncryptedArchive: 'yes'` in `docker-compose.yml` and CI
+  (CI's clamd also gets the compose stream and size limits); `AlertEncryptedDoc` stays off (password-protected PDFs are
+  common); the deployment settings in the developer guide's environment table and ADR 0006's amendment. `clamd.ts`
+  treats every `FOUND` (so `Heuristics.Limits.Exceeded.*`, `Heuristics.Encrypted.*`) as infected; the web says "could
+  not be checked to the end" for those instead of naming a virus (`files.scanUncheckable`, six languages).
+  `sniffContent` reads the zip's central directory through the stored object (`readZipDirectory`: end record, at most
+  4 MiB of directory, no ZIP64, nothing extracted): OOXML needs `[Content_Types].xml` and its part folder (`word/`,
+  `xl/`, `ppt/`), ODF `mimetype` and `META-INF/manifest.xml` (and `file-type` must say ODF), and no entry may carry the
+  zip encryption flag. Tests: `attachments.e2e.test.ts` in the ClamAV variants (local and S3) "EICAR 21 zips deep
+  inside a docx is rejected" and "EICAR after 10,050 entries of a docx is rejected" (EICAR assembled from parts at run
+  time; failed before against a clamd without the alerts: `clean`), "complete sniffs the bytes" with a plain zip as
+  `.docx` and `.odt` (failed before: 200); `content.test.ts` (failed before), `clamd.test.ts` (the heuristic answers).
+- **DIO-04 (Low) a presigned upload URL could replace a file after its scan; the export shipped it** (`db59e7dd`). Fix:
+  `presignUpload` signs `IfNoneMatch: '*'` and lists `if-none-match: *` in the upload headers (AWS S3 conditional
+  writes and Cloudflare R2 evaluate it atomically, 412 on an existing key; MinIO the same, confirmed by the reviewer and
+  the test; without the header the signature fails); the web and the phone send the listed headers as they are; the
+  phone takes a 412 of a replayed PUT to such a URL as "already stored" (like the local driver's 409); the bucket's
+  CORS must allow `if-none-match` (developer guide). `buildArchive` HEADs each file and leaves out one whose ETag
+  differs from the row's (`manifest.json` `files.changed`, the README says so, the audit row counts it). Tests:
+  `attachments.e2e.test.ts` "the upload URL creates the object once" (every driver; failed before on S3), phone
+  `custody-api.test.ts` (412 with and without the header), `data-export.e2e.test.ts` "a stored file that changed after
+  its scan is left out of the archive and listed in the manifest" (failed before: `count: 2`).
+- **DIO-05 (Info) IPv4-embedded IPv6** (`a3d60457`): `::/96` and `::ffff:0:0:0/96` added to the refused ranges.
+  Tests: `outbound.test.ts` (`::7f00:1`, `::127.0.0.1`, `::a9fe:a9fe`, `::ffff:0:7f00:1`, `::ffff:0:a9fe:a9fe`, the full
+  form, and the literal URLs; failed before).
+- **DIO-06 (Info) photo originals kept EXIF and GPS** (`6856291c`): `strip_exif_original` defaults to true (the
+  original is re-encoded with the orientation applied and every metadata field dropped); an organisation that saved
+  `false` keeps the camera's original; the website's security page says so in six languages. Tests: `settings.test.ts`,
+  `attachments.e2e.test.ts` "EXIF and GPS never reach a derivative, and by default not the stored original either"
+  (failed before: EXIF present) and "an organisation that turns strip_exif_original off keeps the camera original".
+- **DIO-07 (Info) `pnpm audit --prod`:** 5 moderate advisories, all in the phone's build tooling (minimatch via
+  `@expo/fingerprint`, css-what via `react-native-svg` > `css-select`); both fixes are majors outside the parents'
+  ranges (css-what 8.1.0 is from 2026-12-02); not reachable (build-time globs over our own files; only bundled SVGs);
+  not changed, no `minimumReleaseAgeExclude` added; reasons in the review's section 6b.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 (API 1170 unit tests, web 1624,
+  mobile 533, site 192, schemas 57, ui-tokens 22, api-client 16; one earlier run had two web import tests time out at
+  15 s under load, both pass alone and on the rerun); `i18n-check` 0 problems in every set with `ar`; `rtl-check` clean.
+  API e2e on an own stack (compose `-p atfilefix`, ports 59025-59091, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV
+  with the new settings; `down -v` after): direct 1389/1389 in 124 files and through PgBouncer 1389/1389,
+  `assert-no-skips` 0 skipped. Mock Playwright (attachments, asset photo, custody photos, Snipe-IT, its a11y): 66/66.
+  `pnpm format:check` clean; gitleaks (v8.30.1, the repository's config) on a clean `git archive HEAD` export and over
+  the commits of this entry: no leaks.
+- **Limits and follow-ups:** the Cloud server's clamd must get the two alerts (FOUNDER-TODO / M4-CLD-01) and the R2
+  bucket's CORS the `if-none-match` header before uploads go live there; a URL issued before this release stays
+  reusable until it expires (10 minutes). `OUTBOUND_TIMEOUT_MS` is now the whole Snipe-IT file download: a slow source
+  with large files may need it raised (at most 300 s). The Snipe-IT run's own steps still wait on the network inside
+  their 5-minute transaction (bounded now by the deadline); moving them out like webhooks is a follow-up. An
+  organisation that had saved its file settings before keeps `strip_exif_original: false` (an explicit choice cannot
+  be told from the old default). The data export README is English only, as before.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

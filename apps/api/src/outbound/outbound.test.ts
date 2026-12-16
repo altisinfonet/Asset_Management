@@ -22,6 +22,14 @@ describe('SSRF policy (ED-71)', () => {
     '::ffff:127.0.0.1',
     '::ffff:a9fe:a9fe',
     '64:ff9b::a00:1',
+    // IPv4-compatible (::/96) and IPv4-translated (::ffff:0:0:0/96) forms of loopback and metadata
+    // (security review 2026-12-16)
+    '::7f00:1',
+    '::127.0.0.1',
+    '::a9fe:a9fe',
+    '::ffff:0:7f00:1',
+    '::ffff:0:a9fe:a9fe',
+    '0:0:0:0:ffff:0:7f00:1',
     'not-an-ip',
   ])('refuses %s', (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);
@@ -219,9 +227,65 @@ describe('outboundRequest: POST and hostile DNS (webhooks, ED-74)', () => {
     'http://2130706433/',
     'http://0x7f.1/',
     'http://[fd00:ec2::254]/',
+    'http://[::7f00:1]/',
+    'http://[::ffff:0:7f00:1]/',
   ])('refuses the literal address %s', async (url) => {
     await expect(
       outboundRequest(new OutboundPolicy(), url, { ...post, timeoutMs: 2000 }),
     ).rejects.toMatchObject({ kind: 'blocked-address' });
+  });
+
+  it('a server that drips its answer cannot hold a request past the total deadline (security review 2026-12-16)', async () => {
+    // one byte every 300 ms keeps the socket's idle timeout (1 s) from ever firing; the deadline covers the whole
+    // request: connect, headers and body
+    const drip = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      const t = setInterval(() => res.write('x'), 300);
+      res.on('close', () => clearInterval(t));
+    });
+    await new Promise<void>((r) => drip.listen(0, '127.0.0.1', r));
+    const dripPort = (drip.address() as AddressInfo).port;
+    try {
+      const started = Date.now();
+      await expect(
+        outboundRequest(
+          new OutboundPolicy(`127.0.0.1:${dripPort}`),
+          `http://127.0.0.1:${dripPort}/`,
+          {
+            ...post,
+            timeoutMs: 1000,
+            maxBytes: 2048,
+            truncate: true,
+          },
+        ),
+      ).rejects.toMatchObject({ kind: 'timeout' });
+      expect(Date.now() - started).toBeLessThan(2500);
+    } finally {
+      drip.closeAllConnections();
+      await new Promise<void>((r) => drip.close(() => r()));
+    }
+  });
+
+  it('the deadline also covers a server that accepts the connection and never answers', async () => {
+    const mute = createServer(() => undefined);
+    await new Promise<void>((r) => mute.listen(0, '127.0.0.1', r));
+    const mutePort = (mute.address() as AddressInfo).port;
+    try {
+      const started = Date.now();
+      await expect(
+        outboundRequest(
+          new OutboundPolicy(`127.0.0.1:${mutePort}`),
+          `http://127.0.0.1:${mutePort}/`,
+          {
+            ...post,
+            timeoutMs: 800,
+          },
+        ),
+      ).rejects.toMatchObject({ kind: 'timeout' });
+      expect(Date.now() - started).toBeLessThan(2000);
+    } finally {
+      mute.closeAllConnections();
+      await new Promise<void>((r) => mute.close(() => r()));
+    }
   });
 });

@@ -24,9 +24,11 @@ import {
   jpeg,
   jpegWithExif,
   pdf,
+  plainZip,
   png,
   svg,
   webp,
+  zip,
 } from '../support/file-fixtures.js';
 import {
   type Driver,
@@ -195,6 +197,37 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect(events).toEqual(['attachment.created', 'attachment.uploaded', 'attachment.scanned']);
     });
 
+    it('the upload URL creates the object once: after the scan it cannot replace the file (security review 2026-12-16)', async () => {
+      const body = pdf();
+      const created = await createAttachment(A.admin, {
+        ...pngOwner(),
+        filename: 'once.pdf',
+        content_type: 'application/pdf',
+        size_bytes: body.length,
+      });
+      if (driver === 's3') expect(created.upload.headers['if-none-match']).toBe('*');
+      expect((await putBytes(h, created.upload, body)).status).toBe(200);
+      expect((await A.admin.post(`/v1/attachments/${created.attachment.id}/complete`)).status).toBe(
+        200,
+      );
+      await drainJobs(h, ['attachment.scan']);
+      const clean = await scanStatus(created.attachment.id);
+      expect(clean.scan_status).toBe('clean');
+      // other bytes of the same size through the same (unexpired) URL: refused by the store (S3: 412)
+      const evil = Buffer.from(body.toString('latin1').replace('%PDF', '%PDX'), 'latin1');
+      expect(evil.length).toBe(body.length);
+      const again = await putBytes(h, created.upload, evil);
+      expect(again.status).toBeGreaterThanOrEqual(400);
+      if (driver === 's3') expect(again.status).toBe(412);
+      // without the signed header the URL does not match its signature (MinIO 400, AWS 403)
+      if (driver === 's3')
+        expect(
+          (await putBytes(h, created.upload, evil, { 'content-type': 'application/pdf' })).status,
+        ).toBeGreaterThanOrEqual(400);
+      const file = await fetchUrl(h, (await scanStatus(created.attachment.id)).download_url);
+      expect(file.body.equals(body)).toBe(true);
+    });
+
     it('a clean image gets a WebP thumbnail without any metadata', async () => {
       const body = await png(800, 400);
       const { id } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
@@ -223,7 +256,7 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect((await fetchUrl(h, item.download_url)).status).toBe(200);
     });
 
-    it('EXIF and GPS never reach a derivative; the original is kept unless the tenant asks otherwise', async () => {
+    it('EXIF and GPS never reach a derivative, and by default not the stored original either (security review 2026-12-16)', async () => {
       const original = await jpegWithExif(64, 48);
       expect((await sharp(original).metadata()).exif).toBeDefined();
       const { id, key } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
@@ -241,19 +274,28 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect(meta.exif).toBeUndefined();
       expect(thumb.body.includes(Buffer.from('secret-copyright'))).toBe(false);
       expect(thumb.body.includes(Buffer.from('ACME CAMERA'))).toBe(false);
+      // the original: re-encoded without EXIF (no GPS, no camera), the orientation applied, still downloadable
+      expect(got.download_url).toBeTruthy();
       const stored = await fetchUrl(h, got.download_url);
-      expect(stored.body.equals(original)).toBe(true);
-      expect((await rowOf(A.tenantId, id))?.exif_stripped).toBe(false);
+      expect(stored.status).toBe(200);
+      const storedMeta = await sharp(stored.body).metadata();
+      expect(storedMeta.exif).toBeUndefined();
+      expect(storedMeta).toMatchObject({ width: 48, height: 64 });
+      expect(stored.body.includes(Buffer.from('ACME CAMERA'))).toBe(false);
+      expect(got.size_bytes).toBe(stored.body.length);
+      expect(got.sha256).toBe(createHash('sha256').update(stored.body).digest('hex'));
+      expect((await rowOf(A.tenantId, id))?.exif_stripped).toBe(true);
       expect(key).toMatch(/^tenants\//);
     });
 
-    it('with strip_exif_original the stored original is re-encoded without EXIF/GPS and stays downloadable', async () => {
-      const t = await createTenant(app, tenancy, 'stripx');
+    it('an organisation that turns strip_exif_original off keeps the camera original (thumbnails still have no EXIF)', async () => {
+      const t = await createTenant(app, tenancy, 'keepx');
       const { category } = await seedBasics(t.admin);
       const asset = (await t.admin.post('/v1/assets', { category_id: category.id })).body.id;
       const settings = await t.admin.get('/v1/settings/files');
+      expect(settings.body.strip_exif_original).toBe(true);
       const put = await t.admin.request('PUT', '/v1/settings/files', {
-        body: { strip_exif_original: true, max_upload_bytes: null },
+        body: { strip_exif_original: false, max_upload_bytes: null },
         headers: { 'if-match': String(settings.headers.etag) },
       });
       expect(put.status).toBe(200);
@@ -267,14 +309,11 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       );
       await drainJobs(h);
       const got = (await t.admin.get(`/v1/attachments/${id}`)).body;
-      expect(got.download_url).toBeTruthy(); // etag was refreshed with the replaced object
       const stored = await fetchUrl(h, got.download_url);
-      expect(stored.status).toBe(200);
-      expect((await sharp(stored.body).metadata()).exif).toBeUndefined();
-      expect(stored.body.equals(original)).toBe(false);
-      expect(got.size_bytes).toBe(stored.body.length);
-      expect(got.sha256).toBe(createHash('sha256').update(stored.body).digest('hex'));
-      expect((await rowOf(t.tenantId, id))?.exif_stripped).toBe(true);
+      expect(stored.body.equals(original)).toBe(true);
+      expect((await rowOf(t.tenantId, id))?.exif_stripped).toBe(false);
+      const thumb = await fetchUrl(h, got.thumbnail_url);
+      expect((await sharp(thumb.body).metadata()).exif).toBeUndefined();
     });
 
     it('PDF, CSV and Office files are downloads (attachment), with no thumbnail job', async () => {
@@ -313,6 +352,59 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect(await drainJobs(h)).toEqual(['attachment.scan', 'attachment.thumbnail']);
       expect((await scanStatus(id)).thumbnail_url).toBeTruthy();
     });
+
+    // security review 2026-12-16: clamd answered OK for a file it could not scan to the end. With AlertExceedsMax
+    // (docker-compose.yml, CI) the answer is Heuristics.Limits.Exceeded.* FOUND, which rejects the upload. EICAR is
+    // put together at run time (never a file in the repository).
+    if (scanner === 'clamd') {
+      const eicar = () =>
+        Buffer.from(
+          [
+            'X5O!P%@AP[4',
+            '\\PZX54(P^)7CC)7}$',
+            'EICAR-STANDARD-ANTIVIRUS',
+            '-TEST-FILE!$H+H*',
+          ].join(''),
+        );
+      const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const officePackage = (extra: Array<{ name: string; data: Buffer | string }>) =>
+        zip([
+          { name: '[Content_Types].xml', data: '<Types/>' },
+          { name: 'word/document.xml', data: '<w:document/>' },
+          ...extra,
+        ]);
+
+      it('ClamAV: EICAR 21 zips deep inside a docx is rejected (scan limit exceeded), never clean', async () => {
+        let nested = zip([{ name: 'eicar.com', data: eicar() }]);
+        for (let i = 0; i < 20; i++) nested = zip([{ name: `n${i}.zip`, data: nested }]);
+        const { id } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
+          filename: 'deep.docx',
+          content_type: DOCX,
+          body: officePackage([{ name: 'word/embeddings/deep.zip', data: nested }]),
+        });
+        await drainJobs(h);
+        const got = await scanStatus(id);
+        expect(got.scan_status).toBe('infected');
+        expect(got.scan_detail).toMatch(/Heuristics\.Limits\.Exceeded|EICAR/i);
+        expect(got.download_url).toBeNull();
+      });
+
+      it('ClamAV: EICAR after 10,050 entries of a docx is rejected (scan limit exceeded), never clean', async () => {
+        const many: Array<{ name: string; data: string | Buffer }> = [];
+        for (let i = 0; i < 10_050; i++) many.push({ name: `word/media/f${i}.txt`, data: 'x' });
+        many.push({ name: 'word/embeddings/eicar.com', data: eicar() });
+        const { id } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
+          filename: 'many.docx',
+          content_type: DOCX,
+          body: officePackage(many),
+        });
+        await drainJobs(h);
+        const got = await scanStatus(id);
+        expect(got.scan_status).toBe('infected');
+        expect(got.scan_detail).toMatch(/Heuristics\.Limits\.Exceeded|EICAR/i);
+        expect(got.download_url).toBeNull();
+      });
+    }
 
     it('an infected upload (EICAR) is deleted, audited, announced to the uploader and never downloadable', async () => {
       const eicar = Buffer.from(EICAR);
@@ -441,7 +533,7 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       const asset = (await t.admin.post('/v1/assets', { category_id: category.id })).body.id;
       const settings = await t.admin.get('/v1/settings/files');
       expect(settings.body).toMatchObject({
-        strip_exif_original: false,
+        strip_exif_original: true,
         max_upload_bytes: null,
         tier_max_upload_bytes: 10 * 1024 * 1024,
         effective_max_upload_bytes: 10 * 1024 * 1024,
@@ -506,6 +598,13 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           pdf(),
         ],
+        // a plain zip under an office name (security review 2026-12-16): the central directory decides
+        [
+          'a.docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          plainZip(),
+        ],
+        ['a.odt', 'application/vnd.oasis.opendocument.text', plainZip()],
       ];
       for (const [filename, content_type, body] of cases) {
         const created = await createAttachment(A.admin, {

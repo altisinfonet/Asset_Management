@@ -295,8 +295,10 @@ export async function uploadPhoto(
     throw photoFailure(err, 'storage');
   }
   // 409: the local storage's "this upload URL was already used" (a replayed create after the bytes
-  // were stored): the file is there, so complete it.
+  // were stored): the file is there, so complete it. 412: the same from S3, whose upload URL creates the
+  // object once (`If-None-Match: *`, security review 2026-12-16); complete checks size and type again.
   if (status === 409 && created.upload.url.includes('/files/')) status = 200;
+  if (status === 412 && created.upload.headers?.['if-none-match'] === '*') status = 200;
   if (status < 200 || status >= 300) {
     throw new PhotoError('storage', t('photos.error.storageAnswered', { status }));
   }

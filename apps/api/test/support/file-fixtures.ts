@@ -120,6 +120,17 @@ export const xlsx = (): Buffer =>
     { name: 'xl/workbook.xml', data: '<workbook/>' },
   ]);
 
+/** An OpenDocument text: the stored `mimetype` entry first, then the manifest and the content. */
+export const odt = (): Buffer =>
+  zip([
+    { name: 'mimetype', data: 'application/vnd.oasis.opendocument.text' },
+    {
+      name: 'META-INF/manifest.xml',
+      data: '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>',
+    },
+    { name: 'content.xml', data: '<office:document-content/>' },
+  ]);
+
 /** A plain zip archive (not an office file). */
 export const plainZip = (): Buffer => zip([{ name: 'readme.txt', data: 'hello' }]);
 

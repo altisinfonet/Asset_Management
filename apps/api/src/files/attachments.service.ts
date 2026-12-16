@@ -404,7 +404,13 @@ export class AttachmentsService {
         Math.min(info.sizeBytes, SNIFF_BYTES),
       );
       const sniffed = type
-        ? await sniffContent(head, type, { importFile: row.kind === 'import_file' })
+        ? await sniffContent(head, type, {
+            importFile: row.kind === 'import_file',
+            object: {
+              size: info.sizeBytes,
+              read: (start, end) => readRange(this.storage, row.storage_key, start, end),
+            },
+          })
         : null;
       if (!sniffed || !sniffed.ok) {
         const reason = sniffed && !sniffed.ok ? sniffed.reason : 'This file type is not accepted.';
@@ -720,8 +726,19 @@ export class AttachmentsService {
 /** First `length` bytes of an object. */
 async function readPrefix(storage: StorageAdapter, key: string, length: number): Promise<Buffer> {
   if (length <= 0) return Buffer.alloc(0);
-  const stream: Readable = await storage.read(key, { start: 0, end: length - 1 });
+  return readRange(storage, key, 0, length - 1);
+}
+
+/** Bytes `start..end` (inclusive) of an object. */
+async function readRange(
+  storage: StorageAdapter,
+  key: string,
+  start: number,
+  end: number,
+): Promise<Buffer> {
+  if (end < start) return Buffer.alloc(0);
+  const stream: Readable = await storage.read(key, { start, end });
   const chunks: Buffer[] = [];
   for await (const chunk of stream as AsyncIterable<Buffer>) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks).subarray(0, length);
+  return Buffer.concat(chunks).subarray(0, end - start + 1);
 }

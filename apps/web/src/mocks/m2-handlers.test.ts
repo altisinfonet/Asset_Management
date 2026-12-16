@@ -782,7 +782,7 @@ describe('mock attachments (owner)', () => {
   it('the files settings move the cap: a lower override refuses what the plan would allow', async () => {
     const before = await filesSettingsApi.get();
     expect(before).toMatchObject({
-      strip_exif_original: false,
+      strip_exif_original: true,
       max_upload_bytes: null,
       effective_max_upload_bytes: 25 * 1024 * 1024,
       tier_max_upload_bytes: 25 * 1024 * 1024,

@@ -110,6 +110,10 @@ export function supplyOf(
  * from foreign cards only). An Indian card or UPI (or a provider that says nothing) always pays GST: CGST + SGST when
  * the billing details' GST state is the supplier's, else IGST; a billing address outside India has no GST state, so
  * IGST with India as the place of supply. Without billing details: the supplier's state, as before.
+ *
+ * 0.8.3 (ED-88 amendment): a payment not in INR that the location evidence places in India (an Indian card or UPI;
+ * no card country and the billing or IP country says India) never reaches an invoice: it is refused and refunded in
+ * full first (`decideLocation`, location.ts; `markPaid`).
  */
 export function supplyForPayment(
   customer: { country: string | null; stateCode: string | null },

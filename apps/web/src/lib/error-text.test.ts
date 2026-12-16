@@ -22,6 +22,26 @@ describe('uiErrorText', () => {
     );
   });
 
+  it('0.8.3: a payment refused for the location says why by its reason, in the chosen language', () => {
+    const card = toUiError(
+      new ApiError('x', 409, {
+        code: 'payment-location-mismatch',
+        detail: 'English detail from the API.',
+        reason: 'card_issued_in_india',
+        currency: 'USD',
+      }),
+    );
+    expect(card.locationRefusal).toBe('card_issued_in_india');
+    expect(uiErrorText(t, card)).toBe(t('plan.location.refusedCard'));
+    const located = toUiError(
+      new ApiError('x', 409, { code: 'payment-location-mismatch', reason: 'located_in_india' }),
+    );
+    expect(uiErrorText(t, located)).toBe(t('plan.location.refusedLocated'));
+    // a reason this client does not know: the general sentence
+    const other = toUiError(new ApiError('x', 409, { code: 'payment-location-mismatch' }));
+    expect(uiErrorText(t, other)).toBe(t('plan.location.refusedLocated'));
+  });
+
   it('keeps an unknown usage key readable and falls back to detail, then to the status text', () => {
     expect(usageSummary(t, { widgets: 2 })).toBe('widgets: 2');
     const withDetail = toUiError(

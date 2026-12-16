@@ -60,6 +60,8 @@ export interface ProblemDetails {
   current?: number;
   plan?: string;
   feature?: string;
+  /** 0.8.3: `409 payment-location-mismatch`: why the payment was refused. */
+  reason?: string;
 }
 
 export type ApiErrorKind =
@@ -96,6 +98,8 @@ export interface UiError {
   usage?: Record<string, number>;
   /** What the plan refused (`403 plan-limit-reached`, `storage-limit-reached` or `plan-feature`, ED-77, ED-81). */
   planLimit?: PlanLimitInfo;
+  /** 0.8.3: `409 payment-location-mismatch`: why the payment was refused (`card_issued_in_india`, `located_in_india`). */
+  locationRefusal?: string;
   fieldErrors: FieldError[];
 }
 
@@ -197,6 +201,12 @@ export function toUiError(err: unknown, headerRequestId?: string): UiError {
       detail: typeof problem?.detail === 'string' ? problem.detail : undefined,
       usage: usageOf(problem?.usage),
       ...(planLimitOf(problem) ? { planLimit: planLimitOf(problem) } : {}),
+      ...(problem?.code === 'payment-location-mismatch'
+        ? {
+            locationRefusal:
+              typeof problem.reason === 'string' ? problem.reason : 'located_in_india',
+          }
+        : {}),
       fieldErrors: Array.isArray(problem?.errors) ? problem.errors : [],
     };
   }

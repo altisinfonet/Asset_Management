@@ -36,11 +36,7 @@ import { ControlPlaneMailer } from './control-plane-mailer.js';
 import { supplyForPayment, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { IpCountryService } from './ip-country.js';
-import {
-  decideLocation,
-  type LocationRefusal,
-  storedEvidence,
-} from './location.js';
+import { decideLocation, type LocationRefusal, storedEvidence } from './location.js';
 import { PriceList } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
 import { RefundService } from './refunds.js';

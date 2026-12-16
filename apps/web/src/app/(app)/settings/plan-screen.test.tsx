@@ -392,6 +392,61 @@ describe('Settings > Plan and billing with Razorpay (ED-79)', () => {
     expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
   });
 
+  it('0.8.3: a payment in USD with a card issued in India is refunded: the page says why and what to do', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      currency: 'USD',
+      razorpayPrices: { starter: { monthly: 10000 }, pro: { monthly: 30000 } },
+      refuseLocation: 'card_issued_in_india',
+    });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Upgrade to Starter' }));
+    const message =
+      'Your card was issued in India, so this plan is billed in India in rupees with GST. We refunded the payment in full. Set India as the billing country in Billing details and pay again.';
+    expect(await screen.findByText(`We could not change your plan. ${message}`)).toBeVisible();
+    // the plan is read again: the notice stays on the page (also after a reload), the plan did not change
+    const notice = await screen.findByTestId('plan-location-refusal');
+    expect(notice).toHaveAttribute('data-reason', 'card_issued_in_india');
+    expect(notice).toHaveTextContent(`Payment refunded${message}`);
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+    await expectNoA11yViolations(container);
+  });
+
+  it('0.8.3: no card country but the connection in India: its own sentence', async () => {
+    setMockPlan({
+      key: 'free',
+      provider: 'razorpay',
+      assetsInUse: 10,
+      locationRefused: { reason: 'located_in_india', at: new Date().toISOString() },
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-location-refusal')).toHaveTextContent(
+      'Your billing details or your connection place you in India, so this plan is billed in India in rupees with GST.',
+    );
+  });
+
+  it('0.8.3: a saved Indian card on a USD subscription is not renewed automatically: the banner says what to do', async () => {
+    setMockPlan({
+      key: 'starter',
+      payment: 'card',
+      provider: 'razorpay',
+      currency: 'USD',
+      razorpayPrices: { starter: { monthly: 10000 } },
+      subscription: 'approval_required',
+      locationAction: true,
+    });
+    seedSession();
+    renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-location-renewal')).toHaveTextContent(
+      'Your saved card was issued in India, so this plan does not renew in USD: in India it is billed in rupees with GST. Set India as the billing country in Billing details and choose your plan again, or approve the renewal with a card issued outside India.',
+    );
+    expect(screen.getByTestId('plan-approve-renewal')).toBeVisible();
+  });
+
   it('checkout.js that cannot load says so', async () => {
     setMockPlan({ key: 'free', provider: 'razorpay', assetsInUse: 10 });
     window.localStorage.setItem(MOCK_RAZORPAY_KEY, 'load-error');

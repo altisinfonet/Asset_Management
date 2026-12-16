@@ -269,8 +269,13 @@ test('0.7.2: Payments... and Refund...: partial, with a reason and the authentic
   await page.getByRole('button', { name: 'Actions for Acme Schools' }).click();
   await page.getByRole('menuitem', { name: 'Payments...' }).click();
   const dialog = page.getByRole('dialog', { name: 'Payments of Acme Schools' });
-  await expect(dialog.getByTestId('operator-payment')).toHaveCount(2);
+  // two paid payments and (0.8.3) one refused for the customer's location, with its evidence
+  await expect(dialog.getByTestId('operator-payment')).toHaveCount(3);
   await expect(dialog.getByTestId('operator-refund')).toContainText('CN/2627/00003');
+  await expect(dialog.getByTestId('operator-payment-refused')).toHaveText('Refused: location');
+  await expect(dialog.getByTestId('operator-payment-location').last()).toContainText(
+    'Location: billing United States, IP United States, card India. Decided: India (card_india).',
+  );
   await dialog
     .getByRole('button', { name: /Refund the payment/ })
     .first()

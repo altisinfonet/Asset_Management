@@ -30,7 +30,7 @@ import { type TranslationKey, useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { countryName } from '@/lib/country';
-import { storageSize, uiErrorText } from '@/lib/error-text';
+import { locationRefusalText, storageSize, uiErrorText } from '@/lib/error-text';
 import { formatPrice } from '@/lib/money';
 import {
   planApi,
@@ -138,11 +138,41 @@ function PlanDetails({ plan }: { plan: OrganisationPlan }) {
     // one content width for the whole page, the width of the Change plan grid (founder 2026-12-10)
     <div className="flex w-full max-w-5xl min-w-0 flex-col gap-4" data-testid="plan-page">
       <HostedReturn />
+      <LocationNotices plan={plan} />
       <SummaryCard plan={plan} />
       <UsageCard plan={plan} />
       {plan.managed_by_account_manager ? null : <BillingDetailsCard />}
       {plan.managed_by_account_manager ? null : <Offers plan={plan} />}
     </div>
+  );
+}
+
+/**
+ * 0.8.3 (ED-88 amendment): a checkout refused for the customer's location in the last 7 days (refunded in full: the
+ * card was issued in India, or the billing details or the connection say India, and the plan is not in INR), and a
+ * subscription whose saved Indian card is never charged in its currency. Each says why and what to do.
+ */
+function LocationNotices({ plan }: { plan: OrganisationPlan }) {
+  const { t } = useI18n();
+  const refusal = plan.location_refusal;
+  const sub = plan.subscription;
+  return (
+    <>
+      {refusal ? (
+        <div data-testid="plan-location-refusal" data-reason={refusal.reason}>
+          <Banner tone="danger" title={t('plan.location.refusedTitle')}>
+            {locationRefusalText(t, refusal.reason)}
+          </Banner>
+        </div>
+      ) : null}
+      {sub?.location_action === 'card_issued_in_india' ? (
+        <div data-testid="plan-location-renewal">
+          <Banner tone="warning">
+            {t('plan.location.renewalCard', { currency: sub.currency })}
+          </Banner>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -347,6 +377,9 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
         const ui = getApi().toUiError(err);
         setPayError(`${t('plan.subscription.renewFailed')} ${uiErrorText(t, ui)}`);
         setPayRequestId(ui.requestId);
+        // 0.8.3: refused for the location and refunded: the plan as it is now
+        if (ui.code === 'payment-location-mismatch')
+          void client.invalidateQueries({ queryKey: PLAN_KEY });
       }
     } finally {
       setPaying(false);
@@ -910,7 +943,13 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       toast({ variant: 'success', title: t('plan.changed', { name: next.plan.name }) });
     } catch (err) {
       if (err instanceof CheckoutLoadError) setLoadFailed(true);
-      else setError(getApi().toUiError(err));
+      else {
+        const ui = getApi().toUiError(err);
+        setError(ui);
+        // 0.8.3: refused for the location and refunded: the page's banner says why and what to do
+        if (ui.code === 'payment-location-mismatch')
+          void client.invalidateQueries({ queryKey: PLAN_KEY });
+      }
     } finally {
       setBusy(null);
     }

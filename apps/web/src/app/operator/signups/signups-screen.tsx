@@ -88,6 +88,15 @@ export function SignupsScreen() {
               ))}
             </dl>
           )}
+          {funnel?.location_mismatches ? (
+            <p className="text-sm text-muted" data-testid="location-mismatches">
+              {t('operatorPlan.signups.locationMismatches', {
+                days: FUNNEL_DAYS,
+                total: formatNumber(funnel.location_mismatches.total),
+                refused: formatNumber(funnel.location_mismatches.refused),
+              })}
+            </p>
+          ) : null}
         </section>
 
         <UnfinishedSignups onSessionEnded={sessionEnded} />

@@ -161,3 +161,57 @@ test.describe('Plan and billing outside India (0.8.2)', () => {
     await shot(page, 'plan-no-payment-option');
   });
 });
+
+test.describe("Plan and billing: the customer's location (0.8.3)", () => {
+  test('a USD payment with a card issued in India is refunded: why, and what to do', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'free',
+        provider: 'razorpay',
+        assetsInUse: 10,
+        currency: 'USD',
+        razorpayPrices: USD_PRICES,
+        refuseLocation: 'card_issued_in_india',
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    await page.getByRole('button', { name: 'Upgrade to Starter' }).click();
+    const notice = page.getByTestId('plan-location-refusal');
+    await expect(notice).toContainText(
+      'Your card was issued in India, so this plan is billed in India in rupees with GST. We refunded the payment in full. Set India as the billing country in Billing details and pay again.',
+    );
+    await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shot(page, 'plan-location-refused');
+    // the notice stays after a reload
+    await page.reload();
+    await expect(page.getByTestId('plan-location-refusal')).toBeVisible();
+  });
+
+  test('a saved Indian card on a USD subscription: no automatic renewal, the banner says what to do', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'starter',
+        payment: 'card',
+        provider: 'razorpay',
+        currency: 'USD',
+        razorpayPrices: USD_PRICES,
+        subscription: 'approval_required',
+        locationAction: true,
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-location-renewal')).toHaveText(
+      'Your saved card was issued in India, so this plan does not renew in USD: in India it is billed in rupees with GST. Set India as the billing country in Billing details and choose your plan again, or approve the renewal with a card issued outside India.',
+    );
+    await expect(page.getByTestId('plan-approve-renewal')).toBeVisible();
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shot(page, 'plan-location-renewal');
+  });
+});

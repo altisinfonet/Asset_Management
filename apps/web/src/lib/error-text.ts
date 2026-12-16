@@ -41,6 +41,9 @@ export function uiErrorText(t: Translator['t'], error: UiError): string {
   if (error.code === 'support-read-only' || error.code === 'support-not-allowed') {
     return t(error.messageKey);
   }
+  // 0.8.3: a payment refused for the customer's location: why, and what to do (the API's detail is English)
+  if (error.code === 'payment-location-mismatch')
+    return locationRefusalText(t, error.locationRefusal);
   // ED-77: one sentence for every screen that adds assets, accounts or licences at the plan's limit
   const plan = planLimitText(t, error);
   if (plan) return plan;
@@ -53,6 +56,17 @@ export function uiErrorText(t: Translator['t'], error: UiError): string {
   const used = usageSummary(t, error.usage);
   if (used) return t('error.inUse', { usage: used });
   return error.detail ?? t(error.messageKey);
+}
+
+/**
+ * 0.8.3 (ED-88 amendment): the sentence of a payment refused because the evidence places the customer in India and the
+ * payment is not in INR (refunded in full): the card was issued in India, or the billing details or the connection
+ * say India.
+ */
+export function locationRefusalText(t: Translator['t'], reason: string | null | undefined): string {
+  return reason === 'card_issued_in_india'
+    ? t('plan.location.refusedCard')
+    : t('plan.location.refusedLocated');
 }
 
 /**

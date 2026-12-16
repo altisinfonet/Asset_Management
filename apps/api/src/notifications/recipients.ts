@@ -1,5 +1,5 @@
 import type { OutboxDelivery } from '../outbox/index.js';
-import { locationScopeFor, type GrantedRole } from '../auth/index.js';
+import { grantPermissions, locationScopeFor, permits, type GrantedRole } from '../auth/index.js';
 import type { Tx } from '../tenancy/index.js';
 
 /**
@@ -7,27 +7,37 @@ import type { Tx } from '../tenancy/index.js';
  * ids (login accounts); an empty list means "nobody to tell" and is not an error. Combine the
  * constructors below in `subscriptions.ts`.
  */
-export type RecipientResolver = (event: OutboxDelivery, tx: Tx) => Promise<string[]>;
+export type RecipientResolver = ((event: OutboxDelivery, tx: Tx) => Promise<string[]>) & {
+  /**
+   * True when the resolver names users PERSONALLY (the requester of an export, the uploader of a file, the login
+   * of a person): such a recipient is told about their own record even when it is not location-bound
+   * (`keepInScope`).
+   */
+  readonly personal?: boolean;
+};
+
+/** Marks a resolver as addressing users personally (see `RecipientResolver.personal`). */
+const personally = (
+  resolve: (event: OutboxDelivery, tx: Tx) => Promise<string[]>,
+): RecipientResolver => Object.assign(resolve, { personal: true });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idOf = (value: unknown): string | null =>
   typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
 
 /** The user named by one of the payload keys (the first present one wins). */
-export const payloadUser =
-  (...keys: string[]): RecipientResolver =>
-  async (event) => {
+export const payloadUser = (...keys: string[]): RecipientResolver =>
+  personally(async (event) => {
     for (const key of keys) {
       const id = idOf(event.payload[key]);
       if (id) return [id];
     }
     return [];
-  };
+  });
 
 /** The login of the person named by a payload key (a person without a login is nobody to notify). */
-export const loginOfPerson =
-  (key: string): RecipientResolver =>
-  async (event, tx) => {
+export const loginOfPerson = (key: string): RecipientResolver =>
+  personally(async (event, tx) => {
     const personId = idOf(event.payload[key]);
     if (!personId) return [];
     const person = await tx.person.findUnique({
@@ -35,9 +45,15 @@ export const loginOfPerson =
       select: { user_id: true },
     });
     return person?.user_id ? [person.user_id] : [];
-  };
+  });
 
-/** Active users that hold `permission` through any role (`*` and `resource:*` count). */
+/**
+ * Active users that HOLD `permission` (`*` and `resource:*` count), decided as authorisation decides it
+ * (`grantPermissions`, ED-26): a location-scoped assignment never confers an org-only permission
+ * (`ORG_ONLY_PERMISSIONS`), so a location administrator (the Administrator role, `*`, assigned to a site) does
+ * not hold `webhook:manage`, `organisation:manage` or `user:manage` and is not told about the organisation's
+ * webhooks, plan, support sessions or deleted accounts (security review 2026-12-16, AUDIT B.109).
+ */
 export const holdersOf =
   (permission: string): RecipientResolver =>
   (_event, tx) =>
@@ -45,14 +61,21 @@ export const holdersOf =
 
 export async function usersWithPermission(tx: Tx, permission: string): Promise<string[]> {
   const grants = ['*', permission, `${permission.split(':')[0]}:*`];
-  const rows = await tx.$queryRaw<Array<{ id: string }>>`
-    select distinct u.id
+  const rows = await tx.$queryRaw<
+    Array<{ id: string; permissions: string[]; scope_type: GrantedRole['scopeType'] }>
+  >`
+    select u.id, r.permissions, ra.scope_type
       from app.user_account u
       join app.role_assignment ra on ra.tenant_id = u.tenant_id and ra.user_id = u.id
       join app.role r on r.tenant_id = ra.tenant_id and r.id = ra.role_id
      where u.status = 'active' and u.archived_at is null
        and r.permissions && ${grants}::text[]`;
-  return rows.map((r) => r.id);
+  const holders = new Set<string>();
+  for (const row of rows) {
+    const conferred = grantPermissions({ permissions: row.permissions, scopeType: row.scope_type });
+    if (permits(conferred, permission)) holders.add(row.id);
+  }
+  return [...holders];
 }
 
 /** Active users that hold one of the roles (by role key); used when an administrator re-addresses a type. */
@@ -138,40 +161,45 @@ export const loanBorrowerWithoutLogin =
     return wanted ? [{ email: person.email.trim() }] : [];
   };
 
+/** The subjects that have a location (and so a place inside or outside a location scope). */
+const LOCATION_BOUND = new Set(['asset', 'accessory', 'consumable']);
+
 /**
  * M2-LOC-03 (ED-26): drops the recipients whose location scope does not contain the subject of the
- * notification (an asset, accessory or consumable, by its location). Org-wide users keep everything;
- * the ids in `exempt` (the subject's own holder, for example) are always kept. Subjects that are not
- * location-bound (a user's own export, import or label batch) are not filtered.
+ * notification. Org-wide users keep everything; the ids in `exempt` (the subject's own holder, for
+ * example) are always kept.
+ *
+ *  - A LOCATION-BOUND subject (an asset, accessory or consumable): a location-scoped user is told when the
+ *    subject's location lies inside their scope.
+ *  - ANY OTHER subject (a model's organisation-wide stock, a licence, a webhook endpoint, the plan, a support
+ *    session, a deleted account, an export, an import, a label batch, a file; or none): only org-wide users are
+ *    told, plus the users the subscription addresses PERSONALLY (`personal`: the requester of their own export,
+ *    the uploader of their own file). Since the security review of 2026-12-16 (AUDIT B.109) this holds for every
+ *    subject that is not location-bound, so neither a new subscription nor an administrator re-addressing a
+ *    type to a role (`usersWithRoles`) can reach a location administrator with organisation-only news.
  */
 export async function keepInScope(
   tx: Tx,
   recipients: readonly string[],
   entity: { type: string; id: string } | undefined,
   exempt: ReadonlySet<string>,
+  personal: ReadonlySet<string> = new Set(),
 ): Promise<string[]> {
-  if (!entity || recipients.length === 0) return [...recipients];
-  // M2-REG-04 (ED-42): a model's stock is counted over the whole organisation, so only org-wide users
-  // are told (a scoped user would learn about units outside their scope)
-  // M5-LIC (ED-66): licences are organisation-wide records, for org-wide users only as well
-  const orgWideOnly = entity.type === 'asset_model' || entity.type === 'license';
+  if (recipients.length === 0) return [];
+  const locationBound = entity !== undefined && LOCATION_BOUND.has(entity.type);
   let locationId: string | null = null;
-  if (orgWideOnly) {
-    // no location: only an org-wide user (roots === null) passes the filter below
-  } else if (entity.type === 'asset') {
+  if (entity?.type === 'asset') {
     locationId =
       (await tx.asset.findUnique({ where: { id: entity.id }, select: { location_id: true } }))
         ?.location_id ?? null;
-  } else if (entity.type === 'accessory') {
+  } else if (entity?.type === 'accessory') {
     locationId =
       (await tx.accessory.findUnique({ where: { id: entity.id }, select: { location_id: true } }))
         ?.location_id ?? null;
-  } else if (entity.type === 'consumable') {
+  } else if (entity?.type === 'consumable') {
     locationId =
       (await tx.consumable.findUnique({ where: { id: entity.id }, select: { location_id: true } }))
         ?.location_id ?? null;
-  } else {
-    return [...recipients];
   }
   const ancestors = locationId
     ? ((await tx.location.findUnique({ where: { id: locationId }, select: { ancestor_ids: true } }))
@@ -196,12 +224,17 @@ export async function keepInScope(
     grants.set(r.user_id, list);
   }
   return recipients.filter((id) => {
-    const held = grants.get(id);
-    // the holder the event is about, and a user without any role (only ever addressed personally)
+    // the holder the event is about
     if (exempt.has(id)) return true;
-    if (!held) return !orgWideOnly;
+    const held = grants.get(id);
+    if (!locationBound) {
+      // their own record (an export, a file); otherwise org-wide users only
+      if (personal.has(id)) return true;
+      return held !== undefined && locationScopeFor(held) === null;
+    }
+    // a user without any role is only ever addressed personally
+    if (!held) return true;
     const roots = locationScopeFor(held);
-    if (orgWideOnly) return roots === null;
     return roots === null || roots.some((root) => ancestors.includes(root));
   });
 }

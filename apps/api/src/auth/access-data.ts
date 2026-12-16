@@ -12,10 +12,21 @@ export function parseMfaPolicy(settings: unknown): MfaPolicy {
   return 'off';
 }
 
-/** Does tenant policy require this user (holding these permissions) to have MFA? */
-export function mfaRequired(policy: MfaPolicy, permissions: readonly string[]): boolean {
+/**
+ * Does tenant policy require this user (holding these role assignments) to have MFA? `admins` asks about the ROLES as
+ * stored, whatever the scope of their assignment: a role holding `*` or `user:manage` makes its holder an
+ * Administrator for this rule even when it is granted at a location (a site Administrator), where the location scope
+ * takes the org-only permissions away from what the grant confers (tenant-isolation review 2026-12-16: the effective
+ * permissions of a location grant held neither marker, so site Administrators signed in with a password only).
+ */
+export function mfaRequired(
+  policy: MfaPolicy,
+  roles: readonly { readonly permissions: readonly string[] }[],
+): boolean {
   if (policy === 'all') return true;
-  if (policy === 'admins') return ADMIN_MARKER_PERMISSIONS.some((p) => permits(permissions, p));
+  if (policy === 'admins') {
+    return roles.some((r) => ADMIN_MARKER_PERMISSIONS.some((p) => permits(r.permissions, p)));
+  }
   return false;
 }
 

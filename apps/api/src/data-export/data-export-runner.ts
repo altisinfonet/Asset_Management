@@ -159,6 +159,7 @@ export class DataExportRunner {
             bytes: built.sizeBytes,
             files: built.fileCount,
             missing_files: built.missingFiles.length,
+            changed_files: built.changedFiles.length,
             rows: Object.values(built.counts).reduce((a, b) => a + b, 0) - built.fileCount,
             seconds: Math.round((completedAt.getTime() - startedAt.getTime()) / 1000),
           },

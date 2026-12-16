@@ -1,6 +1,6 @@
 import type { components } from '@assettracker/api-client';
 import { http, HttpResponse, type HttpHandler, type JsonBodyType } from 'msw';
-import { MOCK_SNIPE_FLAKY_TOKEN, MOCK_SNIPE_TOKEN } from './fixtures';
+import { MOCK_SNIPE_FLAKY_TOKEN, MOCK_SNIPE_FLOOD_TOKEN, MOCK_SNIPE_TOKEN } from './fixtures';
 import { checkIfMatch, etagOf, problem, requireSession } from './http';
 import { nowIso, readBody, validation, type Body, type FieldError } from './registry-handlers';
 import { onMockReset } from './state';
@@ -163,6 +163,8 @@ export interface MockSnipeRun {
   cancel_at: number | null;
   /** The flaky token: fail once half way through reading. */
   fail_once: boolean;
+  /** The flood token: the source sends more than one import may hold; reading fails half way at the limit. */
+  fail_limit?: boolean;
   dry_runs: number;
   _v: number;
 }
@@ -279,7 +281,10 @@ function urlProblem(raw: string): { kind: TestKind; message: string } | null {
   return null;
 }
 
-const tokenOk = (token: string) => token === MOCK_SNIPE_TOKEN || token === MOCK_SNIPE_FLAKY_TOKEN;
+const tokenOk = (token: string) =>
+  token === MOCK_SNIPE_TOKEN ||
+  token === MOCK_SNIPE_FLAKY_TOKEN ||
+  token === MOCK_SNIPE_FLOOD_TOKEN;
 
 /** The types a run reads, in import order (dependencies of assets, seats with licences, the extras). */
 function typesOf(run: Pick<MockSnipeRun, 'objects' | 'include_history' | 'include_files'>) {
@@ -593,7 +598,7 @@ function fetchStep(run: MockSnipeRun, now: number): void {
   }
   let steps = Math.min(allSteps, offset + k);
   const failAt = Math.floor(allSteps / 2);
-  const failing = run.fail_once && steps >= failAt;
+  const failing = (run.fail_once || run.fail_limit === true) && steps >= failAt;
   if (failing) steps = failAt;
   const read = readAfter(legs, steps);
   for (const leg of legs) {
@@ -609,6 +614,19 @@ function fetchStep(run: MockSnipeRun, now: number): void {
   run.next_request_at = waitingUntil ? new Date(waitingUntil).toISOString() : null;
   run.progress = progressOf('fetch', read.stage, read.done, total);
   if (failing) {
+    if (run.fail_limit) {
+      const counts = run.counts[read.stage ?? legs[0]!.type] ?? emptyCounts();
+      counts.reasons.push({
+        phase: 'fetch',
+        code: 'staging-limit',
+        message: 'Snipe-IT has more objects than one import takes.',
+        n: 1,
+      });
+      run.counts[read.stage ?? legs[0]!.type] = counts;
+      run.phase_offset = steps;
+      failRun(run, 'fetching', 'Snipe-IT has more objects than one import takes.');
+      return;
+    }
     run.fail_once = false;
     run.phase_offset = steps;
     failRun(
@@ -1403,6 +1421,7 @@ export const snipeitHandlers: HttpHandler[] = [
       phase_offset: 0,
       cancel_at: null,
       fail_once: connection.token === MOCK_SNIPE_FLAKY_TOKEN,
+      fail_limit: connection.token === MOCK_SNIPE_FLOOD_TOKEN,
       dry_runs: 0,
       _v: 1,
     };

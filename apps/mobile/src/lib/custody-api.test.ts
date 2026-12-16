@@ -165,6 +165,36 @@ describe('uploadPhoto', () => {
     expect(seen[1]!.headers.get('idempotency-key')).toBe('create-key-1.complete');
   });
 
+  it('a replayed PUT to a create-once S3 URL (412: the bytes are already stored) completes; without the header it is a refusal', async () => {
+    const once = {
+      ...created,
+      upload: {
+        ...created.upload,
+        headers: { 'content-type': 'image/jpeg', 'if-none-match': '*' },
+      },
+    };
+    const { api, seen } = apiAnswering((s) =>
+      s.path === '/v1/attachments'
+        ? json(201, once)
+        : json(200, { id: 'att-1', scan_status: 'pending' }),
+    );
+    const uploader = jest.fn(async () => ({ status: 412 }));
+    expect((await uploadPhoto(api, uploader, 'a1', photo)).id).toBe('att-1');
+    expect(uploader).toHaveBeenCalledWith(
+      expect.objectContaining({ headers: { 'content-type': 'image/jpeg', 'if-none-match': '*' } }),
+      undefined,
+    );
+    expect(seen[1]!.path).toBe('/v1/attachments/att-1/complete');
+    const plain = apiAnswering((s) =>
+      s.path === '/v1/attachments' ? json(201, created) : json(200, {}),
+    );
+    await expect(
+      uploadPhoto(plain.api, async () => ({ status: 412 }), 'a1', photo),
+    ).rejects.toMatchObject({
+      reason: 'storage',
+    });
+  });
+
   it('no connection -> network; storage refusal -> storage; server refusal -> refused; infected -> rejected', async () => {
     const offline = createTypedClient({
       baseUrl: 'http://x',

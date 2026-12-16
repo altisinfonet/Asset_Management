@@ -672,9 +672,23 @@ export const handlers: HttpHandler[] = [
   }),
 
   // ---- proposed: MFA enrolment ------------------------------------------------------------
-  http.post('/v1/auth/mfa/enrol', ({ request }) => {
+  http.post('/v1/auth/mfa/enrol', async ({ request }) => {
     const guard = requireSession(request, { mutation: true, allowLimited: true });
     if (!guard.ok) return guard.response;
+    // Like the real API (review 2026-12-16, L2): a limited session sends the password again first.
+    if (loadState().session?.limited) {
+      const body = (await request.json().catch(() => null)) as { password?: unknown } | null;
+      if (typeof body?.password !== 'string') {
+        return problem(422, 'validation', 'Validation failed', {
+          errors: [{ pointer: '/password', message: 'Enter your password.', code: 'required' }],
+        });
+      }
+      if (body.password !== passwordFor(guard.user.email)) {
+        return problem(403, 'reauth-failed', 'The password or code is incorrect', {
+          detail: 'The password or code you sent to confirm this action is incorrect.',
+        });
+      }
+    }
     updateState((state) => {
       state.pendingEnrolment = true;
     });

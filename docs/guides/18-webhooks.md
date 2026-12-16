@@ -141,7 +141,8 @@ A failed message is tried again later: after about 1 minute, 5 minutes, 25 minut
 **Failed** (`dead` in the API). Messages can arrive out of order; use `created_at`.
 
 If the endpoint keeps failing (50 failures in a row, or a message dead after a day with nothing delivered since), it
-is **paused** automatically and every Administrator gets a **Webhook paused** notification (and an email). While it
+is **paused** automatically and every Administrator of the whole organisation gets a **Webhook paused** notification
+(and an email) naming the receiving server only, never the full address (it can contain a secret). While it
 is paused nothing is sent and nothing is kept for it. Fix the receiver, then press **Resume** on the endpoint's page.
 
 ## The delivery log

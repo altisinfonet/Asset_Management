@@ -53,6 +53,8 @@ export function uploadErrorText(t: T, error: UiError, limit?: number, locale = '
 export function scanProblemText(t: T, attachment: Pick<Attachment, 'scan_status' | 'scan_detail'>) {
   const detail = attachment.scan_detail ?? '';
   if (attachment.scan_status === 'infected') {
+    // clamd could not scan it to the end (AlertExceedsMax, AlertEncryptedArchive): not a virus, but rejected all the same
+    if (/^Heuristics\.(Limits\.Exceeded|Encrypted)/.test(detail)) return t('files.scanUncheckable');
     return detail ? t('files.scanInfectedNamed', { name: detail }) : t('files.scanInfected');
   }
   if (attachment.scan_status === 'error') {

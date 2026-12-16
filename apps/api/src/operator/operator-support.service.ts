@@ -5,6 +5,7 @@ import {
   type SupportEndReason,
   type SupportLevel,
   SupportSessionService,
+  ThrottleService,
 } from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
@@ -81,6 +82,7 @@ export class OperatorSupportService {
     private readonly audit: OperatorAuditService,
     private readonly supportAccess: SupportAccessService,
     private readonly supportSessions: SupportSessionService,
+    private readonly throttle: ThrottleService,
   ) {}
 
   /** `GET /v1/operator/support-grants`: the grants in force (ids, level, times, the Administrator's note). */
@@ -155,21 +157,20 @@ export class OperatorSupportService {
     });
   }
 
-  /** Wrong codes at a session start count like failed sign-ins (per operator, in the throttle window). */
-  private async assertNotThrottled(operator: OperatorContext): Promise<void> {
-    const windowMinutes = this.config.AUTH_THROTTLE_WINDOW_MINUTES;
-    const [row] = await operatorTx(
-      this.db,
-      (trx) =>
-        trx.$queryRaw<Array<{ n: number }>>`
-        select count(*)::int as n from identity.operator_audit
-         where action = 'operator.support.session_started' and outcome = 'failed'
-           and operator_id = ${operator.operatorId}::uuid and detail ->> 'reason' = 'code'
-           and at > now() - make_interval(mins => ${windowMinutes}::int)`,
-    );
-    if ((row?.n ?? 0) >= this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT) {
-      throw authProblem.accountLocked(windowMinutes * 60);
-    }
+  /**
+   * Wrong codes at a session start count like failed sign-ins (per operator, in the throttle window). The attempt is
+   * reserved before the code is checked (independent security review 2026-12-16, M1): parallel guesses are counted
+   * one by one, so no more than the limit are ever evaluated. A right code hands it back.
+   */
+  private async reserveCodeAttempt(operator: OperatorContext) {
+    const reserved = await this.throttle.attempt([
+      {
+        bucket: `operator-support:code:${operator.operatorId}`,
+        max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT,
+      },
+    ]);
+    if (!reserved.ok) throw authProblem.accountLocked(reserved.wait);
+    return reserved;
   }
 
   /** `POST /v1/operator/organisations/{id}/support-sessions`. */
@@ -179,11 +180,12 @@ export class OperatorSupportService {
     operator: OperatorContext,
     client: ClientInfo,
   ): Promise<{ body: ReturnType<typeof sessionDto>; cookie: string }> {
-    await this.assertNotThrottled(operator);
+    const attempt = await this.reserveCodeAttempt(operator);
     if (!(await this.auth.verifyCodeAgain(operator.operatorId, body.code))) {
       await this.refuse(operator, tenantId, client, 'code');
       throw authProblem.mfaInvalidCode(422);
     }
+    await attempt.refund();
     const token = generateToken();
     const sessionId = uuidv7();
     const reason = body.reason.trim();

@@ -256,6 +256,10 @@ function Failed({ run }: { run: SnipeItRun }) {
   const { t } = useI18n();
   const { busy, error, call } = useRunAction(run, t('snipeit.done.resumeFailed'));
   const missing = error?.code === 'integration-connection-missing' || !run.connection_id;
+  // the run went past what one import may stage (security review 2026-12-16): the sentence in the person's language
+  const stagingLimit = Object.values(run.counts ?? {}).some((c) =>
+    c?.reasons?.some((r) => r.code === 'staging-limit'),
+  );
   return (
     <section aria-labelledby="snipeit-run-heading" className="flex max-w-3xl flex-col gap-4">
       <h2 id="snipeit-run-heading" className="text-lg font-semibold text-text">
@@ -263,7 +267,11 @@ function Failed({ run }: { run: SnipeItRun }) {
       </h2>
       <Banner tone="danger">
         <span className="flex flex-col gap-1">
-          <span data-testid="snipeit-error">{run.error ?? t('snipeit.done.failedUnknown')}</span>
+          <span data-testid="snipeit-error">
+            {stagingLimit
+              ? t('snipeit.done.stagingLimit')
+              : (run.error ?? t('snipeit.done.failedUnknown'))}
+          </span>
           {run.failed_phase ? (
             <span>
               {t('snipeit.done.failedPhase', {

@@ -2,7 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snipeApi, type SnipeItRun } from '@/lib/snipeit/api';
-import { MOCK_ACCOUNTS, MOCK_SNIPE_FLAKY_TOKEN, MOCK_SNIPE_TOKEN } from '@/mocks/fixtures';
+import {
+  MOCK_ACCOUNTS,
+  MOCK_SNIPE_FLAKY_TOKEN,
+  MOCK_SNIPE_FLOOD_TOKEN,
+  MOCK_SNIPE_TOKEN,
+} from '@/mocks/fixtures';
 import { resetMockSnipeTiming, setMockSnipeTiming } from '@/mocks/snipeit-handlers';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
@@ -313,6 +318,17 @@ describe('Snipe-IT import: one run', () => {
     expect(screen.getByRole('link', { name: 'Back to the Snipe-IT import' })).toHaveAttribute(
       'href',
       '/imports/snipeit',
+    );
+  });
+
+  it('a run that went past what one import may stage says so in a plain sentence (security review 2026-12-16)', async () => {
+    const run = await startRun(MOCK_SNIPE_FLOOD_TOKEN);
+    await until(run.id, 'failed');
+    openRun(run.id);
+    renderApp(<RunScreen />);
+    expect(await screen.findByRole('heading', { name: 'The import stopped' })).toBeVisible();
+    expect(screen.getByTestId('snipeit-error')).toHaveTextContent(
+      /Snipe-IT sent more data than one import may hold on your plan/,
     );
   });
 

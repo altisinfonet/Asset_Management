@@ -39,6 +39,8 @@ export {
   type SystemJobHandler,
   type TenantJobContext,
   type TenantJobHandler,
+  type TenantStepsJobContext,
+  type TenantStepsJobHandler,
 } from './registry.js';
 export { PRODUCERS, Scheduler, type Producer, type SchedulerDeps } from './scheduler.js';
 export { dbFromTx, splitPlaceholders } from './tx-db.js';

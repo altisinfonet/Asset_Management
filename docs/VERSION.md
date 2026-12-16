@@ -163,6 +163,76 @@ What the Hindi, Spanish, French and German translators found after 0.8.1 (AUDIT 
   symbol with letters is isolated left to right (web and website). On an Arabic invoice, an English address line put
   its house number at the end ("Park Street, Kolkata 700016 1"): a line without Arabic letters keeps its own order.
 
+### Security
+
+The independent security review of 2026-12-16 (data input and output; AUDIT B.109,
+[security-review-2026-12.md](engineering/security-review-2026-12.md) section 6b):
+
+- **Outbound requests have a total deadline** (connect, headers and the whole body): a server dripping its answer can
+  no longer hold a webhook attempt or a Snipe-IT request (webhooks 10 s, Snipe-IT 30 s, `OUTBOUND_TIMEOUT_MS`). A
+  webhook is POSTed with no database transaction open; a timed-out attempt counts as a failed attempt (backoff,
+  auto-pause and the delivery log work as for any failure).
+- **The Snipe-IT importer stages a bounded amount:** rows cut to the page size, answers of at most 8 MiB, at most the
+  plan's import rows per kind of object, 1,000,000 records per run and, for all the organisation's unfinished runs
+  together, its file storage or 512 MiB (`SNIPEIT_MAX_STAGED_RECORDS`, `SNIPEIT_MAX_STAGED_BYTES`); a run past a limit
+  stops with a plain sentence (translated on the web); reading stops when a source sends the same page again.
+- **The virus scan rejects what it cannot check to the end:** clamd runs with `AlertExceedsMax` and
+  `AlertEncryptedArchive` (compose, CI; required on the Cloud server), so a file nested too deep or with too many parts
+  is rejected instead of marked clean; the web says the file could not be checked to the end. **An Office or
+  OpenDocument upload must be one** (its zip directory is read); a plain zip under such a name is refused.
+- **An upload link works once:** the presigned S3 upload signs `If-None-Match: *`, so a file cannot be replaced after
+  its virus scan (the bucket's CORS must allow the `if-none-match` header); the full data export leaves out (and lists
+  in `manifest.json`, `files.changed`) a file whose stored object changed after its scan.
+- **Photos lose their location and camera data (EXIF, GPS) by default** when the server processes them (the
+  orientation is applied); Settings > Organisation > Files and photos turns it off for organisations that need the
+  originals. The website says so.
+- The address check of webhooks and the importer also refuses the IPv4-compatible and IPv4-translated IPv6 forms
+  (`::/96`, `::ffff:0:0:0/96`). `pnpm audit --prod`: 5 moderate advisories in the phone's build tooling, not
+  reachable, not changed (majors outside their parents' ranges; see the review).
+The independent security review of authentication and sessions of 2026-12-16 (AUDIT B.110; section 6b of
+[engineering/security-review-2026-12.md](engineering/security-review-2026-12.md)):
+
+- **High: two-step verification could be bypassed after enrolment.** In an organisation that requires it, somebody
+  with a person's password could sign in on a browser and a phone (limited to the setup) and keep them; once the real
+  person set up two-step verification, those sign-ins became full ones (the phone for up to 90 days). Now a sign-in
+  that never passed the second factor is refused while the login has one, and turning it on signs the person out
+  everywhere else.
+- **Lockouts held against parallel attempts.** Wrong passwords and codes sent at the same moment were all checked
+  before any was counted; now each attempt is counted before it is checked, so no burst gets more tries than the limit
+  (sign-in, second factor, switch of organisation, account deletion, re-authentication, operator sign-in).
+- **A disabled login stays disabled** when its person cancels their own account deletion; the Administrators are
+  notified of the cancellation.
+- **Operator console:** a stranger who knows an operator's email can no longer lock the operator out (counted per
+  address, like the tenant sign-in); organisations see a support operator's name, not their email address (the API's
+  `support.operator_email` is deprecated and always the team's support address).
+- **One Free organisation per person** holds against parallel "Create organisation" calls, and `name+tag@` addresses
+  count as the same mailbox for that rule (not for signing in).
+- **Invalid API keys, cookies and phone tokens** from one address are throttled (`429` over
+  `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE`, 120) and logged once a minute with a count instead of once each.
+- **Setting up two-step verification when the organisation requires it asks for the password again**; its email says
+  what to do if it was not you.
+- **Two-step verification "for Administrators" covers site Administrators** (an Administrator role at a location),
+  who could sign in with a password only (tenant-isolation review of the same day).
+- The local static servers: no open redirect through `--redirect-slash`; the website's server sends the security
+  headers (anti-framing, nosniff, HSTS over HTTPS), documented for the production edge (ADR 0002).
+
+The independent security review of 2026-12-16, tenant isolation and authorisation (AUDIT B.111,
+[security-review-2026-12.md](engineering/security-review-2026-12.md) section 6d):
+
+- **A location administrator no longer receives organisation-only notifications** (Medium). An Administrator limited
+  to a site was told about paused webhooks (with the endpoint's full address, which can contain the receiver's
+  token), deleted accounts, the plan's payment, retention and storage notices and support sessions, in the bell and by
+  e-mail. The recipients are now decided as authorisation decides them: an organisation-only permission is held only
+  through an organisation-wide role, and news about anything that is not at a site goes to organisation-wide users
+  (and to the person it personally concerns) only, also when an administrator re-addresses a type to roles. The
+  "Webhook paused" notification names the receiving server only.
+- **An API key or the phone app can no longer grant or revoke support access** (Low): `POST` and `DELETE
+  /v1/settings/support-access` answer `403` unless the Administrator is signed in to the web app (documented in the
+  contract).
+- **`operator:reset` ends the operator's support sessions too** (Low), and a support session works only while the
+  operator who started it is active (migration 0850: the sign-in role reads the id and status of an operator account,
+  nothing else of it).
+
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 
 Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and German.

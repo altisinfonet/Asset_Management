@@ -29,6 +29,11 @@ export interface OutboundRequest {
   headers?: Record<string, string>;
   /** The request body (POST; webhooks, M5-HOOK-02). */
   body?: string | Buffer;
+  /**
+   * The TOTAL deadline of the request: DNS, connect, TLS, sending, the headers and the whole body must be done within
+   * it, or the request is destroyed and fails with `timeout` (a server dripping one byte at a time cannot hold it;
+   * security review 2026-12-16). Also the socket's idle timeout.
+   */
   timeoutMs: number;
   /** The response body is cut off with `too-large` beyond this many bytes. */
   maxBytes: number;
@@ -121,11 +126,17 @@ export async function outboundRequest(
     );
   }
   const lib = url.protocol === 'https:' ? https : http;
-  return new Promise<OutboundResponse>((resolve, reject) => {
+  return new Promise<OutboundResponse>((resolveOuter, reject) => {
     let settled = false;
+    const timer: { deadline?: NodeJS.Timeout } = {};
+    const resolve = (r: OutboundResponse) => {
+      clearTimeout(timer.deadline);
+      resolveOuter(r);
+    };
     const fail = (err: OutboundError) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer.deadline);
       reject(err);
     };
     const request = lib.request(
@@ -177,6 +188,17 @@ export async function outboundRequest(
         res.on('error', (err) => fail(classify(err)));
       },
     );
+    // the total deadline: covers connect, headers and body, unlike the socket's idle `timeout`
+    timer.deadline = setTimeout(() => {
+      fail(
+        new OutboundError(
+          'timeout',
+          `No complete answer within ${Math.round(req.timeoutMs / 1000)} s.`,
+        ),
+      );
+      request.destroy();
+    }, req.timeoutMs);
+    timer.deadline.unref();
     request.on('timeout', () => {
       request.destroy();
       fail(new OutboundError('timeout', `No answer within ${Math.round(req.timeoutMs / 1000)} s.`));

@@ -427,6 +427,8 @@ export const m2Messages = {
     },
     scanInfected: 'A virus was found in this file, so it was rejected.',
     scanInfectedNamed: 'A virus was found in this file ({name}), so it was rejected.',
+    scanUncheckable:
+      'This file could not be checked to the end (nested too deep, too many parts, too large or encrypted), so it was rejected.',
     scanError: 'This file could not be scanned, so it cannot be used.',
     scanErrorNamed: 'This file could not be scanned ({reason}), so it cannot be used.',
     uploads: 'Uploads',

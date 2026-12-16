@@ -34,6 +34,8 @@ import {
   loginSchema,
   meUpdateSchema,
   mfaConfirmSchema,
+  mfaEnrolStartSchema,
+  type MfaEnrolStartBody,
   mfaVerifySchema,
   reauthSchema,
   resetPasswordSchema,
@@ -224,8 +226,12 @@ export class AuthController {
   @NoIdempotencyKey()
   @HttpCode(200)
   @NoStore()
-  startMfaEnrolment(@CurrentAuth() auth: AuthContext) {
-    return this.account.startEnrolment(auth);
+  startMfaEnrolment(
+    @CurrentAuth() auth: AuthContext,
+    @Client() client: ClientInfo,
+    @Body(new ZodValidationPipe(mfaEnrolStartSchema)) body: MfaEnrolStartBody,
+  ) {
+    return this.account.startEnrolment(auth, body, client);
   }
 
   @Post('mfa/enrol/confirm')

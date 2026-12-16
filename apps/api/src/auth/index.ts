@@ -22,7 +22,7 @@ export {
   type AccessSubject,
 } from './access.js';
 export { AuthModule } from './auth.module.js';
-export { ThrottleService } from './throttle.service.js';
+export { bucketKey, ThrottleService } from './throttle.service.js';
 // M6 (ED-77, ED-78): the plan page reads the organisation's API rate limit; self-service sign-up accepts the new
 // owner's invitation and logs to the security log.
 export { RateLimitService } from './rate-limit.service.js';

@@ -40,8 +40,8 @@ function groupSecret(secret: string): string {
 /**
  * TOTP enrolment (M1-AUTH-04): QR code plus a manual setup key, verify one code to activate, then
  * show the ten recovery codes exactly once. Used right after accepting an invitation or logging in
- * when the tenant requires MFA (the session is limited until this is done), and voluntarily from
- * the security page.
+ * when the tenant requires MFA (the session is limited until this is done; the password is asked
+ * again first, independent security review 2026-12-16, L2), and voluntarily from the security page.
  */
 export function EnrolScreen() {
   const t = useT();
@@ -55,8 +55,11 @@ export function EnrolScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState<string>();
   const started = useRef(false);
   const codeRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
 
   const status = auth.state.status;
   const mandatory = status === 'mfa_enrolment_required';
@@ -66,23 +69,50 @@ export function EnrolScreen() {
     if (status === 'anonymous') router.replace(routes.loginWith({ next }));
   }, [status, next, router]);
 
+  const showEnrolment = async (enrolment: MfaEnrolment) => {
+    const qrDataUrl = await QRCode.toDataURL(enrolment.provisioning_uri, {
+      margin: 1,
+      width: 192,
+      errorCorrectionLevel: 'M',
+    });
+    setPhase({ kind: 'scan', enrolment, qrDataUrl });
+  };
+
   // Start the enrolment once there is a session (the ref keeps StrictMode from asking twice,
-  // which would rotate the secret under the QR code the user is scanning).
+  // which would rotate the secret under the QR code the user is scanning). A mandatory setup
+  // asks for the password first.
   useEffect(() => {
-    if (!hasSession || started.current) return;
+    if (!hasSession || mandatory || started.current) return;
     started.current = true;
     authApi
       .startMfaEnrolment()
-      .then(async (enrolment) => {
-        const qrDataUrl = await QRCode.toDataURL(enrolment.provisioning_uri, {
-          margin: 1,
-          width: 192,
-          errorCorrectionLevel: 'M',
-        });
-        setPhase({ kind: 'scan', enrolment, qrDataUrl });
-      })
+      .then(showEnrolment)
       .catch((err: unknown) => setPhase({ kind: 'error', message: t(toUiError(err).messageKey) }));
-  }, [hasSession, t]);
+  }, [hasSession, mandatory, t]);
+
+  const onPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!password) {
+      setPasswordError(t('mfaEnrol.passwordRequired'));
+      passwordRef.current?.focus();
+      return;
+    }
+    setPasswordError(undefined);
+    setFormError(null);
+    setSubmitting(true);
+    try {
+      await showEnrolment(await authApi.startMfaEnrolment(password));
+      setPassword('');
+    } catch (err) {
+      if (isStatus(err, 403, 422)) {
+        setPasswordError(t('mfaEnrol.passwordWrong'));
+        passwordRef.current?.select();
+      } else if (isStatus(err, 429)) setFormError(tooManyAttemptsMessage(err, t));
+      else setFormError(t(toUiError(err).messageKey));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const onVerify = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -126,13 +156,42 @@ export function EnrolScreen() {
 
   return (
     <AuthLayout>
-      {phase.kind === 'loading' || !hasSession ? (
+      {(phase.kind === 'loading' && !mandatory) || !hasSession ? (
         <AuthCard title={t('mfaEnrol.title')} wide>
           <div role="status" className="flex flex-col gap-3">
             <Skeleton className="size-48" />
             <Skeleton className="h-9 w-full" />
             <span className="sr-only">{t('mfaEnrol.preparing')}</span>
           </div>
+        </AuthCard>
+      ) : null}
+
+      {phase.kind === 'loading' && mandatory && hasSession ? (
+        <AuthCard title={t('mfaEnrol.title')} description={t('mfaEnrol.passwordDescription')}>
+          <form onSubmit={onPassword} noValidate className="flex flex-col gap-4">
+            <Field label={t('mfaEnrol.password')} required error={passwordError}>
+              {(control) => (
+                <Input
+                  ref={passwordRef}
+                  name="password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  {...control}
+                />
+              )}
+            </Field>
+            <FormError message={formError} />
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" variant="primary" loading={submitting}>
+                {t('mfaEnrol.passwordContinue')}
+              </Button>
+              <Button variant="ghost" onClick={() => void onSignOut()}>
+                {t('mfaEnrol.signOut')}
+              </Button>
+            </div>
+          </form>
         </AuthCard>
       ) : null}
 

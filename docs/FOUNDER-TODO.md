@@ -144,6 +144,11 @@ The lawyer and the pictures take the longest.
 - [ ] **Final domain** (F-03): it is printed on every label, so it must not change after the beta. One domain is
       enough (decision 32): `app.<domain>` for every organisation, `files.<domain>`, and at launch the main site,
       `docs.` and `status.`; subdomains are free. Check the name as a trademark, in the stores and on npm.
+- [ ] **Two settings on the Cloud server when the file storage is set up** (security review 2026-12-16, AUDIT
+      B.109; I can do them with you): the virus scanner (clamd) runs with `AlertExceedsMax yes` and
+      `AlertEncryptedArchive yes` (as in `docker-compose.yml`), and the files bucket's CORS rule allows the request
+      header `if-none-match` (upload links now work once). Without the first, a file the scanner cannot check to the end
+      is marked clean; without the second, browser uploads fail.
 - [ ] **Monitoring accounts** (F-22): error tracking (Sentry), metrics, uptime checks, a status page, alerts to your
       phone.
 - [ ] **Support routine** (F-27): response targets and incident message templates.

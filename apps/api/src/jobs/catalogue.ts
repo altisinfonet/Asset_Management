@@ -44,6 +44,13 @@ export interface QueueDefinition {
    * for jobs that legitimately compute for longer, such as rendering a large PDF.
    */
   transactionTimeoutSeconds?: number;
+  /**
+   * The handler opens its own short tenant transactions (`ctx.withTx`) instead of running inside one, so it can wait
+   * on the network with no transaction (and no pooled connection) open: a slow remote server can then neither hold
+   * row locks nor be rolled back by the transaction timeout (security review 2026-12-16). Registered with
+   * `registerTenantSteps` only.
+   */
+  ownTransactions?: boolean;
 }
 
 export const DEAD_LETTER_QUEUE = 'dead-letter';
@@ -328,13 +335,15 @@ export const QUEUES = {
     dedupeSeconds: 4 * MINUTE,
   },
   /**
-   * M5-HOOK-02 (ED-74): one attempt of one webhook delivery (ids only). The handler POSTs the signed body (10 s at
-   * most), records the attempt and, on failure, queues the next attempt itself with the delivery's backoff; the
-   * queue's own retries only cover a crash of the handler. Interactive: the first attempt follows the commit.
+   * M5-HOOK-02 (ED-74): one attempt of one webhook delivery (ids only). The handler claims the delivery in one short
+   * transaction, POSTs the signed body with NO transaction open (10 s total deadline), then records the attempt in a
+   * second transaction and, on failure, queues the next attempt itself with the delivery's backoff; the queue's own
+   * retries only cover a crash of the handler. Interactive: the first attempt follows the commit.
    */
   'webhook.deliver': {
     name: 'webhook.deliver',
     tenantScoped: true,
+    ownTransactions: true,
     priorityClass: 'interactive',
     runsIn: 'worker',
     retryLimit: 2,

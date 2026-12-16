@@ -23,6 +23,21 @@ export interface TenantJobContext extends JobContextBase {
   tx: Tx;
 }
 
+/**
+ * Context of a tenant-scoped job whose queue is `ownTransactions` (registered with `registerTenantSteps`): no
+ * transaction is open while the handler runs; every read and write goes through `withTx`, which runs the callback in
+ * its own `withTenantTx(tenantId)` (RLS context set, actor = the job id) and commits it when the callback returns.
+ */
+export interface TenantStepsJobContext extends JobContextBase {
+  tenantId: string;
+  withTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+}
+
+export type TenantStepsJobHandler<P = Record<string, unknown>> = (
+  payload: P & { tenantId: string },
+  ctx: TenantStepsJobContext,
+) => Promise<void>;
+
 /** Context of a system job (no tenant): no transaction is open; the handler must not touch tenant data. */
 export type SystemJobContext = JobContextBase;
 
@@ -38,8 +53,10 @@ export type SystemJobHandler<P = Record<string, unknown>> = (
 export interface RegisteredHandler {
   queue: string;
   tenantScoped: boolean;
+  /** A tenant handler that opens its own transactions (`TenantStepsJobContext`). */
+  ownTransactions?: boolean;
   runsIn: JobRunner;
-  handle: TenantJobHandler<never> | SystemJobHandler<never>;
+  handle: TenantJobHandler<never> | SystemJobHandler<never> | TenantStepsJobHandler<never>;
 }
 
 export class HandlerRegistrationError extends Error {
@@ -64,11 +81,36 @@ export class JobHandlerRegistry {
     if (!def.tenantScoped) {
       throw new HandlerRegistrationError(`queue ${queue} is not tenant scoped: use registerSystem`);
     }
+    if (def.ownTransactions) {
+      throw new HandlerRegistrationError(
+        `queue ${queue} opens its own transactions: use registerTenantSteps`,
+      );
+    }
     this.add({
       queue,
       tenantScoped: true,
       runsIn: def.runsIn,
       handle: handle as TenantJobHandler<never>,
+    });
+  }
+
+  /** A tenant handler of an `ownTransactions` queue: it gets `ctx.withTx` instead of an open transaction. */
+  registerTenantSteps<P = Record<string, unknown>>(
+    queue: string,
+    handle: TenantStepsJobHandler<P>,
+  ): void {
+    const def = this.definition(queue);
+    if (!def.tenantScoped || !def.ownTransactions) {
+      throw new HandlerRegistrationError(
+        `queue ${queue} does not open its own transactions: use registerTenant or registerSystem`,
+      );
+    }
+    this.add({
+      queue,
+      tenantScoped: true,
+      ownTransactions: true,
+      runsIn: def.runsIn,
+      handle: handle as TenantStepsJobHandler<never>,
     });
   }
 

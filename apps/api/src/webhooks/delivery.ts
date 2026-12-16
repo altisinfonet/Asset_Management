@@ -2,7 +2,7 @@ import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { isIP } from 'node:net';
 import type { AppConfig } from '../config/env.js';
 import { uuidv7 } from '../ids/uuidv7.js';
-import type { TenantJobContext } from '../jobs/index.js';
+import type { TenantJobContext, TenantStepsJobContext } from '../jobs/index.js';
 import {
   OutboundError,
   OutboundPolicy,
@@ -106,7 +106,7 @@ function failureText(status: number | null, err: unknown): string {
  * delivery exists if and only if the event was handed on, and the job runs right after the relay's commit.
  *
  * Each job is one attempt: the signed POST through the SSRF-safe outbound client (DNS checked in the socket's own
- * lookup, no redirects, 10 s), the attempt recorded, the endpoint's health updated; a failure queues the next
+ * lookup, no redirects, 10 s in total, sent with no transaction open), the attempt recorded, the endpoint's health updated; a failure queues the next
  * attempt with exponential backoff and jitter (8 attempts over about 24 hours), then the delivery is `dead`.
  * Repeated failure pauses the endpoint and tells the administrators (`webhook_endpoint.paused`).
  */
@@ -224,43 +224,66 @@ export class WebhookDispatcher {
 
   // ------------------------------------------------------------------------------------------ one attempt
 
-  /** `webhook.deliver`: one attempt of one delivery. */
+  /**
+   * `webhook.deliver`: one attempt of one delivery, in three parts so that NO transaction is open while the endpoint is
+   * waited on (security review 2026-12-16: a receiver dripping its answer held the job's transaction until the
+   * transaction timeout rolled the attempt back, so failures were never counted and the sweep sent it again):
+   *  1. claim (transaction 1): the delivery (skipped when another attempt holds it or it is not due), its endpoint and
+   *     secrets; `next_attempt_at` moves past the attempt's deadline, so the sweep and a duplicate job leave it alone;
+   *  2. the signed POST with the outbound client's TOTAL deadline (`WEBHOOK_TIMEOUT_MS`), no transaction open;
+   *  3. record (transaction 2): the attempt, only if the delivery is still at the attempt number claimed (so a late or
+   *     duplicate job records nothing twice), the next attempt queued, the endpoint's health and auto-pause.
+   * A timed-out attempt is a failed attempt like any other. A crash between 2 and 3 leaves the claim to expire and the
+   * sweep queues the attempt again (at least once, as webhooks promise).
+   */
   async deliver(
     payload: { tenantId: string; deliveryId?: unknown },
-    ctx: Pick<TenantJobContext, 'tx' | 'tenantId'>,
+    ctx: Pick<TenantStepsJobContext, 'withTx' | 'tenantId'>,
   ): Promise<string> {
-    const { tx } = ctx;
     const deliveryId = String(payload.deliveryId);
-    const [d] = await tx.$queryRaw<DeliveryRow[]>`
-      select * from app.webhook_delivery
-       where id = ${deliveryId}::uuid and status in ('pending', 'retrying')
-         for update skip locked`;
-    if (!d) return 'nothing';
-    // an early or duplicate job (the next attempt is queued by the attempt before it)
-    if (d.next_attempt_at && d.next_attempt_at.getTime() > Date.now() + 5_000) return 'not-due';
-    const [endpoint] = await tx.$queryRaw<EndpointRow[]>`
-      select id, url, status, secret, previous_secret, previous_secret_expires_at, last_success_at,
-             consecutive_failures
-        from app.webhook_endpoint where id = ${d.endpoint_id}::uuid
-         for update`;
-    const isTest = d.event_type === PING_EVENT;
-    if (!endpoint || (endpoint.status !== 'active' && !isTest)) {
+    const isTestOf = (d: DeliveryRow) => d.event_type === PING_EVENT;
+    // the claim lasts the attempt's deadline plus a margin: the sweep re-queues only a minute after it ends
+    const claimSeconds = Math.ceil(this.deps.config.WEBHOOK_TIMEOUT_MS / 1000) + 60;
+
+    const claimed = await ctx.withTx(async (tx) => {
+      const [d] = await tx.$queryRaw<DeliveryRow[]>`
+        select * from app.webhook_delivery
+         where id = ${deliveryId}::uuid and status in ('pending', 'retrying')
+           for update skip locked`;
+      if (!d) return 'nothing' as const;
+      // an early or duplicate job (the next attempt is queued by the attempt before it), or an attempt in flight
+      if (d.next_attempt_at && d.next_attempt_at.getTime() > Date.now() + 5_000)
+        return 'not-due' as const;
+      const [endpoint] = await tx.$queryRaw<EndpointRow[]>`
+        select id, url, status, secret, previous_secret, previous_secret_expires_at, last_success_at,
+               consecutive_failures
+          from app.webhook_endpoint where id = ${d.endpoint_id}::uuid`;
+      if (!endpoint || (endpoint.status !== 'active' && !isTestOf(d))) {
+        await tx.$executeRaw`
+          update app.webhook_delivery
+             set status = 'cancelled', next_attempt_at = null, updated_at = now(),
+                 error = ${endpoint ? 'The endpoint was paused before this delivery was sent.' : 'The endpoint was deleted before this delivery was sent.'}::text
+           where id = ${d.id}::uuid`;
+        return 'cancelled' as const;
+      }
+      const secrets = [await this.secret(ctx.tenantId, endpoint.id, endpoint.secret)];
+      if (
+        endpoint.previous_secret &&
+        endpoint.previous_secret_expires_at &&
+        endpoint.previous_secret_expires_at.getTime() > Date.now()
+      ) {
+        secrets.push(await this.secret(ctx.tenantId, endpoint.id, endpoint.previous_secret));
+      }
       await tx.$executeRaw`
         update app.webhook_delivery
-           set status = 'cancelled', next_attempt_at = null, updated_at = now(),
-               error = ${endpoint ? 'The endpoint was paused before this delivery was sent.' : 'The endpoint was deleted before this delivery was sent.'}::text
+           set next_attempt_at = now() + make_interval(secs => ${claimSeconds}::double precision)
          where id = ${d.id}::uuid`;
-      return 'cancelled';
-    }
+      return { d, url: endpoint.url, secrets };
+    });
+    if (typeof claimed === 'string') return claimed;
+    const { d, secrets } = claimed;
+    const isTest = isTestOf(d);
 
-    const secrets = [await this.secret(ctx.tenantId, endpoint.id, endpoint.secret)];
-    if (
-      endpoint.previous_secret &&
-      endpoint.previous_secret_expires_at &&
-      endpoint.previous_secret_expires_at.getTime() > Date.now()
-    ) {
-      secrets.push(await this.secret(ctx.tenantId, endpoint.id, endpoint.previous_secret));
-    }
     const timestamp = Math.floor(Date.now() / 1000);
     const headers: Record<string, string> = {
       ...baseHeaders(d),
@@ -273,7 +296,7 @@ export class WebhookDispatcher {
     let responseBody: string | null = null;
     let failure: unknown = null;
     try {
-      const res = await outboundRequest(this.policy, endpoint.url, {
+      const res = await outboundRequest(this.policy, claimed.url, {
         method: 'POST',
         headers,
         body: d.body,
@@ -305,25 +328,37 @@ export class WebhookDispatcher {
     };
     const attempts = [...(d.attempts ?? []), attempt].slice(-ATTEMPTS_KEPT);
     const next = ok ? 'succeeded' : dead ? 'dead' : 'retrying';
-    await tx.$executeRaw`
-      update app.webhook_delivery
-         set status = ${next}::text, attempt_count = ${n}::int,
-             next_attempt_at = case when ${next}::text = 'retrying'
-                                    then now() + make_interval(secs => ${delay}::double precision) end,
-             last_attempt_at = ${new Date(started)}::timestamptz, response_status = ${status}::int,
-             response_body = ${responseBody}::text, latency_ms = ${latency}::int, error = ${error}::text,
-             attempts = ${JSON.stringify(attempts)}::jsonb, request_headers = ${JSON.stringify(headers)}::jsonb,
-             updated_at = now()
-       where id = ${d.id}::uuid`;
-    if (next === 'retrying') {
-      await this.deps.jobs.enqueue(
-        WEBHOOK_DELIVER_JOB,
-        { tenantId: ctx.tenantId, deliveryId: d.id },
-        { tx, startAfterSeconds: delay, singletonKey: `${d.id}:${n + 1}` },
-      );
-    }
-    await this.recordHealth(tx, endpoint, d, { ok, isTest, dead });
-    return next;
+
+    return ctx.withTx(async (tx) => {
+      // recorded once: only while the delivery is still at the attempt this job claimed
+      const updated = await tx.$executeRaw`
+        update app.webhook_delivery
+           set status = ${next}::text, attempt_count = ${n}::int,
+               next_attempt_at = case when ${next}::text = 'retrying'
+                                      then now() + make_interval(secs => ${delay}::double precision) end,
+               last_attempt_at = ${new Date(started)}::timestamptz, response_status = ${status}::int,
+               response_body = ${responseBody}::text, latency_ms = ${latency}::int, error = ${error}::text,
+               attempts = ${JSON.stringify(attempts)}::jsonb, request_headers = ${JSON.stringify(headers)}::jsonb,
+               updated_at = now()
+         where id = ${d.id}::uuid and attempt_count = ${d.attempt_count}::int
+           and status in ('pending', 'retrying')`;
+      if (updated === 0) return 'superseded';
+      if (next === 'retrying') {
+        await this.deps.jobs.enqueue(
+          WEBHOOK_DELIVER_JOB,
+          { tenantId: ctx.tenantId, deliveryId: d.id },
+          { tx, startAfterSeconds: delay, singletonKey: `${d.id}:${n + 1}` },
+        );
+      }
+      // the endpoint as it is now (its failure count may have moved while the request was out)
+      const [endpoint] = await tx.$queryRaw<EndpointRow[]>`
+        select id, url, status, secret, previous_secret, previous_secret_expires_at, last_success_at,
+               consecutive_failures
+          from app.webhook_endpoint where id = ${d.endpoint_id}::uuid
+           for update`;
+      if (endpoint) await this.recordHealth(tx, endpoint, d, { ok, isTest, dead });
+      return next;
+    });
   }
 
   private async secret(tenantId: string, endpointId: string, ct: Uint8Array): Promise<string> {

@@ -130,7 +130,10 @@ const envSchema = z
      * (`10.0.0.0/8`). Empty = no exception (the Cloud default).
      */
     OUTBOUND_PRIVATE_ALLOWLIST: z.string().max(2000).default(''),
-    /** M5-SNIPE-01: per-request timeout of outbound HTTP calls, in milliseconds. */
+    /**
+     * M5-SNIPE-01: the TOTAL deadline of one outbound HTTP call (DNS, connect, headers and the whole body), in
+     * milliseconds; a source dripping its answer cannot hold a request longer (security review 2026-12-16).
+     */
     OUTBOUND_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
     /**
      * M5-HOOK-02 (ED-74): webhook deliveries. Time limit of one attempt (ms; 10 s), attempts before a delivery is
@@ -151,6 +154,20 @@ const envSchema = z
       .min(1024)
       .max(1024 * 1024 * 1024)
       .default(25 * 1024 * 1024),
+    /**
+     * Security review 2026-12-16: what one Snipe-IT run may stage (`app.snipeit_record`) whatever its plan allows. Hard
+     * ceilings above the plan's own limits (records of one kind: the plan's import rows; staged bytes of the whole
+     * organisation: its file storage): records of one run (1,000,000) and bytes staged by the organisation's runs
+     * together (512 MiB). A run that goes past a limit fails with a plain sentence and its staging is kept until it is
+     * cancelled or purged.
+     */
+    SNIPEIT_MAX_STAGED_RECORDS: z.coerce.number().int().min(100).max(10_000_000).default(1_000_000),
+    SNIPEIT_MAX_STAGED_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024 * 1024)
+      .max(16 * 1024 * 1024 * 1024)
+      .default(512 * 1024 * 1024),
     // M4-SHA-02 (ED-63): a full data-export archive is deleted this many days after it was written.
     DATA_EXPORT_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     /** ClamAV daemon (clamd, TCP). Without it uploads cannot be scanned; see SCAN_REQUIRED. */
@@ -283,6 +300,17 @@ const envSchema = z
     SCAN_RESOLVE_MAX_MISSES: z.coerce.number().int().min(1).max(100_000).default(60),
     /** Failed attempts per client IP before `429 too-many-requests`. */
     LOGIN_MAX_FAILURES_PER_IP: z.coerce.number().int().min(1).max(10_000).default(30),
+    /**
+     * Invalid credentials (an unknown or revoked API key, session cookie or phone access token) per client IP and
+     * minute, per api instance, before `429 too-many-requests` (independent security review 2026-12-16, L1). Each
+     * address writes at most one `identity.security_event` row of a kind a minute, plus one with the count of the rest.
+     */
+    AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .default(120),
     /** Sliding throttling window: the limits count failures in any window of this length; a lock ends this long after the last failure. */
     AUTH_THROTTLE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
     /** argon2id parameters (OWASP minimum: m=19 MiB, t=2, p=1). Lower them only in tests. */

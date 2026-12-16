@@ -158,7 +158,11 @@ export class SupportSessionService {
     return undefined;
   }
 
-  /** The session behind a cookie token, with its grant (null: unknown token). */
+  /**
+   * The session behind a cookie token, with its grant (null: unknown token, or the operator who started it is no
+   * longer active: disabled or being reset, security review 2026-12-16, AUDIT B.109; the sign-in role reads the id and
+   * the status of an operator account, nothing else of it, migration 0850).
+   */
   async lookup(token: string): Promise<SupportSessionLookup | null> {
     const rows = await this.identity.tx(
       (itx) => itx.$queryRaw<
@@ -185,6 +189,7 @@ export class SupportSessionService {
                g.revoked_at as grant_revoked_at, g.granted_by::text as granted_by
           from identity.support_session_lookup s
           join identity.support_grant_lookup g on g.id = s.grant_id and g.tenant_id = s.tenant_id
+          join identity.operator_account o on o.id = s.operator_id and o.status = 'active'
          where s.token_hash = ${asBytes(hashToken(token))}`,
     );
     const r = rows[0];

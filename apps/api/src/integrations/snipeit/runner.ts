@@ -94,6 +94,8 @@ interface Checkpoint {
     { offset: number; total: number | null; done: boolean; index?: number; pass?: number }
   >;
   retries?: number;
+  /** What the run has staged so far (`app.snipeit_record`): new records and the bytes written (security review 2026-12-16). */
+  staging?: { records: number; bytes: number };
   dry?: { order: string[]; idx: number; direct?: boolean };
   commit?: {
     stages: string[];
@@ -174,7 +176,33 @@ export interface RunnerDeps {
   accessories: AccessoriesService;
   consumables: ConsumablesService;
   config: AppConfig;
+  /**
+   * The organisation's plan limits that bound a run's staging (ED-81): rows of one import, and its file storage
+   * (`null` = no limit). Absent (tests): only the server's ceilings apply.
+   */
+  planQuotas?: (
+    tx: Tx,
+    tenantId: string,
+  ) => Promise<{ importRows: number; storageBytes: number | null; plan: string }>;
 }
+
+/** What one run may stage (security review 2026-12-16): {@link SnipeItRunner.stagingLimits}. */
+interface StagingLimits {
+  /** Records of one kind (the plan's rows of one import). */
+  perType: number;
+  /** Activity entries (history): ten times the rows of one import. */
+  history: number;
+  /** Records of the whole run (SNIPEIT_MAX_STAGED_RECORDS). */
+  runRecords: number;
+  /** Bytes staged by all the organisation's unfinished runs together. */
+  orgBytes: number;
+  plan: string | null;
+}
+
+/** A run went past what it may stage: it fails with this sentence. */
+class StagingLimitError extends Error {}
+
+const MIB = 1024 * 1024;
 
 const recordContext = (tenantId: string, runId: string, id: string) =>
   `snipeit-record:${tenantId}:${runId}:${id}`;
@@ -376,6 +404,9 @@ export class SnipeItRunner {
   /** The staged objects of the run, the licence keys in its child imports, and its one-off connection. */
   async forget(tx: Tx, run: Pick<RunRow, 'id' | 'connection_id' | 'child_jobs'>): Promise<void> {
     await tx.$executeRaw`delete from app.snipeit_record where run_id = ${run.id}::uuid`;
+    // nothing staged any more: the run no longer counts against the organisation's staging limit
+    await tx.$executeRaw`
+      update app.snipeit_run set checkpoint = checkpoint - 'staging' where id = ${run.id}::uuid`;
     await this.blankKeys(tx, run);
     if (run.connection_id) {
       const conn = await tx.integration_connection.findUnique({ where: { id: run.connection_id } });
@@ -467,13 +498,18 @@ export class SnipeItRunner {
 
   // ------------------------------------------------------------------------------------------ fetch
 
+  /**
+   * Stages objects (upsert by external id). Returns how many were new, and adds them and the bytes written to the
+   * run's staging counter (`cp.staging`), which the limits are checked against.
+   */
   private async storeRecords(
     tx: Tx,
     run: RunRow,
     type: string,
     rows: Array<{ id: string; data: Obj; key?: string }>,
-  ): Promise<void> {
-    if (rows.length === 0) return;
+    cp?: Checkpoint,
+  ): Promise<number> {
+    if (rows.length === 0) return 0;
     const values = await Promise.all(
       rows.map(async (r) => {
         const data = { ...r.data };
@@ -492,13 +528,91 @@ export class SnipeItRunner {
       }),
     );
     const json = JSON.stringify(values);
-    await tx.$executeRaw`
+    const stored = await tx.$queryRaw<Array<{ inserted: boolean }>>`
       insert into app.snipeit_record (tenant_id, run_id, object_type, external_id, data, key_secret)
       select ${run.tenant_id}::uuid, ${run.id}::uuid, ${type}, v.external_id, v.data,
              case when v.key is null then null else decode(v.key, 'base64') end
         from jsonb_to_recordset(${json}::jsonb) as v(external_id text, data jsonb, key text)
       on conflict (tenant_id, run_id, object_type, external_id)
-      do update set data = excluded.data, key_secret = excluded.key_secret, fetched_at = now()`;
+      do update set data = excluded.data, key_secret = excluded.key_secret, fetched_at = now()
+      returning (xmax = 0) as inserted`;
+    const inserted = stored.filter((r) => r.inserted).length;
+    if (cp) {
+      const st = (cp.staging ??= { records: 0, bytes: 0 });
+      st.records += inserted;
+      st.bytes += Buffer.byteLength(json, 'utf8');
+    }
+    return inserted;
+  }
+
+  /**
+   * What this run may stage (security review 2026-12-16): the plan's rows of one import per kind of object (history:
+   * ten times that), the server's ceiling of records per run, and for the bytes the plan's file storage or the
+   * server's ceiling, whichever is lower, shared by the organisation's runs that still hold a staging.
+   */
+  private async stagingLimits(tx: Tx, run: RunRow): Promise<StagingLimits> {
+    const quotas = this.d.planQuotas ? await this.d.planQuotas(tx, run.tenant_id) : null;
+    const perType = Math.min(quotas?.importRows ?? Infinity, this.d.config.IMPORT_MAX_ROWS);
+    return {
+      perType,
+      history: perType * 10,
+      runRecords: this.d.config.SNIPEIT_MAX_STAGED_RECORDS,
+      orgBytes: Math.min(quotas?.storageBytes ?? Infinity, this.d.config.SNIPEIT_MAX_STAGED_BYTES),
+      plan: quotas?.plan ?? null,
+    };
+  }
+
+  /** Bytes staged by the organisation's OTHER runs that still hold their staging (RLS: this organisation only). */
+  private async otherStagedBytes(tx: Tx, run: RunRow): Promise<number> {
+    const [row] = await tx.$queryRaw<Array<{ n: bigint | number | null }>>`
+      select coalesce(sum((checkpoint->'staging'->>'bytes')::bigint), 0) as n
+        from app.snipeit_run
+       where id <> ${run.id}::uuid and state not in ('completed', 'cancelled')`;
+    return Number(row?.n ?? 0);
+  }
+
+  /** Throws {@link StagingLimitError} when the run has staged more than it may. */
+  private checkStaging(
+    type: string,
+    c: Counts,
+    cp: Checkpoint,
+    limits: StagingLimits,
+    otherBytes: number,
+  ): void {
+    const label = LABEL[type as ReportType] ?? type;
+    const plan = limits.plan ? ` on the ${limits.plan} plan` : '';
+    const perType = type === 'history' ? limits.history : limits.perType;
+    if (c.staged > perType)
+      throw new StagingLimitError(
+        `Snipe-IT has more ${label.toLowerCase()} than one import takes${plan} (${perType.toLocaleString('en')}). Import a part of them at a time, or upgrade.`,
+      );
+    const st = cp.staging ?? { records: 0, bytes: 0 };
+    if (st.records > limits.runRecords)
+      throw new StagingLimitError(
+        `This import read more than ${limits.runRecords.toLocaleString('en')} objects from Snipe-IT, the most one import takes. Import a part of the data at a time.`,
+      );
+    if (st.bytes + otherBytes > limits.orgBytes)
+      throw new StagingLimitError(
+        `The data read from Snipe-IT is larger than your organisation may hold while it is imported (${Math.round(limits.orgBytes / MIB).toLocaleString('en')} MiB${plan}). Finish or cancel other Snipe-IT imports, or import a part of the data at a time.`,
+      );
+  }
+
+  /** A full page that brought nothing new: the source does not advance (it ignores the offset); reading this kind stops. */
+  private notAdvancing(
+    type: string,
+    c: Counts,
+    page: { rows: unknown[] },
+    inserted: number,
+    pageSize: number,
+  ): boolean {
+    if (page.rows.length < pageSize || inserted > 0) return false;
+    bump(
+      c,
+      'fetch',
+      'source-not-advancing',
+      `Snipe-IT sent the same ${(LABEL[type as ReportType] ?? type).toLowerCase()} again for the next page; reading them stopped there.`,
+    );
+    return true;
   }
 
   private async stagedIds(tx: Tx, run: RunRow, type: string): Promise<string[]> {
@@ -525,6 +639,8 @@ export class SnipeItRunner {
     const plan = fetchPlan(run.objects as SnipeObject[], run.include_history);
     cp.fetch ??= {};
     const counts = this.counts(run);
+    const limits = await this.stagingLimits(tx, run);
+    const otherBytes = await this.otherStagedBytes(tx, run);
     const started = Date.now();
     let sent = 0;
     let stage: string | null = run.stage;
@@ -547,10 +663,18 @@ export class SnipeItRunner {
       const state = (cp.fetch[type] ??= { offset: 0, total: null, done: false });
       const c = (counts[type as ReportType] ??= emptyCounts());
       try {
-        await this.fetchOne(tx, run, client, type, state, c);
+        await this.fetchOne(tx, run, client, type, state, c, cp);
         cp.retries = 0;
         sent++;
+        this.checkStaging(type, c, cp, limits, otherBytes);
       } catch (err) {
+        if (err instanceof StagingLimitError) {
+          // the run fails clearly; what it staged stays until it is cancelled or purged (counted against the
+          // organisation meanwhile). The web shows the reason's translated sentence.
+          bump(c, 'fetch', 'staging-limit', err.message);
+          await this.save(tx, run, progress());
+          return this.fail(tx, run, cp, err.message, ctx);
+        }
         if (!(err instanceof SnipeItError)) throw err;
         if ((err.kind === 'forbidden' || err.kind === 'not-found') && type !== 'assets') {
           // the token may not read this type, or this Snipe-IT has no such endpoint: the type is skipped, with why
@@ -578,6 +702,7 @@ export class SnipeItRunner {
     type: FetchType,
     state: NonNullable<Checkpoint['fetch']>[string],
     c: Counts,
+    cp: Checkpoint,
   ): Promise<void> {
     if (type === 'license_seats') {
       const licences = await this.stagedIds(tx, run, 'licenses');
@@ -592,7 +717,7 @@ export class SnipeItRunner {
         state.offset,
         'licence seats',
       );
-      await this.storeRecords(
+      const inserted = await this.storeRecords(
         tx,
         run,
         'license_seats',
@@ -600,9 +725,14 @@ export class SnipeItRunner {
           id: `${licenseId}:${text(r, 'id') ?? state.offset + i}`,
           data: { ...r, license_id: licenseId },
         })),
+        cp,
       );
-      c.staged += page.rows.length;
-      if (page.rows.length < client.pageSize || state.offset + page.rows.length >= page.total) {
+      c.staged += inserted;
+      if (
+        page.rows.length < client.pageSize ||
+        state.offset + page.rows.length >= page.total ||
+        this.notAdvancing(type, c, page, inserted, client.pageSize)
+      ) {
         c.source = (c.source ?? 0) + page.total;
         state.index = index + 1;
         state.offset = 0;
@@ -622,14 +752,19 @@ export class SnipeItRunner {
         order: 'asc',
       });
       const rows = page.rows.filter((r) => text(r, 'id'));
-      await this.storeRecords(
+      const inserted = await this.storeRecords(
         tx,
         run,
         'history',
         rows.map((r) => ({ id: text(r, 'id')!, data: r })),
+        cp,
       );
-      c.staged += rows.length;
-      if (page.rows.length < client.pageSize || state.offset + page.rows.length >= page.total) {
+      c.staged += inserted;
+      if (
+        page.rows.length < client.pageSize ||
+        state.offset + page.rows.length >= page.total ||
+        this.notAdvancing(type, c, page, inserted, client.pageSize)
+      ) {
         c.source = (c.source ?? 0) + page.total;
         state.pass = pass + 1;
         state.offset = 0;
@@ -638,6 +773,7 @@ export class SnipeItRunner {
     }
     const page = await client.page(ENDPOINT[type], state.offset, LABEL[type]);
     state.total = page.total;
+    let inserted = 0;
     if (type === 'custom_fields') {
       // fieldsets with their fields: one staged record per field (by db column), with the fieldsets it is in
       const fields: Array<{ id: string; data: Obj }> = [];
@@ -653,12 +789,12 @@ export class SnipeItRunner {
           fields.push({ id: col, data: { ...f, fieldset: text(fs, 'name') ?? null } });
         }
       }
-      await this.storeRecords(tx, run, 'custom_fields', fields);
+      await this.storeRecords(tx, run, 'custom_fields', fields, cp);
       c.staged = (await this.stagedIds(tx, run, 'custom_fields')).length;
       c.source = c.staged;
     } else {
       const rows = page.rows.filter((r) => text(r, 'id'));
-      await this.storeRecords(
+      inserted = await this.storeRecords(
         tx,
         run,
         type,
@@ -671,11 +807,16 @@ export class SnipeItRunner {
           delete data.serial;
           return { id: text(r, 'id')!, data, ...(key ? { key } : {}) };
         }),
+        cp,
       );
-      c.staged += rows.length;
+      c.staged += inserted;
       c.source = page.total;
     }
-    if (page.rows.length < client.pageSize || state.offset + page.rows.length >= page.total)
+    if (
+      page.rows.length < client.pageSize ||
+      state.offset + page.rows.length >= page.total ||
+      (type !== 'custom_fields' && this.notAdvancing(type, c, page, inserted, client.pageSize))
+    )
       state.done = true;
     else state.offset += page.rows.length;
   }

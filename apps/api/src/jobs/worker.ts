@@ -10,6 +10,7 @@ import type {
   RegisteredHandler,
   SystemJobHandler,
   TenantJobHandler,
+  TenantStepsJobHandler,
 } from './registry.js';
 
 const BATCH_SIZE = 5;
@@ -174,14 +175,30 @@ export class JobWorker {
               jobsProcessed.inc({ queue, result: 'skipped' });
               return;
             }
+            const txContext = { tenantId, actorId: job.id, requestId };
+            const txSeconds = queueDefinition(queue)?.transactionTimeoutSeconds;
+            if (handler.ownTransactions) {
+              // the handler opens its own short transactions; none is open while it waits on the network
+              await (handler.handle as TenantStepsJobHandler<Record<string, unknown>>)(
+                { ...data, tenantId: tenantId! },
+                {
+                  ...base,
+                  tenantId: tenantId!,
+                  withTx: (fn) =>
+                    txSeconds
+                      ? tenancy.withTenantTx(txContext, fn, { timeoutMs: txSeconds * 1000 })
+                      : tenancy.withTenantTx(txContext, fn),
+                },
+              );
+              jobsProcessed.inc({ queue, result: 'completed' });
+              return;
+            }
             const run = (tx: Parameters<Parameters<typeof tenancy.withTenantTx>[1]>[0]) =>
               (handler.handle as TenantJobHandler<Record<string, unknown>>)(
                 { ...data, tenantId: tenantId! },
                 { ...base, tenantId: tenantId!, tx },
               );
-            const txContext = { tenantId, actorId: job.id, requestId };
             // [M2-W2 LABELS] a queue may ask for a longer transaction than the 30 s default (PDF rendering)
-            const txSeconds = queueDefinition(queue)?.transactionTimeoutSeconds;
             await (txSeconds
               ? tenancy.withTenantTx(txContext, run, { timeoutMs: txSeconds * 1000 })
               : tenancy.withTenantTx(txContext, run));

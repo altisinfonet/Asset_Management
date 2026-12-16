@@ -5594,14 +5594,15 @@ S_.Me.required.push('mfa_policy');
   });
   addOp('/v1/settings/support-access', 'post', {
     tag: 'Organisation', id: 'grantSupportAccess', summary: 'Grant support access', perm: ADMIN, hasId: false, conflict: false,
-    description: 'Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`); never a support session.',
+    description: 'Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`) signed in to the web app (a browser session); never an API key, the phone app\'s sign-in nor a support session (`403`, since 0.8.2).',
     body: jsonBody(S('SupportGrantCreate'), true, { duration: '24h', level: 'read_only', note: 'HD-2291: labels print blank' }),
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `' + ADMIN + '` (also a location-scoped administrator), or not a browser session: an API key or the phone app\'s sign-in never grants support access.' } },
     success: { 201: okResp(201, 'Granted.', S('SupportGrant')) },
   });
   addOp('/v1/settings/support-access', 'delete', {
     tag: 'Organisation', id: 'revokeSupportAccess', summary: 'Revoke support access', perm: ADMIN, hasId: false, conflict: false,
-    description: 'Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.',
-    problems: { 404: { codes: ['not-found'], text: 'No grant is in force.' } },
+    description: 'Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force. Only an organisation-wide Administrator signed in to the web app (a browser session); an API key or the phone app\'s sign-in gets `403` (since 0.8.2).',
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `' + ADMIN + '` (also a location-scoped administrator), or not a browser session: an API key or the phone app\'s sign-in never revokes support access.' }, 404: { codes: ['not-found'], text: 'No grant is in force.' } },
     success: { 204: okResp(204, 'Revoked.') },
   });
   addOp('/v1/settings/support-access/sessions/{id}/activity', 'get', {
@@ -6765,6 +6766,43 @@ S_.Me.required.push('mfa_policy');
   doc.info.description += '\n\n## Payers outside India (0.8.2)\n`GET /v1/plan` says why the prices are in their currency (`currency_reason`: the billing country, the default country, or the INR fallback while the country\'s own currency has no price) and which tax sentence belongs under them (`tax_note`: GST for INR, before tax otherwise). UPI AutoPay is offered only for a payment in INR (`method: upi` outside INR is `422` at `/method`). A payment provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies`, INR by default); `no_payment_option` says when no provider takes the payer\'s currency yet.';
 }
 // [PLAN-CURRENCY] END
+// [AUTH-REVIEW] BEGIN - the independent security review of 2026-12-16, authentication and sessions (0.8.2). Additive
+// only: an optional request body, a deprecated member (still sent), descriptions; and the tenant-isolation review of
+// the same day: the "admins" MFA policy counts location-scoped Administrators, and the org-only list names
+// `organisation:manage`.
+{
+  S_.MfaEnrolStartRequest = obj({
+    password: str({ minLength: 1, maxLength: 1024, description: 'The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise.' }),
+  }, [], { additionalProperties: false, description: '[0.8.2] Optional body of `POST /v1/auth/mfa/enrol`.' });
+  const enrol = doc.paths['/v1/auth/mfa/enrol'].post;
+  enrol.requestBody = jsonBody(S('MfaEnrolStartRequest'), false, { password: 'your-current-password' });
+  enrol.description += ' Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before.';
+  enrol.responses['400'] = R('BadRequest');
+  enrol.responses['403'] = specificProblem('403', ['forbidden', 'csrf-invalid', 'reauth-failed'], 'Needs a browser session (not an API key) with a valid `X-CSRF-Token`; on a limited session, the password sent is wrong.');
+  enrol.responses['422'] = specificProblem('422', ['validation'], 'A limited session sent no `password` (pointer `/password`).');
+  enrol.responses = Object.fromEntries(Object.entries(enrol.responses).sort(([a], [b]) => a.localeCompare(b)));
+  doc.paths['/v1/auth/mfa/enrol/confirm'].post.description += ' Since 0.8.2 (security review 2026-12-16): every OTHER sign-in of the person (browser sessions and phone sign-ins) ends at once (`sessions_revoked` in the audit row `auth.mfa.enabled`): one opened with the password alone must not become a full sign-in; they sign in again with the factor. A browser or phone sign-in that never passed the second factor is never accepted while the login has one (`401 session-expired`, the phone `401 device-signed-out`).';
+  doc.paths['/v1/auth/login'].post.description += ' Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.';
+  const me = S_.Me.properties.support;
+  const principal = S_.SupportPrincipal;
+  principal.properties.operator_email = {
+    ...principal.properties.operator_email,
+    deprecated: true,
+    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Asset Tracker team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email (security review 2026-12-16): the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
+  };
+  me.description += ' Since 0.8.2 `user.email` of a support session is the team\'s support address, not the operator\'s.';
+  S_.Me.properties.mfa_policy.properties.scope.description = 'Who the organisation requires to use two-step verification: nobody, administrators (anyone holding a role with `*` or `user:manage`, organisation-wide OR at a location: a site Administrator counts too, since 0.8.2), or everybody.';
+  const ORG_ONLY = '(`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `webhook:manage`, `license:manage`, `license:reveal`)';
+  const ORG_ONLY_FIXED = '(`user:*`, `role:read`, `apikey:manage`, `audit:read`, `catalog:manage`, `department:manage`, `notification:manage`, `integration:manage`, `organisation:manage`, `webhook:manage`, `license:manage`, `license:reveal`)';
+  const scope = S_.RoleAssignment.properties.scope_type;
+  scope.description = scope.description.replace(ORG_ONLY, ORG_ONLY_FIXED);
+  doc.info.description = doc.info.description.replace(
+    '`notification:manage`, `integration:manage` (ED-71),',
+    '`notification:manage`, `integration:manage` (ED-71), `organisation:manage` (the organisation\'s own settings, its data export and the set-up guide),',
+  );
+  doc.info.description += '\n\n## Invalid credentials (0.8.2)\nA request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; from one address, more than `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (120 by default) of them in a minute answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.';
+}
+// [AUTH-REVIEW] END
 
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.

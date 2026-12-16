@@ -53,6 +53,9 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
   let port = 0;
   let base = '';
   const received: Received[] = [];
+  /** What the `/probe` receiver saw: `free`, or the SQLSTATE of its lock attempt (55P03 = locked). */
+  const probes: string[] = [];
+  let probeTenant = '';
   const a = () => t.admin;
 
   beforeAll(async () => {
@@ -74,6 +77,31 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
           res.end();
         } else if (req.url?.startsWith('/slow')) {
           setTimeout(() => res.end('late'), 2500);
+        } else if (req.url?.startsWith('/drip')) {
+          // one byte every 300 ms for 8 s: the socket's idle timeout (1 s) never fires
+          res.writeHead(200, { 'content-type': 'text/plain' });
+          let n = 0;
+          const timer = setInterval(() => {
+            res.write('x');
+            if (++n >= 27) {
+              clearInterval(timer);
+              res.end();
+            }
+          }, 300);
+          res.on('close', () => clearInterval(timer));
+        } else if (req.url?.startsWith('/probe')) {
+          // while the request is out: is the delivery row locked by an open transaction of the attempt?
+          const id = String(req.headers['x-delivery-id']);
+          void sqlState(
+            ownerTenantSql(
+              String(req.headers['x-probe-tenant'] ?? probeTenant),
+              `select id from app.webhook_delivery where id = $1 for update nowait`,
+              [id],
+            ),
+          ).then((state) => {
+            probes.push(state ?? 'free');
+            res.end('ok');
+          });
         } else res.end('ok');
       });
     });
@@ -90,6 +118,7 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
     runtime = app.get(TenancyService, { strict: false });
     dispatcher = app.get(WebhookDispatcher, { strict: false });
     t = await createTenant(app, tenancy, 'hook');
+    probeTenant = t.tenantId;
     other = await createTenant(app, tenancy, 'hookb');
     b = await basics(t);
   });
@@ -123,6 +152,14 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
     }).runOnce();
   }
 
+  /** One `webhook.deliver` job as the worker runs it: `ctx.withTx` opens the handler's own tenant transactions. */
+  function play(tenantId: string, payload: { tenantId: string; deliveryId?: unknown }) {
+    return dispatcher.deliver(payload, {
+      tenantId,
+      withTx: (fn) => runtime.withTenantTx({ tenantId }, fn),
+    });
+  }
+
   /** Plays the worker: every queued `webhook.deliver` job of the tenant, until none is left (or `rounds`). */
   async function deliverAll(tenantId = t.tenantId, rounds = 10): Promise<string[]> {
     const outcomes: string[] = [];
@@ -133,11 +170,7 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
       if (jobs.length === 0) break;
       for (const j of jobs) testPorts.jobs.jobs.splice(testPorts.jobs.jobs.indexOf(j), 1);
       for (const j of jobs) {
-        outcomes.push(
-          await runtime.withTenantTx({ tenantId }, (tx) =>
-            dispatcher.deliver(j.payload as { tenantId: string }, { tx, tenantId }),
-          ),
-        );
+        outcomes.push(await play(tenantId, j.payload as { tenantId: string }));
       }
     }
     return outcomes;
@@ -328,9 +361,66 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
     expect(r).toMatchObject({ status: 'retrying', response_status: 302 });
     expect(r!.error).toMatch(/redirect/);
     const [s] = await deliveries(slow.id);
-    expect(s!.error).toMatch(/No answer within 1 s/);
+    expect(s!.error).toMatch(/No (complete )?answer within 1 s/);
     for (const h of [redirect, slow]) await a().post(`/v1/webhooks/${h.id}/pause`, {});
     testPorts.jobs.jobs.length = 0;
+  });
+
+  // security review 2026-12-16 (data input and output): a receiver that drips its answer
+  it('a receiver dripping its answer is cut off at the total deadline: a failed attempt, counted, retried', async () => {
+    const hook = await addEndpoint(`${base}/drip`, ['asset.created']);
+    await newAsset(a(), b.categoryId);
+    await relay();
+    const started = Date.now();
+    expect(await deliverAll(t.tenantId, 1)).toEqual(['retrying']);
+    // WEBHOOK_TIMEOUT_MS is 1000: the attempt ends at the deadline, not when the receiver stops (8 s)
+    expect(Date.now() - started).toBeLessThan(5000);
+    const [d] = await deliveries(hook.id);
+    expect(d).toMatchObject({ status: 'retrying', attempt_count: 1 });
+    expect(d!.error).toMatch(/No complete answer within 1 s/);
+    const health = (await a().get(`/v1/webhooks/${hook.id}`)).body;
+    expect(health).toMatchObject({ consecutive_failures: 1, last_delivery_status: 'failed' });
+    // the next attempt is queued with the backoff (the record of the attempt committed)
+    expect(
+      testPorts.jobs.jobs.filter(
+        (j) => j.name === 'webhook.deliver' && j.payload.deliveryId === d!.id,
+      ),
+    ).toHaveLength(1);
+    await a().post(`/v1/webhooks/${hook.id}/pause`, {});
+    testPorts.jobs.jobs.length = 0;
+  });
+
+  it('the POST is sent with no transaction open: the delivery row is not locked while the receiver works', async () => {
+    probes.length = 0;
+    const hook = await addEndpoint(`${base}/probe`, ['asset.created']);
+    await newAsset(a(), b.categoryId);
+    await relay();
+    expect(await deliverAll(t.tenantId, 1)).toEqual(['succeeded']);
+    expect(probes).toEqual(['free']);
+    const [d] = await deliveries(hook.id);
+    expect(d).toMatchObject({ status: 'succeeded', attempt_count: 1 });
+    await a().post(`/v1/webhooks/${hook.id}/pause`, {});
+  });
+
+  it('two jobs of the same attempt at once: one sends, the other leaves it alone; the attempt is recorded once', async () => {
+    const hook = await addEndpoint(`${base}/ok`, ['asset.created']);
+    await newAsset(a(), b.categoryId);
+    await relay();
+    const [job] = testPorts.jobs.jobs.filter(
+      (j) => j.name === 'webhook.deliver' && j.payload.tenantId === t.tenantId,
+    );
+    testPorts.jobs.jobs.length = 0;
+    const outcomes = await Promise.all([
+      play(t.tenantId, job!.payload as { tenantId: string }),
+      play(t.tenantId, job!.payload as { tenantId: string }),
+    ]);
+    expect(outcomes.filter((o) => o === 'succeeded')).toHaveLength(1);
+    expect(received).toHaveLength(1);
+    const [d] = await deliveries(hook.id);
+    expect(d).toMatchObject({ status: 'succeeded', attempt_count: 1 });
+    const detail = (await a().get(`/v1/webhooks/${hook.id}/deliveries/${d!.id}`)).body;
+    expect(detail.attempts).toHaveLength(1);
+    await a().post(`/v1/webhooks/${hook.id}/pause`, {});
   });
 
   it('retries with backoff, then dead; the endpoint pauses itself and the administrators are notified', async () => {
@@ -534,14 +624,9 @@ describe.skipIf(!dbEnabled)(`webhooks (${mode})`, { timeout: 120_000 }, () => {
       ),
     ).toHaveLength(0);
     // a delivery job of B naming A's delivery does nothing (RLS: the row is invisible)
-    expect(
-      await runtime.withTenantTx({ tenantId: other.tenantId }, (tx) =>
-        dispatcher.deliver(
-          { tenantId: other.tenantId, deliveryId: d!.id },
-          { tx, tenantId: other.tenantId },
-        ),
-      ),
-    ).toBe('nothing');
+    expect(await play(other.tenantId, { tenantId: other.tenantId, deliveryId: d!.id })).toBe(
+      'nothing',
+    );
     testPorts.jobs.jobs.length = 0;
   });
 

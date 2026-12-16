@@ -372,7 +372,7 @@
         "title": "Dateien und Fotos",
         "points": {
           "p1": "Jeder Upload wird auf Viren geprüft, bevor jemand ihn herunterladen kann; eine infizierte Datei wird blockiert.",
-          "p2": "Standortdaten (EXIF) können aus Fotos entfernt werden, und die Smartphone-App entfernt sie vor dem Hochladen."
+          "p2": "Standort- und Kameradaten (EXIF) werden standardmäßig aus hochgeladenen Fotos entfernt (eine Organisation kann die Originale behalten), und die Smartphone-App entfernt sie vor dem Hochladen."
         }
       },
       "audit": {

@@ -477,6 +477,12 @@ export const en = {
     codeRequired: 'Enter the 6-digit code.',
     invalidCode: 'That code is not correct. Check the code in your app and try again.',
     startFailed: 'We could not start the setup.',
+    passwordDescription:
+      'Your organisation requires two-step verification. To set it up, first enter your password again.',
+    password: 'Password',
+    passwordRequired: 'Enter your password.',
+    passwordWrong: 'That password is not correct. Try again.',
+    passwordContinue: 'Continue',
     recoveryTitle: 'Save your recovery codes',
     recoveryDescription:
       'If you lose your phone, each of these codes lets you sign in once. They are shown only now, so store them somewhere safe.',

@@ -50,7 +50,7 @@ position (log access, a leaked id), or harmless state change; **Info** = noted, 
 | SR-16 | Low | **No `script-src` in the web CSP.** The export's inline bootstrap scripts differ per page, so a script policy needs per-page hashes (a meta CSP per HTML file or a hash list at the edge). | **Deferred** (M6-SEC; the API and file origins already send `default-src 'none'`). |
 | SR-17 | Info | `SCAN_REQUIRED=false` marks uploads clean without a scanner; `WEB_BASE_URL` defaults to `http://localhost:3001`; neither is refused in production. | **Founder decision**: the Cloud configuration (M4-CLD-01) must set `SCAN_REQUIRED=true` with clamd and the real `WEB_BASE_URL`; a production start-up check is cheap if wanted. |
 | SR-18 | Info | Invitation mails carry the organisation and inviter names an administrator controls (escaped, CR/LF stripped): a content-spoofing vector only. | No change. |
-| SR-19 | Info | OOXML/ODF uploads also accept a sniffed `application/zip`; stored, scanned and always served as attachment. | No change. |
+| SR-19 | Info | OOXML/ODF uploads also accept a sniffed `application/zip`; stored, scanned and always served as attachment. | No change then; **reopened and fixed 2026-12-16** (section 6b, DIO-03: the zip's central directory must show the package). |
 | SR-20 | Info | `.github/CODEOWNERS` still names `@OWNER`; CodeQL can be turned off by a repository variable. | Founder (F-01, already listed). |
 
 **Count:** 1 High (fixed), 5 Medium (all fixed; SR-11's Cloud edge is a founder/infra step), 10 Low (5 fixed, 3 deferred,
@@ -362,6 +362,64 @@ B.83.
   the Cloud network controls around the console (T-CL-5, M4-CLD-01).
 
 No finding was opened by this review.
+
+## 6b. Independent security review 2026-12-16: data input and output
+
+An independent reviewer attacked the paths where data enters and leaves the service (outbound HTTP, the Snipe-IT
+importer, uploads and the virus scan, presigned URLs, the data export) with throwaway scripts against a live stack.
+Every confirmed finding was turned into a regression test that **failed before the fix** and passes after; details,
+commits and numbers in [AUDIT.md](../AUDIT.md) (the entry "Independent security review 2026-12-16: data input and
+output").
+
+| ID     | Severity | Finding | Status |
+| ------ | -------- | ------- | ------ |
+| DIO-01 | Medium | **Outbound HTTP had no total deadline.** `timeout` was the socket's idle timeout: a server dripping a byte every 9 s held a webhook attempt for hours inside the job's tenant transaction; the 30 s transaction timeout rolled the attempt back, so failures, backoff and auto-pause never moved and the sweep re-queued it every 5 minutes; two Free organisations could fill every `webhook.deliver` slot. | **Fixed:** a hard total deadline on every outbound request (connect, headers, body; webhooks 10 s, Snipe-IT 30 s); `webhook.deliver` claims in one short transaction, POSTs with none open and records the attempt once in a second (a timed-out attempt is a failure like any other). Tests `outbound.test.ts` (drip), `webhooks.e2e.test.ts` (drip, row not locked during the POST, two jobs of one attempt). |
+| DIO-02 | Medium | **The Snipe-IT importer staged unlimited data.** Rows were staged as sent (more than the page size), fetching went on while the source announced full pages and a larger total, answers up to 64 MiB of JSON were parsed. | **Fixed:** rows cut to the page size; 8 MiB answers; per run at most the plan's import rows per kind of object (history ten times that), 1,000,000 records, and the organisation's unfinished runs together at most its file storage or 512 MiB; the run fails with a plain sentence (translated on the web); reading stops when a full page brings nothing new. Tests `client.test.ts`, `snipeit.e2e.test.ts` (flood, bytes, a source ignoring the offset). |
+| DIO-03 | Medium | **ClamAV answered OK when its scan limits were exceeded; OOXML/ODF accepted a plain zip.** EICAR inside 21 nested zips, or after 10,050 tiny entries, was marked clean (`AlertExceedsMax` off by default). | **Fixed:** `AlertExceedsMax yes` and `AlertEncryptedArchive yes` in compose, CI and the deployment docs (`Heuristics.Limits.Exceeded.*` / `Heuristics.Encrypted.*` FOUND rejects the upload); an OOXML/ODF upload must show its package in the zip's central directory (read without extracting). Tests `attachments.e2e.test.ts` (both ClamAV cases with a real clamd, EICAR assembled at run time; plain zip as docx and odt), `content.test.ts`, `clamd.test.ts`. |
+| DIO-04 | Low | **A presigned upload URL could replace a file after its scan, and the data export shipped it** (read by `scan_status` only). | **Fixed:** the URL signs `If-None-Match: *` (AWS S3 conditional writes, Cloudflare R2 and MinIO answer 412 to a second PUT; a PUT without the header fails the signature); the clients send the listed headers, the phone takes a 412 of a replayed PUT as "already stored"; the export compares the object's ETag with the scanned one and lists a mismatch in `manifest.json` (`files.changed`). Tests `attachments.e2e.test.ts` (second PUT refused, the file unchanged), `data-export.e2e.test.ts`. The bucket's CORS rule must allow the `if-none-match` request header (developer guide). |
+| DIO-05 | Info | **IPv4-embedded IPv6 forms** (`::7f00:1`, `::ffff:0:7f00:1`) were not on the private-address list. | **Fixed:** `::/96` and `::ffff:0:0:0/96` refused. Tests `outbound.test.ts`. |
+| DIO-06 | Info | **Web photo uploads kept EXIF including GPS** in the stored original (`strip_exif_original` off by default). | **Fixed:** on by default (re-encoded with the orientation applied, every EXIF/GPS field dropped); an organisation that needs the camera's original turns it off. Tests `settings.test.ts`, `attachments.e2e.test.ts`. |
+| DIO-07 | Info | **`pnpm audit --prod`: 5 moderate advisories** in the phone's build tooling: minimatch (GHSA-c859-jr93-m5j4) through `@expo/fingerprint` (`^10.2.6`; fixed only in 11.0.8, a major), and css-what (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff) through `react-native-svg` > `css-select@5` (`css-what@^6`; fixed only in 8.1.0, a major released 2026-12-02). | **Not changed:** both fixes are major versions outside their parents' ranges (an override could break the Expo fingerprint and SVG rendering). Not reachable: `@expo/fingerprint` runs at build time over our own project files (no attacker-supplied glob or `escape()` input), and the app renders only its own bundled SVGs (no `SvgXml`/`SvgCss` with outside content), so css-what never parses an attacker's selector. Neither is in the API, web or website runtime. Re-check when Expo SDK and react-native-svg move to the fixed majors. |
+
+## 6c. Independent review: authentication and sessions (2026-12-16)
+
+An independent review of authentication and sessions (part (b) of section 6's recommendation) ran the reviewer's own
+scripts against a running stack. Every confirmed finding is fixed with a regression test that failed before the fix;
+details, tests and numbers in [AUDIT.md](../AUDIT.md) B.110; design notes in [auth-security.md](auth-security.md).
+
+| Id | Severity | Finding | Fix |
+| --- | --- | --- | --- |
+| H1 | High | A browser or phone sign-in opened with the password alone (limited while the organisation required MFA) became a full sign-in once the real person enrolled; the phone could refresh for 90 days. Same after an Administrator's MFA reset and a new enrolment. | A sign-in that never passed the second factor is refused (and revoked) while the login has one; confirming an enrolment ends every other sign-in of the person. |
+| M1 | Medium | Every lockout was check-then-count: 100 parallel guesses were all evaluated (login, second factor, switch of organisation, deletion confirmation, re-authentication, enrolment, operator sign-in and support start). | `ThrottleService.attempt` reserves the attempt in every counter atomically (per-bucket advisory lock) before the check; a success hands it back. A switch of organisation also gets a cap of 5 codes per source sign-in. |
+| M2 | Medium | The person's cancel link re-activated a login an Administrator had disabled during the deletion. | The disable is kept on the deletion (`previous_status = disabled`); the Administrators are notified when a person cancels (`user.account_deletion_cancelled`). |
+| M3 | Medium | Anybody knowing an operator's email locked the operator console from any address; tenants saw the operator's email. | Operator sign-in counted per email and address, a much higher account-wide cap, and a low lock fed only by wrong codes after the right password; tenants see the operator's name and the team's support address (`operator_email` deprecated). |
+| M4 | Medium | The one-Free-organisation rule and the daily limit per email could be raced. | Check and creation run one at a time per email (`ThrottleService.lease`); plus-addressing is one mailbox for that rule (INFO 4). |
+| L1 | Low | Invalid credentials were not throttled and each wrote a security-log row. | Per address and minute: `429` over `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE`, one log row per kind plus one count. |
+| L2 | Low | The first MFA enrolment on a limited session needed no re-authentication. | The password is asked again; the "MFA enabled" mail says what to do if it was not you. Residual: a password holder can still enrol first (mail and reset are the remedy; a mailbox step is a follow-up). |
+| INFO 1 | Info | Open redirect in the local static server's `--redirect-slash`. | `Location` from the encoded path; a path decoding to `//` or `/\` is refused. |
+| INFO 3 | Info | The website's static server lacked anti-framing and HSTS. | The app's header set (HSTS over HTTPS), documented for the production edge in ADR 0002. |
+| INFO 5, 6 | Info | A password reset keeps the API keys; an idle operator console does not end a support session. | Documented (auth-security.md, guide 07, operator-console.md); behaviour unchanged. |
+
+The tenant-isolation review of the same day found that the MFA policy "admins" missed location-scoped
+Administrators; fixed in the same change (the policy reads the roles as stored, whatever the scope).
+
+## 6d. Independent review: tenant isolation and authorisation (2026-12-16)
+
+An independent reviewer read `main` at `783884fd` (0.8.2 unreleased) with an adversarial brief for tenant isolation
+and authorisation and confirmed each finding with a throwaway test against a live stack. The authentication findings
+and the file, webhook and import findings of the same review are fixed and recorded separately. Fixed and verified
+in [AUDIT.md](../AUDIT.md) **B.111**; every fix has a regression test that failed before it.
+
+| Id | Severity | Finding | Fix |
+| -- | -------- | ------- | --- |
+| TI-1 | Medium | **A location administrator received organisation-only notifications.** The recipients of a notification "for the holders of a permission" were matched against the role's raw permission list, ignoring the assignment's scope, and `keepInScope` filtered only assets, stock, models and licences. A location-scoped Administrator (`*` at one site) got `webhook_endpoint.paused` with the endpoint's full URL (which can carry the receiver's token), `user.account_deleted`, the plan notices and `support.session_started`, in the bell and by e-mail. | Holders are resolved through `grantPermissions` (a location-scoped grant never holds an org-only permission, as in authorisation); `keepInScope` keeps only org-wide users, and the users an entry addresses personally, for every subject that is not location-bound, also when an administrator re-addresses a type to roles. The webhook notification names the host only. Test: `test/isolation/notification-scope.e2e.test.ts`, a replay over every entry of `NOTIFICATION_SUBSCRIPTIONS` that fails for a subscription without a case. |
+| TI-2 | Low | **An API key could grant and revoke support access.** A key with `organisation:manage` granted `allow_changes` for 7 days (`201`) and revoked a grant (`204`). | The writes of Settings > Support access need a browser session; an API key or the phone app's sign-in gets `403` (documented in the contract), like the data export (SR-02). |
+| TI-3 | Low | **`operator:reset` left the operator's support sessions running, and the authentication of a support session never looked at the operator account.** | A reset ends the operator's support sessions (as `operator:disable` does); the session lookup joins `identity.operator_account` and accepts a session only while its operator is `active` (migration 0850: the sign-in role reads the id and status columns only). |
+| TI-4 | Info | **`app_user` reads every organisation's directory row and plan columns.** | Needed (pre-tenant resolution, the scheduler's and worker's fan-out, entitlements read outside a tenant transaction, provisioning); no change. Reasons in [database-roles.md](database-roles.md). |
+
+Still open (founder decision): the operator console is served from the same origin as the customers' web app; a
+separate origin for it would keep a script injected into the web app away from an operator's session. Recorded in
+AUDIT section C together with the web CSP's missing `script-src` (SR-16), which it would complement.
 
 ## 7. Keeping this current
 

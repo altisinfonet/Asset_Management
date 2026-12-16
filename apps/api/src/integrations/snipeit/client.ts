@@ -68,7 +68,12 @@ export interface SnipePage {
   rows: Array<Record<string, unknown>>;
 }
 
-const JSON_MAX_BYTES = 64 * 1024 * 1024;
+/**
+ * The largest JSON answer read from the source (security review 2026-12-16: 64 MiB of JSON parsed to about a
+ * gigabyte of heap). A Snipe-IT page holds at most 500 objects (its MAX_RESULTS); 8 MiB is about 16 KiB an object, far
+ * more than a real asset, licence or activity entry.
+ */
+export const JSON_MAX_BYTES = 8 * 1024 * 1024;
 const USER_AGENT = 'AssetTracker-SnipeIT-Importer/1';
 
 /**
@@ -270,7 +275,10 @@ export class SnipeItClient {
         'The address answered, but not like the Snipe-IT API (no "rows"). Check the address.',
       );
     const b = body as { total?: unknown; rows: unknown[] };
-    const rows = b.rows.filter((r): r is Record<string, unknown> => !!r && typeof r === 'object');
+    // a source that answers more rows than asked for is cut to the page size (security review 2026-12-16)
+    const rows = b.rows
+      .slice(0, this.opts.pageSize)
+      .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object');
     const total = typeof b.total === 'number' ? b.total : Number(b.total ?? rows.length);
     return { total: Number.isFinite(total) ? total : rows.length, rows };
   }

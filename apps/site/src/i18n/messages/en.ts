@@ -388,7 +388,7 @@ export const en = {
         title: 'Files and photos',
         points: {
           p1: 'Every upload is scanned for viruses before anyone can download it; an infected file is blocked.',
-          p2: 'Location data (EXIF) can be stripped from photos, and the phone app removes it before upload.',
+          p2: 'Location and camera data (EXIF) is removed from uploaded photos by default (an organisation can keep the originals), and the phone app removes it before upload.',
         },
       },
       audit: {

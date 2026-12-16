@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MOCK_ACCOUNTS,
   MOCK_NEW_RECOVERY_CODES,
+  MOCK_PASSWORD,
   MOCK_SECRET,
   MOCK_TOTP_CODE,
 } from '@/mocks/fixtures';
@@ -63,15 +64,37 @@ describe('EnrolScreen', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/assets/'));
   });
 
+  it('a required setup asks for the password again before it shows the QR code (review 2026-12-16, L2)', async () => {
+    seedSession(MOCK_ACCOUNTS.mfaRequired, { limited: true });
+    const { container } = renderApp(<EnrolScreen />);
+    const password = await screen.findByLabelText(/^Password/);
+    expect(screen.queryByRole('img', { name: 'QR code for your authenticator app' })).toBeNull();
+    await expectNoA11yViolations(container);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Enter your password.')).toBeVisible();
+    await user.type(password, 'not the password');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('That password is not correct. Try again.')).toBeVisible();
+    await user.clear(password);
+    await user.type(password, MOCK_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      await screen.findByRole('img', { name: 'QR code for your authenticator app' }),
+    ).toBeVisible();
+  });
+
   it('when the organisation requires MFA it says so and offers sign out', async () => {
     seedSession(MOCK_ACCOUNTS.mfaRequired, { limited: true });
     renderApp(<EnrolScreen />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(/^Password/), MOCK_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(
       await screen.findByText(
         'Your organisation requires two-step verification. Set it up to continue.',
       ),
     ).toBeVisible();
-    const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login?reason=signed_out'));
   });

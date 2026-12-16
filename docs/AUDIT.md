@@ -5733,6 +5733,239 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
   English. A sentence that starts with a Latin product word and a number can still form one left-to-right run; the
   reviewer should watch for it. The Arabic texts are a draft for the native review.
 
+### B.109 Independent security review 2026-12-16: data input and output - 2026-12-16 (unreleased, in 0.8.2)
+
+Credit: **independent security review 2026-12-16: data input and output** (outbound HTTP, the Snipe-IT importer,
+uploads and the virus scan, presigned URLs, the data export). The reviewer's throwaway scripts (`drip.mts`,
+`jsonbomb.mjs`, `clambypass.mjs`, `reput.mjs`, `ifnonematch.mjs`) were turned into regression tests; none is in the
+repository as is. Each test below **failed before its fix** (run against the code of `main` `783884fd` with the test
+in place) and passes after. Summary table: [security-review-2026-12.md](engineering/security-review-2026-12.md)
+section 6b (DIO-01..07).
+
+- **DIO-01 (Medium) outbound HTTP had no total deadline** (`a3d60457`). `timeout` of `http.request` was the socket's
+  idle timeout, so a receiver dripping a byte every few seconds held a webhook attempt inside the job's tenant
+  transaction until the 30 s transaction timeout rolled it back (attempt count, failures and auto-pause never moved; the
+  sweep re-queued it). Fix: `outboundRequest` arms a timer at the start that destroys the request at `timeoutMs`
+  (connect, headers and body; "No complete answer within N s."), used by webhooks (10 s) and the Snipe-IT client
+  (30 s, `OUTBOUND_TIMEOUT_MS`, now documented as total). `webhook.deliver` is an `ownTransactions` queue (new in the
+  job catalogue; `registerTenantSteps`, the worker passes `ctx.withTx` instead of an open transaction): (1) claim in a
+  short transaction (row `for update skip locked`, due check, endpoint and secrets; `next_attempt_at` moved past the
+  deadline + 60 s so the sweep and a duplicate job leave it alone), (2) the POST with no transaction open, (3) record in
+  a second transaction only `where attempt_count = <claimed>` (so it is recorded once), queue the next attempt, the
+  endpoint's health and auto-pause from the endpoint row as it is then. A crash between 2 and 3 lets the claim expire
+  and the sweep re-queue (at least once). Tests: `outbound.test.ts` "a server that drips its answer cannot hold a
+  request past the total deadline" (failed before: 15 s test timeout) and "a server that accepts the connection and
+  never answers"; `webhooks.e2e.test.ts` "a receiver dripping its answer is cut off at the total deadline: a failed
+  attempt, counted, retried" (failed before: `succeeded` after 8 s) and "the POST is sent with no transaction open: the
+  delivery row is not locked while the receiver works" (failed before: `55P03`), "two jobs of the same attempt at once:
+  one sends ... recorded once"; `jobs.test.ts` (an `ownTransactions` queue takes `registerTenantSteps` only).
+- **DIO-02 (Medium) the Snipe-IT importer staged unlimited data** (`145a379a`, web `810e712c`). Fix: `page()` cuts the
+  rows to the page size; `JSON_MAX_BYTES` 64 MiB -> 8 MiB; `storeRecords` counts new records (`xmax = 0`) and the bytes
+  written into the run's checkpoint (`staging`); per step the run may hold at most the plan's import rows per kind of
+  object (history ten times that), `SNIPEIT_MAX_STAGED_RECORDS` (1,000,000) and, with the organisation's other
+  unfinished runs, its plan's file storage or `SNIPEIT_MAX_STAGED_BYTES` (512 MiB); past a limit the run fails with a
+  plain sentence and a `staging-limit` reason (the web shows `snipeit.done.stagingLimit` in en, hi, es, fr, de, ar); a
+  full page that brings nothing new ends that kind with a `source-not-advancing` reason; `forget()` clears the counter.
+  Tests: `client.test.ts` "a source answering more rows than asked for is cut to the page size" and "an answer larger
+  than 8 MiB of JSON is refused" (both failed before); `snipeit.e2e.test.ts` (the fake Snipe-IT gains `flood` and
+  `stuck` modes) "a source that answers more rows than asked for, forever: rows cut to the page, the run fails at the
+  plan limit" (failed before: "run did not settle" after 20 steps), "the bytes staged by the organisation are capped"
+  and "a source that ignores the offset: reading stops when a full page brings nothing new" (failed before); web
+  `snipeit.test.tsx` with the mock's `DEMO-SNIPE-FLOOD` token (failed before: the English server text).
+- **DIO-03 (Medium) ClamAV answered OK past its limits; OOXML/ODF accepted a plain zip** (`c531aa12`, web `f21f00ab`).
+  Fix: `CLAMD_CONF_AlertExceedsMax: 'yes'` and `CLAMD_CONF_AlertEncryptedArchive: 'yes'` in `docker-compose.yml` and CI
+  (CI's clamd also gets the compose stream and size limits); `AlertEncryptedDoc` stays off (password-protected PDFs are
+  common); the deployment settings in the developer guide's environment table and ADR 0006's amendment. `clamd.ts`
+  treats every `FOUND` (so `Heuristics.Limits.Exceeded.*`, `Heuristics.Encrypted.*`) as infected; the web says "could
+  not be checked to the end" for those instead of naming a virus (`files.scanUncheckable`, six languages).
+  `sniffContent` reads the zip's central directory through the stored object (`readZipDirectory`: end record, at most
+  4 MiB of directory, no ZIP64, nothing extracted): OOXML needs `[Content_Types].xml` and its part folder (`word/`,
+  `xl/`, `ppt/`), ODF `mimetype` and `META-INF/manifest.xml` (and `file-type` must say ODF), and no entry may carry the
+  zip encryption flag. Tests: `attachments.e2e.test.ts` in the ClamAV variants (local and S3) "EICAR 21 zips deep
+  inside a docx is rejected" and "EICAR after 10,050 entries of a docx is rejected" (EICAR assembled from parts at run
+  time; failed before against a clamd without the alerts: `clean`), "complete sniffs the bytes" with a plain zip as
+  `.docx` and `.odt` (failed before: 200); `content.test.ts` (failed before), `clamd.test.ts` (the heuristic answers).
+- **DIO-04 (Low) a presigned upload URL could replace a file after its scan; the export shipped it** (`db59e7dd`). Fix:
+  `presignUpload` signs `IfNoneMatch: '*'` and lists `if-none-match: *` in the upload headers (AWS S3 conditional
+  writes and Cloudflare R2 evaluate it atomically, 412 on an existing key; MinIO the same, confirmed by the reviewer and
+  the test; without the header the signature fails); the web and the phone send the listed headers as they are; the
+  phone takes a 412 of a replayed PUT to such a URL as "already stored" (like the local driver's 409); the bucket's
+  CORS must allow `if-none-match` (developer guide). `buildArchive` HEADs each file and leaves out one whose ETag
+  differs from the row's (`manifest.json` `files.changed`, the README says so, the audit row counts it). Tests:
+  `attachments.e2e.test.ts` "the upload URL creates the object once" (every driver; failed before on S3), phone
+  `custody-api.test.ts` (412 with and without the header), `data-export.e2e.test.ts` "a stored file that changed after
+  its scan is left out of the archive and listed in the manifest" (failed before: `count: 2`).
+- **DIO-05 (Info) IPv4-embedded IPv6** (`a3d60457`): `::/96` and `::ffff:0:0:0/96` added to the refused ranges.
+  Tests: `outbound.test.ts` (`::7f00:1`, `::127.0.0.1`, `::a9fe:a9fe`, `::ffff:0:7f00:1`, `::ffff:0:a9fe:a9fe`, the full
+  form, and the literal URLs; failed before).
+- **DIO-06 (Info) photo originals kept EXIF and GPS** (`6856291c`): `strip_exif_original` defaults to true (the
+  original is re-encoded with the orientation applied and every metadata field dropped); an organisation that saved
+  `false` keeps the camera's original; the website's security page says so in six languages. Tests: `settings.test.ts`,
+  `attachments.e2e.test.ts` "EXIF and GPS never reach a derivative, and by default not the stored original either"
+  (failed before: EXIF present) and "an organisation that turns strip_exif_original off keeps the camera original".
+- **DIO-07 (Info) `pnpm audit --prod`:** 5 moderate advisories, all in the phone's build tooling (minimatch via
+  `@expo/fingerprint`, css-what via `react-native-svg` > `css-select`); both fixes are majors outside the parents'
+  ranges (css-what 8.1.0 is from 2026-12-02); not reachable (build-time globs over our own files; only bundled SVGs);
+  not changed, no `minimumReleaseAgeExclude` added; reasons in the review's section 6b.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 (API 1170 unit tests, web 1624,
+  mobile 533, site 192, schemas 57, ui-tokens 22, api-client 16; one earlier run had two web import tests time out at
+  15 s under load, both pass alone and on the rerun); `i18n-check` 0 problems in every set with `ar`; `rtl-check` clean.
+  API e2e on an own stack (compose `-p atfilefix`, ports 59025-59091, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV
+  with the new settings; `down -v` after): direct 1389/1389 in 124 files and through PgBouncer 1389/1389,
+  `assert-no-skips` 0 skipped. Mock Playwright (attachments, asset photo, custody photos, Snipe-IT, its a11y): 66/66.
+  `pnpm format:check` clean; gitleaks (v8.30.1, the repository's config) on a clean `git archive HEAD` export and over
+  the commits of this entry: no leaks.
+- **Limits and follow-ups:** the Cloud server's clamd must get the two alerts (FOUNDER-TODO / M4-CLD-01) and the R2
+  bucket's CORS the `if-none-match` header before uploads go live there; a URL issued before this release stays
+  reusable until it expires (10 minutes). `OUTBOUND_TIMEOUT_MS` is now the whole Snipe-IT file download: a slow source
+  with large files may need it raised (at most 300 s). The Snipe-IT run's own steps still wait on the network inside
+  their 5-minute transaction (bounded now by the deadline); moving them out like webhooks is a follow-up. An
+  organisation that had saved its file settings before keeps `strip_exif_original: false` (an explicit choice cannot
+  be told from the old default). The data export README is English only, as before.
+
+### B.110 Independent security review 2026-12-16: authentication and sessions - 2026-12-16 (unreleased, in 0.8.2)
+
+- **Source:** independent security review 2026-12-16: authentication (scripts run against a stack of 0.8.1/0.8.2;
+  scenarios turned into regression tests, the scripts themselves not committed), plus one finding of the
+  tenant-isolation review of the same day (the MFA policy "admins"). Summary table in
+  [engineering/security-review-2026-12.md](engineering/security-review-2026-12.md) section 6b; design notes in
+  [engineering/auth-security.md](engineering/auth-security.md) section 4; decision amendments ED-68 (and ED-58).
+  Every test below FAILED against the code before the fix (run with the fixed tests on main's sources: 13 of 13 new
+  API e2e cases and both static-server tests red) and passes after it.
+- **H1 (High) MFA bypass after enrolment.** A browser session or phone token family opened with the password alone
+  (limited while the organisation required MFA) became full once the real person enrolled; the phone refreshed for up
+  to 90 days; the same after an Administrator's MFA reset and a new enrolment. Fix: `AuthenticationService.endUnverified`
+  refuses and revokes a sign-in whose second factor was never verified while the login has one (`401 session-expired`,
+  phone `401 device-signed-out`), the phone's refresh refuses such a family; `POST /v1/auth/mfa/enrol/confirm` revokes
+  every other session and token family of the person first (`sessions_revoked` in `auth.mfa.enabled`). Tests:
+  `test/auth/auth-review-2026-12-16.e2e.test.ts` "the sign-ins an attacker opened with the password (browser and
+  phone) end when the person enrols" (also an authorization code redeemed after the enrolment) and "after an
+  Administrator resets the factor, a password-only sign-in ends when the person enrols again".
+- **MFA policy "admins" missed location-scoped Administrators (tenant-isolation review).** `mfaRequired` read the
+  EFFECTIVE permissions, where a location grant's `*` is expanded without the org-only permissions, so neither marker
+  was present. Now it reads the roles as stored (`mfaRequired(policy, grants)`), whatever the scope. Test:
+  `mfa-policy.e2e.test.ts` "admins covers an Administrator at a location too". Contract text: the policy's `scope`
+  description; the `scope_type` org-only list now names `organisation:manage` (documentation only).
+- **M1 (Medium) check-then-count throttles.** New `ThrottleService.attempt(limits)`: per-bucket
+  `pg_advisory_xact_lock(hashtextextended('throttle:' || bucket, 0))` in a fixed order, sliding check and count in one
+  transaction, `refund()` on success. `LoginThrottle.begin()` replaces `assertNotLocked` + `recordFailure` (the read-only
+  probe stays). Used by the sign-in, the sign-in's second factor, re-authentication (disable MFA, recovery codes,
+  account deletion), MFA enrolment, the switch of organisation (plus a per-source-sign-in cap of 5), the deletion
+  confirmation link, password-reset requests, the sign-up password confirmation, the operator sign-in and the
+  operator's code at a support start. Tests: "100 parallel wrong passwords from one address: at most 5 checked, then
+  even the right one is refused" (before: 100 checked), "parallel second-factor guesses at a switch of organisation"
+  (before: 40 of 40 checked), operator "wrong codes after the RIGHT password ... counted one by one" (before: 12 of 12),
+  `login-throttle.test.ts` "an attempt counts before it is settled".
+- **M2 (Medium) the cancel link re-activated a disabled login.** An Administrator's disable of a login being deleted
+  sets the deletion's `previous_status = 'disabled'` (audited `user.updated`, `during_deletion`); the person's cancel
+  publishes `user.account_deletion_cancelled`, a new notification to the users who manage users (in-app and email;
+  en, hi, es, fr, de, ar). Test: "M2: the person's cancel link brings back a login an Administrator disabled
+  meanwhile as DISABLED, and the Administrators are told".
+- **M3 (Medium) operators locked out by anyone.** The operator sign-in counts like the tenant sign-in (per email AND
+  address 5, per email 50, per address 30) plus a lock fed only by wrong codes after the right password (5, any
+  address, checked read-only on every attempt so its answer never depends on the password); counters in
+  `identity.auth_throttle` (`operator-login:*`, hashed email); the audit log records every attempt as before. Tenants
+  no longer see the operator's email: `support.operator_email` of `GET /v1/auth/me` is deprecated and always
+  `SUPPORT_EMAIL`, and a support session's `user.email` too. Tests: operator-console "a stranger who only knows the
+  email locks only their own address", support-access "is described by the start and by /auth/me" (no operator email
+  anywhere in `/me`).
+- **M4 (Medium) the one-Free rule and the per-email daily limit could be raced.** `ThrottleService.lease` (an exclusive
+  lease under the same lock, 2 minutes at most) makes the check and the creation run one at a time per email for the
+  sign-up's Create organisation, its checkout and the in-app creation (a waiter waits up to 30 s, then `429`). A
+  partial unique index was checked and not added (the operator can put a paid sign-up's organisation on Free and keeps
+  its `signup_email`; ED-68 amendment). **INFO 4:** the one-Free rule compares `freeRuleEmail` (plus-addressing removed,
+  also in SQL over the stored emails); sign-in unchanged. Tests: signup "parallel Create organisation calls of one
+  person make ONE Free organisation" (before: 4 of 4 created), "plus-addressing is one mailbox for the one-Free rule".
+- **L1 (Low) invalid credentials.** `InvalidCredentialLimiter` (in memory, per api instance): per address and minute,
+  `429 too-many-requests` over `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (new, 120); one security-log row per kind
+  per address and minute, the rest summed into one `aggregated` row. Tests: "L1: invalid credentials are throttled per
+  address and logged once a minute" (60 bad keys at a limit of 20: before 60 rows and 60 x 401), `invalid-credentials.test.ts`.
+- **L2 (Low) enrolment without re-authentication.** `POST /v1/auth/mfa/enrol` takes an optional `{ password }`,
+  REQUIRED on a limited session (`422` without, `403 reauth-failed` wrong, counted like a failed sign-in); the web's
+  required setup asks for it first (new texts in all six languages). The "MFA enabled" mail now says what to do if it
+  was not you (en, hi, es, fr, de, ar). Residual risk documented (a password holder can still enrol first; follow-up:
+  a mailbox step). Tests: "L2: setting up the factor on a limited session asks for the password again", web
+  `enrol-screen.test.tsx`, `auth-api.test.ts`, `limited-session.test.tsx`, Playwright `auth.spec.ts`.
+- **INFO 1** open redirect in `apps/web/scripts/serve-static.mjs --redirect-slash`: `Location` from the encoded path, a
+  path decoding to `//` or `/\` is `400`; test `src/lib/serve-static-redirect.test.ts`. **INFO 3** the website's static
+  server sends the app's header set (`apps/site/scripts/lib/security-headers.mjs`, HSTS behind HTTPS), documented for
+  the production edge in ADR 0002; test `apps/site/src/lib/serve-static.test.ts`. **INFO 5 and 6** documented, not
+  changed: a password reset keeps the API keys (guide 07, auth-security.md); an idle operator console does not end a
+  support session (operator-console.md).
+- **Contract (additive):** `MfaEnrolStartRequest` (optional body), `SupportPrincipal.operator_email` deprecated,
+  descriptions (login, enrol, enrol/confirm, the MFA policy scope, `scope_type`, an "Invalid credentials" section);
+  openapi.yaml, API.md, developer docs, api-client and the parity manifest regenerated.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 tasks (API 1160 unit tests, web 1624,
+  site 194, schemas 57, ui-tokens 22, api-client 16). API e2e on an own stack (compose `-p atauthfix`, ports
+  57061-57067, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV; `down -v` after): direct 1387/1387 and through
+  PgBouncer 1387/1387, `assert-no-skips` 0 skipped. Mock Playwright for the touched specs (`auth`, `a11y-auth`,
+  `limited-session`): 83 passed. `i18n-check` 0 problems in every set with ar; `rtl-check` clean (495 files);
+  `pnpm format:check` clean; contract checks (`gen-api-md --check`, `gen-dev-docs --check`, api-client
+  `generate:check`, `ui-api-parity`, openapi.yaml regenerated identical); gitleaks on a clean archive of HEAD and
+  over the branch commits: no leaks.
+
+### B.111 Security review: tenant isolation and authorisation (location administrators, support access, operator reset) - 2026-12-15 (unreleased, in 0.8.2)
+
+- **Source:** the independent security review of 2026-12-16, tenant isolation (credit: "independent security review
+  2026-12-16: tenant isolation"), on `main` at `783884fd`; each finding confirmed by the reviewer with a throwaway test
+  on a live stack. Its authentication findings and its file, webhook and import findings are fixed separately. Summary
+  table: [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6b (TI-1 to TI-4).
+- **TI-1 (Medium) a location administrator received organisation-only notifications.** `usersWithPermission`
+  (`notifications/recipients.ts`) matched the role's raw permission list, so the Administrator role (`*`) assigned to
+  one site "held" `webhook:manage`, `organisation:manage` and `user:manage`; `keepInScope` filtered only assets,
+  accessories, consumables, models and licences. Confirmed: a location administrator got `webhook_endpoint.paused`
+  with the endpoint's full URL and its token, `user.account_deleted`, the plan notices and `support.session_started`,
+  in the bell and by e-mail. **Fix:** holders are resolved with `grantPermissions` and `permits`, the functions of
+  authorisation (a location-scoped grant never confers an `ORG_ONLY_PERMISSIONS` entry); `keepInScope` treats every
+  subject other than an asset, accessory or consumable (and a notification without a subject) as organisation-wide:
+  only org-wide users are told, plus the users the entry addresses PERSONALLY (resolvers built with `payloadUser` and
+  `loginOfPerson` are marked `personal`: the requester of their own export, the uploader of their own file); a type an
+  administrator re-addressed to roles is never personal. The `webhook_endpoint.paused` texts carry the host only
+  (`webhookHost`; the URL is also replaced by its host inside the last delivery error). **Tests:**
+  `test/isolation/notification-scope.e2e.test.ts`, the notification scope replay: a location administrator (`*` at
+  "In") and an org-wide Administrator (the witness); every entry of `NOTIFICATION_SUBSCRIPTIONS` has a case (the suite
+  fails for a new subscription without one): 8 organisation-only entries (webhook paused, the three plan notices,
+  account deleted, support session, model stock, licence expiry) and 4 about records at "Out" (consumable, accessory,
+  warranty, overdue loan) are published from real fixtures and relayed; the witness receives each, the location
+  administrator none (a consumable at "In" does reach them, the control); 9 personal entries are checked to be marked
+  `personal`; no mail of the run contains the webhook URL's token (made at run time); a type re-addressed to the
+  Administrator role reaches org-wide holders only. Before the fix 3 of its 5 tests failed (6 org-only types leaked,
+  the URL with its token in the title and body); after, 5/5. Unit (`notifications.test.ts`): holders of every
+  org-only permission exclude a location-scoped `*`; a site-boundable permission includes it; an organisation-wide
+  subject reaches a location-scoped user only when personal and never when re-addressed (failed before);
+  `webhookHost`.
+- **TI-2 (Low) an API key could grant and revoke support access.** Confirmed: a key with `organisation:manage` granted
+  `allow_changes` for 7 days (`201`) and revoked (`204`). **Fix:** `SupportAccessService.grant` and `revoke` refuse every
+  credential but a browser session (`refuseOtherCredentials`: API key, the phone app's sign-in, a support session) with
+  `403 forbidden`, like the data export (SR-02, ED-63). Contract (additive): the `403` problem documented on
+  `POST`/`DELETE /v1/settings/support-access` in `gen.mjs`, `openapi.yaml`, the api-client and the Postman collection
+  regenerated; parity 0 problems. Guide 24 says so. **Test:** `support-access.e2e.test.ts` "an API key or the phone app
+  never grants nor revokes support access" (before: the key's grant answered `201`; after: `403` for both credentials
+  and both methods, the web app's grant untouched).
+- **TI-3 (Low) `operator:reset` did not end the operator's live support sessions, and support authentication never
+  checked the operator account.** **Fix:** `resetOperatorAccount` ends the operator's open
+  `identity.support_session_lookup` rows in its transaction (as `disableOperatorAccount` does);
+  `SupportSessionService.lookup` joins `identity.operator_account` with `status = 'active'` (an unknown session for
+  the authentication: `401 support-session-ended`). Migration **0850** (expand: one grant): `app_identity` gets SELECT
+  of the columns `id` and `status` of `identity.operator_account`, nothing else; the role audit
+  (`IDENTITY_ROLE_PRIVILEGES.columns`) and `identity-role.e2e.test.ts` (id and status readable; password hash, TOTP
+  secret, email, name refused; no UPDATE) check it. **Test:** `support-access.e2e.test.ts` "operator:reset ends the
+  operator support sessions; a session of an operator no longer active is refused": before, the reset operator's
+  session still answered `200`; with only the reset fix, a session of an operator disabled directly in the table still
+  answered `200`; after both, `401`.
+- **TI-4 (Info) `app_user`'s grants on `identity.tenant_directory` (SELECT of every row, INSERT) and the plan columns of
+  `identity.tenant_plan`.** Every use was traced: pre-tenant resolution of a request, slug or job
+  (`ControlPlaneService`), the scheduler's and worker's fan-out over active organisations, `app.provision_tenant`
+  (security invoker), and the entitlements read by id outside a tenant transaction (rate limit, plan-limits check). A
+  narrower grant or a view limited to `app.tenant_id` would break them; no change, reasons in
+  [database-roles.md](engineering/database-roles.md).
+- **Not changed (founder decision):** a separate origin for the operator console; listed in section C with SR-16.
+- **Verification:** API e2e on an own stack (compose `-p atisofix`, ports 60025-60090, Postgres 18, PgBouncer, Mailpit,
+  MinIO, ClamAV): direct 1382/1382 (125 files); through PgBouncer 1382/1382 (595 s). API unit 1161/1161; `turbo lint
+  typecheck test build`: every task green but one web test that timed out under load (`imports.test.tsx`, passes alone;
+  no web change). Contract `--check`s, parity, i18n-check (with `ar`, 0 problems; no new translatable text), rtl-check,
+  migration classifier, `schema:lint` and role audit clean; gitleaks over the commits: no leaks.
+
 ### B.112 Payers outside India: the currency and why, the tax sentence by currency, UPI AutoPay only in INR, providers by Currencies accepted - 2026-12-16 (unreleased, in 0.8.2)
 
 - **Found by the founder** (test with the billing country United States and USD prices set in the console): the plan
@@ -5777,6 +6010,7 @@ takes `connections` and `PERF_ONLY`; `perf-budgets.json` 5 -> 51 entries; `perf.
 | External bug report 2026-12-04, layout defaults to confirm: phone assets list as a table or cards (AT-037), tablet rail (AT-041), theme in the user menu on phones (AT-047) (B.68) | Low; defaults taken, options in the triage | Founder 👤 |
 | Snipe-IT importer: the founder run against a real Snipe-IT (M5 checklist 0.5.2); the dockerised Snipe-IT CI bench (evaluated, not built); two Snipe-IT instances in one organisation share `external_source = snipeit` on assets (B.69, ED-71) | The importer is tested against fixtures written from the public API reference only | Founder 👤 |
 | Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
+| The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it, together with the web CSP's `script-src` (SR-16) | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
 | Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |

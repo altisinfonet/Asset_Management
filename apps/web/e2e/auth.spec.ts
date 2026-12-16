@@ -251,6 +251,9 @@ test.describe('invitation', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
 
     await expect(page).toHaveURL(/\/mfa\/enroll/);
+    // the limited session asks for the password again before the setup (review 2026-12-16, L2)
+    await page.getByLabel(/^Password/).fill(NEW_PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByText('Your organisation requires two-step verification')).toBeVisible();
     await expect(
       page.getByRole('img', { name: 'QR code for your authenticator app' }),
@@ -348,6 +351,8 @@ test.describe('forced MFA enrolment at login', () => {
     await page.goto('/assets');
     await signIn(page, MOCK_ACCOUNTS.mfaRequired);
     await expect(page).toHaveURL(/\/mfa\/enroll\/?\?next=%2Fassets(%2F)?$/);
+    await page.getByLabel(/^Password/).fill(MOCK_PASSWORD);
+    await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByLabel(/^Authentication code/).fill(MOCK_TOTP_CODE);
     await page.getByRole('button', { name: 'Verify and turn on' }).click();
     await page.getByRole('checkbox', { name: 'I have saved these codes' }).click();

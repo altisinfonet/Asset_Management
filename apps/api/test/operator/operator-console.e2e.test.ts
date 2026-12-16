@@ -407,6 +407,42 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
       });
 
+      it('a stranger who only knows the email locks only their own address, not the operator (security review 2026-12-16, M3)', async () => {
+        const op = await newOperator('stranger');
+        const stranger = new OperatorClient(app);
+        for (let i = 0; i < 6; i++) {
+          const r = await stranger.post('/v1/operator/auth/login', {
+            email: op.email,
+            password: `nope-${i}-${uniq()}`,
+            code: '000000',
+          });
+          expect(r.status).toBe(i < 3 ? 401 : 429);
+        }
+        // the operator, from another address, with the right password and code (before: 429 account-locked)
+        const real = await new OperatorClient(app).login(op, 0);
+        expect(real.status, real.raw).toBe(200);
+      });
+
+      it('wrong codes after the RIGHT password lock the account everywhere; parallel guesses are counted one by one (M1, M3)', async () => {
+        const op = await newOperator('codes');
+        const rs = await Promise.all(
+          Array.from({ length: 12 }, () =>
+            new OperatorClient(app).post('/v1/operator/auth/login', {
+              email: op.email,
+              password: op.password,
+              code: String((Number(totpAt(op.totpSecret, 0)) + 500_000) % 1_000_000).padStart(
+                6,
+                '0',
+              ),
+            }),
+          ),
+        );
+        const wrongCodes = rs.filter((r) => r.status === 401).length;
+        expect(wrongCodes).toBeLessThanOrEqual(3);
+        const real = await new OperatorClient(app).login(op, 1);
+        expect([real.status, real.body.code]).toEqual([429, 'account-locked']);
+      });
+
       it('ends on sign-out, on the idle timeout and on the absolute timeout', async () => {
         const op = await newOperator('end');
         const a = new OperatorClient(app);

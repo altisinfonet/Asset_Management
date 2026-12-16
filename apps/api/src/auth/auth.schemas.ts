@@ -39,6 +39,14 @@ export const totpCode = z.string().regex(/^[0-9 ]{6,8}$/, 'must be a 6-digit cod
 
 export const mfaConfirmSchema = z.strictObject({ code: totpCode });
 
+/**
+ * `POST /v1/auth/mfa/enrol`: no body, or the current password. The password is REQUIRED on a limited session (the
+ * organisation requires two-step verification and the login has none yet; independent security review 2026-12-16, L2).
+ */
+export const mfaEnrolStartSchema = z
+  .strictObject({ password: z.string().min(1).max(1024).optional() })
+  .optional();
+
 export const reauthSchema = z
   .strictObject({
     password: z.string().max(1024).optional(),
@@ -192,6 +200,7 @@ export type LoginBody = z.output<typeof loginSchema>;
 export type SwitchOrganisationBody = z.output<typeof switchOrganisationSchema>;
 export type MfaVerifyBody = z.output<typeof mfaVerifySchema>;
 export type ReauthBody = z.output<typeof reauthSchema>;
+export type MfaEnrolStartBody = z.output<typeof mfaEnrolStartSchema>;
 export type RoleAssignmentBody = z.output<typeof roleAssignmentSchema>;
 export type UserCreateBody = z.output<typeof userCreateSchema>;
 export type UserUpdateBody = z.output<typeof userUpdateSchema>;

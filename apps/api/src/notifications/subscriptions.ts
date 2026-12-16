@@ -91,6 +91,19 @@ async function loanOf(tx: Tx, assignmentId: string) {
   };
 }
 
+/**
+ * The host of a webhook endpoint's URL (`hooks.example.com`, with the port when it has one), never its path, query
+ * or user information: those can be the receiver's credential (AUDIT B.109).
+ */
+export const webhookHost = (url: string): string => {
+  try {
+    return new URL(url).host;
+  } catch {
+    // never stored (the column checks the scheme and the API parses the URL); never the address itself
+    return '';
+  }
+};
+
 /** Where a stock item opens in the web app. */
 const stockLink = (kind: 'accessory' | 'consumable', id: string): string =>
   `/stock/view?kind=${kind}&id=${encodeURIComponent(id)}`;
@@ -129,11 +142,15 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         ? await tx.$queryRaw<Array<{ error: string | null }>>`
             select error from app.webhook_delivery where id = ${deliveryId}::uuid`
         : [];
+      // the host only: a webhook URL can carry a credential in its path or query (AUDIT B.109), and the
+      // notification is mailed and kept in the bell; the full address stays on the endpoint's page
+      const host = webhookHost(endpoint.url);
       return {
         vars: {
-          url: endpoint.url,
+          url: host,
           failures: endpoint.consecutive_failures,
-          ...(last?.error ? { error: last.error } : {}), // none: "unknown" per recipient
+          // none: "unknown" per recipient
+          ...(last?.error ? { error: last.error.split(endpoint.url).join(host) } : {}),
         },
         entity: { type: 'webhook_endpoint', id: endpoint.id },
         link: `/settings/webhooks/view?id=${encodeURIComponent(endpoint.id)}`,
@@ -226,6 +243,30 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           erase_on: typeof event.payload.eraseAfter === 'string' ? event.payload.eraseAfter : '',
           items, // picks the plural form of the body (templates.ts)
         },
+        entity: { type: 'user', id: event.aggregateId },
+        link: person ? `/people/view?id=${encodeURIComponent(person.id)}` : '/settings/users',
+      };
+    },
+  },
+  // Review 2026-12-16 (M2): the person cancelled their own deletion with the mailed link. Payload { status } (the
+  // login's status now: `active`, or `disabled` when an Administrator disabled it meanwhile). Recipients: the users
+  // who manage users (the Administrators).
+  {
+    event: 'user.account_deletion_cancelled',
+    type: 'user.account_deletion_cancelled',
+    recipients: holdersOf('user:manage'),
+    async describe(event, tx) {
+      const user = await tx.user_account.findUnique({
+        where: { id: event.aggregateId },
+        select: { display_name: true },
+      });
+      if (!user) return null;
+      const person = await tx.person.findFirst({
+        where: { user_id: event.aggregateId },
+        select: { id: true },
+      });
+      return {
+        vars: { name: user.display_name },
         entity: { type: 'user', id: event.aggregateId },
         link: person ? `/people/view?id=${encodeURIComponent(person.id)}` : '/settings/users',
       };

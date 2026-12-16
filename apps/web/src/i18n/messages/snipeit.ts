@@ -287,6 +287,8 @@ export const snipeitMessages = {
       cancelled: 'This import was cancelled. Anything imported before it stopped stays.',
       failedHeading: 'The import stopped',
       failedUnknown: 'Something went wrong while importing.',
+      stagingLimit:
+        'The import stopped: Snipe-IT sent more data than one import may hold on your plan. Cancel it and import a part of the data at a time (fewer kinds of data in one import), or upgrade.',
       failedPhase: 'It stopped while {phase}.',
       phases: {
         fetching: 'reading from Snipe-IT',

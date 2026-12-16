@@ -11,6 +11,7 @@ import {
   SignupResumeHook,
   type SignupResumer,
   type SignupResumeStep,
+  bucketKey,
   ThrottleService,
 } from '../auth/index.js';
 import {
@@ -134,6 +135,24 @@ export interface PaymentRequired {
 
 const accepted = (email: string) => ({ status: 'verification_sent' as const, email });
 const lower = (email: string) => email.trim().toLowerCase();
+
+/**
+ * The key of the one-Free-organisation rule (decision 30; independent security review 2026-12-16, INFO 4): the email
+ * lower-cased, with plus-addressing removed from the local part (`a+1@x.example` is `a@x.example`): one mailbox,
+ * one Free organisation. Only for this rule (and the lock around a creation); sign-in and everything else use the
+ * email as typed. The SQL in {@link SignupService} applies the same rule to the stored `signup_email`.
+ */
+export function freeRuleEmail(email: string): string {
+  const e = lower(email);
+  const at = e.lastIndexOf('@');
+  if (at <= 0) return e;
+  const local = e.slice(0, at).split('+')[0];
+  return local ? `${local}${e.slice(at)}` : e;
+}
+
+/** How long a creation for one email may hold its lease, and how long another one waits for it (M4). */
+const CREATE_LEASE_TTL_MS = 120_000;
+const CREATE_LEASE_WAIT_MS = 30_000;
 
 /**
  * Self-service sign-up in two steps (M6-TOPS-01, the organisation limits of M6-TOPS-03; ED-78 and its amendment of
@@ -668,19 +687,19 @@ export class SignupService implements SignupResumer {
     this.assertLinkToken(token);
     const row = await this.byToken(token, client);
     const bucket = `signup-password:${row.id}`;
-    const wait = await this.throttle.blockedFor(bucket, PASSWORD_GUESSES);
-    if (wait > 0) {
+    // Reserved before the password is checked (review 2026-12-16, M1): parallel guesses are counted one by one.
+    const reserved = await this.throttle.attempt([{ bucket, max: PASSWORD_GUESSES }]);
+    if (!reserved.ok) {
       throw new ApiProblem({
         code: 'too-many-requests',
         detail: 'Too many wrong passwords. Set a new password, or try again later.',
-        headers: { 'Retry-After': String(wait) },
+        headers: { 'Retry-After': String(reserved.wait) },
       });
     }
     const right = row.password_hash
       ? await this.passwords.verify(row.password_hash, password)
       : await this.passwords.verifyDummy(password);
     if (!right) {
-      await this.throttle.hit(bucket);
       await this.securityLog.record({
         eventType: 'login_failed',
         subject: row.email,
@@ -733,12 +752,46 @@ export class SignupService implements SignupResumer {
     return this.stepOf({ ...row, password_hash: hash, password_confirmed_at: now });
   }
 
-  /** Whether the email may create a Free organisation: one per verified email (decision 30), never more. */
+  /**
+   * Whether the email may create a Free organisation: one per verified email (decision 30), never more. Plus-addressing
+   * does not make another email for this rule ({@link freeRuleEmail}).
+   */
   private async freeAllowed(email: string): Promise<boolean> {
-    const existing = await this.identity.tx((itx) =>
-      itx.tenant_plan.count({ where: { signup_email: email, plan_key: 'free' } }),
+    const key = freeRuleEmail(email);
+    const [row] = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ n: number }>>`
+          select count(*)::int as n from identity.tenant_plan
+           where plan_key = 'free' and signup_email is not null
+             and (signup_email = ${lower(email)}
+                  or regexp_replace(signup_email, '\\+[^@]*@', '@') = ${key})`,
     );
-    return existing === 0;
+    return (row?.n ?? 0) === 0;
+  }
+
+  /**
+   * Independent security review 2026-12-16 (M4): the check of the one-Free rule and of the daily limit per email, and
+   * the creation that follows them, run for one email (one {@link freeRuleEmail}) at a time: parallel "Create
+   * organisation" calls wait for each other (at most {@link CREATE_LEASE_WAIT_MS}, then `429`), so the second one sees
+   * the first one's organisation. Before, they all passed the checks before any organisation existed.
+   */
+  private async oneAtATime<T>(email: string, fn: () => Promise<T>): Promise<T> {
+    const bucket = `signup-create:${bucketKey(freeRuleEmail(email))}`;
+    const deadline = Date.now() + CREATE_LEASE_WAIT_MS;
+    while (!(await this.throttle.lease(bucket, CREATE_LEASE_TTL_MS))) {
+      if (Date.now() > deadline) {
+        throw this.tooMany(
+          'An organisation is being created for this email right now. Try again in a minute.',
+          60,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100 + Math.floor(Math.random() * 150)));
+    }
+    try {
+      return await fn();
+    } finally {
+      await this.throttle.reset(bucket).catch(() => undefined);
+    }
   }
 
   private secondFree(email: string, organisationName: string): ApiProblem {
@@ -785,18 +838,28 @@ export class SignupService implements SignupResumer {
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
-    if (!(await this.freeAllowed(row.email))) {
-      // the name waits with the request for a paid plan (`/checkout`)
-      await this.identity.tx((itx) =>
-        itx.signup_request.updateMany({
-          where: { id: row.id, status: { in: [...WAITING] } },
-          data: { status: 'needs_approval', organisation_name: name },
-        }),
+    return this.oneAtATime(row.email, async () => {
+      if (!(await this.freeAllowed(row.email))) {
+        // the name waits with the request for a paid plan (`/checkout`)
+        await this.identity.tx((itx) =>
+          itx.signup_request.updateMany({
+            where: { id: row.id, status: { in: [...WAITING] } },
+            data: { status: 'needs_approval', organisation_name: name },
+          }),
+        );
+        throw this.secondFree(row.email, name);
+      }
+      await this.assertCreateLimits(row.email, client);
+      return this.createFromRequest(
+        row,
+        name,
+        client,
+        { plan: 'free' },
+        timeZone,
+        country,
+        regional,
       );
-      throw this.secondFree(row.email, name);
-    }
-    await this.assertCreateLimits(row.email, client);
-    return this.createFromRequest(row, name, client, { plan: 'free' }, timeZone, country, regional);
+    });
   }
 
   /**
@@ -828,52 +891,54 @@ export class SignupService implements SignupResumer {
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
-    await this.assertCreateLimits(row.email, client);
-    const owner = { kind: 'signup' as const, signupId: row.id };
-    let paid: SubscriptionRow | null = opts.payment
-      ? await this.engine.confirm(owner, opts.payment)
-      : await this.engine.unclaimed(owner);
-    if (!paid) {
-      // the name waits with the request while the person pays (the paying call may leave it out)
-      await this.identity.tx((itx) =>
-        itx.signup_request.updateMany({
-          where: { id: row.id, status: { in: [...WAITING] } },
-          data: { organisation_name: name },
-        }),
-      );
-      const started = await this.engine.startCheckout({
-        owner,
-        plan,
-        interval: opts.interval ?? 'monthly',
-        payer: { name: row.display_name, email: row.email, contact: opts.phone ?? null },
-        customerName: name,
-        createdBy: 'signup',
-        method: opts.method ?? null,
-        providerId: opts.providerId ?? null,
+    return this.oneAtATime(row.email, async () => {
+      await this.assertCreateLimits(row.email, client);
+      const owner = { kind: 'signup' as const, signupId: row.id };
+      let paid: SubscriptionRow | null = opts.payment
+        ? await this.engine.confirm(owner, opts.payment)
+        : await this.engine.unclaimed(owner);
+      if (!paid) {
+        // the name waits with the request while the person pays (the paying call may leave it out)
+        await this.identity.tx((itx) =>
+          itx.signup_request.updateMany({
+            where: { id: row.id, status: { in: [...WAITING] } },
+            data: { organisation_name: name },
+          }),
+        );
+        const started = await this.engine.startCheckout({
+          owner,
+          plan,
+          interval: opts.interval ?? 'monthly',
+          payer: { name: row.display_name, email: row.email, contact: opts.phone ?? null },
+          customerName: name,
+          createdBy: 'signup',
+          method: opts.method ?? null,
+          providerId: opts.providerId ?? null,
+        });
+        if (started.status === 'pending') return { paymentRequired: started.checkout };
+        paid = started.subscription;
+      }
+      // AUDIT B.102: the paid subscription is claimed before anything is created (refused when the sweep abandoned and
+      // refunded it, even through a link extended past the sweep); released when nothing was created
+      paid = await this.engine.claimForCreation(paid.id);
+      const claimedId = paid.id;
+      return this.createFromRequest(
+        row,
+        name,
+        client,
+        {
+          plan: paid.plan_key,
+          reference: paid.reference,
+          provider: paid.provider_kind,
+          subscriptionRowId: paid.id,
+        },
+        opts.timeZone,
+        opts.country,
+        opts.regional,
+      ).catch(async (err: unknown) => {
+        await this.engine.releaseClaim(claimedId).catch(() => undefined);
+        throw err;
       });
-      if (started.status === 'pending') return { paymentRequired: started.checkout };
-      paid = started.subscription;
-    }
-    // AUDIT B.102: the paid subscription is claimed before anything is created (refused when the sweep abandoned and
-    // refunded it, even through a link extended past the sweep); released when nothing was created
-    paid = await this.engine.claimForCreation(paid.id);
-    const claimedId = paid.id;
-    return this.createFromRequest(
-      row,
-      name,
-      client,
-      {
-        plan: paid.plan_key,
-        reference: paid.reference,
-        provider: paid.provider_kind,
-        subscriptionRowId: paid.id,
-      },
-      opts.timeZone,
-      opts.country,
-      opts.regional,
-    ).catch(async (err: unknown) => {
-      await this.engine.releaseClaim(claimedId).catch(() => undefined);
-      throw err;
     });
   }
   /** The second step: join an organisation that invited the verified email; signed in there. */
@@ -964,6 +1029,15 @@ export class SignupService implements SignupResumer {
   ) {
     this.assertEnabled();
     this.switcher.assertBrowserSwitchPossible(auth, client);
+    return this.oneAtATime(lower(auth.user.email), () => this.createInAppNow(auth, input, client));
+  }
+
+  /** {@link createInApp}, for one email at a time. */
+  private async createInAppNow(
+    auth: AuthContext,
+    input: Parameters<SignupService['createInApp']>[1],
+    client: ClientInfo,
+  ) {
     const email = lower(auth.user.email);
     const name = input.organisation_name.trim();
     const wanted = input.plan ?? 'free';

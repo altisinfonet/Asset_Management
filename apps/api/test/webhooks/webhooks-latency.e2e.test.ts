@@ -72,7 +72,7 @@ describe.skipIf(!dbEnabled)(`webhook first-attempt latency (${mode})`, { timeout
     const dispatcher = app.get(WebhookDispatcher, { strict: false });
     (dispatcher as unknown as { deps: { jobs: unknown } }).deps.jobs = runtime.queue;
     const registry = new JobHandlerRegistry();
-    registry.registerTenant(WEBHOOK_DELIVER_JOB, (payload, ctx) =>
+    registry.registerTenantSteps(WEBHOOK_DELIVER_JOB, (payload, ctx) =>
       dispatcher.deliver(payload, ctx).then(() => undefined),
     );
     const runtimeTenancy = app.get(TenancyService, { strict: false });

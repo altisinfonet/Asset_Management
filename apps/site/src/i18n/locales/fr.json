@@ -373,7 +373,7 @@
         "title": "Fichiers et photos",
         "points": {
           "p1": "Chaque fichier envoyé est analysé contre les virus avant que quiconque puisse le télécharger ; un fichier infecté est bloqué.",
-          "p2": "Les données de localisation (EXIF) peuvent être supprimées des photos, et l’application mobile les retire avant l’envoi."
+          "p2": "Les données de localisation et d’appareil photo (EXIF) sont supprimées par défaut des photos envoyées (une organisation peut garder les originaux), et l’application mobile les retire avant l’envoi."
         }
       },
       "audit": {

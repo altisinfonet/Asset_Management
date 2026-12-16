@@ -59,6 +59,36 @@ class MemoryThrottle {
     this.rows.set(bucket, list);
     return list.filter((s) => s.start > start - W).reduce((n, s) => n + s.hits, 0);
   }
+  private hitNow(bucket: string) {
+    const start = Math.floor(Date.now() / THROTTLE_SLOT_MS) * THROTTLE_SLOT_MS;
+    const list = this.rows.get(bucket) ?? [];
+    const slot = list.find((s) => s.start === start);
+    if (slot) slot.hits += 1;
+    else list.push({ start, hits: 1 });
+    this.rows.set(bucket, list);
+    return list.filter((s) => s.start > start - W).reduce((n, s) => n + s.hits, 0);
+  }
+  /** ThrottleService.attempt in memory: check every limit, then count in every bucket (one step). */
+  async attempt(limits: Array<{ bucket: string; max: number }>) {
+    // synchronous between the check and the count, like the transaction under the bucket locks
+    for (const [index, l] of limits.entries()) {
+      const wait = slidingBlockSeconds(this.rows.get(l.bucket) ?? [], Date.now(), W, l.max);
+      if (wait > 0) return { ok: false as const, wait, index };
+    }
+    const counts: number[] = limits.map((l) => this.hitNow(l.bucket));
+    const start = Math.floor(Date.now() / THROTTLE_SLOT_MS) * THROTTLE_SLOT_MS;
+    return {
+      ok: true as const,
+      counts,
+      refund: async (only?: readonly string[]) => {
+        for (const l of limits) {
+          if (only && !only.includes(l.bucket)) continue;
+          const slot = this.rows.get(l.bucket)?.find((s) => s.start === start);
+          if (slot) slot.hits -= 1;
+        }
+      },
+    };
+  }
   async reset(bucket: string) {
     this.rows.delete(bucket);
   }
@@ -94,8 +124,7 @@ describe('LoginThrottle: per account and address, an account-wide cap, per addre
   };
   const fail = async (client: ClientInfo, times: number) => {
     for (let i = 0; i < times; i++) {
-      await lt.assertNotLocked(email, client);
-      await lt.recordFailure(email, client);
+      await (await lt.begin(email, client)).failed();
       vi.advanceTimersByTime(1_000);
     }
   };
@@ -164,7 +193,7 @@ describe('LoginThrottle: per account and address, an account-wide cap, per addre
   it('a correct password clears only its own address; a password reset clears the account everywhere', async () => {
     await fail(attacker, 4);
     await fail(owner, 4);
-    await lt.recordSuccess(email, owner);
+    await (await lt.begin(email, owner)).succeeded();
     await fail(owner, 4);
     expect(await status(owner)).toBe('open');
     await fail(attacker, 1);
@@ -174,10 +203,23 @@ describe('LoginThrottle: per account and address, an account-wide cap, per addre
     expect([...store.rows.keys()].filter((k) => k.startsWith('login:acct:'))).toEqual([]);
   });
 
+  it('an attempt counts before it is settled: a burst cannot get more than the limit evaluated (review 2026-12-16, M1)', async () => {
+    const begun = await Promise.allSettled(
+      Array.from({ length: 20 }, () => lt.begin(email, attacker)),
+    );
+    expect(begun.filter((r) => r.status === 'fulfilled')).toHaveLength(5);
+    expect(await status(attacker)).toBe('account-locked');
+    // ...and a success hands its attempt back to the account-wide and address counters
+    const owners = await lt.begin(email, owner);
+    await owners.succeeded();
+    const hits = (key: string) => (store.rows.get(key) ?? []).reduce((n, s) => n + s.hits, 0);
+    expect(hits(`login:ip:${owner.ip}`)).toBe(0);
+  });
+
   it('30 failures from one address over any accounts give too-many-requests', async () => {
     for (let i = 0; i < 30; i++) {
       const other = `person-${i}@example.org`;
-      await lt.recordFailure(other, attacker);
+      await (await lt.begin(other, attacker)).failed();
     }
     expect(await status(attacker)).toBe('too-many-requests');
     expect(await status(owner)).toBe('open');

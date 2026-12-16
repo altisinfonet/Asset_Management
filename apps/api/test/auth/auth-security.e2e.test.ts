@@ -910,7 +910,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
       expect(inv.body.code).toBe('mfa-enrolment-required');
 
       // Enrolment lifts the limit.
-      const { recoveryCodes } = await enrolMfa(E.admin);
+      const { recoveryCodes } = await enrolMfa(E.admin, E.adminPassword);
       expect(recoveryCodes).toHaveLength(10);
       const after = await E.admin.get('/v1/auth/me');
       expect(after.body.mfa_enrolment_required).toBe(false);
@@ -923,7 +923,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
       // An admin reset forces re-enrolment at the next sign-in.
       const meId = after.body.user.id as string;
       const peer = await createUser(app, E, 'tenant_admin', 'peer');
-      await enrolMfa(peer.client);
+      await enrolMfa(peer.client, peer.password);
       expect((await E.admin.del(`/v1/users/${peer.id}/mfa`)).status).toBe(204);
       const relog = new Client(app);
       await relog.login(peer.email, peer.password);
@@ -937,7 +937,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
       await setMfaPolicy(E.tenantId, 'all');
       const email = `adm-${uniq()}@${E.slug}.example`;
       // The creating admin is limited too under `all`: enrol first.
-      await enrolMfa(E.admin);
+      await enrolMfa(E.admin, E.adminPassword);
       await E.admin.post('/v1/users', {
         email,
         display_name: 'N',

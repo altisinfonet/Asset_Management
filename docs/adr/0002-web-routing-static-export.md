@@ -121,6 +121,10 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 
 (`handle_errors` keeps the 404 status; the browser still renders and hydrates the exported not-found page, verified by the "status 404" row above. Use `rewrite` plus status 200 instead if QR scans must not look like errors in access logs.)
 
+**Redirects (security review 2026-12-16, INFO 1).** An edge that adds the trailing slash (`/dir` to `/dir/`, Caddy's `file_server`) must build the `Location` from the path **as received** (percent-encoded), never from the decoded path, and must refuse a path that decodes to a leading `//` or `/\`: `GET /%2Fevil.example%2F..%2Flogin` once gave `Location: //evil.example/../login/` from the local static server (`scripts/serve-static.mjs --redirect-slash`, fixed and tested in `src/lib/serve-static-redirect.test.ts`). Caddy's own redirect uses the request URI and was not affected; check any new edge function against that test's paths.
+
+**The public website (`apps/site`, security review 2026-12-16, INFO 3).** Its edge sends the same kind of headers, defined once in `apps/site/scripts/lib/security-headers.mjs` and applied by its local static server (`src/lib/serve-static.test.ts`): `Strict-Transport-Security: max-age=31536000; includeSubDomains` (always at the production edge; the local server only behind `X-Forwarded-Proto: https`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, `Cross-Origin-Opener-Policy: same-origin` and `Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'` (no script policy yet, like the app: the export has inline bootstrap scripts). The site has no forms and no frames; its live prices are a CORS `fetch` to the API, which this policy does not restrict.
+
 CloudFront (S3 REST origin with OAC, `/v1/*` to the ALB):
 
 - Viewer-request function on the default behaviour: if the URI ends with `/`, append `index.html`; else if the last path segment has no `.`, append `/index.html`. The query string is not part of the URI, so `?id=` is untouched.

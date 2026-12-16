@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.1** (step 2 of the international plan: Hindi, Spanish, French and German as beta in the app, e-mails and invoices; the public website in five languages with live prices in the visitor's currency; Hindi invoices; the payments security review fixes and the GST rule of a payment; Account > Preferences). Tag `v0.8.1`; see the entry below for the commit.
+**Current version: 0.8.2** (step 3 of the international plan: Arabic as beta with right-to-left layouts; the fixes of the three independent security reviews of 2026-12-16; amounts follow the regional format; the translators' English fixes; Settings > Organisation in four groups; Plan and billing for payers outside India). Tag `v0.8.2`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.2)
+## 0.8.2 - 2026-12-16 - Arabic, the security reviews' fixes, payers outside India
 
 Step 3 of the international plan (plan decision 37): the right-to-left groundwork for Arabic, then the Arabic
 translation itself (a beta draft until a native speaker has reviewed it; nobody sees it until the operator switches

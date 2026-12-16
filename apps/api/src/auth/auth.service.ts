@@ -35,7 +35,7 @@ import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
 import { SignupResumeHook } from './signup-resume.js';
 import { SupportSessionService } from './support-sessions.service.js';
-import { LoginThrottle } from './login-throttle.service.js';
+import { type LoginAttempt, LoginThrottle } from './login-throttle.service.js';
 import { bucketKey, ThrottleService } from './throttle.service.js';
 
 const MFA_CHALLENGE_TTL_MS = 5 * 60_000;
@@ -107,16 +107,13 @@ export class AuthService {
    * password first, so a stranger cannot lock anybody here and the MFA count stays per account (any address).
    */
   private async recordMfaFailure(
-    acctBucket: string,
-    ipBucket: string,
+    hits: number,
     event: {
       subject?: string;
       tenantId?: string;
       client: ClientInfo;
     },
   ): Promise<void> {
-    const hits = await this.throttle.hit(acctBucket);
-    await this.throttle.hit(ipBucket);
     await this.securityLog.record({
       eventType: 'mfa_failed',
       subject: event.subject,
@@ -147,7 +144,8 @@ export class AuthService {
     mobile?: MobileAuthRequest,
   ): Promise<AuthResult<LoginResponseDto>> {
     const email = lowerEmail(body.email);
-    await this.loginThrottle.assertNotLocked(email, client);
+    // M1 (review 2026-12-16): the attempt is reserved before any password is checked; settled below.
+    const attempt = await this.loginThrottle.begin(email, client);
 
     // A tenant hostname (acme.<suffix>) selects the tenant like `tenant_slug`; the two must agree.
     const hostSlug = tenantSlugFromHost(client.host ?? undefined, this.config.TENANT_HOST_SUFFIX);
@@ -183,13 +181,14 @@ export class AuthService {
       // ED-78 amendment of 2026-12-09: no login matched, so maybe a sign-up not finished yet. Not with a workspace
       // named (a tenant hostname or the organisation choice): a sign-up belongs to no organisation.
       const pending = await this.matchPendingSignup(email, body.password, !slug);
-      if (pending) return this.resumeSignup(email, pending, client, mobile);
-      await this.loginThrottle.recordFailure(email, client);
+      if (pending) return this.resumeSignup(email, pending, client, mobile, attempt);
+      await attempt.failed();
       throw authProblem.invalidCredentials();
     }
 
     const usable = matched.filter((c) => c.tenantStatus === 'active');
     if (usable.length === 0) {
+      await attempt.succeeded();
       // The password was right, so telling the user why they cannot get in discloses nothing.
       await this.securityLog.record({
         eventType: 'tenant_inactive',
@@ -201,6 +200,7 @@ export class AuthService {
     }
 
     if (usable.length > 1) {
+      await attempt.succeeded();
       const tenants = await Promise.all(
         usable.map(async (c) => ({
           slug: c.tenantSlug,
@@ -291,10 +291,10 @@ export class AuthService {
     );
 
     if (outcome.kind === 'inactive') {
-      await this.loginThrottle.recordFailure(email, client);
+      await attempt.failed();
       throw authProblem.invalidCredentials();
     }
-    await this.loginThrottle.recordSuccess(email, client);
+    await attempt.succeeded();
     if (outcome.kind === 'mfa') {
       return {
         body: {
@@ -366,15 +366,16 @@ export class AuthService {
     pending: { id: string; verified: boolean },
     client: ClientInfo,
     mobile: MobileAuthRequest | undefined,
+    attempt: LoginAttempt,
   ): Promise<AuthResult<LoginResponseDto>> {
     const resumer = this.signupResume.get();
     const resumed = pending.verified && !mobile ? await resumer?.stepForSignIn(pending.id) : null;
     if (!resumer || (pending.verified && !mobile && !resumed)) {
       // the sign-up ended between the two reads (or sign-up is not part of this api): as a wrong password
-      await this.loginThrottle.recordFailure(email, client);
+      await attempt.failed();
       throw authProblem.invalidCredentials();
     }
-    await this.loginThrottle.recordSuccess(email, client);
+    await attempt.succeeded();
     if (mobile) {
       throw new ApiProblem({
         code: 'signup-unfinished',
@@ -407,14 +408,6 @@ export class AuthService {
     kind: 'browser' | 'mobile' = 'browser',
   ): Promise<AuthResult<LoginResponseDto>> {
     const ipBucket = `mfa:ip:${client.ip ?? 'unknown'}`;
-    const ipWait = await this.throttle.blockedFor(ipBucket, this.config.LOGIN_MAX_FAILURES_PER_IP);
-    if (ipWait > 0) {
-      throw new ApiProblem({
-        code: 'too-many-requests',
-        detail: 'Too many failed attempts from this address. Try again later.',
-        headers: { 'Retry-After': String(ipWait) },
-      });
-    }
     const hash = hashToken(body.challenge_id);
     const challenge = await this.identityDb.tx((itx) =>
       itx.mfa_challenge.findUnique({ where: { token_hash: asBytes(hash) } }),
@@ -436,11 +429,20 @@ export class AuthService {
       throw authProblem.mfaChallengeExpired();
     }
     const acctBucket = `mfa:acct:${challenge.user_id}`;
-    const acctWait = await this.throttle.blockedFor(
-      acctBucket,
-      this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT,
-    );
-    if (acctWait > 0) throw authProblem.accountLocked(acctWait);
+    // M1 (review 2026-12-16): the guess is reserved in both counters before the code is checked (parallel guesses
+    // over several challenges of one account are serialised, at most the limit is evaluated).
+    const reserved = await this.throttle.attempt([
+      { bucket: acctBucket, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT },
+      { bucket: ipBucket, max: this.config.LOGIN_MAX_FAILURES_PER_IP },
+    ]);
+    if (!reserved.ok) {
+      if (reserved.index === 0) throw authProblem.accountLocked(reserved.wait);
+      throw new ApiProblem({
+        code: 'too-many-requests',
+        detail: 'Too many failed attempts from this address. Try again later.',
+        headers: { 'Retry-After': String(reserved.wait) },
+      });
+    }
 
     const user = { id: challenge.user_id, tenantId: challenge.tenant_id };
     const outcome = await this.tenancy.withTenantTx(
@@ -529,15 +531,19 @@ export class AuthService {
       },
     );
 
-    if (outcome.kind === 'expired') throw authProblem.mfaChallengeExpired();
+    if (outcome.kind === 'expired') {
+      await reserved.refund();
+      throw authProblem.mfaChallengeExpired();
+    }
     if (outcome.kind === 'invalid') {
-      await this.recordMfaFailure(acctBucket, ipBucket, {
+      await this.recordMfaFailure(reserved.counts[0]!, {
         subject: user.id,
         tenantId: user.tenantId,
         client,
       });
       throw authProblem.mfaInvalidCode(401);
     }
+    await reserved.refund([ipBucket]);
     await this.throttle.reset(acctBucket);
     if (outcome.kind === 'code') {
       return {
@@ -729,7 +735,7 @@ export class AuthService {
         required:
           auth.method !== 'api_key' &&
           auth.method !== 'support' &&
-          mfaRequired(mfaPolicy, auth.permissions),
+          mfaRequired(mfaPolicy, auth.grants),
         scope: mfaPolicy,
       },
       session: auth.session
@@ -745,7 +751,8 @@ export class AuthService {
             support: {
               session_id: auth.support.sessionId,
               operator_name: auth.support.operatorName,
-              operator_email: auth.support.operatorEmail,
+              // Review 2026-12-16 (M3): the team's support address, never the operator's own (kept for the audit only).
+              operator_email: this.config.SUPPORT_EMAIL,
               organisation_name: tenant.name,
               level: auth.support.level,
               reason: auth.support.reason,
@@ -823,18 +830,18 @@ export class AuthService {
     const email = lowerEmail(emailInput);
     const ipBucket = `forgot:ip:${client.ip ?? 'unknown'}`;
     const emailBucket = `forgot:email:${bucketKey(email)}`;
-    const ipWait = await this.throttle.blockedFor(ipBucket, FORGOT_MAX_PER_IP);
-    const emailWait = await this.throttle.blockedFor(emailBucket, FORGOT_MAX_PER_EMAIL);
-    const wait = Math.max(ipWait, emailWait);
-    if (wait > 0) {
+    // Checked and counted in one step (review 2026-12-16, M1): parallel requests cannot send more mails.
+    const reserved = await this.throttle.attempt([
+      { bucket: ipBucket, max: FORGOT_MAX_PER_IP },
+      { bucket: emailBucket, max: FORGOT_MAX_PER_EMAIL },
+    ]);
+    if (!reserved.ok) {
       throw new ApiProblem({
         code: 'too-many-requests',
         detail: 'Too many reset requests. Try again later.',
-        headers: { 'Retry-After': String(wait) },
+        headers: { 'Retry-After': String(reserved.wait) },
       });
     }
-    await this.throttle.hit(ipBucket);
-    await this.throttle.hit(emailBucket);
 
     const candidates = (await this.identity.findLoginCandidates(email)).filter(
       (c) => c.tenantStatus === 'active',
@@ -1060,7 +1067,7 @@ export class AuthService {
       tenant_name: d.tenant.name,
       role_name: d.invitation.role.name,
       expires_at: d.invitation.expires_at.toISOString(),
-      mfa_enrolment_required: mfaRequired(d.mfaPolicy, d.invitation.role.permissions),
+      mfa_enrolment_required: mfaRequired(d.mfaPolicy, [d.invitation.role]),
     };
   }
 

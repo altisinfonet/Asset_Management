@@ -20,6 +20,26 @@ export interface ThrottleSlot {
   hits: number;
 }
 
+/** One counter an attempt is reserved in: the bucket and how many attempts it allows per window. */
+export interface ThrottleLimit {
+  bucket: string;
+  max: number;
+}
+
+/** A reserved attempt ({@link ThrottleService.attempt}); a success hands it back with `refund()`. */
+export interface ThrottleTicket {
+  ok: true;
+  /** Per limit, in the order given: the events in its window including this one. */
+  counts: number[];
+  /** Hands the attempt back (every bucket, or only those named); at most once. */
+  refund(only?: readonly string[]): Promise<void>;
+}
+
+export type ThrottleAttempt =
+  | ThrottleTicket
+  /** A full bucket: nothing was counted. `index` is the limit (in the order given) with the longest wait. */
+  | { ok: false; wait: number; index: number };
+
 /**
  * The sliding rule (AT-009, ED-68 amendment 2026-12-07), as a pure function for the unit tests. A bucket is blocked
  * when its LAST event and the events in the `windowMs` before it number `max` or more; the block ends `windowMs`
@@ -88,6 +108,102 @@ export class ThrottleService {
       this.windowMs,
       max,
     );
+  }
+
+  /**
+   * Reserves one attempt in every bucket of `limits`, atomically (independent security review 2026-12-16,
+   * authentication M1): the buckets are locked for the transaction (`pg_advisory_xact_lock` per bucket name, in a
+   * fixed order), checked by the sliding rule, and counted in the same transaction. Parallel requests are therefore
+   * serialised per bucket: at most `max` attempts are ever evaluated, where a check followed by a later count let a
+   * burst of parallel guesses all through. Nothing is counted when a bucket is full: the answer is the wait of the
+   * fullest one (and which). Otherwise the attempt counts as a failure from now on; a success hands it back with
+   * {@link ThrottleTicket.refund} (or clears the bucket with {@link reset}).
+   */
+  async attempt(limits: readonly ThrottleLimit[]): Promise<ThrottleAttempt> {
+    const now = Date.now();
+    const start = this.slot(now);
+    const since = new Date(now - 2 * this.windowMs);
+    const countFrom = new Date(start.getTime() - this.windowMs);
+    const buckets = [...new Set(limits.map((l) => l.bucket))].sort();
+    const result = await this.identity.tx(async (trx) => {
+      for (const bucket of buckets) {
+        await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`throttle:${bucket}`}, 0))`;
+      }
+      let blocked: { wait: number; index: number } | null = null;
+      for (const [index, limit] of limits.entries()) {
+        const rows = await trx.$queryRaw<Array<{ window_start: Date; hits: number }>>`
+          select window_start, hits from identity.auth_throttle
+          where bucket = ${limit.bucket} and window_start > ${since}`;
+        const wait = slidingBlockSeconds(
+          rows.map((r) => ({ start: r.window_start.getTime(), hits: r.hits })),
+          now,
+          this.windowMs,
+          limit.max,
+        );
+        if (wait > 0 && (!blocked || wait > blocked.wait)) blocked = { wait, index };
+      }
+      if (blocked) return { blocked };
+      const counts: number[] = [];
+      for (const bucket of buckets) {
+        await trx.$executeRaw`
+          insert into identity.auth_throttle (bucket, window_start, hits) values (${bucket}, ${start}, 1)
+          on conflict (bucket, window_start) do update set hits = identity.auth_throttle.hits + 1`;
+      }
+      for (const limit of limits) {
+        const counted = await trx.$queryRaw<Array<{ hits: number }>>`
+          select coalesce(sum(hits), 0)::int as hits from identity.auth_throttle
+          where bucket = ${limit.bucket} and window_start > ${countFrom}`;
+        counts.push(counted[0]?.hits ?? 1);
+      }
+      return { counts };
+    });
+    if ('blocked' in result && result.blocked) {
+      return { ok: false, wait: result.blocked.wait, index: result.blocked.index };
+    }
+    const counts = (result as { counts: number[] }).counts;
+    let refunded = false;
+    return {
+      ok: true,
+      counts,
+      refund: async (only?: readonly string[]) => {
+        if (refunded) return;
+        refunded = true;
+        const which = only ? buckets.filter((b) => only.includes(b)) : buckets;
+        if (which.length === 0) return;
+        await this.identity.tx(async (trx) => {
+          for (const bucket of which) {
+            await trx.$executeRaw`
+              update identity.auth_throttle set hits = hits - 1
+               where bucket = ${bucket} and window_start = ${start} and hits > 0`;
+            await trx.$executeRaw`
+              delete from identity.auth_throttle
+               where bucket = ${bucket} and window_start = ${start} and hits <= 0`;
+          }
+        });
+      },
+    };
+  }
+
+  /**
+   * A short exclusive lease on `bucket` (independent security review 2026-12-16, M4): true when it was free (nobody
+   * took it in the last `ttlMs`) and is now taken, false when somebody holds it. Taken and checked under the bucket's
+   * transaction lock; released with {@link reset}. A lease left behind by a crash ends by itself after `ttlMs`. For
+   * work that spans several transactions and must not run twice at once for one key (the creation of an organisation
+   * for one email: the check of the one-Free rule and the daily limit, then the creation).
+   */
+  async lease(bucket: string, ttlMs: number): Promise<boolean> {
+    const now = Date.now();
+    return this.identity.tx(async (trx) => {
+      await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`throttle:${bucket}`}, 0))`;
+      const held = await trx.$queryRaw<Array<{ n: number }>>`
+        select count(*)::int as n from identity.auth_throttle
+         where bucket = ${bucket} and window_start > ${new Date(now - ttlMs)}`;
+      if ((held[0]?.n ?? 0) > 0) return false;
+      await trx.$executeRaw`delete from identity.auth_throttle where bucket = ${bucket}`;
+      await trx.$executeRaw`
+        insert into identity.auth_throttle (bucket, window_start, hits) values (${bucket}, ${new Date(now)}, 1)`;
+      return true;
+    });
   }
 
   /** Counts one event (a failure, a request); returns how many the bucket holds in the window up to now. */

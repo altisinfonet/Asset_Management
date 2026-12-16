@@ -108,6 +108,8 @@
   "notification.user.account_deleted.body_few": "حذف {name} حساب تسجيل الدخول الخاص به. تُمحى بياناته الشخصية في {erase_on}؛ ويمكنه الإلغاء حتى ذلك الحين. لا تزال {count} عناصر مُسلَّمة إليه: تبقى العهدة مسجّلة باسم «شخص محذوف». أرجِعها أو انقلها.",
   "notification.user.account_deleted.body_many": "حذف {name} حساب تسجيل الدخول الخاص به. تُمحى بياناته الشخصية في {erase_on}؛ ويمكنه الإلغاء حتى ذلك الحين. لا يزال {count} عنصرًا مُسلَّمًا إليه: تبقى العهدة مسجّلة باسم «شخص محذوف». أرجِعها أو انقلها.",
   "notification.user.account_deleted.body_other": "حذف {name} حساب تسجيل الدخول الخاص به. تُمحى بياناته الشخصية في {erase_on}؛ ويمكنه الإلغاء حتى ذلك الحين. لا يزال {count} عنصر مُسلَّمًا إليه: تبقى العهدة مسجّلة باسم «شخص محذوف». أرجِعها أو انقلها.",
+  "notification.user.account_deletion_cancelled.title": "ألغى {name} حذف حسابه",
+  "notification.user.account_deletion_cancelled.body": "استخدم {name} الرابط الوارد في بريده لإلغاء حذف حساب تسجيل الدخول الخاص به. لن تُمحى بياناته الشخصية، وعاد تسجيل الدخول كما كان. إذا كنت قد عطّلته في هذه الأثناء، فسيبقى معطّلًا. إذا لم تكن تتوقع ذلك، فتحقق من الحساب في الإعدادات > المستخدمون والأدوار.",
   "notification.support.session_started.title": "بدأ {operator} جلسة دعم",
   "notification.support.session_started.body": "بدأ {operator} من فريق Asset Tracker جلسة دعم ({level}) باستخدام وصول الدعم الذي منحته مؤسستك. السبب: {reason}. تنتهي الجلسة في {ends_at} كحد أقصى. كل ما يطّلع عليه أو يفعله مسجَّل في سجل التدقيق؛ ويمكنك إلغاء وصول الدعم في أي وقت من الإعدادات > وصول الدعم.",
   "notification.support.session_started.level.read_only": "للقراءة فقط",

@@ -231,6 +231,30 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
       };
     },
   },
+  // Review 2026-12-16 (M2): the person cancelled their own deletion with the mailed link. Payload { status } (the
+  // login's status now: `active`, or `disabled` when an Administrator disabled it meanwhile). Recipients: the users
+  // who manage users (the Administrators).
+  {
+    event: 'user.account_deletion_cancelled',
+    type: 'user.account_deletion_cancelled',
+    recipients: holdersOf('user:manage'),
+    async describe(event, tx) {
+      const user = await tx.user_account.findUnique({
+        where: { id: event.aggregateId },
+        select: { display_name: true },
+      });
+      if (!user) return null;
+      const person = await tx.person.findFirst({
+        where: { user_id: event.aggregateId },
+        select: { id: true },
+      });
+      return {
+        vars: { name: user.display_name },
+        entity: { type: 'user', id: event.aggregateId },
+        link: person ? `/people/view?id=${encodeURIComponent(person.id)}` : '/settings/users',
+      };
+    },
+  },
   // M6-TOPS-04 (ED-82): a support session started. The aggregate is the session (`app.support_session`, read under
   // RLS for the operator's name, reason, level and end). Recipients: the users who manage the organisation.
   {

@@ -9,7 +9,7 @@ import { loadMfaPolicy, lowerEmail, mfaRequired } from './access-data.js';
 import type { AuthContext, ClientInfo } from './auth-context.js';
 import { AuthMailer } from './auth-mailer.service.js';
 import type { SessionInfoDto } from './auth.dto.js';
-import type { ReauthBody } from './auth.schemas.js';
+import type { MfaEnrolStartBody, ReauthBody } from './auth.schemas.js';
 import { MfaService } from './mfa.service.js';
 import { PasswordService } from './password.service.js';
 import { authProblem } from './problems.js';
@@ -47,7 +47,28 @@ export class AccountSecurityService {
 
   // ------------------------------------------------------------------------------------------ MFA
 
-  async startEnrolment(auth: AuthContext) {
+  /**
+   * Starts (or restarts) the TOTP enrolment. On a LIMITED session (the organisation requires two-step verification and
+   * the login has none yet) the password is asked again first (independent security review 2026-12-16, L2): the
+   * session alone (a cookie left on a shared computer, a stolen one) must not be enough to bind a second factor of
+   * somebody else's choosing to the login. A wrong one is `403 reauth-failed`, counted like a failed sign-in.
+   */
+  async startEnrolment(auth: AuthContext, body: MfaEnrolStartBody, client: ClientInfo) {
+    if (auth.mfaEnrolmentRequired) {
+      if (body?.password === undefined) {
+        throw problem.validation(
+          [
+            {
+              pointer: '/password',
+              message: 'Enter your password to set up two-step verification.',
+              code: 'required',
+            },
+          ],
+          'Setting up two-step verification here needs the current password.',
+        );
+      }
+      await this.reauthenticate(auth, { password: body.password }, client);
+    }
     return this.identity.tx((itx) =>
       this.mfa.startEnrolment(itx, {
         id: auth.userId,
@@ -59,32 +80,45 @@ export class AccountSecurityService {
 
   async confirmEnrolment(auth: AuthContext, code: string, client: ClientInfo) {
     const bucket = `mfa:enrol:${auth.userId}`;
-    const wait = await this.throttle.blockedFor(bucket, this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT);
-    if (wait > 0) throw authProblem.accountLocked(wait);
+    // Reserved before the code is checked (review 2026-12-16, M1): parallel guesses are counted one by one.
+    const reserved = await this.throttle.attempt([
+      { bucket, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT },
+    ]);
+    if (!reserved.ok) throw authProblem.accountLocked(reserved.wait);
 
     const user = { id: auth.userId, tenantId: auth.tenantId };
     const result = await this.tx(auth, async (trx) => {
       const checked = await this.identity.tx(async (itx) => {
-        if (await this.mfa.hasActiveFactor(itx, user.id)) throw authProblem.mfaAlreadyEnrolled();
-        if (!(await this.mfa.hasPendingFactor(itx, user.id))) {
-          throw problem.conflict(
-            'No MFA enrolment is pending. Start one with POST /v1/auth/mfa/enrol.',
-          );
-        }
+        if (await this.mfa.hasActiveFactor(itx, user.id)) return 'enrolled' as const;
+        if (!(await this.mfa.hasPendingFactor(itx, user.id))) return 'none-pending' as const;
         // The code's time step is spent here (replay protection), committed whatever follows.
         return this.mfa.verifyTotp(itx, user, code, 'pending');
       });
+      if (checked === 'enrolled' || checked === 'none-pending') {
+        // Not a guess: the reserved attempt is handed back.
+        await reserved.refund();
+        if (checked === 'enrolled') throw authProblem.mfaAlreadyEnrolled();
+        throw problem.conflict(
+          'No MFA enrolment is pending. Start one with POST /v1/auth/mfa/enrol.',
+        );
+      }
       if (!checked) return { ok: false as const };
 
       const mobile = auth.method === 'mobile';
+      // Review 2026-12-16 (H1): every OTHER sign-in of the person (browser sessions and phone token families) ends
+      // first (fail closed): one opened with the password alone must not turn into a full sign-in now that the login
+      // has a second factor. They sign in again, with it.
+      const revoked = await this.identity.tx((itx) =>
+        this.sessions.revokeAll(itx, auth.tenantId, auth.userId, auth.sessionId ?? undefined),
+      );
       await this.mfa.setEnabled(trx, user.id, true);
       await this.audit.write(trx, {
         action: 'auth.mfa.enabled',
         entityType: 'user',
         entityId: user.id,
         meta: mobile
-          ? { method: 'totp', session_rotated: false, client: 'mobile' }
-          : { method: 'totp', session_rotated: true },
+          ? { method: 'totp', session_rotated: false, client: 'mobile', sessions_revoked: revoked }
+          : { method: 'totp', session_rotated: true, sessions_revoked: revoked },
       });
       await this.mfaEnabledMail(trx, auth);
       // ED-61: the factor becomes active (and the sign-in MFA-verified) last, in one sign-in transaction.
@@ -114,7 +148,6 @@ export class AccountSecurityService {
     });
 
     if (!result.ok) {
-      await this.throttle.hit(bucket);
       await this.securityLog.record({
         eventType: 'mfa_failed',
         tenantId: auth.tenantId,
@@ -153,7 +186,7 @@ export class AccountSecurityService {
     client: ClientInfo,
   ): Promise<void> {
     const email = lowerEmail(auth.user.email);
-    await this.loginThrottle.assertNotLocked(email, client);
+    const attempt = await this.loginThrottle.begin(email, client);
 
     let ok = false;
     if (body.password !== undefined) {
@@ -176,12 +209,10 @@ export class AccountSecurityService {
       );
     }
     if (!ok) {
-      await this.loginThrottle.recordFailure(email, client, {
-        tenantId: auth.tenantId,
-        logFailure: false,
-      });
+      await attempt.failed({ tenantId: auth.tenantId, logFailure: false });
       throw authProblem.reauthFailed();
     }
+    await attempt.succeeded();
   }
 
   async regenerateRecoveryCodes(auth: AuthContext, body: ReauthBody, client: ClientInfo) {
@@ -214,7 +245,7 @@ export class AccountSecurityService {
       }
       await this.reauthenticate(auth, body, client);
       const policy = await loadMfaPolicy(trx, auth.tenantId);
-      if (mfaRequired(policy, auth.permissions)) throw authProblem.mfaRequiredByPolicy();
+      if (mfaRequired(policy, auth.grants)) throw authProblem.mfaRequiredByPolicy();
 
       // The other sign-ins end first (fail closed); the factor goes last, after the flag and the audit row.
       const revoked = await this.identity.tx((itx) =>

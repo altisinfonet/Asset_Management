@@ -20,7 +20,7 @@
   "auth.mfa-enabled.preheader": "Une seconde étape de connexion a été ajoutée à votre compte.",
   "auth.mfa-enabled.intro": "La vérification en deux étapes ({method}) a été activée sur votre compte {product}.",
   "auth.mfa-enabled.intro.at": "La vérification en deux étapes ({method}) a été activée sur votre compte {product} le {occurredAt}.",
-  "auth.mfa-enabled.warning": "Si ce n'était pas vous, connectez-vous et vérifiez immédiatement vos paramètres de sécurité, ou contactez votre administrateur.",
+  "auth.mfa-enabled.warning": "Si ce n'était pas vous, quelqu'un d'autre connaît votre mot de passe et a configuré la vérification en deux étapes de votre compte. Agissez tout de suite : demandez à un administrateur de votre organisation de réinitialiser votre vérification en deux étapes, puis utilisez « Mot de passe oublié ? » sur la page de connexion pour choisir un nouveau mot de passe, connectez-vous et configurez vous-même la vérification en deux étapes. Lors de son activation, votre compte a été déconnecté partout ailleurs.",
   "auth.mfa-enabled.cta": "Vérifier les paramètres de sécurité",
   "auth.mfa-enabled.method.totp": "application d'authentification",
   "auth.mfa-enabled.method.passkey": "clé d'accès",

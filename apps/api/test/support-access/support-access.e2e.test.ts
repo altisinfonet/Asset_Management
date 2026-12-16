@@ -189,6 +189,19 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         });
         expect(me.body.user.display_name).toMatch(/\(support\)$/);
         expect(me.body.user.email).not.toBe(A.adminEmail);
+        // security review 2026-12-16 (M3): the organisation sees the operator's name, never their own email (it is
+        // kept for the audit only): the team's support address stands in for it
+        const operatorEmail = (
+          await ownerSql(
+            `select operator_email from identity.support_session_lookup where id = $1`,
+            [session.id],
+          )
+        ).rows[0].operator_email as string;
+        expect(operatorEmail).toMatch(/@operators\.example$/);
+        expect(me.body.support.operator_name).toBeTruthy();
+        expect(me.body.support.operator_email).not.toBe(operatorEmail);
+        expect(me.body.user.email).not.toBe(operatorEmail);
+        expect(JSON.stringify(me.body)).not.toContain(operatorEmail);
         for (const denied of SUPPORT_DENIED_PERMISSIONS) {
           expect(me.body.permissions).not.toContain(denied);
         }

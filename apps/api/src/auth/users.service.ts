@@ -567,6 +567,30 @@ export class UsersService {
         assertIfMatch(ifMatch, user.version);
         const before = await loadGrants(trx, id);
         this.assertManageable(auth, before);
+        // Review 2026-12-16 (M2): an Administrator's "disable" of a login being deleted (already switched off) is
+        // remembered on the deletion, so the person's cancel link brings the login back DISABLED, not active.
+        if (body.status === 'disabled') {
+          const marked = await this.identity.tx((itx) =>
+            itx.account_deletion.updateMany({
+              where: {
+                tenant_id: auth.tenantId,
+                user_id: id,
+                status: 'scheduled',
+                OR: [{ previous_status: null }, { previous_status: { not: 'disabled' } }],
+              },
+              data: { previous_status: 'disabled' },
+            }),
+          );
+          if (marked.count > 0) {
+            await this.audit.write(trx, {
+              action: 'user.updated',
+              entityType: 'user',
+              entityId: id,
+              after: { status_after_cancelled_deletion: 'disabled' },
+              meta: { during_deletion: true },
+            });
+          }
+        }
         // ED-80: a login being deleted keeps its status and address until it is erased or the deletion is cancelled
         if (
           (body.status !== undefined && body.status !== user.status) ||

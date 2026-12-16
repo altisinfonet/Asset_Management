@@ -471,7 +471,13 @@ export class MobileTokenService {
         );
         if (spent.count === 0) return { kind: 'replayed' as const };
         const user = await trx.user_account.findUnique({ where: { id: found.userId } });
-        if (!user || user.archived_at || user.status !== 'active') {
+        // Review 2026-12-16 (H1): a family opened with the password alone ends once the login has a second factor.
+        if (
+          !user ||
+          user.archived_at ||
+          user.status !== 'active' ||
+          (user.mfa_enabled && session.mfaVerifiedAt === null)
+        ) {
           await this.identity.tx((itx) =>
             this.sessions.revokeOne(itx, found.tenantId, found.userId, found.sessionId),
           );

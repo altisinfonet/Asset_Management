@@ -20,7 +20,7 @@
   "auth.mfa-enabled.preheader": "Se añadió un segundo paso de inicio de sesión a su cuenta.",
   "auth.mfa-enabled.intro": "Se activó la autenticación de dos factores ({method}) en su cuenta de {product}.",
   "auth.mfa-enabled.intro.at": "Se activó la autenticación de dos factores ({method}) en su cuenta de {product} el {occurredAt}.",
-  "auth.mfa-enabled.warning": "Si no fue usted, inicie sesión y revise de inmediato su configuración de seguridad, o contacte con su administrador.",
+  "auth.mfa-enabled.warning": "Si no fue usted, otra persona conoce su contraseña y ha configurado la verificación en dos pasos en su cuenta. Actúe ya: pida a un administrador de su organización que restablezca su verificación en dos pasos; después use «¿Olvidó su contraseña?» en la página de inicio de sesión para elegir una contraseña nueva, inicie sesión y vuelva a configurar usted la verificación en dos pasos. Al activarla, se cerró la sesión de su cuenta en todos los demás lugares.",
   "auth.mfa-enabled.cta": "Revisar la configuración de seguridad",
   "auth.mfa-enabled.method.totp": "aplicación de autenticación",
   "auth.mfa-enabled.method.passkey": "clave de acceso",

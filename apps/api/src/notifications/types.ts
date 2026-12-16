@@ -178,6 +178,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // Review 2026-12-16 (M2): the person cancelled the deletion of their own account with the link in their mail
+  'user.account_deletion_cancelled': {
+    label: 'Account deletion cancelled',
+    description:
+      'A person cancelled the deletion of their own account with the link in their mail; their login works again (unless an Administrator disabled it).',
+    recipients: 'Users who manage users (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   // M6-TOPS-04 (ED-82): a member of the Asset Tracker team started a support session in the organisation
   'support.session_started': {
     label: 'Support session started',

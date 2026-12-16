@@ -25,6 +25,7 @@ describe('operator session cookie and CSRF', () => {
         config,
         new PasswordService(config),
         new OperatorAuditService(null),
+        {} as never,
       ),
       tenant: new SessionService({} as never, config),
     };

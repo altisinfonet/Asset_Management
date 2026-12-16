@@ -28,7 +28,7 @@ import { PolicyService } from './policy.service.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
-import { ThrottleService } from './throttle.service.js';
+import { ThrottleService, type ThrottleTicket } from './throttle.service.js';
 
 const DAY_MS = 86_400_000;
 
@@ -292,7 +292,7 @@ export class AccountDeletionService {
     client: ClientInfo,
   ): Promise<void> {
     const email = lowerEmail(auth.user.email);
-    await this.loginThrottle.assertNotLocked(email, client);
+    const attempt = await this.loginThrottle.begin(email, client);
     const who = { id: auth.userId, tenantId: auth.tenantId };
     const credential = await this.identity.tx((itx) =>
       itx.credential.findUnique({
@@ -319,12 +319,10 @@ export class AccountDeletionService {
       ok = await this.identity.tx((itx) => this.mfa.verifyTotp(itx, who, code, 'active'));
     }
     if (!ok) {
-      await this.loginThrottle.recordFailure(email, client, {
-        tenantId: auth.tenantId,
-        logFailure: false,
-      });
+      await attempt.failed({ tenantId: auth.tenantId, logFailure: false });
       throw authProblem.reauthFailed();
     }
+    await attempt.succeeded();
   }
 
   // ------------------------------------------------------------------------ the mailed links
@@ -361,23 +359,22 @@ export class AccountDeletionService {
     const row = await this.rowOfToken(body.token, 'awaiting_confirmation');
     const acctBucket = `mfa:acct:${row.user_id}`;
     const ipBucket = `mfa:ip:${client.ip ?? 'unknown'}`;
+    // Reserved before the code is checked (review 2026-12-16, M1): parallel guesses are counted one by one.
+    let reserved: ThrottleTicket | null = null;
     if (body.code !== undefined) {
-      const ipWait = await this.throttle.blockedFor(
-        ipBucket,
-        this.config.LOGIN_MAX_FAILURES_PER_IP,
-      );
-      if (ipWait > 0) {
+      const r = await this.throttle.attempt([
+        { bucket: acctBucket, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT },
+        { bucket: ipBucket, max: this.config.LOGIN_MAX_FAILURES_PER_IP },
+      ]);
+      if (!r.ok) {
+        if (r.index === 0) throw authProblem.accountLocked(r.wait);
         throw new ApiProblem({
           code: 'too-many-requests',
           detail: 'Too many failed attempts from this address. Try again later.',
-          headers: { 'Retry-After': String(ipWait) },
+          headers: { 'Retry-After': String(r.wait) },
         });
       }
-      const acctWait = await this.throttle.blockedFor(
-        acctBucket,
-        this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT,
-      );
-      if (acctWait > 0) throw authProblem.accountLocked(acctWait);
+      reserved = r;
     }
     const eraseAfter = new Date(Date.now() + this.graceDays * DAY_MS);
     const cancelToken = generateToken();
@@ -412,6 +409,10 @@ export class AccountDeletionService {
         return { kind: 'ok' as const, name: await this.tenantName(trx, row.tenant_id) };
       },
     );
+    // Not a guess (nothing was checked): the reserved attempt is handed back.
+    if (outcome.kind === 'gone' || outcome.kind === 'last' || outcome.kind === 'mfa') {
+      await reserved?.refund();
+    }
     switch (outcome.kind) {
       case 'gone':
         throw authProblem.tokenInvalid();
@@ -422,8 +423,6 @@ export class AccountDeletionService {
       case 'mfa':
         return { status: 'mfa_required', mfa: { methods: ['totp', 'recovery_code'] } };
       case 'invalid':
-        await this.throttle.hit(acctBucket);
-        await this.throttle.hit(ipBucket);
         await this.securityLog.record({
           eventType: 'mfa_failed',
           subject: row.user_id,
@@ -435,7 +434,10 @@ export class AccountDeletionService {
       case 'ok':
         break;
     }
-    if (body.code !== undefined) await this.throttle.reset(acctBucket);
+    if (reserved) {
+      await reserved.refund([ipBucket]);
+      await this.throttle.reset(acctBucket);
+    }
     await this.securityLog.record({
       eventType: 'other',
       tenantId: row.tenant_id,
@@ -467,7 +469,14 @@ export class AccountDeletionService {
     const name = await this.tenancy.withTenantTx(
       { tenantId: row.tenant_id, actorId: row.user_id, locationScope: null },
       async (trx) => {
-        await this.switchOn(trx, row, 'self');
+        const status = await this.switchOn(trx, row, 'self');
+        // Review 2026-12-16 (M2): the Administrators are told, as they were told of the deletion.
+        await this.outbox.publish(trx, {
+          type: 'user.account_deletion_cancelled',
+          aggregateType: 'user',
+          aggregateId: row.user_id,
+          payload: { status },
+        });
         return this.tenantName(trx, row.tenant_id);
       },
     );
@@ -741,7 +750,7 @@ export class AccountDeletionService {
     trx: Tx,
     row: { id: string; tenant_id: string; user_id: string; previous_status: string | null },
     by: 'self' | 'administrator',
-  ): Promise<void> {
+  ): Promise<'active' | 'disabled'> {
     const { tenant_id: tenantId, user_id: userId } = row;
     const status = row.previous_status === 'disabled' ? 'disabled' : 'active';
     const user = await trx.user_account.findUnique({ where: { id: userId } });
@@ -770,5 +779,6 @@ export class AccountDeletionService {
       after: { status },
       meta: { by },
     });
+    return status;
   }
 }

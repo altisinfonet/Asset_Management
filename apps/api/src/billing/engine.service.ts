@@ -22,11 +22,13 @@ import {
 import { Prisma, TenancyService } from '../tenancy/index.js';
 import {
   type CheckoutResponse,
+  isMerchantOfRecord,
   type MandateMethod,
   type MandateResult,
   methodsForCurrency,
   type PaymentProviderAdapter,
   type ProviderKind,
+  type ProviderPayment,
   providerProblem,
   UPI_CURRENCY,
   VerificationError,
@@ -37,7 +39,7 @@ import { supplyForPayment, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
 import { IpCountryService } from './ip-country.js';
 import { decideLocation, type LocationRefusal, storedEvidence } from './location.js';
-import { PriceList } from './prices.js';
+import { PriceList, pricesOf } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
 import { RefundService } from './refunds.js';
 
@@ -88,6 +90,8 @@ export interface SubscriptionRow {
   created_at: Date;
   cancel_requested_at: Date | null;
   claimed_at: Date | null;
+  /** ED-89: billed by a Merchant of Record (Paddle): never charged by our renewal job, no invoice of ours. */
+  billed_externally: boolean;
 }
 
 export interface PaymentRow {
@@ -179,7 +183,7 @@ const SUB_COLUMNS =
   created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval, currency, price, provider_id::text as provider_id,
   provider_kind, mandate_id::text as mandate_id, status, current_period_start, current_period_end, cancel_at_period_end,
   next_charge_at, renewal_attempts, grace_ends_at, payment_failed_at, replaces_id::text as replaces_id, activated_at,
-  abandoned_at, created_at, cancel_requested_at, claimed_at`);
+  abandoned_at, created_at, cancel_requested_at, claimed_at, billed_externally`);
 const PAY_COLUMNS =
   Prisma.raw(`id::text as id, subscription_id::text as subscription_id, tenant_id::text as tenant_id,
   provider_id::text as provider_id, provider_kind, kind, attempt, period_start, period_end, currency, amount_taxable,
@@ -219,11 +223,56 @@ export function locationMismatch(reason: LocationRefusal, currency: string): Api
   });
 }
 
+/**
+ * ED-89: a checkout through the Merchant of Record (Paddle) for a customer the evidence already places in India (the
+ * billing country, the client address's country, or the card of the organisation's last payment), refused BEFORE
+ * anything is recorded or charged (`409 payment-location-mismatch`, nothing to refund).
+ */
+export function merchantOfRecordRefused(
+  reason: LocationRefusal,
+  currency: string,
+  provider: string,
+): ApiProblem {
+  return new ApiProblem({
+    code: 'payment-location-mismatch',
+    detail:
+      reason === 'card_issued_in_india'
+        ? `${provider} sells only to customers outside India, and your last payment was made with a card issued in India: this plan is billed in India in rupees with GST, not in ${currency}. Nothing was charged. Set India as the billing country in Billing details and pay again.`
+        : `${provider} sells only to customers outside India, and your billing details or your connection place you in India: this plan is billed in India in rupees with GST, not in ${currency}. Nothing was charged. Set India as the billing country in Billing details and pay again.`,
+    extensions: { reason, currency },
+  });
+}
+
+/**
+ * ED-89: a subscription billed by a Merchant of Record whose period ended is given this long for the provider's
+ * renewal (its `transaction.completed`) to arrive before our grace starts: Paddle renews at the period end itself.
+ */
+const EXTERNAL_RENEWAL_MARGIN_MS = 24 * 3_600_000;
+
 const LIVE = ['active', 'pending_approval', 'past_due', 'grace'] as const;
 const n = (v: bigint | number) => Number(v);
 const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const DAY_MS = 86_400_000;
 export const CHECKOUT_NAME = 'Asset Tracker';
+
+/** ED-89: what a Merchant of Record reports with a payment, as `markPaid` takes it (nothing for our other providers). */
+export function merchantOfRecordFields(
+  p: Partial<
+    Pick<ProviderPayment, 'payerCountry' | 'invoiceNumber' | 'amountCharged' | 'external'>
+  >,
+): {
+  payerCountry: string | null;
+  invoiceNumber: string | null;
+  amountCharged: number | null;
+  period: { start: Date; end: Date } | null;
+} {
+  return {
+    payerCountry: p.payerCountry ?? null,
+    invoiceNumber: p.invoiceNumber ?? null,
+    amountCharged: p.amountCharged ?? null,
+    period: p.external?.period ?? null,
+  };
+}
 
 /** `sub_` + the uuid's 32 hex digits: our subscription's public reference. */
 export const subscriptionReference = (id: string) => `sub_${id.replace(/-/g, '')}`;
@@ -364,6 +413,7 @@ export const PROVIDER_NAMES: Record<ProviderKind, string> = {
   razorpay: 'Razorpay',
   cashfree: 'Cashfree Payments',
   payu: 'PayU',
+  paddle: 'Paddle',
   stripe: 'Stripe',
   fake: 'Test payment provider',
 };
@@ -543,6 +593,18 @@ export class BillingEngine {
            order by activated_at desc limit 1`,
     );
     return rows[0]?.customer_phone ?? null;
+  }
+
+  /** ED-89: the card country of the organisation's newest paid payment (location evidence), or null. */
+  private async lastCardCountry(tenantId: string): Promise<string | null> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ card_country: string | null }>>`
+          select card_country from identity.billing_payment
+           where tenant_id = ${tenantId}::uuid and status = 'paid' and card_country is not null
+           order by paid_at desc limit 1`,
+    );
+    return rows[0]?.card_country ?? null;
   }
 
   // ---------------------------------------------------------------------------------------------- rows
@@ -825,15 +887,31 @@ export class BillingEngine {
     const ipCountry = this.ipCountry.countryOf(input.clientIp);
     const tenantId = input.owner.kind === 'tenant' ? input.owner.tenantId : null;
     const signupId = input.owner.kind === 'tenant' ? null : input.owner.signupId;
+    // ED-89: a Merchant of Record sells only to customers outside India: refused before anything is recorded when the
+    // evidence already says India (the billing country, the client address, or the card of the last payment)
+    const external = isMerchantOfRecord(provider.kind);
+    if (external) {
+      const lastCard = tenantId ? await this.lastCardCountry(tenantId) : null;
+      if (lastCard === 'IN') {
+        throw merchantOfRecordRefused(
+          'card_issued_in_india',
+          currency,
+          PROVIDER_NAMES[provider.kind],
+        );
+      }
+      if (country === 'IN' || ipCountry === 'IN' || currency === 'INR') {
+        throw merchantOfRecordRefused('located_in_india', currency, PROVIDER_NAMES[provider.kind]);
+      }
+    }
     await this.identity.tx(async (itx) => {
       await itx.$executeRaw`
         insert into identity.plan_subscription
           (id, reference, tenant_id, signup_id, created_by, customer_name, customer_email, customer_phone, plan_key, billing_interval,
-           currency, price, provider_id, provider_kind, status, replaces_id)
+           currency, price, provider_id, provider_kind, status, replaces_id, billed_externally)
         values (${subId}::uuid, ${reference}, ${tenantId}::uuid, ${signupId}::uuid, ${input.createdBy.slice(0, 320)},
                 ${input.customerName?.slice(0, 200) ?? null}, ${input.payer.email}, ${input.payer.contact ?? null}, ${input.plan}, ${input.interval},
                 ${currency}, ${price.amount}, ${provider.id}::uuid, ${provider.kind}, 'incomplete',
-                ${input.replaces ?? null}::uuid)`;
+                ${input.replaces ?? null}::uuid, ${external})`;
       await itx.$executeRaw`
         insert into identity.billing_payment
           (id, subscription_id, tenant_id, provider_id, provider_kind, kind, currency, amount_taxable, amount_tax,
@@ -973,6 +1051,7 @@ export class BillingEngine {
         mandate: result.mandate,
         international: result.international ?? null,
         cardCountry: result.cardCountry ?? null,
+        ...merchantOfRecordFields(result),
       },
       { cause: 'checkout', ...(actorId ? { actorId } : {}) },
     );
@@ -1027,6 +1106,7 @@ export class BillingEngine {
           mandate: result.mandate,
           international: result.international ?? null,
           cardCountry: result.cardCountry ?? null,
+          ...merchantOfRecordFields(result),
         },
         { cause: 'checkout' },
       );
@@ -1081,12 +1161,20 @@ export class BillingEngine {
       international?: boolean | null;
       /** 0.8.3: the card's issuing country as the provider named it. */
       cardCountry?: string | null;
+      /** ED-89 (a Merchant of Record): the country its checkout collected, its invoice number and total, its period. */
+      payerCountry?: string | null;
+      invoiceNumber?: string | null;
+      amountCharged?: number | null;
+      period?: { start: Date; end: Date } | null;
     },
     ctx: { cause: 'checkout' | 'webhook' | 'renewal' | 'poll'; actorId?: string; now?: Date },
   ): Promise<'paid' | 'refunded' | 'refund_failed' | 'location_refused' | null> {
     const now = ctx.now ?? new Date();
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
     const limit = provider?.adapter.autoDebitLimit(pay.currency) ?? null;
+    // ED-89: a Merchant of Record's payment: no invoice of ours (the provider invoices), never charged by us again
+    const external = isMerchantOfRecord(pay.provider_kind);
+    const payerCountry = result.payerCountry ?? null;
     const out = await this.identity.tx(async (itx) => {
       const subs = await itx.$queryRaw<SubscriptionRow[]>`
         select ${SUB_COLUMNS} from identity.plan_subscription where id = ${pay.subscription_id}::uuid for update`;
@@ -1108,7 +1196,9 @@ export class BillingEngine {
       // 0.8.3: where the customer is, from the evidence (decided before any invoice)
       const evidence = {
         currency: pay.currency,
-        billingCountry: row.billing_country,
+        // ED-89: the country the Merchant of Record's checkout collected is billing evidence too: India wins
+        billingCountry:
+          payerCountry === 'IN' ? 'IN' : (row.billing_country ?? payerCountry ?? null),
         ipCountry: row.ip_country,
         card: {
           international,
@@ -1144,6 +1234,9 @@ export class BillingEngine {
                location_basis = ${decision.basis}, location_mismatch = ${decision.mismatch},
                amount_taxable = case when ${gstRefund > 0} then amount_total else amount_taxable end,
                amount_tax = case when ${gstRefund > 0} then 0 else amount_tax end,
+               payer_country = coalesce(${payerCountry}, payer_country),
+               provider_invoice_number = coalesce(${result.invoiceNumber?.slice(0, 100) ?? null}, provider_invoice_number),
+               provider_amount_total = coalesce(${result.amountCharged ?? null}::bigint, provider_amount_total),
                updated_at = now()
          where id = ${pay.id}::uuid`;
       if (refusal) {
@@ -1179,7 +1272,7 @@ export class BillingEngine {
             update identity.plan_subscription set status = 'abandoned', ended_at = coalesce(ended_at, ${now}),
                    updated_at = now()
              where id = ${sub.id}::uuid and status = 'incomplete'`;
-        } else {
+        } else if (!external) {
           // the money was taken: invoiced (the period it was asked for) so that the refund has its credit note
           invoiceId = await this.invoices.issueInTx(itx, {
             paymentId: pay.id,
@@ -1201,11 +1294,15 @@ export class BillingEngine {
         }
         return { kind: 'unwanted' as const, unwanted, invoiceId, sub };
       }
+      // ED-89: a Merchant of Record's first payment pays the period IT bills (its renewals come on its own dates)
+      const firstPeriod = external && pay.kind === 'first' ? (result.period ?? null) : null;
       const start =
-        pay.kind === 'first' ? now : (pay.period_start ?? sub.current_period_end ?? now);
+        pay.kind === 'first'
+          ? (firstPeriod?.start ?? now)
+          : (pay.period_start ?? sub.current_period_end ?? now);
       const end =
         pay.kind === 'first'
-          ? addInterval(now, sub.billing_interval)
+          ? (firstPeriod?.end ?? addInterval(now, sub.billing_interval))
           : (pay.period_end ?? addInterval(start, sub.billing_interval));
       let mandateId = sub.mandate_id;
       let oldMandate: string | null = null;
@@ -1253,7 +1350,7 @@ export class BillingEngine {
         update identity.plan_subscription
            set status = 'active', current_period_start = ${start}, current_period_end = ${end},
                activated_at = coalesce(activated_at, ${now}), mandate_id = ${mandateId}::uuid,
-               next_charge_at = ${sub.cancel_at_period_end ? null : schedule.at}, renewal_attempts = 0,
+               next_charge_at = ${sub.cancel_at_period_end || external ? null : schedule.at}, renewal_attempts = 0,
                grace_ends_at = null, payment_failed_at = null,
                provider_id = case when ${moved} then ${pay.provider_id}::uuid else provider_id end,
                provider_kind = case when ${moved} then ${pay.provider_kind} else provider_kind end,
@@ -1321,23 +1418,26 @@ export class BillingEngine {
             values (${uuidv7()}::uuid, 'checkout_completed', null, ${sub.tenant_id}::uuid)`;
         }
       }
-      const invoiceId = await this.invoices.issueInTx(itx, {
-        paymentId: pay.id,
-        tenantId: sub.tenant_id,
-        signupId: sub.signup_id,
-        subscriptionId: sub.id,
-        plan: sub.plan_key,
-        interval: sub.billing_interval,
-        periodStart: start,
-        periodEnd: end,
-        currency: pay.currency,
-        amountTaxable: gstRefund > 0 ? n(row.amount_total) : n(row.amount_taxable),
-        amountTax: gstRefund > 0 ? 0 : n(row.amount_tax),
-        fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
-        issuedAt: now,
-        international,
-        locationEvidence: storedEvidence(evidence, decision),
-      });
+      // ED-89: the Merchant of Record issues the customer's invoice (with the local tax); none of ours
+      const invoiceId = external
+        ? null
+        : await this.invoices.issueInTx(itx, {
+            paymentId: pay.id,
+            tenantId: sub.tenant_id,
+            signupId: sub.signup_id,
+            subscriptionId: sub.id,
+            plan: sub.plan_key,
+            interval: sub.billing_interval,
+            periodStart: start,
+            periodEnd: end,
+            currency: pay.currency,
+            amountTaxable: gstRefund > 0 ? n(row.amount_total) : n(row.amount_taxable),
+            amountTax: gstRefund > 0 ? 0 : n(row.amount_tax),
+            fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
+            issuedAt: now,
+            international,
+            locationEvidence: storedEvidence(evidence, decision),
+          });
       return {
         kind: 'paid' as const,
         sub,
@@ -1354,11 +1454,27 @@ export class BillingEngine {
     if (out.kind === 'duplicate') {
       return this.refundDuplicate(pay, result.providerPaymentId, provider, now);
     }
+    // ED-89: a Merchant of Record's subscription of a payment that does not count must not renew: ended at once
+    const endExternal = async (sub: SubscriptionRow) => {
+      if (!external || !provider?.adapter.merchantOfRecord) return;
+      const token =
+        result.mandate?.tokenId ?? (await this.mandate(sub.mandate_id))?.provider_token_id ?? null;
+      if (!token) return;
+      try {
+        await provider.adapter.merchantOfRecord.cancelSubscription(token, 'now');
+      } catch (err) {
+        this.logger.error(
+          `${pay.provider_kind} subscription ${token} of refused payment ${pay.id} could not be cancelled: cancel it on its dashboard (${String(err)})`,
+        );
+      }
+    };
     if (out.kind === 'refused') {
       await this.refuseForLocation(out.sub, pay, out.refusal, out.evidence, now);
+      await endExternal(out.sub);
       return 'location_refused';
     }
     if (out.kind === 'unwanted') {
+      if (pay.kind === 'first') await endExternal(out.sub);
       if (out.invoiceId) await this.invoices.finish(out.invoiceId);
       const refunded = await this.refunds.refundAutomatically({
         paymentId: pay.id,
@@ -1394,7 +1510,7 @@ export class BillingEngine {
     }
     if (out.replaced) await this.stopMandate(out.replaced.mandate_id, out.replaced);
     if (out.oldMandate) await this.stopMandate(out.oldMandate, sub);
-    await this.invoices.finish(out.invoiceId);
+    if (out.invoiceId) await this.invoices.finish(out.invoiceId);
     if (out.gstRefund > 0) {
       // GST rule of 2026-12-15: the card is foreign, the supply an export: the GST charged goes back (credit note)
       const refunded = await this.refunds.refundAutomatically({
@@ -1568,7 +1684,8 @@ export class BillingEngine {
                   evidence,
                 })}::jsonb)`;
     });
-    if (pay.kind === 'renewal') {
+    // ED-89: a Merchant of Record's subscription is ended instead (there is nothing to approve)
+    if (pay.kind === 'renewal' && !isMerchantOfRecord(pay.provider_kind)) {
       await this.mailPayer(sub, (t, f) => ({
         title: t('billing.approve.title'),
         body: t('billing.approve.body', {
@@ -1885,7 +2002,13 @@ export class BillingEngine {
         (fact.providerOrderId
           ? await this.byEarlierOrder(providerId, provider.kind, fact.providerOrderId)
           : null);
-      if (!pay) outcome = 'unknown_payment';
+      if (!pay && provider.adapter.merchantOfRecord) {
+        // ED-89: a payment the Merchant of Record made on its own subscription (a renewal): recorded here
+        const r = await this.externalPayment(providerId, provider, fact);
+        outcome = r.outcome;
+        payId = r.payId;
+        tenantId = r.tenantId;
+      } else if (!pay) outcome = 'unknown_payment';
       else {
         payId = pay.id;
         tenantId = pay.tenant_id;
@@ -1941,6 +2064,15 @@ export class BillingEngine {
     } else if (fact.kind === 'refund') {
       // 0.7.2: an operator's refund follows the provider's signed refund events (pending, processed, failed)
       outcome = (await this.refunds.applyWebhook(providerId, fact)) ?? 'refund_noted';
+    } else if (
+      fact.kind === 'subscription' &&
+      fact.subscriptionId &&
+      provider.adapter.merchantOfRecord
+    ) {
+      // ED-89: the Merchant of Record's subscription changed: its state is fetched, ours follows it
+      const r = await this.followExternalSubscription(providerId, provider, fact.subscriptionId);
+      outcome = r.outcome;
+      tenantId = r.tenantId;
     }
     await this.identity.tx(
       (itx) =>
@@ -1969,6 +2101,343 @@ export class BillingEngine {
       : null;
   }
 
+  // ------------------------------------------------------------------- ED-89: a Merchant of Record
+
+  /**
+   * Our subscription of a Merchant of Record's subscription: by its saved "mandate" (the provider's subscription id is
+   * its token), else by OUR reference that the provider carries back (`custom_data.at_subscription`, copied from the
+   * checkout's transaction).
+   */
+  private async externalSubscriptionRow(
+    providerId: string,
+    externalId: string,
+    customData: Record<string, string>,
+  ): Promise<SubscriptionRow | null> {
+    const byMandate = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription
+           where id = (select m.subscription_id from identity.payment_mandate m
+                        where m.provider_id = ${providerId}::uuid and m.provider_token_id = ${externalId}
+                        order by m.created_at desc limit 1)`,
+    );
+    if (byMandate[0]) return byMandate[0];
+    const ref = customData.at_subscription;
+    if (!ref || !/^sub_[0-9a-f]{32}$/.test(ref)) return null;
+    const byRef = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<SubscriptionRow[]>`
+          select ${SUB_COLUMNS} from identity.plan_subscription
+           where reference = ${ref} and provider_id = ${providerId}::uuid and billed_externally`,
+    );
+    return byRef[0] ?? null;
+  }
+
+  /**
+   * ED-89: a `transaction.*` event of a payment we did not create (the Merchant of Record renewed its subscription, or
+   * billed a change): the transaction is FETCHED; only a paid one with its subscription and the period it pays is
+   * recorded, as the renewal payment of that period (unique per subscription and period: a repeated event finds it),
+   * then marked paid like any payment (the period moves, the plan row, no invoice of ours). A paid transaction without
+   * a period (a one-off charge) is only noted.
+   */
+  private async externalPayment(
+    providerId: string,
+    provider: ResolvedProvider,
+    fact: { providerOrderId: string | null; subscriptionId?: string | null },
+  ): Promise<{ outcome: string; payId: string | null; tenantId: string | null }> {
+    if (!fact.providerOrderId) return { outcome: 'unknown_payment', payId: null, tenantId: null };
+    let state: ProviderPayment;
+    try {
+      state = await provider.adapter.fetchPayment({
+        providerOrderId: fact.providerOrderId,
+        providerPaymentId: null,
+      });
+    } catch (err) {
+      throw providerProblem(err, this.logger);
+    }
+    const externalId = state.external?.subscriptionId ?? fact.subscriptionId ?? null;
+    if (!externalId) return { outcome: 'unknown_payment', payId: null, tenantId: null };
+    const sub = await this.externalSubscriptionRow(
+      providerId,
+      externalId,
+      state.external?.customData ?? {},
+    );
+    if (!sub) return { outcome: 'unknown_subscription', payId: null, tenantId: null };
+    if (state.status !== 'paid') {
+      return { outcome: state.status, payId: null, tenantId: sub.tenant_id };
+    }
+    const period = state.external?.period ?? null;
+    if (!period || state.amount === null || state.currency !== sub.currency) {
+      this.logger.warn(
+        `${provider.kind} transaction ${fact.providerOrderId} of ${sub.reference} has no period or another currency: noted only`,
+      );
+      return { outcome: 'external_charge_noted', payId: null, tenantId: sub.tenant_id };
+    }
+    const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
+    const id = uuidv7();
+    await this.identity.tx(async (itx) => {
+      const attempts = await itx.$queryRaw<Array<{ n: number }>>`
+        select count(*)::int as n from identity.billing_payment
+         where subscription_id = ${sub.id}::uuid and period_start = ${period.start}`;
+      await itx.$executeRaw`
+        insert into identity.billing_payment
+          (id, subscription_id, tenant_id, provider_id, provider_kind, kind, attempt, period_start, period_end, currency,
+           amount_taxable, amount_tax, amount_total, status, provider_order_id, requested_at, billing_country)
+        values (${id}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${providerId}::uuid, ${provider.kind},
+                'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${period.start}, ${period.end}, ${sub.currency},
+                ${state.amount}, 0, ${state.amount}, 'pending', ${fact.providerOrderId}, now(),
+                ${profile?.country ?? null})
+        on conflict do nothing`;
+    });
+    const pay = await this.payment(
+      Prisma.sql`provider_id = ${providerId}::uuid and provider_order_id = ${fact.providerOrderId}`,
+    );
+    if (!pay) {
+      // another transaction already pays this period (it stays the payment of record)
+      return { outcome: 'period_already_paid', payId: null, tenantId: sub.tenant_id };
+    }
+    const outcome = await this.applyState(pay, state, 'webhook');
+    return { outcome, payId: pay.id, tenantId: sub.tenant_id };
+  }
+
+  /**
+   * ED-89: a `subscription.*` event of the Merchant of Record: the subscription is FETCHED (never the event's word) and
+   * ours follows it, exactly like our own engine's states:
+   *  - `past_due` (a renewal failed; the provider retries): our period ended unpaid: the grace starts (`endPeriod`);
+   *  - `canceled`, `paused`, or a cancellation or pause scheduled: no renewal: ours ends at the period end (Free
+   *    after it, through the scheduler's `endPeriod`); a cancellation the provider later removed is removed here too;
+   *  - `active`: a renewal is recorded by its `transaction.completed` (the period and the plan row move there).
+   * A subscription whose payment was not linked yet (the event came before the transaction's) gets its mandate here.
+   */
+  private async followExternalSubscription(
+    providerId: string,
+    provider: ResolvedProvider,
+    externalId: string,
+    now = new Date(),
+  ): Promise<{ outcome: string; tenantId: string | null }> {
+    let ext;
+    try {
+      ext = await provider.adapter.merchantOfRecord!.fetchSubscription(externalId);
+    } catch (err) {
+      throw providerProblem(err, this.logger);
+    }
+    const sub = await this.externalSubscriptionRow(providerId, externalId, ext.customData);
+    if (!sub) return { outcome: 'unknown_subscription', tenantId: null };
+    const live = (LIVE as readonly string[]).includes(sub.status);
+    if (!live) return { outcome: 'unchanged', tenantId: sub.tenant_id };
+    if (!sub.mandate_id) {
+      // the subscription event came before the transaction's: its "mandate" is the provider's subscription
+      const mid = uuidv7();
+      await this.identity.tx(async (itx) => {
+        await itx.$executeRaw`
+          insert into identity.payment_mandate
+            (id, provider_id, provider_kind, subscription_id, tenant_id, provider_customer_id, provider_token_id, method,
+             label, max_amount, currency, status, confirmed_at)
+          values (${mid}::uuid, ${providerId}::uuid, ${provider.kind}, ${sub.id}::uuid, ${sub.tenant_id}::uuid,
+                  ${ext.customerId}, ${externalId}, 'unknown', null, ${n(sub.price)}, ${sub.currency}, 'active', now())
+          on conflict (provider_id, provider_token_id) where provider_token_id is not null do nothing`;
+        await itx.$executeRaw`
+          update identity.plan_subscription
+             set mandate_id = (select id from identity.payment_mandate
+                                where provider_id = ${providerId}::uuid and provider_token_id = ${externalId}),
+                 updated_at = now()
+           where id = ${sub.id}::uuid and mandate_id is null`;
+      });
+    }
+    const ends =
+      ext.status === 'canceled' ||
+      ext.status === 'paused' ||
+      ext.cancelScheduled ||
+      ext.pauseScheduled;
+    if (ext.status === 'past_due') {
+      if (sub.status === 'grace') return { outcome: 'unchanged', tenantId: sub.tenant_id };
+      const end = sub.current_period_end ?? now;
+      const at = end.getTime() > now.getTime() ? end : now;
+      const changed = await this.endPeriod({ ...sub, current_period_end: end }, at);
+      return { outcome: changed ? 'subscription_past_due' : 'unchanged', tenantId: sub.tenant_id };
+    }
+    // in the grace (a renewal failed) ours ends when the grace runs out, whatever Paddle does next
+    if (sub.status === 'grace') return { outcome: 'unchanged', tenantId: sub.tenant_id };
+    if (ends && !sub.cancel_at_period_end) {
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            update identity.plan_subscription
+               set cancel_at_period_end = true, cancel_requested_at = coalesce(cancel_requested_at, now()),
+                   next_charge_at = null, updated_at = now()
+             where id = ${sub.id}::uuid`,
+      );
+      if (sub.tenant_id) {
+        await this.auditTenant(sub.tenant_id, undefined, {
+          action: 'plan.subscription_cancelled',
+          before: { cancel_at_period_end: false },
+          after: { cancel_at_period_end: true },
+          meta: {
+            provider: sub.provider_kind,
+            subscription_id: sub.reference,
+            period_end: isoDay(sub.current_period_end),
+            by: sub.provider_kind,
+            status: ext.status,
+          },
+        });
+      }
+      return {
+        outcome: `subscription_${ext.status === 'active' ? 'cancel_scheduled' : ext.status}`,
+        tenantId: sub.tenant_id,
+      };
+    }
+    if (!ends && sub.cancel_at_period_end && ext.status === 'active') {
+      await this.identity.tx(
+        (itx) =>
+          itx.$executeRaw`
+            update identity.plan_subscription
+               set cancel_at_period_end = false, cancel_requested_at = null, updated_at = now()
+             where id = ${sub.id}::uuid and status in ('active','pending_approval','past_due')`,
+      );
+      return { outcome: 'subscription_resumed', tenantId: sub.tenant_id };
+    }
+    return { outcome: 'unchanged', tenantId: sub.tenant_id };
+  }
+
+  /**
+   * ED-89: Change plan on a subscription billed by a Merchant of Record: the SAME subscription at the provider gets the
+   * other plan or period at our price list's price in its currency (`changeSubscription`: Paddle prorates, billed with
+   * the next renewal); once the provider accepted it, ours and the plan row follow at once. Refused while a payment is
+   * overdue (Paddle: "You can't update a subscription that's past_due") or when the price list has no price for it in
+   * the subscription's currency.
+   */
+  async changeExternal(
+    tenantId: string,
+    sub: SubscriptionRow,
+    plan: CardPlanKey,
+    interval: BillingInterval,
+    actorId: string,
+  ): Promise<void> {
+    if (sub.status !== 'active' || sub.cancel_at_period_end) {
+      throw problem.conflict(
+        sub.cancel_at_period_end
+          ? 'The subscription ends at the end of the period: choose the plan again after it ends.'
+          : 'A payment of the subscription is overdue: update the payment method first, then change the plan.',
+      );
+    }
+    const prices = pricesOf(await this.prices.rows(), sub.currency);
+    const price = prices[plan][interval];
+    if (!price) throw pricesNotSet();
+    const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+    const mandate = await this.mandate(sub.mandate_id);
+    if (!provider?.adapter.merchantOfRecord || !mandate?.provider_token_id) {
+      throw checkoutUnavailable('The plan cannot be changed online right now. Contact us.');
+    }
+    try {
+      await provider.adapter.merchantOfRecord.changeSubscription(mandate.provider_token_id, {
+        plan,
+        interval,
+        amount: price.amount,
+        currency: sub.currency,
+        description: `${PLANS[plan].name} plan, ${interval}`,
+      });
+    } catch (err) {
+      throw providerProblem(err, this.logger);
+    }
+    const before = { plan: sub.plan_key, interval: sub.billing_interval };
+    await this.identity.tx(async (itx) => {
+      await itx.$executeRaw`
+        update identity.plan_subscription
+           set plan_key = ${plan}, billing_interval = ${interval}, price = ${price.amount}, updated_at = now()
+         where id = ${sub.id}::uuid`;
+      await writeEnginePlan(
+        itx,
+        tenantId,
+        plan,
+        sub.reference,
+        sub.provider_kind,
+        `${sub.provider_kind}:change`,
+      );
+      await itx.$executeRaw`
+        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+        values (${uuidv7()}::uuid, 'operator.organisation.plan_payment', 'succeeded', null, ${sub.provider_kind},
+                ${tenantId}::uuid, null,
+                ${JSON.stringify({ provider: sub.provider_kind, subscription_id: sub.reference, change: 'plan_changed', before, after: { plan, interval }, proration: 'prorated_next_billing_period' })}::jsonb)`;
+    });
+    this.source.invalidate(tenantId);
+    await this.auditTenant(tenantId, actorId, {
+      action: 'plan.changed',
+      before: { plan: sub.plan_key, payment: 'card' },
+      after: { plan, payment: 'card' },
+      meta: {
+        provider: sub.provider_kind,
+        subscription_id: sub.reference,
+        interval,
+        proration: 'prorated_next_billing_period',
+      },
+    });
+  }
+
+  /**
+   * ED-89: the Merchant of Record's invoices of the organisation's payments (Paddle's own, with the local tax), as the
+   * Plan and billing page lists them beside ours: one per paid payment of a `billed_externally` subscription.
+   */
+  async externalInvoices(tenantId: string) {
+    return this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<
+          Array<{
+            id: string;
+            subscription_id: string;
+            reference: string;
+            provider_kind: ProviderKind;
+            plan_key: CardPlanKey;
+            billing_interval: BillingInterval;
+            currency: string;
+            amount_total: bigint;
+            provider_amount_total: bigint | null;
+            provider_invoice_number: string | null;
+            provider_order_id: string | null;
+            payer_country: string | null;
+            refunded_amount: bigint;
+            period_start: Date | null;
+            period_end: Date | null;
+            paid_at: Date;
+          }>
+        >`
+          select p.id::text as id, p.subscription_id::text as subscription_id, s.reference, p.provider_kind, s.plan_key,
+                 s.billing_interval, p.currency, p.amount_total, p.provider_amount_total, p.provider_invoice_number,
+                 p.provider_order_id, p.payer_country, p.refunded_amount, p.period_start, p.period_end, p.paid_at
+            from identity.billing_payment p
+            join identity.plan_subscription s on s.id = p.subscription_id
+           where p.tenant_id = ${tenantId}::uuid and p.status = 'paid' and s.billed_externally
+           order by p.paid_at desc limit 200`,
+    );
+  }
+
+  /** ED-89: the Merchant of Record's invoice PDF of one of the organisation's payments (fetched from the provider). */
+  async externalInvoicePdf(
+    tenantId: string,
+    paymentId: string,
+  ): Promise<{ number: string; body: Buffer } | null> {
+    const pay = await this.payment(
+      Prisma.sql`id = ${paymentId}::uuid and tenant_id = ${tenantId}::uuid and status = 'paid'`,
+    );
+    if (!pay || !isMerchantOfRecord(pay.provider_kind) || !pay.provider_order_id) return null;
+    const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
+    if (!provider?.adapter.merchantOfRecord) {
+      throw problem.conflict(
+        'The invoice is with the payment provider, which was removed: contact us.',
+      );
+    }
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ provider_invoice_number: string | null }>>`
+          select provider_invoice_number from identity.billing_payment where id = ${paymentId}::uuid`,
+    );
+    try {
+      const body = await provider.adapter.merchantOfRecord.invoicePdf(pay.provider_order_id);
+      return { number: rows[0]?.provider_invoice_number ?? pay.provider_order_id, body };
+    } catch (err) {
+      throw providerProblem(err, this.logger);
+    }
+  }
+
   /** Applies a payment's state as the provider reports it (webhook, polling). */
   private async applyState(
     pay: PaymentRow,
@@ -1980,7 +2449,9 @@ export class BillingEngine {
       mandate: MandateResult | null;
       international?: boolean | null;
       cardCountry?: string | null;
-    },
+    } & Partial<
+      Pick<ProviderPayment, 'payerCountry' | 'invoiceNumber' | 'amountCharged' | 'external'>
+    >,
     cause: 'webhook' | 'poll',
     now = new Date(),
   ): Promise<string> {
@@ -2004,6 +2475,7 @@ export class BillingEngine {
           mandate: pay.kind === 'first' ? state.mandate : null,
           international: state.international ?? null,
           cardCountry: state.cardCountry ?? null,
+          ...merchantOfRecordFields(state),
         },
         { cause, now },
       );
@@ -2094,7 +2566,10 @@ export class BillingEngine {
       (itx) =>
         itx.$queryRaw<SubscriptionRow[]>`
           select ${SUB_COLUMNS} from identity.plan_subscription
-           where status in ('active','pending_approval','past_due') and current_period_end <= ${now} ${scope}
+           where status in ('active','pending_approval','past_due') and current_period_end <= ${now}
+             -- ED-89: a Merchant of Record renews at the period end itself: its renewal gets a margin to arrive
+             and (not billed_externally or cancel_at_period_end
+                  or current_period_end <= ${new Date(now.getTime() - EXTERNAL_RENEWAL_MARGIN_MS)}) ${scope}
            order by current_period_end limit 200`,
     );
     for (const sub of ended) {
@@ -2116,6 +2591,8 @@ export class BillingEngine {
           update identity.billing_payment set status = 'cancelled', updated_at = now()
            where subscription_id = ${sub.id}::uuid and status in ('created','requires_approval')`,
       );
+      // ED-89: the Merchant of Record stops retrying too (our plan is Free now; it must not charge later)
+      if (sub.billed_externally) await this.stopMandate(sub.mandate_id, sub);
       await this.mailPayer(sub, (t) => ({
         title: t('billing.ended.title', { plan: PLANS[sub.plan_key].name }),
         body: t('billing.ended.body', { plan: PLANS[sub.plan_key].name }),
@@ -2432,6 +2909,22 @@ export class BillingEngine {
     if (sub.cancel_at_period_end) {
       throw problem.conflict('The subscription is already cancelled at the end of the period.');
     }
+    if (sub.billed_externally) {
+      // ED-89: the Merchant of Record runs the subscription: it is cancelled THERE first (at the period end; Paddle's
+      // scheduled change), and only then here; a refusal or an outage changes nothing (502)
+      const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
+      const mandate = await this.mandate(sub.mandate_id);
+      if (provider?.adapter.merchantOfRecord && mandate?.provider_token_id) {
+        try {
+          await provider.adapter.merchantOfRecord.cancelSubscription(
+            mandate.provider_token_id,
+            'period_end',
+          );
+        } catch (err) {
+          throw providerProblem(err, this.logger);
+        }
+      }
+    }
     const pendingDebits = await this.identity.tx(async (itx) => {
       await itx.$executeRaw`
         update identity.plan_subscription
@@ -2509,6 +3002,12 @@ export class BillingEngine {
       !sub.current_period_end
     ) {
       throw problem.conflict('There is no renewal waiting for your approval.');
+    }
+    if (sub.billed_externally) {
+      // ED-89: the Merchant of Record retries the renewal itself; the customer updates the payment method there
+      throw problem.conflict(
+        `${PROVIDER_NAMES[sub.provider_kind]} retries this payment itself: update your payment method with ${PROVIDER_NAMES[sub.provider_kind]} (Settings > Plan and billing, "Update payment method").`,
+      );
     }
     const offered = await this.renewalProviders(sub);
     const provider = providerId
@@ -2705,7 +3204,21 @@ export class BillingEngine {
     const provider = ended
       ? null
       : await this.registry.byId(sub.provider_id, sub.provider_kind).catch(() => null);
-    const offered = ended ? [] : await this.renewalProviders(sub).catch(() => []);
+    // ED-89: a Merchant of Record's subscription: renewed and retried by it (nothing to approve here); after a failed
+    // renewal, its page where the customer updates the payment method (a temporary link, asked each time)
+    const external = sub.billed_externally;
+    const offered = ended || external ? [] : await this.renewalProviders(sub).catch(() => []);
+    const updatePaymentUrl =
+      external &&
+      !ended &&
+      (sub.status === 'past_due' || sub.status === 'grace') &&
+      provider?.adapter.merchantOfRecord &&
+      mandate?.provider_token_id
+        ? await provider.adapter.merchantOfRecord
+            .fetchSubscription(mandate.provider_token_id)
+            .then((s) => s.updatePaymentUrl)
+            .catch(() => null)
+        : null;
     return {
       provider: sub.provider_kind,
       subscription_id: sub.reference,
@@ -2717,8 +3230,11 @@ export class BillingEngine {
       current_period_end: isoDay(sub.current_period_end),
       renews_on: renews ? isoDay(sub.current_period_end) : null,
       cancel_at_period_end: sub.cancel_at_period_end,
-      update_payment_url: null,
-      approval_required: paymentState === 'approval_required' || paymentState === 'payment_failed',
+      update_payment_url: updatePaymentUrl,
+      // ED-89: who bills the subscription: `null` us (our GST invoice), else the Merchant of Record (its invoice)
+      merchant_of_record: external ? sub.provider_kind : null,
+      approval_required:
+        !external && (paymentState === 'approval_required' || paymentState === 'payment_failed'),
       renewal_in_progress: open?.status === 'pending',
       next_charge_on: renews && sub.next_charge_at ? isoDay(sub.next_charge_at) : null,
       grace_ends_on: isoDay(sub.grace_ends_at),
@@ -2726,7 +3242,7 @@ export class BillingEngine {
       currency: sub.currency,
       payment_method:
         mandate && mandate.status === 'active' ? (mandate.label ?? mandate.method) : null,
-      payment_methods: mandateMethodsOf(provider?.adapter, sub.currency),
+      payment_methods: external ? [] : mandateMethodsOf(provider?.adapter, sub.currency),
       payment_providers: offered.map((p) => providerOption(p, sub.currency)),
       renewal_debit: await this.renewalDebit(sub),
       // 0.8.3: the saved card was issued in India and the plan is not in INR: it is not renewed automatically

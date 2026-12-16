@@ -51,6 +51,17 @@ export const CREDENTIAL_FIELDS: Record<
     secrets: ['salt'],
     built: true,
   },
+  // Paddle Billing (ED-89, `paddle.ts`), a Merchant of Record: the CLIENT-SIDE token is public (Paddle.js opens the
+  // checkout with it: "Limited to opening checkouts, previewing prices, and previewing transactions"; `test_...` in
+  // the sandbox, `live_...`), the API key (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and the notification
+  // destination's secret key (`pdl_ntfset_...`, signs the webhooks) are secrets
+  // (https://developer.paddle.com/api-reference/about/authentication, /webhooks/signature-verification).
+  paddle: {
+    keyId: 'Client-side token',
+    keyIdPattern: /^(test|live)_[A-Za-z0-9]{10,64}$/,
+    secrets: ['api_key', 'webhook_secret'],
+    built: true,
+  },
 };
 
 /**
@@ -60,6 +71,8 @@ export const CREDENTIAL_FIELDS: Record<
 export function modeOfKeyId(kind: ProviderKind, keyId: string | null): 'test' | 'live' | null {
   if (kind === 'razorpay' && keyId) return keyId.startsWith('rzp_live_') ? 'live' : 'test';
   if (kind === 'cashfree' && keyId?.startsWith('TEST')) return 'test';
+  // ED-89: Paddle's client-side token says its environment (`test_` sandbox, `live_` production)
+  if (kind === 'paddle' && keyId) return keyId.startsWith('live_') ? 'live' : 'test';
   if (kind === 'fake') return 'test';
   return null;
 }

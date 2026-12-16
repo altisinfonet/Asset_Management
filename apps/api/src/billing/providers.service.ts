@@ -5,12 +5,14 @@ import { IdentityDb } from '../identity/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import {
   acceptedCurrencies,
+  isMerchantOfRecord,
   methodsForCurrency,
   type PaymentProviderAdapter,
   type ProviderKind,
 } from './adapters/adapter.js';
 import { CashfreeAdapter } from './adapters/cashfree.js';
 import { FakeAdapter } from './adapters/fake.js';
+import { PaddleAdapter } from './adapters/paddle.js';
 import { PayuAdapter } from './adapters/payu.js';
 import { RazorpayAdapter } from './adapters/razorpay.js';
 
@@ -168,7 +170,7 @@ export class ProviderRegistry {
       if (resolved && takesCurrency(resolved, currency)) out.push(resolved);
     }
     if (out.length === 0 && this.mode === 'console+fake') return [this.builtinFake()];
-    return out;
+    return preferMerchantOfRecord(out, country);
   }
 
   /** The provider preselected for a new checkout in `currency` and `country` (the first offered), or null: none. */
@@ -202,7 +204,7 @@ export class ProviderRegistry {
 
   private allowedKind(kind: ProviderKind): boolean {
     if (kind === 'fake') return this.config.NODE_ENV !== 'production';
-    return kind === 'razorpay' || kind === 'cashfree' || kind === 'payu';
+    return kind === 'razorpay' || kind === 'cashfree' || kind === 'payu' || kind === 'paddle';
   }
 
   private async resolve(row: ProviderRow): Promise<ResolvedProvider | null> {
@@ -226,6 +228,23 @@ export class ProviderRegistry {
     this.adapters.set(row.id, { version, adapter });
     return { id: row.id, kind: row.kind, label: row.label, adapter, currencies };
   }
+}
+
+/**
+ * ED-89: for a paying country outside India, the Merchant of Record (Paddle) is offered FIRST (preselected): outside
+ * India it sells, charges the local tax and invoices (INTERNATIONAL-PLAN 2.4); the others keep the operator's order.
+ * In India it is never offered (its currencies exclude INR, and a customer in India is refused at its checkout).
+ * Pure, for the unit tests.
+ */
+export function preferMerchantOfRecord<T extends { kind: ProviderKind }>(
+  offered: T[],
+  country: string,
+): T[] {
+  if (country === 'IN') return offered.filter((p) => !isMerchantOfRecord(p.kind));
+  const mor = offered.filter((p) => isMerchantOfRecord(p.kind));
+  return mor.length === 0
+    ? offered
+    : [...mor, ...offered.filter((p) => !isMerchantOfRecord(p.kind))];
 }
 
 /** An adapter for a provider kind and its decrypted credentials (also used by the operator's connection test). */
@@ -280,6 +299,26 @@ export function buildAdapter(
         method: settings.method === 'card' || settings.method === 'upi' ? settings.method : null,
         ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
       });
+    case 'paddle': {
+      // ED-89: the client-side token is the public key id; the API key and the notification secret are the secrets
+      if (!keyId || !secrets.api_key || !secrets.webhook_secret) return null;
+      const ids = (settings.product_ids ?? null) as Record<string, unknown> | null;
+      return new PaddleAdapter({
+        apiKey: secrets.api_key,
+        clientToken: keyId,
+        webhookSecret: secrets.webhook_secret,
+        mode,
+        baseUrl: config.PADDLE_API_BASE_URL,
+        timeoutMs: config.OUTBOUND_TIMEOUT_MS,
+        outboundAllowlist: config.OUTBOUND_PRIVATE_ALLOWLIST,
+        productIds: {
+          ...(typeof ids?.starter === 'string' ? { starter: ids.starter } : {}),
+          ...(typeof ids?.pro === 'string' ? { pro: ids.pro } : {}),
+        },
+        taxCategory: typeof settings.tax_category === 'string' ? settings.tax_category : null,
+        ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
+      });
+    }
     case 'fake':
       return config.NODE_ENV === 'production'
         ? null

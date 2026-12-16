@@ -66,6 +66,18 @@ function supportedOf(kind: ProviderKind): string[] | null {
 const methodOf = (settings: Record<string, unknown>) =>
   settings.method === 'card' || settings.method === 'upi' ? settings.method : null;
 
+/** ED-89: Paddle's tax category of our products (`saas` when not set). */
+const taxCategoryOf = (settings: Record<string, unknown>) =>
+  typeof settings.tax_category === 'string' ? settings.tax_category : 'saas';
+
+/** ED-89: the Paddle products of our two plans, once the connection test prepared them (else null). */
+function productIdsOf(settings: Record<string, unknown>): { starter: string; pro: string } | null {
+  const ids = settings.product_ids as Record<string, unknown> | undefined;
+  return typeof ids?.starter === 'string' && typeof ids.pro === 'string'
+    ? { starter: ids.starter, pro: ids.pro }
+    : null;
+}
+
 const COLUMNS =
   Prisma.raw(`id::text as id, kind, label, mode, status, key_id, secret_ciphertext, secret_hints, settings,
   last_tested_at, last_test_ok, last_test_error, created_at, created_by, updated_at, updated_by`);
@@ -133,6 +145,10 @@ export class OperatorPaymentsService {
           r.settings.method === 'card' || r.settings.method === 'upi' ? r.settings.method : null,
         // 0.8.2: the currencies a new checkout may go through it in (INR when never set)
         currencies: acceptedCurrencies(r.kind, r.settings),
+        // ED-89 (Paddle only): the tax category of its products and the products the connection test prepared
+        ...(r.kind === 'paddle'
+          ? { tax_category: taxCategoryOf(r.settings), product_ids: productIdsOf(r.settings) }
+          : {}),
       },
       webhook_url: this.webhookUrl(r.id),
       last_test: r.last_tested_at
@@ -305,7 +321,7 @@ export class OperatorPaymentsService {
     if (!this.addable(body.kind)) {
       throw new ApiProblem({
         code: 'provider-not-available',
-        detail: `${body.kind} is not available yet (phase 2). Razorpay, Cashfree and PayU can be added now.`,
+        detail: `${body.kind} is not available yet (phase 2). Razorpay, Cashfree, PayU and Paddle can be added now.`,
       });
     }
     this.validateCurrencies(body.kind, body.settings?.currencies);
@@ -466,11 +482,21 @@ export class OperatorPaymentsService {
     const result = adapter
       ? await adapter.testConnection()
       : { ok: false as const, error: 'This provider cannot be used yet.' };
+    // ED-89: a passing test may answer settings to keep (Paddle: the products of our plans it prepared); a new value
+    // also moves updated_at, so the api builds the adapter again with it
+    const learned = result.ok && result.settings ? result.settings : null;
+    const changed =
+      learned !== null &&
+      Object.entries(learned).some(
+        ([k, v]) => JSON.stringify(current.settings[k]) !== JSON.stringify(v),
+      );
     await operatorTx(this.db, async (trx) => {
       await trx.$executeRaw`
         update identity.payment_provider
            set last_tested_at = now(), last_test_ok = ${result.ok},
-               last_test_error = ${result.ok ? null : result.error.slice(0, 300)}
+               last_test_error = ${result.ok ? null : result.error.slice(0, 300)},
+               settings = case when ${changed} then settings || ${JSON.stringify(learned ?? {})}::jsonb else settings end,
+               updated_at = case when ${changed} then now() else updated_at end
          where id = ${id}::uuid`;
       await this.audit.record(
         {

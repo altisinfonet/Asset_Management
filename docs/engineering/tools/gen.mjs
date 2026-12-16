@@ -6832,6 +6832,89 @@ S_.Me.required.push('mfa_policy');
   doc.info.description += '\n\n## The customer\'s location (0.8.3)\nThe billing country is typed by the customer, so it is never the only evidence of where the customer is: the client address\'s country (when the checkout starts) and the card\'s issuing country (when it is paid) are recorded with the payment and its invoice. An Indian card or UPI places the customer in India: a payment not in INR is refunded in full and answered `409 payment-location-mismatch` (`GET /v1/plan` `location_refusal` says it afterwards too); a saved Indian card is never charged in another currency (`subscription.location_action`).';
 }
 // [PAY-LOCATION] END
+// [PADDLE] BEGIN - Paddle (Paddle Billing) as the Merchant of Record for customers outside India (0.8.3, ED-89,
+// INTERNATIONAL-PLAN step 4, plan decision 37). Additive only: the provider kind `paddle` in every enum of provider
+// kinds (responses: "Clients must accept values they do not know"; requests: one more value), new members of the card
+// subscription, the invoice list and the provider settings, and descriptions.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PADDLE] no operation ${id}`);
+  };
+  // ---- the kind `paddle` wherever the provider kinds are listed (each enum array once: some are shared)
+  const seen = new Set();
+  const walk = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node.enum) && node.enum.includes('payu') && node.enum.includes('cashfree') && !node.enum.includes('paddle')) {
+      const at = node.enum.indexOf('fake');
+      node.enum.splice(at >= 0 ? at : node.enum.length, 0, 'paddle');
+      if (typeof node.description === 'string' && node.description.includes('`payu`')) {
+        node.description = node.description.replace('`payu`', '`payu`, `paddle` (0.8.3, a Merchant of Record outside India)');
+      }
+    }
+    for (const v of Object.values(node)) walk(v);
+  };
+  walk(S_);
+  walk(doc.paths);
+  const MOR = 'Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer\'s local VAT or sales tax, and issues the invoice; our subscription follows its webhooks.';
+  // ---- the checkout: Paddle.js's overlay with the transaction
+  const pc = S_.ProviderCheckout;
+  pc.properties.provider.description += ` Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), \`Paddle.Environment.set('sandbox')\` when \`environment\` is \`sandbox\`, \`Paddle.Initialize({ token: key_id })\` and \`Paddle.Checkout.open({ transactionId: order_id })\`; after its \`checkout.completed\` event confirm with \`checkout_id\` (the server fetches the transaction from Paddle). ${MOR}`;
+  pc.properties.key_id.description = (pc.properties.key_id.description ?? '') + ' Paddle: the client-side token (public, `test_...` or `live_...`).';
+  pc.properties.order_id.description = (pc.properties.order_id.description ?? '') + ' Paddle: the transaction (`txn_...`) to open.';
+  pc.properties.environment.description = 'Cashfree (0.7.1) and Paddle (0.8.3): the environment of the provider account (`sandbox` for a test account): cashfree.js\'s `mode`, Paddle.js\'s `Paddle.Environment.set`. Absent for other providers.';
+  // ---- the card subscription billed by a Merchant of Record
+  const CS = S_.CardSubscription;
+  CS.properties.merchant_of_record = {
+    type: ['string', 'null'],
+    enum: ['paddle', null],
+    examples: [null],
+    description: `0.8.3: who bills the subscription. \`null\`: we do (our GST tax invoice; our renewals on the saved payment method). \`paddle\`: ${MOR} Its invoices are in the invoice list (\`issuer\`), Cancel and Change plan go through it (the change on the same subscription, prorated by Paddle with the next renewal), "Approve your renewal" does not apply (\`approval_required\` stays \`false\`): after a failed renewal the customer updates the payment method at \`update_payment_url\`. Clients must accept values they do not know.`,
+  };
+  CS.required.push('merchant_of_record');
+  CS.properties.update_payment_url.description = '0.8.3: for a subscription billed by a Merchant of Record (`merchant_of_record`) whose renewal failed (`past_due`, `grace`): the provider\'s page where the customer updates the payment method (a temporary link: fetch the plan again to get a fresh one). `null` otherwise.';
+  // ---- the invoice list: the Merchant of Record's invoices beside ours
+  const inv = S_.PlanInvoice;
+  inv.properties.issuer = en(['asset_tracker', 'paddle'], { description: '0.8.3: who issued the invoice. `asset_tracker`: our GST tax invoice or credit note. `paddle`: the Merchant of Record\'s invoice of a payment it took (its number, `amount` its total with the customer\'s local tax, `amount_taxable` our price before tax; our GST columns are 0, `supply_type` `export`: for us the sale to the Merchant of Record is an export of services; `place_of_supply` the customer\'s country as Paddle collected it). Its PDF (`url`) is fetched from the provider when asked; a refund of it is credited by the provider (`status` `credited`). Clients must accept values they do not know.' });
+  inv.required.push('issuer');
+  const invoices = opById('listOrganisationInvoices');
+  invoices.description += ' Since 0.8.3 also the invoices of the Merchant of Record (Paddle) for the payments it took (`issuer`), newest first with ours.';
+  const pdf = opById('downloadOrganisationInvoice');
+  pdf.description += ' Since 0.8.3 also the Merchant of Record\'s invoice of a payment (an `issuer: paddle` entry of the list: fetched from Paddle on each request).';
+  if (!pdf.responses['502']) {
+    pdf.responses['502'] = specificProblem('502', ['payment-provider-error'], 'The Merchant of Record\'s invoice could not be fetched from it (an `issuer: paddle` entry). Try again in a minute.');
+  }
+  const cancel = opById('cancelOrganisationSubscription');
+  cancel.description += ' **Merchant of Record** (0.8.3): a subscription billed by Paddle (`subscription.merchant_of_record`) is cancelled at Paddle first (at the end of the period); when Paddle refuses or cannot be reached nothing changes (`502`).';
+  if (!cancel.responses['502']) {
+    cancel.responses['502'] = specificProblem('502', ['payment-provider-error'], 'A subscription billed by the Merchant of Record (Paddle): Paddle refused the cancellation or could not be reached; nothing changed. Try again in a minute.');
+  }
+  // ---- the operator's provider settings (Paddle)
+  const PS = S_.PaymentProvider.properties.settings;
+  const TAX_CATEGORIES = ['saas', 'standard', 'digital-goods', 'software-programming-services'];
+  PS.properties.tax_category = { type: 'string', enum: TAX_CATEGORIES, examples: ['saas'], description: '0.8.3, Paddle only (absent for the others): the tax category of the two products Paddle sells (our Starter and Pro); `saas` when not set. It must be enabled on the Paddle account.' };
+  PS.properties.product_ids = { oneOf: [obj({ starter: str({ examples: ['pro_EXAMPLEonly0000000000000001'] }), pro: str({ examples: ['pro_EXAMPLEonly0000000000000002'] }) }, ['starter', 'pro']), { type: 'null' }], description: '0.8.3, Paddle only (absent for the others): the Paddle products of our two plans, prepared once by **Test connection** (found by our `custom_data` or created); `null` until then. Prices are never synchronised: each checkout carries our price list\'s price (a non-catalog price) for the plan\'s product.' };
+  for (const name of ['PaymentProviderCreate', 'PaymentProviderUpdate']) {
+    S_[name].properties.settings.properties.tax_category = { type: ['string', 'null'], enum: [...TAX_CATEGORIES, null], description: '0.8.3, Paddle only: the tax category of its products (`saas` when not set).' };
+  }
+  S_.PaymentProviderCreate.properties.secrets.description += ' Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination\'s secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`).';
+  for (const id of ['addOperatorPaymentProvider', 'testOperatorPaymentProvider']) {
+    const op = opById(id);
+    op.description += id === 'addOperatorPaymentProvider'
+      ? ' **Paddle** (0.8.3, ED-89): the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice).'
+      : ' **Paddle** (0.8.3): the test also prepares the two products of our plans at Paddle once (`settings.product_ids`).';
+  }
+  // ---- the checkout and the webhooks
+  for (const id of ['checkoutOrganisationPlan']) {
+    const op = opById(id);
+    op.description += ` **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India (the billing country, the client address's country, the card of the organisation's last payment) is refused before anything is recorded (\`409 payment-location-mismatch\`); Paddle's own country of the customer is checked again after the payment (refunded through Paddle and the subscription ended when it is India). Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once.`;
+  }
+  const wh = opById('receivePaymentWebhook');
+  wh.description += ' **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once.';
+  doc.info.description += '\n\n## Paddle, the Merchant of Record outside India (0.8.3)\nOutside India the operator can enable **Paddle** (provider kind `paddle`): Paddle sells to the customer, renews and retries the subscription, charges and files the local VAT or sales tax and issues the invoice. The checkout answers a Paddle transaction (`order_id`) to open with Paddle.js (`key_id` is the client-side token); `subscription.merchant_of_record` says who bills a subscription; the invoice list holds Paddle\'s invoices too (`issuer: paddle`, PDF through our API). Paddle is never offered for INR or to a customer the evidence places in India.';
+}
+// [PADDLE] END
 // [AUTH-REVIEW] BEGIN - the independent security review of 2026-12-16, authentication and sessions (0.8.2). Additive
 // only: an optional request body, a deprecated member (still sent), descriptions; and the tenant-isolation review of
 // the same day: the "admins" MFA policy counts location-scoped Administrators, and the org-only list names

@@ -57,6 +57,8 @@ export const ROUTING_COUNTRY = {
   planCurrencyFallback: 'XL',
   /** payment-location.e2e: the payer outside India (its currency the test currency XBD) */
   locationPaying: 'XM',
+  /** paddle.e2e (ED-89): the payer outside India paying Paddle (its currency the test currency XBA) */
+  paddle: 'XE',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);

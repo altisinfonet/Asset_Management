@@ -45,6 +45,10 @@ export {
   acceptedCurrencies,
   BUILT_KINDS,
   DEFAULT_ACCEPTED_CURRENCIES,
+  DEFAULT_MOR_CURRENCIES,
+  isMerchantOfRecord,
+  MERCHANT_OF_RECORD_KINDS,
+  PADDLE_CURRENCIES,
   lastFour,
   MANDATE_METHODS,
   type MandateMethod,
@@ -70,6 +74,14 @@ export {
 export { webhookSignature as cashfreeWebhookSignature } from './cashfree/signatures.js';
 export { PayuAdapter } from './adapters/payu.js';
 export { PayuApi, PayuError } from './payu/payu-api.js';
+export { PaddleAdapter } from './adapters/paddle.js';
+export {
+  PADDLE_API_VERSION,
+  PADDLE_BASE_URLS,
+  PaddleApi,
+  PaddleError,
+} from './paddle/paddle-api.js';
+export { signatureHeader as paddleSignatureHeader } from './paddle/signatures.js';
 export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';
 export {
   buildAdapter,

@@ -8,20 +8,82 @@ import { ApiProblem } from '../../platform/index.js';
  * Built: `razorpay` (recurring payments: a customer, an order with a token for the mandate, Razorpay Checkout,
  * subsequent payments on the token; NOT Razorpay Subscriptions), `cashfree` (Subscriptions with an ON_DEMAND plan: the
  * authorisation takes the first payment, we raise every renewal charge; `cashfree.ts`), `payu` (standing instructions:
- * hosted checkout by a form POST, our pre-debit notification and the debit on the mandate; `payu.ts`) and `fake`
- * (development, tests, the mock). Phase 2: `stripe` slots in by implementing this interface (see `phase2.ts`).
+ * hosted checkout by a form POST, our pre-debit notification and the debit on the mandate; `payu.ts`), `paddle`
+ * (ED-89: a MERCHANT OF RECORD for customers outside India: Paddle sells, runs the subscription and its renewals, and
+ * invoices with the local tax; our subscription follows its webhooks: `paddle.ts`, {@link MerchantOfRecord}) and
+ * `fake` (development, tests, the mock). Phase 2: `stripe` slots in by implementing this interface (see `phase2.ts`).
  */
 
-export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
+export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'paddle' | 'fake';
 export const PROVIDER_KINDS: readonly ProviderKind[] = [
   'razorpay',
   'stripe',
   'cashfree',
   'payu',
+  'paddle',
   'fake',
 ];
 /** The kinds an operator can add today; `fake` only outside production. */
-export const BUILT_KINDS: readonly ProviderKind[] = ['razorpay', 'cashfree', 'payu', 'fake'];
+export const BUILT_KINDS: readonly ProviderKind[] = [
+  'razorpay',
+  'cashfree',
+  'payu',
+  'paddle',
+  'fake',
+];
+
+/**
+ * ED-89: the kinds that are a MERCHANT OF RECORD: they sell to the customer themselves, run the subscription (renewals,
+ * retries, cancellation at their end), charge and file the customer's local VAT or sales tax, and issue the invoice.
+ * Our subscription is `billed_externally`: our renewal job never charges it, no GST invoice of ours is issued for its
+ * payments, and it follows the provider's webhooks. Never offered for INR or to a customer in India.
+ */
+export const MERCHANT_OF_RECORD_KINDS: readonly ProviderKind[] = ['paddle'];
+export const isMerchantOfRecord = (kind: ProviderKind): boolean =>
+  MERCHANT_OF_RECORD_KINDS.includes(kind);
+
+/**
+ * Paddle Billing's supported currencies (developer.paddle.com/concepts/sell/supported-currencies, the `currency_code`
+ * enum of https://developer.paddle.com/api-reference/transactions/create-transaction, read 2026-12-16: 33 codes)
+ * WITHOUT INR: a customer who pays in rupees is in India and pays our GST invoice (ED-89). Plus XBA, ISO 4217's
+ * "bond markets unit", which is never a customer's currency: the paddle e2e suite prices only it (as the other suites
+ * price XTS, XBB, XBC, XBD), so that its checkouts never take another suite's; a real Paddle refuses it.
+ */
+export const PADDLE_CURRENCIES: readonly string[] = [
+  'USD',
+  'EUR',
+  'GBP',
+  'JPY',
+  'AUD',
+  'CAD',
+  'CHF',
+  'HKD',
+  'SGD',
+  'SEK',
+  'ARS',
+  'BRL',
+  'CLP',
+  'CNY',
+  'COP',
+  'CZK',
+  'DKK',
+  'HUF',
+  'ILS',
+  'KRW',
+  'MXN',
+  'NOK',
+  'NZD',
+  'PEN',
+  'PLN',
+  'RUB',
+  'THB',
+  'TRY',
+  'TWD',
+  'UAH',
+  'VND',
+  'ZAR',
+  'XBA',
+];
 
 /** The credentials of a provider account: the public part is stored as is, the secrets encrypted. */
 export interface ProviderCredentials {
@@ -61,6 +123,7 @@ export const UPI_CURRENCY = 'INR';
  *    international currencies"); UPI and e-mandates INR only ("Only INR is supported").
  *  - Cashfree Subscriptions: INR (its plans and limits are in rupees; international cards pay in INR).
  *  - PayU standing instructions: INR ("Transaction currency is INR", SI on international cards).
+ *  - Paddle (ED-89, a Merchant of Record): its supported currencies except INR ({@link PADDLE_CURRENCIES}).
  *  - Stripe (phase 2, not built): any. The fake provider (development and tests): any.
  */
 export const PROVIDER_CURRENCY_SUPPORT: Readonly<Record<ProviderKind, readonly string[] | 'any'>> =
@@ -68,12 +131,19 @@ export const PROVIDER_CURRENCY_SUPPORT: Readonly<Record<ProviderKind, readonly s
     razorpay: 'any',
     cashfree: ['INR'],
     payu: ['INR'],
+    paddle: PADDLE_CURRENCIES,
     stripe: 'any',
     fake: 'any',
   };
 
 /** "Currencies accepted" of a provider the operator did not set: INR (the 0.7.x behaviour). */
 export const DEFAULT_ACCEPTED_CURRENCIES: readonly string[] = ['INR'];
+
+/**
+ * ED-89: "Currencies accepted" of a Merchant of Record the operator did not set: the currencies of the international
+ * plan's price list (INTERNATIONAL-PLAN 2.2: USD, EUR, GBP), never INR.
+ */
+export const DEFAULT_MOR_CURRENCIES: readonly string[] = ['USD', 'EUR', 'GBP'];
 
 export interface MandateTerms {
   /** The most one automatic charge may take (minor units). */
@@ -179,6 +249,64 @@ export interface ProviderPayment {
    * `card_country`), `IN` for UPI, an Indian card or account; null/absent when not named. Read with `international`.
    */
   cardCountry?: string | null;
+  /**
+   * ED-89 (a Merchant of Record): the customer's country as the provider collected it at its checkout (Paddle's
+   * address `country_code`): location evidence like the billing country; null/absent: not collected.
+   */
+  payerCountry?: string | null;
+  /** ED-89: the Merchant of Record's invoice number of this payment (Paddle's `invoice_number`). */
+  invoiceNumber?: string | null;
+  /** ED-89: what the Merchant of Record charged in all, its tax included (minor units; Paddle's `grand_total`). */
+  amountCharged?: number | null;
+  /**
+   * ED-89: a payment the Merchant of Record made on its own subscription (a renewal, a plan change): the subscription
+   * (`sub_...`), the period it pays (null: none, e.g. a one-off charge) and its origin; and OUR references the
+   * provider carries back (Paddle's `custom_data`).
+   */
+  external?: {
+    subscriptionId: string | null;
+    period: { start: Date; end: Date } | null;
+    origin: string | null;
+    customData: Record<string, string>;
+  } | null;
+}
+
+/** ED-89: a subscription as the Merchant of Record reports it NOW (always fetched before acting on a webhook). */
+export interface ExternalSubscription {
+  id: string;
+  status: 'active' | 'past_due' | 'paused' | 'canceled' | 'trialing';
+  currency: string | null;
+  /** The period paid for (null while paused or after it was cancelled). */
+  currentPeriod: { start: Date; end: Date } | null;
+  /** A cancellation is scheduled for the end of the period (`scheduled_change.action = cancel`). */
+  cancelScheduled: boolean;
+  /** A pause is scheduled for the end of the period. */
+  pauseScheduled: boolean;
+  customerId: string | null;
+  /** OUR references (the transaction's `custom_data`, copied to the subscription). */
+  customData: Record<string, string>;
+  /** The provider's page where the customer updates the payment method (temporary link), if any. */
+  updatePaymentUrl: string | null;
+}
+
+/** ED-89: what only a Merchant of Record does: its subscription is changed and cancelled through it. */
+export interface MerchantOfRecord {
+  fetchSubscription(id: string): Promise<ExternalSubscription>;
+  /** Cancel at the end of the paid period (`period_end`) or at once (`now`, e.g. a refused payment). */
+  cancelSubscription(id: string, when: 'period_end' | 'now'): Promise<void>;
+  /** Another plan or billing period on the same subscription (the provider prorates; ED-89). */
+  changeSubscription(
+    id: string,
+    change: {
+      plan: string;
+      interval: 'monthly' | 'yearly';
+      amount: number;
+      currency: string;
+      description: string;
+    },
+  ): Promise<ExternalSubscription>;
+  /** The provider's own invoice of a payment, as a PDF (Paddle: `GET /transactions/{id}/invoice`). */
+  invoicePdf(providerOrderId: string): Promise<Buffer>;
 }
 
 export interface ChargeRequest {
@@ -203,7 +331,7 @@ export type ChargeResult =
 export interface WebhookFact {
   eventId: string;
   event: string;
-  kind: 'payment' | 'mandate' | 'refund' | 'ignored';
+  kind: 'payment' | 'mandate' | 'refund' | 'subscription' | 'ignored';
   providerPaymentId: string | null;
   providerOrderId: string | null;
   tokenId: string | null;
@@ -222,6 +350,8 @@ export interface WebhookFact {
    * unless it names a refund we issued (`refundReference`), and it never changes a state.
    */
   signed?: boolean;
+  /** ED-89: for a `subscription` event, the Merchant of Record's subscription (`sub_...`); its state is fetched. */
+  subscriptionId?: string | null;
 }
 
 export interface RefundResult {
@@ -239,8 +369,15 @@ export interface PaymentProviderAdapter {
    * within this list.
    */
   supportedCurrencies(): readonly string[] | 'any';
-  /** Checks the credentials against the provider (a harmless authenticated read). */
-  testConnection(): Promise<{ ok: true } | { ok: false; error: string }>;
+  /**
+   * Checks the credentials against the provider (a harmless authenticated read). ED-89: a passing test may answer
+   * `settings` the provider row keeps (Paddle: the ids of the two products it prepared once, `product_ids`).
+   */
+  testConnection(): Promise<
+    { ok: true; settings?: Record<string, unknown> } | { ok: false; error: string }
+  >;
+  /** ED-89: present on a Merchant of Record only (Paddle). */
+  readonly merchantOfRecord?: MerchantOfRecord;
   /**
    * The methods the customer may choose for the first payment of a mandate, asked in OUR page before the checkout is
    * created (`CheckoutRequest.method`). Absent or empty: the provider's own checkout offers what it allows (no choice).
@@ -373,7 +510,12 @@ export function acceptedCurrencies(
 ): string[] {
   const raw = Array.isArray(settings?.currencies) ? settings.currencies : [];
   const set = raw.filter((c): c is string => typeof c === 'string' && CURRENCY_CODE.test(c));
-  const wanted = set.length > 0 ? set : DEFAULT_ACCEPTED_CURRENCIES;
+  const wanted =
+    set.length > 0
+      ? set
+      : isMerchantOfRecord(kind)
+        ? DEFAULT_MOR_CURRENCIES
+        : DEFAULT_ACCEPTED_CURRENCIES;
   const support = PROVIDER_CURRENCY_SUPPORT[kind];
   return [...new Set(wanted)].filter((c) => support === 'any' || support.includes(c));
 }

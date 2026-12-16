@@ -72,6 +72,9 @@ info:
     ## The customer's location (0.8.3)
     The billing country is typed by the customer, so it is never the only evidence of where the customer is: the client address's country (when the checkout starts) and the card's issuing country (when it is paid) are recorded with the payment and its invoice. An Indian card or UPI places the customer in India: a payment not in INR is refunded in full and answered `409 payment-location-mismatch` (`GET /v1/plan` `location_refusal` says it afterwards too); a saved Indian card is never charged in another currency (`subscription.location_action`).
 
+    ## Paddle, the Merchant of Record outside India (0.8.3)
+    Outside India the operator can enable **Paddle** (provider kind `paddle`): Paddle sells to the customer, renews and retries the subscription, charges and files the local VAT or sales tax and issues the invoice. The checkout answers a Paddle transaction (`order_id`) to open with Paddle.js (`key_id` is the client-side token); `subscription.merchant_of_record` says who bills a subscription; the invoice list holds Paddle's invoices too (`issuer: paddle`, PDF through our API). Paddle is never offered for INR or to a customer the evidence places in India.
+
     ## Invalid credentials (0.8.2)
     A request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; from one address, more than `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (120 by default) of them in a minute answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.
 
@@ -9608,7 +9611,7 @@ paths:
         - Billing
       operationId: receivePaymentWebhook
       summary: Payment provider webhook
-      description: "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted. Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`. Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU's refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a \"paid\" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`)."
+      description: "**Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted. Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`. Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU's refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a \"paid\" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`). **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once."
       security: []
       parameters:
         - name: providerId
@@ -25819,6 +25822,10 @@ paths:
                       currencies:
                         - INR
                         - USD
+                      tax_category: saas
+                      product_ids:
+                        starter: pro_EXAMPLEonly0000000000000001
+                        pro: pro_EXAMPLEonly0000000000000002
                     webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     last_test:
                       at: "2026-12-08T09:30:00Z"
@@ -25879,7 +25886,7 @@ paths:
         - Operator
       operationId: addOperatorPaymentProvider
       summary: Add a payment provider
-      description: "Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after."
+      description: "Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after. **Paddle** (0.8.3, ED-89): the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; \"Currencies accepted\" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice)."
       security:
         - operatorSession: []
       x-operator: true
@@ -25931,6 +25938,10 @@ paths:
                   currencies:
                     - INR
                     - USD
+                  tax_category: saas
+                  product_ids:
+                    starter: pro_EXAMPLEonly0000000000000001
+                    pro: pro_EXAMPLEonly0000000000000002
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26086,6 +26097,10 @@ paths:
                   currencies:
                     - INR
                     - USD
+                  tax_category: saas
+                  product_ids:
+                    starter: pro_EXAMPLEonly0000000000000001
+                    pro: pro_EXAMPLEonly0000000000000002
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26204,6 +26219,10 @@ paths:
                   currencies:
                     - INR
                     - USD
+                  tax_category: saas
+                  product_ids:
+                    starter: pro_EXAMPLEonly0000000000000001
+                    pro: pro_EXAMPLEonly0000000000000002
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26479,6 +26498,10 @@ paths:
                   currencies:
                     - INR
                     - USD
+                  tax_category: saas
+                  product_ids:
+                    starter: pro_EXAMPLEonly0000000000000001
+                    pro: pro_EXAMPLEonly0000000000000002
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26605,6 +26628,10 @@ paths:
                   currencies:
                     - INR
                     - USD
+                  tax_category: saas
+                  product_ids:
+                    starter: pro_EXAMPLEonly0000000000000001
+                    pro: pro_EXAMPLEonly0000000000000002
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26709,7 +26736,7 @@ paths:
         - Operator
       operationId: testOperatorPaymentProvider
       summary: Test the connection
-      description: Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused).
+      description: "Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused). **Paddle** (0.8.3): the test also prepares the two products of our plans at Paddle once (`settings.product_ids`)."
       security:
         - operatorSession: []
       x-operator: true
@@ -26748,6 +26775,10 @@ paths:
                   currencies:
                     - INR
                     - USD
+                  tax_category: saas
+                  product_ids:
+                    starter: pro_EXAMPLEonly0000000000000001
+                    pro: pro_EXAMPLEonly0000000000000002
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -29013,6 +29044,7 @@ paths:
                       phone_required: true
                   renewal_debit: refund_when_debited
                   location_action: null
+                  merchant_of_record: null
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29254,7 +29286,7 @@ paths:
         - Organisation
       operationId: checkoutOrganisationPlan
       summary: Move to a paid plan by card
-      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`)."
+      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India (the billing country, the client address's country, the card of the organisation's last payment) is refused before anything is recorded (`409 payment-location-mismatch`); Paddle's own country of the customer is checked again after the payment (refunded through Paddle and the subscription ended when it is India). Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -29389,6 +29421,7 @@ paths:
                       phone_required: true
                   renewal_debit: refund_when_debited
                   location_action: null
+                  merchant_of_record: null
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29679,6 +29712,7 @@ paths:
                       phone_required: true
                   renewal_debit: refund_when_debited
                   location_action: null
+                  merchant_of_record: null
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -29846,7 +29880,7 @@ paths:
         - Organisation
       operationId: listOrganisationInvoices
       summary: The GST invoices and credit notes
-      description: "OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`."
+      description: "OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`. Since 0.8.3 also the invoices of the Merchant of Record (Paddle) for the payments it took (`issuer`), newest first with ours."
       x-permission: organisation:manage
       responses:
         "200":
@@ -29889,6 +29923,7 @@ paths:
                     description: Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13)
                     issued_on: "2026-12-08"
                     original_invoice_id: 0193c1a0-aaf0-73fc-8017-79f5f323c31b
+                    issuer: asset_tracker
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -29912,7 +29947,7 @@ paths:
       description: |-
         The GST tax invoice or credit note as a PDF (A4), as stored when it was issued (rendered again from the issued details when the file is missing).
 
-        Requires permission `organisation:manage`.
+        Requires permission `organisation:manage`. Since 0.8.3 also the Merchant of Record's invoice of a payment (an `issuer: paddle` entry of the list: fetched from Paddle on each request).
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/Id"
@@ -29956,6 +29991,23 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: "The Merchant of Record's invoice could not be fetched from it (an `issuer: paddle` entry). Try again in a minute. Codes: `payment-provider-error`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/payment-provider-error
+                title: payment provider error
+                status: 502
+                code: payment-provider-error
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - payment-provider-error
       x-codeSamples:
         - lang: Shell
           label: curl
@@ -30098,6 +30150,7 @@ paths:
                       phone_required: true
                   renewal_debit: refund_when_debited
                   location_action: null
+                  merchant_of_record: null
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -30271,7 +30324,7 @@ paths:
         - Organisation
       operationId: cancelOrganisationSubscription
       summary: Cancel the card subscription at the end of the period
-      description: "Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription. A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1, AUDIT B.102)."
+      description: "Cancels the organisation's subscription at the end of the period paid for (ED-85): no renewal is asked for any more, the plan stays until `subscription.current_period_end`; then the grace (`BILLING_PAYMENT_GRACE_DAYS`, 7) and the Free limits; the saved payment method is cancelled at the provider at the end. Audited (`plan.subscription_cancelled`, and in the operator audit log). Choosing a plan again starts a new subscription. A renewal debit already under way is stopped at the provider where it still can be (Cashfree, PayU, before the debit); otherwise it is refunded in full when it comes and never starts a new period (`subscription.renewal_debit` says which; 0.8.1, AUDIT B.102). **Merchant of Record** (0.8.3): a subscription billed by Paddle (`subscription.merchant_of_record`) is cancelled at Paddle first (at the end of the period); when Paddle refuses or cannot be reached nothing changes (`502`)."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -30398,6 +30451,7 @@ paths:
                       phone_required: true
                   renewal_debit: refund_when_debited
                   location_action: null
+                  merchant_of_record: null
                 soft_limit:
                   assets_ceiling: 600
                   over_since: "2026-12-08T09:30:00Z"
@@ -30530,6 +30584,23 @@ paths:
           $ref: "#/components/responses/AppUpdateRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: "A subscription billed by the Merchant of Record (Paddle): Paddle refused the cancellation or could not be reached; nothing changed. Try again in a minute. Codes: `payment-provider-error`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/payment-provider-error
+                title: payment provider error
+                status: 502
+                code: payment-provider-error
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - payment-provider-error
       x-codeSamples:
         - lang: Shell
           label: curl
@@ -53825,8 +53896,9 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
-          description: "The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree`, `payu` (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`."
+          description: "The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree`, `payu`, `paddle` (0.8.3, a Merchant of Record outside India) (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`."
         subscription:
           oneOf:
             - $ref: "#/components/schemas/CardSubscription"
@@ -54861,13 +54933,14 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
-          description: "The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`."
+          description: "The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`. Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), `Paddle.Environment.set('sandbox')` when `environment` is `sandbox`, `Paddle.Initialize({ token: key_id })` and `Paddle.Checkout.open({ transactionId: order_id })`; after its `checkout.completed` event confirm with `checkout_id` (the server fetches the transaction from Paddle). Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks."
         key_id:
           type: string
           examples:
             - rzp_test_EXAMPLEonlyKeyId
-          description: "The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server."
+          description: "The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server. Paddle: the client-side token (public, `test_...` or `live_...`)."
         subscription_id:
           type: string
           pattern: ^sub_[A-Za-z0-9]{1,40}$
@@ -54947,7 +55020,7 @@ components:
             - "null"
           examples:
             - order_EXAMPLEonly0001
-          description: "The provider's order of this payment (Razorpay Checkout's `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits)."
+          description: "The provider's order of this payment (Razorpay Checkout's `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits). Paddle: the transaction (`txn_...`) to open."
         customer_id:
           type:
             - string
@@ -54968,7 +55041,7 @@ components:
           enum:
             - sandbox
             - production
-          description: "Cashfree only (0.7.1): the cashfree.js `mode` of the provider account (`sandbox` for a test account). Absent for other providers."
+          description: "Cashfree (0.7.1) and Paddle (0.8.3): the environment of the provider account (`sandbox` for a test account): cashfree.js's `mode`, Paddle.js's `Paddle.Environment.set`. Absent for other providers."
         amount:
           type: integer
           minimum: 1
@@ -55041,6 +55114,7 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
           description: The provider that takes this subscription's payments.
         subscription_id:
@@ -55102,7 +55176,7 @@ components:
             - "null"
           examples:
             - https://rzp.io/i/EXAMPLEonly
-          description: "Deprecated (0.7.0, ED-85; removal not before 2027-06-14): always `null`. Use `approval_required` and `POST /v1/plan/subscription/approve-renewal`."
+          description: "0.8.3: for a subscription billed by a Merchant of Record (`merchant_of_record`) whose renewal failed (`past_due`, `grace`): the provider's page where the customer updates the payment method (a temporary link: fetch the plan again to get a fresh one). `null` otherwise."
           deprecated: true
         current_period_start:
           type:
@@ -55189,6 +55263,16 @@ components:
           examples:
             - null
           description: "0.8.3: `card_issued_in_india`: the saved card was issued in India and the subscription is not in INR, so it is never charged automatically (a customer in India pays in rupees with GST): the renewal waits for the customer, who chooses India in Billing details and the plan again (in INR), or approves the renewal with a card issued outside India. `null` otherwise. Clients must accept values they do not know."
+        merchant_of_record:
+          type:
+            - string
+            - "null"
+          enum:
+            - paddle
+            - null
+          examples:
+            - null
+          description: "0.8.3: who bills the subscription. `null`: we do (our GST tax invoice; our renewals on the saved payment method). `paddle`: Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks. Its invoices are in the invoice list (`issuer`), Cancel and Change plan go through it (the change on the same subscription, prorated by Paddle with the next renewal), \"Approve your renewal\" does not apply (`approval_required` stays `false`): after a failed renewal the customer updates the payment method at `update_payment_url`. Clients must accept values they do not know."
       required:
         - provider
         - subscription_id
@@ -55211,6 +55295,7 @@ components:
         - payment_methods
         - payment_providers
         - location_action
+        - merchant_of_record
       description: "The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment."
     PlanSoftLimit:
       type: object
@@ -55395,6 +55480,12 @@ components:
             - "null"
           format: uuid
           description: "A credit note: the invoice it credits."
+        issuer:
+          type: string
+          enum:
+            - asset_tracker
+            - paddle
+          description: "0.8.3: who issued the invoice. `asset_tracker`: our GST tax invoice or credit note. `paddle`: the Merchant of Record's invoice of a payment it took (its number, `amount` its total with the customer's local tax, `amount_taxable` our price before tax; our GST columns are 0, `supply_type` `export`: for us the sale to the Merchant of Record is an export of services; `place_of_supply` the customer's country as Paddle collected it). Its PDF (`url`) is fetched from the provider when asked; a refund of it is credited by the provider (`status` `credited`). Clients must accept values they do not know."
       required:
         - id
         - subscription_id
@@ -55419,6 +55510,7 @@ components:
         - description
         - issued_on
         - original_invoice_id
+        - issuer
       description: One of OUR GST tax invoices (one per successful payment) or credit notes (a refund), numbered in a consecutive series per financial year (ED-85).
     PlanInvoiceList:
       type: object
@@ -55452,6 +55544,7 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
           description: "The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money)."
         subscription_id:
@@ -56920,6 +57013,7 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
           description: "The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money)."
         label:
@@ -56973,6 +57067,33 @@ components:
                 - - INR
                   - USD
               description: "0.8.2: \"Currencies accepted\": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind's `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`)."
+            tax_category:
+              type: string
+              enum:
+                - saas
+                - standard
+                - digital-goods
+                - software-programming-services
+              examples:
+                - saas
+              description: "0.8.3, Paddle only (absent for the others): the tax category of the two products Paddle sells (our Starter and Pro); `saas` when not set. It must be enabled on the Paddle account."
+            product_ids:
+              oneOf:
+                - type: object
+                  properties:
+                    starter:
+                      type: string
+                      examples:
+                        - pro_EXAMPLEonly0000000000000001
+                    pro:
+                      type: string
+                      examples:
+                        - pro_EXAMPLEonly0000000000000002
+                  required:
+                    - starter
+                    - pro
+                - type: "null"
+              description: "0.8.3, Paddle only (absent for the others): the Paddle products of our two plans, prepared once by **Test connection** (found by our `custom_data` or created); `null` until then. Prices are never synchronised: each checkout carries our price list's price (a non-catalog price) for the plan's product."
           required:
             - method
             - currencies
@@ -57064,6 +57185,7 @@ components:
                   - stripe
                   - cashfree
                   - payu
+                  - paddle
                   - fake
                 description: "The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money)."
               available:
@@ -57106,6 +57228,7 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
           description: "The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money)."
         label:
@@ -57128,7 +57251,7 @@ components:
             type: string
             minLength: 8
             maxLength: 500
-          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again."
+          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again. Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination's secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`)."
           examples:
             - key_secret: EXAMPLE-only-secret
               webhook_secret: EXAMPLE-only-webhook
@@ -57155,6 +57278,17 @@ components:
                 - - INR
                   - USD
               description: "0.8.2: \"Currencies accepted\": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind's `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`)."
+            tax_category:
+              type:
+                - string
+                - "null"
+              enum:
+                - saas
+                - standard
+                - digital-goods
+                - software-programming-services
+                - null
+              description: "0.8.3, Paddle only: the tax category of its products (`saas` when not set)."
           additionalProperties: false
         code:
           type: string
@@ -57189,7 +57323,7 @@ components:
             type: string
             minLength: 8
             maxLength: 500
-          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again."
+          description: "The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again. Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination's secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`)."
           examples:
             - key_secret: EXAMPLE-only-secret
               webhook_secret: EXAMPLE-only-webhook
@@ -57216,6 +57350,17 @@ components:
                 - - INR
                   - USD
               description: "0.8.2: \"Currencies accepted\": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind's `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`)."
+            tax_category:
+              type:
+                - string
+                - "null"
+              enum:
+                - saas
+                - standard
+                - digital-goods
+                - software-programming-services
+                - null
+              description: "0.8.3, Paddle only: the tax category of its products (`saas` when not set)."
           additionalProperties: false
           description: The settings to change; one left out keeps its value (0.8.2).
         code:
@@ -57435,6 +57580,7 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
         provider_label:
           type: string
@@ -57570,6 +57716,7 @@ components:
             - stripe
             - cashfree
             - payu
+            - paddle
             - fake
         label:
           type: string

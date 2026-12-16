@@ -6048,8 +6048,13 @@ section 6b (DIO-01..07).
   reports no card country).
 - **For the founder (FOUNDER-TODO):** the chartered accountant to confirm the rule; the monthly DB-IP download and
   `IP_COUNTRY_DB` on the servers; the console's location mismatches monthly.
-- **Verification:**
-VERIFICATION-PENDING
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28; API unit 1219 (37 of them
+  new: the decision table, the IP table); API e2e on a fresh Postgres 18, direct 1422/1422 and through PgBouncer
+  1422/1422, `assert-no-skips` clean (the pooled `razorpay.e2e` paid sign-up test failed once under load and passed
+  on the rerun of its chunk and alone); mock Playwright 1255 passed; `gen.mjs` (openapi current, additive only),
+  `gen-api-md --check`, `gen-dev-docs --check`, api-client `--check`, UI-API parity 0 problems, Redocly build,
+  migration classifier OK (0860: 10 expand), Prisma `db:pull` reproduces `schema.prisma`; `i18n-check` 0 problems,
+  `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks.
 
 ## C. Open items
 

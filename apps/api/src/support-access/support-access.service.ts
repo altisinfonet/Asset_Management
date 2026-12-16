@@ -24,6 +24,19 @@ import { type ActivityQuery, type GrantSupportAccessBody, SUPPORT_DURATIONS } fr
 
 /** How many grants and sessions Settings > Support access lists. */
 const GRANTS_SHOWN = 20;
+
+/**
+ * Support access is granted and revoked by an Administrator signed in to the web app (Settings > Support access), never
+ * with an API key or the phone app's sign-in (security review 2026-12-16, AUDIT B.109; like the data export, SR-02,
+ * ED-63): a leaked key with `organisation:manage` must not let our staff into the organisation, nor end their help.
+ */
+function refuseOtherCredentials(auth: AuthContext): void {
+  if (auth.method !== 'session') {
+    throw problem.forbidden(
+      'Support access is granted and revoked by an administrator signed in to the web app, not with an API key or the phone app.',
+    );
+  }
+}
 const SESSIONS_SHOWN = 50;
 
 interface GrantRow {
@@ -173,6 +186,7 @@ export class SupportAccessService {
    * organisation (a transaction-scoped advisory lock), so two Administrators never leave two grants in force.
    */
   grant(auth: AuthContext, body: GrantSupportAccessBody) {
+    refuseOtherCredentials(auth);
     return this.tx(auth, async (trx) => {
       await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`support-grant:${auth.tenantId}`}, 0))`;
       const previous = (await this.grants(trx, 'active'))[0] ?? null;
@@ -235,6 +249,7 @@ export class SupportAccessService {
    * control-plane rows first (the sessions stop working at once), then the organisation's half and its audit entry.
    */
   async revoke(auth: AuthContext, client: ClientInfo): Promise<void> {
+    refuseOtherCredentials(auth);
     const revoked = await this.identity.tx(async (itx) => {
       const grants = await itx.$queryRaw<Array<{ id: string }>>`
         update identity.support_grant_lookup set revoked_at = now()

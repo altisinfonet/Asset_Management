@@ -5249,14 +5249,14 @@ export interface paths {
         put?: never;
         /**
          * Grant support access
-         * @description Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`); never a support session.
+         * @description Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
          *
          *     Requires permission `organisation:manage`.
          */
         post: operations["grantSupportAccess"];
         /**
          * Revoke support access
-         * @description Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.
+         * @description Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force. Only an organisation-wide Administrator signed in to the web app (a browser session); an API key or the phone app's sign-in gets `403` (since 0.8.2).
          *
          *     Requires permission `organisation:manage`.
          */
@@ -45363,7 +45363,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing `organisation:manage` (also a location-scoped administrator), or not a browser session: an API key or the phone app's sign-in never grants support access. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["Unprocessable"];
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
@@ -45396,7 +45414,25 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
+            /** @description Missing `organisation:manage` (also a location-scoped administrator), or not a browser session: an API key or the phone app's sign-in never revokes support access. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description No grant is in force. Codes: `not-found`. */
             404: {
                 headers: {

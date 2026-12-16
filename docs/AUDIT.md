@@ -5904,6 +5904,68 @@ section 6b (DIO-01..07).
   `generate:check`, `ui-api-parity`, openapi.yaml regenerated identical); gitleaks on a clean archive of HEAD and
   over the branch commits: no leaks.
 
+### B.111 Security review: tenant isolation and authorisation (location administrators, support access, operator reset) - 2026-12-15 (unreleased, in 0.8.2)
+
+- **Source:** the independent security review of 2026-12-16, tenant isolation (credit: "independent security review
+  2026-12-16: tenant isolation"), on `main` at `783884fd`; each finding confirmed by the reviewer with a throwaway test
+  on a live stack. Its authentication findings and its file, webhook and import findings are fixed separately. Summary
+  table: [security-review-2026-12.md](engineering/security-review-2026-12.md) section 6b (TI-1 to TI-4).
+- **TI-1 (Medium) a location administrator received organisation-only notifications.** `usersWithPermission`
+  (`notifications/recipients.ts`) matched the role's raw permission list, so the Administrator role (`*`) assigned to
+  one site "held" `webhook:manage`, `organisation:manage` and `user:manage`; `keepInScope` filtered only assets,
+  accessories, consumables, models and licences. Confirmed: a location administrator got `webhook_endpoint.paused`
+  with the endpoint's full URL and its token, `user.account_deleted`, the plan notices and `support.session_started`,
+  in the bell and by e-mail. **Fix:** holders are resolved with `grantPermissions` and `permits`, the functions of
+  authorisation (a location-scoped grant never confers an `ORG_ONLY_PERMISSIONS` entry); `keepInScope` treats every
+  subject other than an asset, accessory or consumable (and a notification without a subject) as organisation-wide:
+  only org-wide users are told, plus the users the entry addresses PERSONALLY (resolvers built with `payloadUser` and
+  `loginOfPerson` are marked `personal`: the requester of their own export, the uploader of their own file); a type an
+  administrator re-addressed to roles is never personal. The `webhook_endpoint.paused` texts carry the host only
+  (`webhookHost`; the URL is also replaced by its host inside the last delivery error). **Tests:**
+  `test/isolation/notification-scope.e2e.test.ts`, the notification scope replay: a location administrator (`*` at
+  "In") and an org-wide Administrator (the witness); every entry of `NOTIFICATION_SUBSCRIPTIONS` has a case (the suite
+  fails for a new subscription without one): 8 organisation-only entries (webhook paused, the three plan notices,
+  account deleted, support session, model stock, licence expiry) and 4 about records at "Out" (consumable, accessory,
+  warranty, overdue loan) are published from real fixtures and relayed; the witness receives each, the location
+  administrator none (a consumable at "In" does reach them, the control); 9 personal entries are checked to be marked
+  `personal`; no mail of the run contains the webhook URL's token (made at run time); a type re-addressed to the
+  Administrator role reaches org-wide holders only. Before the fix 3 of its 5 tests failed (6 org-only types leaked,
+  the URL with its token in the title and body); after, 5/5. Unit (`notifications.test.ts`): holders of every
+  org-only permission exclude a location-scoped `*`; a site-boundable permission includes it; an organisation-wide
+  subject reaches a location-scoped user only when personal and never when re-addressed (failed before);
+  `webhookHost`.
+- **TI-2 (Low) an API key could grant and revoke support access.** Confirmed: a key with `organisation:manage` granted
+  `allow_changes` for 7 days (`201`) and revoked (`204`). **Fix:** `SupportAccessService.grant` and `revoke` refuse every
+  credential but a browser session (`refuseOtherCredentials`: API key, the phone app's sign-in, a support session) with
+  `403 forbidden`, like the data export (SR-02, ED-63). Contract (additive): the `403` problem documented on
+  `POST`/`DELETE /v1/settings/support-access` in `gen.mjs`, `openapi.yaml`, the api-client and the Postman collection
+  regenerated; parity 0 problems. Guide 24 says so. **Test:** `support-access.e2e.test.ts` "an API key or the phone app
+  never grants nor revokes support access" (before: the key's grant answered `201`; after: `403` for both credentials
+  and both methods, the web app's grant untouched).
+- **TI-3 (Low) `operator:reset` did not end the operator's live support sessions, and support authentication never
+  checked the operator account.** **Fix:** `resetOperatorAccount` ends the operator's open
+  `identity.support_session_lookup` rows in its transaction (as `disableOperatorAccount` does);
+  `SupportSessionService.lookup` joins `identity.operator_account` with `status = 'active'` (an unknown session for
+  the authentication: `401 support-session-ended`). Migration **0850** (expand: one grant): `app_identity` gets SELECT
+  of the columns `id` and `status` of `identity.operator_account`, nothing else; the role audit
+  (`IDENTITY_ROLE_PRIVILEGES.columns`) and `identity-role.e2e.test.ts` (id and status readable; password hash, TOTP
+  secret, email, name refused; no UPDATE) check it. **Test:** `support-access.e2e.test.ts` "operator:reset ends the
+  operator support sessions; a session of an operator no longer active is refused": before, the reset operator's
+  session still answered `200`; with only the reset fix, a session of an operator disabled directly in the table still
+  answered `200`; after both, `401`.
+- **TI-4 (Info) `app_user`'s grants on `identity.tenant_directory` (SELECT of every row, INSERT) and the plan columns of
+  `identity.tenant_plan`.** Every use was traced: pre-tenant resolution of a request, slug or job
+  (`ControlPlaneService`), the scheduler's and worker's fan-out over active organisations, `app.provision_tenant`
+  (security invoker), and the entitlements read by id outside a tenant transaction (rate limit, plan-limits check). A
+  narrower grant or a view limited to `app.tenant_id` would break them; no change, reasons in
+  [database-roles.md](engineering/database-roles.md).
+- **Not changed (founder decision):** a separate origin for the operator console; listed in section C with SR-16.
+- **Verification:** API e2e on an own stack (compose `-p atisofix`, ports 60025-60090, Postgres 18, PgBouncer, Mailpit,
+  MinIO, ClamAV): direct 1382/1382 (125 files); through PgBouncer 1382/1382 (595 s). API unit 1161/1161; `turbo lint
+  typecheck test build`: every task green but one web test that timed out under load (`imports.test.tsx`, passes alone;
+  no web change). Contract `--check`s, parity, i18n-check (with `ar`, 0 problems; no new translatable text), rtl-check,
+  migration classifier, `schema:lint` and role audit clean; gitleaks over the commits: no leaks.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -5915,6 +5977,7 @@ section 6b (DIO-01..07).
 | External bug report 2026-12-04, layout defaults to confirm: phone assets list as a table or cards (AT-037), tablet rail (AT-041), theme in the user menu on phones (AT-047) (B.68) | Low; defaults taken, options in the triage | Founder 👤 |
 | Snipe-IT importer: the founder run against a real Snipe-IT (M5 checklist 0.5.2); the dockerised Snipe-IT CI bench (evaluated, not built); two Snipe-IT instances in one organisation share `external_source = snipeit` on assets (B.69, ED-71) | The importer is tested against fixtures written from the public API reference only | Founder 👤 |
 | Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
+| The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it, together with the web CSP's `script-src` (SR-16) | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
 | Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |

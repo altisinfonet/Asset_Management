@@ -11851,7 +11851,7 @@
                 "support-access"
               ]
             },
-            "description": "Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`); never a support session.\n\nRequires permission `organisation:manage`.",
+            "description": "Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).\n\nRequires permission `organisation:manage`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"duration\": \"24h\",\n  \"level\": \"read_only\",\n  \"note\": \"HD-2291: labels print blank\"\n}",
@@ -11888,7 +11888,7 @@
                 "support-access"
               ]
             },
-            "description": "Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force.\n\nRequires permission `organisation:manage`."
+            "description": "Ends the grant in force at once, and with it every support session (their next request is `401 support-session-ended`). Audited (`support.access.revoked`). `404` when no grant is in force. Only an organisation-wide Administrator signed in to the web app (a browser session); an API key or the phone app's sign-in gets `403` (since 0.8.2).\n\nRequires permission `organisation:manage`."
           },
           "response": []
         },

@@ -301,7 +301,12 @@ export const IDENTITY_ROLE_PRIVILEGES: RolePrivileges = {
     // console, blind (INSERT only, like the security log)
     'identity.support_request_lookup': ['INSERT'],
   },
-  columns: { 'identity.tenant_directory': { UPDATE: ['status'] } },
+  columns: {
+    'identity.tenant_directory': { UPDATE: ['status'] },
+    // AUDIT B.109 (migration 0850): the authentication of a support session accepts it only while the operator who
+    // started it is active; the id and the status of the account, nothing else of it
+    'identity.operator_account': { SELECT: ['id', 'status'] },
+  },
 };
 
 /**

@@ -192,6 +192,23 @@ The independent security review of authentication and sessions of 2026-12-16 (AU
 - The local static servers: no open redirect through `--redirect-slash`; the website's server sends the security
   headers (anti-framing, nosniff, HSTS over HTTPS), documented for the production edge (ADR 0002).
 
+The independent security review of 2026-12-16, tenant isolation and authorisation (AUDIT B.111,
+[security-review-2026-12.md](engineering/security-review-2026-12.md) section 6d):
+
+- **A location administrator no longer receives organisation-only notifications** (Medium). An Administrator limited
+  to a site was told about paused webhooks (with the endpoint's full address, which can contain the receiver's
+  token), deleted accounts, the plan's payment, retention and storage notices and support sessions, in the bell and by
+  e-mail. The recipients are now decided as authorisation decides them: an organisation-only permission is held only
+  through an organisation-wide role, and news about anything that is not at a site goes to organisation-wide users
+  (and to the person it personally concerns) only, also when an administrator re-addresses a type to roles. The
+  "Webhook paused" notification names the receiving server only.
+- **An API key or the phone app can no longer grant or revoke support access** (Low): `POST` and `DELETE
+  /v1/settings/support-access` answer `403` unless the Administrator is signed in to the web app (documented in the
+  contract).
+- **`operator:reset` ends the operator's support sessions too** (Low), and a support session works only while the
+  operator who started it is active (migration 0850: the sign-in role reads the id and status of an operator account,
+  nothing else of it).
+
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 
 Step 2 of the international plan (plan decision 37): Hindi, Spanish, French and German.

@@ -91,6 +91,19 @@ async function loanOf(tx: Tx, assignmentId: string) {
   };
 }
 
+/**
+ * The host of a webhook endpoint's URL (`hooks.example.com`, with the port when it has one), never its path, query
+ * or user information: those can be the receiver's credential (AUDIT B.109).
+ */
+export const webhookHost = (url: string): string => {
+  try {
+    return new URL(url).host;
+  } catch {
+    // never stored (the column checks the scheme and the API parses the URL); never the address itself
+    return '';
+  }
+};
+
 /** Where a stock item opens in the web app. */
 const stockLink = (kind: 'accessory' | 'consumable', id: string): string =>
   `/stock/view?kind=${kind}&id=${encodeURIComponent(id)}`;
@@ -129,11 +142,15 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
         ? await tx.$queryRaw<Array<{ error: string | null }>>`
             select error from app.webhook_delivery where id = ${deliveryId}::uuid`
         : [];
+      // the host only: a webhook URL can carry a credential in its path or query (AUDIT B.109), and the
+      // notification is mailed and kept in the bell; the full address stays on the endpoint's page
+      const host = webhookHost(endpoint.url);
       return {
         vars: {
-          url: endpoint.url,
+          url: host,
           failures: endpoint.consecutive_failures,
-          ...(last?.error ? { error: last.error } : {}), // none: "unknown" per recipient
+          // none: "unknown" per recipient
+          ...(last?.error ? { error: last.error.split(endpoint.url).join(host) } : {}),
         },
         entity: { type: 'webhook_endpoint', id: endpoint.id },
         link: `/settings/webhooks/view?id=${encodeURIComponent(endpoint.id)}`,

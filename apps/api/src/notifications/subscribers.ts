@@ -49,13 +49,15 @@ export class NotificationSubscribers implements OnModuleInit {
     const described = await sub.describe(event, tx);
     if (!described) return;
     // M2-LOC-03 (ED-26): a location-scoped user is not told about things outside their scope,
-    // except the holder the event is about (their own check-out or loan)
+    // except the holder the event is about (their own check-out or loan); about a subject that is not
+    // location-bound, org-wide users and the users the entry addresses personally only (AUDIT B.109)
     const holderLogin = await loginOf(tx, event.payload.personId);
     const recipients = await keepInScope(
       tx,
       candidates,
       described.entity,
       new Set(holderLogin ? [holderLogin] : []),
+      new Set(!roles && sub.recipients.personal ? candidates : []),
     );
     if (recipients.length > 0) {
       await this.notifier.notify(tx, {

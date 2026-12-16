@@ -65,8 +65,27 @@ and what the founder has to provide.
 | Renewals | Our scheduler charges the saved card or UPI AutoPay (built) | The Merchant of Record renews; we follow its messages (webhooks) and update the plan |
 | Refunds | Operator console, our credit note (built) | Operator console, through the Merchant of Record |
 
-The customer sees one Plan and billing page either way; the difference is who issues the invoice. Stripe as a direct
-provider is no longer needed for customers abroad and stays "Coming soon".
+The customer sees one Plan and billing page either way; the difference is who issues the invoice.
+
+**Stripe: an option for later, not the first choice abroad** (founder 2026-12-16). Stripe stays "Coming soon" in the
+operator console; its adapter slot exists (ED-85). Before building it, two points must hold:
+
+- **Stripe only takes the money; we would be the seller.** We would register for, charge, invoice and file VAT or sales
+  tax wherever the law requires it (EU, UK, several US states, Australia, ...). Stripe Tax calculates the amounts; the
+  registrations and filings stay ours. Paddle, as Merchant of Record, does all of that itself. (Whether Stripe's own
+  Merchant of Record service is generally available must be checked when this is reconsidered.)
+- **Opening a Stripe account from India may not be possible:** Stripe India has accepted new Indian businesses by
+  invitation only since 2024 (to be checked on stripe.com/in at the time); many Indian companies use an entity abroad
+  (for example a US company through Stripe Atlas).
+
+When it makes sense: the company has an entity abroad, or large customers ask to pay by Stripe invoice. Until then
+Paddle is the route for customers outside India.
+
+| Customers | Provider | Who handles their tax |
+| --- | --- | --- |
+| India | Razorpay, Cashfree, PayU (built) | We do (GST, built) |
+| Abroad | Paddle (step 4) | Paddle |
+| Abroad, later and optional | Stripe | We do, with Stripe Tax |
 
 ### 2.5 Legal and compliance
 

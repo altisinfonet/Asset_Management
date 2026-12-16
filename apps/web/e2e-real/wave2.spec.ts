@@ -217,10 +217,10 @@ test('a consumable that falls below its minimum: a Low stock notification in the
   // the default for this type is a daily digest: ask for a mail right away, on the settings screen
   await page.goto('/account/notifications');
   // (a rerun finds it already set: nothing to save then)
-  const email = page.getByRole('combobox', { name: 'E-mail for Low stock' });
+  const email = page.getByRole('combobox', { name: 'Email for Low stock' });
   await expect(email).toBeVisible();
   if (!(await email.innerText()).includes('Right away')) {
-    await choose(page, 'E-mail for Low stock', 'Right away');
+    await choose(page, 'Email for Low stock', 'Right away');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Notification settings saved.').first()).toBeVisible();
   }

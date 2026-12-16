@@ -132,7 +132,7 @@ test.describe('Germany (de-DE)', () => {
     await page.goto('/de/pricing/');
     await expect(page.getByTestId('price-starter')).toHaveText('39 € pro Monat');
     expect(asked).toEqual(['DE']);
-    await expect(page.getByTestId('tax-note')).toContainText('lokale Steuern');
+    await expect(page.getByTestId('tax-note')).toContainText('ohne Steuern');
     expect(await violations(page)).toEqual([]);
   });
 });

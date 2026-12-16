@@ -55,6 +55,10 @@ export const ROUTING_COUNTRY = {
   planCurrencyDefault: 'XK',
   /** plan-currency.e2e: a country whose own currency (USD) has no price: the INR fallback */
   planCurrencyFallback: 'XL',
+  /** public-prices.e2e: the operator's exception (its currency the test currency XBB) */
+  publicPricesException: 'XE',
+  /** public-prices.e2e: a country whose own currency (USD) has no price (no rule may ever name it) */
+  publicPricesUnpriced: 'XF',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);
@@ -113,6 +117,45 @@ export async function addRoute(
       [providerId, rule.currency ?? null, rule.country],
     ],
   ]);
+}
+
+/** Advisory lock key of the operator's country currencies (`identity.billing_currency_rule`) in the e2e suites. */
+const CURRENCY_RULES_LOCK = 8_510_113;
+
+/**
+ * The country currencies (`identity.billing_currency_rule`) are ONE list for the deployment, like the routing rules,
+ * and `PUT /v1/operator/country-currencies` REPLACES it: prices.e2e reads the list and puts it back with its own
+ * exception, so a rule another suite added or removed in between was undone (plan-currency's XJ rule lost, AUDIT B.114).
+ * Every change of the list in the e2e suites (the API's read and put, a fixture's insert or delete) holds this lock.
+ */
+export async function withCurrencyRulesLock<T>(fn: () => Promise<T>): Promise<T> {
+  return withClient(env.migratorUrl!, async (c) => {
+    await c.query('select pg_advisory_lock($1)', [CURRENCY_RULES_LOCK]);
+    try {
+      return await fn();
+    } finally {
+      await c.query('select pg_advisory_unlock($1)', [CURRENCY_RULES_LOCK]);
+    }
+  });
+}
+
+/** Sets (`currency`) or removes (`null`) the suite's own country currency rules, under the lock. */
+export async function setCurrencyRules(rules: Array<[country: string, currency: string | null]>) {
+  await withCurrencyRulesLock(() =>
+    withClient(env.migratorUrl!, async (c) => {
+      for (const [country, currency] of rules) {
+        if (currency === null) {
+          await c.query('delete from identity.billing_currency_rule where country = $1', [country]);
+        } else {
+          await c.query(
+            `insert into identity.billing_currency_rule (country, currency, updated_by) values ($1, $2, 'test')
+             on conflict (country) do update set currency = excluded.currency`,
+            [country, currency],
+          );
+        }
+      }
+    }),
+  );
 }
 
 /**

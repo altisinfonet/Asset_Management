@@ -21,6 +21,7 @@ import {
   operatorCode,
   retireProvider,
   ROUTING_COUNTRY,
+  setCurrencyRules,
   signedInOperator,
 } from './support.js';
 
@@ -77,24 +78,18 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       });
       expect(priced.status, priced.raw).toBe(200);
       // the console-only server's default country pays in INR (its own currency, USD, would fall back to INR)
-      for (const [country, currency] of [
+      await setCurrencyRules([
         [PAYING, CUR],
         [DEFAULT, 'INR'],
-      ] as const) {
-        await ownerSql(
-          `insert into identity.billing_currency_rule (country, currency, updated_by) values ($1, $2, 'test')
-           on conflict (country) do update set currency = excluded.currency`,
-          [country, currency],
-        );
-      }
+      ]);
     });
 
     afterAll(async () => {
       for (const id of ownProviders) await retireProvider(id);
       await ownerSql(`delete from identity.plan_price where currency = $1`, [CUR]);
-      await ownerSql(`delete from identity.billing_currency_rule where country in ($1, $2)`, [
-        PAYING,
-        DEFAULT,
+      await setCurrencyRules([
+        [PAYING, null],
+        [DEFAULT, null],
       ]);
       await consoleApp?.close();
       await app?.close();

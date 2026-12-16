@@ -870,7 +870,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     );
     const refunds = fakeProviderControl.refunds.length;
     sent.length = 0;
-    const out = await app.get(UnfinishedSignupsSweep).run();
+    const out = await app.get(UnfinishedSignupsSweep).run(new Date(), { only: [subId] });
     const mine = out.find((o) => o.subscriptionId === `sub_${subId.replace(/-/g, '')}`);
     expect(mine).toMatchObject({ refund: 'refunded' });
     expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
@@ -889,7 +889,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       ),
     ).toBe(true);
     // a second run does nothing
-    const again = await app.get(UnfinishedSignupsSweep).run();
+    const again = await app.get(UnfinishedSignupsSweep).run(new Date(), { only: [subId] });
     expect(again.map((o) => o.subscriptionId)).not.toContain(mine!.subscriptionId);
     expect(fakeProviderControl.refunds.length).toBe(refunds + 1);
     // the console lists it as done

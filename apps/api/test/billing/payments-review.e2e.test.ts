@@ -210,6 +210,14 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
 
   const newEmail = (label: string) => `${label}-${uniq()}@review.example`;
 
+  /**
+   * The sweep of unfinished sign-ups 8 days ahead, for THIS row only. Unscoped, a clock moved 8 days ahead takes every
+   * paid creation of the shared database that is not claimed yet: prices.e2e's "Create an organisation" was paid and
+   * swept before its claim, and answered 400 payment-verification-failed (CI, 2026-12-16, PgBouncer; AUDIT B.114).
+   */
+  const sweepOnly = (subId: string) =>
+    app.get(UnfinishedSignupsSweep).run(new Date(Date.now() + 8 * DAY), { only: [subId] });
+
   /** A verified public sign-up whose link holder confirmed the password: its link token. */
   async function verifiedSignup(email: string): Promise<string> {
     const res = await new Client(app).post('/v1/signup', {
@@ -249,7 +257,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     expect(started.status).toBe('paid');
     const subId = started.status === 'paid' ? started.subscription.id : '';
     const [pay] = await paymentsOf(subId);
-    const swept = await app.get(UnfinishedSignupsSweep).run(new Date(Date.now() + 8 * DAY));
+    const swept = await sweepOnly(subId);
     expect(swept.find((s) => s.subscriptionId === `sub_${subId.replace(/-/g, '')}`)).toMatchObject({
       refund: 'refunded',
     });
@@ -299,7 +307,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     });
     const subId = started.status === 'paid' ? started.subscription.id : '';
     const [pay] = await paymentsOf(subId);
-    await app.get(UnfinishedSignupsSweep).run(new Date(Date.now() + 8 * DAY));
+    await sweepOnly(subId);
     const browser = new Client(app);
     const res = await browser.post('/v1/signup/checkout', {
       token,
@@ -336,7 +344,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     // a creation in progress claimed it: the sweep (even long after) leaves it alone
     const claimed = await engine.claimForCreation(subId);
     expect(claimed.id).toBe(subId);
-    const swept = await app.get(UnfinishedSignupsSweep).run(new Date(Date.now() + 8 * DAY));
+    const swept = await sweepOnly(subId);
     expect(swept.map((s) => s.subscriptionId)).not.toContain(`sub_${subId.replace(/-/g, '')}`);
     // a second claim while the first holds it is refused
     await expect(engine.claimForCreation(subId)).rejects.toMatchObject({
@@ -344,7 +352,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     });
     // released (the creation failed): the sweep takes it, and then neither a claim nor attach can use it
     await engine.releaseClaim(subId);
-    await app.get(UnfinishedSignupsSweep).run(new Date(Date.now() + 8 * DAY));
+    await sweepOnly(subId);
     await expect(engine.claimForCreation(subId)).rejects.toMatchObject({
       code: 'payment-verification-failed',
     });
@@ -356,6 +364,30 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
       (await ownerSql(`select tenant_id from identity.plan_subscription where id = $1`, [subId]))
         .rows[0].tenant_id,
     ).toBeNull();
+  });
+
+  it('1: a sweep limited to some rows (`only`) leaves every other paid creation alone, even 8 days ahead (AUDIT B.114)', async () => {
+    const paidCreation = async (label: string) => {
+      const email = newEmail(label);
+      const started = await engine.startCheckout({
+        owner: { kind: 'in_app', email, signupId: uuidv7() },
+        plan: 'starter',
+        interval: 'monthly',
+        payer: { name: 'Scoped', email },
+        customerName: label,
+        createdBy: `in_app:${email}`,
+      });
+      expect(started.status).toBe('paid');
+      return started.status === 'paid' ? started.subscription.id : '';
+    };
+    const swept = await paidCreation('rv-scope-swept');
+    const other = await paidCreation('rv-scope-other');
+    const out = await sweepOnly(swept);
+    expect(out.map((s) => s.subscriptionId)).toEqual([`sub_${swept.replace(/-/g, '')}`]);
+    // the other one (another suite's creation about to claim its payment) is still claimable
+    expect((await engine.claimForCreation(other)).id).toBe(other);
+    await engine.releaseClaim(other);
+    await sweepOnly(other);
   });
 
   // ------------------------------------------------------------- 2. unsigned bodies, rate limits
@@ -374,11 +406,13 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     ownProviders.push(added.body.id);
     const url = `/v1/billing/webhooks/${added.body.id}`;
     const statuses: number[] = [];
+    // fresh addresses: the per-address limit is counted in the shared throttle table, and fixed ones (203.0.113.70-75)
+    // reached it after six runs within one window (429, AUDIT B.114)
     for (let i = 0; i < 4; i++) {
       const res = await app.inject({
         method: 'POST',
         url,
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.${70 + i}` },
+        headers: { 'content-type': 'application/json', 'x-forwarded-for': freshIp() },
         payload: JSON.stringify({ junk: i, pad: 'x'.repeat(500) }),
       });
       observe('POST', url, res.statusCode);
@@ -388,7 +422,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
     const notice = await app.inject({
       method: 'POST',
       url,
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.75' },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': freshIp() },
       payload: JSON.stringify({
         action: 'refund',
         token: `atr${'0'.repeat(20)}`,

@@ -25,6 +25,7 @@ import {
   operatorCode,
   retireProvider,
   ROUTING_COUNTRY,
+  setCurrencyRules,
   signedInOperator,
 } from './support.js';
 
@@ -84,11 +85,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         code: operatorCode(creds, 0),
       });
       if (priced.status !== 200) throw new Error(`not priced: ${priced.raw}`);
-      await ownerSql(
-        `insert into identity.billing_currency_rule (country, currency, updated_by) values ($1, $2, 'test')
-         on conflict (country) do update set currency = excluded.currency`,
-        [COUNTRY, CUR],
-      );
+      // under the suites' lock: prices.e2e reads and replaces the whole list (AUDIT B.115)
+      await setCurrencyRules([[COUNTRY, CUR]]);
       const added = await op.post('/v1/operator/payment-providers', {
         kind: 'paddle',
         label: `Paddle test ${uniq()}`,
@@ -109,7 +107,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     afterAll(async () => {
       if (providerId) await retireProvider(providerId, { remove: true });
       await ownerSql(`delete from identity.plan_price where currency = $1`, [CUR]);
-      await ownerSql(`delete from identity.billing_currency_rule where country = $1`, [COUNTRY]);
+      await setCurrencyRules([[COUNTRY, null]]);
       vi.restoreAllMocks();
       await app?.close();
       await tenancy?.onModuleDestroy();

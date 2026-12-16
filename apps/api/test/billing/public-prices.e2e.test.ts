@@ -6,15 +6,18 @@ import { contractViolations } from '../support/contract-observer.js';
 import { mode } from '../support/db.js';
 import { check } from '../support/schema-check.js';
 import { Client, dbEnabled, freshIp, ownerSql, startApp } from '../auth/support.js';
+import { ROUTING_COUNTRY, setCurrencyRules } from './support.js';
 
 /**
  * The suite's own currency and "countries": the e2e files share one database and run side by side, so this suite
  * never prices a real currency (other suites pay in INR; their countries would move to USD, EUR or GBP once those had
- * prices). XBB is an ISO 4217 code for a bond-market unit nobody prices; XJ and XU are user-assigned country codes.
+ * prices). XBB is an ISO 4217 code for a bond-market unit nobody prices; the countries are user-assigned codes of the
+ * suites' one registry (AUDIT B.115: XJ was plan-currency's paying country too, and this suite's rule and its removal
+ * in afterAll took plan-currency's XJ -> XBC away while it ran).
  */
 const CUR = 'XBB';
-const EXCEPTION_COUNTRY = 'XJ';
-const UNPRICED_COUNTRY = 'XU';
+const EXCEPTION_COUNTRY = ROUTING_COUNTRY.publicPricesException;
+const UNPRICED_COUNTRY = ROUTING_COUNTRY.publicPricesUnpriced;
 const SITE = 'https://site.test';
 const LIMIT = 6;
 
@@ -43,18 +46,12 @@ describe.skipIf(!dbEnabled)(`the public price list (0.8.1; ${mode})`, () => {
        on conflict (plan_key, billing_interval, currency) do update set amount = excluded.amount`,
       [CUR],
     );
-    await ownerSql(
-      `insert into identity.billing_currency_rule (country, currency, updated_by) values ($1, $2, 'e2e')
-       on conflict (country) do update set currency = excluded.currency`,
-      [EXCEPTION_COUNTRY, CUR],
-    );
+    await setCurrencyRules([[EXCEPTION_COUNTRY, CUR]]);
   });
 
   afterAll(async () => {
     await ownerSql(`delete from identity.plan_price where currency = $1`, [CUR]);
-    await ownerSql(`delete from identity.billing_currency_rule where country = $1`, [
-      EXCEPTION_COUNTRY,
-    ]);
+    await setCurrencyRules([[EXCEPTION_COUNTRY, null]]);
     await app?.close();
     expect(contractViolations()).toEqual([]);
   });
@@ -115,11 +112,21 @@ describe.skipIf(!dbEnabled)(`the public price list (0.8.1; ${mode})`, () => {
   });
 
   it('is cached for 5 minutes with a weak ETag; If-None-Match answers 304 with no body', async () => {
-    const first = await get('/v1/public/prices?country=DE');
-    expect(first.headers['cache-control']).toBe('public, max-age=300');
-    const etag = String(first.headers.etag);
+    // the answer lists every priced currency, and the suites beside this one add and remove theirs (XTS, XBC): when
+    // the list changed between the two requests, the second has another tag and is answered in full; asked again
+    // (AUDIT B.115). An unchanged tag answered 200 still fails.
+    let first;
+    let etag = '';
+    let again;
+    for (let i = 0; i < 10; i++) {
+      first = await get('/v1/public/prices?country=DE');
+      etag = String(first.headers.etag);
+      again = await get('/v1/public/prices?country=DE', { 'if-none-match': etag });
+      if (again.status === 304 || again.headers.etag === etag) break;
+    }
+    expect(first!.headers['cache-control']).toBe('public, max-age=300');
     expect(etag).toMatch(/^W\/"[^"]+"$/);
-    const again = await get('/v1/public/prices?country=DE', { 'if-none-match': etag });
+    again = again!;
     expect(again.status).toBe(304);
     expect(again.raw).toBe('');
     expect(again.headers.etag).toBe(etag);

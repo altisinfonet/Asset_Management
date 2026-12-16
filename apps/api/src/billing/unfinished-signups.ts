@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { PLANS } from '../control-plane/index.js';
 import { IdentityDb } from '../identity/index.js';
+import { Prisma } from '../tenancy/index.js';
 import { mailDate, mailText } from '../mail/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { ProviderError, type ProviderKind } from './adapters/adapter.js';
@@ -57,10 +58,16 @@ export class UnfinishedSignupsSweep {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
-  async run(now: Date = new Date()): Promise<SweepOutcome[]> {
+  /**
+   * `only` limits the run to these subscriptions (row ids), like `runRenewals` and `expireCheckouts`: a run with a
+   * clock moved days ahead otherwise takes EVERY paid creation of the database that is not claimed yet, including one
+   * paid a moment ago whose creation is about to claim it (AUDIT B.115).
+   */
+  async run(now: Date = new Date(), opts: { only?: string[] } = {}): Promise<SweepOutcome[]> {
     const before = new Date(
       now.getTime() - this.config.BILLING_UNFINISHED_SIGNUP_DAYS * 86_400_000,
     );
+    const scope = opts.only ? Prisma.sql` and id = any(${opts.only}::uuid[])` : Prisma.empty;
     const candidates = await this.identity.tx(
       (itx) =>
         itx.$queryRaw<Candidate[]>`
@@ -68,7 +75,7 @@ export class UnfinishedSignupsSweep {
                  provider_kind, mandate_id::text as mandate_id, activated_at, created_by, customer_email
             from identity.plan_subscription
            where tenant_id is null and activated_at is not null and abandoned_at is null and activated_at < ${before}
-             and (claimed_at is null or claimed_at < now() - interval '1 hour')
+             and (claimed_at is null or claimed_at < now() - interval '1 hour') ${scope}
            order by activated_at
            limit 100`,
     );

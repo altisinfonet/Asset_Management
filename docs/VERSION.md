@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.2** (step 3 of the international plan: Arabic as beta with right-to-left layouts; the fixes of the three independent security reviews of 2026-12-16; amounts follow the regional format; the translators' English fixes; Settings > Organisation in four groups; Plan and billing for payers outside India). Tag `v0.8.2`; see the entry below for the commit.
+**Current version: 0.8.3** (the public documentation site; the customer's location from evidence: a customer in India always pays in rupees with GST; the billing e2e suites no longer interfere with each other). Tag `v0.8.3`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.3)
+## 0.8.3 - 2026-12-16 - The documentation site, the customer's location from evidence
 
 ### Added
 
@@ -88,6 +88,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - **Renewals:** a saved card issued in India on a plan not in INR is never charged automatically; the renewal waits
   for the customer ("Approve your renewal" says why, in six languages): set India and choose the plan again in rupees,
   or approve with a card issued outside India.
+
+### Fixed
+
+- **Billing e2e failures caused by suites sharing one database** (AUDIT B.115; tests and a test option only, nothing
+  changes for customers): CI on `main` failed once through PgBouncer in prices.e2e ("Create an organisation ... takes
+  provider_id": 400 payment-verification-failed). The cause: payments-review.e2e ran the sweep of unfinished sign-ups
+  with the clock 8 days ahead, and that sweep took every paid creation in the database that had not been claimed yet.
+  It took prices.e2e's creation between its payment and its claim. A paid public sign-up has the same gap between
+  payment and claim, which matches razorpay.e2e's paid sign-up failing once under load. The sweep now takes `only` (row ids, as the renewals and the checkout expiry already do),
+  and the tests sweep only their own rows. Four more cross-suite problems found while repeating the billing suites are
+  fixed too:
+  - public-prices.e2e used plan-currency.e2e's country XJ, so its rule and its cleanup removed plan-currency's rule;
+    it now has its own codes, XE and XF.
+  - prices.e2e reads the country currencies and replaces the whole list, which could undo another suite's change. That
+    read and replace, and every other suite's change to the list, now hold one lock.
+  - The ETag test of the public price list asks again when another suite changed the list between its two requests.
+  - payments-review's unsigned-PayU test uses fresh addresses: the fixed ones reached the per-address limit after six
+    runs.
 
 ## 0.8.2 - 2026-12-16 - Arabic, the security reviews' fixes, payers outside India
 

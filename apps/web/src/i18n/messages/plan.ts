@@ -106,6 +106,9 @@ export const planMessages = {
       taxNote: 'Prices are before tax.',
       taxNoteAbroad:
         'A payment in {currency} is made with a card issued outside India, without GST. To pay with an Indian card or UPI, choose India in Billing details and pay in rupees + GST.',
+      /** ED-89: Paddle, the Merchant of Record, adds the local tax and invoices. */
+      taxNotePaddle:
+        'Paddle, our reseller for customers outside India, adds your local VAT or sales tax at checkout and issues the invoice.',
       perMonth: '{amount} a month',
       perYear: '{amount} a year',
       perMonthEquivalent: 'That is {amount} a month',
@@ -125,6 +128,9 @@ export const planMessages = {
     },
     changeNote:
       'Changing plan starts a new subscription today; the unused days of the current one are not refunded.',
+    /** ED-89: a subscription billed by Paddle changes plan at Paddle (prorated). */
+    changeNotePaddle:
+      'Changing plan changes your Paddle subscription at once; Paddle charges or credits the difference with the next renewal.',
     // 0.7.1: a recurring payment carries one method, chosen before the payment page opens
     method: {
       legend: 'How do you want to pay?',
@@ -159,6 +165,9 @@ export const planMessages = {
       loadFailed:
         'The payment page could not be loaded. Check your connection, or allow checkout.razorpay.com and sdk.cashfree.com, and try again.',
       dismissed: 'The payment page was closed. Nothing was paid and your plan has not changed.',
+      /** ED-89: Paddle's overlay completed, the API has not seen the transaction completed yet. */
+      paddlePending:
+        'Paddle took your payment. Your plan changes as soon as Paddle confirms it, usually within a minute.',
       cashfree: {
         title: 'Complete the payment at Cashfree',
         body: "Cashfree's payment page opened in a new tab. Pay {amount} there and approve the saved payment method for the renewals (card or UPI AutoPay), then come back here.",
@@ -210,6 +219,10 @@ export const planMessages = {
       endsOn: 'Ends on {date}',
       cancelRequested:
         'The subscription is cancelled. Your plan stays until the end of the paid period; then the Free limits apply.',
+      /** ED-89: a subscription billed by Paddle, the Merchant of Record. */
+      paddle:
+        'Billed by Paddle, our reseller outside India: Paddle renews the plan and issues the invoices with your local tax.',
+      updatePayment: 'Update payment method',
       failed:
         'The last payment failed. The plan keeps working until {date}; then the Free limits apply.',
       failedNoDate:
@@ -247,10 +260,14 @@ export const planMessages = {
         invoice: 'PDF',
       },
       creditNote: 'Credit note',
+      /** ED-89: an invoice of the Merchant of Record. */
+      byPaddle: 'Issued by Paddle',
       cgst: 'CGST {amount}',
       sgst: 'SGST {amount}',
       igst: 'IGST {amount}',
       noTax: 'No GST (export)',
+      /** ED-89: the tax Paddle charged on its own invoice. */
+      paddleTax: 'Local tax {amount}',
       pdf: 'PDF',
       pdfLabel: 'Download {number} as a PDF',
       downloadFailed: 'The PDF could not be downloaded. Try again.',

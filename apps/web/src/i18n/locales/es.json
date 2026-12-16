@@ -4493,7 +4493,8 @@
       "stripe": "Stripe",
       "cashfree": "Cashfree",
       "payu": "PayU",
-      "fake": "Proveedor de prueba (sin dinero)"
+      "fake": "Proveedor de prueba (sin dinero)",
+      "paddle": "Paddle"
     },
     "modes": {
       "test": "Prueba",
@@ -4512,7 +4513,8 @@
       "key_secret": "Secreto de la clave",
       "webhook_secret": "Secreto del webhook",
       "secret_key": "Clave secreta",
-      "salt": "Salt"
+      "salt": "Salt",
+      "api_key": "Clave de API"
     },
     "columns": {
       "provider": "Proveedor",
@@ -4618,7 +4620,19 @@
       "copy": "Copiar",
       "copied": "Copiada",
       "testNow": "Probar conexión",
-      "close": "Listo"
+      "close": "Listo",
+      "paddleHint": "El Merchant of Record para clientes fuera de la India: Paddle vende el plan, lo renueva, cobra el IVA o el impuesto sobre las ventas local y emite la factura.",
+      "paddleToken": "Token del lado del cliente",
+      "paddleTokenHint": "En Paddle, Developer tools, Authentication: el token del lado del cliente (público: solo abre pagos). test_... es el sandbox, live_... producción.",
+      "paddleTokenInvalid": "Un token del lado del cliente de Paddle empieza por test_ o live_.",
+      "paddleSandbox": "Entorno: el sandbox de Paddle (no se mueve dinero).",
+      "paddleLive": "Entorno: producción de Paddle (pagos reales).",
+      "paddleApiKeyHint": "En Paddle, Developer tools, Authentication: una clave de API (pdl_sdbx_apikey_... o pdl_live_apikey_...). Se guarda cifrada; solo se vuelven a mostrar sus 4 últimos caracteres.",
+      "paddleNotificationSecret": "Secreto de notificaciones",
+      "paddleNotificationSecretHint": "En Paddle, Developer tools, Notifications: la clave secreta del destino de notificaciones (pdl_ntfset_...). Firma los webhooks. Se guarda cifrada.",
+      "paddleTaxCategory": "Categoría fiscal de los productos",
+      "paddleTaxCategoryHint": "La categoría fiscal de nuestros productos Starter y Pro en Paddle. SaaS es la adecuada; debe estar activada en la cuenta de Paddle.",
+      "paddleDoneDescription": "Queda desactivado hasta que lo actives. En Paddle, Developer tools, Notifications, pon esta URL como URL del destino de notificaciones (con los eventos de transaction, subscription y adjustment) y ejecuta Probar conexión: también prepara los productos Starter y Pro en Paddle. Después, actívalo."
     },
     "keysDialog": {
       "title": "Cambiar las claves de {name}",
@@ -4695,8 +4709,18 @@
       "otherPlaceholder": "Otra, por ejemplo AUD",
       "otherInvalid": "Tres letras, por ejemplo AUD.",
       "add": "Añadir",
-      "required": "Elija al menos una moneda."
-    }
+      "required": "Elija al menos una moneda.",
+      "hintPaddle": "Paddle vende a clientes fuera de la India en muchas monedas, nunca en INR (un cliente en la India paga nuestra factura con GST). Los nuevos pagos en otras monedas no ofrecen este proveedor.",
+      "notTaken": "{provider} no acepta {currency}."
+    },
+    "taxCategories": {
+      "saas": "SaaS",
+      "standard": "Estándar",
+      "digital-goods": "Bienes digitales",
+      "software-programming-services": "Servicios de programación de software"
+    },
+    "paddleProductsReady": "Productos preparados en Paddle",
+    "paddleProductsMissing": "Productos aún no preparados: ejecuta Probar conexión"
   },
   "operatorPrices": {
     "nav": "Precios",
@@ -6347,7 +6371,8 @@
       "auditRetention_one": "Registro de auditoría conservado durante {count} mes",
       "auditRetention_other": "Registro de auditoría conservado durante {count} meses",
       "switchInterval": "Pagar {interval}",
-      "auditRetention_many": "Registro de auditoría conservado durante {count} de meses"
+      "auditRetention_many": "Registro de auditoría conservado durante {count} de meses",
+      "taxNotePaddle": "Paddle, nuestro revendedor para clientes fuera de la India, añade el IVA o el impuesto sobre las ventas de tu país en el pago y emite la factura."
     },
     "interval": {
       "label": "Período de facturación",
@@ -6392,7 +6417,8 @@
       },
       "returnPending": "Su banco todavía no ha confirmado el pago. Su plan cambiará en cuanto lo haga; no necesita volver a pagar.",
       "returnFailed": "El pago no se completó, por lo que su plan no ha cambiado. Puede volver a intentarlo.",
-      "returnUnconfirmed": "No se pudo confirmar el pago."
+      "returnUnconfirmed": "No se pudo confirmar el pago.",
+      "paddlePending": "Paddle ha cobrado tu pago. Tu plan cambia en cuanto Paddle lo confirme, normalmente en menos de un minuto."
     },
     "subscription": {
       "title": "Suscripción con tarjeta",
@@ -6427,7 +6453,9 @@
       "renewalDebitRefund": "El pago de renovación ya estaba en curso y no se pudo detener. Si su banco lo cobra, se lo reembolsamos por completo con una nota de crédito; su plan termina igualmente al final del período pagado.",
       "renewalDebitRefunded": "El pago de renovación cobrado después de su cancelación se ha reembolsado por completo; la nota de crédito está en sus facturas.",
       "cancelConfirm": "Cancelar suscripción",
-      "cancelled": "La suscripción está cancelada. Su plan se mantiene hasta el final del período pagado."
+      "cancelled": "La suscripción está cancelada. Su plan se mantiene hasta el final del período pagado.",
+      "paddle": "Facturado por Paddle, nuestro revendedor fuera de la India: Paddle renueva el plan y emite las facturas con los impuestos de tu país.",
+      "updatePayment": "Actualizar el método de pago"
     },
     "invoices": {
       "title": "Facturas",
@@ -6453,7 +6481,9 @@
       "noTax": "Sin GST (exportación)",
       "pdf": "PDF",
       "pdfLabel": "Descargar {number} en PDF",
-      "downloadFailed": "No se pudo descargar el PDF. Vuelva a intentarlo."
+      "downloadFailed": "No se pudo descargar el PDF. Vuelva a intentarlo.",
+      "byPaddle": "Emitida por Paddle",
+      "paddleTax": "Impuesto local {amount}"
     },
     "billing": {
       "title": "Datos de facturación",
@@ -6546,7 +6576,8 @@
       "refusedCard": "Su tarjeta se emitió en la India, así que este plan se factura en la India en rupias con GST. Le hemos reembolsado el pago completo. Elija la India como país de facturación en Datos de facturación y vuelva a pagar.",
       "refusedLocated": "Sus datos de facturación o su conexión indican que está en la India, así que este plan se factura en la India en rupias con GST. Le hemos reembolsado el pago completo. Elija la India como país de facturación en Datos de facturación y vuelva a pagar.",
       "renewalCard": "Su tarjeta guardada se emitió en la India, así que este plan no se renueva en {currency}: en la India se factura en rupias con GST. Elija la India como país de facturación en Datos de facturación y vuelva a elegir su plan, o apruebe la renovación con una tarjeta emitida fuera de la India."
-    }
+    },
+    "changeNotePaddle": "Cambiar de plan cambia tu suscripción de Paddle al momento; Paddle cobra o abona la diferencia con la próxima renovación."
   },
   "signup": {
     "title": "Registrarse",
@@ -7212,7 +7243,7 @@
     "billing": {
       "payingCountry": "País del pagador",
       "payingCountryHint": "El país de quien paga el plan, por ejemplo, una sede central en el extranjero. Puede ser distinto del país de la organización.",
-      "exportNote": "Se añade GST cuando paga con una tarjeta o UPI de la India. Si paga con una tarjeta emitida fuera de la India, la factura es una exportación de servicios sin GST. No se añade su propio impuesto sobre las ventas ni el IVA.",
+      "exportNote": "Se añade GST cuando paga con una tarjeta o UPI de la India. Si paga con una tarjeta emitida fuera de la India, la factura es una exportación de servicios sin GST. Si paga a través de Paddle, Paddle añade su IVA o impuesto sobre las ventas local y emite la factura.",
       "postal": {
         "pin_code": "Código PIN",
         "zip_code": "Código ZIP",

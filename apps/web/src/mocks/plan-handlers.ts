@@ -52,6 +52,15 @@ import { startSession } from './handlers';
  *   ... "subscription": "renewing"                                           a renewal charge is in progress
  *   ... "subscription": "cancelled_in_debit"                                 cancelled while it was under way (AUDIT B.102)
  *   { "invoices": "none" | "error" }                                         no invoices / not reachable
+ *
+ * Paddle, the Merchant of Record outside India (ED-89):
+ *
+ *   { "plan": { "key": "starter", "provider": "paddle", "currency": "USD", "payingCountry": "US" } }
+ *                                     Starter billed by Paddle in USD (its invoices in the list, "Issued by Paddle")
+ *   { "plan": { "key": "free", "provider": "paddle", "currency": "USD", "payingCountry": "US" } }
+ *                                     Free: buying opens the mock Paddle overlay (src/mocks/razorpay.ts), then confirms
+ *   ... "subscription": "payment_failed"                                     Paddle retries: "Update payment method"
+ *   localStorage['at-mock-paddle'] = "pending"                               Paddle not confirmed yet (400 confirm)
  *   { "billing": "empty" }                                                   no billing details entered yet
  *
  * Plan quotas (ED-81): stored files and the audit retention of the plan.
@@ -96,7 +105,7 @@ export interface MockPlan {
   /** Placeholder checkout off (the production default without a provider). */
   noCheckout?: boolean;
   /** The payment provider (default the fake one, as in development); `noCheckout` means none. */
-  provider?: 'fake' | 'razorpay' | 'payu';
+  provider?: 'fake' | 'razorpay' | 'payu' | 'paddle';
   /** Razorpay: how often the card plan is paid (default monthly). */
   interval?: Interval;
   /** Razorpay: the state of the card subscription (default `paid` on a card plan). */
@@ -222,6 +231,8 @@ interface MockPlanState {
       renewal?: boolean;
       /** PayU (hosted checkout): what the mock "PayU page" answered. */
       hosted?: 'paid' | 'pending' | 'failed';
+      /** ED-89: a Paddle transaction (confirmed with the checkout id alone; the API fetches it from Paddle). */
+      paddle?: boolean;
       method?: 'card' | 'upi';
     }
   >;
@@ -553,7 +564,11 @@ export function planView(): OrganisationPlan {
     tax_note: currency === 'INR' ? 'gst' : 'before_tax',
     no_payment_option: plan.noPaymentOption === true && payment !== 'invoiced',
   } as const;
-  const razorpay = provider === 'razorpay' || provider === 'payu' || plan.noPaymentOption === true;
+  const razorpay =
+    provider === 'razorpay' ||
+    provider === 'payu' ||
+    provider === 'paddle' ||
+    plan.noPaymentOption === true;
   const subscription = razorpay && payment === 'card' ? cardSubscription(plan) : null;
   let contract: OrganisationPlan['contract'] =
     plan.contractStart || plan.contractEnd
@@ -664,10 +679,12 @@ function dayFrom(days: number): string {
 
 /** A real provider (Razorpay, or PayU's hosted checkout): prices, a provider checkout, a subscription. */
 const isOnline = (provider: OrganisationPlan['payment_provider']) =>
-  provider === 'razorpay' || provider === 'payu';
+  provider === 'razorpay' || provider === 'payu' || provider === 'paddle';
 /** 0.7.1: the methods the customer may choose before the payment page (none without a checkout). */
 function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
   if (plan.noCheckout) return [];
+  // ED-89: Paddle's own checkout offers its methods (no choice in our page)
+  if (plan.provider === 'paddle' && !plan.providers) return [];
   const methods = plan.providers?.[0]
     ? [...plan.providers[0].methods]
     : (plan.paymentMethods ?? ['card', 'upi']);
@@ -704,9 +721,11 @@ function providersOf(plan: MockPlan): MockProviderOption[] {
           ? 'Test payment provider'
           : kind === 'payu'
             ? 'PayU'
-            : kind === 'cashfree'
-              ? 'Cashfree Payments'
-              : 'Razorpay',
+            : kind === 'paddle'
+              ? 'Paddle'
+              : kind === 'cashfree'
+                ? 'Cashfree Payments'
+                : 'Razorpay',
       methods: methodsOf(plan),
       phone_required: phoneRequiredOf(plan),
     },
@@ -845,8 +864,33 @@ function pricesOf(plan: MockPlan, key: 'starter' | 'pro'): NonNullable<PlanOffer
 const CURRENT_SUBSCRIPTION = 'sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e01';
 /** MOCK: the provider account of the console that takes the payments (operator-payment-providers.ts). */
 const MOCK_PROVIDER_ID = '0190a6b2-0000-7000-8000-00000000fa01';
+/** MOCK: the console's Paddle account (operator-payment-providers.ts has the same id). */
+export const MOCK_PADDLE_PROVIDER_ID = '0190a6b2-0000-7000-8000-00000000fa14';
+/** MOCK: Paddle's page to update the payment method after a failed renewal (an example link). */
+const MOCK_PADDLE_UPDATE_URL =
+  'https://sandbox-buy.paddle.com/subscription/update?token=EXAMPLEonly';
 
+/**
+ * ED-89: the card subscription as the API answers it; one billed by Paddle (the Merchant of Record) is renewed and
+ * retried by Paddle: nothing to approve, the update link after a failed renewal, no next charge of ours.
+ */
 function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
+  const sub = ourCardSubscription(plan);
+  if (!sub || plan.provider !== 'paddle') return sub;
+  return {
+    ...sub,
+    provider: 'paddle',
+    merchant_of_record: 'paddle',
+    approval_required: false,
+    next_charge_on: null,
+    payment_methods: [],
+    payment_providers: [],
+    payment_method: sub.payment_method ? 'Visa ending 4242' : null,
+    update_payment_url: sub.payment_state === 'payment_failed' ? MOCK_PADDLE_UPDATE_URL : null,
+  };
+}
+
+function ourCardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
   const state = plan.subscription ?? 'paid';
   if (state === 'none' || (plan.key !== 'starter' && plan.key !== 'pro')) return null;
   const interval = plan.interval ?? 'monthly';
@@ -871,6 +915,7 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
     grace_ends_on: null,
     renewal_debit: null,
     location_action: plan.locationAction ? ('card_issued_in_india' as const) : null,
+    merchant_of_record: null,
   };
   switch (state) {
     case 'payment_failed':
@@ -1002,6 +1047,38 @@ function providerCheckout(
     },
   });
   const price = pricesOf(currentPlan(), key)[interval]?.amount ?? MOCK_PRICES[key][interval];
+  if (currentPlan().provider === 'paddle') {
+    // ED-89: a Paddle transaction at our price (Paddle adds the local tax); MOCK values only
+    const txn = `txn_examplemock${String(n).padStart(11, '0')}`;
+    save({
+      ...load(),
+      pending: {
+        ...(load().pending ?? {}),
+        [checkoutId]: { plan: key, interval, orderId: txn, paddle: true },
+      },
+    });
+    return {
+      provider: 'paddle',
+      provider_id: MOCK_PADDLE_PROVIDER_ID,
+      // MOCK: an example client-side token; the real one comes from the operator console
+      key_id: 'test_EXAMPLEonlyClientToken',
+      checkout_id: checkoutId,
+      order_id: txn,
+      customer_id: null,
+      recurring: true,
+      form: null,
+      environment: 'sandbox',
+      amount: price,
+      currency: currentPlan().currency ?? 'USD',
+      subscription_id: `sub_0193c1a0${String(n).padStart(24, '0')}`,
+      plan: key,
+      interval,
+      name: 'Asset Tracker',
+      description: `${DEFINITIONS[key].name} plan, ${interval}`,
+      prefill: { name, email, contact: null },
+      notes: { checkout_id: checkoutId, plan: key, interval },
+    };
+  }
   if (currentPlan().provider === 'payu') {
     // PayU (ED-85 phase 2): a hosted checkout by a form POST; MOCK values only (the real hash is made by the API)
     const txnid = `atEXAMPLEonly${String(n).padStart(4, '0')}`;
@@ -1079,6 +1156,16 @@ function unpriced(key: 'starter' | 'pro', interval: Interval): Response | null {
   });
 }
 
+/** MOCK: `localStorage['at-mock-paddle'] = "pending"`: Paddle has not completed the transaction yet. */
+export const MOCK_PADDLE_KEY = 'at-mock-paddle';
+function paddlePending(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(MOCK_PADDLE_KEY) === 'pending';
+  } catch {
+    return false;
+  }
+}
+
 /** Verifies the provider's answer of a payment (ED-85); the pending payment it paid for, or the `400`. */
 function verified(
   body: Body | null,
@@ -1092,7 +1179,10 @@ function verified(
       : Object.keys(pending).find((id) => pending[id]!.orderId === body?.razorpay_order_id);
   const payment = checkoutId ? pending[checkoutId] : undefined;
   // PayU: the API verified PayU's answer on the way back; the page confirms with the checkout id alone
-  const hostedPaid = payment?.hosted === 'paid' && body?.razorpay_payment_id === undefined;
+  // ED-89: Paddle too (the API fetches the transaction), unless the mock says Paddle has not finished it
+  const hostedPaid =
+    (payment?.hosted === 'paid' || (payment?.paddle === true && !paddlePending())) &&
+    body?.razorpay_payment_id === undefined;
   if (
     !payment ||
     (!hostedPaid &&
@@ -1171,6 +1261,7 @@ function mockInvoices(): Array<components['schemas']['PlanInvoice']> {
   const plan = currentPlan();
   const sub = cardSubscription(plan);
   if (!sub || load().invoices === 'none') return [];
+  if (sub.merchant_of_record === 'paddle') return paddleInvoices(plan, sub);
   const taxable =
     pricesOf(plan, sub.plan)[sub.interval]?.amount ?? MOCK_PRICES[sub.plan][sub.interval];
   const half = Math.round(taxable * (GST_RATE / 2));
@@ -1217,10 +1308,58 @@ function mockInvoices(): Array<components['schemas']['PlanInvoice']> {
       period_end: end,
       original_invoice_id: original,
       url: `/v1/plan/invoices/${id}/pdf`,
+      issuer: 'asset_tracker',
     };
   };
   const first = row(1, 'invoice', months * 30 + 16);
   return [row(2, 'invoice', 16), row(3, 'credit_note', months * 30 + 10, first.id), first];
+}
+
+/**
+ * ED-89: MOCK DATA: Paddle's invoices of a subscription it bills (its numbers, its total with a 20 % local tax on our
+ * price before tax; for us an export to the Merchant of Record), newest first.
+ */
+function paddleInvoices(
+  plan: MockPlan,
+  sub: NonNullable<OrganisationPlan['subscription']>,
+): Array<components['schemas']['PlanInvoice']> {
+  const taxable =
+    pricesOf(plan, sub.plan)[sub.interval]?.amount ?? MOCK_PRICES[sub.plan][sub.interval];
+  const months = sub.interval === 'yearly' ? 12 : 1;
+  const row = (n: number, issuedDaysAgo: number): components['schemas']['PlanInvoice'] => {
+    const issued = new Date(Date.now() - issuedDaysAgo * DAY);
+    const start = issued.toISOString().slice(0, 10);
+    const end = new Date(issued.getTime() + months * 30 * DAY).toISOString().slice(0, 10);
+    const id = `0193c1a0-0000-7000-8000-0000000002${String(n).padStart(2, '0')}`;
+    const total = taxable + Math.round(taxable * 0.2);
+    return {
+      id,
+      number: `2026-${String(10 + n).padStart(5, '0')}`,
+      kind: 'invoice',
+      subscription_id: sub.subscription_id,
+      status: 'paid',
+      amount: total,
+      amount_paid: total,
+      amount_taxable: taxable,
+      cgst: 0,
+      sgst: 0,
+      igst: 0,
+      tax_rate_percent: 0,
+      place_of_supply: plan.payingCountry ?? 'US',
+      supply_type: 'export',
+      currency: sub.currency ?? plan.currency ?? 'USD',
+      description: `${DEFINITIONS[sub.plan].name} plan, ${sub.interval} (${start} to ${end})`,
+      issued_on: start,
+      issued_at: issued.toISOString(),
+      paid_at: issued.toISOString(),
+      period_start: start,
+      period_end: end,
+      original_invoice_id: null,
+      url: `/v1/plan/invoices/${id}/pdf`,
+      issuer: 'paddle',
+    };
+  };
+  return [row(2, 16), row(1, months * 30 + 16)];
 }
 
 /** MOCK: a tiny one-page PDF standing in for an invoice. */
@@ -1605,6 +1744,16 @@ export const planHandlers: HttpHandler[] = [
           detail: 'Your organisation already pays for this plan.',
         });
       }
+      if (
+        plan.provider === 'paddle' &&
+        sub?.merchant_of_record === 'paddle' &&
+        sub.status === 'active' &&
+        !sub.cancel_at_period_end
+      ) {
+        // ED-89: the same Paddle subscription gets the other plan (Paddle prorates with the next renewal)
+        save({ ...load(), plan: { ...plan, key, interval, subscription: 'paid' } });
+        return HttpResponse.json(planView());
+      }
       const session = loadState().session;
       const user = session ? findUser(session.email) : undefined;
       return HttpResponse.json({
@@ -1650,6 +1799,20 @@ export const planHandlers: HttpHandler[] = [
           ...plan,
           subscription: 'paid',
           ...(paid.method ? { mandateMethod: paid.method } : {}),
+        },
+      });
+      return HttpResponse.json(planView());
+    }
+    if (plan.provider === 'paddle') {
+      // ED-89: a Paddle subscription: the plan, in the currency of the checkout
+      save({
+        ...load(),
+        plan: {
+          ...plan,
+          key: paid.plan,
+          payment: 'card',
+          interval: paid.interval,
+          subscription: 'paid',
         },
       });
       return HttpResponse.json(planView());

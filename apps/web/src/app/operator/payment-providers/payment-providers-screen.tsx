@@ -236,6 +236,16 @@ export function PaymentProvidersScreen() {
                 list: (p.settings.currencies ?? ['INR']).join(', '),
               })}
             </span>
+            {p.kind === 'paddle' ? (
+              // ED-89: the products of our plans, prepared at Paddle by Test connection
+              <span className="text-xs text-muted" data-testid="provider-paddle-products">
+                {t(
+                  p.settings.product_ids
+                    ? 'operatorPayments.paddleProductsReady'
+                    : 'operatorPayments.paddleProductsMissing',
+                )}
+              </span>
+            ) : null}
           </span>
         ),
       },

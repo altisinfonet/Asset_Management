@@ -4493,7 +4493,8 @@
       "stripe": "Stripe",
       "cashfree": "Cashfree",
       "payu": "PayU",
-      "fake": "Prestataire de test (aucun argent)"
+      "fake": "Prestataire de test (aucun argent)",
+      "paddle": "Paddle"
     },
     "modes": {
       "test": "Test",
@@ -4512,7 +4513,8 @@
       "key_secret": "Secret de la clé",
       "webhook_secret": "Secret du webhook",
       "secret_key": "Clé secrète",
-      "salt": "Salt"
+      "salt": "Salt",
+      "api_key": "Clé API"
     },
     "columns": {
       "provider": "Prestataire",
@@ -4618,7 +4620,19 @@
       "copy": "Copier",
       "copied": "Copié",
       "testNow": "Tester la connexion",
-      "close": "Terminé"
+      "close": "Terminé",
+      "paddleHint": "Le Merchant of Record pour les clients hors d’Inde : Paddle vend la formule, la renouvelle, facture la TVA ou la taxe de vente locale et émet la facture.",
+      "paddleToken": "Jeton côté client",
+      "paddleTokenHint": "Dans Paddle, Developer tools, Authentication : le jeton côté client (public : il ouvre seulement les paiements). test_... correspond au sandbox, live_... à la production.",
+      "paddleTokenInvalid": "Un jeton côté client Paddle commence par test_ ou live_.",
+      "paddleSandbox": "Environnement : le sandbox de Paddle (aucun argent ne circule).",
+      "paddleLive": "Environnement : production Paddle (paiements réels).",
+      "paddleApiKeyHint": "Dans Paddle, Developer tools, Authentication : une clé API (pdl_sdbx_apikey_... ou pdl_live_apikey_...). Elle est stockée chiffrée ; seuls ses 4 derniers caractères sont réaffichés.",
+      "paddleNotificationSecret": "Secret des notifications",
+      "paddleNotificationSecretHint": "Dans Paddle, Developer tools, Notifications : la clé secrète de la destination des notifications (pdl_ntfset_...). Elle signe les webhooks. Stockée chiffrée.",
+      "paddleTaxCategory": "Catégorie fiscale des produits",
+      "paddleTaxCategoryHint": "La catégorie fiscale de nos produits Starter et Pro chez Paddle. SaaS convient ; elle doit être activée sur le compte Paddle.",
+      "paddleDoneDescription": "Il reste désactivé jusqu’à ce que vous l’activiez. Dans Paddle, Developer tools, Notifications, indiquez cette URL comme URL de la destination des notifications (avec les événements transaction, subscription et adjustment), puis lancez le test de connexion : il prépare aussi les produits Starter et Pro chez Paddle. Activez-le ensuite."
     },
     "keysDialog": {
       "title": "Modifier les clés de {name}",
@@ -4695,8 +4709,18 @@
       "otherPlaceholder": "Autre, par exemple AUD",
       "otherInvalid": "Trois lettres, par exemple AUD.",
       "add": "Ajouter",
-      "required": "Choisissez au moins une devise."
-    }
+      "required": "Choisissez au moins une devise.",
+      "hintPaddle": "Paddle vend aux clients hors d’Inde dans de nombreuses devises, jamais en INR (un client en Inde paie notre facture avec GST). Ce prestataire n’est pas proposé pour les nouveaux paiements dans d’autres devises.",
+      "notTaken": "{provider} n’accepte pas {currency}."
+    },
+    "taxCategories": {
+      "saas": "SaaS",
+      "standard": "Standard",
+      "digital-goods": "Biens numériques",
+      "software-programming-services": "Services de programmation logicielle"
+    },
+    "paddleProductsReady": "Produits préparés chez Paddle",
+    "paddleProductsMissing": "Produits pas encore préparés : lancez le test de connexion"
   },
   "operatorPrices": {
     "nav": "Prix",
@@ -6347,7 +6371,8 @@
       "auditRetention_one": "Journal d'audit conservé pendant {count} mois",
       "auditRetention_other": "Journal d'audit conservé pendant {count} mois",
       "switchInterval": "Opter plutôt pour un paiement {interval}",
-      "auditRetention_many": "Journal d'audit conservé pendant {count} de mois"
+      "auditRetention_many": "Journal d'audit conservé pendant {count} de mois",
+      "taxNotePaddle": "Paddle, notre revendeur pour les clients hors d’Inde, ajoute votre TVA ou taxe de vente locale lors du paiement et émet la facture."
     },
     "interval": {
       "label": "Période de facturation",
@@ -6392,7 +6417,8 @@
       },
       "returnPending": "Votre banque n'a pas encore confirmé le paiement. Votre formule change dès qu'elle le fait ; vous n'avez pas besoin de payer à nouveau.",
       "returnFailed": "Le paiement n'a pas abouti, votre formule n'a donc pas changé. Vous pouvez réessayer.",
-      "returnUnconfirmed": "Impossible de confirmer le paiement."
+      "returnUnconfirmed": "Impossible de confirmer le paiement.",
+      "paddlePending": "Paddle a encaissé votre paiement. Votre formule change dès que Paddle le confirme, en général en moins d’une minute."
     },
     "subscription": {
       "title": "Abonnement par carte",
@@ -6427,7 +6453,9 @@
       "renewalDebitRefund": "Le paiement de renouvellement était déjà en cours et n'a pas pu être arrêté. Si votre banque le prélève, nous le remboursons intégralement avec un avoir ; votre formule prend tout de même fin à la fin de la période payée.",
       "renewalDebitRefunded": "Le paiement de renouvellement prélevé après votre résiliation a été remboursé intégralement ; l'avoir figure dans vos factures.",
       "cancelConfirm": "Annuler l'abonnement",
-      "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée."
+      "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée.",
+      "paddle": "Facturé par Paddle, notre revendeur hors d’Inde : Paddle renouvelle la formule et émet les factures avec vos taxes locales.",
+      "updatePayment": "Mettre à jour le moyen de paiement"
     },
     "invoices": {
       "title": "Factures",
@@ -6453,7 +6481,9 @@
       "noTax": "Sans GST (exportation)",
       "pdf": "PDF",
       "pdfLabel": "Télécharger {number} au format PDF",
-      "downloadFailed": "Impossible de télécharger le PDF. Réessayez."
+      "downloadFailed": "Impossible de télécharger le PDF. Réessayez.",
+      "byPaddle": "Émise par Paddle",
+      "paddleTax": "Taxe locale {amount}"
     },
     "billing": {
       "title": "Coordonnées de facturation",
@@ -6546,7 +6576,8 @@
       "refusedCard": "Votre carte a été émise en Inde : ce forfait est donc facturé en Inde, en roupies avec la GST. Nous avons remboursé l'intégralité du paiement. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et payez de nouveau.",
       "refusedLocated": "Vos coordonnées de facturation ou votre connexion vous situent en Inde : ce forfait est donc facturé en Inde, en roupies avec la GST. Nous avons remboursé l'intégralité du paiement. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et payez de nouveau.",
       "renewalCard": "Votre carte enregistrée a été émise en Inde : ce forfait ne se renouvelle donc pas en {currency}, car en Inde il est facturé en roupies avec la GST. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et choisissez de nouveau votre forfait, ou approuvez le renouvellement avec une carte émise hors d'Inde."
-    }
+    },
+    "changeNotePaddle": "Changer de formule modifie aussitôt votre abonnement Paddle ; Paddle facture ou crédite la différence lors du prochain renouvellement."
   },
   "signup": {
     "title": "Inscription",
@@ -7212,7 +7243,7 @@
     "billing": {
       "payingCountry": "Pays du payeur",
       "payingCountryHint": "Le pays de la personne ou de l'entité qui paie la formule, par exemple un siège social à l'étranger. Il peut différer du pays de l'organisation.",
-      "exportNote": "La GST est ajoutée lorsque vous payez avec une carte ou UPI d'Inde. Si vous payez avec une carte émise hors d'Inde, la facture correspond à une exportation de services sans GST. Votre propre taxe de vente ou TVA n'est pas ajoutée.",
+      "exportNote": "La GST est ajoutée lorsque vous payez avec une carte ou UPI d'Inde. Si vous payez avec une carte émise hors d'Inde, la facture correspond à une exportation de services sans GST. Si vous payez via Paddle, Paddle ajoute votre TVA ou taxe de vente locale et émet la facture.",
       "postal": {
         "pin_code": "Code PIN",
         "zip_code": "Code ZIP",

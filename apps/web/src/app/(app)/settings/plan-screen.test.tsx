@@ -999,3 +999,106 @@ describe('Settings > Plan and billing outside India (0.8.2)', () => {
     expect(screen.queryByRole('button', { name: /^(Upgrade to|Move to)/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Settings > Plan and billing through Paddle, the Merchant of Record (ED-89)', () => {
+  const PADDLE = {
+    provider: 'paddle',
+    assetsInUse: 10,
+    currency: 'USD',
+    payingCountry: 'US',
+    razorpayPrices: {
+      starter: { monthly: 10000, yearly: 100000 },
+      pro: { monthly: 30000, yearly: 300000 },
+    },
+  };
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+  });
+
+  it('the offers say Paddle adds the local tax; Upgrade opens the Paddle overlay, the plan changes once confirmed', async () => {
+    setMockPlan({ key: 'free', ...PADDLE });
+    seedSession();
+    const { container } = renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    const note = screen.getByTestId('plan-gst-note');
+    expect(note).toHaveTextContent(
+      'Prices are before tax. Paddle, our reseller for customers outside India, adds your local VAT or sales tax at checkout and issues the invoice.',
+    );
+    expect(note).not.toHaveTextContent('card issued outside India');
+    // Paddle's own checkout offers its methods: nothing to choose here
+    expect(screen.queryByTestId('payment-method-choice')).not.toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByTestId('plan-offer-starter')).getByRole('button', { name: /Upgrade/ }),
+    );
+    const summary = await screen.findByTestId('plan-merchant-of-record');
+    expect(summary).toHaveTextContent(
+      'Billed by Paddle, our reseller outside India: Paddle renews the plan and issues the invoices with your local tax.',
+    );
+    await expectNoA11yViolations(container);
+  });
+
+  it('Paddle has not confirmed yet: the plan stays and the customer is told it changes when Paddle confirms', async () => {
+    setMockPlan({ key: 'free', ...PADDLE });
+    window.localStorage.setItem('at-mock-paddle', 'pending');
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    await userEvent.click(
+      within(screen.getByTestId('plan-offer-starter')).getByRole('button', { name: /Upgrade/ }),
+    );
+    // the page asks the API again (2 s apart, 5 times) before saying so
+    expect(
+      await screen.findByText(
+        'Paddle took your payment. Your plan changes as soon as Paddle confirms it, usually within a minute.',
+        undefined,
+        { timeout: 15_000 },
+      ),
+    ).toBeVisible();
+    expect(screen.queryByTestId('plan-merchant-of-record')).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('a failed renewal: Paddle retries; no Pay now, the link to update the payment method at Paddle', async () => {
+    setMockPlan({ key: 'starter', subscription: 'payment_failed', ...PADDLE });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const failed = await screen.findByTestId('plan-payment-failed');
+    expect(within(failed).queryByRole('button', { name: 'Pay now' })).not.toBeInTheDocument();
+    const link = within(failed).getByRole('link', { name: 'Update payment method' });
+    expect(link).toHaveAttribute(
+      'href',
+      'https://sandbox-buy.paddle.com/subscription/update?token=EXAMPLEonly',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it("the invoice list shows Paddle's invoices, issued by Paddle with the local tax", async () => {
+    setMockPlan({ key: 'starter', ...PADDLE });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const summary = await screen.findByTestId('plan-current');
+    await userEvent.click(await within(summary).findByRole('button', { name: 'Show invoices' }));
+    const rows = await within(await screen.findByTestId('plan-invoices')).findAllByTestId(
+      'plan-invoice',
+    );
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByTestId('plan-invoice-issuer')).toHaveTextContent(
+      'Issued by Paddle',
+    );
+    expect(rows[0]).toHaveTextContent('$100');
+    expect(rows[0]).toHaveTextContent('$120');
+  });
+
+  it('change plan on a Paddle subscription answers the new plan at once (Paddle prorates)', async () => {
+    setMockPlan({ key: 'starter', ...PADDLE });
+    seedSession();
+    renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    await userEvent.click(
+      within(screen.getByTestId('plan-offer-pro')).getByRole('button', { name: /Upgrade/ }),
+    );
+    await waitFor(() => expect(screen.getByTestId('plan-current')).toHaveTextContent('Pro'));
+    expect(screen.getByTestId('plan-merchant-of-record')).toBeVisible();
+  });
+});

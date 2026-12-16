@@ -99,7 +99,7 @@ test.describe('Plan and billing outside India (0.8.2)', () => {
     await expect(page.getByText('UPI AutoPay')).toHaveCount(0);
     // Billing details: the founder's GST rule, not "outside India no GST"
     await expect(page.getByTestId('billing-export-note')).toHaveText(
-      'GST is added when you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services without GST. Your own sales tax or VAT is not added.',
+      'GST is added when you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services without GST. If you pay through Paddle, Paddle adds your local VAT or sales tax and issues the invoice.',
     );
     await settled(page);
     expect(await violations(page)).toEqual([]);
@@ -213,5 +213,99 @@ test.describe("Plan and billing: the customer's location (0.8.3)", () => {
     await settled(page);
     expect(await violations(page)).toEqual([]);
     await shot(page, 'plan-location-renewal');
+  });
+});
+
+test.describe('Plan and billing through Paddle, the Merchant of Record (ED-89)', () => {
+  const PADDLE = {
+    provider: 'paddle',
+    assetsInUse: 10,
+    currency: 'USD',
+    payingCountry: 'US',
+    razorpayPrices: USD_PRICES,
+  };
+
+  /** MOCK DATA: billing details of a payer in the United States. */
+  const US_BILLING = {
+    legal_name: 'Riverside Academy Inc.',
+    address_line1: '200 Main Street',
+    address_line2: null,
+    city: 'Springfield',
+    postal_code: '62701',
+    state_code: null,
+    country: 'US',
+    gstin: null,
+    region: 'IL',
+    tax_id_type: null,
+    tax_id: null,
+    email: 'accounts@riverside.example.org',
+    phone: null,
+    updated_at: '2026-12-01T10:00:00.000Z',
+  };
+
+  /** The light screenshots of the Paddle review (`PADDLE_SHOTS_DIR`), 1280 wide. */
+  async function paddleShot(page: Page, name: string): Promise<void> {
+    const dir = process.env.PADDLE_SHOTS_DIR;
+    if (!dir) return;
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await settled(page);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+  }
+
+  test('a USD customer buys through Paddle: the tax note, the overlay, then billed by Paddle with its invoices', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'free', ...PADDLE }, billing: US_BILLING });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-gst-note')).toHaveText(
+      'Prices are before tax. Paddle, our reseller for customers outside India, adds your local VAT or sales tax at checkout and issues the invoice.',
+    );
+    await expect(page.getByTestId('payment-method-choice')).toHaveCount(0);
+    await page
+      .getByTestId('plan-offer-starter')
+      .getByRole('button', { name: /Upgrade/ })
+      .click();
+    await expect(page.getByTestId('plan-merchant-of-record')).toHaveText(
+      'Billed by Paddle, our reseller outside India: Paddle renews the plan and issues the invoices with your local tax.',
+    );
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await paddleShot(page, 'plan-usd-paddle');
+    await page.getByRole('button', { name: 'Show invoices' }).click();
+    const rows = page.getByTestId('plan-invoices').getByTestId('plan-invoice');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().getByTestId('plan-invoice-issuer')).toHaveText('Issued by Paddle');
+    await expect(rows.first()).toContainText('$120');
+    await expect(rows.first()).toContainText('Local tax $20');
+    await expect(page.getByTestId('plan-change-note')).toHaveText(
+      'Changing plan changes your Paddle subscription at once; Paddle charges or credits the difference with the next renewal.',
+    );
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await paddleShot(page, 'invoices-paddle');
+    // its PDF downloads through our API like ours
+    const download = page.waitForEvent('download');
+    await rows
+      .first()
+      .getByRole('button', { name: /^Download .+ as a PDF$/ })
+      .click();
+    expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+  });
+
+  test('a failed renewal at Paddle: no Pay now, the link to update the payment method at Paddle', async ({
+    page,
+  }) => {
+    await mockPlan(page, { plan: { key: 'starter', subscription: 'payment_failed', ...PADDLE } });
+    await gotoApp(page, '/settings/plan');
+    const failed = page.getByTestId('plan-payment-failed');
+    await expect(failed.getByRole('link', { name: 'Update payment method' })).toHaveAttribute(
+      'href',
+      /^https:\/\/sandbox-buy\.paddle\.com\//,
+    );
+    await expect(failed.getByRole('button', { name: 'Pay now' })).toHaveCount(0);
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
   });
 });

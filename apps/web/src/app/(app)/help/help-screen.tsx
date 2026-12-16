@@ -6,8 +6,8 @@ import {
   SUPPORT_EMAIL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
-  guideUrl,
-  guidesIndexUrl,
+  helpGuideUrl,
+  helpGuidesIndexUrl,
 } from '@assettracker/schemas';
 import { BookOpen, CircleCheck, ExternalLink, LifeBuoy, Mail, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -24,7 +24,7 @@ import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
 import { routes } from '@/lib/routes';
-import { SITE_URL } from '@/lib/site-url';
+import { HELP_SITES } from '@/lib/site-url';
 import {
   SUPPORT_ACCESS_PERMISSION,
   WEB_APP_VERSION,
@@ -37,7 +37,8 @@ import {
 const linkClass = 'text-primary-text underline underline-offset-2';
 
 /**
- * Help and support (M6-TOPS-06, ED-83), opened from the user menu: the guides (links to the public website,
+ * Help and support (M6-TOPS-06, ED-83), opened from the user menu: the guides (links to the documentation site,
+ * `${NEXT_PUBLIC_DOCS_URL}/guides/<slug>/`, or while it is not set to the public website,
  * `${NEXT_PUBLIC_SITE_URL}/help/<slug>/`, opening in a new tab; the list is `GUIDES` of @assettracker/schemas), the
  * support address, the Contact support form (`POST /v1/support/requests`: a subject, a message of 10 to 5000 characters; the reference
  * and "We reply by email" on success) and what happens when support needs to look into the organisation's data
@@ -98,12 +99,16 @@ export function HelpScreen() {
           >
             {GUIDES.map((guide) => (
               <li key={guide.slug}>
-                <ExternalAnchor href={guideUrl(SITE_URL, guide.slug)}>{guide.title}</ExternalAnchor>
+                <ExternalAnchor href={helpGuideUrl(HELP_SITES, guide.slug)}>
+                  {guide.title}
+                </ExternalAnchor>
               </li>
             ))}
           </ul>
           <p className="text-base text-text">
-            <ExternalAnchor href={guidesIndexUrl(SITE_URL)}>{t('help.guides.all')}</ExternalAnchor>
+            <ExternalAnchor href={helpGuidesIndexUrl(HELP_SITES)}>
+              {t('help.guides.all')}
+            </ExternalAnchor>
           </p>
         </Section>
       </div>

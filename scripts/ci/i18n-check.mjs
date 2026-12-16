@@ -56,6 +56,13 @@ export const SETS = [
     exportName: 'en',
     dir: 'apps/site/src/i18n/locales',
   },
+  {
+    // the documentation site (apps/docs): its menus, search and labels; the guides themselves stay Markdown
+    name: 'docs',
+    source: 'apps/docs/src/i18n/messages/en.ts',
+    exportName: 'en',
+    dir: 'apps/docs/src/i18n/locales',
+  },
 ];
 
 const PLURAL_FORMS = ['zero', 'one', 'two', 'few', 'many', 'other'];

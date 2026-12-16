@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { appLinks, siteConfig } from '@site/config';
 import { Container, PageHeader, buttonClass } from '@/components/ui';
 import { getTranslator, type SiteLanguage } from '@/i18n';
+import { guidesHref } from '@/lib/docs-links';
 import { pageMetadata } from '@/lib/seo';
 
 export function contactMetadata(lang: SiteLanguage) {
@@ -15,7 +16,7 @@ export function contactMetadata(lang: SiteLanguage) {
 }
 
 export function ContactView({ lang }: { lang: SiteLanguage }) {
-  const { t, path } = getTranslator(lang);
+  const { t } = getTranslator(lang);
   const { supportEmail, companyName, contactAddress } = siteConfig;
   return (
     <>
@@ -71,7 +72,7 @@ export function ContactView({ lang }: { lang: SiteLanguage }) {
             </h2>
             <p className="mt-2 text-muted">{t('contact.guidesText')}</p>
             <p className="mt-4">
-              <Link href={path('/help/')} className={buttonClass('secondary')}>
+              <Link href={guidesHref(lang)} className={buttonClass('secondary')}>
                 {t('common.openGuides')}
               </Link>
             </p>

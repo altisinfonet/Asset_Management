@@ -1,0 +1,125 @@
+# What's new
+
+What changed in Asset Tracker, release by release, in plain words. Newest first. Changes for developers (the API) are
+in the [API changelog](../developers/changelog.md).
+
+<!-- docs-site:hide:start -->
+
+Repository note: this is the **customer** changelog, published on the documentation site at `/changelog/`
+(apps/docs, ADR 0013). It is written by hand, in the words of the user guides: what a person on the web or the phone
+notices, never audit numbers, decisions or endpoints. The release steps (docs/engineering/contributing.md, "Release")
+add an entry for every release a customer can see; the engineering history stays in docs/VERSION.md.
+
+<!-- docs-site:hide:end -->
+
+## 0.8.2 (16 December 2026)
+
+- **Arabic (beta).** The web app, the emails and the invoices can be shown in Arabic, written right to left. It is a
+  first draft until a native speaker has reviewed it, and your organisation sees it only once it is switched on.
+- **Paying from outside India.** Settings > Plan and billing says which currency your prices are in and why, shows
+  the tax sentence that fits that currency, and offers only the payment providers and methods that take it (UPI
+  AutoPay only in rupees).
+- **Amounts follow your regional format** everywhere: lists, reports, exports and invoices.
+- **Settings > Organisation is tidier**: four groups (About, Region and time, Defaults for people, Money), each with a
+  short hint, and Account > Preferences says that your own preferences apply only to you
+  ([Language and regional format](28-language-and-regional-format.md)).
+- Security fixes from three independent reviews.
+
+## 0.8.1 (15 December 2026)
+
+- **Hindi, Spanish, French and German (beta).** The web app, the phone app, the emails, the notifications and the
+  invoices in four more languages, each a first draft shown as beta until it is reviewed.
+- **The website in five languages**, and its prices are the ones the app charges, in your currency.
+- Invoices and credit notes print Hindi correctly.
+
+## 0.8.0 (15 December 2026)
+
+- **Your organisation's country, first day of the week and financial year.** Reports and depreciation follow them
+  ([Your organisation's country, week and financial year](27-country-week-and-financial-year.md)).
+- **Language and regional format** for the organisation and for each person: how dates and numbers are written, the
+  language of the screens and the emails
+  ([Language and regional format](28-language-and-regional-format.md)).
+- **Imports read other regions' dates and numbers**, and CSV exports are written in your format.
+- **Billing details for any country**, and you choose the payment provider at checkout.
+- Dates and numbers in the phone app follow the phone's region.
+
+## 0.7.2 (15 December 2026)
+
+- Paid sign-ups ask for a mobile number for the payment provider.
+- Refunds are handled by our team from the support console.
+
+## 0.7.1 (14 December 2026)
+
+- **Pay with Cashfree or PayU**, by card or UPI AutoPay, as well as Razorpay.
+
+## 0.7.0 (14 December 2026)
+
+- **Our own renewals and GST tax invoices.** Paid plans renew through the provider you chose, and every payment
+  gets a GST tax invoice to download ([Plans and billing](21-plans-and-billing.md)).
+
+## 0.6.9 (14 December 2026)
+
+- **Time zones.** The organisation's time zone decides what "today", "due today" and "overdue" mean and when the
+  daily emails arrive (about 08:00); each person can choose how times are shown to them
+  ([Time zones](26-time-zones.md)).
+- Imports and reports are faster.
+
+## 0.6.8 (11 December 2026)
+
+- **Contact support** emails reach the team again, and Help in the app links every guide.
+
+## 0.6.7 (11 December 2026)
+
+- **Help and support** on the web and the phone: the guides, the support address, and a message form whose answer
+  comes by email with a reference SR-... ([Get help and contact support](25-get-help.md)).
+- The public website, with the guides, pricing and security pages.
+
+## 0.6.6 (11 December 2026)
+
+- **Plan limits**: file storage, how long the audit log is kept, and fair limits for imports and exports per plan,
+  shown on Settings > Plan and billing.
+- **Let support look in**: an Administrator can let our team look at the organisation for 1 hour, 24 hours or 7 days,
+  read-only or with changes ([Let support look in](24-let-support-look-in.md)).
+
+## 0.6.5 (10 December 2026)
+
+- **Delete my account**, on the web and in the phone app, with 7 days to change your mind
+  ([Delete your account](23-delete-your-account.md)).
+
+## 0.6.3 (10 December 2026)
+
+- **Pay by card, UPI or net banking** for Starter and Pro, monthly or yearly, with a grace period when a renewal
+  fails and a short soft limit when you go over your plan.
+
+## 0.6.1 (9 December 2026)
+
+- **Plans**: Free, Starter, Pro and Enterprise, counted by active assets (retired, disposed and archived assets never
+  count), with Settings > Plan and billing ([Plans and billing](21-plans-and-billing.md)).
+- **Sign up yourself** and create an organisation on the Free plan ([Sign up](22-sign-up.md)).
+- The phone app opens straight on Sign in.
+
+## 0.5.5 (8 December 2026)
+
+- **API keys** with chosen permissions, and the developer documentation: everything you do on screen, a script can do
+  too ([API keys](19-api-keys.md), [Connect a script or another system](20-use-the-api.md)).
+
+## 0.5.4 (8 December 2026)
+
+- **Webhooks**: tell another system when something changes ([Webhooks](18-webhooks.md)).
+- **The audit log** screen: who changed what and when, with the before and after ([The audit log](17-audit-log.md)).
+
+## 0.5.3 (8 December 2026)
+
+- **Reports and the dashboard**: eleven standard reports, exported as CSV or Excel, and straight-line depreciation
+  ([Reports, the dashboard and book value](16-reports.md)).
+- **Move from Snipe-IT** with everything, history included, and run it again without duplicates
+  ([Move from Snipe-IT](15-migrate-from-snipe-it.md)).
+
+## 0.5.1 (7 December 2026)
+
+- **Software licences**: keys kept secret, seats for people and devices, expiry and warranty alerts
+  ([Software licences](14-software-licences.md)).
+- **The set-up guide** of the first sign-in, **export all your data** as one zip, and switching between
+  organisations ([Set up your organisation](12-set-up-your-organisation.md),
+  [Export all your data](13-export-all-your-data.md)).
+- **Scan with the camera** in the web app.

@@ -1,7 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GUIDES, GUIDES_EXCLUDED, guideUrl, guidesIndexUrl } from './guides.js';
+import {
+  GUIDES,
+  GUIDES_EXCLUDED,
+  guideUrl,
+  guidesIndexUrl,
+  helpGuideUrl,
+  helpGuidesIndexUrl,
+} from './guides.js';
 
 const GUIDES_DIR = path.resolve(import.meta.dirname, '../../../docs/guides');
 
@@ -40,5 +47,23 @@ describe('the guide list (Help in the web and phone apps)', () => {
     expect(guideUrl('http://localhost:3005', '03-print-and-apply-labels')).toBe(
       'http://localhost:3005/help/03-print-and-apply-labels/',
     );
+  });
+});
+
+describe('Help links with the documentation site (ADR 0013)', () => {
+  it('lead to the docs site when its address is set', () => {
+    const sites = { siteUrl: 'https://site.example', docsUrl: 'https://docs.site.example/' };
+    expect(helpGuidesIndexUrl(sites)).toBe('https://docs.site.example/guides/');
+    expect(helpGuideUrl(sites, '19-api-keys')).toBe(
+      'https://docs.site.example/guides/19-api-keys/',
+    );
+  });
+
+  it('fall back to the website when it is not set', () => {
+    for (const docsUrl of [undefined, '', '  ']) {
+      const sites = { siteUrl: 'https://site.example', docsUrl };
+      expect(helpGuidesIndexUrl(sites)).toBe('https://site.example/help/');
+      expect(helpGuideUrl(sites, '19-api-keys')).toBe('https://site.example/help/19-api-keys/');
+    }
   });
 });

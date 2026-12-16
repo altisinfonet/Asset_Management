@@ -75,8 +75,8 @@ as **Revoked**. An organisation can have at most 50 keys in use; revoke the ones
 
 ## How many requests a key may make
 
-All the keys of your organisation together may make a number of requests per minute (in the Cloud, 120 a minute
-for now). Every answer tells your script where it stands:
+All the keys of your organisation together may make a number of requests per minute (in the Cloud it depends on
+your plan: Free 60, Starter 120, Pro 600; see [Rate limits](../developers/rate-limits.md)). Every answer tells your script where it stands:
 
 | Header                | Meaning                                         |
 | --------------------- | ----------------------------------------------- |

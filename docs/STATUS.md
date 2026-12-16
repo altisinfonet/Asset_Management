@@ -1117,6 +1117,26 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.3) — the documentation site 🟡 (2026-12-16)
+
+- **Story:** M6-GTM-01 (public docs and pricing), second part: the developer docs published at launch (ED-76), the
+  founder's request of 2026-12-16. Decision [ADR 0013](adr/0013-documentation-site.md); verification
+  [AUDIT.md](AUDIT.md) B.113.
+- **Built:** `apps/docs`, a Next.js static export for `docs.<domain>` (settings `apps/docs/docs.config.ts`,
+  `NEXT_PUBLIC_DOCS_*`): the 27 customer guides by topic, the 11 developer pages (a new **Rate limits** page), the API
+  reference (Redoc over the public contract, 332 operations, curl samples, no "Try it"), a static list of every
+  operation, the customer changelog (`docs/guides/changelog.md`, kept by the release steps), the Postman collection
+  and the contract to download, Pagefind search (`/`, Ctrl K), six languages for the menus (Arabic right to left; the
+  pages English with a note), light and dark, 375 px, axe-clean, sitemap, robots, Open Graph, 404. Read from `docs/`
+  at build time; a unit test renders every page and checks every internal link and anchor.
+- **Links:** the website (`NEXT_PUBLIC_SITE_DOCS_URL`: "Docs" in the header and footer, guide links, `/help/...`
+  forwarding), the web Help page (`NEXT_PUBLIC_DOCS_URL`) and the phone's Help and support (`EXPO_PUBLIC_DOCS_URL`,
+  `CLOUD_DOCS_URL`) lead to it once set; empty, they keep the website's `/help/`.
+- **Run:** `pnpm --filter @assettracker/docs dev` (http://localhost:3006), or `build` then `serve`.
+- **Left:** the docs subdomain and its DNS record (👤 with the domain, F-03 / F-25), hosting (a static site behind the
+  edge on Coolify, ADR 0013), the founder's yes to leaving the operator console out, reviewed translations of the
+  guides.
+
 ### v0.8.2 — Arabic, the security reviews' fixes, payers outside India ✅ (2026-12-16)
 
 - **Step 3 of the international plan, part 1 (AUDIT B.106):** the web app, the website and the phone app mirror for a

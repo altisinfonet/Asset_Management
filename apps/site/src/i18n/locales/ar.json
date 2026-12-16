@@ -15,6 +15,7 @@
     "pricing": "الأسعار",
     "security": "الأمان",
     "help": "المساعدة",
+    "docs": "التوثيق",
     "contact": "اتصل بنا"
   },
   "theme": {
@@ -429,7 +430,10 @@
     "breadcrumb": "مسار التنقل",
     "moreGuides": "مزيد من الأدلة",
     "previous": "السابق: {title}",
-    "next": "التالي: {title}"
+    "next": "التالي: {title}",
+    "movedTitle": "انتقلت الأدلة",
+    "movedText": "أصبحت الأدلة الآن على موقع توثيق {product}، مع توثيق المطورين ومرجع API.",
+    "movedLink": "افتح الأدلة"
   },
   "contact": {
     "metaTitle": "اتصل بنا",

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { siteConfig } from '@site/config';
 import { Container, buttonClass } from '@/components/ui';
 import { getTranslator, LANGUAGE_NAMES, localePath, PREFIXED_LANGUAGES } from '@/i18n';
+import { guidesHref } from '@/lib/docs-links';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
@@ -39,7 +40,7 @@ export default function GlobalNotFound() {
               <Link href="/" className={buttonClass('primary')}>
                 {t('notFound.home')}
               </Link>
-              <Link href="/help/" className={buttonClass('secondary')}>
+              <Link href={guidesHref('en')} className={buttonClass('secondary')}>
                 {t('common.openGuides')}
               </Link>
             </div>

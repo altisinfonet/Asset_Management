@@ -347,6 +347,16 @@ The lawyer and the pictures take the longest.
         "DRAFT FOR THE LAWYER" pages with the structure and the facts of what the product does; every [bracket] is a
         question for you or the lawyer (refunds, retention periods, grievance officer, sub-processors, governing court).
   - [ ] Check the wording of the home, features, pricing and security pages (a "yes" or your changes is enough).
+- [ ] **Documentation site (built 2026-12-16, `apps/docs`, ADR 0013; look at it with `pnpm --filter
+      @assettracker/docs build` then `pnpm --filter @assettracker/docs serve`, http://localhost:3006)**. To publish it:
+  - [ ] **Choose its subdomain with the domain** (F-03, F-25): `docs.<domain>` is the plan. Then **add the DNS record**
+        (a `CNAME` or `A` record for `docs` pointing at the server or CDN that serves it, like the website) and I set
+        `NEXT_PUBLIC_DOCS_URL` (the docs' own address), `NEXT_PUBLIC_SITE_DOCS_URL` (the website then says "Docs" and
+        forwards its `/help/` pages), `NEXT_PUBLIC_DOCS_URL` of the web app and `CLOUD_DOCS_URL` of the phone app.
+  - [ ] **Say yes (or no) to leaving the operator console out** of the public API reference and Postman collection
+        (37 operations of our own staff's console; everything customers can call is published).
+  - [ ] Read the customer changelog (`/changelog/`, `docs/guides/changelog.md`): it is written in plain words for
+        customers from 0.5.1 on; tell me what to drop or reword.
 - [ ] **Acceptance session** at the end of each milestone: half a day to a day with real data (F-26).
 
 ## 6. Postponed (only if the Self-hosted edition is built)

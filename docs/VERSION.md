@@ -44,6 +44,33 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.3)
+
+### Added
+
+- **The documentation site** (`apps/docs`, `docs.<domain>`, ADR 0013, AUDIT B.113; M6-GTM-01): a static Next.js
+  export with the website's look (light, dark, System / Light / Dark, 375 px, axe-clean) that reads the Markdown of
+  `docs/guides` and `docs/developers` at build time: **User guides** by topic (27 guides in ten groups), **Developers**
+  (getting started, authentication, errors, pagination, idempotency, ETags, webhooks, the new **Rate limits** page,
+  deprecation policy, API changelog, the Postman collection to download), the **API reference** (Redoc 2.5.4 in the
+  brand's colours over the public contract: 332 operations with their curl samples; the operator console's 37 are not
+  published; no "Try it": it would need CORS on `/v1` for the docs' origin), a static list of every operation, and a
+  customer **Changelog** in plain words (`docs/guides/changelog.md`, kept by the release steps). Pagefind full-text
+  search (`/` or Ctrl K) on a static host; sidebar, "On this page", heading anchors, copy buttons on code, previous /
+  next, sitemap, robots, Open Graph, 404. Menus in English, Hindi, Spanish, French, German and Arabic (right to left;
+  the pages stay English with a note until reviewed translations exist). `pnpm --filter @assettracker/docs dev` on port
+  3006; `build` writes `apps/docs/out`.
+- **Links to the docs, off until the domain is chosen:** `NEXT_PUBLIC_SITE_DOCS_URL` (website: the header's "Docs",
+  the guide links, `/help/...` forwarding to `/guides/...`), `NEXT_PUBLIC_DOCS_URL` (web Help page),
+  `EXPO_PUBLIC_DOCS_URL` / `CLOUD_DOCS_URL` (phone Help and support). Empty: everything links the website's `/help/`
+  as before.
+
+### Changed
+
+- Developer docs: `authentication.md` and guide 19 give the per-plan rate limits (Free 60, Starter 120, Pro 600 a
+  minute) instead of "120 for now"; the developer README keeps its repository notes out of the public site.
+- CI: the i18n check has a `docs` set, the RTL check covers `apps/docs`, a new optional `docs-e2e` job.
+
 ## 0.8.2 - 2026-12-16 - Arabic, the security reviews' fixes, payers outside India
 
 Step 3 of the international plan (plan decision 37): the right-to-left groundwork for Arabic, then the Arabic

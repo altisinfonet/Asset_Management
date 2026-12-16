@@ -20,6 +20,7 @@ numbered `ED-nn` in [`../engineering/decisions.md`](../engineering/decisions.md)
 | [0010](0010-csv-xlsx-import.md)                              | CSV / XLSX import with a mandatory dry run (streaming parsers, stored rows, one job per batch, Google Admin preset) | PROPOSED, needs founder sign-off | 2026-11-24 | M2-IMP-01..07, M2-OPS-01 |
 | [0011](0011-loaner-pools.md)                                 | Loaner pools: a loan is an assignment with a pool, quick flows by scanning, once-per-state alerts | PROPOSED, needs founder sign-off | 2026-11-24 | M2-LOAN-01..04, M2-LIFE-09 |
 | [0012](0012-mobile-authentication.md)                        | Mobile authentication: authorization code + PKCE against the first-party sign-in, rotating refresh tokens, a phone is a session | PROPOSED, needs founder sign-off | 2026-12-01 | M3-AUTH-01, M3-MOB-04 |
+| [0013](0013-documentation-site.md)                          | The public documentation site: Next.js static export reading docs/ at build time, Redoc for the API reference, Pagefind search | PROPOSED, needs founder sign-off | 2026-12-16 | M6-GTM-01 |
 
 Status values: `PROPOSED` (written by Claude, waiting for the founder), `ACCEPTED`, `SUPERSEDED by
 ADR nnnn`, `REJECTED`. An accepted ADR is not edited except to fix mistakes or to mark it superseded;

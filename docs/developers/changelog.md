@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.4) - Paddle, the Merchant of Record outside India
+## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 
 369 operations (none added). All changes are additive.
 

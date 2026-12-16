@@ -12,6 +12,13 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.4 (16 December 2026)
+
+- **Paying from outside India through Paddle.** When the service goes live with Paddle, a customer outside India pays
+  in their own currency in Paddle's checkout. Paddle adds the local VAT or sales tax, issues the invoice and handles the
+  renewals. Paddle's invoices appear in Settings > Plan and billing, marked "Issued by Paddle". Customers in India keep
+  paying in rupees with GST.
+
 ## 0.8.3 (16 December 2026)
 
 - **The documentation site**: every user guide, the developer guides and the API reference in one place, with

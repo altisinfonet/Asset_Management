@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.3** (the public documentation site; the customer's location from evidence: a customer in India always pays in rupees with GST; the billing e2e suites no longer interfere with each other). Tag `v0.8.3`; see the entry below for the commit.
+**Current version: 0.8.4** (Paddle as the Merchant of Record for customers outside India, built without a Paddle account; the client's sandbox check is still to come). Tag `v0.8.4`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.4)
+## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 
 ### Added
 

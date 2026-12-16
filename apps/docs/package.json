@@ -1,6 +1,6 @@
 {
   "name": "@assettracker/docs",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "private": true,
   "description": "Public documentation site (Next.js 16 static export, docs.<domain>): the user guides of docs/guides, the developer docs of docs/developers, the API reference of docs/engineering/openapi.yaml (Redoc) and the customer changelog, with Pagefind search. Settings in docs.config.ts, texts in src/i18n",
   "scripts": {

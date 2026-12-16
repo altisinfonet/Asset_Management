@@ -268,6 +268,20 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
 - Every change is in the audit log (`operator.billing.provider_added`, `_updated`, `_keys_changed`, `_tested`,
   `_enabled`, `_disabled`, `_removed`, `operator.billing.routing_updated`), with the last 4 characters of a secret at
   most. Wrong authenticator codes count like failed sign-ins.
+- **Paddle** (since 0.8.4, ED-89; [payments.md section 11](payments.md#11-paddle-the-merchant-of-record-outside-india-084-ed-89)):
+  the **Merchant of Record** for customers outside India. Paddle sells to the customer, renews and retries the
+  subscription, adds and files the local VAT or sales tax and issues the invoice; nothing of it is charged by our
+  renewals and no GST invoice of ours is issued for it. **Add provider > Paddle**: the **Client-side token** (public;
+  `test_...` means the sandbox, `live_...` production: the environment follows from it), the **API key**, the
+  **Notification secret** (the secret key of the notification destination you create on Paddle's dashboard with the
+  webhook URL shown here) and the **Tax category** of its products (`saas` unless that category is not enabled on the
+  Paddle account). **Test connection** also prepares Paddle's two products (Starter, Pro) once; the row then says the
+  products are ready. **Currencies accepted**: USD, EUR and GBP when you tick nothing, any of Paddle's currencies,
+  never INR. For a paying country outside India Paddle is offered **first** to the customer (when a rule offers it),
+  in India never; a customer whose billing country, connection or last card says India is refused before paying.
+  **Refund...** of a Paddle payment creates a Paddle **adjustment**: it shows `pending` until Paddle approves it
+  (usually within minutes; the sandbox every ten minutes), then `processed` (or `failed` if Paddle rejected it), and
+  Paddle issues the credit note (no CN/... of ours). The dashboard set-up step by step is in payments.md section 11.
 
 ## 6d. Prices (0.8.0, ED-88)
 

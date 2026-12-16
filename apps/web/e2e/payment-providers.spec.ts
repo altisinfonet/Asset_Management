@@ -127,6 +127,58 @@ test('Add provider: PayU with its merchant key, salt and mode (ED-85 phase 2)', 
   await expect(page.getByText('EXAMPLEonlySalt0000000000000abcd')).toHaveCount(0);
 });
 
+test('Add provider: Paddle, the Merchant of Record outside India (ED-89): token, API key, notification secret, tax category', async ({
+  page,
+}, info) => {
+  await openPage(page);
+  // the seeded Paddle account: its currencies and its products prepared
+  const seeded = row(page, 'Paddle (sandbox)');
+  await expect(seeded.getByTestId('provider-currencies')).toHaveText('Currencies: USD, EUR, GBP');
+  await expect(seeded.getByTestId('provider-paddle-products')).toHaveText(
+    'Products prepared at Paddle',
+  );
+  await page.getByRole('button', { name: 'Add provider' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a payment provider' });
+  await dialog.getByRole('radio', { name: /Paddle/ }).check();
+  await expect(
+    dialog.getByText(/The Merchant of Record for customers outside India/),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel(/^Name in the console/).fill('Paddle (live)');
+  await dialog.getByLabel(/^Client-side token/).fill('live_EXAMPLEonlyClientToken');
+  await dialog.getByLabel(/^API key/).fill('pdl_live_apikey_EXAMPLEonly_x1y2');
+  await dialog.getByLabel(/^Notification secret/).fill('pdl_ntfset_EXAMPLEonly_n9z8');
+  await expect(dialog.getByTestId('paddle-environment')).toHaveText(
+    'Environment: Paddle production (real payments).',
+  );
+  await expect(dialog.getByLabel(/^API key/)).toHaveAttribute('type', 'password');
+  const currencies = dialog.getByTestId('provider-currencies-field');
+  await expect(currencies.getByRole('checkbox', { name: 'USD' })).toBeChecked();
+  await expect(currencies.getByRole('checkbox', { name: 'INR' })).toHaveCount(0);
+  await settled(page);
+  expect(await violations(page)).toEqual([]);
+  await shot(page, info, 'paddle-add-keys');
+  const paddleDir = process.env.PADDLE_SHOTS_DIR;
+  if (paddleDir) {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await settled(page);
+    await page.screenshot({ path: `${paddleDir}/add-provider-paddle.png` });
+  }
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await dialog.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
+  await dialog.getByRole('button', { name: 'Add provider' }).click();
+  const done = page.getByRole('dialog', { name: 'Paddle (live) was added' });
+  await expect(done.getByText(/Developer tools, Notifications/)).toBeVisible();
+  await done.getByRole('button', { name: 'Done' }).click();
+  const added = row(page, 'Paddle (live)');
+  await expect(added.getByText('•••• x1y2')).toBeVisible();
+  await expect(added.getByTestId('provider-paddle-products')).toHaveText(
+    'Products not prepared yet: run Test connection',
+  );
+  await expect(page.getByText('pdl_live_apikey_EXAMPLEonly_x1y2')).toHaveCount(0);
+});
+
 test('Add provider: Cashfree with its account mode, app id and secret key (ED-85, 0.7.1)', async ({
   page,
 }) => {

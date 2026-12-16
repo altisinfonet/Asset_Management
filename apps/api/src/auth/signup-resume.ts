@@ -21,7 +21,7 @@ export interface CreateOrganisationStepDto {
    */
   payment_providers: Array<{
     id: string | null;
-    kind: 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'fake';
+    kind: 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'paddle' | 'fake';
     label: string;
     methods: Array<'card' | 'upi'>;
     phone_required: boolean;

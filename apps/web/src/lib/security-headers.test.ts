@@ -23,7 +23,7 @@ describe('edge security headers (SR-11)', () => {
 
   it("let Razorpay Checkout work (ED-79): its payment frame, and its popups' opener", () => {
     const policy = EDGE_SECURITY_HEADERS['permissions-policy'];
-    expect(policy).toContain('payment=(self "https://api.razorpay.com")');
+    expect(policy).toContain('payment=(self "https://api.razorpay.com"');
     expect(policy).not.toContain('payment=()');
     // the rest stays off
     expect(policy).toContain('microphone=()');
@@ -40,6 +40,14 @@ describe('edge security headers (SR-11)', () => {
     expect(formAction).toBe(
       "form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in",
     );
+  });
+
+  it("let Paddle's overlay checkout pay (ED-89): its frames may use the Payment Request API", () => {
+    const policy = EDGE_SECURITY_HEADERS['permissions-policy'];
+    expect(policy).toContain('"https://buy.paddle.com" "https://sandbox-buy.paddle.com"');
+    // no script policy yet (SR-16): nothing that would block Paddle.js, and still no framing of the app
+    expect(EDGE_CSP).not.toContain('script-src');
+    expect(EDGE_CSP).toContain("frame-ancestors 'none'");
   });
 
   it("let Cashfree's subscription checkout open (ED-85): its form posts to Cashfree only", () => {

@@ -125,6 +125,76 @@ describe('Operator console: Payment providers (ED-85)', () => {
     expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonlySalt');
   });
 
+  it('adds a Paddle account (ED-89): the client-side token (its environment), API key, notification secret, tax category; USD, EUR and GBP', async () => {
+    const { container } = renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    // the seeded Paddle account: its currencies and its products prepared by the test
+    const seeded = row('Paddle (sandbox)');
+    expect(within(seeded).getByTestId('provider-currencies')).toHaveTextContent(
+      'Currencies: USD, EUR, GBP',
+    );
+    expect(within(seeded).getByTestId('provider-paddle-products')).toHaveTextContent(
+      'Products prepared at Paddle',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Paddle/ }));
+    expect(
+      within(dialog).getByText(/The Merchant of Record for customers outside India/),
+    ).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(within(dialog).getByLabelText(/^Name in the console/), 'Paddle (live)');
+    await userEvent.type(within(dialog).getByLabelText(/^Client-side token/), 'pk_not_a_token');
+    await userEvent.type(
+      within(dialog).getByLabelText(/^API key/),
+      'pdl_live_apikey_EXAMPLEonly_x1y2',
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Notification secret/),
+      'pdl_ntfset_EXAMPLEonly_n9z8',
+    );
+    // no card / UPI restriction for Paddle (its own checkout), its tax category instead
+    expect(within(dialog).queryByText('First payment by')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Tax category of the products')).toBeVisible();
+    // Currencies accepted: USD, EUR and GBP ticked, never INR
+    const currencies = within(dialog).getByTestId('provider-currencies-field');
+    expect(within(currencies).getByRole('checkbox', { name: 'USD' })).toBeChecked();
+    expect(within(currencies).getByRole('checkbox', { name: 'GBP' })).toBeChecked();
+    expect(within(currencies).queryByRole('checkbox', { name: 'INR' })).not.toBeInTheDocument();
+    await userEvent.type(within(currencies).getByLabelText('Another currency'), 'INR');
+    await userEvent.click(within(currencies).getByRole('button', { name: 'Add' }));
+    expect(within(currencies).getByText('Paddle does not take INR.')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(
+      within(dialog).getByText('A Paddle client-side token starts with test_ or live_.'),
+    ).toBeVisible();
+    await userEvent.clear(within(dialog).getByLabelText(/^Client-side token/));
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Client-side token/),
+      'live_EXAMPLEonlyClientToken',
+    );
+    expect(within(dialog).getByTestId('paddle-environment')).toHaveTextContent(
+      'Environment: Paddle production (real payments).',
+    );
+    expect(within(dialog).getByLabelText(/^API key/)).toHaveAttribute('type', 'password');
+    await expectNoA11yViolations(container);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(
+      await within(dialog).findByLabelText(/^Authenticator code/),
+      MOCK_OPERATOR.code,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add provider' }));
+    const done = await screen.findByRole('dialog', { name: 'Paddle (live) was added' });
+    expect(within(done).getByText(/Developer tools, Notifications/)).toBeVisible();
+    const added = row('Paddle (live)');
+    expect(within(added).getByText('Live')).toBeVisible();
+    expect(within(added).getByText('•••• x1y2')).toBeVisible();
+    expect(within(added).getByTestId('provider-paddle-products')).toHaveTextContent(
+      'Products not prepared yet: run Test connection',
+    );
+    expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonly_x1y2');
+  });
+
   it('adds a Razorpay provider in three steps, the authenticator code last; then shows the webhook URL', async () => {
     renderScreen();
     await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });

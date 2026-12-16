@@ -4386,7 +4386,8 @@
       "stripe": "Stripe",
       "cashfree": "Cashfree",
       "payu": "PayU",
-      "fake": "Testanbieter (kein Geld)"
+      "fake": "Testanbieter (kein Geld)",
+      "paddle": "Paddle"
     },
     "modes": {
       "test": "Test",
@@ -4405,7 +4406,8 @@
       "key_secret": "Key Secret",
       "webhook_secret": "Webhook-Secret",
       "secret_key": "Secret Key",
-      "salt": "Salt"
+      "salt": "Salt",
+      "api_key": "API-Schlüssel"
     },
     "columns": {
       "provider": "Anbieter",
@@ -4508,7 +4510,19 @@
       "copy": "Kopieren",
       "copied": "Kopiert",
       "testNow": "Verbindung testen",
-      "close": "Fertig"
+      "close": "Fertig",
+      "paddleHint": "Der Merchant of Record für Kunden außerhalb Indiens: Paddle verkauft den Tarif, verlängert ihn, berechnet die örtliche Umsatzsteuer und stellt die Rechnung aus.",
+      "paddleToken": "Clientseitiges Token",
+      "paddleTokenHint": "In Paddle unter Developer tools, Authentication: das clientseitige Token (öffentlich: es öffnet nur Bezahlvorgänge). test_... ist die Sandbox, live_... die Produktion.",
+      "paddleTokenInvalid": "Ein clientseitiges Paddle-Token beginnt mit test_ oder live_.",
+      "paddleSandbox": "Umgebung: die Sandbox von Paddle (es fließt kein Geld).",
+      "paddleLive": "Umgebung: Paddle-Produktion (echte Zahlungen).",
+      "paddleApiKeyHint": "In Paddle unter Developer tools, Authentication: ein API-Schlüssel (pdl_sdbx_apikey_... oder pdl_live_apikey_...). Wird verschlüsselt gespeichert; nur die letzten 4 Zeichen werden wieder angezeigt.",
+      "paddleNotificationSecret": "Benachrichtigungs-Secret",
+      "paddleNotificationSecretHint": "In Paddle unter Developer tools, Notifications: der geheime Schlüssel des Benachrichtigungsziels (pdl_ntfset_...). Er signiert die Webhooks. Wird verschlüsselt gespeichert.",
+      "paddleTaxCategory": "Steuerkategorie der Produkte",
+      "paddleTaxCategoryHint": "Die Steuerkategorie unserer Produkte Starter und Pro bei Paddle. SaaS passt; sie muss im Paddle-Konto aktiviert sein.",
+      "paddleDoneDescription": "Er bleibt deaktiviert, bis Sie ihn aktivieren. Tragen Sie in Paddle unter Developer tools, Notifications diese URL als URL des Benachrichtigungsziels ein (mit den Ereignissen transaction, subscription und adjustment) und führen Sie dann den Verbindungstest aus: Er legt bei Paddle auch die Produkte Starter und Pro an. Danach aktivieren."
     },
     "keysDialog": {
       "title": "Schlüssel von {name} ändern",
@@ -4585,8 +4599,18 @@
       "otherPlaceholder": "Andere, zum Beispiel AUD",
       "otherInvalid": "Drei Buchstaben, zum Beispiel AUD.",
       "add": "Hinzufügen",
-      "required": "Wählen Sie mindestens eine Währung."
-    }
+      "required": "Wählen Sie mindestens eine Währung.",
+      "hintPaddle": "Paddle verkauft an Kunden außerhalb Indiens in vielen Währungen, nie in INR (ein Kunde in Indien zahlt unsere Rechnung mit GST). Neue Zahlungen in anderen Währungen bieten diesen Anbieter nicht an.",
+      "notTaken": "{provider} akzeptiert {currency} nicht."
+    },
+    "taxCategories": {
+      "saas": "SaaS",
+      "standard": "Standard",
+      "digital-goods": "Digitale Güter",
+      "software-programming-services": "Softwareentwicklungsleistungen"
+    },
+    "paddleProductsReady": "Produkte bei Paddle angelegt",
+    "paddleProductsMissing": "Produkte noch nicht angelegt: Verbindungstest ausführen"
   },
   "operatorPrices": {
     "nav": "Preise",
@@ -6194,7 +6218,8 @@
       "storageUnlimited": "Keine Begrenzung bei Dateien und Fotos",
       "auditRetention_one": "Audit-Protokoll {count} Monat lang aufbewahrt",
       "auditRetention_other": "Audit-Protokoll {count} Monate lang aufbewahrt",
-      "switchInterval": "Stattdessen {interval} zahlen"
+      "switchInterval": "Stattdessen {interval} zahlen",
+      "taxNotePaddle": "Paddle, unser Wiederverkäufer für Kunden außerhalb Indiens, berechnet beim Bezahlen Ihre örtliche Umsatzsteuer und stellt die Rechnung aus."
     },
     "interval": {
       "label": "Abrechnungszeitraum",
@@ -6228,7 +6253,7 @@
       "needsPhone": "Benötigt Ihre Mobilnummer"
     },
     "checkout": {
-      "loadFailed": "Die Zahlungsseite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung oder erlauben Sie checkout.razorpay.com und sdk.cashfree.com, und versuchen Sie es erneut.",
+      "loadFailed": "Die Zahlungsseite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung oder erlauben Sie checkout.razorpay.com, sdk.cashfree.com, cdn.paddle.com und buy.paddle.com, und versuchen Sie es erneut.",
       "dismissed": "Die Zahlungsseite wurde geschlossen. Es wurde nichts bezahlt, und Ihr Tarif ist unverändert.",
       "cashfree": {
         "title": "Zahlung bei Cashfree abschließen",
@@ -6239,7 +6264,8 @@
       },
       "returnPending": "Ihre Bank hat die Zahlung noch nicht bestätigt. Ihr Tarif ändert sich, sobald sie es tut; Sie müssen nicht erneut bezahlen.",
       "returnFailed": "Die Zahlung ist nicht durchgegangen, daher ist Ihr Tarif unverändert. Sie können es erneut versuchen.",
-      "returnUnconfirmed": "Die Zahlung konnte nicht bestätigt werden."
+      "returnUnconfirmed": "Die Zahlung konnte nicht bestätigt werden.",
+      "paddlePending": "Paddle hat Ihre Zahlung erhalten. Ihr Tarif ändert sich, sobald Paddle sie bestätigt, meist innerhalb einer Minute."
     },
     "subscription": {
       "title": "Kartenabonnement",
@@ -6274,11 +6300,13 @@
       "renewalDebitRefund": "Die Verlängerungszahlung war bereits unterwegs und konnte nicht gestoppt werden. Falls Ihre Bank sie abbucht, erstatten wir sie vollständig mit einer Gutschrift; Ihr Tarif endet trotzdem am Ende des bezahlten Zeitraums.",
       "renewalDebitRefunded": "Die nach Ihrer Kündigung abgebuchte Verlängerungszahlung wurde vollständig erstattet; die Gutschrift finden Sie bei Ihren Rechnungen.",
       "cancelConfirm": "Abonnement kündigen",
-      "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen."
+      "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen.",
+      "paddle": "Abgerechnet von Paddle, unserem Wiederverkäufer außerhalb Indiens: Paddle verlängert den Tarif und stellt die Rechnungen mit Ihrer örtlichen Steuer aus.",
+      "updatePayment": "Zahlungsmethode aktualisieren"
     },
     "invoices": {
       "title": "Rechnungen",
-      "description": "Unsere GST-Rechnungen und Gutschriften, neueste zuerst. Jede als PDF herunterladbar.",
+      "description": "Ihre Rechnungen und Gutschriften, neueste zuerst. Jede als PDF herunterladbar.",
       "show": "Rechnungen anzeigen",
       "hide": "Rechnungen ausblenden",
       "loading": "Rechnungen werden geladen",
@@ -6300,7 +6328,9 @@
       "noTax": "Keine GST (Export)",
       "pdf": "PDF",
       "pdfLabel": "{number} als PDF herunterladen",
-      "downloadFailed": "Das PDF konnte nicht heruntergeladen werden. Versuchen Sie es erneut."
+      "downloadFailed": "Das PDF konnte nicht heruntergeladen werden. Versuchen Sie es erneut.",
+      "byPaddle": "Ausgestellt von Paddle",
+      "paddleTax": "Örtliche Steuer {amount}"
     },
     "billing": {
       "title": "Rechnungsdaten",
@@ -6392,7 +6422,8 @@
       "refusedCard": "Ihre Karte wurde in Indien ausgestellt, daher wird dieser Tarif in Indien in Rupien mit GST abgerechnet. Wir haben die Zahlung vollständig erstattet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und zahlen Sie erneut.",
       "refusedLocated": "Ihre Rechnungsdaten oder Ihre Verbindung verorten Sie in Indien, daher wird dieser Tarif in Indien in Rupien mit GST abgerechnet. Wir haben die Zahlung vollständig erstattet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und zahlen Sie erneut.",
       "renewalCard": "Ihre gespeicherte Karte wurde in Indien ausgestellt, daher verlängert sich dieser Tarif nicht in {currency}: In Indien wird er in Rupien mit GST abgerechnet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und wählen Sie Ihren Tarif erneut, oder genehmigen Sie die Verlängerung mit einer außerhalb Indiens ausgestellten Karte."
-    }
+    },
+    "changeNotePaddle": "Ein Tarifwechsel ändert Ihr Paddle-Abonnement sofort; Paddle berechnet oder erstattet die Differenz mit der nächsten Verlängerung."
   },
   "signup": {
     "title": "Registrieren",
@@ -7052,7 +7083,7 @@
     "billing": {
       "payingCountry": "Land des Zahlers",
       "payingCountryHint": "Das Land dessen, der den Tarif bezahlt, zum Beispiel eine Zentrale im Ausland. Es kann vom Land der Organisation abweichen.",
-      "exportNote": "GST kommt hinzu, wenn Sie mit einer Karte oder UPI aus Indien zahlen. Wenn Sie mit einer außerhalb Indiens ausgestellten Karte zahlen, ist die Rechnung ein Dienstleistungsexport ohne GST. Ihre eigene Umsatz- oder Mehrwertsteuer wird nicht hinzugefügt.",
+      "exportNote": "GST kommt hinzu, wenn Sie mit einer Karte oder UPI aus Indien zahlen. Wenn Sie mit einer außerhalb Indiens ausgestellten Karte zahlen, ist die Rechnung ein Dienstleistungsexport ohne GST. Wenn Sie über Paddle zahlen, schlägt Paddle Ihre lokale Mehrwert- oder Umsatzsteuer auf und stellt die Rechnung aus.",
       "postal": {
         "pin_code": "PIN-Code",
         "zip_code": "ZIP-Code",

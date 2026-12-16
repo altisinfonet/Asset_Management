@@ -17,7 +17,8 @@ import { onMockReset } from './state';
  *
  * MOCK DATA: a live Razorpay provider, enabled and used by Acme's subscription, and a test one, disabled, whose last
  * test failed (its keys are "wrong" until they are changed). Every key is an obvious example (`rzp_live_EXAMPLEonly...`),
- * the secrets exist only as their last 4 characters. Mock-only.
+ * the secrets exist only as their last 4 characters. ED-89: a Paddle sandbox account (the Merchant of Record outside
+ * India), enabled for USD, EUR and GBP, its products prepared. Mock-only.
  */
 type PaymentProvider = components['schemas']['PaymentProvider'];
 type Kind = PaymentProvider['kind'];
@@ -44,13 +45,54 @@ export const MOCK_PAYMENT_PROVIDERS = {
   test: '0190a6b2-0000-7000-8000-00000000fa02',
   /** 0.8.0: a second enabled provider (no rule yet: the availability list offers it once a rule names it). */
   cashfree: '0190a6b2-0000-7000-8000-00000000fa12',
+  /** ED-89: Paddle, the Merchant of Record outside India (plan-handlers.ts has the same id). */
+  paddle: '0190a6b2-0000-7000-8000-00000000fa14',
 } as const;
+
+/** ED-89: Paddle Billing's currencies without INR (the API's `kinds[].currencies` of `paddle`). */
+const PADDLE_CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'JPY',
+  'AUD',
+  'CAD',
+  'CHF',
+  'HKD',
+  'SGD',
+  'SEK',
+  'ARS',
+  'BRL',
+  'CLP',
+  'CNY',
+  'COP',
+  'CZK',
+  'DKK',
+  'HUF',
+  'ILS',
+  'KRW',
+  'MXN',
+  'NOK',
+  'NZD',
+  'PEN',
+  'PLN',
+  'RUB',
+  'THB',
+  'TRY',
+  'TWD',
+  'UAH',
+  'VND',
+  'ZAR',
+  'XBA',
+];
+const PADDLE_TOKEN = /^(test|live)_[A-Za-z0-9]{10,64}$/;
 
 const SECRETS: Record<Kind, string[]> = {
   razorpay: ['key_secret', 'webhook_secret'],
   stripe: ['secret_key', 'webhook_secret'],
   cashfree: ['secret_key'],
   payu: ['salt'],
+  paddle: ['api_key', 'webhook_secret'],
   fake: [],
 };
 const KEY_ID_LABEL: Record<Kind, string | null> = {
@@ -58,16 +100,18 @@ const KEY_ID_LABEL: Record<Kind, string | null> = {
   stripe: 'Publishable key',
   cashfree: 'App id',
   payu: 'Merchant key',
+  paddle: 'Client-side token',
   fake: null,
 };
-const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'fake'];
-const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'fake'];
+const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'paddle', 'fake'];
+const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'paddle', 'fake'];
 /** 0.8.2: the currencies each kind takes for recurring payments (null: any), as the API's `kinds[].currencies`. */
 const SUPPORTED: Record<Kind, string[] | null> = {
   razorpay: null,
   stripe: null,
   cashfree: ['INR'],
   payu: ['INR'],
+  paddle: PADDLE_CURRENCIES,
   fake: null,
 };
 const CURRENCY = /^[A-Z]{3}$/;
@@ -178,6 +222,34 @@ function seed(): MockPaymentsState {
         updated_at: daysAgo(2),
         updated_by: by,
       },
+      {
+        id: MOCK_PAYMENT_PROVIDERS.paddle,
+        kind: 'paddle',
+        label: 'Paddle (sandbox)',
+        mode: 'test',
+        status: 'enabled',
+        key_id: 'test_EXAMPLEonlyClientToken',
+        secrets: [
+          { name: 'api_key', set: true, last4: 'pK7d' },
+          { name: 'webhook_secret', set: true, last4: 'nT5s' },
+        ],
+        settings: {
+          method: null,
+          currencies: ['USD', 'EUR', 'GBP'],
+          tax_category: 'saas',
+          product_ids: {
+            starter: 'pro_EXAMPLEonly0000000000000001',
+            pro: 'pro_EXAMPLEonly0000000000000002',
+          },
+        },
+        webhook_url: webhookUrl(MOCK_PAYMENT_PROVIDERS.paddle),
+        last_test: { at: daysAgo(1), ok: true, error: null },
+        usage: { subscriptions: 1, mandates: 1, pending_payments: 0 },
+        created_at: daysAgo(1),
+        created_by: by,
+        updated_at: daysAgo(1),
+        updated_by: by,
+      },
     ],
     rules: [
       { provider_id: MOCK_PAYMENT_PROVIDERS.live, currency: 'INR', country: 'IN' },
@@ -280,6 +352,7 @@ type FieldError = { pointer: string; code: string; message: string };
 /** As the API: Razorpay's key id says the mode, a Cashfree TEST app id is test, else what the operator chose. */
 function modeOf(kind: Kind, keyId: string | null, chosen: unknown): 'test' | 'live' {
   if (kind === 'razorpay' && keyId) return keyId.startsWith('rzp_live_') ? 'live' : 'test';
+  if (kind === 'paddle' && keyId) return keyId.startsWith('live_') ? 'live' : 'test';
   if (kind === 'cashfree' && keyId?.startsWith('TEST')) return 'test';
   return chosen === 'live' ? 'live' : 'test';
 }
@@ -298,6 +371,14 @@ function credentialErrors(
   if (kind === 'cashfree' && keyId !== undefined && keyId !== null) {
     if (typeof keyId !== 'string' || !CASHFREE_APP_ID.test(keyId))
       errors.push({ pointer: '/key_id', code: 'invalid', message: 'Not a cashfree app id.' });
+  }
+  if (kind === 'paddle' && keyId !== undefined && keyId !== null) {
+    if (typeof keyId !== 'string' || !PADDLE_TOKEN.test(keyId))
+      errors.push({
+        pointer: '/key_id',
+        code: 'invalid',
+        message: 'Not a paddle client-side token.',
+      });
   }
   if (!partial && KEY_ID_LABEL[kind] && !keyId)
     errors.push({ pointer: '/key_id', code: 'required', message: 'Key id is required.' });
@@ -368,7 +449,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
     }
     if (!AVAILABLE.includes(kind)) {
       return problem(422, 'provider-not-available', 'Payment provider not available yet', {
-        detail: `${kind} is not available yet (phase 2). Razorpay, Cashfree and PayU can be added now.`,
+        detail: `${kind} is not available yet (phase 2). Razorpay, Cashfree, PayU and Paddle can be added now.`,
       });
     }
     const label = typeof body.label === 'string' ? body.label.trim() : '';
@@ -400,9 +481,22 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       })),
       settings: {
         method: METHODS.has(method as string | null) ? (method as 'card' | 'upi' | null) : null,
-        currencies: ((body.settings as Body | undefined)?.currencies as string[] | undefined) ?? [
-          'INR',
-        ],
+        currencies:
+          ((body.settings as Body | undefined)?.currencies as string[] | undefined) ??
+          (kind === 'paddle' ? ['USD', 'EUR', 'GBP'] : ['INR']),
+        // ED-89: Paddle's tax category; its products are prepared by the first Test connection
+        ...(kind === 'paddle'
+          ? {
+              tax_category:
+                ((body.settings as Body | undefined)?.tax_category as
+                  | 'saas'
+                  | 'standard'
+                  | 'digital-goods'
+                  | 'software-programming-services'
+                  | undefined) ?? 'saas',
+              product_ids: null,
+            }
+          : {}),
       },
       webhook_url: webhookUrl(id),
       last_test: null,
@@ -527,6 +621,16 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
     const ok = !p.broken;
     const updated = mutate((s) => {
       const current = s.providers.find((x) => x.id === p.id)!;
+      // ED-89: a passing test of Paddle prepares the products of our plans once
+      if (ok && current.kind === 'paddle' && !current.settings.product_ids) {
+        current.settings = {
+          ...current.settings,
+          product_ids: {
+            starter: 'pro_EXAMPLEonly0000000000000001',
+            pro: 'pro_EXAMPLEonly0000000000000002',
+          },
+        };
+      }
       current.last_test = {
         at: new Date().toISOString(),
         ok,

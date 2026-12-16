@@ -3,6 +3,7 @@ import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
 import { cashfreeOpener } from './cashfree-checkout';
 import { goToHostedCheckout, type HostedCheckoutStash, type HostedResume } from './hosted-checkout';
+import { paddleOpener } from './paddle-checkout';
 
 /**
  * Razorpay Checkout in the browser (ED-79, ED-85). The API records our subscription and its first payment and
@@ -185,7 +186,10 @@ export const providerOpener: CheckoutOpener = (checkout, context) =>
     ? goToHostedCheckout(checkout, context?.purpose ?? 'plan', context?.resume)
     : checkout.provider === 'cashfree'
       ? cashfreeOpener(checkout)
-      : razorpayOpener(checkout);
+      : checkout.provider === 'paddle'
+        ? // ED-89: Paddle's overlay (Merchant of Record), in the page's language
+          paddleOpener(checkout, { language: document.documentElement.lang || 'en' })
+        : razorpayOpener(checkout);
 
 /** Opens the checkout of a `ProviderCheckout`: the provider's own, or the mock build's stand-in. */
 export function openCheckout(

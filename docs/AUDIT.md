@@ -6166,6 +6166,68 @@ section 6b (DIO-01..07).
     CI runs direct first, on a fresh service, so it never meets this. The direct loop was run again on a fresh
     database.
 
+### B.116 Paddle (Paddle Billing) as the Merchant of Record for customers outside India, built without a Paddle account - 2026-12-16 (unreleased, in 0.8.4)
+
+- **Decided** (plan decision 37, INTERNATIONAL-PLAN step 4): outside India a Merchant of Record sells, charges and files
+  the local tax and invoices; Paddle first. The client cannot open a Paddle account yet, so it is built from Paddle
+  Billing's current API reference (developer.paddle.com, read 2026-12-16, API version 1), a fake Paddle server and an
+  opt-in sandbox check.
+- **Built** (ED-89, [payments.md section 11](engineering/payments.md)): (1) the provider kind `paddle` (client-side
+  token public, API key and notification secret encrypted, the mode from the token; Test connection `GET /event-types`
+  and the Starter and Pro products prepared once, `settings.product_ids`; tax category `saas` by default); Paddle's
+  currencies without INR (USD, EUR, GBP when not set), offered first for a paying country outside India, never in
+  India. (2) Checkout: a Paddle transaction with a non-catalog price at our price list's price (`tax_mode: external`,
+  the plan's product, our references in `custom_data`), opened with Paddle.js's overlay; verified by fetching the
+  transaction (paid or completed, currency, subtotal). (3) The subscription `billed_externally` (migration 0870): never
+  charged by our renewal job, 24 hours' margin for Paddle's renewal before our grace, no GST invoice of ours; Paddle's
+  subscription is the mandate token; the payment keeps Paddle's invoice number, total with tax and collected country.
+  (4) Webhooks (`Paddle-Signature` `ts:body` HMAC-SHA256 hex in constant time, any `h1`, 5 minutes, event ids once,
+  the state fetched): a renewal recorded from `transaction.completed` for Paddle's billing period; `subscription.past_due`
+  starts the grace; canceled, paused or a scheduled cancellation end ours at the period end (undone when Paddle undoes
+  it); the lapse cancels Paddle's subscription. (5) Cancel at Paddle first (`next_billing_period`, `502` and nothing
+  changed when it fails); Change plan `PATCH` of the same subscription with `prorated_next_billing_period`;
+  "Approve your renewal" refused, Paddle's update-payment-method link instead. (6) Operator refunds as adjustments
+  (full, or partial with its tax in proportion; pending until `adjustment.updated`; Paddle's credit note). (7) Paddle's
+  invoices in `GET /v1/plan/invoices` (`issuer: paddle`) and their PDF fetched through our API. (8) India: refused
+  before anything is recorded when the billing country, the IP country or the last card says India (`409
+  payment-location-mismatch`, nothing charged); a Paddle-collected address in India refuses the payment after it
+  (refunded in full through Paddle, Paddle's subscription cancelled at once). (9) Web: the overlay checkout, the
+  plan page's Paddle lines, "Issued by Paddle", the operator's Paddle fields; Billing details' last sentence for a payer
+  outside India now says Paddle adds the local tax (six languages); the edge's `payment=` permission allows Paddle's
+  checkout frames.
+- **Files:** `apps/api/src/billing/adapters/paddle.ts`, `billing/paddle/paddle-api.ts`, `signatures.ts`,
+  `adapters/adapter.ts`, `adapters/phase2.ts`, `providers.service.ts`, `engine.service.ts`, `plan.service.ts`,
+  `operator/operator-payments.service.ts`, `operator.schemas.ts`, `outbound/outbound.ts` (PATCH), `config/env.ts`
+  (`PADDLE_API_BASE_URL`, tests only), `migrations/0870_paddle_merchant_of_record.sql`, `scripts/paddle-live-test.mjs`,
+  `test/support/fake-paddle.ts`; web `lib/plan/paddle-checkout.ts`, `settings/plan-screen.tsx`, the operator's provider
+  dialogs, the mocks, six catalogues; the contract (`gen.mjs` block `[PADDLE]`, `openapi.yaml`, the client, the
+  Postman collection).
+- **Tests:** unit `billing/paddle/paddle.test.ts` (23: the signature with rotation and malformed headers, every
+  webhook type reduced, transactions and subscriptions as facts, each adapter call's body on Paddle-shaped fixtures,
+  refunds full and partial, cancel rules, plan change, the connection test's products, the HTTP client's headers,
+  errors and retries); e2e `test/billing/paddle.e2e.test.ts` (12, direct and pooled: the console and the products;
+  checkout to `transaction.completed` to an active plan with Paddle's invoice and PDF and no invoice of ours; the
+  page's confirmation before Paddle linked the subscription; a renewal by webhook while our scheduler charges nothing;
+  past due, grace, Paddle's cancellation, lapse, Free; cancel from our page (Paddle down: 502, nothing changed); a
+  cancellation made and undone at Paddle; plan change; operator refunds as adjustments settled by webhook; signature
+  wrong, stale, tampered, missing, replayed; India refused before and after); web unit (Paddle checkout helper, plan
+  page, provider dialog, headers) and mock Playwright (payment providers, plan currency).
+- **Not verified** (no Paddle account; FOUNDER-TODO): the real sandbox's acceptance of the non-catalog price with a
+  product id and `tax_mode: external` and its renewals at that price; `custom_data` copied from an API-created
+  transaction; `subscription_id` on `transaction.completed`; `payments[].method_details`; the partial adjustment's
+  amount basis; Paddle.js's hosts for a future script policy; the overlay inside our page (the mock stands in).
+  `scripts/paddle-live-test.mjs` was only run for its skip and its refusal of live keys.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 32/32; API unit 1242, web unit 1654;
+  API e2e on a fresh Postgres 18 (Postgres 16 not run locally), direct 1435/1435 and through PgBouncer 1435/1435,
+  `assert-no-skips` clean; the billing folder also 128/128 pooled before the merge of main; mock Playwright 59
+  (payment-providers, plan-currency, plans, prices); `gen.mjs` (openapi current, additive), `gen-api-md --check`,
+  `gen-dev-docs --check`, api-client `generate:check`, UI-API parity 0 problems, Redocly build; migration classifier
+  OK (0870: 18 expand); Prisma `db:pull` reproduces `schema.prisma`; schema lint and role audit OK; `i18n-check` 0
+  problems, `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks.
+- **Review follow-ups (before the merge):** Name and settings no longer offers the card/UPI restriction for a Paddle
+  provider; the checkout load-failure text also names `cdn.paddle.com` and `buy.paddle.com`; the invoice card's
+  subtitle no longer says "Our GST tax invoices" (Paddle's invoices are in the list too). Six languages each.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

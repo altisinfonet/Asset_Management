@@ -1,4 +1,5 @@
 import { goToHostedCheckout } from '@/lib/plan/hosted-checkout';
+import { paddlePaymentOf } from '@/lib/plan/paddle-checkout';
 import {
   CheckoutLoadError,
   paymentOf,
@@ -45,6 +46,8 @@ export const mockRazorpayOpener: CheckoutOpener = async (
   const how = mode();
   if (how === 'load-error') throw new CheckoutLoadError();
   if (how === 'dismiss') return { status: 'dismissed' };
+  // ED-89: Paddle's overlay "completes": the page confirms with our checkout id (the mock API plays Paddle)
+  if (checkout.provider === 'paddle') return { status: 'paid', payment: paddlePaymentOf(checkout) };
   payments += 1;
   const reference = checkout.order_id ?? checkout.subscription_id;
   return {

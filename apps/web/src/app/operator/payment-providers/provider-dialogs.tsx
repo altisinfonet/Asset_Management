@@ -33,7 +33,29 @@ import {
   type ProviderInUse,
 } from '@/lib/operator/payment-providers';
 
-const KIND_ORDER: PaymentProviderKind[] = ['razorpay', 'fake', 'stripe', 'cashfree', 'payu'];
+const KIND_ORDER: PaymentProviderKind[] = [
+  'razorpay',
+  'fake',
+  'stripe',
+  'cashfree',
+  'payu',
+  'paddle',
+];
+/** ED-89: Paddle's client-side token (public; `test_` = sandbox, `live_` = production). */
+const PADDLE_TOKEN = /^(test|live)_[A-Za-z0-9]{10,64}$/;
+/** ED-89: the tax categories of the products Paddle sells (the API's `settings.tax_category`). */
+const PADDLE_TAX_CATEGORIES = [
+  'saas',
+  'standard',
+  'digital-goods',
+  'software-programming-services',
+] as const;
+export type PaddleTaxCategory = (typeof PADDLE_TAX_CATEGORIES)[number];
+/** ED-89: "Currencies accepted" of a new Paddle account (never INR: a customer in India pays our GST invoice). */
+const PADDLE_DEFAULT_CURRENCIES = ['USD', 'EUR', 'GBP'];
+/** The currencies a new provider of this kind starts with. */
+const defaultCurrencies = (kind: PaymentProviderKind) =>
+  kind === 'paddle' ? [...PADDLE_DEFAULT_CURRENCIES] : ['INR'];
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]+$/;
 /** PayU's merchant key (ED-85 phase 2): a few letters and digits, as the PayU dashboard shows it. */
 const PAYU_KEY = /^[A-Za-z0-9]{4,20}$/;
@@ -141,19 +163,34 @@ function CurrenciesField({
   const { t } = useI18n();
   const [other, setOther] = useState('');
   const [otherError, setOtherError] = useState<string | undefined>();
-  const fixed = supported ?? null;
-  const options = fixed ?? [...new Set([...COMMON_CURRENCIES, ...value])];
+  // a kind with ONE currency (Cashfree, PayU: INR) shows it fixed; a kind with a list (Paddle) offers its own
+  const fixed = supported && supported.length === 1 ? supported : null;
+  const allowed = supported && supported.length > 1 ? supported : null;
+  const options = fixed ?? [
+    ...new Set([...COMMON_CURRENCIES.filter((c) => !allowed || allowed.includes(c)), ...value]),
+  ];
   const hint = fixed
     ? t('operatorPayments.currencies.inrOnly', { provider: t(`operatorPayments.kinds.${kind}`) })
     : kind === 'razorpay'
       ? t('operatorPayments.currencies.hintRazorpay')
-      : t('operatorPayments.currencies.hint');
+      : kind === 'paddle'
+        ? t('operatorPayments.currencies.hintPaddle')
+        : t('operatorPayments.currencies.hint');
   const toggle = (code: string, on: boolean) =>
     onChange(on ? [...value, code] : value.filter((c) => c !== code));
   const addOther = () => {
     const code = other.trim().toUpperCase();
     if (!CURRENCY_CODE.test(code)) {
       setOtherError(t('operatorPayments.currencies.otherInvalid'));
+      return;
+    }
+    if (allowed && !allowed.includes(code)) {
+      setOtherError(
+        t('operatorPayments.currencies.notTaken', {
+          provider: t(`operatorPayments.kinds.${kind}`),
+          currency: code,
+        }),
+      );
       return;
     }
     setOtherError(undefined);
@@ -222,7 +259,44 @@ function currencyErrorOf(errors: KeyErrors): string | undefined {
 
 /** The currencies to send: the kind's own list when it is fixed (INR only), else what is ticked. */
 function currenciesToSend(supported: readonly string[] | null | undefined, value: string[]) {
-  return supported ? [...supported] : value;
+  return supported && supported.length === 1 ? [...supported] : value;
+}
+
+/** ED-89: the tax category of the two products Paddle sells (it must be enabled on the Paddle account). */
+function TaxCategorySelect({
+  value,
+  onChange,
+}: {
+  value: PaddleTaxCategory;
+  onChange: (value: PaddleTaxCategory) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Field
+      label={t('operatorPayments.addDialog.paddleTaxCategory')}
+      hint={t('operatorPayments.addDialog.paddleTaxCategoryHint')}
+      hideOptional
+    >
+      {(control) => (
+        <Select
+          {...control}
+          name="tax_category"
+          value={value}
+          onValueChange={(v) =>
+            onChange(
+              (PADDLE_TAX_CATEGORIES as readonly string[]).includes(v)
+                ? (v as PaddleTaxCategory)
+                : 'saas',
+            )
+          }
+          options={PADDLE_TAX_CATEGORIES.map((c) => ({
+            value: c,
+            label: t(`operatorPayments.taxCategories.${c}`),
+          }))}
+        />
+      )}
+    </Field>
+  );
 }
 
 /**
@@ -332,7 +406,9 @@ function KeyFields({
               ? t('operatorPayments.addDialog.appId')
               : kind === 'payu'
                 ? t('operatorPayments.addDialog.payuKeyId')
-                : t('operatorPayments.addDialog.keyId')
+                : kind === 'paddle'
+                  ? t('operatorPayments.addDialog.paddleToken')
+                  : t('operatorPayments.addDialog.keyId')
           }
           hint={
             kind === 'razorpay'
@@ -341,7 +417,9 @@ function KeyFields({
                 ? t('operatorPayments.addDialog.appIdHint')
                 : kind === 'payu'
                   ? t('operatorPayments.addDialog.payuKeyIdHint')
-                  : undefined
+                  : kind === 'paddle'
+                    ? t('operatorPayments.addDialog.paddleTokenHint')
+                    : undefined
           }
           required={!keepHints}
           error={errors.key_id}
@@ -359,6 +437,14 @@ function KeyFields({
           )}
         </Field>
       ) : null}
+      {kind === 'paddle' && PADDLE_TOKEN.test(keyId) ? (
+        // ED-89: the token says the environment (no choice to make)
+        <p className="text-sm text-muted" data-testid="paddle-environment">
+          {keyId.startsWith('live_')
+            ? t('operatorPayments.addDialog.paddleLive')
+            : t('operatorPayments.addDialog.paddleSandbox')}
+        </p>
+      ) : null}
       {names.map((name) => {
         const last4 = keepHints?.[name];
         const label = keepHints
@@ -369,12 +455,20 @@ function KeyFields({
               : name === 'salt'
                 ? t('operatorPayments.keysDialog.saltKeep', { last4: last4 ?? '' })
                 : secretLabel(t, name)
-          : secretLabel(t, name);
+          : kind === 'paddle' && name === 'webhook_secret'
+            ? t('operatorPayments.addDialog.paddleNotificationSecret')
+            : secretLabel(t, name);
         return (
           <Field
             key={name}
             label={label}
-            hint={t('operatorPayments.addDialog.secretHint')}
+            hint={
+              kind === 'paddle' && name === 'webhook_secret'
+                ? t('operatorPayments.addDialog.paddleNotificationSecretHint')
+                : kind === 'paddle' && name === 'api_key'
+                  ? t('operatorPayments.addDialog.paddleApiKeyHint')
+                  : t('operatorPayments.addDialog.secretHint')
+            }
             required={!keepHints}
             hideOptional={!!keepHints}
             error={errors[`secrets.${name}`]}
@@ -416,6 +510,8 @@ function checkKeys(
       found.key_id = t('operatorPayments.addDialog.appIdInvalid');
     else if (keyId && kind === 'payu' && !PAYU_KEY.test(keyId))
       found.key_id = t('operatorPayments.addDialog.payuKeyIdInvalid');
+    else if (keyId && kind === 'paddle' && !PADDLE_TOKEN.test(keyId))
+      found.key_id = t('operatorPayments.addDialog.paddleTokenInvalid');
   }
   for (const name of info?.secrets ?? []) {
     const value = secrets[name] ?? '';
@@ -456,6 +552,7 @@ export function AddProviderDialog({
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<PaymentMethodRestriction>(null);
   const [currencies, setCurrencies] = useState<string[]>(['INR']);
+  const [taxCategory, setTaxCategory] = useState<PaddleTaxCategory>('saas');
   const [mode, setMode] = useState<'test' | 'live'>('test');
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<KeyErrors>({});
@@ -476,6 +573,7 @@ export function AddProviderDialog({
     setSecrets({});
     setMethod(null);
     setCurrencies(['INR']);
+    setTaxCategory('saas');
     setMode('test');
     setCode('');
     setErrors({});
@@ -517,7 +615,15 @@ export function AddProviderDialog({
         secrets: Object.fromEntries(
           (info?.secrets ?? []).map((name) => [name, secrets[name] ?? '']),
         ),
-        settings: { method, currencies: currenciesToSend(info?.currencies, currencies) },
+        // ED-89: Paddle's own checkout offers its methods; its products' tax category instead
+        settings:
+          kind === 'paddle'
+            ? {
+                method: null,
+                currencies: currenciesToSend(info?.currencies, currencies),
+                tax_category: taxCategory,
+              }
+            : { method, currencies: currenciesToSend(info?.currencies, currencies) },
         code,
       });
       setAdded(provider);
@@ -555,7 +661,9 @@ export function AddProviderDialog({
             ? t('operatorPayments.addDialog.doneDescriptionCashfree')
             : added?.kind === 'payu'
               ? t('operatorPayments.addDialog.payuDoneDescription')
-              : t('operatorPayments.addDialog.doneDescription');
+              : added?.kind === 'paddle'
+                ? t('operatorPayments.addDialog.paddleDoneDescription')
+                : t('operatorPayments.addDialog.doneDescription');
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
@@ -584,7 +692,10 @@ export function AddProviderDialog({
                   kind={k.kind}
                   available={k.available}
                   checked={kind === k.kind}
-                  onSelect={() => setKind(k.kind)}
+                  onSelect={() => {
+                    setKind(k.kind);
+                    setCurrencies(defaultCurrencies(k.kind));
+                  }}
                 />
               ))}
             </fieldset>
@@ -637,7 +748,11 @@ export function AddProviderDialog({
                 hint={t('operatorPayments.addDialog.payuModeHint')}
               />
             ) : null}
-            <MethodSelect value={method} onChange={setMethod} />
+            {kind === 'paddle' ? (
+              <TaxCategorySelect value={taxCategory} onChange={setTaxCategory} />
+            ) : (
+              <MethodSelect value={method} onChange={setMethod} />
+            )}
             <CurrenciesField
               kind={kind}
               supported={info?.currencies}
@@ -718,9 +833,11 @@ function KindOption({
         ? t('operatorPayments.addDialog.cashfreeHint')
         : kind === 'payu' && available
           ? t('operatorPayments.addDialog.payuHint')
-          : kind === 'fake'
-            ? t('operatorPayments.addDialog.fakeHint')
-            : null;
+          : kind === 'paddle' && available
+            ? t('operatorPayments.addDialog.paddleHint')
+            : kind === 'fake'
+              ? t('operatorPayments.addDialog.fakeHint')
+              : null;
   return (
     <label
       className={cn(
@@ -994,7 +1111,7 @@ export function RenameProviderDialog({
               />
             )}
           </Field>
-          <MethodSelect value={method} onChange={setMethod} />
+          {shown?.kind === 'paddle' ? null : <MethodSelect value={method} onChange={setMethod} />}
           {shown ? (
             <CurrenciesField
               kind={shown.kind}

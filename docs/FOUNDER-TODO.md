@@ -268,7 +268,22 @@ The lawyer and the pictures take the longest.
       of "screen, current text, better text"; then untick **Beta** for Arabic.
 - [ ] **A Paddle account** (step 4, Merchant of Record for customers outside India). Paddle approves only a live
       public website with prices, terms of service, a privacy policy and a refund policy: open it once the website is
-      online.
+      online. **Paddle is built (unreleased, in 0.8.4; ED-89) without an account**; what to do, step by step, is in
+      [payments.md section 11](engineering/payments.md#11-paddle-the-merchant-of-record-outside-india-084-ed-89):
+  - [ ] **First the sandbox** (no approval needed, sandbox-vendors.paddle.com, in the company's name): set the
+        **default payment link** (Checkout > Checkout settings: the web app's Plan and billing address), create an
+        **API key** and a **client-side token** (Developer tools > Authentication), add Paddle in the operator
+        console (**Add provider > Paddle**, the token and the key, tax category `saas` or `standard`), create the
+        **notification destination** with the webhook URL the console shows and the 13 events listed in payments.md,
+        and type its **secret key** into the console (**Change keys...**). Then **Test connection**, Currencies accepted,
+        a rule in the availability list, the USD/EUR/GBP prices in **Prices**, **Enable**, and pay once with Paddle's
+        test card from an organisation whose billing country is abroad. Send us nothing: keys are typed into the
+        console only. Tell us when it is set up: we then run `apps/api/scripts/paddle-live-test.mjs` with the sandbox
+        keys in our shell (never in a file) and confirm the points payments.md lists as not verified.
+  - [ ] **Then the live account**: Paddle reviews the business and the website (Website approval for the web app's
+        domain too), then the same steps with the live token, key and destination as a second provider.
+  - [ ] **Confirm** (ED-89's founder questions): the plan-change proration (Paddle prorates with the next renewal),
+        the tax category, and the version (0.9.0 as INTERNATIONAL-PLAN says, once the sandbox check passed).
 - [ ] **The lawyer:** privacy policy and terms for every market (GDPR, UK GDPR, India's DPDP Act), the data processing
       agreement for business customers, the cookie notice (step 5).
 - [ ] **The website follows the console's Prices page** (0.8.1): the pricing page and the home page's plans show the

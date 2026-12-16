@@ -197,6 +197,46 @@ export function invoiceDto(inv: InvoiceRow, subscriptionRef: string | null) {
     period_end: day(inv.period_end),
     original_invoice_id: inv.original_invoice_id,
     url: `/v1/plan/invoices/${inv.id}/pdf`,
+    // ED-89: who issued it: us (a GST tax invoice) or the Merchant of Record
+    issuer: 'asset_tracker' as ProviderKind | 'asset_tracker',
+  };
+}
+
+/**
+ * ED-89: a payment billed by the Merchant of Record, as an entry of the invoice list: ITS invoice (number, total with
+ * its tax), the PDF fetched from it through our API. Our tax columns are 0: the tax is the provider's, on its invoice;
+ * for us the sale to the Merchant of Record is an export of services.
+ */
+export function externalInvoiceDto(
+  p: Awaited<ReturnType<BillingEngine['externalInvoices']>>[number],
+) {
+  const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+  const total = n(p.provider_amount_total ?? p.amount_total);
+  return {
+    id: p.id,
+    number: p.provider_invoice_number ?? p.provider_order_id ?? p.id,
+    kind: 'invoice' as const,
+    subscription_id: p.reference,
+    status: n(p.refunded_amount) > 0 ? 'credited' : 'paid',
+    amount: total,
+    amount_paid: total,
+    amount_taxable: n(p.amount_total),
+    cgst: 0,
+    sgst: 0,
+    igst: 0,
+    tax_rate_percent: 0,
+    currency: p.currency,
+    place_of_supply: p.payer_country ?? '',
+    supply_type: 'export' as const,
+    description: `${PLANS[p.plan_key].name} plan, ${p.billing_interval}${p.period_start && p.period_end ? ` (${day(p.period_start)} to ${day(p.period_end)})` : ''}`,
+    issued_at: p.paid_at.toISOString(),
+    issued_on: day(p.paid_at),
+    paid_at: p.paid_at.toISOString(),
+    period_start: day(p.period_start),
+    period_end: day(p.period_end),
+    original_invoice_id: null,
+    url: `/v1/plan/invoices/${p.id}/pdf`,
+    issuer: p.provider_kind as ProviderKind | 'asset_tracker',
   };
 }
 
@@ -466,6 +506,18 @@ export class PlanService {
       const [t] = await trx.$queryRaw<Array<{ name: string }>>`select name from app.tenant limit 1`;
       return t?.name ?? null;
     });
+    // ED-89: a subscription billed by a Merchant of Record (Paddle) changes plan THERE, on the same subscription (the
+    // provider prorates), as long as the customer stays with it and in its currency; otherwise a new checkout
+    // replaces it as for every provider
+    if (live && card!.billed_externally && (!providerId || providerId === card!.provider_id)) {
+      const paying = await this.payingWith(auth.tenantId).catch(() => null);
+      if (paying?.currency === card!.currency) {
+        await this.engine.changeExternal(auth.tenantId, card!, plan, interval, auth.principalId);
+        this.source.invalidate(auth.tenantId);
+        this.rateLimit.forget(auth.tenantId);
+        return this.get(auth);
+      }
+    }
     const started = await this.engine.startCheckout({
       owner: { kind: 'tenant', tenantId: auth.tenantId },
       plan,
@@ -542,13 +594,20 @@ export class PlanService {
         refs.set(r.subscription_id, `sub_${r.subscription_id.replace(/-/g, '')}`);
       }
     }
+    // ED-89: the Merchant of Record's invoices (its own, with the local tax) beside ours, newest first
+    const external = (await this.engine.externalInvoices(auth.tenantId)).map(externalInvoiceDto);
+    const ours = rows.map((r) =>
+      invoiceDto(r, r.subscription_id ? refs.get(r.subscription_id)! : null),
+    );
     return {
-      data: rows.map((r) => invoiceDto(r, r.subscription_id ? refs.get(r.subscription_id)! : null)),
+      data: [...ours, ...external].sort((a, b) => b.issued_at.localeCompare(a.issued_at)),
     };
   }
 
-  invoicePdf(auth: AuthContext, id: string) {
-    return this.engine.invoices.pdfFor(auth.tenantId, id);
+  /** Our invoice's PDF, or (ED-89) the Merchant of Record's invoice of one of our payments, fetched from it. */
+  async invoicePdf(auth: AuthContext, id: string) {
+    const external = await this.engine.externalInvoicePdf(auth.tenantId, id);
+    return external ?? this.engine.invoices.pdfFor(auth.tenantId, id);
   }
 
   async billingDetails(auth: AuthContext) {

@@ -46,12 +46,13 @@ import {
 import { hostedReturnOf, takeHostedStash } from '@/lib/plan/hosted-checkout';
 import { PLAN_KEY, usePlan } from '@/lib/plan/queries';
 import { CheckoutLoadError, openCheckout } from '@/lib/plan/razorpay-checkout';
+import { confirmPaddle, PaddlePendingError } from '@/lib/plan/paddle-checkout';
 import { BILLING_KEY, BillingDetailsCard } from './billing-details-card';
 import { routes } from '@/lib/routes';
 
 const CARD_PLANS: readonly string[] = ['starter', 'pro'];
 /** The real providers (our prices, intervals, the provider's checkout, invoices); not the fake one or none. */
-const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu'];
+const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu', 'paddle'];
 
 /**
  * The payment provider before the payment page (0.8.0, ED-88): the choice where several are offered (the first
@@ -482,6 +483,12 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
               {sub.cancel_at_period_end && sub.payment_state !== 'cancelled' ? (
                 <p className="text-sm text-muted">{t('plan.subscription.cancelRequested')}</p>
               ) : null}
+              {sub.merchant_of_record === 'paddle' ? (
+                // ED-89: Paddle sells the plan outside India: it renews it and issues the invoices with the local tax
+                <p className="text-sm text-muted" data-testid="plan-merchant-of-record">
+                  {t('plan.subscription.paddle')}
+                </p>
+              ) : null}
             </div>
           ) : invoiced ? (
             <p className="flex flex-col text-base text-text" data-testid="plan-managed">
@@ -567,6 +574,17 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                   {t('plan.subscription.payNow')}
                 </Button>
               </>
+            ) : sub.update_payment_url ? (
+              // ED-89: Paddle retries the renewal itself; the customer updates the card on Paddle's page
+              <a
+                href={sub.update_payment_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-on"
+                data-testid="plan-update-payment"
+              >
+                {t('plan.subscription.updatePayment')}
+              </a>
             ) : null}
           </Banner>
         </div>
@@ -823,7 +841,18 @@ function InvoiceList() {
                         amount: formatPrice(invoice.igst, invoice.currency, locale),
                       }),
                     ]
-                  : [t('plan.invoices.noTax')];
+                  : invoice.issuer === 'paddle'
+                    ? // ED-89: the tax is Paddle's, on its own invoice
+                      [
+                        t('plan.invoices.paddleTax', {
+                          amount: formatPrice(
+                            Math.max(0, invoice.amount - invoice.amount_taxable),
+                            invoice.currency,
+                            locale,
+                          ),
+                        }),
+                      ]
+                    : [t('plan.invoices.noTax')];
             return (
               <tr
                 key={invoice.id}
@@ -835,6 +864,11 @@ function InvoiceList() {
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-tag text-sm">{invoice.number}</span>
                     {credit ? <Badge tone="info">{t('plan.invoices.creditNote')}</Badge> : null}
+                    {invoice.issuer === 'paddle' ? (
+                      <Badge tone="neutral" data-testid="plan-invoice-issuer">
+                        {t('plan.invoices.byPaddle')}
+                      </Badge>
+                    ) : null}
                   </span>
                   <span className="block text-sm text-muted">{invoice.description}</span>
                 </td>
@@ -936,14 +970,22 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
           setDismissed(true);
           return;
         }
-        next = await planApi.confirm(outcome.payment);
+        // ED-89: Paddle may still be finishing its transaction when its overlay says completed: asked again
+        next =
+          answer.checkout.provider === 'paddle'
+            ? await confirmPaddle((p) => planApi.confirm(p), outcome.payment)
+            : await planApi.confirm(outcome.payment);
       }
       client.setQueryData(PLAN_KEY, next);
       void client.invalidateQueries({ queryKey: INVOICES_KEY });
       toast({ variant: 'success', title: t('plan.changed', { name: next.plan.name }) });
     } catch (err) {
       if (err instanceof CheckoutLoadError) setLoadFailed(true);
-      else {
+      else if (err instanceof PaddlePendingError) {
+        // paid at Paddle, not confirmed yet: Paddle's webhook changes the plan
+        toast({ variant: 'info', title: t('plan.checkout.paddlePending') });
+        void client.invalidateQueries({ queryKey: PLAN_KEY });
+      } else {
         const ui = getApi().toUiError(err);
         setError(ui);
         // 0.8.3: refused for the location and refunded: the page's banner says why and what to do
@@ -984,7 +1026,7 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       {razorpay && plan.checkout_available ? <TaxNote plan={plan} /> : null}
       {razorpay && sub && sub.payment_state !== 'cancelled' && plan.checkout_available ? (
         <p className="text-sm text-muted" data-testid="plan-change-note">
-          {t('plan.changeNote')}
+          {t(sub?.merchant_of_record === 'paddle' ? 'plan.changeNotePaddle' : 'plan.changeNote')}
         </p>
       ) : null}
       {bothIntervals && plan.checkout_available ? (
@@ -1240,6 +1282,8 @@ function TaxNote({ plan }: { plan: OrganisationPlan }) {
   const { t, formatNumber } = useI18n();
   const gst = (plan.tax_note ?? (plan.currency === 'INR' ? 'gst' : 'before_tax')) === 'gst';
   const abroad = !!plan.paying_country && plan.paying_country !== 'IN';
+  // ED-89: Paddle (the Merchant of Record, preselected outside India) adds the local tax and invoices
+  const paddle = plan.payment_providers[0]?.kind === 'paddle';
   return (
     <p
       className="text-sm text-muted"
@@ -1253,7 +1297,11 @@ function TaxNote({ plan }: { plan: OrganisationPlan }) {
         : t('plan.offer.taxNote')}
       {gst && abroad ? <> {t('plan.offer.gstRefundAbroad')}</> : null}
       {!gst && plan.currency ? (
-        <> {t('plan.offer.taxNoteAbroad', { currency: plan.currency })}</>
+        paddle ? (
+          <> {t('plan.offer.taxNotePaddle')}</>
+        ) : (
+          <> {t('plan.offer.taxNoteAbroad', { currency: plan.currency })}</>
+        )
       ) : null}
     </p>
   );

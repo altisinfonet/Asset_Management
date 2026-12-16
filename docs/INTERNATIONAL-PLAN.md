@@ -1,7 +1,9 @@
 # International plan
 
-_Decided 2026-12-15 by the founder (plan decision 37). Status: step 1 in progress: the organisation's country, first
-day of the week and financial year, and billing details for any country, built (unreleased, in 0.8.0; ED-86)._
+_Decided 2026-12-15 by the founder (plan decision 37). Status (2026-12-16): steps 1 to 3 released (0.8.0 to 0.8.2);
+step 4, Paddle as the Merchant of Record, **built without a Paddle account** (unreleased, in 0.8.4; ED-89,
+[payments.md section 11](engineering/payments.md#11-paddle-the-merchant-of-record-outside-india-084-ed-89)): it goes
+live once the sandbox check passed with the client's Paddle account (FOUNDER-TODO)._
 
 Asset Tracker is sold **worldwide**, not only in India. Everything we build from now on assumes customers in any
 country, in their language and their currency. This page is the plan for getting there: what changes, in which order,
@@ -60,7 +62,7 @@ and what the founder has to provide.
 | | India | Outside India |
 | --- | --- | --- |
 | Who sells | We do | The Merchant of Record |
-| Providers | Razorpay, Cashfree, PayU (built) | Paddle first (to be confirmed when built) |
+| Providers | Razorpay, Cashfree, PayU (built) | Paddle (built in 0.8.4 without an account, ED-89; the sandbox check pending) |
 | Invoice and tax | Our GST tax invoice and credit notes (built) | The Merchant of Record's invoice with the local VAT or sales tax |
 | Renewals | Our scheduler charges the saved card or UPI AutoPay (built) | The Merchant of Record renews; we follow its messages (webhooks) and update the plan |
 | Refunds | Operator console, our credit note (built) | Operator console, through the Merchant of Record |
@@ -84,7 +86,7 @@ Paddle is the route for customers outside India.
 | Customers | Provider | Who handles their tax |
 | --- | --- | --- |
 | India | Razorpay, Cashfree, PayU (built) | We do (GST, built) |
-| Abroad | Paddle (step 4) | Paddle |
+| Abroad | Paddle (step 4, built in 0.8.4) | Paddle |
 | Abroad, later and optional | Stripe | We do, with Stripe Tax |
 
 ### 2.5 Legal and compliance
@@ -146,7 +148,7 @@ The App Store and Google Play listings, screenshots and descriptions in every la
 | 1 | 0.8.0 | **Foundations:** the organisation's country, language, regional format, first day of the week and financial year (2.6); billing details for any country with tax IDs; the language setting on web and phone; the phone's texts moved into message files; the CI check; prices per currency in the console; the customer's choice of provider; import and export with other number and date formats. Everything still in English. | Nothing |
 | 2 | 0.8.x | **Hindi, Spanish, French and German** on the web, the phone, the e-mails, the invoices and the website (machine draft, marked "beta" until reviewed). | A native-speaker reviewer per language |
 | 3 | 0.8.x | **Arabic and right-to-left** layouts on the web and the phone. | An Arabic reviewer |
-| 4 | 0.9.0 | **Merchant of Record** for customers outside India (Paddle first): checkout, its webhooks, our plan following its subscription, refunds from the console. | A Paddle account (it needs the public website with prices, terms and a refund policy before it approves us) |
+| 4 | 0.9.0 (built, unreleased in 0.8.4) | **Merchant of Record** for customers outside India (Paddle first): checkout, its webhooks, our plan following its subscription, refunds from the console. **Built** (ED-89): Paddle.js overlay checkout at our price list's price, renewals, past due, cancel and plan changes following Paddle, refunds as Paddle adjustments, Paddle's invoices in Plan and billing, a customer in India refused. Not yet run against a real Paddle sandbox. | A Paddle account (it needs the public website with prices, terms and a refund policy before it approves us) |
 | 5 | with the launch | **Legal pages** for every market, the cookie notice, tax IDs, the store listings in every language. | The lawyer's review |
 
 The Coolify staging server (decision 35) goes ahead whenever the server and the domain are ready; it does not wait for

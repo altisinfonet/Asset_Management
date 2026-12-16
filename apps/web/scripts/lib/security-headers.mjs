@@ -32,6 +32,14 @@
  * (`https://*.payu.in`: browsers also check the redirects of a form submission, and PayU's page may move on to
  * another of its hosts).
  * PayU then posts the browser back to our API (`/v1/billing/checkout-return/...`, same origin).
+ *
+ * Paddle (ED-89, the Merchant of Record outside India): the plan page loads https://cdn.paddle.com/paddle/v2/paddle.js,
+ * whose overlay checkout is an iframe from https://buy.paddle.com (sandbox: https://sandbox-buy.paddle.com) that may
+ * offer Apple Pay or Google Pay: `payment=` allows those two frames too. Paddle publishes no official list of its
+ * hosts for a content security policy (checked 2026-12-16), so when SR-16 adds a script policy it must allow at least
+ * `script-src https://cdn.paddle.com`, `frame-src https://buy.paddle.com https://sandbox-buy.paddle.com` and
+ * `connect-src https://*.paddle.com` (and check the browser console against Paddle's sandbox: images and styles of
+ * the overlay are inside its own frame).
  */
 export const EDGE_CSP = [
   "frame-ancestors 'none'",
@@ -47,7 +55,7 @@ export const EDGE_SECURITY_HEADERS = Object.freeze({
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'permissions-policy':
-    'camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")',
+    'camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://buy.paddle.com" "https://sandbox-buy.paddle.com")',
   'cross-origin-opener-policy': 'same-origin-allow-popups',
 });
 

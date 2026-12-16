@@ -409,6 +409,11 @@ const envSchema = z
      */
     CASHFREE_API_BASE_URL: z.url().optional(),
     /**
+     * Paddle Billing's API (ED-89; tests and the fake Paddle server only). Unset in every real use: a provider in test
+     * mode calls https://sandbox-api.paddle.com, one in live mode https://api.paddle.com.
+     */
+    PADDLE_API_BASE_URL: z.url().optional(),
+    /**
      * Renewals (ED-85): a renewal charge on a saved payment method is requested this many hours before the renewal
      * date. India's e-mandate rules need a pre-debit notification at least 24 hours before the debit, and Razorpay
      * debits a card mandate about 36 hours after the request: 48 leaves a margin.

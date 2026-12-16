@@ -20,6 +20,7 @@ export const paymentProvidersMessages = {
       stripe: 'Stripe',
       cashfree: 'Cashfree',
       payu: 'PayU',
+      paddle: 'Paddle',
       fake: 'Test provider (no money)',
     },
     modes: { test: 'Test', live: 'Live' },
@@ -30,6 +31,7 @@ export const paymentProvidersMessages = {
       webhook_secret: 'Webhook secret',
       secret_key: 'Secret key',
       salt: 'Salt',
+      api_key: 'API key',
     },
     columns: {
       provider: 'Provider',
@@ -42,6 +44,15 @@ export const paymentProvidersMessages = {
       actions: 'Actions',
     },
     secretNotSet: 'not set',
+    /** ED-89: Paddle's products of our plans (prepared by Test connection) and their tax category. */
+    paddleProductsReady: 'Products prepared at Paddle',
+    paddleProductsMissing: 'Products not prepared yet: run Test connection',
+    taxCategories: {
+      saas: 'SaaS',
+      standard: 'Standard',
+      'digital-goods': 'Digital goods',
+      'software-programming-services': 'Software programming services',
+    },
     /** 0.8.2: the currencies a new checkout may go through a provider in. */
     currenciesList: 'Currencies: {list}',
     currencies: {
@@ -50,6 +61,10 @@ export const paymentProvidersMessages = {
       hintRazorpay:
         'Other currencies than INR need International payments activated on your Razorpay account, and are paid by card only (UPI AutoPay takes INR only). New checkouts in other currencies are not offered this provider; renewals already on it continue.',
       inrOnly: '{provider} takes recurring payments in INR only.',
+      /** ED-89 */
+      hintPaddle:
+        'Paddle sells to customers outside India in many currencies, never INR (a customer in India pays our GST invoice). New checkouts in other currencies are not offered this provider.',
+      notTaken: '{provider} does not take {currency}.',
       other: 'Another currency',
       otherPlaceholder: 'Other, for example AUD',
       otherInvalid: 'Three letters, for example AUD.',
@@ -116,6 +131,25 @@ export const paymentProvidersMessages = {
         'Cards and UPI AutoPay in India through Cashfree Subscriptions; we raise every renewal charge ourselves.',
       payuHint:
         "Cards and UPI in India on PayU's payment page, with standing instructions for renewals.",
+      /** ED-89: Paddle, the Merchant of Record outside India. */
+      paddleHint:
+        'The Merchant of Record for customers outside India: Paddle sells the plan, renews it, charges the local VAT or sales tax and issues the invoice.',
+      paddleToken: 'Client-side token',
+      paddleTokenHint:
+        'From Paddle, Developer tools, Authentication: the client-side token (public: it only opens checkouts). test_... is the sandbox, live_... production.',
+      paddleTokenInvalid: 'A Paddle client-side token starts with test_ or live_.',
+      paddleSandbox: "Environment: Paddle's sandbox (no money moves).",
+      paddleLive: 'Environment: Paddle production (real payments).',
+      paddleApiKeyHint:
+        'From Paddle, Developer tools, Authentication: an API key (pdl_sdbx_apikey_... or pdl_live_apikey_...). Stored encrypted; only its last 4 characters are ever shown again.',
+      paddleNotificationSecret: 'Notification secret',
+      paddleNotificationSecretHint:
+        'From Paddle, Developer tools, Notifications: the secret key of the notification destination (pdl_ntfset_...). It signs the webhooks. Stored encrypted.',
+      paddleTaxCategory: 'Tax category of the products',
+      paddleTaxCategoryHint:
+        'The tax category of our Starter and Pro products at Paddle. SaaS fits; it must be enabled on the Paddle account.',
+      paddleDoneDescription:
+        "It is disabled until you enable it. In Paddle, Developer tools, Notifications, set this URL as the notification destination's URL (with the transaction, subscription and adjustment events), then run Test connection: it also prepares the Starter and Pro products at Paddle. Then Enable.",
       appId: 'App id',
       appIdHint:
         'From the Cashfree Merchant Dashboard, Developers, API Keys (Payment Gateway). A sandbox app id starts with TEST.',

@@ -61,6 +61,8 @@ export const ROUTING_COUNTRY = {
   publicPricesException: 'XE',
   /** public-prices.e2e: a country whose own currency (USD) has no price (no rule may ever name it) */
   publicPricesUnpriced: 'XF',
+  /** paddle.e2e (ED-89): the payer outside India paying Paddle (its currency the test currency XBA) */
+  paddle: 'XD',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);

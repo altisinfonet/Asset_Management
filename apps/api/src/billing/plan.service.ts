@@ -281,7 +281,7 @@ export class PlanService {
       return { e, usage, overSince, retention, storageSince };
     });
     const admin = isOrganisationAdmin(auth);
-    const [paying, subscription, online] = await Promise.all([
+    const [paying, subscription, online, locationRefusal] = await Promise.all([
       this.payingWith(auth.tenantId).catch((): Paying => ({
         kind: 'none',
         currency: null,
@@ -293,6 +293,8 @@ export class PlanService {
       })),
       admin ? this.engine.view(auth.tenantId) : Promise.resolve(null),
       this.engine.available().catch(() => false),
+      // 0.8.3: a checkout refused for the customer's location (the page says why and what to do)
+      admin ? this.engine.locationRefusal(auth.tenantId).catch(() => null) : Promise.resolve(null),
     ]);
     const limit = softAssetLimit(e, soft);
     const softEnds = limit && overSince ? softLimitEndsAt(overSince, limit.days) : null;
@@ -347,6 +349,7 @@ export class PlanService {
           ...pricing,
           subscription,
           soft_limit: softLimit,
+          location_refusal: locationRefusal,
         }
       : {
           ...dto,
@@ -359,6 +362,7 @@ export class PlanService {
           contract: null,
           subscription: null,
           soft_limit: softLimit,
+          location_refusal: null,
         };
   }
 
@@ -426,6 +430,8 @@ export class PlanService {
     phone?: string,
     method?: MandateMethod,
     providerId?: string,
+    /** 0.8.3: the client address (location evidence). */
+    clientIp?: string | null,
   ) {
     if (!(await this.engine.available())) throw checkoutUnavailable();
     const current = await this.source.entitlementsFor(auth.tenantId);
@@ -475,6 +481,7 @@ export class PlanService {
       actorId: auth.principalId,
       method: method ?? null,
       providerId: providerId ?? null,
+      clientIp: clientIp ?? null,
     });
     this.source.invalidate(auth.tenantId);
     this.rateLimit.forget(auth.tenantId);
@@ -502,7 +509,12 @@ export class PlanService {
   }
 
   /** "Approve your renewal" / "Pay now": a checkout for the renewal waiting for the customer (ED-85). */
-  async approveRenewal(auth: AuthContext, method?: MandateMethod, providerId?: string) {
+  async approveRenewal(
+    auth: AuthContext,
+    method?: MandateMethod,
+    providerId?: string,
+    clientIp?: string | null,
+  ) {
     const started = await this.engine.approveRenewal(
       auth.tenantId,
       {
@@ -513,6 +525,7 @@ export class PlanService {
       auth.principalId,
       method ?? null,
       providerId ?? null,
+      clientIp ?? null,
     );
     this.source.invalidate(auth.tenantId);
     if (started.status === 'pending')

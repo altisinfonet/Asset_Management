@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out).
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -4631,7 +4631,7 @@ export interface paths {
         put?: never;
         /**
          * Move to a paid plan by card
-         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out).
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["checkoutOrganisationPlan"];
         delete?: never;
@@ -4651,7 +4651,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm a payment and change the plan
-         * @description After the provider's checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay's order id) is one it created for THIS organisation (another organisation's is refused like a bad signature), that the provider's signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way.
+         * @description After the provider's checkout succeeded (ED-85): the server checks that the payment (`checkout_id`, or Razorpay's order id) is one it created for THIS organisation (another organisation's is refused like a bad signature), that the provider's signature matches OUR order id (Razorpay: HMAC-SHA256 of `order_id|payment_id` under the key secret, constant time), and that the provider reports the payment captured with our amount. Then our subscription is active (the saved payment method recorded for the renewals), the plan changes (Starter or Pro, paid by `card`), a GST tax invoice is issued and mailed, and both audit logs record it (`plan.changed`; `operator.organisation.plan_checkout`). Change plan: the replaced subscription ends and its mandate is cancelled (no proration). Sending the same answer again changes nothing. Every refusal is written to the security log. An approved renewal is confirmed the same way. **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["confirmOrganisationPlanCheckout"];
         delete?: never;
@@ -4715,7 +4715,7 @@ export interface paths {
          * Approve and pay the renewal
          * @description "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
          *
-         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out).
+         *     Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["approveOrganisationRenewal"];
         delete?: never;
@@ -5323,7 +5323,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation on a paid plan
-         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out).
+         * @description Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
          */
         post: operations["checkoutSignup"];
         delete?: never;
@@ -12350,6 +12350,25 @@ export interface components {
             tax_note: "gst" | "before_tax" | null;
             /** @description 0.8.2: `true` when online payment works on this server but no payment provider takes `currency` yet (no provider's "Currencies accepted" has it): say "There is no way to pay in USD online yet" instead of the plans' buttons; `checkout_available` is `false`. */
             no_payment_option: boolean;
+            /** @description 0.8.3: the organisation's last checkout refused for the customer's location in the last 7 days (refunded in full), unless a plan was paid since; `null` otherwise and for people who are not Administrators. Say why and what to do: "Your card was issued in India, so this plan is billed in India in rupees with GST. Set India as the billing country in Billing details and pay again." */
+            location_refusal: {
+                /**
+                 * @description `card_issued_in_india`: the provider reported the card (or UPI) as Indian; `located_in_india`: the provider did not say, and the billing country or the client address's country is India. Clients must accept values they do not know.
+                 * @example card_issued_in_india
+                 * @enum {string}
+                 */
+                reason: "card_issued_in_india" | "located_in_india";
+                /**
+                 * @description The currency of the refused payment.
+                 * @example USD
+                 */
+                currency: string;
+                /**
+                 * Format: date-time
+                 * @description When it was refused and refunded.
+                 */
+                at: string;
+            } | null;
         };
         PlanCheckout: {
             /**
@@ -12496,6 +12515,13 @@ export interface components {
                 first_asset: number;
                 hundred_assets: number;
                 first_label_printed: number;
+            };
+            /** @description 0.8.3: location mismatches of the payments paid in the period (the founder checks them). */
+            location_mismatches: {
+                /** @description Payments in the period whose location evidence disagreed. */
+                total: number;
+                /** @description Of them, refused and refunded in full (not INR, the customer in India). */
+                refused: number;
             };
         };
         SignupStatus: {
@@ -13018,6 +13044,12 @@ export interface components {
              * @enum {string|null}
              */
             renewal_debit?: "stopped" | "refund_when_debited" | "refunded" | null;
+            /**
+             * @description 0.8.3: `card_issued_in_india`: the saved card was issued in India and the subscription is not in INR, so it is never charged automatically (a customer in India pays in rupees with GST): the renewal waits for the customer, who chooses India in Billing details and the plan again (in INR), or approves the renewal with a card issued outside India. `null` otherwise. Clients must accept values they do not know.
+             * @example null
+             * @enum {string|null}
+             */
+            location_action: "card_issued_in_india" | null;
         };
         /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
         PlanSoftLimit: {
@@ -14137,7 +14169,7 @@ export interface components {
              */
             credit_note_number: string | null;
         };
-        /** @description A paid payment of the organisation and its refunds (0.7.2). */
+        /** @description A paid payment of the organisation and its refunds (0.7.2); since 0.8.3 also a payment refused for the customer's location (refunded in full), with the evidence. */
         OperatorPayment: {
             /** Format: uuid */
             id: string;
@@ -14175,6 +14207,13 @@ export interface components {
             /** @example AT/2627/00001 */
             invoice_number: string | null;
             refunds: components["schemas"]["OperatorRefund"][];
+            /**
+             * @description 0.8.3: `refused`: refused for the customer's location and refunded in full (no invoice). Clients must accept values they do not know.
+             * @enum {string}
+             */
+            status: "paid" | "refused";
+            /** @description 0.8.3: the location evidence; `null` for a payment made before 0.8.3. */
+            location: components["schemas"]["OperatorPaymentLocation"] | null;
         };
         OperatorRefundCreate: {
             /**
@@ -14525,6 +14564,38 @@ export interface components {
             fallback_currency: string;
             /** @description Every currency with at least one price, INR first, then by code. */
             currencies: components["schemas"]["PublicCurrencyPrices"][];
+        };
+        /** @description 0.8.3: the evidence of the customer's location of a payment. */
+        OperatorPaymentLocation: {
+            /**
+             * @description The billing details' country when the payment was created (typed by the customer).
+             * @example US
+             */
+            billing_country: string | null;
+            /**
+             * @description The country of the client address when the checkout started (offline DB-IP Lite database); `null`: unknown, a renewal, or no database.
+             * @example IN
+             */
+            ip_country: string | null;
+            /**
+             * @description The card's issuing country as the provider named it (`IN` for an Indian card or UPI); `null`: not named.
+             * @example IN
+             */
+            card_country: string | null;
+            /** @description The provider reported the card as issued outside India (`true`), in India (`false`), or said nothing (`null`). */
+            card_international: boolean | null;
+            /**
+             * @description Where the customer was decided to be.
+             * @enum {string}
+             */
+            decided: "india" | "abroad";
+            /**
+             * @description How: `card_india`, `card_abroad`, `inr_unreported`, `billing_and_ip`, `billing_or_ip_india` (docs/engineering/payments.md section 6b). Clients must accept values they do not know.
+             * @example card_india
+             */
+            basis: string;
+            /** @description The pieces of evidence disagreed (counted on the console). */
+            mismatch: boolean;
         };
         /** @description [0.8.2] Optional body of `POST /v1/auth/mfa/enrol`. */
         MfaEnrolStartRequest: {
@@ -22546,6 +22617,25 @@ export interface operations {
                      *       "title": "forbidden",
                      *       "status": 403,
                      *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The payment's evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST). Codes: `payment-location-mismatch`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-location-mismatch",
+                     *       "title": "payment location mismatch",
+                     *       "status": 409,
+                     *       "code": "payment-location-mismatch",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -36487,6 +36577,10 @@ export interface operations {
                      *         "first_asset": 1,
                      *         "hundred_assets": 1,
                      *         "first_label_printed": 1
+                     *       },
+                     *       "location_mismatches": {
+                     *         "total": 3,
+                     *         "refused": 1
                      *       }
                      *     }
                      */
@@ -37194,7 +37288,17 @@ export interface operations {
                      *             "failure_reason": "Oak Valley School failure reason",
                      *             "credit_note_number": "CN/2627/00001"
                      *           }
-                     *         ]
+                     *         ],
+                     *         "status": "paid",
+                     *         "location": {
+                     *           "billing_country": "US",
+                     *           "ip_country": "IN",
+                     *           "card_country": "IN",
+                     *           "card_international": true,
+                     *           "decided": "india",
+                     *           "basis": "card_india",
+                     *           "mismatch": true
+                     *         }
                      *       },
                      *       "replayed": false
                      *     }
@@ -37459,7 +37563,17 @@ export interface operations {
                      *               "failure_reason": "Oak Valley School failure reason",
                      *               "credit_note_number": "CN/2627/00001"
                      *             }
-                     *           ]
+                     *           ],
+                     *           "status": "paid",
+                     *           "location": {
+                     *             "billing_country": "US",
+                     *             "ip_country": "IN",
+                     *             "card_country": "IN",
+                     *             "card_international": true,
+                     *             "decided": "india",
+                     *             "basis": "card_india",
+                     *             "mismatch": true
+                     *           }
                      *         }
                      *       ]
                      *     }
@@ -37646,7 +37760,17 @@ export interface operations {
                      *               "failure_reason": "Oak Valley School failure reason",
                      *               "credit_note_number": "CN/2627/00001"
                      *             }
-                     *           ]
+                     *           ],
+                     *           "status": "paid",
+                     *           "location": {
+                     *             "billing_country": "US",
+                     *             "ip_country": "IN",
+                     *             "card_country": "IN",
+                     *             "card_international": true,
+                     *             "decided": "india",
+                     *             "basis": "card_india",
+                     *             "mismatch": true
+                     *           }
                      *         }
                      *       ]
                      *     }
@@ -41417,7 +41541,8 @@ export interface operations {
                      *             "phone_required": true
                      *           }
                      *         ],
-                     *         "renewal_debit": "refund_when_debited"
+                     *         "renewal_debit": "refund_when_debited",
+                     *         "location_action": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -41500,7 +41625,12 @@ export interface operations {
                      *       "paying_country": "US",
                      *       "wanted_currency": "USD",
                      *       "tax_note": "before_tax",
-                     *       "no_payment_option": true
+                     *       "no_payment_option": true,
+                     *       "location_refusal": {
+                     *         "reason": "card_issued_in_india",
+                     *         "currency": "USD",
+                     *         "at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -41805,7 +41935,8 @@ export interface operations {
                      *             "phone_required": true
                      *           }
                      *         ],
-                     *         "renewal_debit": "refund_when_debited"
+                     *         "renewal_debit": "refund_when_debited",
+                     *         "location_action": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -41888,7 +42019,12 @@ export interface operations {
                      *       "paying_country": "US",
                      *       "wanted_currency": "USD",
                      *       "tax_note": "before_tax",
-                     *       "no_payment_option": true
+                     *       "no_payment_option": true,
+                     *       "location_refusal": {
+                     *         "reason": "card_issued_in_india",
+                     *         "currency": "USD",
+                     *         "at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -41915,7 +42051,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Already on this plan, or more active assets in use than the plan allows (retire some first). Codes: `conflict`. */
+            /** @description Already on this plan, or more active assets in use than the plan allows (retire some first). Or: The payment's evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST). Codes: `conflict`, `payment-location-mismatch`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42123,7 +42259,8 @@ export interface operations {
                      *             "phone_required": true
                      *           }
                      *         ],
-                     *         "renewal_debit": "refund_when_debited"
+                     *         "renewal_debit": "refund_when_debited",
+                     *         "location_action": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -42206,7 +42343,12 @@ export interface operations {
                      *       "paying_country": "US",
                      *       "wanted_currency": "USD",
                      *       "tax_note": "before_tax",
-                     *       "no_payment_option": true
+                     *       "no_payment_option": true,
+                     *       "location_refusal": {
+                     *         "reason": "card_issued_in_india",
+                     *         "currency": "USD",
+                     *         "at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -42245,6 +42387,25 @@ export interface operations {
                      *       "title": "forbidden",
                      *       "status": 403,
                      *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The payment's evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST). Codes: `payment-location-mismatch`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-location-mismatch",
+                     *       "title": "payment location mismatch",
+                     *       "status": 409,
+                     *       "code": "payment-location-mismatch",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */
@@ -42545,7 +42706,8 @@ export interface operations {
                      *             "phone_required": true
                      *           }
                      *         ],
-                     *         "renewal_debit": "refund_when_debited"
+                     *         "renewal_debit": "refund_when_debited",
+                     *         "location_action": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -42628,7 +42790,12 @@ export interface operations {
                      *       "paying_country": "US",
                      *       "wanted_currency": "USD",
                      *       "tax_note": "before_tax",
-                     *       "no_payment_option": true
+                     *       "no_payment_option": true,
+                     *       "location_refusal": {
+                     *         "reason": "card_issued_in_india",
+                     *         "currency": "USD",
+                     *         "at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -42654,7 +42821,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No renewal waits for approval, or a charge of it is already in progress. Codes: `conflict`. */
+            /** @description No renewal waits for approval, or a charge of it is already in progress. Or: The payment's evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST). Codes: `conflict`, `payment-location-mismatch`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -42868,7 +43035,8 @@ export interface operations {
                      *             "phone_required": true
                      *           }
                      *         ],
-                     *         "renewal_debit": "refund_when_debited"
+                     *         "renewal_debit": "refund_when_debited",
+                     *         "location_action": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -42951,7 +43119,12 @@ export interface operations {
                      *       "paying_country": "US",
                      *       "wanted_currency": "USD",
                      *       "tax_note": "before_tax",
-                     *       "no_payment_option": true
+                     *       "no_payment_option": true,
+                     *       "location_refusal": {
+                     *         "reason": "card_issued_in_india",
+                     *         "currency": "USD",
+                     *         "at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -46023,6 +46196,25 @@ export interface operations {
                      *       "title": "token invalid",
                      *       "status": 404,
                      *       "code": "token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The payment's evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST). Codes: `payment-location-mismatch`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/payment-location-mismatch",
+                     *       "title": "payment location mismatch",
+                     *       "status": 409,
+                     *       "code": "payment-location-mismatch",
                      *       "request_id": "01JABCDEF0123456789"
                      *     }
                      */

@@ -92,6 +92,9 @@ export const PROBLEM_CATALOG = {
   // Files (M2-FILE-01): the upload has not reached the store yet.
   'upload-missing': { status: 409, title: 'Upload not found' },
   'mfa-already-enrolled': { status: 409, title: 'MFA already enrolled' },
+  // 0.8.3 (ED-88 amendment, AUDIT B.113): the payment's evidence places the customer in India, the payment is not in
+  // INR: refunded in full, nothing activated (`reason`: card_issued_in_india, located_in_india)
+  'payment-location-mismatch': { status: 409, title: 'Billing country does not match the payment' },
   // "Delete my account" (M6-MOBL-02, ED-80): the only active Administrator cannot delete their account
   'last-administrator': { status: 409, title: 'Last administrator' },
   // Custody (M2 wave 1; openapi x-problem-codes)

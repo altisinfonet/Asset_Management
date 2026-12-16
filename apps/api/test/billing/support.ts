@@ -55,6 +55,8 @@ export const ROUTING_COUNTRY = {
   planCurrencyDefault: 'XK',
   /** plan-currency.e2e: a country whose own currency (USD) has no price: the INR fallback */
   planCurrencyFallback: 'XL',
+  /** payment-location.e2e: the payer outside India (its currency the test currency XBD) */
+  locationPaying: 'XM',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);

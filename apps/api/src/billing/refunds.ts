@@ -47,6 +47,22 @@ export interface PaymentDto {
   paid_at: string | null;
   invoice_number: string | null;
   refunds: RefundDto[];
+  /** 0.8.3: `paid`, or `refused` (refused for the customer's location and refunded in full). */
+  status: 'paid' | 'refused';
+  /** 0.8.3: the location evidence of the payment (null before 0.8.3). */
+  location: PaymentLocationDto | null;
+}
+
+/** 0.8.3: the evidence of where the customer is, as the operator console shows it with a payment. */
+export interface PaymentLocationDto {
+  billing_country: string | null;
+  ip_country: string | null;
+  card_country: string | null;
+  /** The provider reported the card as issued outside India (true), in India (false), or said nothing (null). */
+  card_international: boolean | null;
+  decided: 'india' | 'abroad';
+  basis: string;
+  mismatch: boolean;
 }
 
 interface PaymentRow {
@@ -68,6 +84,13 @@ interface PaymentRow {
   paid_at: Date | null;
   invoice_id: string | null;
   invoice_number: string | null;
+  billing_country: string | null;
+  ip_country: string | null;
+  card_country: string | null;
+  payer_international: boolean | null;
+  location: 'india' | 'abroad' | null;
+  location_basis: string | null;
+  location_mismatch: boolean;
 }
 
 interface RefundRow {
@@ -131,7 +154,8 @@ export function refundAmount(
 const PAYMENT_SELECT = `p.id::text as id, p.kind, p.status, p.tenant_id::text as tenant_id,
   p.subscription_id::text as subscription_id, s.reference, s.plan_key, s.billing_interval, p.provider_id::text as provider_id,
   p.provider_kind, pp.label as provider_label, p.currency, p.amount_total, p.refunded_amount, p.provider_payment_id,
-  p.paid_at, i.id::text as invoice_id, i.number as invoice_number`;
+  p.paid_at, i.id::text as invoice_id, i.number as invoice_number, p.billing_country, p.ip_country, p.card_country,
+  p.payer_international, p.location, p.location_basis, p.location_mismatch`;
 const PAYMENT_FROM = `identity.billing_payment p
   join identity.plan_subscription s on s.id = p.subscription_id
   left join identity.payment_provider pp on pp.id = p.provider_id
@@ -210,14 +234,31 @@ export class RefundService {
       paid_at: p.paid_at?.toISOString() ?? null,
       invoice_number: p.invoice_number,
       refunds: refunds.filter((r) => r.payment_id === p.id).map((r) => this.refundDto(r)),
+      status: p.status === 'paid' ? 'paid' : 'refused',
+      location:
+        p.location && p.location_basis
+          ? {
+              billing_country: p.billing_country,
+              ip_country: p.ip_country,
+              card_country: p.card_country,
+              card_international: p.payer_international,
+              decided: p.location,
+              basis: p.location_basis,
+              mismatch: p.location_mismatch,
+            }
+          : null,
     };
   }
 
-  /** The organisation's paid payments (newest 20) with their refunds, as the console shows them. */
+  /**
+   * The organisation's paid payments (newest 20) with their refunds, as the console shows them; since 0.8.3 also the
+   * payments refused for the customer's location (refunded in full), with the evidence.
+   */
   async paymentsOf(tenantId: string): Promise<PaymentDto[]> {
     return this.identity.tx(async (itx) => {
       const rows = await itx.$queryRaw<PaymentRow[]>`
-        select ${PAYMENTS} where p.tenant_id = ${tenantId}::uuid and p.status = 'paid'
+        select ${PAYMENTS} where p.tenant_id = ${tenantId}::uuid
+           and (p.status = 'paid' or (p.status = 'failed' and p.location_mismatch and p.paid_at is not null))
          order by p.paid_at desc nulls last, p.created_at desc limit 20`;
       const refunds = await this.refundsOf(
         itx,

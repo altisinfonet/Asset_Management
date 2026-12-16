@@ -13,6 +13,7 @@ import { PlanService } from './plan.service.js';
 import { PriceList } from './prices.js';
 import { ProviderRegistry } from './providers.service.js';
 import { RefundService } from './refunds.js';
+import { IpCountryService } from './ip-country.js';
 import { PaymentWebhookController } from './razorpay-webhook.controller.js';
 import { PublicPricesController } from './public-prices.controller.js';
 import { UNFINISHED_SIGNUPS_JOB, UnfinishedSignupsSweep } from './unfinished-signups.js';
@@ -35,6 +36,7 @@ export const RENEWALS_JOB = 'billing.renewals';
     ProviderRegistry,
     InvoiceService,
     RefundService,
+    IpCountryService,
     BillingEngine,
     ControlPlaneMailer,
     UnfinishedSignupsSweep,
@@ -45,6 +47,7 @@ export const RENEWALS_JOB = 'billing.renewals';
     ProviderRegistry,
     InvoiceService,
     RefundService,
+    IpCountryService,
     BillingEngine,
     ControlPlaneMailer,
     UnfinishedSignupsSweep,

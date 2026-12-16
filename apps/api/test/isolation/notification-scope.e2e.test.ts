@@ -108,6 +108,12 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
     expect(del.status, del.raw).toBe(202);
   }
 
+  /** A person cancelled their own account deletion (review 2026-12-16 M2): told to the Administrators. */
+  async function accountDeletionCancelled(): Promise<void> {
+    const v = await createUser(app, t, 'viewer', 'stayer');
+    await publish('user.account_deletion_cancelled', 'user', v.id, { status: 'active' });
+  }
+
   async function supportSessionStarted(): Promise<void> {
     const grant = await ownerTenantSql(
       t.tenantId,
@@ -233,6 +239,7 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
       }),
     },
     'user.account_deleted': { kind: 'org-only', publish: accountDeleted },
+    'user.account_deletion_cancelled': { kind: 'org-only', publish: accountDeletionCancelled },
     'support.session_started': { kind: 'org-only', publish: supportSessionStarted },
     'asset_model.low_stock': { kind: 'org-only', publish: modelLow },
     'license.expiring': { kind: 'org-only', publish: licenceExpiring },

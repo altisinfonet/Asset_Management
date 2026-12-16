@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.2** (step 3 of the international plan: Arabic as beta with right-to-left layouts; the fixes of the three independent security reviews of 2026-12-16; amounts follow the regional format; the translators' English fixes; Settings > Organisation in four groups; Plan and billing for payers outside India). Tag `v0.8.2`; see the entry below for the commit.
+**Current version: 0.8.3** (the public documentation site; the customer's location from evidence: a customer in India always pays in rupees with GST; the billing e2e suites no longer interfere with each other). Tag `v0.8.3`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.3)
+## 0.8.3 - 2026-12-16 - The documentation site, the customer's location from evidence
 
 ### Added
 

@@ -12,6 +12,14 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.3 (16 December 2026)
+
+- **The documentation site**: every user guide, the developer guides and the API reference in one place, with
+  search. It goes online with the product's own address.
+- **Paying from India in rupees.** A payment made with a card or UPI from India is charged in rupees with GST. If you
+  choose another billing country but pay with an Indian card, the payment is refunded at once and Settings > Plan and
+  billing explains how to pay in rupees.
+
 ## 0.8.2 (16 December 2026)
 
 - **Arabic (beta).** The web app, the emails and the invoices can be shown in Arabic, written right to left. It is a

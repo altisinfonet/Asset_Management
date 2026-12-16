@@ -91,6 +91,17 @@ Arabic on).
   straight apostrophes everywhere.
 - Custom number fields are a text field with the decimal keyboard (they were `type="number"`, which follows the
   browser's language, not the person's regional format); the field builder's minimum and maximum too.
+- **Settings > Organisation is tidier, and says what is the organisation's and what is a default** (a client asked
+  why the time zone and the language appear both there and in each person's preferences): the same fields and API in
+  four groups, **About** (name, country), **Region and time** ("applies to everyone in the organisation":
+  organisation time zone, first day of the week, financial year), **Defaults for people** ("each person can change
+  these for themselves in Account > Preferences": default language, default date and number format) and **Money**
+  (currency of costs), in a two-column grid (one column on a phone) with one-line hints; the longer explanations
+  (what the time zone decides, the reminders at about 08:00, the financial year, amounts never converted, who pays)
+  are behind an "i" button per group with a link to the user guide. The set-up guide's first steps use the same
+  labels and groups. Account > Preferences says at the top that its settings apply only to the person, with a link
+  to Settings > Organisation for Administrators. All six languages; guide 28 has a new table "Organisation settings
+  or your own preferences?" (guides 7, 12, 26 and 27 link to it).
 
 ### Fixed
 

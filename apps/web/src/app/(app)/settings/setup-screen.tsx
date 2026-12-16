@@ -154,6 +154,7 @@ function SetupGuide() {
         return state === 'pending' ? (
           <OrganisationForm
             fields="name"
+            headingLevel={4}
             submitLabel={t('setup.steps.details.save')}
             onSaved={() => mark('details', 'done')}
             extraActions={skipButton('details')}
@@ -165,6 +166,7 @@ function SetupGuide() {
         return state === 'pending' ? (
           <OrganisationForm
             fields="currency"
+            headingLevel={4}
             submitLabel={t('setup.steps.currency.save')}
             onSaved={() => mark('currency', 'done')}
             extraActions={skipButton('currency')}

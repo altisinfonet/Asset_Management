@@ -55,9 +55,9 @@ describe('Settings > Set-up guide (M4-TOPS-03)', () => {
     );
     // ED-84: and its time zone
     await waitFor(() =>
-      expect(within(step('details')).getByRole('combobox', { name: /^Time zone/ })).toHaveValue(
-        '(UTC+05:30) Asia/Kolkata',
-      ),
+      expect(
+        within(step('details')).getByRole('combobox', { name: /^Organisation time zone/ }),
+      ).toHaveValue('(UTC+05:30) Asia/Kolkata'),
     );
     for (const key of ['details', 'currency', 'team', 'import', 'labels']) {
       await user.click(await within(step(key)).findByRole('button', { name: 'Skip this step' }));

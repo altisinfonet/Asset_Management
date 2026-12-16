@@ -137,8 +137,23 @@ test.describe('right to left, in Arabic', () => {
     await gotoApp(page, '/settings/organisation');
     await rtl(page);
     await expect(page.getByRole('heading', { level: 1, name: ar('settings.title') })).toBeVisible();
+    // 0.8.2: the groups of the organisation's settings; a group's heading starts on the right
+    const region = page.getByRole('heading', {
+      level: 3,
+      name: ar('organisationEdit.region.heading'),
+    });
+    await expect(region).toBeVisible();
+    const heading = await region.boundingBox();
+    const card = await page.getByTestId('org-settings-card').boundingBox();
+    expect(heading!.x + heading!.width).toBeGreaterThan(card!.x + card!.width - 40);
     await settled(page);
     expect(await violations(page)).toEqual([]);
+    // the "i" button opens its explanation inside the page
+    await page.getByRole('button', { name: ar('organisationEdit.region.about') }).click();
+    const panel = await page.getByTestId('org-region-about').boundingBox();
+    expect(panel!.x).toBeGreaterThanOrEqual(0);
+    expect(await violations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
     await shots(page, 'settings-organisation');
 
     await gotoApp(page, '/settings/plan');
@@ -154,6 +169,9 @@ test.describe('right to left, in Arabic', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: ar('accountPreferences.title') }),
     ).toBeVisible();
+    await expect(page.getByTestId('preferences-scope')).toContainText(
+      ar('accountPreferences.scope'),
+    );
     await settled(page);
     expect(await violations(page)).toEqual([]);
     await shots(page, 'account-preferences');

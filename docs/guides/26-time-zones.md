@@ -6,10 +6,14 @@ everybody: what is "today", when a loan is **Due today** or **Overdue**, and whe
 
 - Written for **version 0.6.9** (ED-84).
 - The organisation's time zone is changed by an Administrator; everybody can choose their own.
+- Why the time zone (and the language) is both in the organisation's settings and in your preferences: guide
+  [28](28-language-and-regional-format.md), "Organisation settings or your own preferences?".
 
 ## The organisation's time zone
 
-Open **Settings**, **Organisation**, and pick the **Time zone**: type a city or an offset and choose it from the list,
+Open **Settings**, **Organisation**, and in the group **Region and time** pick the **Organisation time zone** (labelled
+so since 0.8.2; the **i** button next to the group's heading sums up what it decides): type a city or an offset and
+choose it from the list,
 for example "(UTC+05:30) Asia/Kolkata". Only Administrators can change it, and every change is in the audit log (guide
 [17](17-audit-log.md)).
 
@@ -70,10 +74,10 @@ midnight India time, even while it is still the 14th in New York.
 moment a day starts and ends, and the hour of the reminder emails, follow the new time zone.
 
 **A loan shows as overdue although it is still the due date where I am.** "Overdue" follows the organisation's day,
-not yours. Check **Settings**, **Organisation**, **Time zone**.
+not yours. Check **Settings**, **Organisation**, **Organisation time zone**.
 
-**The times I see are different from my colleague's.** One of you has chosen an own time zone under **Account**,
-**Security**. Times are the same moments, shown in different zones.
+**The times I see are different from my colleague's.** One of you has chosen an own time zone under **Preferences**
+(on **Account**, **Security** before 0.8.1). Times are the same moments, shown in different zones.
 
 **Reminder emails arrive at the wrong hour.** They follow the organisation's time zone, at about 08:00. If that zone
 is wrong, an Administrator corrects it in **Settings**, **Organisation**.

@@ -9,15 +9,41 @@ guide explains both, with examples.
 - **For now everything is in English.** Hindi, Spanish, French, German and Arabic follow; each one appears in the
   language lists as soon as it is ready, without an app update. Until then the regional format is what you can change.
 - The organisation's settings are changed by an Administrator; everybody can choose their own.
+- The labels of **Settings**, **Organisation** below are those of version 0.8.2.
+
+## Organisation settings or your own preferences?
+
+The time zone, the language and the date and number format appear twice: in **Settings**, **Organisation** (the
+organisation's, set by an Administrator) and in **Preferences** (your own). They do different things:
+
+| Setting | In **Settings**, **Organisation**: for everybody | In **Preferences**: for you only |
+| --- | --- | --- |
+| Time zone | **Organisation time zone**: the organisation's day. It decides what is due today or overdue, which days a report covers and when the daily reminder emails arrive (at about 08:00 there). | **Time zone**: only how times are shown to you and in the emails sent to you. What is due or overdue does not change. |
+| Language | **Default language**: the language of the app, the emails and the invoices for everybody who has not chosen their own. | **Language**: the language of the app and of the emails sent to you. |
+| Date and number format | **Default date and number format**: how dates and numbers are written for everybody who has not chosen their own, and the starting point of imports and exports. | **Date and number format**: how dates and numbers are written for you. |
+| Country, first day of the week, financial year, currency of costs | The organisation's, for everybody (guides [27](27-country-week-and-financial-year.md) and [12](12-set-up-your-organisation.md)). | Not personal settings. |
+
+**Who sees what.** Everybody sees the app in their own preferences. The first choice of each preference (**Same as the
+organisation**) follows the organisation's setting, so a person who never opens **Preferences** gets the organisation's
+language, format and time zone. Only Administrators change the organisation's settings; everybody changes their own
+preferences. Nothing stored changes either way.
+
+**On the screen** (since 0.8.2). **Settings**, **Organisation** shows its fields in groups: **About** (the name and the
+country), **Region and time** ("applies to everyone in the organisation": the organisation time zone, the first day of
+the week, the financial year), **Defaults for people** ("each person can change these for themselves in Account >
+Preferences") and **Money** (the currency of costs). Each field has a one-line hint; the **i** button next to a group's
+heading explains more and links to the guide. **Preferences** says at the top that its settings apply only to you, and
+gives Administrators a link to the organisation's settings.
 
 ## The organisation's language and regional format
 
-Open **Settings**, **Organisation**: under the time zone there is the **Language** and the **Date and number format**.
-The set-up guide asks for them too (guide [12](12-set-up-your-organisation.md)). Every change is in the audit log (guide
-[17](17-audit-log.md)).
+Open **Settings**, **Organisation**: the group **Defaults for people** has the **Default language** and the **Default
+date and number format**. The set-up guide asks for them too (guide [12](12-set-up-your-organisation.md)). Every change
+is in the audit log (guide [17](17-audit-log.md)).
 
-- **Language**: the language of the app, the emails and the invoices for everybody who has not chosen their own.
-- **Date and number format**: a regional format such as **English (India)**, **English (United Kingdom)**, **English
+- **Default language**: the language of the app, the emails and the invoices for everybody who has not chosen their
+  own.
+- **Default date and number format**: a regional format such as **English (India)**, **English (United Kingdom)**, **English
   (United States)** or **German (Germany)**. Each one in the list shows how it writes a day and a number, for example
   "15/12/2026 · 1,234.50". Type a country or a language to find one.
 

@@ -1,6 +1,6 @@
 /**
  * English messages of the first-run set-up guide (M4-TOPS-03, ED-60): the guide in Settings, the
- * dashboard card and the editable name and currency of Settings > Organisation.
+ * dashboard card and the editable settings of Settings > Organisation.
  */
 export const onboardingMessages = {
   setup: {
@@ -28,7 +28,7 @@ export const onboardingMessages = {
     steps: {
       details: {
         title: 'Organisation details',
-        body: 'Check the name of your organisation and its time zone. The name appears in the app, in emails to your team and on printed labels; the time zone sets what "today" and "overdue" mean and when the daily reminders arrive.',
+        body: 'Check the name, country and time zone of your organisation. The name appears in the app, in emails to your team and on printed labels.',
         save: 'Save and continue',
       },
       currency: {
@@ -71,9 +71,42 @@ export const onboardingMessages = {
     name: 'Organisation name',
     nameRequired: 'Enter the name of your organisation.',
     nameTooLong: 'Use at most 200 characters.',
-    currency: 'Currency',
-    currencyHint:
-      'New costs and imports use this currency. Amounts already entered are not converted.',
+    currency: 'Currency of costs',
+    currencyHint: 'Used for new costs and imports.',
+    timeZone: 'Organisation time zone',
+    timeZoneHint: 'Sets what is due today or overdue.',
+    language: 'Default language',
+    languageHint: 'For the app, the emails and the invoices.',
+    locale: 'Default date and number format',
+    localeHint: 'Also used for imports and exports.',
+    /**
+     * 0.8.2: the groups of Settings > Organisation (and of the set-up guide's first steps). Each heading has one short
+     * line; the longer explanations are behind an "i" button (InfoTip) with a link to the user guide.
+     */
+    region: {
+      heading: 'Region and time',
+      description: 'Applies to everyone in the organisation.',
+      about: 'More about region and time',
+      zone: 'The organisation time zone decides what is due today or overdue, which days a report covers, and when the daily reminder emails arrive: at about 08:00 there.',
+      financialYear:
+        'The financial year is used for "Depreciated this financial year" and for the financial-year periods in Reports. It starts in April in India and the UK, in July in Australia and in January in most countries.',
+      personal:
+        "Each person can still see times in their own time zone. Due dates stay the organisation's days.",
+    },
+    defaults: {
+      heading: 'Defaults for people',
+      description: 'Each person can change these for themselves in Account > Preferences.',
+      about: 'More about the defaults for people',
+      text: 'The language is used for the app, the emails and the invoices; the format decides how dates and numbers are written. Both apply to everyone who has not chosen their own. Stored data never changes.',
+    },
+    money: {
+      heading: 'Money',
+      about: 'More about the currency of costs',
+      text: 'Changing the currency converts nothing: amounts already entered keep their own currency.',
+      billing:
+        'Who pays for the plan, and from which country, is set in Settings > Plan and billing.',
+    },
+    learnMore: 'Learn more in the guide',
     save: 'Save',
     saved: 'Organisation saved',
     loadFailed: 'We could not load the organisation settings.',

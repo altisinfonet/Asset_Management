@@ -11,10 +11,6 @@ export const languageMessages = {
     sample: 'For example {date} and {number}',
     searchFormats: 'Search, for example India or Germany',
     noFormat: 'No format matches.',
-    organisationLanguageHint:
-      'The language of the app, the emails and the invoices for everyone who has not chosen their own.',
-    organisationLocaleHint:
-      'How dates and numbers are written for everyone who has not chosen their own, and the starting point of imports and exports. Stored data never changes.',
     onlyEnglish: 'More languages are coming. For now everything is in English.',
     sameAsOrganisation: 'Same as the organisation ({name})',
     /**

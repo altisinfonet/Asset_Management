@@ -41,8 +41,22 @@ describe('Settings > Organisation: the country and what follows from it (ED-86)'
     expect(screen.getByRole('combobox', { name: /^Financial year starts in/ })).toHaveTextContent(
       'April to March',
     );
-    expect(screen.getByText(/Who pays is set separately, in Billing details/)).toBeVisible();
+    // 0.8.2: one-line hints; the longer explanation (who pays is set elsewhere) is behind the Money group's "i" button
+    expect(screen.getByText('Choosing it suggests the other settings.')).toBeVisible();
     await expectNoA11yViolations(container);
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'More about the currency of costs' }));
+    expect(
+      within(screen.getByTestId('org-money-about')).getByText(
+        /is set in Settings > Plan and billing/,
+      ),
+    ).toBeVisible();
+    expect(
+      within(screen.getByTestId('org-money-about')).getByRole('link', {
+        name: /Learn more in the guide/,
+      }),
+    ).toHaveAttribute('href', expect.stringContaining('/help/12-set-up-your-organisation/'));
   });
 
   it('a new country proposes its week and year at once, offers its currency, and saves all of them', async () => {

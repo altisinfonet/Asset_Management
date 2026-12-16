@@ -35,7 +35,8 @@ The guide opens by itself this one time. Afterwards the dashboard shows a card *
 ### 2. Organisation details
 
 Check the **Organisation name**: it appears in the app, in the emails your team receives and on printed labels. Change
-it if needed. Check the **Time zone** too: type a city or an offset and pick it from the list, for example
+it if needed. Check the **Organisation time zone** too (group **Region and time**): type a city or an offset and pick
+it from the list, for example
 "(UTC+05:30) Asia/Kolkata". A new organisation starts on the time zone of the browser it was created in. Choose
 **Save and continue**. The new name shows at once in the sidebar.
 
@@ -52,16 +53,22 @@ for example "Monday" and "January to December" for Germany, "Sunday" and "April 
 its currency for the next step. Change any of them if yours differ; nothing is saved until **Save and continue**. The
 week is used by the weekly reports, the financial year by "Depreciated this financial year" and the financial-year
 periods of **Reports**. Guide [27](27-country-week-and-financial-year.md) explains all three.
-Below it (since 0.8.0) choose the organisation's **Language** (English for now) and **Date and number format**, for
+Below it, in the group **Defaults for people** (since 0.8.0), choose the **Default language** and the **Default date
+and number format**, for
 example **English (India)** (15/12/2026, 1,234.50) or **German (Germany)** (15.12.2026, 1.234,50). A new organisation
 starts on those of the browser it was created in. They are the defaults for everybody; each person can choose their
 own, and imports and list exports start from the format. See guide [28](28-language-and-regional-format.md). Choosing a
 new **Country** also suggests its usual date and number format (a blue note with a **Use** button; nothing changes until
 you press it).
 
+The time zone, the language and the format are also in each person's **Preferences**. The organisation's decide the
+day for everybody and are the defaults; a person's own change only what they see. Guide
+[28](28-language-and-regional-format.md), "Organisation settings or your own preferences?", has a table of what each
+one decides and who sees it.
+
 ### 3. Currency
 
-Choose the currency you buy things in, for example **INR - Indian Rupee**, and choose **Save and continue**. If you
+Choose the **Currency of costs**, the currency you buy things in, for example **INR - Indian Rupee**, and choose **Save and continue**. If you
 chose a country in the first step, its usual currency is already chosen here (EUR for Germany). New costs
 and imports use it unless you say otherwise. Amounts you already entered keep their own currency; nothing is
 converted.
@@ -96,7 +103,10 @@ When every step is done or skipped the guide says **Your organisation is set up*
 - **Settings**, **Set-up guide** opens the guide at any time. When it is hidden, **Show it on the dashboard again**
   brings the card back.
 - The name, the currency, the time zone, the country, the first day of the week and the financial year can also be
-  changed later in **Settings**, **Organisation** (Administrators).
+  changed later in **Settings**, **Organisation** (Administrators). Since 0.8.2 the page groups them: **About** (name,
+  country), **Region and time** (organisation time zone, first day of the week, financial year), **Defaults for
+  people** (default language, default date and number format) and **Money** (currency of costs). The **i** button next
+  to a group's heading explains it.
   Organisations created before version 0.6.9 start on **Asia/Kolkata**: change it there if you are elsewhere.
 - The guide is shared by all Administrators of the organisation: a step one of them finishes is finished for everybody.
 

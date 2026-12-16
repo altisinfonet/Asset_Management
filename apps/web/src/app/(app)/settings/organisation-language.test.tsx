@@ -20,11 +20,11 @@ describe("Settings > Organisation: the organisation's language and regional form
   it('an Administrator chooses the regional format; the language list offers what is switched on', async () => {
     const user = userEvent.setup();
     const { container } = renderApp(<SettingsSectionScreen section="organisation" />);
-    const language = await screen.findByRole('combobox', { name: /^Language/ });
+    const language = await screen.findByRole('combobox', { name: /^Default language/ });
     expect(language).toHaveTextContent('English');
-    const format = screen.getByRole('combobox', { name: /^Date and number format/ });
+    const format = screen.getByRole('combobox', { name: /^Default date and number format/ });
     await waitFor(() => expect(format).toHaveValue('English (United States)'));
-    expect(screen.getByText(/the starting point of imports and exports/)).toBeVisible();
+    expect(screen.getByText('Also used for imports and exports.')).toBeVisible();
     await expectNoA11yViolations(container);
 
     // only English is switched on: German is not offered
@@ -66,7 +66,7 @@ describe("Settings > Organisation: the organisation's language and regional form
     expect(suggestion).toHaveTextContent(
       'The usual date and number format in Germany is German (Germany) (15.12.2026, 1.234,50).',
     );
-    const format = screen.getByRole('combobox', { name: /^Date and number format/ });
+    const format = screen.getByRole('combobox', { name: /^Default date and number format/ });
     // a suggestion, not a silent change
     expect(format).toHaveValue('English (United States)');
     await user.click(screen.getByRole('button', { name: 'Use German (Germany)' }));

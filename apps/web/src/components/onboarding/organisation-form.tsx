@@ -1,11 +1,13 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/auth/form-error';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,20 +16,28 @@ import { LanguageSelect, RegionalFormatSelect } from '@/components/language-sele
 // [ORG-INTL] ED-86
 import {
   INTL_POINTERS,
-  OrganisationIntlFields,
+  OrganisationCalendarFields,
+  OrganisationCountryField,
   intlOf,
   type OrganisationIntl,
   type OrganisationIntlErrors,
 } from '@/components/onboarding/organisation-intl-fields';
-import { defaultCurrency, regionalFormatSample, suggestedLocale } from '@assettracker/schemas';
+import {
+  defaultCurrency,
+  guideUrl,
+  regionalFormatSample,
+  suggestedLocale,
+} from '@assettracker/schemas';
 import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
+import { cn } from '@/lib/cn';
 import { uiErrorText } from '@/lib/error-text';
 import { regionalFormatLabel, useLanguages } from '@/lib/languages';
 import { countryName } from '@/lib/country';
 import { currencyCodes, organisationSettingsApi } from '@/lib/onboarding/api';
 import { ORGANISATION_SETTINGS_KEY, useOrganisationSettings } from '@/lib/onboarding/queries';
+import { SITE_URL } from '@/lib/site-url';
 
 export type OrganisationFormFields = 'name' | 'currency' | 'both';
 
@@ -36,19 +46,28 @@ export type OrganisationFormFields = 'name' | 'currency' | 'both';
  * the first two steps of the set-up guide and by Settings > Organisation. The time zone (ED-84) goes
  * with the name: the guide's organisation step and Settings > Organisation. After a save the signed-in
  * person's `me` is read again, so the new name and day show everywhere at once.
+ *
+ * Since 0.8.2 the fields come in groups (About, Region and time, Defaults for people, Money), each with one short
+ * line and an "i" button for the longer explanation, the fields in a two-column grid with one-line hints. The
+ * labels say what is the organisation's own and what is only a default each person can change in Account >
+ * Preferences.
  */
 export function OrganisationForm({
   fields,
   submitLabel,
   onSaved,
   extraActions,
+  headingLevel = 3,
 }: {
   fields: OrganisationFormFields;
   submitLabel?: string;
   onSaved?: () => void | Promise<void>;
   /** More buttons next to Save (the guide's Skip). */
   extraActions?: ReactNode;
+  /** The level of the groups' headings: 3 on Settings > Organisation (under its h2), 4 in a set-up guide step. */
+  headingLevel?: 3 | 4;
 }) {
+  const groupId = useId();
   const { t, language: displayLanguage } = useI18n();
   const { refresh } = useAuth();
   const client = useQueryClient();
@@ -192,83 +211,139 @@ export function OrganisationForm({
   if (settings.isError) return <Banner tone="danger">{t('organisationEdit.loadFailed')}</Banner>;
   if (!loaded) return <Skeleton className="h-24 w-full" />;
 
+  const Heading = headingLevel === 4 ? 'h4' : 'h3';
+  const nameField = showName ? (
+    <Field label={t('organisationEdit.name')} required error={errors.name}>
+      {(control) => (
+        <Input
+          {...control}
+          value={name}
+          maxLength={200}
+          autoComplete="organization"
+          data-testid="org-name-input"
+          invalid={!!errors.name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      )}
+    </Field>
+  ) : null;
+  const countryField =
+    showIntl && intl ? (
+      <OrganisationCountryField
+        value={intl}
+        onChange={setIntl}
+        errors={intlErrors}
+        {...(showCurrency ? { currency, onUseCurrency: setCurrency } : {})}
+        guideCurrency={fields === 'name'}
+      />
+    ) : null;
+  const currencyField = showCurrency ? (
+    <Field
+      label={t('organisationEdit.currency')}
+      required
+      hint={t('organisationEdit.currencyHint')}
+      error={errors.currency}
+    >
+      {(control) => (
+        <Select
+          id={control.id}
+          aria-describedby={control['aria-describedby']}
+          aria-required={control['aria-required']}
+          options={options}
+          value={currency}
+          invalid={!!errors.currency}
+          onValueChange={setCurrency}
+        />
+      )}
+    </Field>
+  ) : null;
+
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
+    <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-6">
       {formError ? (
         <FormError message={uiErrorText(t, formError)} requestId={formError.requestId} />
       ) : null}
       {showName ? (
-        <Field label={t('organisationEdit.name')} required error={errors.name}>
-          {(control) => (
-            <Input
-              {...control}
-              value={name}
-              maxLength={200}
-              autoComplete="organization"
-              data-testid="org-name-input"
-              invalid={!!errors.name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          )}
-        </Field>
-      ) : null}
-      {showCurrency ? (
-        <Field
-          label={t('organisationEdit.currency')}
-          required
-          hint={t('organisationEdit.currencyHint')}
-          error={errors.currency}
+        // the guide's step is already about the organisation's details: no "About" heading there
+        <FormGroup
+          id={`${groupId}-about`}
+          heading={fields === 'both' ? t('organisation.about.heading') : undefined}
+          as={Heading}
         >
-          {(control) => (
-            <Select
-              id={control.id}
-              aria-describedby={control['aria-describedby']}
-              aria-required={control['aria-required']}
-              options={options}
-              value={currency}
-              invalid={!!errors.currency}
-              onValueChange={setCurrency}
-              className="max-w-md"
-            />
-          )}
-        </Field>
+          {nameField}
+          {countryField}
+        </FormGroup>
       ) : null}
       {showTimeZone ? (
-        <Field
-          label={t('timeZone.label')}
-          required
-          hint={t('timeZone.organisationHint')}
-          error={errors.timeZone}
-        >
-          {(control) => (
-            <div data-testid="org-time-zone">
-              <TimeZoneSelect
-                id={control.id}
-                aria-describedby={control['aria-describedby']}
-                aria-required={control['aria-required']}
-                value={timeZone}
-                invalid={!!errors.timeZone}
-                onChange={setTimeZone}
+        <FormGroup
+          id={`${groupId}-region`}
+          heading={t('organisationEdit.region.heading')}
+          description={t('organisationEdit.region.description')}
+          as={Heading}
+          about={
+            <InfoTip
+              className="-my-1.5"
+              label={t('organisationEdit.region.about')}
+              data-testid="org-region-about"
+            >
+              <AboutList
+                items={[
+                  t('organisationEdit.region.zone'),
+                  t('organisationEdit.region.financialYear'),
+                  t('organisationEdit.region.personal'),
+                ]}
+                guide="26-time-zones"
               />
-            </div>
-          )}
-        </Field>
-      ) : null}
-      {showIntl && intl ? (
-        <OrganisationIntlFields
-          value={intl}
-          onChange={setIntl}
-          errors={intlErrors}
-          {...(showCurrency ? { currency, onUseCurrency: setCurrency } : {})}
-          guideCurrency={fields === 'name'}
-        />
+            </InfoTip>
+          }
+        >
+          <Field
+            label={t('organisationEdit.timeZone')}
+            required
+            hint={t('organisationEdit.timeZoneHint')}
+            error={errors.timeZone}
+          >
+            {(control) => (
+              <div data-testid="org-time-zone">
+                <TimeZoneSelect
+                  id={control.id}
+                  aria-describedby={control['aria-describedby']}
+                  aria-required={control['aria-required']}
+                  value={timeZone}
+                  invalid={!!errors.timeZone}
+                  onChange={setTimeZone}
+                />
+              </div>
+            )}
+          </Field>
+          {showIntl && intl ? (
+            <OrganisationCalendarFields value={intl} onChange={setIntl} errors={intlErrors} />
+          ) : null}
+        </FormGroup>
       ) : null}
       {showTimeZone ? (
-        <>
+        <FormGroup
+          id={`${groupId}-defaults`}
+          heading={t('organisationEdit.defaults.heading')}
+          description={t('organisationEdit.defaults.description')}
+          as={Heading}
+          about={
+            <InfoTip
+              className="-my-1.5"
+              label={t('organisationEdit.defaults.about')}
+              data-testid="org-defaults-about"
+            >
+              <AboutList
+                items={[t('organisationEdit.defaults.text')]}
+                guide="28-language-and-regional-format"
+              />
+            </InfoTip>
+          }
+        >
           <Field
-            label={t('language.label')}
+            label={t('organisationEdit.language')}
             required
-            hint={t('language.organisationLanguageHint')}
+            hint={t('organisationEdit.languageHint')}
             error={errors.language}
           >
             {(control) => (
@@ -285,9 +360,9 @@ export function OrganisationForm({
             )}
           </Field>
           <Field
-            label={t('language.regionalFormat')}
+            label={t('organisationEdit.locale')}
             required
-            hint={t('language.organisationLocaleHint')}
+            hint={t('organisationEdit.localeHint')}
             error={errors.locale}
           >
             {(control) => (
@@ -303,7 +378,7 @@ export function OrganisationForm({
             )}
           </Field>
           {formatSuggestion ? (
-            <div data-testid="org-locale-suggestion">
+            <div data-testid="org-locale-suggestion" className="sm:col-span-2">
               <Banner tone="info">
                 <span className="flex flex-wrap items-center gap-2">
                   {t('language.suggestion', {
@@ -317,14 +392,97 @@ export function OrganisationForm({
               </Banner>
             </div>
           ) : null}
-        </>
+        </FormGroup>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      {showCurrency ? (
+        // the guide's currency step is only this field: no heading there
+        <FormGroup
+          id={`${groupId}-money`}
+          heading={fields === 'both' ? t('organisationEdit.money.heading') : undefined}
+          as={Heading}
+          about={
+            <InfoTip
+              className="-my-1.5"
+              label={t('organisationEdit.money.about')}
+              data-testid="org-money-about"
+            >
+              <AboutList
+                items={[t('organisationEdit.money.text'), t('organisationEdit.money.billing')]}
+                guide="12-set-up-your-organisation"
+              />
+            </InfoTip>
+          }
+        >
+          {currencyField}
+        </FormGroup>
+      ) : null}
+      <div className={cn('flex flex-wrap gap-2', fields === 'both' && 'justify-end')}>
         <Button type="submit" variant="primary" loading={saving}>
           {submitLabel ?? t('organisationEdit.save')}
         </Button>
         {extraActions}
       </div>
     </form>
+  );
+}
+
+/**
+ * One group of the organisation's settings (0.8.2): a heading with one short line and, behind an "i" button, the
+ * longer explanation; then its fields in a two-column grid (one column on a phone), every field as wide as the next.
+ * Groups after the first are set apart by a line.
+ */
+function FormGroup({
+  id,
+  heading,
+  description,
+  about,
+  as: Heading,
+  children,
+}: {
+  id: string;
+  heading?: string;
+  description?: string;
+  about?: ReactNode;
+  as: 'h3' | 'h4';
+  children: ReactNode;
+}) {
+  const grid = <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">{children}</div>;
+  const className = 'flex flex-col gap-4 border-t border-border pt-6 first:border-t-0 first:pt-0';
+  if (!heading) return <div className={className}>{grid}</div>;
+  return (
+    <section aria-labelledby={id} className={className}>
+      <div className="flex flex-col gap-0.5">
+        {/* `relative`: the InfoTip's panel opens under this row, from its start edge */}
+        <div className="relative flex items-center gap-1">
+          <Heading id={id} className="text-base font-semibold text-text">
+            {heading}
+          </Heading>
+          {about}
+        </div>
+        {description ? <p className="text-sm text-muted">{description}</p> : null}
+      </div>
+      {grid}
+    </section>
+  );
+}
+
+/** The text behind a group's "i" button, and a link to the user guide that says more (a new tab). */
+function AboutList({ items, guide }: { items: string[]; guide: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-2">
+      {items.map((item) => (
+        <p key={item}>{item}</p>
+      ))}
+      <a
+        href={guideUrl(SITE_URL, guide)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-6 items-center gap-1 font-medium text-primary-text underline underline-offset-2"
+      >
+        {t('organisationEdit.learnMore')} <span className="sr-only">{t('help.guides.newTab')}</span>
+        <ExternalLink aria-hidden className="size-4 shrink-0" />
+      </a>
+    </div>
   );
 }

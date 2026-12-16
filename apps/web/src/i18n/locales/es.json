@@ -527,7 +527,9 @@
   },
   "accountPreferences": {
     "title": "Preferencias",
-    "description": "Elija su idioma, cómo se escriben para usted las fechas y los números, y su zona horaria."
+    "description": "Elija su idioma, cómo se escriben para usted las fechas y los números, y su zona horaria.",
+    "scope": "Estas preferencias solo se aplican a usted. La configuración de la organización sigue determinando qué vence o está vencido y cuándo se envían los recordatorios.",
+    "organisationLink": "Cambiar la configuración de la organización"
   },
   "access": {
     "deniedTitle": "No tiene acceso a esta página",
@@ -3673,7 +3675,7 @@
       "heading": "Información",
       "name": "Nombre",
       "plan": "Plan",
-      "currency": "Moneda",
+      "currency": "Moneda de los costos",
       "currencyHint": "Los costos y los importes de reparación se guardan en esta moneda.",
       "readOnly": "El nombre, el plan y la moneda se fijan al crear la organización.",
       "editHint": "Un administrador puede cambiar el nombre y la moneda."
@@ -4779,7 +4781,7 @@
     "steps": {
       "details": {
         "title": "Datos de la organización",
-        "body": "Compruebe el nombre de su organización y su zona horaria. El nombre aparece en la aplicación, en los correos a su equipo de trabajo y en las etiquetas impresas; la zona horaria determina qué significan \"hoy\" y \"vencido\" y cuándo llegan los recordatorios diarios.",
+        "body": "Compruebe el nombre, el país y la zona horaria de su organización. El nombre aparece en la aplicación, en los correos a su equipo de trabajo y en las etiquetas impresas.",
         "save": "Guardar y continuar"
       },
       "currency": {
@@ -4822,8 +4824,35 @@
     "name": "Nombre de la organización",
     "nameRequired": "Introduzca el nombre de su organización.",
     "nameTooLong": "Use como máximo 200 caracteres.",
-    "currency": "Moneda",
-    "currencyHint": "Los nuevos costos y las importaciones usan esta moneda. Los importes ya introducidos no se convierten.",
+    "currency": "Moneda de los costos",
+    "currencyHint": "Para los nuevos costos y las importaciones.",
+    "timeZone": "Zona horaria de la organización",
+    "timeZoneHint": "Determina qué vence hoy o está vencido.",
+    "language": "Idioma predeterminado",
+    "languageHint": "Para la aplicación, los correos y las facturas.",
+    "locale": "Formato de fecha y número predeterminado",
+    "localeHint": "También para importaciones y exportaciones.",
+    "region": {
+      "heading": "Región y hora",
+      "description": "Se aplica a todas las personas de la organización.",
+      "about": "Más información sobre región y hora",
+      "zone": "La zona horaria de la organización determina qué vence hoy o está vencido, qué días abarca un informe y cuándo llegan los correos electrónicos de recordatorio diarios: hacia las 08:00 allí.",
+      "financialYear": "El año fiscal se usa para \"Depreciado en este año fiscal\" y para los períodos de año fiscal en Informes. Empieza en abril en la India y el Reino Unido, en julio en Australia y en enero en la mayoría de los países.",
+      "personal": "Cada persona puede seguir viendo las horas en su propia zona horaria. Las fechas de vencimiento siguen siendo días de la organización."
+    },
+    "defaults": {
+      "heading": "Valores predeterminados para las personas",
+      "description": "Cada persona puede cambiarlos para sí misma en Cuenta > Preferencias.",
+      "about": "Más información sobre los valores predeterminados para las personas",
+      "text": "El idioma se usa en la aplicación, los correos electrónicos y las facturas; el formato determina cómo se escriben las fechas y los números. Ambos se aplican a todas las personas que no hayan elegido los suyos. Los datos almacenados nunca cambian."
+    },
+    "money": {
+      "heading": "Dinero",
+      "about": "Más información sobre la moneda de los costos",
+      "text": "Cambiar la moneda no convierte nada: los importes ya introducidos conservan su propia moneda.",
+      "billing": "Quién paga el plan, y desde qué país, se indica en Configuración > Plan y facturación."
+    },
+    "learnMore": "Más información en la guía",
     "save": "Guardar",
     "saved": "Organización guardada",
     "loadFailed": "No pudimos cargar la configuración de la organización.",
@@ -7102,7 +7131,6 @@
     "label": "Zona horaria",
     "placeholder": "Buscar, por ejemplo, Kolkata o Madrid",
     "empty": "Ninguna zona horaria coincide.",
-    "organisationHint": "El día de la organización sigue esta zona: lo que vence hoy o está vencido, los días de los informes y los correos electrónicos de recordatorio diarios, que llegan allí hacia las 08:00.",
     "invalid": "Elija una zona horaria de la lista.",
     "account": {
       "heading": "Zona horaria",
@@ -7119,15 +7147,15 @@
       "label": "País",
       "placeholder": "Buscar, por ejemplo, India o Alemania",
       "empty": "Ningún país coincide.",
-      "hint": "Dónde tiene su sede la organización. Sugiere el primer día de la semana, el año fiscal y la moneda de abajo. Quién paga se indica por separado, en Datos de facturación."
+      "hint": "Al elegirlo se sugieren los demás ajustes."
     },
     "weekStart": {
       "label": "Primer día de la semana",
-      "hint": "Los informes semanales empiezan sus semanas en este día."
+      "hint": "Las semanas de los informes empiezan este día."
     },
     "financialYear": {
       "label": "El año fiscal empieza en",
-      "hint": "El año de \"Depreciado en este año fiscal\" y de los períodos de año fiscal en Informes. Por ejemplo, abril en la India y el Reino Unido, julio en Australia, enero en la mayoría de los países.",
+      "hint": "Para la depreciación y los informes.",
       "value": "De {month} a {endMonth}"
     },
     "suggestion": {
@@ -7221,8 +7249,6 @@
     "sample": "Por ejemplo, {date} y {number}",
     "searchFormats": "Buscar, por ejemplo, India o Alemania",
     "noFormat": "Ningún formato coincide.",
-    "organisationLanguageHint": "El idioma de la aplicación, de los correos electrónicos y de las facturas para todas las personas que no hayan elegido el suyo.",
-    "organisationLocaleHint": "Cómo se escriben las fechas y los números para todas las personas que no hayan elegido el suyo, y el punto de partida de las importaciones y exportaciones. Los datos almacenados nunca cambian.",
     "onlyEnglish": "Pronto habrá más idiomas. Por ahora todo está en inglés.",
     "sameAsOrganisation": "El mismo que la organización ({name})",
     "organisationFormat": "Organización: {name}",

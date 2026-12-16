@@ -1181,6 +1181,7 @@ export const operatorHandlers: HttpHandler[] = [
         hundred_assets: 6,
         first_label_printed: 9,
       },
+      location_mismatches: { total: 2, refused: 1 },
     });
   }),
 ];

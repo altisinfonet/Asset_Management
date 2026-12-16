@@ -11,6 +11,7 @@ import { problem } from '../platform/index.js';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
 import { Prisma } from '../tenancy/index.js';
 import { invoiceTexts } from './invoice-texts.js';
+import type { StoredLocationEvidence } from './location.js';
 import {
   printable,
   registerPdfFonts,
@@ -114,6 +115,8 @@ export interface InvoiceInput {
   issuedAt: Date;
   /** The provider reported a card or payer outside India (an export); null/absent: Indian. */
   international?: boolean | null;
+  /** 0.8.3: the location evidence of the payment, kept on the invoice for the statutory period. */
+  locationEvidence?: StoredLocationEvidence | null;
 }
 
 /**
@@ -217,7 +220,7 @@ export class InvoiceService {
       insert into identity.billing_invoice
         (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id, issued_on,
          supplier, customer, place_of_supply, supply_type, sac, description, period_start, period_end, currency,
-         amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp)
+         amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, location_evidence)
       values (${id}::uuid, 'invoice', ${documentNumber(this.config.BILLING_INVOICE_PREFIX, fy, seq)}, ${fy}, ${seq},
               ${input.tenantId}::uuid, ${input.signupId}::uuid, ${input.subscriptionId}::uuid, ${input.paymentId}::uuid,
               ${indianDay(input.issuedAt)}::date, ${JSON.stringify(supplier)}::jsonb, ${JSON.stringify(customer)}::jsonb,
@@ -226,7 +229,8 @@ export class InvoiceService {
               ${input.periodStart ? indianDay(input.periodStart) : null}::date,
               ${input.periodEnd ? indianDay(new Date(input.periodEnd.getTime() - 1)) : null}::date,
               ${input.currency}, ${input.amountTaxable}, ${split.cgst}, ${split.sgst}, ${split.igst},
-              ${input.amountTaxable + split.cgst + split.sgst + split.igst}, ${split.rateBp})`;
+              ${input.amountTaxable + split.cgst + split.sgst + split.igst}, ${split.rateBp},
+              ${input.locationEvidence ? JSON.stringify(input.locationEvidence) : null}::jsonb)`;
     return id;
   }
 

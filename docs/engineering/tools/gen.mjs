@@ -192,6 +192,8 @@ const PROBLEM_CODES = {
   'checkout-unavailable': [[403], "Online checkout is not available: the organisation's plan is managed by its account manager (invoiced), this server has no payment provider, or no price is set yet for the plan (\"Prices are not set yet\")."],
   // [M6-RAZORPAY] ED-79: Razorpay payments
   'payment-verification-failed': [[400], 'A payment (Razorpay Checkout\'s `razorpay_signature`) or a webhook (`X-Razorpay-Signature`) could not be verified: the subscription is not one this server created for the caller, the HMAC-SHA256 signature does not match, or Razorpay does not report it paid on the configured plan. Nothing was changed; the attempt is in the security log.'],
+  // [PAY-LOCATION] 0.8.3, ED-88 amendment: the evidence places the customer in India, the payment is not in INR
+  'payment-location-mismatch': [[409], "The payment's evidence places the customer in India (the card or UPI was issued in India: `reason` `card_issued_in_india`; or the provider did not say and the billing or client address's country is India: `located_in_india`) and the payment is not in INR. A customer in India pays in rupees with GST, so the payment was refunded in full and nothing was activated or invoiced. Extension members: `reason`, `currency`."],
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
@@ -6766,6 +6768,70 @@ S_.Me.required.push('mfa_policy');
   doc.info.description += '\n\n## Payers outside India (0.8.2)\n`GET /v1/plan` says why the prices are in their currency (`currency_reason`: the billing country, the default country, or the INR fallback while the country\'s own currency has no price) and which tax sentence belongs under them (`tax_note`: GST for INR, before tax otherwise). UPI AutoPay is offered only for a payment in INR (`method: upi` outside INR is `422` at `/method`). A payment provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies`, INR by default); `no_payment_option` says when no provider takes the payer\'s currency yet.';
 }
 // [PLAN-CURRENCY] END
+// [PAY-LOCATION] BEGIN - the customer's location from the evidence of a payment (0.8.3, founder decision 2026-12-16,
+// ED-88 amendment, AUDIT B.114). Additive only: a new problem code on the paying operations, new members of the plan,
+// the card subscription, the operator's payments and the funnel.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PAY-LOCATION] no operation ${id}`);
+  };
+  const REASON = { type: 'string', enum: ['card_issued_in_india', 'located_in_india'], examples: ['card_issued_in_india'], description: '`card_issued_in_india`: the provider reported the card (or UPI) as Indian; `located_in_india`: the provider did not say, and the billing country or the client address\'s country is India. Clients must accept values they do not know.' };
+  const MISMATCH_TEXT = 'The payment\'s evidence places the customer in India and the payment is not in INR (`payment-location-mismatch`, extension members `reason` and `currency`): it was refunded in full and nothing was activated or invoiced. Set India as the billing country in Billing details and pay again (in INR with GST).';
+  for (const id of ['checkoutOrganisationPlan', 'confirmOrganisationPlanCheckout', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) {
+    const op = opById(id);
+    const r = op.responses['409'];
+    if (r && Array.isArray(r['x-problem-codes'])) {
+      r['x-problem-codes'].push('payment-location-mismatch');
+      r.description = r.description.replace(/ Codes: .*$/, '') + ` Or: ${MISMATCH_TEXT} Codes: ${r['x-problem-codes'].map((c) => `\`${c}\``).join(', ')}.`;
+    } else {
+      op.responses['409'] = specificProblem('409', ['payment-location-mismatch'], MISMATCH_TEXT);
+    }
+    op.description += ' **Location evidence** (0.8.3): the client address\'s country is recorded when the checkout starts, the card\'s country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).';
+  }
+  const P = S_.OrganisationPlan.properties;
+  P.location_refusal = {
+    type: ['object', 'null'],
+    additionalProperties: false,
+    properties: {
+      reason: REASON,
+      currency: str({ pattern: '^[A-Z]{3}$', examples: ['USD'], description: 'The currency of the refused payment.' }),
+      at: dt({ description: 'When it was refused and refunded.' }),
+    },
+    required: ['reason', 'currency', 'at'],
+    description: '0.8.3: the organisation\'s last checkout refused for the customer\'s location in the last 7 days (refunded in full), unless a plan was paid since; `null` otherwise and for people who are not Administrators. Say why and what to do: "Your card was issued in India, so this plan is billed in India in rupees with GST. Set India as the billing country in Billing details and pay again."',
+  };
+  S_.OrganisationPlan.required.push('location_refusal');
+  S_.CardSubscription.properties.location_action = {
+    type: ['string', 'null'],
+    enum: ['card_issued_in_india', null],
+    examples: [null],
+    description: '0.8.3: `card_issued_in_india`: the saved card was issued in India and the subscription is not in INR, so it is never charged automatically (a customer in India pays in rupees with GST): the renewal waits for the customer, who chooses India in Billing details and the plan again (in INR), or approves the renewal with a card issued outside India. `null` otherwise. Clients must accept values they do not know.',
+  };
+  S_.CardSubscription.required.push('location_action');
+  const COUNTRY = nstr({ pattern: '^[A-Z]{2}$', examples: ['US'] });
+  S_.OperatorPaymentLocation = obj({
+    billing_country: { ...COUNTRY, description: 'The billing details\' country when the payment was created (typed by the customer).' },
+    ip_country: { ...COUNTRY, examples: ['IN'], description: 'The country of the client address when the checkout started (offline DB-IP Lite database); `null`: unknown, a renewal, or no database.' },
+    card_country: { ...COUNTRY, examples: ['IN'], description: 'The card\'s issuing country as the provider named it (`IN` for an Indian card or UPI); `null`: not named.' },
+    card_international: { type: ['boolean', 'null'], description: 'The provider reported the card as issued outside India (`true`), in India (`false`), or said nothing (`null`).' },
+    decided: en(['india', 'abroad'], { description: 'Where the customer was decided to be.' }),
+    basis: str({ examples: ['card_india'], description: 'How: `card_india`, `card_abroad`, `inr_unreported`, `billing_and_ip`, `billing_or_ip_india` (docs/engineering/payments.md section 6b). Clients must accept values they do not know.' }),
+    mismatch: bool({ description: 'The pieces of evidence disagreed (counted on the console).' }),
+  }, ['billing_country', 'ip_country', 'card_country', 'card_international', 'decided', 'basis', 'mismatch'], { description: '0.8.3: the evidence of the customer\'s location of a payment.' });
+  const OP = S_.OperatorPayment;
+  OP.properties.status = en(['paid', 'refused'], { description: '0.8.3: `refused`: refused for the customer\'s location and refunded in full (no invoice). Clients must accept values they do not know.' });
+  OP.properties.location = { oneOf: [S('OperatorPaymentLocation'), { type: 'null' }], description: '0.8.3: the location evidence; `null` for a payment made before 0.8.3.' };
+  OP.required.push('status', 'location');
+  OP.description = 'A paid payment of the organisation and its refunds (0.7.2); since 0.8.3 also a payment refused for the customer\'s location (refunded in full), with the evidence.';
+  S_.OperatorFunnel.properties.location_mismatches = obj({
+    total: int({ minimum: 0, description: 'Payments in the period whose location evidence disagreed.' }),
+    refused: int({ minimum: 0, description: 'Of them, refused and refunded in full (not INR, the customer in India).' }),
+  }, ['total', 'refused'], { description: '0.8.3: location mismatches of the payments paid in the period (the founder checks them).' });
+  S_.OperatorFunnel.required.push('location_mismatches');
+  doc.info.description += '\n\n## The customer\'s location (0.8.3)\nThe billing country is typed by the customer, so it is never the only evidence of where the customer is: the client address\'s country (when the checkout starts) and the card\'s issuing country (when it is paid) are recorded with the payment and its invoice. An Indian card or UPI places the customer in India: a payment not in INR is refunded in full and answered `409 payment-location-mismatch` (`GET /v1/plan` `location_refusal` says it afterwards too); a saved Indian card is never charged in another currency (`subscription.location_action`).';
+}
+// [PAY-LOCATION] END
 // [AUTH-REVIEW] BEGIN - the independent security review of 2026-12-16, authentication and sessions (0.8.2). Additive
 // only: an optional request body, a deprecated member (still sent), descriptions; and the tenant-isolation review of
 // the same day: the "admins" MFA policy counts location-scoped Administrators, and the org-only list names
@@ -7061,6 +7127,7 @@ S_.Me.required.push('mfa_policy');
     'checkout-unavailable': 'Ask your account manager to change an invoiced plan; otherwise wait until online payment (and the plan\'s price) is available on this server.',
     // [M6-RAZORPAY] ED-79
     'payment-verification-failed': 'Send exactly the three values Razorpay Checkout\'s success handler gave for the checkout this organisation (or sign-up) started; do not change them. If money was taken and the plan did not change, contact support with the payment id.',
+    'payment-location-mismatch': 'Set India as the billing country in Billing details (Settings > Plan and billing) and pay again: in rupees, with GST. The refused payment was refunded in full.',
     'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
     'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider; Stripe follows in phase 2.',

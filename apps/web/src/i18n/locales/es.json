@@ -6540,6 +6540,12 @@
       "defaultCountry": "Precios en {currency}: todavía no hay datos de facturación, así que se supone {country}. Introduzca los suyos en Datos de facturación.",
       "fallback": "Precios en {currency}: los precios en {wanted} todavía no están disponibles.",
       "noPaymentOption": "Todavía no hay forma de pagar en línea en {currency}. Póngase en contacto con nosotros para cambiar su plan."
+    },
+    "location": {
+      "refusedTitle": "Pago reembolsado",
+      "refusedCard": "Su tarjeta se emitió en la India, así que este plan se factura en la India en rupias con GST. Le hemos reembolsado el pago completo. Elija la India como país de facturación en Datos de facturación y vuelva a pagar.",
+      "refusedLocated": "Sus datos de facturación o su conexión indican que está en la India, así que este plan se factura en la India en rupias con GST. Le hemos reembolsado el pago completo. Elija la India como país de facturación en Datos de facturación y vuelva a pagar.",
+      "renewalCard": "Su tarjeta guardada se emitió en la India, así que este plan no se renueva en {currency}: en la India se factura en rupias con GST. Elija la India como país de facturación en Datos de facturación y vuelva a elegir su plan, o apruebe la renovación con una tarjeta emitida fuera de la India."
     }
   },
   "signup": {
@@ -6690,7 +6696,16 @@
     "submit": "Reembolsar",
     "submitAmount": "Reembolsar {amount}",
     "refunded": "Reembolsado {amount}. La nota de crédito {number} se envió al cliente por correo electrónico.",
-    "refundedPending": "Reembolso de {amount} enviado; el proveedor lo confirmará en breve. La nota de crédito {number} se envió al cliente por correo electrónico."
+    "refundedPending": "Reembolso de {amount} enviado; el proveedor lo confirmará en breve. La nota de crédito {number} se envió al cliente por correo electrónico.",
+    "refused": "Rechazado: ubicación",
+    "location": "Ubicación: facturación {billing}, IP {ip}, tarjeta {card}. Decisión: {decided} ({basis}).",
+    "locationMismatch": "Los datos no coinciden.",
+    "locationUnknown": "desconocido",
+    "cardAbroad": "fuera de la India",
+    "decided": {
+      "india": "India",
+      "abroad": "fuera de la India"
+    }
   },
   "operatorPlan": {
     "column": "Plan",
@@ -6827,7 +6842,8 @@
         "first_asset": "Primer activo",
         "hundred_assets": "100 activos",
         "first_label_printed": "Primeras etiquetas impresas"
-      }
+      },
+      "locationMismatches": "Discrepancias de ubicación en los últimos {days} días: {total}, de las cuales rechazadas: {refused}"
     }
   },
   "accountDeletion": {

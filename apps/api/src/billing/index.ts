@@ -116,3 +116,14 @@ export {
   type PublicPrices,
   PublicPricesController,
 } from './public-prices.controller.js';
+export { IpCountryService, IpCountryTable } from './ip-country.js';
+export {
+  cardInIndia,
+  countryCode,
+  decideLocation,
+  type LocationDecision,
+  type LocationEvidence,
+  type LocationRefusal,
+  type StoredLocationEvidence,
+  storedEvidence,
+} from './location.js';

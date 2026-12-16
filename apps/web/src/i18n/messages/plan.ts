@@ -173,6 +173,16 @@ export const planMessages = {
         'The payment did not go through, so your plan has not changed. You can try again.',
       returnUnconfirmed: 'The payment could not be confirmed.',
     },
+    /** 0.8.3 (ED-88 amendment): the customer's location from the evidence of a payment. */
+    location: {
+      refusedTitle: 'Payment refunded',
+      refusedCard:
+        'Your card was issued in India, so this plan is billed in India in rupees with GST. We refunded the payment in full. Set India as the billing country in Billing details and pay again.',
+      refusedLocated:
+        'Your billing details or your connection place you in India, so this plan is billed in India in rupees with GST. We refunded the payment in full. Set India as the billing country in Billing details and pay again.',
+      renewalCard:
+        'Your saved card was issued in India, so this plan does not renew in {currency}: in India it is billed in rupees with GST. Set India as the billing country in Billing details and choose your plan again, or approve the renewal with a card issued outside India.',
+    },
     subscription: {
       title: 'Card subscription',
       summary: '{plan} plan, paid {interval}',
@@ -487,6 +497,13 @@ export const planMessages = {
     refundItem: 'Refund...',
     refundNamed: 'Refund the payment of {amount}',
     refundedInFull: 'Refunded in full',
+    /** 0.8.3: a payment refused for the customer's location (refunded in full, no invoice) and its evidence. */
+    refused: 'Refused: location',
+    location: 'Location: billing {billing}, IP {ip}, card {card}. Decided: {decided} ({basis}).',
+    locationMismatch: 'The evidence disagrees.',
+    locationUnknown: 'unknown',
+    cardAbroad: 'outside India',
+    decided: { india: 'India', abroad: 'outside India' },
     statuses: {
       requested: 'Not confirmed',
       pending: 'Pending',
@@ -645,6 +662,9 @@ export const planMessages = {
         resolved: '{subscription} marked as refunded.',
       },
       funnelTitle: 'Sign-up funnel, last {days} days',
+      /** 0.8.3: payments whose location evidence disagreed (the founder checks them). */
+      locationMismatches:
+        'Location mismatches in the last {days} days: {total}, of which refused: {refused}',
       funnelFailed: 'We could not load the funnel.',
       funnel: {
         signup_started: 'Sign-ups started',

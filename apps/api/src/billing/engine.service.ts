@@ -35,6 +35,8 @@ import { addInterval, type BillingInterval, type PlanPrices } from './catalogue.
 import { ControlPlaneMailer } from './control-plane-mailer.js';
 import { supplyForPayment, taxOn } from './gst.js';
 import { InvoiceService } from './invoices.js';
+import { IpCountryService } from './ip-country.js';
+import { decideLocation, type LocationRefusal, storedEvidence } from './location.js';
 import { PriceList } from './prices.js';
 import { ProviderRegistry, type ResolvedProvider } from './providers.service.js';
 import { RefundService } from './refunds.js';
@@ -110,6 +112,11 @@ export interface PaymentRow {
   refunded_amount: bigint | number;
   failure_reason: string | null;
   payer_international: boolean | null;
+  /** 0.8.3: the location evidence (migration 0860). */
+  billing_country: string | null;
+  ip_country: string | null;
+  location_basis: string | null;
+  location_mismatch: boolean;
   created_at: Date;
 }
 
@@ -177,7 +184,7 @@ const PAY_COLUMNS =
   Prisma.raw(`id::text as id, subscription_id::text as subscription_id, tenant_id::text as tenant_id,
   provider_id::text as provider_id, provider_kind, kind, attempt, period_start, period_end, currency, amount_taxable,
   amount_tax, amount_total, status, provider_order_id, provider_payment_id, requested_at, paid_at, refunded_amount,
-  failure_reason, payer_international, created_at`);
+  failure_reason, payer_international, billing_country, ip_country, location_basis, location_mismatch, created_at`);
 /**
  * AUDIT B.102: the payment's current order joins its `earlier_orders` before it is replaced (another provider, or the
  * same one again), so a late payment of it is still matched. In an UPDATE's SET: the values are the row's old ones.
@@ -192,6 +199,25 @@ const STOPPED_BY_CANCEL = 'Stopped: the subscription was cancelled before the de
 const DEBIT_AFTER_CANCEL = 'Cancelled during the debit: refunded when it is debited.';
 /** The failure reason of a first checkout that expired unpaid (AUDIT B.102). */
 const CHECKOUT_EXPIRED = 'checkout expired';
+/** 0.8.3: the failure reason (and refund reason) of a payment refused for the customer's location. */
+export const LOCATION_REFUSED: Record<LocationRefusal, string> = {
+  card_issued_in_india:
+    'Refused: the card was issued in India, so the plan is billed in India in INR with GST. Refunded in full.',
+  located_in_india:
+    'Refused: the billing details or the address place the customer in India, so the plan is billed in INR with GST. Refunded in full.',
+};
+
+/** 0.8.3: the customer's problem when a payment is refused for its location (`payment-location-mismatch`). */
+export function locationMismatch(reason: LocationRefusal, currency: string): ApiProblem {
+  return new ApiProblem({
+    code: 'payment-location-mismatch',
+    detail:
+      reason === 'card_issued_in_india'
+        ? `Your card was issued in India, so this plan is billed in India in rupees with GST, not in ${currency}. The payment was refunded in full. Set India as the billing country in Billing details and pay again.`
+        : `Your billing details or your connection place you in India, so this plan is billed in India in rupees with GST, not in ${currency}. The payment was refunded in full. Set India as the billing country in Billing details and pay again.`,
+    extensions: { reason, currency },
+  });
+}
 
 const LIVE = ['active', 'pending_approval', 'past_due', 'grace'] as const;
 const n = (v: bigint | number) => Number(v);
@@ -449,6 +475,7 @@ export class BillingEngine {
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) private readonly outbox: OutboxPublisher,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly ipCountry: IpCountryService,
   ) {}
 
   available(): Promise<boolean> {
@@ -767,6 +794,8 @@ export class BillingEngine {
     method?: MandateMethod | null;
     /** The provider the customer chose among `payment_providers` (ED-88); absent: the first offered. */
     providerId?: string | null;
+    /** 0.8.3: the client address (the trusted-proxy one): its country is evidence of the customer's location. */
+    clientIp?: string | null;
   }): Promise<CheckoutOutcome> {
     if (!(await this.available())) throw checkoutUnavailable();
     const profile = input.owner.kind === 'tenant' ? await this.profile(input.owner.tenantId) : null;
@@ -793,6 +822,7 @@ export class BillingEngine {
     const subId = uuidv7();
     const reference = subscriptionReference(subId);
     const payId = uuidv7();
+    const ipCountry = this.ipCountry.countryOf(input.clientIp);
     const tenantId = input.owner.kind === 'tenant' ? input.owner.tenantId : null;
     const signupId = input.owner.kind === 'tenant' ? null : input.owner.signupId;
     await this.identity.tx(async (itx) => {
@@ -807,9 +837,9 @@ export class BillingEngine {
       await itx.$executeRaw`
         insert into identity.billing_payment
           (id, subscription_id, tenant_id, provider_id, provider_kind, kind, currency, amount_taxable, amount_tax,
-           amount_total, status)
+           amount_total, status, billing_country, ip_country)
         values (${payId}::uuid, ${subId}::uuid, ${tenantId}::uuid, ${provider.id}::uuid, ${provider.kind}, 'first',
-                ${currency}, ${amounts.taxable}, ${amounts.tax}, ${amounts.total}, 'created')`;
+                ${currency}, ${amounts.taxable}, ${amounts.tax}, ${amounts.total}, 'created', ${country}, ${ipCountry})`;
     });
     const description = `${PLANS[input.plan].name} plan, ${input.interval}`;
     const notes = {
@@ -847,16 +877,18 @@ export class BillingEngine {
     }
     const pay = (await this.payment(Prisma.sql`id = ${payId}::uuid`))!;
     if (started.kind === 'paid') {
-      await this.markPaid(
+      const done = await this.markPaid(
         pay,
         {
           providerPaymentId: started.providerPaymentId,
           providerOrderId: started.providerOrderId,
           mandate: started.mandate,
           international: started.international ?? null,
+          cardCountry: started.cardCountry ?? null,
         },
         { cause: 'checkout', ...(input.actorId ? { actorId: input.actorId } : {}) },
       );
+      if (done === 'location_refused') throw await this.locationProblem(payId);
       return { status: 'paid', subscription: (await this.subscription(subId))! };
     }
     await this.identity.tx(
@@ -940,11 +972,14 @@ export class BillingEngine {
         providerOrderId: pay.provider_order_id,
         mandate: result.mandate,
         international: result.international ?? null,
+        cardCountry: result.cardCountry ?? null,
       },
       { cause: 'checkout', ...(actorId ? { actorId } : {}) },
     );
     // paid after the checkout expired (or was abandoned): refunded, nothing activated
     if (done === 'refunded') throw this.refused('expired');
+    // 0.8.3: the evidence places the customer in India and the payment is not in INR: refunded, nothing activated
+    if (done === 'location_refused') throw await this.locationProblem(pay.id);
     return (await this.subscription(sub.id))!;
   }
 
@@ -991,10 +1026,14 @@ export class BillingEngine {
           providerOrderId: pay.provider_order_id,
           mandate: result.mandate,
           international: result.international ?? null,
+          cardCountry: result.cardCountry ?? null,
         },
         { cause: 'checkout' },
       );
-      return { result: done === 'refunded' ? 'failed' : 'paid', owner };
+      return {
+        result: done === 'refunded' || done === 'location_refused' ? 'failed' : 'paid',
+        owner,
+      };
     } catch (err) {
       if (err instanceof VerificationError) {
         if (err.reason === 'status_pending') return { result: 'pending', owner };
@@ -1025,6 +1064,13 @@ export class BillingEngine {
    * period does not move). The same payment paid a SECOND time (another order) is refunded through the provider that
    * took it. GST rule of 2026-12-15: a payment the provider reports made with a card from outside India is an export:
    * its invoice has no GST and the GST charged is refunded (credit note).
+   *
+   * 0.8.3 (ED-88 amendment, AUDIT B.114): the location evidence (billing country, IP country, card country) decides
+   * where the customer is (`decideLocation`) BEFORE any invoice; it is stored with the payment and the invoice. A
+   * payment not in INR from a customer the evidence places in India (an Indian card or UPI; no card country and the
+   * billing or IP country says India) is refused: nothing is activated or invoiced, the payment is refunded in full and
+   * marked failed (`location_refused`); a renewal so refused stops the automatic charges of the subscription (its
+   * saved card is marked Indian) and asks the customer to switch.
    */
   async markPaid(
     pay: PaymentRow,
@@ -1033,9 +1079,11 @@ export class BillingEngine {
       providerOrderId: string | null;
       mandate: MandateResult | null;
       international?: boolean | null;
+      /** 0.8.3: the card's issuing country as the provider named it. */
+      cardCountry?: string | null;
     },
     ctx: { cause: 'checkout' | 'webhook' | 'renewal' | 'poll'; actorId?: string; now?: Date },
-  ): Promise<'paid' | 'refunded' | 'refund_failed' | null> {
+  ): Promise<'paid' | 'refunded' | 'refund_failed' | 'location_refused' | null> {
     const now = ctx.now ?? new Date();
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
     const limit = provider?.adapter.autoDebitLimit(pay.currency) ?? null;
@@ -1047,6 +1095,8 @@ export class BillingEngine {
         select ${PAY_COLUMNS} from identity.billing_payment where id = ${pay.id}::uuid for update`;
       const row = fresh[0];
       if (!row) return null;
+      // 0.8.3: refused for its location and refunded: a late report of the same payment changes nothing
+      if (row.status === 'failed' && row.location_mismatch) return null;
       if (row.status === 'paid') {
         // paid a second time through another order: that money goes back (never lost, never a second period)
         return row.provider_payment_id && row.provider_payment_id !== result.providerPaymentId
@@ -1055,15 +1105,27 @@ export class BillingEngine {
       }
       const unwanted = this.unwantedPayment(sub, row, now);
       const international = result.international ?? row.payer_international ?? null;
+      // 0.8.3: where the customer is, from the evidence (decided before any invoice)
+      const evidence = {
+        currency: pay.currency,
+        billingCountry: row.billing_country,
+        ipCountry: row.ip_country,
+        card: {
+          international,
+          country: result.cardCountry ?? result.mandate?.cardCountry ?? null,
+          upi: result.mandate?.method === 'upi',
+        },
+      };
+      const decision = decideLocation(evidence);
+      const refusal = unwanted ? null : decision.refusal;
+      if (decision.mismatch) {
+        this.logger.warn(
+          `payment ${pay.id} in ${pay.currency}: the location evidence disagrees (billing ${row.billing_country ?? '-'}, IP ${row.ip_country ?? '-'}, card ${decision.cardCountry ?? (international === true ? 'outside India' : '-')}): ${refusal ? 'refused and refunded' : `decided ${decision.location} (${decision.basis})`}`,
+        );
+      }
       // GST rule of 2026-12-15: charged as domestic, paid with a foreign card: an export of the whole amount charged
       const gstRefund =
         !unwanted && international === true && pay.currency === 'INR' ? n(row.amount_tax) : 0;
-      if (international === false && pay.currency !== 'INR') {
-        // India's providers take other currencies from foreign cards only: an Indian card here owes GST not charged
-        this.logger.warn(
-          `payment ${pay.id} in ${pay.currency} was made with an Indian card: invoiced as charged, GST to be checked by the founder`,
-        );
-      }
       const newOrder = result.providerOrderId ?? pay.provider_order_id;
       await itx.$executeRaw`
         update identity.billing_payment
@@ -1078,10 +1140,38 @@ export class BillingEngine {
                provider_id = ${pay.provider_id}::uuid, provider_kind = ${pay.provider_kind}, paid_at = ${now},
                failure_reason = ${unwanted ? unwanted.note : null},
                payer_international = ${international},
+               card_country = ${decision.cardCountry}, location = ${decision.location},
+               location_basis = ${decision.basis}, location_mismatch = ${decision.mismatch},
                amount_taxable = case when ${gstRefund > 0} then amount_total else amount_taxable end,
                amount_tax = case when ${gstRefund > 0} then 0 else amount_tax end,
                updated_at = now()
          where id = ${pay.id}::uuid`;
+      if (refusal) {
+        if (pay.kind === 'first') {
+          // nothing is activated, nothing invoiced: the creation is abandoned like an expired checkout
+          await itx.$executeRaw`
+            update identity.plan_subscription set status = 'abandoned', ended_at = coalesce(ended_at, ${now}),
+                   updated_at = now()
+             where id = ${sub.id}::uuid and status = 'incomplete'`;
+        } else {
+          // the saved card is Indian: never charged again in this currency; the customer approves or switches
+          if (sub.mandate_id) {
+            await itx.$executeRaw`
+              update identity.payment_mandate set international = false, updated_at = now()
+               where id = ${sub.mandate_id}::uuid`;
+          }
+          await itx.$executeRaw`
+            update identity.plan_subscription
+               set status = case when status = 'active' then 'pending_approval' else status end, updated_at = now()
+             where id = ${sub.id}::uuid`;
+        }
+        return {
+          kind: 'refused' as const,
+          refusal,
+          evidence: storedEvidence(evidence, decision),
+          sub,
+        };
+      }
       if (unwanted) {
         let invoiceId: string | null = null;
         if (pay.kind === 'first') {
@@ -1106,6 +1196,7 @@ export class BillingEngine {
             fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
             issuedAt: now,
             international,
+            locationEvidence: storedEvidence(evidence, decision),
           });
         }
         return { kind: 'unwanted' as const, unwanted, invoiceId, sub };
@@ -1245,6 +1336,7 @@ export class BillingEngine {
         fallbackCustomer: { name: sub.customer_name, email: sub.customer_email },
         issuedAt: now,
         international,
+        locationEvidence: storedEvidence(evidence, decision),
       });
       return {
         kind: 'paid' as const,
@@ -1261,6 +1353,10 @@ export class BillingEngine {
     if (!out) return null;
     if (out.kind === 'duplicate') {
       return this.refundDuplicate(pay, result.providerPaymentId, provider, now);
+    }
+    if (out.kind === 'refused') {
+      await this.refuseForLocation(out.sub, pay, out.refusal, out.evidence, now);
+      return 'location_refused';
     }
     if (out.kind === 'unwanted') {
       if (out.invoiceId) await this.invoices.finish(out.invoiceId);
@@ -1426,6 +1522,100 @@ export class BillingEngine {
                     full: amount === n(pay.amount_total),
                   })}::jsonb)`,
     );
+  }
+
+  /**
+   * 0.8.3: a payment refused for the customer's location (`markPaid`): refunded in full through the provider that took
+   * it (no invoice was issued, so no credit note), marked failed with the reason, and audited for the operator with the
+   * evidence (`operator.billing.payment_refunded`, cause `location_mismatch`). A renewal: the payer is asked to switch
+   * (the "approve your renewal" mail, with why).
+   */
+  private async refuseForLocation(
+    sub: SubscriptionRow,
+    pay: PaymentRow,
+    refusal: LocationRefusal,
+    evidence: ReturnType<typeof storedEvidence>,
+    now: Date,
+  ): Promise<void> {
+    const note = LOCATION_REFUSED[refusal];
+    const refunded = await this.refunds.refundAutomatically({
+      paymentId: pay.id,
+      amount: n(pay.amount_total),
+      reason: note,
+      key: `auto-location-${pay.id}`,
+      now,
+    });
+    await this.identity.tx(async (itx) => {
+      await itx.$executeRaw`
+        update identity.billing_payment
+           set status = 'failed', failed_at = ${now}, failure_reason = ${note}, updated_at = now()
+         where id = ${pay.id}::uuid`;
+      await itx.$executeRaw`
+        insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, request_id, detail)
+        values (${uuidv7()}::uuid, 'operator.billing.payment_refunded',
+                ${refunded === 'refunded' ? 'succeeded' : 'failed'}, null, 'scheduler', ${sub.tenant_id}::uuid, null,
+                ${JSON.stringify({
+                  automatic: true,
+                  cause: 'location_mismatch',
+                  refusal,
+                  payment_id: pay.id,
+                  subscription_id: sub.reference,
+                  kind: pay.kind,
+                  provider: pay.provider_kind,
+                  amount: n(pay.amount_total),
+                  currency: pay.currency,
+                  full: true,
+                  evidence,
+                })}::jsonb)`;
+    });
+    if (pay.kind === 'renewal') {
+      await this.mailPayer(sub, (t, f) => ({
+        title: t('billing.approve.title'),
+        body: t('billing.approve.body', {
+          plan: PLANS[sub.plan_key].name,
+          day: f.day(pay.period_start ?? now),
+          amount: f.money(n(pay.amount_total), pay.currency),
+          why: t('billing.approve.why.location'),
+        }),
+        ctaLabel: t('billing.cta.approve'),
+      }));
+    }
+  }
+
+  /** 0.8.3: the customer's problem for a payment `markPaid` refused for its location. */
+  private async locationProblem(paymentId: string): Promise<ApiProblem> {
+    const pay = await this.payment(Prisma.sql`id = ${paymentId}::uuid`);
+    return locationMismatch(
+      pay?.location_basis === 'card_india' ? 'card_issued_in_india' : 'located_in_india',
+      pay?.currency ?? 'INR',
+    );
+  }
+
+  /**
+   * 0.8.3: the organisation's last first payment refused for its location in the last 7 days, unless a plan was paid
+   * since (`GET /v1/plan` `location_refusal`: the page says why and what to do, also after a webhook refused it).
+   */
+  async locationRefusal(
+    tenantId: string,
+  ): Promise<{ reason: LocationRefusal; currency: string; at: string } | null> {
+    const rows = await this.identity.tx(
+      (itx) =>
+        itx.$queryRaw<Array<{ location_basis: string | null; currency: string; failed_at: Date }>>`
+          select p.location_basis, p.currency, p.failed_at from identity.billing_payment p
+           where p.tenant_id = ${tenantId}::uuid and p.kind = 'first' and p.status = 'failed' and p.location_mismatch
+             and p.failed_at > now() - interval '7 days'
+             and not exists (select 1 from identity.billing_payment q
+                              where q.tenant_id = p.tenant_id and q.kind = 'first' and q.status = 'paid'
+                                and q.paid_at > p.failed_at)
+           order by p.failed_at desc limit 1`,
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      reason: r.location_basis === 'card_india' ? 'card_issued_in_india' : 'located_in_india',
+      currency: r.currency,
+      at: r.failed_at.toISOString(),
+    };
   }
 
   /** A renewal charge failed: the next attempt is scheduled (while the grace lasts) and the payer told once. */
@@ -1789,6 +1979,7 @@ export class BillingEngine {
       amount: number | null;
       mandate: MandateResult | null;
       international?: boolean | null;
+      cardCountry?: string | null;
     },
     cause: 'webhook' | 'poll',
     now = new Date(),
@@ -1812,6 +2003,7 @@ export class BillingEngine {
           // a first payment is confirmed by the browser's signed answer; the webhook completes it when the page closed
           mandate: pay.kind === 'first' ? state.mandate : null,
           international: state.international ?? null,
+          cardCountry: state.cardCountry ?? null,
         },
         { cause, now },
       );
@@ -2007,9 +2199,13 @@ export class BillingEngine {
     const periodStart = sub.current_period_end;
     const periodEnd = addInterval(periodStart, sub.billing_interval);
     const limit = provider?.adapter.autoDebitLimit(sub.currency) ?? null;
+    // 0.8.3: a saved card issued in India is never charged in another currency (the customer is in India: rupees and
+    // GST); the customer approves with a card issued outside India, or switches to India and pays in rupees
+    const indianCard = mandate?.international === false && sub.currency !== 'INR';
     const needsApproval =
       !provider ||
       !mandate ||
+      indianCard ||
       mandate.status !== 'active' ||
       (limit !== null && amounts.total > limit) ||
       amounts.total > n(mandate.max_amount);
@@ -2027,11 +2223,12 @@ export class BillingEngine {
       const rows = await itx.$queryRaw<PaymentRow[]>`
         insert into identity.billing_payment
           (id, subscription_id, tenant_id, provider_id, provider_kind, kind, attempt, period_start, period_end, currency,
-           amount_taxable, amount_tax, amount_total, status, charge_at, payer_international)
+           amount_taxable, amount_tax, amount_total, status, charge_at, payer_international, billing_country)
         values (${id}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${sub.provider_id}::uuid, ${sub.provider_kind},
                 'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${periodStart}, ${periodEnd}, ${sub.currency},
                 ${amounts.taxable}, ${amounts.tax}, ${amounts.total},
-                ${needsApproval ? 'requires_approval' : 'created'}, ${periodStart}, ${international})
+                ${needsApproval ? 'requires_approval' : 'created'}, ${periodStart}, ${international},
+                ${profile?.country ?? null})
         on conflict do nothing
         returning ${PAY_COLUMNS}`;
       return rows[0] ? { row: rows[0], created: true } : null;
@@ -2076,8 +2273,9 @@ export class BillingEngine {
             plan: PLANS[sub.plan_key].name,
             day: f.day(periodStart),
             amount: f.money(amounts.total, sub.currency),
-            why:
-              limit !== null && amounts.total > limit
+            why: indianCard
+              ? t('billing.approve.why.location')
+              : limit !== null && amounts.total > limit
                 ? t('billing.approve.why.limit')
                 : t('billing.approve.why.cannot'),
           }),
@@ -2301,6 +2499,8 @@ export class BillingEngine {
     method: MandateMethod | null = null,
     /** ED-88: another provider offered for the renewal (`subscription.payment_providers`); absent: the subscription's. */
     providerId: string | null = null,
+    /** 0.8.3: the client address (its country is evidence of the customer's location). */
+    clientIp: string | null = null,
   ): Promise<CheckoutOutcome> {
     const sub = await this.current(tenantId);
     if (
@@ -2360,6 +2560,23 @@ export class BillingEngine {
     }
     const sameProvider = (provider.id ?? null) === (sub.provider_id ?? null);
     const mandate = sameProvider ? await this.mandate(sub.mandate_id) : null;
+    // 0.8.3: the approval is a checkout: the evidence of who pays now (billing and IP countries)
+    const approvalProfile = await this.profile(tenantId);
+    const approvalIp = this.ipCountry.countryOf(clientIp);
+    await this.identity.tx(
+      (itx) =>
+        itx.$executeRaw`
+          update identity.billing_payment
+             set billing_country = ${approvalProfile?.country ?? null}, ip_country = ${approvalIp},
+                 payer_international = null, updated_at = now()
+           where id = ${pay!.id}::uuid and status in ('created','requires_approval')`,
+    );
+    pay = {
+      ...pay,
+      billing_country: approvalProfile?.country ?? null,
+      ip_country: approvalIp,
+      payer_international: null,
+    };
     let started;
     try {
       started = await provider.adapter.createCheckout({
@@ -2382,16 +2599,18 @@ export class BillingEngine {
       throw providerProblem(err, this.logger);
     }
     if (started.kind === 'paid') {
-      await this.markPaid(
+      const done = await this.markPaid(
         pay,
         {
           providerPaymentId: started.providerPaymentId,
           providerOrderId: started.providerOrderId,
           mandate: started.mandate,
           international: started.international ?? null,
+          cardCountry: started.cardCountry ?? null,
         },
         { cause: 'checkout', actorId },
       );
+      if (done === 'location_refused') throw await this.locationProblem(pay.id);
       return { status: 'paid', subscription: (await this.subscription(sub.id))! };
     }
     // AUDIT B.102: an order opened before (the customer opened the page again) stays matchable in `earlier_orders`
@@ -2449,10 +2668,10 @@ export class BillingEngine {
       await itx.$executeRaw`
         insert into identity.billing_payment
           (id, subscription_id, tenant_id, provider_id, provider_kind, kind, attempt, period_start, period_end, currency,
-           amount_taxable, amount_tax, amount_total, status, charge_at)
+           amount_taxable, amount_tax, amount_total, status, charge_at, billing_country)
         values (${uuidv7()}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${sub.provider_id}::uuid, ${sub.provider_kind},
                 'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${start}, ${addInterval(start, sub.billing_interval)}, ${sub.currency},
-                ${amounts.taxable}, ${amounts.tax}, ${amounts.total}, 'requires_approval', ${start})
+                ${amounts.taxable}, ${amounts.tax}, ${amounts.total}, 'requires_approval', ${start}, ${profile?.country ?? null})
         on conflict do nothing`;
     });
   }
@@ -2510,6 +2729,11 @@ export class BillingEngine {
       payment_methods: mandateMethodsOf(provider?.adapter, sub.currency),
       payment_providers: offered.map((p) => providerOption(p, sub.currency)),
       renewal_debit: await this.renewalDebit(sub),
+      // 0.8.3: the saved card was issued in India and the plan is not in INR: it is not renewed automatically
+      location_action:
+        !ended && mandate?.international === false && sub.currency !== 'INR'
+          ? ('card_issued_in_india' as const)
+          : null,
     };
   }
 

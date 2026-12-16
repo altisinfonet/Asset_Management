@@ -146,6 +146,8 @@ export const en: Catalogue = {
   'billing.approve.why.limit':
     'Indian card and UPI rules need your own approval for an automatic payment above INR 15,000, so we do not charge your saved payment method.',
   'billing.approve.why.cannot': 'Your saved payment method cannot be charged.',
+  'billing.approve.why.location':
+    'Your saved card was issued in India, and a customer in India pays in rupees with GST, so we do not charge it in this currency. Choose India in Billing details and choose your plan again to pay in rupees, or approve the renewal with a card issued outside India.',
   'billing.renews.title': 'Your {plan} plan renews on {day}',
   'billing.renews.body':
     'We have asked for {amount} to be charged to your saved payment method ({method}) for the period from {day}. Your bank or UPI app sends a notice at least 24 hours before the debit. To stop it, cancel the subscription in Settings > Plan and billing.',

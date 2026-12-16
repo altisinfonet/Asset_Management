@@ -10,6 +10,27 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.3) - The customer's location from evidence
+
+369 operations (none added). All changes are additive; a payment that was taken before is now refused in one case.
+
+- **Added:** the problem `payment-location-mismatch` (`409`, extension members `reason`: `card_issued_in_india` or
+  `located_in_india`, and `currency`) on `POST /v1/plan/checkout`, `POST /v1/plan/checkout/confirm`,
+  `POST /v1/plan/subscription/approve-renewal`, `POST /v1/signup/checkout` and `POST /v1/auth/new-organisation`: the
+  payment is not in INR and its evidence places the customer in India (a card or UPI issued in India; or no card
+  country reported and the billing country or the client address's country is India). It was refunded in full and
+  nothing was activated or invoiced; set India as the billing country and pay again in INR.
+- **Added:** `location_refusal` (`reason`, `currency`, `at`; `null` otherwise) on `OrganisationPlan`
+  (`GET /v1/plan`): the last first payment refused for its location in the last 7 days, unless a plan was paid since.
+- **Added:** `location_action` (`card_issued_in_india` or `null`) on `CardSubscription`: the saved card was issued in
+  India and the subscription is not in INR, so it is never charged automatically; the renewal waits for the customer.
+- **Added (operator):** `status` (`paid`, `refused`) and `location` (`OperatorPaymentLocation`: `billing_country`,
+  `ip_country`, `card_country`, `card_international`, `decided`, `basis`, `mismatch`; `null` before 0.8.3) on
+  `OperatorPayment` (`payments[]` of `GET /v1/operator/organisations/{id}/plan`, which now also lists refused
+  payments); `location_mismatches` (`total`, `refused`) on `OperatorFunnel` (`GET /v1/operator/funnel`).
+- **Changed (behaviour):** a payment in another currency than INR made with a card or UPI issued in India is refunded
+  in full instead of being kept as an export.
+
 ## 0.8.2 - 2026-12-16 - Payers outside India: currency, tax note, methods and providers by currency
 
 369 operations (none added). All changes are additive, except that `method: upi` is now refused outside INR.

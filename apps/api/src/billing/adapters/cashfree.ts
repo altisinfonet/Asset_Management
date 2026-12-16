@@ -9,6 +9,7 @@ import {
   type CashfreeSubscription,
 } from '../cashfree/cashfree-api.js';
 import { timestampMs, verifyWebhookSignature } from '../cashfree/signatures.js';
+import { countryCode } from '../location.js';
 import {
   type ChargeRequest,
   type ChargeResult,
@@ -94,6 +95,21 @@ export function cardInternational(
   const country = auth.payment_method?.card?.card_country;
   if (typeof country !== 'string' || !/^[A-Za-z]{2,3}$/.test(country)) return null;
   return !['IN', 'IND'].includes(country.toUpperCase());
+}
+
+/**
+ * 0.8.3 (location evidence): the authorised card's issuing country as Cashfree names it (`card_country`, alpha-2 or
+ * alpha-3; India's alpha-3 is read as IN), `IN` for UPI; null when not named or another alpha-3 code.
+ */
+export function cardCountryOf(
+  auth: {
+    payment_group?: string | null;
+    payment_method?: Record<string, Record<string, unknown> | null> | null;
+  } | null,
+): string | null {
+  if (!auth) return null;
+  if ((auth.payment_group ?? '').toLowerCase() === 'upi' || auth.payment_method?.upi) return 'IN';
+  return countryCode(auth.payment_method?.card?.card_country as string | undefined);
 }
 
 /**
@@ -445,8 +461,11 @@ export class CashfreeAdapter implements PaymentProviderAdapter {
         status === 'failed'
           ? (p.failure_details?.failure_reason || p.payment_status || 'failed').slice(0, 300)
           : null,
-      mandate: mandate ? { ...mandate, international: cardInternational(auth) } : null,
+      mandate: mandate
+        ? { ...mandate, international: cardInternational(auth), cardCountry: cardCountryOf(auth) }
+        : null,
       international: cardInternational(auth),
+      cardCountry: cardCountryOf(auth),
     };
   }
 

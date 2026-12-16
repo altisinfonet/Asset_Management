@@ -6540,6 +6540,12 @@
       "defaultCountry": "Prix en {currency} : aucune coordonnée de facturation pour l'instant, le pays retenu est donc {country}. Saisissez les vôtres dans Coordonnées de facturation.",
       "fallback": "Prix en {currency} : les prix en {wanted} ne sont pas encore disponibles.",
       "noPaymentOption": "Il n'est pas encore possible de payer en ligne en {currency}. Contactez-nous pour changer de formule."
+    },
+    "location": {
+      "refusedTitle": "Paiement remboursé",
+      "refusedCard": "Votre carte a été émise en Inde : ce forfait est donc facturé en Inde, en roupies avec la GST. Nous avons remboursé l'intégralité du paiement. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et payez de nouveau.",
+      "refusedLocated": "Vos coordonnées de facturation ou votre connexion vous situent en Inde : ce forfait est donc facturé en Inde, en roupies avec la GST. Nous avons remboursé l'intégralité du paiement. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et payez de nouveau.",
+      "renewalCard": "Votre carte enregistrée a été émise en Inde : ce forfait ne se renouvelle donc pas en {currency}, car en Inde il est facturé en roupies avec la GST. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et choisissez de nouveau votre forfait, ou approuvez le renouvellement avec une carte émise hors d'Inde."
     }
   },
   "signup": {
@@ -6690,7 +6696,16 @@
     "submit": "Rembourser",
     "submitAmount": "Rembourser {amount}",
     "refunded": "{amount} remboursé. L'avoir {number} a été envoyé par e-mail au client.",
-    "refundedPending": "Remboursement de {amount} envoyé ; le prestataire le confirmera sous peu. L'avoir {number} a été envoyé par e-mail au client."
+    "refundedPending": "Remboursement de {amount} envoyé ; le prestataire le confirmera sous peu. L'avoir {number} a été envoyé par e-mail au client.",
+    "refused": "Refusé : localisation",
+    "location": "Localisation : facturation {billing}, IP {ip}, carte {card}. Décision : {decided} ({basis}).",
+    "locationMismatch": "Les éléments ne concordent pas.",
+    "locationUnknown": "inconnu",
+    "cardAbroad": "hors d'Inde",
+    "decided": {
+      "india": "Inde",
+      "abroad": "hors d'Inde"
+    }
   },
   "operatorPlan": {
     "column": "Formule",
@@ -6827,7 +6842,8 @@
         "first_asset": "Premier équipement",
         "hundred_assets": "100 équipements",
         "first_label_printed": "Premières étiquettes imprimées"
-      }
+      },
+      "locationMismatches": "Incohérences de localisation sur les {days} derniers jours : {total}, dont refusées : {refused}"
     }
   },
   "accountDeletion": {

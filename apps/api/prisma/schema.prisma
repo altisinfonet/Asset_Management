@@ -2251,6 +2251,7 @@ model billing_invoice {
   pdf_key               String?
   emailed_at            DateTime?         @db.Timestamptz(6)
   created_at            DateTime          @default(now()) @db.Timestamptz(6)
+  location_evidence     Json?
   billing_invoice       billing_invoice?  @relation("billing_invoiceTobilling_invoice", fields: [original_invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_billing_invoice billing_invoice[] @relation("billing_invoiceTobilling_invoice")
 
@@ -2293,6 +2294,12 @@ model billing_payment {
   updated_at          DateTime          @default(now()) @db.Timestamptz(6)
   earlier_orders      Json              @default("[]")
   payer_international Boolean?
+  billing_country     String?
+  ip_country          String?
+  card_country        String?
+  location            String?
+  location_basis      String?
+  location_mismatch   Boolean           @default(false)
   payment_provider    payment_provider? @relation(fields: [provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   plan_subscription   plan_subscription @relation(fields: [subscription_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   billing_refund      billing_refund[]
@@ -2300,6 +2307,7 @@ model billing_payment {
   @@unique([provider_id, provider_order_id], map: "billing_payment_order_idx", where: raw("(provider_order_id IS NOT NULL)"))
   @@unique([subscription_id, period_start], map: "billing_payment_period_open_idx", where: raw("((status = ANY (ARRAY['created'::text, 'pending'::text, 'requires_approval'::text, 'paid'::text])) AND (period_start IS NOT NULL))"))
   @@unique([provider_id, provider_payment_id], map: "billing_payment_provider_payment_idx", where: raw("(provider_payment_id IS NOT NULL)"))
+  @@index([paid_at], map: "billing_payment_location_mismatch_idx", where: raw("location_mismatch"))
   @@index([requested_at], map: "billing_payment_pending_idx", where: raw("(status = 'pending'::text)"))
   @@index([subscription_id, created_at(sort: Desc)], map: "billing_payment_subscription_idx")
   @@schema("identity")

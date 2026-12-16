@@ -64,12 +64,30 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   the guide links, `/help/...` forwarding to `/guides/...`), `NEXT_PUBLIC_DOCS_URL` (web Help page),
   `EXPO_PUBLIC_DOCS_URL` / `CLOUD_DOCS_URL` (phone Help and support). Empty: everything links the website's `/help/`
   as before.
+- **The customer's location from evidence** (AUDIT B.114, ED-88 amendment, founder decision 2026-12-16): the billing
+  country typed in Billing details is no longer the only evidence of where a customer is. Each payment records the
+  billing country, the country of the address the checkout came from (an offline DB-IP database, `IP_COUNTRY_DB`,
+  updated monthly by `scripts/ops/ip-country-update.mjs`) and the card's issuing country as the payment provider
+  reports it. The evidence is kept with the payment and on the invoice (migration 0860).
+- Operator console: **Payments...** lists payments refused for the customer's location ("Refused") and shows a
+  "Location" line per payment (billing country, IP country, card country, the decision); the **Sign-ups** page shows
+  "Location mismatches in the last 30 days: N, of which refused: M". The API: `status` and `location` on the operator's
+  payments, `location_mismatches` on the funnel, `location_refusal` on GET /v1/plan, `location_action` on the
+  subscription, the problem `payment-location-mismatch`.
 
 ### Changed
 
 - Developer docs: `authentication.md` and guide 19 give the per-plan rate limits (Free 60, Starter 120, Pro 600 a
   minute) instead of "120 for now"; the developer README keeps its repository notes out of the public site.
 - CI: the i18n check has a `docs` set, the RTL check covers `apps/docs`, a new optional `docs-e2e` job.
+- **A card or UPI issued in India pays in rupees with GST.** A payment in another currency made with an Indian card or
+  UPI (or, when the provider does not report the card's country, from a customer whose billing or IP country is India)
+  is refunded in full at once, nothing is activated or invoiced, and the plan page says: "Your card was issued in
+  India, so this plan is billed in India in rupees with GST. Set India as the billing country in Billing details and
+  pay again." A card issued outside India stays an export (in INR the GST is refunded, as in 0.8.1).
+- **Renewals:** a saved card issued in India on a plan not in INR is never charged automatically; the renewal waits
+  for the customer ("Approve your renewal" says why, in six languages): set India and choose the plan again in rupees,
+  or approve with a card issued outside India.
 
 ## 0.8.2 - 2026-12-16 - Arabic, the security reviews' fixes, payers outside India
 

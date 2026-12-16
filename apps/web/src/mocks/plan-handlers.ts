@@ -143,6 +143,15 @@ export interface MockPlan {
   wantedCurrency?: string;
   /** 0.8.2: online payment works, but no provider takes `currency`: no checkout, "no way to pay in USD online yet". */
   noPaymentOption?: boolean;
+  /**
+   * 0.8.3 (ED-88 amendment): the next checkout is paid with a card issued in India (or from India) in another currency
+   * than INR: refused with `409 payment-location-mismatch` and refunded; the plan then answers `location_refusal`.
+   */
+  refuseLocation?: 'card_issued_in_india' | 'located_in_india';
+  /** 0.8.3: the refusal the plan answers (set by a refused checkout, or by a test). */
+  locationRefused?: { reason: 'card_issued_in_india' | 'located_in_india'; at: string };
+  /** 0.8.3: the subscription's saved card was issued in India and it is not in INR (`location_action`). */
+  locationAction?: boolean;
 }
 
 /** A payment provider offered at checkout (`PaymentProviderOption`). */
@@ -590,6 +599,9 @@ export function planView(): OrganisationPlan {
     ...pricing,
     subscription,
     soft_limit: softLimit,
+    location_refusal: plan.locationRefused
+      ? { ...plan.locationRefused, currency: plan.currency ?? 'INR' }
+      : null,
     storage_over_since:
       storage.limit !== null && storage.used > storage.limit && plan.storageOverSince
         ? `${plan.storageOverSince}T06:00:00.000Z`
@@ -858,6 +870,7 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
     renewal_in_progress: false,
     grace_ends_on: null,
     renewal_debit: null,
+    location_action: plan.locationAction ? ('card_issued_in_india' as const) : null,
   };
   switch (state) {
     case 'payment_failed':
@@ -1561,6 +1574,25 @@ export const planHandlers: HttpHandler[] = [
     }
     const badMethod = methodProblem(body, billingOf()?.phone ?? null);
     if (badMethod) return badMethod;
+    if (plan.refuseLocation) {
+      // 0.8.3: paid with a card issued in India in another currency: refunded in full, nothing changes
+      const reason = plan.refuseLocation;
+      const { refuseLocation: _done, ...rest } = plan;
+      save({
+        ...load(),
+        plan: { ...rest, locationRefused: { reason, at: new Date().toISOString() } },
+      });
+      return problem(
+        409,
+        'payment-location-mismatch',
+        'Billing country does not match the payment',
+        {
+          detail:
+            'Your card was issued in India, so this plan is billed in India in rupees with GST. The payment was refunded in full.',
+          extensions: { reason, currency: plan.currency ?? 'INR' },
+        },
+      );
+    }
     if (isOnline(providerOf(plan))) {
       // ED-79: nothing changes yet; the page opens Razorpay Checkout with `checkout`
       const interval = intervalOf(body);

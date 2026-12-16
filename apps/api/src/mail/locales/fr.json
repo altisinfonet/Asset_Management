@@ -92,6 +92,7 @@
   "billing.approve.body": "Votre formule {plan} se renouvelle le {day} pour {amount} (GST incluse le cas échéant). {why} Approuvez et payez le renouvellement dans Paramètres > Formule et facturation avant le {day} pour conserver la formule sans interruption.",
   "billing.approve.why.limit": "Les règles indiennes applicables aux cartes et à UPI exigent votre approbation pour tout paiement automatique supérieur à 15 000 INR : nous ne débitons donc pas votre moyen de paiement enregistré.",
   "billing.approve.why.cannot": "Votre moyen de paiement enregistré ne peut pas être débité.",
+  "billing.approve.why.location": "Votre carte enregistrée a été émise en Inde, et un client en Inde paie en roupies avec la GST : nous ne la débitons donc pas dans cette devise. Choisissez l'Inde dans Coordonnées de facturation et choisissez de nouveau votre forfait pour payer en roupies, ou approuvez le renouvellement avec une carte émise hors d'Inde.",
   "billing.renews.title": "Votre formule {plan} se renouvelle le {day}",
   "billing.renews.body": "Nous avons demandé le prélèvement de {amount} sur votre moyen de paiement enregistré ({method}) pour la période commençant le {day}. Votre banque ou votre application UPI vous envoie un avis au moins 24 heures avant le prélèvement. Pour l'arrêter, résiliez l'abonnement dans Paramètres > Formule et facturation.",
   "billing.renews.method": "carte ou UPI",

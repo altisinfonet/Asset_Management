@@ -92,6 +92,7 @@
   "billing.approve.body": "Ihr Tarif {plan} verlängert sich am {day} für {amount} (inklusive GST, sofern zutreffend). {why} Genehmigen und bezahlen Sie die Verlängerung vor dem {day} unter Einstellungen > Tarif und Abrechnung, damit der Tarif ohne Unterbrechung weiterläuft.",
   "billing.approve.why.limit": "Nach den indischen Regeln für Karten und UPI müssen Sie eine automatische Zahlung über 15.000 INR selbst genehmigen, daher buchen wir nicht von Ihrer gespeicherten Zahlungsmethode ab.",
   "billing.approve.why.cannot": "Von Ihrer gespeicherten Zahlungsmethode kann nicht abgebucht werden.",
+  "billing.approve.why.location": "Ihre gespeicherte Karte wurde in Indien ausgestellt, und Kunden in Indien zahlen in Rupien mit GST, daher buchen wir nicht in dieser Währung von ihr ab. Wählen Sie Indien in den Rechnungsdaten und wählen Sie Ihren Tarif erneut, um in Rupien zu zahlen, oder genehmigen Sie die Verlängerung mit einer außerhalb Indiens ausgestellten Karte.",
   "billing.renews.title": "Ihr Tarif {plan} verlängert sich am {day}",
   "billing.renews.body": "Wir haben die Abbuchung von {amount} über Ihre gespeicherte Zahlungsmethode ({method}) für den Zeitraum ab {day} veranlasst. Ihre Bank oder UPI-App benachrichtigt Sie mindestens 24 Stunden vor der Abbuchung. Um sie zu stoppen, kündigen Sie das Abonnement unter Einstellungen > Tarif und Abrechnung.",
   "billing.renews.method": "Karte oder UPI",

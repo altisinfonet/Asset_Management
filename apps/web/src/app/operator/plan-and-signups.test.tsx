@@ -177,6 +177,10 @@ describe('operator console: Sign-ups, the funnel (ED-78)', () => {
     expect(within(funnel).getByText('Sign-ups started')).toBeVisible();
     await waitFor(() => expect(within(funnel).queryAllByText('-')).toHaveLength(0));
     await screen.findByTestId('signup-unfinished');
+    // 0.8.3: the payments whose location evidence disagreed, and how many were refused
+    expect(screen.getByTestId('location-mismatches')).toHaveTextContent(
+      'Location mismatches in the last 30 days: 2, of which refused: 1',
+    );
     await expectNoA11yViolations(container);
     expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
     expect(screen.queryByText(/second Free organisation/)).toBeNull();

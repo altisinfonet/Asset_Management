@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -32,16 +33,32 @@ import {
  */
 
 const NOW = Date.UTC(2026, 11, 16, 10, 0, 0);
+
+/** Paddle-shaped ids (a prefix and 26 lowercase letters and digits), generated per run. */
+const pid = (prefix: string) =>
+  `${prefix}_${Array.from(randomBytes(26), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('')}`;
+const ID = {
+  add: pid('add'),
+  adj: pid('adj'),
+  ctm: pid('ctm'),
+  evt: pid('evt'),
+  ntf: pid('ntf'),
+  pri: pid('pri'),
+  pro: pid('pro'),
+  sub: pid('sub'),
+  txn: pid('txn'),
+  txnitm: pid('txnitm'),
+};
 // generated per run: nothing realistic-looking in the repository
 const SECRET = `pdl_ntfset_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`;
 
 /** A completed transaction of a recurring item, as `GET /transactions/{id}?include=address` answers it. */
 const completed = (over: Partial<PaddleTransaction> = {}): PaddleTransaction => ({
-  id: 'txn_01hv8wptq8987qeep44cyrewp9',
+  id: ID.txn,
   status: 'completed',
-  customer_id: 'ctm_01hv8wpts7nhjkdrcmvsp0ksx2',
-  address_id: 'add_01hv8wpts9xa2ce2c9d1qv7tbx',
-  subscription_id: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+  customer_id: ID.ctm,
+  address_id: ID.add,
+  subscription_id: ID.sub,
   invoice_number: '325-10566',
   origin: 'web',
   currency_code: 'USD',
@@ -60,8 +77,8 @@ const completed = (over: Partial<PaddleTransaction> = {}): PaddleTransaction => 
     },
     line_items: [
       {
-        id: 'txnitm_01hv8wt98jahpbm1t1tzr06z6n',
-        price_id: 'pri_01hv8wt98jahpbm1t1tzr06z6p',
+        id: ID.txnitm,
+        price_id: ID.pri,
         quantity: 1,
       },
     ],
@@ -73,16 +90,16 @@ const completed = (over: Partial<PaddleTransaction> = {}): PaddleTransaction => 
       method_details: { type: 'card', card: { type: 'visa', last4: '3184' } },
     },
   ],
-  checkout: { url: 'https://example.test/pay?_ptxn=txn_01hv8wptq8987qeep44cyrewp9' },
-  address: { id: 'add_01hv8wpts9xa2ce2c9d1qv7tbx', country_code: 'US' },
+  checkout: { url: `https://example.test/pay?_ptxn=${ID.txn}` },
+  address: { id: ID.add, country_code: 'US' },
   ...over,
 });
 
 const subscription = (over: Partial<PaddleSubscription> = {}): PaddleSubscription => ({
-  id: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+  id: ID.sub,
   status: 'active',
-  customer_id: 'ctm_01hv8wpts7nhjkdrcmvsp0ksx2',
-  address_id: 'add_01hv8wpts9xa2ce2c9d1qv7tbx',
+  customer_id: ID.ctm,
+  address_id: ID.add,
   currency_code: 'USD',
   current_billing_period: {
     starts_at: '2026-12-16T10:00:00.000Z',
@@ -93,7 +110,7 @@ const subscription = (over: Partial<PaddleSubscription> = {}): PaddleSubscriptio
   items: [
     {
       quantity: 1,
-      price: { id: 'pri_01hv8wt98jahpbm1t1tzr06z6p', product_id: 'pro_01hv8wt7f1yjwy8ka1v2bd3xpe' },
+      price: { id: ID.pri, product_id: ID.pro },
     },
   ],
   custom_data: { at_subscription: `sub_${'a'.repeat(32)}` },
@@ -140,8 +157,7 @@ const adapter = (
   });
 
 describe('Paddle webhook signature (developer.paddle.com/webhooks/signature-verification)', () => {
-  const body =
-    '{"event_id":"evt_01h8441jx8x1q971q9ksksqh82","event_type":"transaction.completed","data":{}}';
+  const body = `{"event_id":"${ID.evt}","event_type":"transaction.completed","data":{}}`;
 
   it('h1 is the hex HMAC-SHA256 of ts:body; verified in constant time; any h1 may match (secret rotation)', () => {
     const header = signatureHeader(SECRET, body, NOW);
@@ -173,10 +189,10 @@ describe('Paddle webhooks reduced to facts', () => {
   const a = adapter(stubApi().api);
   const post = (type: string, data: Record<string, unknown>, ts = NOW) => {
     const body = JSON.stringify({
-      event_id: 'evt_01h8441jx8x1q971q9ksksqh82',
+      event_id: ID.evt,
       event_type: type,
       occurred_at: '2026-12-16T10:00:00.000Z',
-      notification_id: 'ntf_01h8441jx8x1q971q9ksksqh83',
+      notification_id: ID.ntf,
       data,
     });
     return a.parseWebhook(body, { 'paddle-signature': signatureHeader(SECRET, body, ts) });
@@ -190,11 +206,11 @@ describe('Paddle webhooks reduced to facts', () => {
       'transaction.past_due',
     ]) {
       expect(post(type, completed() as unknown as Record<string, unknown>)).toMatchObject({
-        eventId: 'evt_01h8441jx8x1q971q9ksksqh82',
+        eventId: ID.evt,
         event: type,
         kind: 'payment',
-        providerOrderId: 'txn_01hv8wptq8987qeep44cyrewp9',
-        subscriptionId: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+        providerOrderId: ID.txn,
+        subscriptionId: ID.sub,
       });
     }
   });
@@ -211,16 +227,16 @@ describe('Paddle webhooks reduced to facts', () => {
     ]) {
       expect(post(type, subscription() as unknown as Record<string, unknown>)).toMatchObject({
         kind: 'subscription',
-        subscriptionId: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+        subscriptionId: ID.sub,
       });
     }
   });
 
   it('adjustment.created / .updated of a refund: its status; other actions ignored', () => {
     const adj = {
-      id: 'adj_01hvgf2s84dr6reszzg29zbvcm',
+      id: ID.adj,
       action: 'refund',
-      transaction_id: 'txn_01hv8wptq8987qeep44cyrewp9',
+      transaction_id: ID.txn,
     };
     expect(post('adjustment.created', { ...adj, status: 'pending_approval' })).toMatchObject({
       kind: 'refund',
@@ -236,7 +252,7 @@ describe('Paddle webhooks reduced to facts', () => {
     expect(
       post('adjustment.updated', { ...adj, action: 'chargeback', status: 'approved' }).kind,
     ).toBe('ignored');
-    expect(post('customer.created', { id: 'ctm_01hv8wpts7nhjkdrcmvsp0ksx2' }).kind).toBe('ignored');
+    expect(post('customer.created', { id: ID.ctm }).kind).toBe('ignored');
   });
 
   it('a stale or future timestamp (over 5 minutes), a wrong signature, a body without an event id: refused', () => {
@@ -254,8 +270,8 @@ describe('Paddle webhooks reduced to facts', () => {
 describe('Paddle entities as our neutral facts', () => {
   it("a completed transaction: paid, our amount before tax, Paddle's total, its country and invoice, the subscription as the mandate", () => {
     expect(providerPaymentOf(completed())).toMatchObject({
-      providerPaymentId: 'txn_01hv8wptq8987qeep44cyrewp9',
-      providerOrderId: 'txn_01hv8wptq8987qeep44cyrewp9',
+      providerPaymentId: ID.txn,
+      providerOrderId: ID.txn,
       status: 'paid',
       amount: 10_000,
       currency: 'USD',
@@ -265,13 +281,13 @@ describe('Paddle entities as our neutral facts', () => {
       international: null,
       cardCountry: null,
       mandate: {
-        tokenId: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+        tokenId: ID.sub,
         method: 'card',
         label: 'Visa ending 3184',
         status: 'active',
       },
       external: {
-        subscriptionId: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+        subscriptionId: ID.sub,
         origin: 'web',
         period: {
           start: new Date('2026-12-16T10:00:00.000Z'),
@@ -307,7 +323,7 @@ describe('Paddle entities as our neutral facts', () => {
 
   it('a subscription: status, period, scheduled cancellation or pause, our references, the update link', () => {
     expect(externalSubscriptionOf(subscription())).toMatchObject({
-      id: 'sub_01hv8x29kz0t586xy6zn1a62ny',
+      id: ID.sub,
       status: 'active',
       cancelScheduled: false,
       currentPeriod: { end: new Date('2027-01-16T10:00:00.000Z') },
@@ -353,11 +369,11 @@ describe('the Paddle adapter calls', () => {
     });
     expect(start).toEqual({
       kind: 'browser',
-      providerOrderId: 'txn_01hv8wptq8987qeep44cyrewp9',
+      providerOrderId: ID.txn,
       customerId: null,
       checkout: {
         keyId: 'test_unitclienttoken',
-        orderId: 'txn_01hv8wptq8987qeep44cyrewp9',
+        orderId: ID.txn,
         customerId: null,
         recurring: true,
         environment: 'sandbox',
@@ -414,7 +430,7 @@ describe('the Paddle adapter calls', () => {
   it('verification fetches the transaction: paid with our currency and amount before tax, else refused', async () => {
     const ok = adapter(stubApi({ fetchTransaction: completed() }).api);
     const expected = {
-      providerOrderId: 'txn_01hv8wptq8987qeep44cyrewp9',
+      providerOrderId: ID.txn,
       amount: 10_000,
       currency: 'USD',
     };
@@ -436,37 +452,36 @@ describe('the Paddle adapter calls', () => {
 
   it('a refund is an adjustment: the whole payment full, a part partial with its tax in proportion', async () => {
     const adj = {
-      id: 'adj_01hvgf2s84dr6reszzg29zbvcm',
+      id: ID.adj,
       action: 'refund',
-      transaction_id: 'txn_01hv8wptq8987qeep44cyrewp9',
+      transaction_id: ID.txn,
       status: 'pending_approval',
     };
     const { api, calls } = stubApi({ fetchTransaction: completed(), createAdjustment: adj });
     const a = adapter(api);
-    await expect(
-      a.refund('txn_01hv8wptq8987qeep44cyrewp9', 10_000, { reason: 'Customer left.' }),
-    ).resolves.toEqual({ refundId: adj.id, status: 'pending' });
+    await expect(a.refund(ID.txn, 10_000, { reason: 'Customer left.' })).resolves.toEqual({
+      refundId: adj.id,
+      status: 'pending',
+    });
     expect(calls[1]!.args[0]).toEqual({
       action: 'refund',
-      transaction_id: 'txn_01hv8wptq8987qeep44cyrewp9',
+      transaction_id: ID.txn,
       reason: 'Customer left.',
       type: 'full',
     });
-    await a.refund('txn_01hv8wptq8987qeep44cyrewp9', 2_500, {});
+    await a.refund(ID.txn, 2_500, {});
     expect(calls[3]!.args[0]).toEqual({
       action: 'refund',
-      transaction_id: 'txn_01hv8wptq8987qeep44cyrewp9',
+      transaction_id: ID.txn,
       reason: 'refund',
       type: 'partial',
-      items: [{ item_id: 'txnitm_01hv8wt98jahpbm1t1tzr06z6n', type: 'partial', amount: '3000' }],
+      items: [{ item_id: ID.txnitm, type: 'partial', amount: '3000' }],
     });
     const approved = adapter(
       stubApi({ fetchTransaction: completed(), createAdjustment: { ...adj, status: 'approved' } })
         .api,
     );
-    expect((await approved.refund('txn_01hv8wptq8987qeep44cyrewp9', 10_000, {})).status).toBe(
-      'processed',
-    );
+    expect((await approved.refund(ID.txn, 10_000, {})).status).toBe('processed');
   });
 
   it('cancel: at the period end (scheduled), at once, never twice; a paused one only immediately', async () => {
@@ -475,12 +490,12 @@ describe('the Paddle adapter calls', () => {
       cancelSubscription: subscription(),
     });
     const a = adapter(api);
-    await a.merchantOfRecord.cancelSubscription('sub_01hv8x29kz0t586xy6zn1a62ny', 'period_end');
+    await a.merchantOfRecord.cancelSubscription(ID.sub, 'period_end');
     expect(calls.at(-1)).toEqual({
       name: 'cancelSubscription',
-      args: ['sub_01hv8x29kz0t586xy6zn1a62ny', 'next_billing_period'],
+      args: [ID.sub, 'next_billing_period'],
     });
-    await a.cancelMandate({ tokenId: 'sub_01hv8x29kz0t586xy6zn1a62ny' });
+    await a.cancelMandate({ tokenId: ID.sub });
     expect(calls.at(-1)!.args[1]).toBe('immediately');
     const done = stubApi({ fetchSubscription: subscription({ status: 'canceled' }) });
     await adapter(done.api).merchantOfRecord.cancelSubscription('sub_x', 'now');
@@ -502,7 +517,7 @@ describe('the Paddle adapter calls', () => {
 
   it("change of plan: the whole item list, the plan's product, prorated with the next renewal; refused without products", async () => {
     const { api, calls } = stubApi({ updateSubscription: subscription() });
-    await adapter(api).merchantOfRecord.changeSubscription('sub_01hv8x29kz0t586xy6zn1a62ny', {
+    await adapter(api).merchantOfRecord.changeSubscription(ID.sub, {
       plan: 'pro',
       interval: 'monthly',
       amount: 30_000,
@@ -675,12 +690,10 @@ describe('PaddleApi over HTTP (Bearer, Paddle-Version 1, data envelope, errors w
     });
 
   it('reads the entity, with the headers', async () => {
-    expect((await api().fetchTransaction('txn_01hv8wptq8987qeep44cyrewp9')).id).toBe(
-      'txn_01hv8wptq8987qeep44cyrewp9',
-    );
+    expect((await api().fetchTransaction(ID.txn)).id).toBe(ID.txn);
     expect(seen.at(-1)).toEqual({
       method: 'GET',
-      url: '/transactions/txn_01hv8wptq8987qeep44cyrewp9?include=address',
+      url: `/transactions/${ID.txn}?include=address`,
       auth: 'Bearer pdl_sdbx_apikey_http',
       version: '1',
     });

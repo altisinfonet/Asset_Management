@@ -6222,7 +6222,7 @@ section 6b (DIO-01..07).
   `assert-no-skips` clean; the billing folder also 128/128 pooled before the merge of main; mock Playwright 59
   (payment-providers, plan-currency, plans, prices); `gen.mjs` (openapi current, additive), `gen-api-md --check`,
   `gen-dev-docs --check`, api-client `generate:check`, UI-API parity 0 problems, Redocly build; migration classifier
-  OK (0870: 12 expand); Prisma `db:pull` reproduces `schema.prisma`; schema lint and role audit OK; `i18n-check` 0
+  OK (0870: 18 expand); Prisma `db:pull` reproduces `schema.prisma`; schema lint and role audit OK; `i18n-check` 0
   problems, `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks.
 
 ## C. Open items

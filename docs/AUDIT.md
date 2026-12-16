@@ -6105,6 +6105,67 @@ section 6b (DIO-01..07).
   migration classifier OK (0860: 10 expand), Prisma `db:pull` reproduces `schema.prisma`; `i18n-check` 0 problems,
   `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks.
 
+### B.115 The billing e2e suites take each other's rows: the 8-day sweep, a shared test country, the country currencies, fixed addresses - 2026-12-16 (unreleased, in 0.8.3)
+
+- **Found by CI** on `main` (`1f33614d`, Postgres 18, through PgBouncer only): `prices.e2e.test.ts:501`, "Create an
+  organisation offers the same choice ... and takes provider_id", got `400 payment-verification-failed` instead of
+  `201`. The B.114 agent also saw `razorpay.e2e`'s paid sign-up fail once under load through PgBouncer.
+- **Cause:** a race between suites; the product is not wrong. `payments-review.e2e` (B.102 regression tests) ran
+  `UnfinishedSignupsSweep.run(now + 8 days)` with no scope. With the clock 8 days ahead, every paid creation in the
+  shared database without an organisation and not yet claimed counts as "unfinished": the sweep abandons and refunds
+  it. An in-app creation (and a public paid sign-up) on the fake provider is paid, then claimed
+  (`claimForCreation`, B.102). When the sweep ran in that gap, the claim found the row abandoned and refused it as
+  `abandoned`, which the API answers as `payment-verification-failed`.
+  - The other hypotheses were ruled out. Providers: the test's two providers are its own (routed for XH only), and the
+    error is not `provider-unavailable`. Currencies: a provider without INR is never offered. `fakeProviderControl`: a
+    module global per vitest worker, and each suite sets it in `beforeEach`.
+  - Evidence 1: temporary logging of every `refused(reason)` and every row the sweep took, while the billing folder
+    ran repeatedly. Every 8-day sweep took all unclaimed paid rows of the database, other suites' rows and `signup`
+    rows included.
+  - Evidence 2: a controlled reproduction. A temporary delay before the claim, and the same unscoped 8-day sweep
+    during it, gave exactly the CI error through PgBouncer, with the log line
+    `REFUSED abandoned at BillingEngine.claimForCreation`. This happened for the in-app creation and for the public
+    paid sign-up (`razorpay.e2e`'s path, reproduced with the fake provider). With the sweep scoped to other rows, both answered `201`.
+  - Production is not affected: the scheduler runs the sweep with the real clock, so it only takes rows paid 7 days
+    ago or earlier, and a creation claims its row within the same request.
+- **Fix:**
+  - `UnfinishedSignupsSweep.run(now, { only })` takes subscription row ids, like `runRenewals` and
+    `expireCheckouts`. The scheduler calls it unchanged.
+  - payments-review sweeps only its own row (`sweepOnly`). payments.e2e passes `only` too.
+  - New regression test in payments-review: a scoped 8-day sweep takes its row and leaves another fresh paid creation
+    claimable.
+- **Found while repeating the billing folder, and fixed:**
+  - `public-prices.e2e` used `XJ`, which is plan-currency's paying country. Its `XJ -> XBB` rule, and the delete in
+    its `afterAll`, removed plan-currency's `XJ -> XBC`, and plan-currency failed 3 tests (`wanted_currency` USD,
+    fallback INR). public-prices now uses its own codes from the registry: `XE` and `XF`. `XU` was also
+    payments.e2e's routing country.
+  - prices.e2e's `setException` reads the country currencies and puts the whole list back (`PUT` replaces it). This
+    could undo another suite's rule. New `withCurrencyRulesLock` and `setCurrencyRules` in `test/billing/support.ts`
+    use an advisory lock, like the routing lock of B.104. The read and replace holds the lock, and so does every
+    fixture insert or delete of a currency rule (plan-currency, public-prices, payment-location, prices' `afterAll`).
+  - The ETag test of `GET /v1/public/prices` failed when another suite priced or removed XTS or XBC between its two
+    requests, because the answer lists every currency. It now asks again when the tag changed, and still fails on an
+    unchanged tag answered `200`.
+  - payments-review's unsigned-PayU test sent from fixed addresses (`203.0.113.70-75`). The suite's limit of 6 public
+    billing requests per address counts in the shared throttle table, so the seventh run within one window got `429`.
+    The test now uses fresh addresses.
+- **Verification** on an own stack (compose `-p atflake2`, ports 65010-65090: Postgres 18, PgBouncer 1.26.1 with the
+  repo's configuration, Mailpit, MinIO, ClamAV; `down -v` after):
+  - Before the fix: the first 9 runs of the billing folder through PgBouncer failed 5 times (plan-currency in 3 runs,
+    the PayU `429` in 4, the ETag in 1). The prices race itself did not show in them: its gap is a few milliseconds,
+    so it was reproduced with the controlled delay above.
+  - After the fix, rebased on `main` with B.114 (117 billing tests): the billing folder 30 times in a row through
+    PgBouncer, 30/30, and 30 times direct, 30/30.
+  - The whole API e2e as `ci.yml` runs it, on a fresh database each time, `assert-no-skips` with 0 skipped:
+    - Postgres 18: direct 1423/1423, through PgBouncer 1423/1423.
+    - Postgres 16: direct 1423/1423, through PgBouncer 1423/1423.
+  - `tsc`, ESLint and Prettier are clean on the changed files.
+  - A harness note, not a product issue: a direct loop started right after 30 pooled runs failed with "remaining
+    connection slots are reserved". PgBouncer kept its idle server connections (up to 16 per database user, for 600
+    s), against Postgres' 100. One failed `beforeAll` then left enabled providers routed and polluted the next runs.
+    CI runs direct first, on a fresh service, so it never meets this. The direct loop was run again on a fresh
+    database.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -6047,7 +6047,7 @@ section 6b (DIO-01..07).
   `NEXT_PUBLIC_SITE_DOCS_URL` checked by hand (`/help/03-...` and `/de/help/` forward to the docs' guides, the
   header links the docs, no `/help/` in the sitemap). `i18n-check` 0 problems in every set (docs added), `rtl-check`
   clean (538 files, docs added), `pnpm format:check` clean; gitleaks `dir` on a clean `git archive HEAD` export:
-  GITLEAKS_RESULT.
+  no leaks (32.9 MB scanned, gitleaks 8.30.1).
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -131,8 +131,15 @@ The lawyer and the pictures take the longest.
       The Terms of Service must also say (your decision of 2026-12-10, ED-81, story M6-TOPS-05): an organisation that
       stays over the file storage of its plan for 12 months in a row, after warnings 30 and 7 days before and an offer
       of a full data export, has its oldest files removed down to the limit; until then nothing is deleted.
+      **Send the lawyer [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) first** (unreleased, in 0.8.5; AUDIT
+      B.120): what the product is, our roles, the documents needed, the product rules the Terms must state, where the
+      website drafts and the code disagree, and the questions for the lawyer and for you (its section 8). With it in
+      `docs/legal/`: the data inventory, the subprocessor list, a Security page draft, the incident-response plan and
+      the support process (all drafts for the lawyer).
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
-      the grievance contact, how long data is kept.
+      the grievance contact, how long data is kept. The facts are in
+      [docs/legal/data-inventory.md](legal/data-inventory.md) and
+      [docs/legal/incident-response.md](legal/incident-response.md).
 - [ ] **Choose the cloud set-up** (F-16), discussed 2026-12-09:
   - beta: **Coolify** on one server in India (e.g. a Hostinger or DigitalOcean VPS) **plus a managed PostgreSQL**
     (backups, restore to any minute), S3-style storage and an email-sending service: about $80-180 a month; or
@@ -285,7 +292,9 @@ The lawyer and the pictures take the longest.
   - [ ] **Confirm** (ED-89's founder questions): the plan-change proration (Paddle prorates with the next renewal),
         the tax category, and the version (0.9.0 as INTERNATIONAL-PLAN says, once the sandbox check passed).
 - [ ] **The lawyer:** privacy policy and terms for every market (GDPR, UK GDPR, India's DPDP Act), the data processing
-      agreement for business customers, the cookie notice (step 5).
+      agreement for business customers, the cookie notice (step 5). Start from
+      [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) (its section 3 lists every document, section 7 the questions;
+      SCC and UK IDTA notes for EU/UK customers included).
 - [ ] **The website follows the console's Prices page** (0.8.1): the pricing page and the home page's plans show the
       prices you set in the operator console (**Prices**) within 5 minutes, in the visitor's currency, with no
       website release; the rupee prices in `apps/site/site.config.ts` (`PRICES_INR`) are only shown when the API
@@ -380,6 +389,9 @@ The lawyer and the pictures take the longest.
   - [ ] **The lawyer finalises the Privacy policy and the Terms of service** (F-11, F-31): the site has both as
         "DRAFT FOR THE LAWYER" pages with the structure and the facts of what the product does; every [bracket] is a
         question for you or the lawyer (refunds, retention periods, grievance officer, sub-processors, governing court).
+        Where those drafts no longer match the product (17 points, for example the payment providers, R2 outside
+        India, the purge and refund rules) is in [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) section 6; the
+        drafts were left unchanged for the lawyer.
   - [ ] Check the wording of the home, features, pricing and security pages (a "yes" or your changes is enough).
 - [ ] **Documentation site (built 2026-12-16, `apps/docs`, ADR 0013; look at it with `pnpm --filter
       @assettracker/docs build` then `pnpm --filter @assettracker/docs serve`, http://localhost:3006)**. To publish it:

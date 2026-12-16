@@ -44,6 +44,19 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.5)
+
+### Added
+
+- **The lawyer's pack** (documentation only; M4-CLD-03, M6-SEC-04, M6-GTM-02 drafts ready; AUDIT B.120), in
+  `docs/legal/`, every file a draft for the lawyer and not legal advice: `lawyer-brief.md` (the product, our roles,
+  the documents needed with SCC/IDTA notes, the product rules the Terms must state, the discrepancies between the
+  website's privacy, terms and security drafts and the code, product gaps, open questions), `data-inventory.md` (every
+  category of personal data with fields, source, purpose, role, storage, retention and the exact deletion mechanisms
+  from the code; phone permissions; cookies and browser storage by name), `subprocessors.md`,
+  `security-page-draft.md`, `incident-response.md` (deadlines to confirm with the lawyer) and `support-process.md`
+  (response targets as a proposal). The website's legal drafts are unchanged.
+
 ## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 
 ### Added

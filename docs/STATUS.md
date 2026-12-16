@@ -1117,6 +1117,21 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.5) — the lawyer's pack: data inventory, subprocessors, security page, incident response, support process 🟡 (2026-12-16)
+
+- **Stories:** M4-CLD-03 (DPDP), M6-SEC-04 (compliance pack), M6-GTM-02 (support process): **drafts ready**, nothing
+  ticked; verification [AUDIT.md](AUDIT.md) B.120. Documentation only, no code change.
+- **Written** in [docs/legal/](legal/lawyer-brief.md), each marked as a draft for the lawyer: the brief (product,
+  roles, documents needed, the product rules the Terms must state, 17 discrepancies between the website's privacy,
+  terms and security drafts and the code, 10 product gaps, questions for the lawyer and the founder); the personal data
+  inventory checked against the code and migrations (fields, roles, storage, retention and the exact deletion
+  mechanisms, phone permissions, cookies and browser storage by name); the subprocessor list (chosen, proposed,
+  built); a customer-facing Security page draft claiming only what is built; the incident-response plan (legal
+  deadlines to confirm); the support process (response targets as a proposal).
+- **Left:** the lawyer's texts (👤 F-11, F-31); the founder's answers in the brief's section 8; the product gaps the
+  texts depend on (sign-up acceptance and links F-6, retention for sessions, security events, sign-ups F-1/F-2, the
+  organisation purge rule F-4), built once the lawyer has decided.
+
 ### v0.8.3 — the documentation site ✅ (2026-12-16)
 
 - **Story:** M6-GTM-01 (public docs and pricing), second part: the developer docs published at launch (ED-76), the

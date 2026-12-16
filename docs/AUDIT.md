@@ -6228,6 +6228,35 @@ section 6b (DIO-01..07).
   provider; the checkout load-failure text also names `cdn.paddle.com` and `buy.paddle.com`; the invoice card's
   subtitle no longer says "Our GST tax invoices" (Paddle's invoices are in the list too). Six languages each.
 
+### B.120 The lawyer's pack: personal data inventory, subprocessors, security page, incident response, support process - 2026-12-16 (unreleased, in 0.8.5)
+
+- **Asked** (founder): give the lawyer a precise factual basis and our own operational drafts for the Privacy policy,
+  Terms and DPA (India DPDP Act, GDPR, UK GDPR); no final legal texts, no legal advice. Stories M4-CLD-03, M6-SEC-04,
+  M6-GTM-02 (drafts ready; no checkbox ticked).
+- **Written** (`docs/legal/`, each marked "DRAFT FOR THE LAWYER"): `lawyer-brief.md`, `data-inventory.md`,
+  `subprocessors.md`, `security-page-draft.md`, `incident-response.md`, `support-process.md`. FOUNDER-TODO's lawyer
+  items point to the brief.
+- **Method:** every statement checked against the code at `a35c96ff` (0.8.4), not against earlier docs: the migrations
+  and `prisma/schema.prisma` (every table holding personal data), `config/env.ts` (every retention and timeout default),
+  `retention/person-erasure.ts` and `tenant-purge.ts` (what erasure and the purge delete, anonymise and keep), the job
+  catalogue (what expires by itself), the billing adapters (what goes to each payment provider), `logging/logger.ts`
+  (what request logs contain), the web, site and docs sources (every cookie and `localStorage`/`sessionStorage` key by
+  name, third-party scripts), `apps/mobile/app.json`, `package.json` and `src/lib/storage.ts` (permissions, SDKs, what
+  the phone stores and sends). Provider DPA links only where certain (Cloudflare, AWS); the rest "to confirm".
+- **Findings recorded, not fixed** (they need the lawyer's or the founder's decision first; [lawyer-brief.md](legal/lawyer-brief.md)
+  section 6): 17 discrepancies between the website's privacy, terms and security drafts and the code (D-1..D-17, for
+  example: four payment providers and Paddle as seller where the draft names Razorpay only; card network, last 4 digits
+  and issuing country are stored; R2 cannot be limited to India; no automatic organisation deletion and no timing;
+  non-payment leads to grace and Free, never suspension; the phone sign-in lasts up to 90 days); 10 product gaps
+  (F-1..F-10): no time-based deletion of expired session rows, security events, the operator audit, notifications and
+  support messages; ended sign-ups cleared only when about 1 in 100 later sign-ups triggers the sweep; the sign-up
+  email kept in `tenant_plan` after erasure; erasure keeps audit diffs, IPs and free-text notes; no Terms/Privacy
+  acceptance at sign-up and no links in the web app; the `auth.new-login` mail template is never sent; no in-app
+  erasure of a person without a login; no log retention; backups not built. The website's legal page texts were left
+  unchanged on purpose.
+- **Verification:** documentation only (no code, no migration); `pnpm format:check` clean (`/docs` is outside
+  Prettier's scope); every relative link in the six files resolves.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

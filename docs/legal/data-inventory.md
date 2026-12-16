@@ -1,0 +1,314 @@
+# Personal data inventory
+
+> **DRAFT FOR THE LAWYER. Not legal advice.** A factual record of what personal data the product collects or creates,
+> checked against the code of version 0.8.4 (commit `a35c96ff`, 2026-12-16). Roles ("processor", "controller",
+> "Data Fiduciary") are our working assumption for the lawyer to confirm. Where the code and an existing draft disagree,
+> see [lawyer-brief.md](lawyer-brief.md) section 6.
+
+Related: [subprocessors.md](subprocessors.md) (who else receives data), [security-page-draft.md](security-page-draft.md),
+[incident-response.md](incident-response.md), [support-process.md](support-process.md).
+
+## 1. How to read this
+
+- **Organisation** = a customer (school, nonprofit, company). Each has its own isolated data ("tenant").
+- **Processor data** = data an organisation puts in or creates in the product about its own people. We hold it for the
+  organisation and on its instructions. Working assumption: the organisation is the controller (DPDP: Data
+  Fiduciary), we are its processor (DPDP: Data Processor).
+- **Controller data** = data we decide about for our own purposes: sign-up, billing, our staff accounts, security logs
+  that protect the whole service, the website. Working assumption: we are the controller (Data Fiduciary).
+- Some data is **both**: for example a login's sign-in records serve the organisation (it sees its people's sessions)
+  and us (protecting the service). The lawyer decides how to describe that.
+- **Where stored** uses the planned production set-up (plan decision 35, amended 2026-12-10): one server in India
+  run with Coolify, PostgreSQL **on that server**, files and photos in **Cloudflare R2**, database backups in a
+  separate R2 bucket. None of this is live yet; the server provider and the email provider are not chosen
+  ([subprocessors.md](subprocessors.md)).
+- Table and column names are given so an engineer can verify; the lawyer can skip them.
+
+## 2. Summary table
+
+| # | Category | People concerned | Our role (to confirm) | Stored where | Leaves India? |
+| - | -------- | ---------------- | --------------------- | ------------ | ------------- |
+| A | People records of an organisation | Staff, students, contractors, visitors who hold devices | Processor | Database (India) | Only in backups (R2) and emails |
+| B | Logins of an organisation's users | People who sign in to the web or phone app | Processor (account data); controller for security logs | Database (India) | Backups, emails |
+| C | Custody, history, stocktakes, repairs, loans, licence seats | Same as A | Processor | Database (India) | Backups |
+| D | Photos and files | Anyone shown in a photo; uploaders | Processor | Cloudflare R2 | **Yes**: R2 cannot be pinned to India |
+| E | Audit log | Users who make changes; people changed | Processor | Database (India) | Backups |
+| F | Notifications and emails | Users | Processor | Database; email provider | Depends on email provider |
+| G | Contact support messages | Users who write to us | Controller (support) and processor (stored in the organisation) | Database; support mailbox | Depends on mailbox provider |
+| H | Support access sessions | Our support staff; the granting Administrator | Both | Database (India) | Backups |
+| I | Data exports and list exports | Everything the export contains | Processor | Cloudflare R2 | **Yes** |
+| J | Webhook deliveries and API keys | Whatever the organisation sends | Processor | Database; the organisation's own endpoints | To wherever the organisation points them |
+| K | Sign-up | The person who signs up | Controller | Database (India) | Backups, emails |
+| L | Billing and payments | Payer, billing contact | Controller | Database; payment provider | Paddle (outside India); Indian providers in India |
+| M | Security logs and request logs | Anyone who calls the service, incl. failed sign-ins | Controller | Database; server logs; log service (planned) | Depends on log service |
+| N | Our staff (operator console) | Our own people | Controller (employer) | Database (India) | Backups |
+| O | Website and docs visitors | Anyone | Controller | Visitor's own browser only | No (nothing collected) |
+| P | Phone app | App users | Processor (as B to F) | Phone; then as above | As above |
+
+## 3. Category details
+
+### A. People records of an organisation (`app.person`)
+
+| Item | Detail |
+| ---- | ------ |
+| Fields | Display name, first name, last name, email, phone, employee or student number (`employee_ref`), department (text and link), job title, location, kind (`employee`, `student`, `contractor`, `external`), status, free-text notes, link to a login (if any), who created and changed it and when |
+| Source | Typed by the organisation's staff, imported from a spreadsheet (CSV/XLSX, including Google Admin and Snipe-IT exports), created through the organisation's API keys, or created with a login (invitation, sign-up) |
+| Purpose | Record who holds which device; loans; reports |
+| Children | Schools can record students (kind `student`). Students do not sign in unless the school invites them. The product has no age field and no parental-consent feature |
+| Who can see | The organisation's users according to their role (Administrator, Asset manager, Technician, Auditor, Viewer; a role may be limited to a location subtree); our support staff only during a support session the organisation granted (H); nobody at our company otherwise (the operator console has no access to organisation data, ED-58) |
+| Retention | As long as the organisation keeps it. "Delete" in the app **archives** the record (soft delete, the data stays). Full erasure: (1) the person deletes their own account (B, only if they have a login), or (2) we run `person:erase` on request (section 4.2). Everything goes when the organisation is purged (section 4.3) |
+
+### B. Logins (accounts) of an organisation's users
+
+| Item | Detail |
+| ---- | ------ |
+| Fields | `app.user_account`: email, display name, status, language, locale, time zone, two-step flag, last sign-in time. Sign-in tables (schema `identity`, readable only by the separate sign-in database role): password as an Argon2id hash (`credential`), the authenticator (TOTP) secret **encrypted** (`mfa_factor`), recovery codes as SHA-256 hashes, sessions (`session`: start, last seen, expiry, **IP address, user agent**, sign-in method; for phones a random device id the app makes, the phone's name or model and its platform), phone tokens (hashes only), reset, invitation and confirmation links (hashes only), role assignments |
+| Source | Invitation by an Administrator, or self-service sign-up (K); the person sets the password; the browser or phone sends IP and user agent |
+| Purpose | Sign-in, access control, showing the person their own sessions, security |
+| Who can see | The person (own sessions on the Security page); Administrators (users list, roles, sessions); not support sessions (passwords, two-step, sign-ins are on the support deny-list) |
+| Retention | Session cookie: 30 minutes idle, 12 hours at most (`SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`). Phone: access token 15 minutes, sign-in ends after 30 days unused or 90 days at most (`MOBILE_*`). Invitation link 7 days, password-reset link 60 minutes. **The session rows themselves (with IP and user agent) are not deleted when they expire**: no clean-up job exists; they go only with erasure (section 4.2) or the organisation purge. See finding F-1 in [lawyer-brief.md](lawyer-brief.md) |
+| Erasure | "Delete my account" (web: Account > Security; phone: Me > Delete my account; or an Administrator's Delete account): switched off and signed out everywhere at once, API keys stop; erased **7 days** later by the hourly `account.deletion-erase` job (so 7 days plus up to about an hour). The person can cancel from the email until then. The only Administrator of an organisation is refused. One login = one organisation; logins of the same email in other organisations can be included, each confirmed by an emailed link |
+
+### C. Custody, history and operations records
+
+Tables: `assignment` (check-out/check-in, with notes, condition and photos), `transfer`, `asset_history` (every change
+of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counted what), `maintenance_record` (repairs),
+`stock_movement` (consumables issued to a person), `license_seat` (software licence assigned to a person).
+
+| Item | Detail |
+| ---- | ------ |
+| Fields | Ids of the person and the user who acted, dates, places, free-text notes, condition |
+| Purpose | The organisation's record of who had what, when and where |
+| Retention | Kept while the organisation keeps the asset. `asset_history` monthly partitions are dropped after **84 months** (`ASSET_HISTORY_RETENTION_MONTHS`, service-wide). After erasure of a person these rows stay but point at "Erased person"; **free-text notes are not scrubbed** |
+
+### D. Photos and files (`app.attachment`, object storage)
+
+| Item | Detail |
+| ---- | ------ |
+| What | Photos taken at check-out, check-in, repair or when adding an asset; asset and model pictures; documents attached to records; files attached to a person record; import spreadsheets; label PDFs |
+| Processing | Every upload is scanned by ClamAV (running on our server) before anyone can download it (`SCAN_REQUIRED` defaults to on); infected files are blocked. Photos are re-encoded **without EXIF/GPS** by default (organisation setting `strip_exif_original`, on by default); the phone app also takes and re-encodes photos without EXIF before upload |
+| Stored where | Cloudflare R2 bucket for files (planned); download links are signed and short-lived (120 seconds; upload links 600 seconds) |
+| Retention | Until deleted in the app (then the stored object is removed by the `attachment.purge` job) or the organisation is purged. Erasure of a person deletes **files attached to that person's record** only; custody photos of assets stay. Storage per plan: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; over the limit, new uploads are refused and nothing is deleted. The **12-month over-storage clean-up** (oldest files removed after warnings at 30 and 7 days and an offered export) is **decided but not built** (ED-81, M6-TOPS-05) |
+
+### E. Audit log (`app.audit_log`)
+
+| Item | Detail |
+| ---- | ------ |
+| Fields | Time, actor (user id, API key, support session, system), action, record type and id, **before/after values of the change** (`diff`, which includes personal fields when a person was changed), **IP address, user agent**, request id |
+| Purpose | Accountability for the organisation; security investigation |
+| Who can see | Administrators and roles with `audit:read` in the organisation (Settings > Audit log, with CSV export); never a support session |
+| Retention | The organisation chooses 1, 3, 6, 12, 24 or 36 months, never more than its plan: **Free 1 month, Starter 12, Pro 36, Enterprise 36 or as agreed**. A move to a smaller plan applies after a 30-day notice to Administrators. Service-wide ceiling `AUDIT_LOG_RETENTION_MONTHS` (default 36; whole months dropped daily by the scheduler). **Erasure does not rewrite old audit rows**: the before/after text, IP and user agent stay until the month is dropped (ED-62; open question in STATUS "scrub them instead?") |
+
+### F. Notifications and emails
+
+| Item | Detail |
+| ---- | ------ |
+| What | In-app notifications, notification preferences, digest emails; transactional emails: invitation, password reset, two-step enabled, new sign-in, account deletion, support confirmations, billing emails (receipts, renewals, failed payment, invoices) |
+| Stored | `app.notification` and `notification_delivery`; outgoing mail is queued in `app.mail_outbox` **encrypted** (recipient and content), and the content is cleared once sent (the row keeps template name, language, status) |
+| Retention | Notifications and preferences: **no expiry**; deleted at erasure and purge. Mail content: cleared on sending; the email provider keeps its own logs (see [subprocessors.md](subprocessors.md)) |
+| Marketing | The code sends **no marketing email**; there is no newsletter or consent flag |
+
+### G. Contact support messages (`app.support_request`)
+
+| Item | Detail |
+| ---- | ------ |
+| Fields | Reference (SR-...), category (question, problem, billing, other), message text, app version, user agent, the user, time |
+| Flow | Stored in the organisation, then emailed to the support address (`SUPPORT_EMAIL`, a placeholder today) with the organisation's name, the person's name, email and roles, the plan, app version and user agent; no IP address. A confirmation email goes to the person. Limit: 5 messages a person an hour |
+| Retention | No expiry in the product. At erasure the text becomes "[Message erased]" and the user agent is removed (reference, category, version, time stay); the operator console's copy (`identity.support_request_lookup`) is deleted. **The copy in the support mailbox is not touched by the product**; it must be handled by our mailbox procedure ([support-process.md](support-process.md)) |
+
+### H. Support access sessions (ED-82)
+
+| Item | Detail |
+| ---- | ------ |
+| What | An Administrator grants access for 1 hour, 24 hours (default) or 7 days, read-only by default or "allow changes", with an optional note. One of our staff starts a session with their authenticator code and a typed reason; a session lasts at most 1 hour and never beyond the grant |
+| Stored | Grant (`support_grant`: level, duration, note, who granted, times), session (`support_session`: our staff member's **name**, reason, times), every request of the session in the organisation's audit log and in our operator audit |
+| Who can see | The organisation's Administrators (Settings > Support access, the activity of each session); Administrators get an email and notification when a session starts (our staff member's name, the reason, the end time) |
+| Limits | Never: passwords, two-step, sign-ins, API keys, webhooks, connections, plan and billing, organisation settings, exports and the data export, the audit log screen, licence keys, users and roles |
+
+### I. Exports
+
+- **List exports** (CSV of a list): file deleted **24 hours** after it is made (`EXPORT_TTL_HOURS`).
+- **Full data export** (Settings > Data export, Administrators only, never by API key or support): one zip of every
+  table (CSV and JSON) and the original files; download link per request (audited); deleted **7 days** after it is
+  made (`DATA_EXPORT_RETENTION_DAYS`). Erasing a person deletes **all** existing full exports of that organisation.
+- Both are stored in R2.
+
+### J. Webhooks, API keys, integrations
+
+- **Webhooks**: the organisation chooses the receiving URLs and events; we send event payloads (which can contain
+  personal data) to them. Delivery log kept **3 months** (`WEBHOOK_DELIVERY_RETENTION_MONTHS`). These are transfers
+  the organisation directs, not our subprocessors.
+- **API keys**: stored as hashes; a person's keys are deleted at erasure.
+- **Snipe-IT importer**: a one-off connection to the organisation's own Snipe-IT; its token is stored encrypted and
+  the staging rows are cleared (import rows after **30 days**, `IMPORT_ROW_RETENTION_DAYS`).
+
+### K. Sign-up (`identity.signup_request`, `identity.signup_funnel`)
+
+| Item | Detail |
+| ---- | ------ |
+| Fields | Name, email, organisation name, password (Argon2id hash only), link hash, chosen plan, **IP address, user agent**, number of emails sent, times |
+| Purpose | Verify the email before an organisation is created; abuse limits (5 sign-ups an email a day, 20 an address a day; 3 organisations an email a day, 5 an address a day); one Free organisation per mailbox |
+| Retention | Link valid 48 hours; an unfinished sign-up can be finished within 7 days. Once ended, the password hash and link hash are cleared and the row is deleted **30 days** after it ended. **The clean-up runs only when another sign-up arrives (about 1 in 100 new sign-ups triggers it)**, so with few sign-ups old rows can stay longer (finding F-2). A completed sign-up stays until 30 days after completion; the organisation's sign-up email is also kept in `identity.tenant_plan.signup_email` for the one-Free-organisation rule (not cleared by erasure, finding F-3) |
+| Funnel | `signup_funnel` events (`signup_started`, `email_verified`, `organisation_created`, `checkout_completed`) hold ids only, **no email and no IP** |
+
+### L. Billing and payments (controller)
+
+| Item | Detail |
+| ---- | ------ |
+| Billing details (`identity.billing_profile`) | Legal name, address, city, postal code, region or state, country, GSTIN or other tax id, invoice email, mobile number. Typed by an Administrator |
+| Subscription (`plan_subscription`) | Payer name, email, mobile number (needed by the Indian providers for card and UPI mandates), plan, period, status |
+| Saved payment method (`payment_mandate`) | The provider's customer and token ids, the method (card, UPI, e-mandate), a label such as "Visa ending 1234" (**card network and last 4 digits**) or "UPI AutoPay", whether the card was issued outside India. **No full card number, expiry or CVV** ever reaches us: the provider's checkout collects them |
+| Payments (`billing_payment`) | Amounts, currency, provider ids, status, refunds. **Location evidence** (0.8.3, ED-88 amendment): the billing country, the **country** of the client IP address (looked up offline in DB-IP's file; the IP address itself is not stored with the payment), the card's issuing country as the provider reports it, the decision (India / abroad), whether the evidence disagreed. For Paddle payments: Paddle's invoice number, total with tax and the country Paddle collected |
+| Invoices (`billing_invoice`) | Our GST tax invoices and credit notes with a copy of the customer details and the location evidence |
+| Webhook records | Event ids and outcome only, **no payload stored** |
+| Sent to providers | India (Razorpay, Cashfree, PayU): payer name, email, mobile number, amount, our references. Paddle (outside India): email (pre-filled), amount, our references; Paddle's own checkout collects name, country, postcode and card data directly |
+| Retention | **Invoices and credit notes are never deleted by the product** (kept for the statutory period: the period is a question for the lawyer). Payments, subscriptions, mandates, billing details and refunds are deleted with the organisation purge; the evidence of a **refused** payment also stays in the operator audit. No other expiry |
+| Who can see | The organisation's Administrators (Plan and billing, invoices); our operators (operator console: Payments, refunds, location mismatches) |
+
+### M. Security logs and request logs
+
+| Item | Detail |
+| ---- | ------ |
+| `identity.security_event` | Failed sign-ins, lockouts, two-step events, invalid credentials (aggregated per address and minute): event type, organisation, subject (an email address or a user id), **IP address, user agent**, request id, details. **No time limit**; deleted at erasure (rows naming the person in that organisation) and with the organisation purge (finding F-1) |
+| `identity.auth_throttle` | Sign-in counters keyed by a hash of the email and/or the IP; deleted after 3 days |
+| Server request logs | JSON lines to standard output (pino): time, method, URL (secrets in the path masked), status, **client IP address and headers including the user agent** (authorisation, cookies and signatures redacted), request id, organisation id, user id. Retention depends on where the logs are kept (Coolify/Docker on the server, or the log service, planned: Grafana Cloud); **not configured yet** |
+| Metrics and traces | Counts and timings; optional OpenTelemetry traces carry ids, no names or emails |
+| Error tracking | **Not integrated in the code yet.** Planned: GlitchTip, self-hosted on our server (plan decision 35) |
+
+### N. Our staff (operator console)
+
+Operator accounts (`identity.operator_account`: email, name, password hash, TOTP secret encrypted, last sign-in),
+operator sessions (IP, user agent; 15 minutes idle, 4 hours at most) and the operator audit (`identity.operator_audit`:
+every action with IP and user agent). The operator audit has **no expiry** and survives an organisation purge (our
+record that the organisation existed and was deleted; it holds ids and counts, plus the evidence of refused payments).
+The console shows per organisation: name, slug, counts, owner's name and email, country, plan, payments; never the
+organisation's records.
+
+### O. Website (`apps/site`) and documentation site (`apps/docs`)
+
+| Item | Detail |
+| ---- | ------ |
+| Cookies | **None** set by either site |
+| Browser storage | Website: `localStorage` `site-theme` (light/dark), `site-currency` (the currency the visitor picked on the pricing page). Docs: `localStorage` `docs-theme` |
+| Third parties | None loaded: no analytics, no advertising, no external fonts or scripts (the API reference script is served from the docs site itself) |
+| Prices | The pricing pages call our API `GET /v1/public/prices?country=XX`; the country is guessed from the **browser's language setting**, not the IP. The API sees the visitor's IP address in its request logs (M) and counts requests per IP for rate limiting |
+| Contact | The contact page shows an email address; there is no form |
+
+### P. Phone app (`apps/mobile`, Expo SDK 58)
+
+| Item | Detail |
+| ---- | ------ |
+| Permissions requested | **Camera** (iOS text: "Asset Tracker uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset."). **Photo library** on iOS ("...Only the photos you choose are uploaded."); on Android the system photo picker is used and `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` and `RECORD_AUDIO` are blocked. **No microphone, no location, no contacts, no push notifications** (no notifications library is installed; the app shows in-app information only) |
+| Sent to our server | Email and password at sign-in (the password is checked, never stored on the phone); a random device id the app makes, the phone's name or model and its platform; every action with its notes, scans and photos; `X-App-Version` on every request; IP address and user agent as for the web |
+| Stored on the phone | In the secure store (Keychain / Keystore, this device only, when unlocked): access and refresh tokens (`at.tokens.v1`), the device id (`at.device-id.v1`), appearance and accent (`at.theme.v1`, `at.accent.v1`), the dismissed update banner (`at.update-dismissed.v1`), a layout-direction flag (`at.direction-reload.v1`). In the app's private files: the retry queue (`outbox/queue.json`), its photos (`outbox/photos/*.jpg`) and an open stocktake (`outbox/stocktake.json`). Tokens, queue and photos are deleted at sign-out |
+| Not present | No analytics, advertising, crash-reporting or tracking SDK; no over-the-air update service configured yet (F-08). Scan timings are kept in memory only and never sent |
+| Links | Me > About opens the privacy policy, support page and "Deleting your account" page (addresses in `app.json` `expo.extra.links`, empty until the founder supplies them) |
+
+## 4. Deletion mechanisms (exact behaviour)
+
+### 4.1 Things that expire by themselves
+
+| What | When | Mechanism |
+| ---- | ---- | --------- |
+| Browser session | 30 min idle / 12 h absolute | checked on every request (row kept, see F-1) |
+| Phone sign-in | 15 min token, 30 days unused, 90 days absolute | checked on refresh |
+| Invitation link / reset link / sign-up link | 7 days / 60 min / 48 h | checked on use |
+| Sign-in throttle counters | 3 days | deleted by the throttle service |
+| List export file | 24 h | `export.sweep` (hourly) |
+| Full data export archive | 7 days | `data_export.sweep` (hourly) |
+| Import staging rows | 30 days | importer clean-up |
+| Webhook delivery log | 3 months | monthly partitions dropped |
+| Audit log | plan maximum (1/12/36 months) or less | daily job, whole months |
+| Asset history | 84 months | monthly partitions dropped |
+| Ended sign-ups | 30 days after ending | swept by about 1 in 100 new sign-ups (F-2) |
+| Deleted files | soon after deletion | `attachment.purge` |
+| Outgoing mail content | when sent | cleared in `mail_outbox` |
+
+### 4.2 Erasure of one person (`person:erase`, or 7 days after "Delete my account")
+
+Runs as the separate retention database role, in one transaction, recorded in the operator audit (ids and counts).
+
+- **Deleted:** the person's own attachments and their stored files; every full data export of the organisation; for a
+  login: password, two-step factors and codes, sessions and phone tokens, reset/invitation/challenge links, external
+  identities, security events of that organisation naming the person, notifications and preferences, saved views, role
+  assignments, API keys the person created, invitations, stored idempotency responses, deletion requests, the operator
+  console's copies of their support messages.
+- **Anonymised in place:** the person record (name becomes "Erased person"; first and last name, email, phone,
+  employee number, department text, job title and notes emptied; inactive, archived) and the login (email becomes
+  `erased-<id>@erased.invalid`, name "Erased person", language, time zone and last sign-in cleared, disabled); support
+  message texts become "[Message erased]".
+- **Kept:** custody, history, stocktakes, repairs, stock movements, the audit log (with its old before/after values,
+  IP addresses and user agents), free-text notes on other records, custody photos, the support mailbox copy,
+  `tenant_plan.signup_email`.
+- **Refused:** the organisation's only active Administrator; while a full data export is running; an organisation
+  being purged.
+- **Who can start it:** the person (own account, via Delete my account), an Administrator (Delete account of a user
+  with a login), or **our operator through the command line** (`person:erase`) for anyone, including people without a
+  login (for example students). The web app has no "erase person" button for Administrators; their "Delete" of a
+  person only archives it.
+
+### 4.3 Deleting a whole organisation (`tenant:purge`)
+
+- Manual, by our operator, from the command line; only for an organisation **already suspended** in the operator
+  console; asks to repeat the slug. There is **no automatic purge** and **no timing in code** (finding F-4).
+- Deletes the organisation's stored files first, then in one transaction every row of every organisation table and its
+  sign-in, overview, plan, sign-up, funnel, billing (payments, mandates, subscriptions, details, refunds), deletion,
+  support and directory rows. Kept: **invoices and credit notes** (statutory) and the **operator audit** row of the
+  purge.
+- A paid plan that ends (cancelled or unpaid) does **not** delete anything: after the grace (7 days for card plans;
+  14 days after an Enterprise contract ends unless agreed) the organisation moves to Free limits with all its data.
+- **Backups:** not yet built. Planned: encrypted database backups in R2 kept **35 days**, so deleted data would remain
+  in backups for up to 35 days (plan decision 35).
+
+### 4.4 Data export and access requests
+
+An Administrator can download everything at any time (4.1, I). For a person's access request, the organisation (or we,
+on its instruction) uses the export or the person's pages; there is no self-service "download my data" for an
+individual user.
+
+## 5. Browser storage of the web app (`apps/web`)
+
+| Name | Type | Set by | Purpose | Lifetime |
+| ---- | ---- | ------ | ------- | -------- |
+| `__Host-at_session` | Cookie, HttpOnly, Secure, SameSite=Lax | API | The sign-in session (opaque random token; only its hash is stored) | Until sign-out or 12 h at most |
+| `__Host-at_support` | Cookie, HttpOnly, Secure, SameSite=Strict | API | A support session of **our staff** only | At most 1 h |
+| `__Host-at_operator` | Cookie, HttpOnly, Secure, SameSite=Strict | API | Our operator console only | 15 min idle / 4 h |
+| `at-theme` | localStorage | Web | Light/dark | Until changed |
+| `assettracker.language` | localStorage | Web | Chosen language | Until changed |
+| `at-sidebar`, `at-sidebar-tablet` | localStorage | Web | Sidebar collapsed | Until changed |
+| `at-recent-items` | localStorage | Web | Last 5 pages or asset tags used in the command palette (no names) | Until changed |
+| `at-asset-list-layout` | localStorage | Web | Columns of the asset list | Until changed |
+| `at-asset-views`, `at-asset-views-migrated` | localStorage | Web | Older saved views, moved to the server once | Until changed |
+| `at-label-choice` | localStorage | Web | Last label template | Until changed |
+| `at-loaner-desk-pool` | localStorage | Web | Last loaner pool at the desk | Until changed |
+| `at-organisation-switched` | localStorage | Web | Tells other tabs the organisation changed | Momentary |
+| `assettracker.exportValueFormat` | localStorage | Web | Export number format | Until changed |
+| `at.apiKeys.showCodes`, `at.webhooks.showCodes` | localStorage | Web | Show technical codes in pickers | Until changed |
+| `at-stocktake-plan:<id>` | sessionStorage | Web | A stocktake's plan while the tab is open | Tab |
+
+In development without HTTPS the three cookies are named `at_session`, `at_support`, `at_operator` (production refuses
+that mode). The CSRF token is kept in memory, not stored.
+
+**Third-party scripts at checkout only.** When an Administrator opens a payment, the web app loads the chosen
+provider's script: Razorpay (`https://checkout.razorpay.com/v1/checkout.js`), Cashfree
+(`https://sdk.cashfree.com/js/v3/cashfree.js`) or Paddle (`https://cdn.paddle.com/paddle/v2/paddle.js`, with its
+checkout frame from `buy.paddle.com`); PayU is a redirect to PayU's page. These may set their own cookies; which ones
+is to be confirmed with each provider (cookie-notice question in [lawyer-brief.md](lawyer-brief.md)).
+
+## 6. Where data goes outside India (planned set-up)
+
+| Flow | Destination | Why |
+| ---- | ----------- | --- |
+| Files, photos, exports | Cloudflare R2 (no India jurisdiction available; location hint chosen at bucket creation) | Object storage |
+| Database backups (planned) | Cloudflare R2, encrypted before upload with our key | Disaster recovery |
+| Emails | The email provider's region (not chosen: SES has a Mumbai region; Postmark and Brevo do not, to confirm) | Delivery |
+| Payments outside India | Paddle (Merchant of Record) | Sale and tax abroad |
+| Logs and metrics (planned) | Grafana Cloud (region to choose) | Operations |
+| Uptime checks (planned) | Better Stack (checks our public URLs; no customer data) | Monitoring |
+| Webhooks | Wherever the organisation points them | Customer's choice |
+| Support mailbox | The mailbox provider (not chosen) | Support |
+
+Not used: the online breached-password check (Have I Been Pwned) is **off by default** (`BREACHED_PASSWORD_ONLINE`);
+if switched on, only the first 5 characters of a SHA-1 hash of the password leave the server. The IP-to-country
+lookup uses a downloaded file (DB-IP Lite, CC BY 4.0; attribution "IP Geolocation by DB-IP" required): no data is
+sent to DB-IP.

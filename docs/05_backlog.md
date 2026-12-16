@@ -1322,6 +1322,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] Privacy notice, terms and DPA (we act for the customer organisation as its processor; for our own sign-up data we decide) published and linked from sign-in, invitations and the app; a grievance contact.
   - [ ] Breach-response runbook (who tells the customer organisation, how fast, and what it needs for its own reports to the Data Protection Board and the people affected), rehearsed once.
   - [ ] Erasure of a person on request and the organisation offboarding purge (M4-DB-02) work end to end; retention periods written down; subprocessor list (cloud, email, error tracking, monitoring) current.
+  - _Status 2026-12-16: **drafts ready for the lawyer**, nothing ticked (unreleased, in 0.8.5; AUDIT B.120). [docs/legal/](legal/lawyer-brief.md): the lawyer's brief (roles, documents needed, product rules for the Terms, 17 discrepancies between the website drafts and the code, 10 product gaps F-1..F-10, questions), the personal data inventory checked against the code (retention and deletion as built), the subprocessor list (chosen / proposed), the incident-response plan with the breach runbook (legal deadlines to confirm; not rehearsed yet). Still open: the lawyer's texts, publishing and linking them (sign-in, invitations, sign-up acceptance: gap F-6), the grievance contact, the rehearsal, retention periods built for the tables without one (F-1, F-2)._
 
 ### E4.8 Security, export and partners
 
@@ -1355,9 +1356,11 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 - **M6-SEC-04** - Compliance pack. Size: M - Owner: Both - Deps: F-11, F-20
   - [ ] Trust/security page, DPA, subprocessor list, incident-response plan with 72 h notification, access-review process; compliance-automation tooling connected and policies adopted for SOC 2 Type I readiness.
   - _Re-plan 2026-12-02:_ trust page, DPA, subprocessor list and incident-response plan are needed for the beta (with M4-CLD-03); the SOC 2 tooling and policies complete by M6.
+  - _Status 2026-12-16: **drafts ready**, nothing ticked (unreleased, in 0.8.5; AUDIT B.120): a Security (trust) page draft that claims only what is built ([security-page-draft.md](legal/security-page-draft.md)), the subprocessor list ([subprocessors.md](legal/subprocessors.md)), the incident-response plan with severity levels, containment by runbook and notification deadlines marked "to confirm with the lawyer" ([incident-response.md](legal/incident-response.md)), the DPA inputs in the lawyer's brief. Open: the DPA text (lawyer), the access-review process, SOC 2 tooling (F-20)._
 - **M6-GTM-02** - Support process. Size: S - Owner: Both - Deps: F-27
   - [ ] Support inbox and ticket workflow, response targets per tier, incident communication templates.
   - _Re-plan 2026-12-02:_ a support inbox and response targets for the design partners in the beta; per-tier targets for paid plans at M6.
+  - _Status 2026-12-16: **draft ready**, nothing ticked (unreleased, in 0.8.5; AUDIT B.120): [support-process.md](legal/support-process.md) with the inbox flow (in-app Contact support and email), data requests handled by role, support-access rules, request severities, response targets per plan as a **proposal for the founder**, and communication templates. Open: the real support address and mailbox (F-27), the founder's decision on the targets._
 - **M4-SHA-05** - Design-partner onboarding kit. Size: M - Owner: Both - Deps: M4-SHA-03, F-10, F-11
   - [ ] Partner agreement and licence terms (F-11) attached to each issued licence; a guided first-install call checklist; feedback channel; weekly check-in template.
   - [ ] Manual capture of the decision-20 keep/kill metrics (import success on real data, scanning comparison, willingness to pay vs Snipe-IT hosted) in a tracker.

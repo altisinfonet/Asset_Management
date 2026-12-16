@@ -68,3 +68,8 @@ contact support.
 You cannot delete your own account here (use Delete my account), the only Administrator's account, or an invitation
 nobody accepted (revoke the invitation instead). A deletion the person asked for themselves can only be cancelled by
 them, from their email.
+
+If you **disable** the login of a person whose own deletion is scheduled (Settings > Users and roles, **...** >
+**Disable**), it stays disabled when they cancel their deletion (since 0.8.2; before, cancelling switched it on again).
+When a person cancels their own deletion, the Administrators get a notification and an email ("... cancelled the
+deletion of their account").

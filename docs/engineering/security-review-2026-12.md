@@ -363,6 +363,28 @@ B.83.
 
 No finding was opened by this review.
 
+## 6b. Independent review: authentication and sessions (2026-12-16)
+
+An independent review of authentication and sessions (part (b) of section 6's recommendation) ran the reviewer's own
+scripts against a running stack. Every confirmed finding is fixed with a regression test that failed before the fix;
+details, tests and numbers in [AUDIT.md](../AUDIT.md) B.109; design notes in [auth-security.md](auth-security.md).
+
+| Id | Severity | Finding | Fix |
+| --- | --- | --- | --- |
+| H1 | High | A browser or phone sign-in opened with the password alone (limited while the organisation required MFA) became a full sign-in once the real person enrolled; the phone could refresh for 90 days. Same after an Administrator's MFA reset and a new enrolment. | A sign-in that never passed the second factor is refused (and revoked) while the login has one; confirming an enrolment ends every other sign-in of the person. |
+| M1 | Medium | Every lockout was check-then-count: 100 parallel guesses were all evaluated (login, second factor, switch of organisation, deletion confirmation, re-authentication, enrolment, operator sign-in and support start). | `ThrottleService.attempt` reserves the attempt in every counter atomically (per-bucket advisory lock) before the check; a success hands it back. A switch of organisation also gets a cap of 5 codes per source sign-in. |
+| M2 | Medium | The person's cancel link re-activated a login an Administrator had disabled during the deletion. | The disable is kept on the deletion (`previous_status = disabled`); the Administrators are notified when a person cancels (`user.account_deletion_cancelled`). |
+| M3 | Medium | Anybody knowing an operator's email locked the operator console from any address; tenants saw the operator's email. | Operator sign-in counted per email and address, a much higher account-wide cap, and a low lock fed only by wrong codes after the right password; tenants see the operator's name and the team's support address (`operator_email` deprecated). |
+| M4 | Medium | The one-Free-organisation rule and the daily limit per email could be raced. | Check and creation run one at a time per email (`ThrottleService.lease`); plus-addressing is one mailbox for that rule (INFO 4). |
+| L1 | Low | Invalid credentials were not throttled and each wrote a security-log row. | Per address and minute: `429` over `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE`, one log row per kind plus one count. |
+| L2 | Low | The first MFA enrolment on a limited session needed no re-authentication. | The password is asked again; the "MFA enabled" mail says what to do if it was not you. Residual: a password holder can still enrol first (mail and reset are the remedy; a mailbox step is a follow-up). |
+| INFO 1 | Info | Open redirect in the local static server's `--redirect-slash`. | `Location` from the encoded path; a path decoding to `//` or `/\` is refused. |
+| INFO 3 | Info | The website's static server lacked anti-framing and HSTS. | The app's header set (HSTS over HTTPS), documented for the production edge in ADR 0002. |
+| INFO 5, 6 | Info | A password reset keeps the API keys; an idle operator console does not end a support session. | Documented (auth-security.md, guide 07, operator-console.md); behaviour unchanged. |
+
+The tenant-isolation review of the same day found that the MFA policy "admins" missed location-scoped
+Administrators; fixed in the same change (the policy reads the roles as stored, whatever the scope).
+
 ## 7. Keeping this current
 
 Re-run sections 2 to 5 before general availability (M6) and after any new credential type, cross-organisation

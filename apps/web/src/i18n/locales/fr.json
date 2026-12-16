@@ -4517,6 +4517,7 @@
       "actions": "Actions"
     },
     "secretNotSet": "non défini",
+    "currenciesList": "Devises : {list}",
     "secretName": "{name} :",
     "secretMasked": "•••• {last4}",
     "lastTest": {
@@ -4542,7 +4543,7 @@
       "enable": "Activer",
       "disable": "Désactiver",
       "changeKeys": "Modifier les clés...",
-      "rename": "Renommer...",
+      "rename": "Nom et paramètres...",
       "copyWebhook": "Copier l'URL du webhook",
       "remove": "Supprimer..."
     },
@@ -4622,9 +4623,9 @@
       "save": "Modifier les clés"
     },
     "renameDialog": {
-      "title": "Renommer {name}",
+      "title": "Nom et paramètres de {name}",
       "label": "Nom dans la console",
-      "save": "Renommer"
+      "save": "Enregistrer"
     },
     "removeDialog": {
       "title": "Supprimer {name} ?",
@@ -4672,8 +4673,21 @@
         "thisProvider": "ce prestataire",
         "unpriced": "Jamais utilisée : il n'y a aucun prix en {currency}, donc aucun paiement n'est effectué en {currency}.",
         "uncovered": "Aucun prestataire activé n'est proposé pour {currency}, une devise qui a des prix : tout nouveau paiement dans cette devise serait refusé. Ajoutez une règle pour {currency} ou pour toutes les devises.",
+        "notAccepted": "Ne propose rien : {provider} n'accepte pas {currency}. Ajoutez {currency} à ses Devises acceptées (Nom et paramètres).",
+        "noProvider": "Aucun prestataire activé n'accepte {currency}, une devise qui a des prix : les clients qui paient en {currency} ne peuvent pas payer en ligne. Ajoutez {currency} aux Devises acceptées d'un prestataire qui la prend en charge.",
         "partlyCovered": "Des prestataires ne sont proposés pour {currency} que dans {countries} : les clients qui paient en {currency} ailleurs ne pourraient pas payer. Ajoutez une règle pour {currency} avec tous les pays."
       }
+    },
+    "currencies": {
+      "label": "Devises acceptées",
+      "hint": "Ce prestataire n'est pas proposé pour les nouveaux paiements dans d'autres devises. Les renouvellements déjà rattachés continuent.",
+      "hintRazorpay": "Les devises autres que INR nécessitent l'activation d'International payments sur votre compte Razorpay et se paient uniquement par carte (UPI AutoPay n'accepte que INR). Ce prestataire n'est pas proposé pour les nouveaux paiements dans d'autres devises ; les renouvellements déjà rattachés continuent.",
+      "inrOnly": "{provider} n'accepte les paiements récurrents qu'en INR.",
+      "other": "Autre devise",
+      "otherPlaceholder": "Autre, par exemple AUD",
+      "otherInvalid": "Trois lettres, par exemple AUD.",
+      "add": "Ajouter",
+      "required": "Choisissez au moins une devise."
     }
   },
   "operatorPrices": {
@@ -6284,7 +6298,10 @@
       "pricesNotSet": "Les prix ne sont pas encore définis",
       "notInCurrency": "Non disponible dans votre devise ({currency})",
       "plusGst": "+ GST",
-      "gstNote": "Les prix sont hors GST ; une GST de {rate} est ajoutée pour les organisations en Inde.",
+      "gstNote": "Les prix sont hors GST ; une GST de {rate} est ajoutée.",
+      "gstRefundAbroad": "Si vous payez avec une carte émise hors d'Inde, la GST vous est remboursée juste après le paiement.",
+      "taxNote": "Les prix sont hors taxes.",
+      "taxNoteAbroad": "Un paiement en {currency} se fait avec une carte émise hors d'Inde, sans GST. Pour payer avec une carte indienne ou UPI, choisissez l'Inde dans Coordonnées de facturation et payez en roupies + GST.",
       "perMonth": "{amount} par mois",
       "perYear": "{amount} par an",
       "perMonthEquivalent": "Soit {amount} par mois",
@@ -6292,9 +6309,9 @@
       "storageAgreement": "Fichiers et photos selon accord ({size} au départ)",
       "storageUnlimited": "Aucune limite de fichiers et de photos",
       "auditRetention_one": "Journal d'audit conservé pendant {count} mois",
-      "auditRetention_many": "Journal d'audit conservé pendant {count} de mois",
       "auditRetention_other": "Journal d'audit conservé pendant {count} mois",
-      "switchInterval": "Opter plutôt pour un paiement {interval}"
+      "switchInterval": "Opter plutôt pour un paiement {interval}",
+      "auditRetention_many": "Journal d'audit conservé pendant {count} de mois"
     },
     "interval": {
       "label": "Période de facturation",
@@ -6352,6 +6369,7 @@
       },
       "renewsOn": "Renouvellement le {date}",
       "renewsOnAmount": "Renouvellement le {date} ({amount} GST incluse)",
+      "renewsOnAmountNoTax": "Renouvellement le {date} ({amount})",
       "paidWith": "Payé avec {method}",
       "renewalInProgress": "Renouvellement en cours (votre banque ou votre application UPI vous prévient avant le prélèvement)",
       "approveTitle": "Approuvez votre renouvellement",
@@ -6369,11 +6387,11 @@
       "cancelTitle": "Annuler l'abonnement par carte ?",
       "cancelDescription": "Votre formule {plan} reste active jusqu'à la fin de la période payée ({date}). Plus aucun prélèvement n'aura lieu (un paiement de renouvellement déjà en cours est arrêté, ou remboursé intégralement si votre banque le prélève malgré tout) ; après cette date, les limites de la formule gratuite s'appliquent.",
       "cancelDescriptionNoDate": "Votre formule {plan} reste active jusqu'à la fin de la période payée. Plus aucun prélèvement n'aura lieu (un paiement de renouvellement déjà en cours est arrêté, ou remboursé intégralement si votre banque le prélève malgré tout) ; après cela, les limites de la formule gratuite s'appliquent.",
-      "cancelConfirm": "Annuler l'abonnement",
-      "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée.",
       "renewalDebitStopped": "Le paiement de renouvellement déjà demandé a été arrêté : rien ne sera prélevé.",
       "renewalDebitRefund": "Le paiement de renouvellement était déjà en cours et n'a pas pu être arrêté. Si votre banque le prélève, nous le remboursons intégralement avec un avoir ; votre formule prend tout de même fin à la fin de la période payée.",
-      "renewalDebitRefunded": "Le paiement de renouvellement prélevé après votre résiliation a été remboursé intégralement ; l'avoir figure dans vos factures."
+      "renewalDebitRefunded": "Le paiement de renouvellement prélevé après votre résiliation a été remboursé intégralement ; l'avoir figure dans vos factures.",
+      "cancelConfirm": "Annuler l'abonnement",
+      "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée."
     },
     "invoices": {
       "title": "Factures",
@@ -6480,6 +6498,12 @@
     "locked": {
       "pro": "Disponible avec Pro",
       "starter": "Disponible à partir de Starter"
+    },
+    "currency": {
+      "billingCountry": "Prix en {currency}, car votre pays de facturation est {country}. Modifiez-le dans Coordonnées de facturation.",
+      "defaultCountry": "Prix en {currency} : aucune coordonnée de facturation pour l'instant, le pays retenu est donc {country}. Saisissez les vôtres dans Coordonnées de facturation.",
+      "fallback": "Prix en {currency} : les prix en {wanted} ne sont pas encore disponibles.",
+      "noPaymentOption": "Il n'est pas encore possible de payer en ligne en {currency}. Contactez-nous pour changer de formule."
     }
   },
   "signup": {
@@ -7137,7 +7161,7 @@
     "billing": {
       "payingCountry": "Pays du payeur",
       "payingCountryHint": "Le pays de la personne ou de l'entité qui paie la formule, par exemple un siège social à l'étranger. Il peut différer du pays de l'organisation.",
-      "exportNote": "Hors d'Inde, aucune GST n'est facturée : notre facture correspond à une exportation de services. Votre propre taxe de vente ou TVA n'est pas ajoutée.",
+      "exportNote": "La GST est ajoutée lorsque vous payez avec une carte ou UPI d'Inde. Si vous payez avec une carte émise hors d'Inde, la facture correspond à une exportation de services sans GST. Votre propre taxe de vente ou TVA n'est pas ajoutée.",
       "postal": {
         "pin_code": "Code PIN",
         "zip_code": "Code ZIP",

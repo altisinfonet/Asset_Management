@@ -134,6 +134,15 @@ export interface MockPlan {
   providers?: MockProviderOption[];
   /** 0.8.0 (ED-88): the currency of the prices and of a new checkout (default INR). */
   currency?: string;
+  /**
+   * 0.8.2: why this currency (default: the billing details' country, or `default_country` without them), the paying
+   * country (default the billing details', else IN) and its own currency (`fallback`: USD while unpriced).
+   */
+  currencyReason?: 'billing_country' | 'default_country' | 'fallback';
+  payingCountry?: string;
+  wantedCurrency?: string;
+  /** 0.8.2: online payment works, but no provider takes `currency`: no checkout, "no way to pay in USD online yet". */
+  noPaymentOption?: boolean;
 }
 
 /** A payment provider offered at checkout (`PaymentProviderOption`). */
@@ -174,7 +183,8 @@ const MOCK_PRICES: Record<'starter' | 'pro', Record<Interval, number>> = {
 
 /** GST for the mock organisation (in India, the supplier's state): CGST 9 % + SGST 9 %. */
 const GST_RATE = 0.18;
-const withGst = (amount: number) => amount + 2 * Math.round(amount * (GST_RATE / 2));
+const withGstInr = (amount: number) => amount + 2 * Math.round(amount * (GST_RATE / 2));
+const withGst = withGstInr;
 
 interface MockPlanState {
   plan?: MockPlan;
@@ -521,9 +531,20 @@ export function planView(): OrganisationPlan {
   }
   const retention = auditRetentionOf();
   if (retention.pending) warnings.push('audit_retention_reducing');
-  const checkout = !plan.noCheckout && payment !== 'invoiced';
-  const provider = providerOf(plan);
-  const razorpay = provider === 'razorpay' || provider === 'payu';
+  const checkout = !plan.noCheckout && !plan.noPaymentOption && payment !== 'invoiced';
+  // 0.8.2: no provider takes the currency: none, as the API answers (the prices are still shown)
+  const provider = plan.noPaymentOption ? 'none' : providerOf(plan);
+  // 0.8.2: why this currency, and the tax sentence under the prices
+  const currency = plan.currency ?? 'INR';
+  const billing = billingOf();
+  const pricing = {
+    currency_reason: plan.currencyReason ?? (billing ? 'billing_country' : 'default_country'),
+    paying_country: plan.payingCountry ?? billing?.country ?? 'IN',
+    wanted_currency: plan.wantedCurrency ?? (plan.currencyReason === 'fallback' ? 'USD' : currency),
+    tax_note: currency === 'INR' ? 'gst' : 'before_tax',
+    no_payment_option: plan.noPaymentOption === true && payment !== 'invoiced',
+  } as const;
+  const razorpay = provider === 'razorpay' || provider === 'payu' || plan.noPaymentOption === true;
   const subscription = razorpay && payment === 'card' ? cardSubscription(plan) : null;
   let contract: OrganisationPlan['contract'] =
     plan.contractStart || plan.contractEnd
@@ -565,7 +586,8 @@ export function planView(): OrganisationPlan {
     payment_methods: checkout ? methodsOf(plan) : [],
     phone_required: checkout && phoneRequiredOf(plan),
     payment_providers: checkout ? providersOf(plan) : [],
-    currency: plan.currency ?? 'INR',
+    currency,
+    ...pricing,
     subscription,
     soft_limit: softLimit,
     storage_over_since:
@@ -634,8 +656,15 @@ const isOnline = (provider: OrganisationPlan['payment_provider']) =>
 /** 0.7.1: the methods the customer may choose before the payment page (none without a checkout). */
 function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
   if (plan.noCheckout) return [];
-  if (plan.providers?.[0]) return [...plan.providers[0].methods];
-  return plan.paymentMethods ?? ['card', 'upi'];
+  const methods = plan.providers?.[0]
+    ? [...plan.providers[0].methods]
+    : (plan.paymentMethods ?? ['card', 'upi']);
+  return forCurrency(methods, plan);
+}
+
+/** 0.8.2: UPI AutoPay only for a payment in INR (as the API answers `payment_methods`). */
+function forCurrency(methods: Array<'card' | 'upi'>, plan: MockPlan): Array<'card' | 'upi'> {
+  return (plan.currency ?? 'INR') === 'INR' ? methods : methods.filter((m) => m !== 'upi');
 }
 
 /** 0.7.2: `phone_required` of the plan and the sign-up step. */
@@ -648,7 +677,10 @@ function phoneRequiredOf(plan: MockPlan): boolean {
 /** 0.8.0 (ED-88): the providers offered (the scenario's list, else the one provider of the mock). */
 function providersOf(plan: MockPlan): MockProviderOption[] {
   if (plan.noCheckout) return [];
-  if (plan.providers) return plan.providers.map((p) => ({ ...p, methods: [...p.methods] }));
+  if (plan.providers)
+    return plan.providers
+      .map((p) => ({ ...p, methods: forCurrency([...p.methods], plan) }))
+      .filter((p) => p.methods.length > 0);
   const kind = providerOf(plan);
   if (kind === 'none') return [];
   return [
@@ -737,6 +769,20 @@ function methodProblem(body: Body | null, billingPhone: string | null): Response
       errors: [{ pointer: '/method', message: 'Choose card or upi.', code: 'enum' }],
     });
   }
+  const currency = currentPlan().currency ?? 'INR';
+  if (method === 'upi' && currency !== 'INR') {
+    // 0.8.2: UPI AutoPay takes INR only
+    return problem(422, 'validation', 'Validation failed', {
+      detail: 'This payment method is not offered for this payment.',
+      errors: [
+        {
+          pointer: '/method',
+          code: 'method-unavailable',
+          message: `UPI AutoPay takes payments in INR only and this payment is in ${currency}: choose card, or leave method out.`,
+        },
+      ],
+    });
+  }
   if (!methods.includes(method)) {
     return problem(422, 'validation', 'Validation failed', {
       detail: 'This payment method is not offered for this payment.',
@@ -794,13 +840,16 @@ function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
   const interval = plan.interval ?? 'monthly';
   const price = pricesOf(plan, plan.key)[interval]?.amount ?? MOCK_PRICES[plan.key][interval];
   const months = interval === 'yearly' ? 12 : 1;
+  // 0.8.2: a subscription in another currency pays no GST
+  const withGst = (amount: number) =>
+    (plan.currency ?? 'INR') === 'INR' ? withGstInr(amount) : amount;
   const base = {
     provider: plan.provider === 'payu' ? ('payu' as const) : ('razorpay' as const),
     subscription_id: CURRENT_SUBSCRIPTION,
     plan: plan.key,
     interval,
     update_payment_url: null,
-    currency: 'INR',
+    currency: plan.currency ?? 'INR',
     current_period_start: dayFrom(14 - months * 30),
     payment_method:
       plan.mandateMethod === 'upi' ? 'UPI AutoPay (success@razorpay)' : 'Visa ending 1111',

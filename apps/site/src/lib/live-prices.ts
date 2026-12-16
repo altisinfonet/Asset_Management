@@ -14,7 +14,7 @@ export type Interval = 'monthly' | 'yearly';
 /** One currency of the price list: minor units before tax, `null` = not available in this currency. */
 export interface CurrencyPrices {
   currency: string;
-  /** `gst`: GST (18 %) is added at checkout (India, INR); `local`: the local tax, if any. */
+  /** `gst`: GST (18 %) is added at checkout (INR); `local`: another currency, before tax (a card from abroad: no GST). */
   tax: 'gst' | 'local' | (string & {});
   prices: Record<PaidPlan, Record<Interval, number | null>>;
 }

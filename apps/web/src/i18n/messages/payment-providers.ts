@@ -42,6 +42,20 @@ export const paymentProvidersMessages = {
       actions: 'Actions',
     },
     secretNotSet: 'not set',
+    /** 0.8.2: the currencies a new checkout may go through a provider in. */
+    currenciesList: 'Currencies: {list}',
+    currencies: {
+      label: 'Currencies accepted',
+      hint: 'New checkouts in other currencies are not offered this provider. Renewals already on it continue.',
+      hintRazorpay:
+        'Other currencies than INR need International payments activated on your Razorpay account, and are paid by card only (UPI AutoPay takes INR only). New checkouts in other currencies are not offered this provider; renewals already on it continue.',
+      inrOnly: '{provider} takes recurring payments in INR only.',
+      other: 'Another currency',
+      otherPlaceholder: 'Other, for example AUD',
+      otherInvalid: 'Three letters, for example AUD.',
+      add: 'Add',
+      required: 'Choose at least one currency.',
+    },
     secretName: '{name}:',
     secretMasked: '•••• {last4}',
     lastTest: {
@@ -64,7 +78,7 @@ export const paymentProvidersMessages = {
       enable: 'Enable',
       disable: 'Disable',
       changeKeys: 'Change keys...',
-      rename: 'Rename...',
+      rename: 'Name and settings...',
       copyWebhook: 'Copy webhook URL',
       remove: 'Remove...',
     },
@@ -158,9 +172,9 @@ export const paymentProvidersMessages = {
       save: 'Change keys',
     },
     renameDialog: {
-      title: 'Rename {name}',
+      title: 'Name and settings of {name}',
       label: 'Name in the console',
-      save: 'Rename',
+      save: 'Save',
     },
     removeDialog: {
       title: 'Remove {name}?',
@@ -217,6 +231,11 @@ export const paymentProvidersMessages = {
           'Never used: there are no prices in {currency}, so no checkout is made in {currency}.',
         uncovered:
           'No enabled provider is offered for {currency}, a currency with prices: every new checkout in it would be refused. Add a rule for {currency} or for any currency.',
+        /** 0.8.2: "Currencies accepted" */
+        notAccepted:
+          'Offers nothing: {provider} does not accept {currency}. Add {currency} to its Currencies accepted (Name and settings).',
+        noProvider:
+          'No enabled provider accepts {currency}, a currency with prices: customers who pay in {currency} have no way to pay online. Add {currency} to the Currencies accepted of a provider that takes it.',
         partlyCovered:
           'Providers are offered for {currency} only in {countries}: customers paying in {currency} elsewhere could not pay. Add a rule for {currency} with any country.',
       },

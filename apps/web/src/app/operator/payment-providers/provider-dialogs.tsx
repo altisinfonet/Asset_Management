@@ -115,6 +115,116 @@ function MethodSelect({
   );
 }
 
+/** The currencies offered as boxes in "Currencies accepted" (others are typed). */
+const COMMON_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP'];
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+
+/**
+ * "Currencies accepted" (0.8.2): the currencies a new checkout may go through this provider in (INR by default). A
+ * kind that takes INR only (Cashfree, PayU: `supported` from the API's kinds) shows INR alone, fixed; Razorpay says
+ * that other currencies need International payments on its account and are paid by card.
+ */
+function CurrenciesField({
+  kind,
+  supported,
+  value,
+  onChange,
+  error,
+}: {
+  kind: PaymentProviderKind;
+  /** The kind's own list (`kinds[].currencies`); null: any. */
+  supported: readonly string[] | null | undefined;
+  value: string[];
+  onChange: (value: string[]) => void;
+  error?: string | undefined;
+}) {
+  const { t } = useI18n();
+  const [other, setOther] = useState('');
+  const [otherError, setOtherError] = useState<string | undefined>();
+  const fixed = supported ?? null;
+  const options = fixed ?? [...new Set([...COMMON_CURRENCIES, ...value])];
+  const hint = fixed
+    ? t('operatorPayments.currencies.inrOnly', { provider: t(`operatorPayments.kinds.${kind}`) })
+    : kind === 'razorpay'
+      ? t('operatorPayments.currencies.hintRazorpay')
+      : t('operatorPayments.currencies.hint');
+  const toggle = (code: string, on: boolean) =>
+    onChange(on ? [...value, code] : value.filter((c) => c !== code));
+  const addOther = () => {
+    const code = other.trim().toUpperCase();
+    if (!CURRENCY_CODE.test(code)) {
+      setOtherError(t('operatorPayments.currencies.otherInvalid'));
+      return;
+    }
+    setOtherError(undefined);
+    setOther('');
+    if (!value.includes(code)) onChange([...value, code]);
+  };
+  return (
+    <fieldset className="flex flex-col gap-2" data-testid="provider-currencies-field">
+      <legend className="text-sm font-medium text-text">
+        {t('operatorPayments.currencies.label')}
+      </legend>
+      <div className="flex flex-wrap gap-3">
+        {options.map((code) => (
+          <label key={code} className="flex items-center gap-2 text-base text-text">
+            <input
+              type="checkbox"
+              className="size-4 accent-(--color-primary)"
+              checked={fixed ? fixed.includes(code) : value.includes(code)}
+              disabled={fixed !== null}
+              onChange={(e) => toggle(code, e.target.checked)}
+            />
+            <span className="font-tag">{code}</span>
+          </label>
+        ))}
+      </div>
+      {fixed ? null : (
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="flex flex-col gap-1">
+            <Input
+              aria-label={t('operatorPayments.currencies.other')}
+              placeholder={t('operatorPayments.currencies.otherPlaceholder')}
+              maxLength={3}
+              className="w-44 font-tag"
+              value={other}
+              invalid={!!otherError}
+              onChange={(e) => setOther(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addOther();
+                }
+              }}
+            />
+            {otherError ? <span className="text-sm text-danger-text">{otherError}</span> : null}
+          </div>
+          <Button onClick={addOther}>{t('operatorPayments.currencies.add')}</Button>
+        </div>
+      )}
+      <p className="text-sm text-muted">{hint}</p>
+      {error ? (
+        <p role="alert" className="text-sm text-danger-text">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** The first error of "Currencies accepted" (ours, or the API's at `/settings/currencies/{i}`). */
+function currencyErrorOf(errors: KeyErrors): string | undefined {
+  const key = Object.keys(errors).find(
+    (k) => k === 'currencies' || k.startsWith('settings.currencies'),
+  );
+  return key ? errors[key] : undefined;
+}
+
+/** The currencies to send: the kind's own list when it is fixed (INR only), else what is ticked. */
+function currenciesToSend(supported: readonly string[] | null | undefined, value: string[]) {
+  return supported ? [...supported] : value;
+}
+
 /**
  * The account's mode where the key id does not say it (Cashfree: sandbox or production; PayU: test.payu.in or
  * secure.payu.in), with the kind's own hint.
@@ -345,6 +455,7 @@ export function AddProviderDialog({
   const [keyId, setKeyId] = useState('');
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<PaymentMethodRestriction>(null);
+  const [currencies, setCurrencies] = useState<string[]>(['INR']);
   const [mode, setMode] = useState<'test' | 'live'>('test');
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<KeyErrors>({});
@@ -364,6 +475,7 @@ export function AddProviderDialog({
     setKeyId('');
     setSecrets({});
     setMethod(null);
+    setCurrencies(['INR']);
     setMode('test');
     setCode('');
     setErrors({});
@@ -380,6 +492,8 @@ export function AddProviderDialog({
     event.preventDefault();
     const found = checkKeys(t, kind, info, keyId, secrets, false);
     if (!label.trim()) found.label = t('operatorPayments.addDialog.labelRequired');
+    if (currenciesToSend(info?.currencies, currencies).length === 0)
+      found.currencies = t('operatorPayments.currencies.required');
     setErrors(found);
     if (Object.keys(found).length === 0) setStep('code');
   };
@@ -403,7 +517,7 @@ export function AddProviderDialog({
         secrets: Object.fromEntries(
           (info?.secrets ?? []).map((name) => [name, secrets[name] ?? '']),
         ),
-        settings: { method },
+        settings: { method, currencies: currenciesToSend(info?.currencies, currencies) },
         code,
       });
       setAdded(provider);
@@ -524,6 +638,13 @@ export function AddProviderDialog({
               />
             ) : null}
             <MethodSelect value={method} onChange={setMethod} />
+            <CurrenciesField
+              kind={kind}
+              supported={info?.currencies}
+              value={currencies}
+              onChange={setCurrencies}
+              error={currencyErrorOf(errors)}
+            />
             <DialogFooter>
               <Button onClick={() => setStep('kind')}>
                 {t('operatorPayments.addDialog.back')}
@@ -668,6 +789,7 @@ export function ChangeKeysDialog({
     available: true,
     key_id_label: shown?.key_id ? 'Key id' : null,
     secrets: shown?.secrets.map((s) => s.name) ?? [],
+    currencies: null,
   };
   const keyIdChanged = !!shown && keyId !== (shown.key_id ?? '');
   const newSecrets = Object.fromEntries(Object.entries(secrets).filter(([, v]) => v !== ''));
@@ -785,11 +907,14 @@ export function ChangeKeysDialog({
 /** Rename (and the first-payment method restriction): no authenticator code needed. */
 export function RenameProviderDialog({
   provider,
+  kinds,
   onClose,
   onRenamed,
   onSessionEnded,
 }: {
   provider: PaymentProvider | null;
+  /** 0.8.2: the kinds' own currencies (`kinds[].currencies`). */
+  kinds: PaymentProviderKindInfo[];
   onClose: () => void;
   onRenamed: (provider: PaymentProvider) => void;
   onSessionEnded: (ui: UiError) => boolean;
@@ -798,6 +923,8 @@ export function RenameProviderDialog({
   const [shown, setShown] = useState(provider);
   const [label, setLabel] = useState('');
   const [method, setMethod] = useState<PaymentMethodRestriction>(null);
+  const [currencies, setCurrencies] = useState<string[]>(['INR']);
+  const [currencyError, setCurrencyError] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [formError, setFormError] = useState<UiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -805,6 +932,8 @@ export function RenameProviderDialog({
     setShown(provider);
     setLabel(provider.label);
     setMethod(provider.settings.method);
+    setCurrencies([...(provider.settings.currencies ?? ['INR'])]);
+    setCurrencyError(undefined);
     setError(undefined);
     setFormError(null);
   }
@@ -816,19 +945,28 @@ export function RenameProviderDialog({
       setError(t('operatorPayments.addDialog.labelRequired'));
       return;
     }
+    const supported = kinds.find((k) => k.kind === shown.kind)?.currencies;
+    const toSend = currenciesToSend(supported, currencies);
+    if (toSend.length === 0) {
+      setCurrencyError(t('operatorPayments.currencies.required'));
+      return;
+    }
+    setCurrencyError(undefined);
     setBusy(true);
     setFormError(null);
     try {
       onRenamed(
         await paymentProvidersApi.update(shown.id, {
           label: label.trim(),
-          settings: { method },
+          settings: { method, currencies: toSend },
         }),
       );
     } catch (err) {
       const ui = toOperatorError(err);
       if (onSessionEnded(ui)) return;
-      setError(fieldErrorsOf(ui).label);
+      const byField = fieldErrorsOf(ui);
+      setError(byField.label);
+      setCurrencyError(currencyErrorOf(byField));
       setFormError(ui);
     } finally {
       setBusy(false);
@@ -857,6 +995,15 @@ export function RenameProviderDialog({
             )}
           </Field>
           <MethodSelect value={method} onChange={setMethod} />
+          {shown ? (
+            <CurrenciesField
+              kind={shown.kind}
+              supported={kinds.find((k) => k.kind === shown.kind)?.currencies}
+              value={currencies}
+              onChange={setCurrencies}
+              error={currencyError}
+            />
+          ) : null}
           <FormError
             message={formError ? uiErrorText(t, formError) : null}
             requestId={formError?.requestId}

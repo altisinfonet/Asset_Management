@@ -58,6 +58,16 @@ export const planMessages = {
     apiRateUnlimited: 'API: no rate limit',
     upgrade: 'Change plan',
     upgradeDescription: 'Move to a bigger plan when you need more active assets or features.',
+    /** 0.8.2 (founder 2026-12-16): which currency the prices are in, and why. */
+    currency: {
+      billingCountry:
+        'Prices in {currency} because your billing country is {country}. Change it in Billing details.',
+      defaultCountry:
+        'Prices in {currency}: no billing details yet, so {country} is assumed. Enter yours in Billing details.',
+      fallback: 'Prices in {currency}: prices in {wanted} are not available yet.',
+      noPaymentOption:
+        'There is no way to pay in {currency} online yet. Contact us to change your plan.',
+    },
     offer: {
       priceSoon: 'Price coming soon',
       priceFree: 'Free',
@@ -88,7 +98,14 @@ export const planMessages = {
       /** 0.8.0 (ED-88): the plan has no price in the customer's currency. */
       notInCurrency: 'Not available in your currency ({currency})',
       plusGst: '+ GST',
-      gstNote: 'Prices are before GST; {rate} GST is added for organisations in India.',
+      gstNote: 'Prices are before GST; {rate} GST is added.',
+      /** 0.8.2: INR prices for a payer outside India (GST rule of 2026-12-15, AUDIT B.103). */
+      gstRefundAbroad:
+        'If you pay with a card issued outside India, the GST is refunded right after the payment.',
+      /** 0.8.2: prices in another currency than INR. */
+      taxNote: 'Prices are before tax.',
+      taxNoteAbroad:
+        'A payment in {currency} is made with a card issued outside India, without GST. To pay with an Indian card or UPI, choose India in Billing details and pay in rupees + GST.',
       perMonth: '{amount} a month',
       perYear: '{amount} a year',
       perMonthEquivalent: 'That is {amount} a month',
@@ -168,6 +185,8 @@ export const planMessages = {
       renewsOn: 'Renews on {date}',
       // ED-85: our renewals on the saved payment method
       renewsOnAmount: 'Renews on {date} ({amount} incl. GST)',
+      /** 0.8.2: a renewal in another currency than INR (no GST). */
+      renewsOnAmountNoTax: 'Renews on {date} ({amount})',
       paidWith: 'Paid with {method}',
       renewalInProgress: 'Renewal in progress (your bank or UPI app notifies you before the debit)',
       approveTitle: 'Approve your renewal',

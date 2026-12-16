@@ -1,0 +1,163 @@
+import type { Page } from '@playwright/test';
+import { violations } from './axe';
+import { expect, gotoApp, settled, test } from './fixtures';
+
+/**
+ * 0.8.2: Settings > Plan and billing for payers outside India, against the mock API: which currency and why, the tax
+ * sentence by situation (GST only on INR prices), UPI AutoPay only in INR, the Billing details' GST rule, and no
+ * payment option when no provider takes the payer's currency.
+ */
+
+/** The mock organisation's plan (`at-mock-plan`), set before the app loads. */
+async function mockPlan(page: Page, value: Record<string, unknown>): Promise<void> {
+  await page.addInitScript((v) => {
+    try {
+      if (!window.localStorage.getItem('at-mock-plan')) {
+        window.localStorage.setItem('at-mock-plan', JSON.stringify(v));
+      }
+    } catch {
+      // storage unavailable
+    }
+  }, value);
+}
+
+/** Review screenshots (1280 wide, light) when `PW_SHOTS_DIR` is set; nothing otherwise. */
+async function shot(page: Page, name: string): Promise<void> {
+  const dir = process.env.PW_SHOTS_DIR;
+  if (!dir) return;
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await settled(page);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+}
+
+const USD_PRICES = {
+  starter: { monthly: 10000, yearly: 100000 },
+  pro: { monthly: 30000, yearly: 300000 },
+};
+
+test.describe('Plan and billing outside India (0.8.2)', () => {
+  test('INR in India: why INR, the GST sentence, card or UPI AutoPay', async ({ page }) => {
+    await mockPlan(page, { plan: { key: 'free', provider: 'razorpay', assetsInUse: 10 } });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-currency-reason')).toHaveText(
+      'Prices in INR because your billing country is India. Change it in Billing details.',
+    );
+    await expect(page.getByTestId('plan-gst-note')).toHaveText(
+      'Prices are before GST; 18% GST is added.',
+    );
+    await expect(page.getByTestId('payment-method-choice')).toBeVisible();
+    await expect(page.getByTestId('payment-method-upi')).toBeVisible();
+    await expect(page.getByTestId('billing-export-note')).toHaveCount(0);
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shot(page, 'plan-inr');
+  });
+
+  test('USD for a billing country in the United States: why, before tax, card only, the GST rule in Billing details', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'free',
+        provider: 'razorpay',
+        assetsInUse: 10,
+        currency: 'USD',
+        razorpayPrices: USD_PRICES,
+      },
+      billing: {
+        legal_name: 'Hillside Academy Inc',
+        address_line1: '1 Market Street',
+        address_line2: null,
+        city: 'San Francisco',
+        postal_code: '94105',
+        state_code: null,
+        country: 'US',
+        gstin: null,
+        region: 'CA',
+        tax_id_type: null,
+        tax_id: null,
+        email: 'accounts@hillside.example.org',
+        phone: '+14155550100',
+        updated_at: '2026-12-01T09:00:00.000Z',
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-currency-reason')).toHaveText(
+      'Prices in USD because your billing country is United States. Change it in Billing details.',
+    );
+    const note = page.getByTestId('plan-gst-note');
+    await expect(note).toContainText('Prices are before tax.');
+    await expect(note).not.toContainText('18% GST is added');
+    await expect(page.getByTestId('plan-offer-starter').getByTestId('plan-offer-price')).toHaveText(
+      '$100 a month',
+    );
+    await expect(page.getByTestId('plan-offer-starter').getByText('+ GST')).toHaveCount(0);
+    // UPI AutoPay only in INR: no choice to make
+    await expect(page.getByTestId('payment-method-choice')).toHaveCount(0);
+    await expect(page.getByText('UPI AutoPay')).toHaveCount(0);
+    // Billing details: the founder's GST rule, not "outside India no GST"
+    await expect(page.getByTestId('billing-export-note')).toHaveText(
+      'GST is added when you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services without GST. Your own sales tax or VAT is not added.',
+    );
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shot(page, 'plan-usd');
+    // the checkout goes through by card
+    await page.getByRole('button', { name: 'Upgrade to Starter' }).click();
+    await expect(page.getByRole('heading', { name: 'Starter plan' })).toBeVisible();
+  });
+
+  test('the INR fallback while USD has no prices; no payment option when no provider takes USD', async ({
+    page,
+  }) => {
+    await mockPlan(page, {
+      plan: {
+        key: 'free',
+        provider: 'razorpay',
+        assetsInUse: 10,
+        currencyReason: 'fallback',
+        payingCountry: 'US',
+        wantedCurrency: 'USD',
+      },
+    });
+    await gotoApp(page, '/settings/plan');
+    await expect(page.getByTestId('plan-currency-reason')).toHaveText(
+      'Prices in INR: prices in USD are not available yet.',
+    );
+    await expect(page.getByTestId('plan-gst-note')).toHaveText(
+      'Prices are before GST; 18% GST is added. If you pay with a card issued outside India, the GST is refunded right after the payment.',
+    );
+    await settled(page);
+    expect(await violations(page)).toEqual([]);
+    await shot(page, 'plan-fallback');
+
+    await page.evaluate(() =>
+      window.localStorage.setItem(
+        'at-mock-plan',
+        JSON.stringify({
+          plan: {
+            key: 'free',
+            provider: 'razorpay',
+            assetsInUse: 10,
+            currency: 'USD',
+            payingCountry: 'US',
+            noPaymentOption: true,
+            razorpayPrices: { starter: { monthly: 10000, yearly: 100000 } },
+          },
+        }),
+      ),
+    );
+    await page.reload();
+    await expect(page.getByTestId('plan-no-payment-option')).toHaveText(
+      'There is no way to pay in USD online yet. Contact us to change your plan.',
+    );
+    // the prices are shown, not bought
+    await expect(page.getByTestId('plan-offer-starter').getByTestId('plan-offer-price')).toHaveText(
+      '$100 a month',
+    );
+    await expect(page.getByRole('button', { name: /^(Upgrade to|Move to)/ })).toHaveCount(0);
+    await shot(page, 'plan-no-payment-option');
+  });
+});

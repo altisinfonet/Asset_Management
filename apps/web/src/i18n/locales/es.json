@@ -4517,6 +4517,7 @@
       "actions": "Acciones"
     },
     "secretNotSet": "sin definir",
+    "currenciesList": "Monedas: {list}",
     "secretName": "{name}:",
     "secretMasked": "•••• {last4}",
     "lastTest": {
@@ -4542,7 +4543,7 @@
       "enable": "Habilitar",
       "disable": "Deshabilitar",
       "changeKeys": "Cambiar claves...",
-      "rename": "Cambiar nombre...",
+      "rename": "Nombre y configuración...",
       "copyWebhook": "Copiar URL del webhook",
       "remove": "Quitar..."
     },
@@ -4622,9 +4623,9 @@
       "save": "Cambiar claves"
     },
     "renameDialog": {
-      "title": "Cambiar el nombre de {name}",
+      "title": "Nombre y configuración de {name}",
       "label": "Nombre en la consola",
-      "save": "Cambiar nombre"
+      "save": "Guardar"
     },
     "removeDialog": {
       "title": "¿Quitar {name}?",
@@ -4672,8 +4673,21 @@
         "thisProvider": "este proveedor",
         "unpriced": "Nunca se usa: no hay precios en {currency}, así que no se hace ningún pago en {currency}.",
         "uncovered": "No se ofrece ningún proveedor habilitado para {currency}, una moneda con precios: todo pago nuevo en ella se rechazaría. Añada una regla para {currency} o para cualquier moneda.",
+        "notAccepted": "No ofrece nada: {provider} no acepta {currency}. Añada {currency} a sus Monedas aceptadas (Nombre y configuración).",
+        "noProvider": "Ningún proveedor habilitado acepta {currency}, una moneda con precios: los clientes que pagan en {currency} no pueden pagar en línea. Añada {currency} a las Monedas aceptadas de un proveedor que la admita.",
         "partlyCovered": "Solo se ofrecen proveedores para {currency} en {countries}: los clientes que paguen en {currency} en otros lugares no podrían pagar. Añada una regla para {currency} con cualquier país."
       }
+    },
+    "currencies": {
+      "label": "Monedas aceptadas",
+      "hint": "Este proveedor no se ofrece para pagos nuevos en otras monedas. Las renovaciones que ya lo usan continúan.",
+      "hintRazorpay": "Las monedas distintas de INR necesitan International payments activado en su cuenta de Razorpay y se pagan solo con tarjeta (UPI AutoPay solo acepta INR). Este proveedor no se ofrece para pagos nuevos en otras monedas; las renovaciones que ya lo usan continúan.",
+      "inrOnly": "{provider} solo acepta pagos recurrentes en INR.",
+      "other": "Otra moneda",
+      "otherPlaceholder": "Otra, por ejemplo AUD",
+      "otherInvalid": "Tres letras, por ejemplo AUD.",
+      "add": "Añadir",
+      "required": "Elija al menos una moneda."
     }
   },
   "operatorPrices": {
@@ -6284,7 +6298,10 @@
       "pricesNotSet": "Todavía no hay precios",
       "notInCurrency": "No disponible en su moneda ({currency})",
       "plusGst": "+ GST",
-      "gstNote": "Los precios son antes de GST; se añade un {rate} de GST para las organizaciones en la India.",
+      "gstNote": "Los precios son antes de GST; se añade un {rate} de GST.",
+      "gstRefundAbroad": "Si paga con una tarjeta emitida fuera de la India, el GST se le devuelve justo después del pago.",
+      "taxNote": "Los precios son antes de impuestos.",
+      "taxNoteAbroad": "Un pago en {currency} se hace con una tarjeta emitida fuera de la India, sin GST. Para pagar con una tarjeta india o UPI, elija la India en Datos de facturación y pague en rupias + GST.",
       "perMonth": "{amount} al mes",
       "perYear": "{amount} al año",
       "perMonthEquivalent": "Equivale a {amount} al mes",
@@ -6292,9 +6309,9 @@
       "storageAgreement": "Archivos y fotos según acuerdo ({size} para empezar)",
       "storageUnlimited": "Sin límite de archivos y fotos",
       "auditRetention_one": "Registro de auditoría conservado durante {count} mes",
-      "auditRetention_many": "Registro de auditoría conservado durante {count} de meses",
       "auditRetention_other": "Registro de auditoría conservado durante {count} meses",
-      "switchInterval": "Pagar {interval}"
+      "switchInterval": "Pagar {interval}",
+      "auditRetention_many": "Registro de auditoría conservado durante {count} de meses"
     },
     "interval": {
       "label": "Período de facturación",
@@ -6352,6 +6369,7 @@
       },
       "renewsOn": "Se renueva el {date}",
       "renewsOnAmount": "Se renueva el {date} ({amount} con GST)",
+      "renewsOnAmountNoTax": "Se renueva el {date} ({amount})",
       "paidWith": "Pagada con {method}",
       "renewalInProgress": "Renovación en curso (su banco o su aplicación de UPI le avisará antes del cargo)",
       "approveTitle": "Apruebe su renovación",
@@ -6369,11 +6387,11 @@
       "cancelTitle": "¿Cancelar la suscripción con tarjeta?",
       "cancelDescription": "Su plan {plan} se mantiene hasta el final del período pagado ({date}). No se cobra nada más (un pago de renovación ya en curso se detiene, o se reembolsa por completo si su banco aun así lo cobra); después de esa fecha se aplican los límites del plan Free.",
       "cancelDescriptionNoDate": "Su plan {plan} se mantiene hasta el final del período pagado. No se cobra nada más (un pago de renovación ya en curso se detiene, o se reembolsa por completo si su banco aun así lo cobra); después se aplican los límites del plan Free.",
-      "cancelConfirm": "Cancelar suscripción",
-      "cancelled": "La suscripción está cancelada. Su plan se mantiene hasta el final del período pagado.",
       "renewalDebitStopped": "El pago de renovación que ya se había solicitado se ha detenido: no se cobrará nada.",
       "renewalDebitRefund": "El pago de renovación ya estaba en curso y no se pudo detener. Si su banco lo cobra, se lo reembolsamos por completo con una nota de crédito; su plan termina igualmente al final del período pagado.",
-      "renewalDebitRefunded": "El pago de renovación cobrado después de su cancelación se ha reembolsado por completo; la nota de crédito está en sus facturas."
+      "renewalDebitRefunded": "El pago de renovación cobrado después de su cancelación se ha reembolsado por completo; la nota de crédito está en sus facturas.",
+      "cancelConfirm": "Cancelar suscripción",
+      "cancelled": "La suscripción está cancelada. Su plan se mantiene hasta el final del período pagado."
     },
     "invoices": {
       "title": "Facturas",
@@ -6480,6 +6498,12 @@
     "locked": {
       "pro": "Disponible en Pro",
       "starter": "Disponible en Starter y superiores"
+    },
+    "currency": {
+      "billingCountry": "Precios en {currency} porque su país de facturación es {country}. Cámbielo en Datos de facturación.",
+      "defaultCountry": "Precios en {currency}: todavía no hay datos de facturación, así que se supone {country}. Introduzca los suyos en Datos de facturación.",
+      "fallback": "Precios en {currency}: los precios en {wanted} todavía no están disponibles.",
+      "noPaymentOption": "Todavía no hay forma de pagar en línea en {currency}. Póngase en contacto con nosotros para cambiar su plan."
     }
   },
   "signup": {
@@ -7137,7 +7161,7 @@
     "billing": {
       "payingCountry": "País del pagador",
       "payingCountryHint": "El país de quien paga el plan, por ejemplo, una sede central en el extranjero. Puede ser distinto del país de la organización.",
-      "exportNote": "Fuera de la India no se cobra GST: nuestra factura es una exportación de servicios. No se añade su propio impuesto sobre las ventas ni el IVA.",
+      "exportNote": "Se añade GST cuando paga con una tarjeta o UPI de la India. Si paga con una tarjeta emitida fuera de la India, la factura es una exportación de servicios sin GST. No se añade su propio impuesto sobre las ventas ni el IVA.",
       "postal": {
         "pin_code": "Código PIN",
         "zip_code": "Código ZIP",

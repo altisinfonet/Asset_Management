@@ -120,7 +120,7 @@
       },
       "gst": {
         "q": "¿Los precios incluyen impuestos?",
-        "a": "No. Los precios se muestran antes de impuestos: en la India se añade el GST (18 %) al pagar; en otros países, el impuesto local que corresponda. El pago anual cuesta aproximadamente diez meses del precio mensual."
+        "a": "No. Los precios se muestran antes de impuestos. El GST (18 %) se añade cuando paga con una tarjeta o UPI de la India; un pago con una tarjeta emitida fuera de la India es una exportación de servicios sin GST. El pago anual cuesta aproximadamente diez meses del precio mensual."
       }
     }
   },
@@ -257,7 +257,7 @@
     "lead": "Empiece gratis y cambie de plan cuando tenga más equipos. Los precios se muestran en su moneda, antes de impuestos.",
     "plansHeading": "Planes",
     "gstNote": "El GST (18 %) se añade al pagar. Los precios son provisionales hasta el lanzamiento público. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
-    "taxNoteLocal": "Los precios son antes de impuestos; los impuestos locales se añaden al pagar. Los precios son provisionales hasta el lanzamiento público. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
+    "taxNoteLocal": "Los precios son antes de impuestos; un pago con una tarjeta emitida fuera de la India no lleva GST. Los precios son provisionales hasta el lanzamiento público. Los límites, el almacenamiento y las condiciones del plan Enterprise se acuerdan con usted.",
     "includedHeading": "En todos los planes",
     "points": {
       "active": {
@@ -294,7 +294,7 @@
     "plusGst": "+ GST",
     "notAvailable": "No disponible en esta moneda",
     "noteGst": "Precios sin GST; el GST (18 %) se añade al pagar.",
-    "noteLocal": "Precios antes de impuestos; los impuestos locales se añaden al pagar."
+    "noteLocal": "Precios antes de impuestos; un pago con una tarjeta emitida fuera de la India no lleva GST."
   },
   "plans": {
     "free": {

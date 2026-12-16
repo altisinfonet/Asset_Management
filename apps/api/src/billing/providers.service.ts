@@ -3,7 +3,12 @@ import { APP_CONFIG } from '../config/config.module.js';
 import { type AppConfig, paymentMode } from '../config/env.js';
 import { IdentityDb } from '../identity/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
-import type { PaymentProviderAdapter, ProviderKind } from './adapters/adapter.js';
+import {
+  acceptedCurrencies,
+  methodsForCurrency,
+  type PaymentProviderAdapter,
+  type ProviderKind,
+} from './adapters/adapter.js';
 import { CashfreeAdapter } from './adapters/cashfree.js';
 import { FakeAdapter } from './adapters/fake.js';
 import { PayuAdapter } from './adapters/payu.js';
@@ -52,6 +57,25 @@ export interface ResolvedProvider {
   kind: ProviderKind;
   label: string;
   adapter: PaymentProviderAdapter;
+  /**
+   * 0.8.2: the currencies a NEW checkout may go through it in (the operator's "Currencies accepted" the kind can
+   * take, `acceptedCurrencies`); `any`: the built-in fake. Renewals of a subscription already on it never ask.
+   */
+  currencies: readonly string[] | 'any';
+}
+
+/**
+ * Whether a new checkout in `currency` may go through this provider (0.8.2): the currency is one it accepts, and
+ * outside INR one of its first-payment methods is left (UPI AutoPay is INR only: a provider restricted to UPI takes
+ * no other currency). Pure, for the unit tests.
+ */
+export function takesCurrency(
+  p: Pick<ResolvedProvider, 'currencies' | 'adapter'>,
+  currency: string,
+): boolean {
+  if (p.currencies !== 'any' && !p.currencies.includes(currency)) return false;
+  const methods = p.adapter.mandateMethods ? p.adapter.mandateMethods() : [];
+  return methods.length === 0 || methodsForCurrency(methods, currency).length > 0;
 }
 
 const BUILTIN_FAKE_LABEL = 'Built-in test provider';
@@ -86,7 +110,13 @@ export class ProviderRegistry {
 
   private builtinFake(): ResolvedProvider {
     this.fake ??= new FakeAdapter(null, this.config.BILLING_AFA_LIMIT_MINOR);
-    return { id: null, kind: 'fake', label: BUILTIN_FAKE_LABEL, adapter: this.fake };
+    return {
+      id: null,
+      kind: 'fake',
+      label: BUILTIN_FAKE_LABEL,
+      adapter: this.fake,
+      currencies: 'any',
+    };
   }
 
   private async rows(): Promise<ProviderRow[]> {
@@ -101,7 +131,8 @@ export class ProviderRegistry {
   /**
    * The providers a new checkout in `currency` (and the customer's `country`) may go through, in the order offered
    * (ED-88, the availability list): every enabled provider of a rule whose currency and country match, in the rules'
-   * order, each once; no rule at all = every enabled provider, oldest first; nothing = the built-in fake outside
+   * order, each once, that can take the currency (0.8.2, `takesCurrency`: its "Currencies accepted", and outside INR a
+   * card); no rule at all = every enabled provider, oldest first; nothing = the built-in fake outside
    * production (`PAYMENT_PROVIDER=fake` or unset), else none. The first is the one preselected (0.7.x's "first
    * match", so the operator's preferred provider stays the default).
    */
@@ -131,8 +162,10 @@ export class ProviderRegistry {
     }
     const out: ResolvedProvider[] = [];
     for (const row of ordered) {
+      // 0.8.2: a provider that cannot take the currency (its "Currencies accepted", or only UPI outside INR) is skipped
+      if (!acceptedCurrencies(row.kind, row.settings).includes(currency)) continue;
       const resolved = await this.resolve(row);
-      if (resolved) out.push(resolved);
+      if (resolved && takesCurrency(resolved, currency)) out.push(resolved);
     }
     if (out.length === 0 && this.mode === 'console+fake') return [this.builtinFake()];
     return out;
@@ -176,8 +209,9 @@ export class ProviderRegistry {
     if (!this.allowedKind(row.kind) || !row.secret_ciphertext) return null;
     const version = row.updated_at.getTime();
     const cached = this.adapters.get(row.id);
+    const currencies = acceptedCurrencies(row.kind, row.settings);
     if (cached && cached.version === version) {
-      return { id: row.id, kind: row.kind, label: row.label, adapter: cached.adapter };
+      return { id: row.id, kind: row.kind, label: row.label, adapter: cached.adapter, currencies };
     }
     const secrets = await openSecrets(this.box, row.id, row.secret_ciphertext);
     const adapter = buildAdapter(
@@ -190,7 +224,7 @@ export class ProviderRegistry {
     );
     if (!adapter) return null;
     this.adapters.set(row.id, { version, adapter });
-    return { id: row.id, kind: row.kind, label: row.label, adapter };
+    return { id: row.id, kind: row.kind, label: row.label, adapter, currencies };
   }
 }
 

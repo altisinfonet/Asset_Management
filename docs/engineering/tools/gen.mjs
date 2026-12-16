@@ -6718,6 +6718,54 @@ S_.Me.required.push('mfa_policy');
 }
 // [PUBLIC-PRICES] END
 
+// [PLAN-CURRENCY] BEGIN - payers outside India (0.8.2, ED-88 note), additive only: (1) why the plan page shows its
+// prices in this currency and which tax sentence goes under them; (2) UPI AutoPay only for a payment in INR; (3) the
+// operator's "Currencies accepted" of a provider: a checkout is offered only the providers that take its currency.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[PLAN-CURRENCY] no operation ${id}`);
+  };
+  const CURRENCY = str({ pattern: '^[A-Z]{3}$', examples: ['USD'] });
+  const P = S_.OrganisationPlan.properties;
+  // ---- (1) why this currency, and the tax sentence
+  P.currency_reason = { type: ['string', 'null'], enum: ['billing_country', 'default_country', 'fallback', null], examples: ['billing_country'], description: '0.8.2: why `currency`: `billing_country` (the currency of the country in the billing details), `default_country` (no billing details yet: the server\'s default country, `paying_country`), `fallback` (INR, because `wanted_currency`, the paying country\'s own currency, has no price at all yet). Say it above the plans ("Prices in USD because your billing country is United States"). `null` when it cannot be worked out. Clients must accept values they do not know.' };
+  P.paying_country = nstr({ pattern: '^[A-Z]{2}$', examples: ['US'], description: '0.8.2: the paying country the currency comes from: the billing details\' country, else the server\'s default country (`BILLING_DEFAULT_COUNTRY`).' });
+  P.wanted_currency = { ...CURRENCY, type: ['string', 'null'], description: '0.8.2: the paying country\'s own currency (the operator\'s exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`.' };
+  P.tax_note = { type: ['string', 'null'], enum: ['gst', 'before_tax', null], examples: ['before_tax'], description: '0.8.2: the tax sentence under the prices. `gst`: the prices are in INR, before GST, and GST (18 %) is added to the payment (an Indian card or UPI always pays it; a card issued outside India gets the GST part refunded at once, AUDIT B.103). `before_tax`: another currency, before tax; such a payment is taken from a card issued outside India and is an export of services without GST. Clients must accept values they do not know.' };
+  P.no_payment_option = bool({ description: '0.8.2: `true` when online payment works on this server but no payment provider takes `currency` yet (no provider\'s "Currencies accepted" has it): say "There is no way to pay in USD online yet" instead of the plans\' buttons; `checkout_available` is `false`.' });
+  S_.OrganisationPlan.required.push('currency_reason', 'paying_country', 'wanted_currency', 'tax_note', 'no_payment_option');
+  // ---- (2) UPI AutoPay only in INR
+  const UPI_TEXT = ' 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose).';
+  for (const s of [P.payment_methods, S_.CardSubscription.properties.payment_methods, S_.CreateOrganisationStep.properties.payment_methods, S_.PaymentProviderOption.properties.methods]) s.description += UPI_TEXT;
+  const UPI_422 = ' Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out).';
+  for (const id of ['checkoutOrganisationPlan', 'approveOrganisationRenewal', 'checkoutSignup', 'createNewOrganisation']) {
+    const op = opById(id);
+    const r = op.responses['422'];
+    if (r && r.description && !r.description.includes('INR only')) {
+      r.description = r.description.includes(' Codes:') ? r.description.replace(/ Codes:/, `${UPI_422} Codes:`) : `${r.description}${UPI_422}`;
+    }
+    op.description += ' **Currency** (0.8.2): only the providers that take the payer\'s currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out).';
+  }
+  // ---- (3) "Currencies accepted" of a provider
+  const ACCEPTED = arr(str({ pattern: '^[A-Z]{3}$' }), { minItems: 1, maxItems: 30, uniqueItems: true, examples: [['INR', 'USD']], description: '0.8.2: "Currencies accepted": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind\'s `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`).' });
+  S_.PaymentProvider.properties.settings.properties.currencies = ACCEPTED;
+  S_.PaymentProvider.properties.settings.required.push('currencies');
+  for (const name of ['PaymentProviderCreate', 'PaymentProviderUpdate']) S_[name].properties.settings.properties.currencies = ACCEPTED;
+  S_.PaymentProviderUpdate.properties.settings.description = 'The settings to change; one left out keeps its value (0.8.2).';
+  const kindItem = S_.PaymentProviderList.properties.kinds.items;
+  kindItem.properties.currencies = { type: ['array', 'null'], items: str({ pattern: '^[A-Z]{3}$' }), examples: [['INR']], description: '0.8.2: the currencies this kind can take for recurring payments, the choices of "Currencies accepted"; `null`: any currency the account is set up for (Razorpay, Stripe, the test provider).' };
+  kindItem.required.push('currencies');
+  for (const id of ['addOperatorPaymentProvider', 'updateOperatorPaymentProvider']) {
+    const op = opById(id);
+    op.description += ' **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after.';
+  }
+  S_.PublicCurrencyPrices.properties.tax.description = 'What is added on top at checkout: `gst` GST (18 %), the INR prices (an Indian card or UPI always pays it; a card issued outside India gets it back at once); `local` another currency: the prices are before tax and nothing is added today (a payment in it is taken from a card issued outside India, an export without GST; 0.8.2). Clients must accept values they do not know.';
+  S_.PaymentRouting.description += ' 0.8.2: a provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies` of `GET /v1/operator/payment-providers`); the console warns about a rule for a currency its provider does not take, and about a priced currency no enabled provider takes.';
+  doc.info.description += '\n\n## Payers outside India (0.8.2)\n`GET /v1/plan` says why the prices are in their currency (`currency_reason`: the billing country, the default country, or the INR fallback while the country\'s own currency has no price) and which tax sentence belongs under them (`tax_note`: GST for INR, before tax otherwise). UPI AutoPay is offered only for a payment in INR (`method: upi` outside INR is `422` at `/method`). A payment provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies`, INR by default); `no_payment_option` says when no provider takes the payer\'s currency yet.';
+}
+// [PLAN-CURRENCY] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

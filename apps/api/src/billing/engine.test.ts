@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { addInterval } from './catalogue.js';
-import { type PaymentProviderAdapter, ProviderError, providerProblem } from './adapters/adapter.js';
+import {
+  acceptedCurrencies,
+  methodsForCurrency,
+  type PaymentProviderAdapter,
+  PROVIDER_CURRENCY_SUPPORT,
+  ProviderError,
+  providerProblem,
+} from './adapters/adapter.js';
 import { FakeAdapter } from './adapters/fake.js';
 import { ApiProblem } from '../platform/index.js';
 import {
   checkMandateMethod,
+  defaultMethodFor,
   mandateMethodsOf,
   phoneAlwaysRequired,
   phoneRequired,
@@ -12,6 +20,7 @@ import {
   retryHours,
   subscriptionReference,
 } from './engine.service.js';
+import { takesCurrency } from './providers.service.js';
 import { refundAmount, refundReference } from './refunds.js';
 import {
   documentNumber,
@@ -255,6 +264,91 @@ describe("the payer's mobile number, asked before the checkout (0.7.2)", () => {
     expect(firstError(() => checkMandateMethod(always, null, '+919000090000'))).toBeNull();
     expect(firstError(() => checkMandateMethod(razorpay, 'upi', null))).toBeNull();
     expect(firstError(() => checkMandateMethod(razorpay, 'card', null))?.message).toContain('card');
+  });
+});
+
+describe('payment methods and providers by currency (0.8.2)', () => {
+  const razorpay = {
+    mandateMethods: () => ['card', 'upi'],
+    requiresPhone: (m: 'card' | 'upi' | null) => m === 'card',
+  } as unknown as PaymentProviderAdapter;
+  const upiOnly = {
+    mandateMethods: () => ['upi'],
+    requiresPhone: () => false,
+  } as unknown as PaymentProviderAdapter;
+  const ownPage = { requiresPhone: () => true } as unknown as PaymentProviderAdapter;
+  const errorOf = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (err) {
+      return {
+        status: (err as ApiProblem).getStatus(),
+        error: (err as ApiProblem).errors?.[0] ?? null,
+      };
+    }
+    return null;
+  };
+
+  it('UPI AutoPay only in INR: a payment in USD is by card only (no choice to make)', () => {
+    expect(methodsForCurrency(['card', 'upi'], 'INR')).toEqual(['card', 'upi']);
+    expect(methodsForCurrency(['card', 'upi'], 'USD')).toEqual(['card']);
+    expect(methodsForCurrency(['upi'], 'EUR')).toEqual([]);
+    expect(methodsForCurrency(['card', 'upi'], null)).toEqual(['card', 'upi']);
+    expect(mandateMethodsOf(razorpay, 'USD')).toEqual(['card']);
+    expect(mandateMethodsOf(razorpay, 'INR')).toEqual(['card', 'upi']);
+    expect(defaultMethodFor(razorpay, 'USD')).toBe('card');
+    expect(defaultMethodFor(razorpay, 'INR')).toBeNull();
+    expect(defaultMethodFor(ownPage, 'USD')).toBeNull();
+  });
+
+  it('refuses method upi for a checkout in another currency (422 at /method)', () => {
+    const r = errorOf(() => checkMandateMethod(razorpay, 'upi', '+14155550100', 'USD'));
+    expect(r?.status).toBe(422);
+    expect(r?.error).toMatchObject({ pointer: '/method', code: 'method-unavailable' });
+    expect(r?.error?.message).toContain('INR only');
+    // card, or no method at all: a card (with the mobile number a card e-mandate needs)
+    expect(checkMandateMethod(razorpay, 'card', '+14155550100', 'USD')).toBe('card');
+    expect(checkMandateMethod(razorpay, null, '+14155550100', 'USD')).toBe('card');
+    expect(errorOf(() => checkMandateMethod(razorpay, null, null, 'USD'))?.error).toMatchObject({
+      pointer: '/phone',
+      code: 'phone-required',
+    });
+    // INR as before: UPI AutoPay without a number, the adapter's default without a method
+    expect(checkMandateMethod(razorpay, 'upi', null, 'INR')).toBe('upi');
+    expect(checkMandateMethod(razorpay, null, null, 'INR')).toBeNull();
+  });
+
+  it('outside INR the mobile number is always needed where a card needs one', () => {
+    expect(phoneAlwaysRequired(razorpay, 'INR')).toBe(false);
+    expect(phoneAlwaysRequired(razorpay, 'USD')).toBe(true);
+    expect(phoneAlwaysRequired(new FakeAdapter(null, 1_500_000), 'EUR')).toBe(true);
+  });
+
+  it('a provider takes a currency it accepts, and outside INR only with a card left', () => {
+    expect(takesCurrency({ currencies: ['INR'], adapter: razorpay }, 'INR')).toBe(true);
+    expect(takesCurrency({ currencies: ['INR'], adapter: razorpay }, 'USD')).toBe(false);
+    expect(takesCurrency({ currencies: ['INR', 'USD'], adapter: razorpay }, 'USD')).toBe(true);
+    expect(takesCurrency({ currencies: ['INR', 'USD'], adapter: upiOnly }, 'USD')).toBe(false);
+    expect(takesCurrency({ currencies: 'any', adapter: razorpay }, 'GBP')).toBe(true);
+  });
+
+  it("'Currencies accepted': INR by default, only what the kind can take", () => {
+    expect(acceptedCurrencies('razorpay', {})).toEqual(['INR']);
+    expect(acceptedCurrencies('razorpay', { currencies: [] })).toEqual(['INR']);
+    expect(acceptedCurrencies('razorpay', { currencies: ['INR', 'USD', 'USD', 'eur'] })).toEqual([
+      'INR',
+      'USD',
+    ]);
+    expect(acceptedCurrencies('cashfree', { currencies: ['INR', 'USD'] })).toEqual(['INR']);
+    expect(acceptedCurrencies('payu', { currencies: ['USD'] })).toEqual([]);
+    expect(acceptedCurrencies('fake', { currencies: ['GBP'] })).toEqual(['GBP']);
+    expect(PROVIDER_CURRENCY_SUPPORT).toMatchObject({
+      razorpay: 'any',
+      cashfree: ['INR'],
+      payu: ['INR'],
+      fake: 'any',
+    });
+    expect(new FakeAdapter(null, 1).supportedCurrencies()).toBe('any');
   });
 });
 

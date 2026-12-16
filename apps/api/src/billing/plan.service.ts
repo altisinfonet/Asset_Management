@@ -95,6 +95,37 @@ export function planWarnings(
   return out;
 }
 
+/**
+ * 0.8.2: why the plan page shows the prices in this currency, and the tax sentence under them: `billing_country` (the
+ * country of the billing details), `default_country` (no billing details yet: the server's `BILLING_DEFAULT_COUNTRY`),
+ * `fallback` (INR while `wanted_currency`, the paying country's own, has no price at all); `gst` = the prices are
+ * before GST and GST is added (INR), `before_tax` = another currency (an export when paid by a card from abroad).
+ */
+interface Pricing {
+  currency_reason: 'billing_country' | 'default_country' | 'fallback' | null;
+  paying_country: string | null;
+  wanted_currency: string | null;
+  tax_note: 'gst' | 'before_tax' | null;
+}
+
+const NO_PRICING: Pricing = {
+  currency_reason: null,
+  paying_country: null,
+  wanted_currency: null,
+  tax_note: null,
+};
+
+/** What a new checkout of the organisation offers (`PlanService.payingWith`). */
+interface Paying {
+  kind: ProviderKind | 'none';
+  currency: string | null;
+  prices: PlanPrices;
+  methods: MandateMethod[];
+  phoneRequired: boolean;
+  providers: ProviderOption[];
+  pricing: Pricing;
+}
+
 /** Holds `organisation:manage` organisation-wide (a location-scoped grant never gives it). */
 function isOrganisationAdmin(auth: AuthContext): boolean {
   return (
@@ -194,25 +225,31 @@ export class PlanService {
    * else `BILLING_DEFAULT_COUNTRY`) and the prices in it, the providers the customer may choose (the first
    * preselected: its kind, methods and mobile-number need are 0.7.x's single answers).
    */
-  private async payingWith(tenantId: string): Promise<{
-    kind: ProviderKind | 'none';
-    currency: string | null;
-    prices: PlanPrices;
-    methods: MandateMethod[];
-    phoneRequired: boolean;
-    providers: ProviderOption[];
-  }> {
+  private async payingWith(tenantId: string): Promise<Paying> {
     const profile = await this.engine.profile(tenantId);
     const country = profile?.country ?? this.config.BILLING_DEFAULT_COUNTRY;
-    const { currency, prices, providers } = await this.engine.checkoutContext(country);
+    const { currency, prices, providers, source, wanted } =
+      await this.engine.checkoutContext(country);
     const first = providers[0];
     return {
       kind: first?.kind ?? 'none',
       currency,
       prices,
-      methods: mandateMethodsOf(first?.adapter),
-      phoneRequired: phoneAlwaysRequired(first?.adapter),
-      providers: providers.map(providerOption),
+      // 0.8.2: the methods of this currency (UPI AutoPay only in INR)
+      methods: mandateMethodsOf(first?.adapter, currency),
+      phoneRequired: phoneAlwaysRequired(first?.adapter, currency),
+      providers: providers.map((p) => providerOption(p, currency)),
+      pricing: {
+        currency_reason:
+          source === 'fallback'
+            ? 'fallback'
+            : profile?.country
+              ? 'billing_country'
+              : 'default_country',
+        paying_country: country,
+        wanted_currency: wanted,
+        tax_note: currency === 'INR' ? 'gst' : 'before_tax',
+      },
     };
   }
 
@@ -244,16 +281,18 @@ export class PlanService {
       return { e, usage, overSince, retention, storageSince };
     });
     const admin = isOrganisationAdmin(auth);
-    const [paying, subscription] = await Promise.all([
-      this.payingWith(auth.tenantId).catch(() => ({
-        kind: 'none' as const,
+    const [paying, subscription, online] = await Promise.all([
+      this.payingWith(auth.tenantId).catch((): Paying => ({
+        kind: 'none',
         currency: null,
         prices: NO_PRICES,
-        methods: [] as MandateMethod[],
+        methods: [],
         phoneRequired: false,
-        providers: [] as ProviderOption[],
+        providers: [],
+        pricing: NO_PRICING,
       })),
       admin ? this.engine.view(auth.tenantId) : Promise.resolve(null),
+      this.engine.available().catch(() => false),
     ]);
     const limit = softAssetLimit(e, soft);
     const softEnds = limit && overSince ? softLimitEndsAt(overSince, limit.days) : null;
@@ -288,6 +327,16 @@ export class PlanService {
     const phoneRequired = dto.checkout_available && paying.phoneRequired;
     // ED-88: the providers the customer chooses from (the first preselected) and the currency of the prices
     const providers = dto.checkout_available ? paying.providers : [];
+    // 0.8.2: why this currency and which tax sentence (the page says both), and whether online payment works but no
+    // provider takes this currency ("no payment option for USD yet")
+    const pricing = {
+      ...paying.pricing,
+      no_payment_option:
+        online &&
+        paying.kind === 'none' &&
+        paying.currency !== null &&
+        !dto.managed_by_account_manager,
+    };
     return admin
       ? {
           ...dto,
@@ -295,6 +344,7 @@ export class PlanService {
           phone_required: phoneRequired,
           payment_providers: providers,
           currency: paying.currency,
+          ...pricing,
           subscription,
           soft_limit: softLimit,
         }
@@ -304,6 +354,7 @@ export class PlanService {
           phone_required: phoneRequired,
           payment_providers: providers,
           currency: paying.currency,
+          ...pricing,
           usage: null,
           contract: null,
           subscription: null,

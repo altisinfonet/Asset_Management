@@ -66,6 +66,9 @@ info:
     ## Public prices (0.8.1)
     `GET /v1/public/prices` answers the list prices per plan, billing period and currency (minor units, before tax) and the currency a country pays in, without a sign-in; the public website shows them in the visitor's currency. Cached for 5 minutes.
 
+    ## Payers outside India (0.8.2)
+    `GET /v1/plan` says why the prices are in their currency (`currency_reason`: the billing country, the default country, or the INR fallback while the country's own currency has no price) and which tax sentence belongs under them (`tax_note`: GST for INR, before tax otherwise). UPI AutoPay is offered only for a payment in INR (`method: upi` outside INR is `422` at `/method`). A payment provider is offered only for the currencies of its "Currencies accepted" (`settings.currencies`, INR by default); `no_payment_option` says when no provider takes the payer's currency yet.
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -8258,7 +8261,7 @@ paths:
         - Auth
       operationId: createNewOrganisation
       summary: Create an organisation and switch to it
-      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`)."
+      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out)."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -8398,7 +8401,7 @@ paths:
             - second-free-organisation
             - checkout-unavailable
         "422":
-          description: "No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`."
+          description: "No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -25730,6 +25733,9 @@ paths:
                         last4: x9Qa
                     settings:
                       method: card
+                      currencies:
+                        - INR
+                        - USD
                     webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                     last_test:
                       at: "2026-12-08T09:30:00Z"
@@ -25749,6 +25755,8 @@ paths:
                     key_id_label: Example key id label
                     secrets:
                       - shown-once-example-only
+                    currencies:
+                      - INR
         "401":
           description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
           headers:
@@ -25788,7 +25796,7 @@ paths:
         - Operator
       operationId: addOperatorPaymentProvider
       summary: Add a payment provider
-      description: "Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only)."
+      description: "Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after."
       security:
         - operatorSession: []
       x-operator: true
@@ -25837,6 +25845,9 @@ paths:
                     last4: x9Qa
                 settings:
                   method: card
+                  currencies:
+                    - INR
+                    - USD
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -25989,6 +26000,9 @@ paths:
                     last4: x9Qa
                 settings:
                   method: card
+                  currencies:
+                    - INR
+                    - USD
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26058,7 +26072,7 @@ paths:
         - Operator
       operationId: updateOperatorPaymentProvider
       summary: Change a payment provider
-      description: "Changes the label or settings; new keys (`key_id`, `secrets`: only the fields sent are replaced) need the authenticator code again and clear the last connection test. Audited (`operator.billing.provider_updated` or `operator.billing.provider_keys_changed`, last 4 characters before and after)."
+      description: "Changes the label or settings; new keys (`key_id`, `secrets`: only the fields sent are replaced) need the authenticator code again and clear the last connection test. Audited (`operator.billing.provider_updated` or `operator.billing.provider_keys_changed`, last 4 characters before and after). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after."
       security:
         - operatorSession: []
       x-operator: true
@@ -26104,6 +26118,9 @@ paths:
                     last4: x9Qa
                 settings:
                   method: card
+                  currencies:
+                    - INR
+                    - USD
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26376,6 +26393,9 @@ paths:
                     last4: x9Qa
                 settings:
                   method: card
+                  currencies:
+                    - INR
+                    - USD
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26499,6 +26519,9 @@ paths:
                     last4: x9Qa
                 settings:
                   method: card
+                  currencies:
+                    - INR
+                    - USD
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -26639,6 +26662,9 @@ paths:
                     last4: x9Qa
                 settings:
                   method: card
+                  currencies:
+                    - INR
+                    - USD
                 webhook_url: https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f
                 last_test:
                   at: "2026-12-08T09:30:00Z"
@@ -28966,6 +28992,11 @@ paths:
                       - upi
                     phone_required: true
                 currency: INR
+                currency_reason: billing_country
+                paying_country: US
+                wanted_currency: USD
+                tax_note: before_tax
+                no_payment_option: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -29135,7 +29166,7 @@ paths:
         - Organisation
       operationId: checkoutOrganisationPlan
       summary: Move to a paid plan by card
-      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`)."
+      description: "Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out)."
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -29332,6 +29363,11 @@ paths:
                       - upi
                     phone_required: true
                 currency: INR
+                currency_reason: billing_country
+                paying_country: US
+                wanted_currency: USD
+                tax_note: before_tax
+                no_payment_option: true
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -29611,6 +29647,11 @@ paths:
                       - upi
                     phone_required: true
                 currency: INR
+                currency_reason: billing_country
+                paying_country: US
+                wanted_currency: USD
+                tax_note: before_tax
+                no_payment_option: true
         "400":
           description: "Malformed body, or the payment could not be verified (`payment-verification-failed`: not this organisation's subscription, a signature that does not match, not paid on the configured plan). Codes: `bad-request`, `payment-verification-failed`."
           headers:
@@ -29814,7 +29855,7 @@ paths:
       description: |-
         "Approve your renewal" and "Pay now" (ED-85). A renewal above the limit of automatic debits (RBI e-mandate rules: INR 15,000, e.g. a yearly plan) or without a saved payment method is never charged automatically: 7 days before the renewal date the subscription is `pending_approval` and the payer gets a mail. This answers the plan with `checkout` for the renewal payment (the customer authenticates it, and the saved payment method is renewed); confirm it with `POST /v1/plan/checkout/confirm`. After a failed renewal charge (`past_due`, `grace`) it is "Pay now". The fake provider pays at once.
 
-        Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`).
+        Requires permission `organisation:manage`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out).
       x-permission: organisation:manage
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -30003,6 +30044,11 @@ paths:
                       - upi
                     phone_required: true
                 currency: INR
+                currency_reason: billing_country
+                paying_country: US
+                wanted_currency: USD
+                tax_note: before_tax
+                no_payment_option: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -30044,7 +30090,7 @@ paths:
           x-problem-codes:
             - conflict
         "422":
-          description: "A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`."
+          description: "A `method` the subscription's provider does not offer (`/method`), or `card` without a mobile number in the billing details (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -30292,6 +30338,11 @@ paths:
                       - upi
                     phone_required: true
                 currency: INR
+                currency_reason: billing_country
+                paying_country: US
+                wanted_currency: USD
+                tax_note: before_tax
+                no_payment_option: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -33550,7 +33601,7 @@ paths:
         - Sign-up
       operationId: checkoutSignup
       summary: Create your organisation on a paid plan
-      description: "Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`)."
+      description: "Public. Creates the organisation on Starter or Pro paid by `card` and signs the person in. The fake provider (development and tests only): at once, without any payment. **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this sign-up); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. Without a provider: `403 checkout-unavailable`. The daily limits of organisations created apply. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out)."
       security: []
       requestBody:
         required: true
@@ -33750,7 +33801,7 @@ paths:
           x-problem-codes:
             - token-expired
         "422":
-          description: "No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Codes: `validation`."
+          description: "No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -53634,7 +53685,7 @@ components:
           examples:
             - - card
               - upi
-          description: "The methods the customer may choose for a new checkout (`POST /v1/plan/checkout`), through the provider the operator's routing chooses today (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods."
+          description: "The methods the customer may choose for a new checkout (`POST /v1/plan/checkout`), through the provider the operator's routing chooses today (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods. 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose)."
         phone_required:
           type: boolean
           description: "0.7.2: `true` when the provider of a new checkout (the operator's routing today; a number in the billing details, or the one given at the paid sign-up, is used) needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded."
@@ -53652,6 +53703,48 @@ components:
           examples:
             - INR
           description: "ED-88 (0.8.0): the currency of the prices in `offers` and of a new checkout: the paying country's (the billing details' country, else the server's default) as the operator's price list resolves it (India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD, or the operator's exception; INR while that currency has no price at all). A plan or period whose price is `null` in it is not available in this currency. `null` when it cannot be worked out."
+        currency_reason:
+          type:
+            - string
+            - "null"
+          enum:
+            - billing_country
+            - default_country
+            - fallback
+            - null
+          examples:
+            - billing_country
+          description: "0.8.2: why `currency`: `billing_country` (the currency of the country in the billing details), `default_country` (no billing details yet: the server's default country, `paying_country`), `fallback` (INR, because `wanted_currency`, the paying country's own currency, has no price at all yet). Say it above the plans (\"Prices in USD because your billing country is United States\"). `null` when it cannot be worked out. Clients must accept values they do not know."
+        paying_country:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{2}$
+          examples:
+            - US
+          description: "0.8.2: the paying country the currency comes from: the billing details' country, else the server's default country (`BILLING_DEFAULT_COUNTRY`)."
+        wanted_currency:
+          type:
+            - string
+            - "null"
+          pattern: ^[A-Z]{3}$
+          examples:
+            - USD
+          description: "0.8.2: the paying country's own currency (the operator's exception, else India INR, the euro countries EUR, the United Kingdom GBP, everyone else USD). Differs from `currency` only when `currency_reason` is `fallback`."
+        tax_note:
+          type:
+            - string
+            - "null"
+          enum:
+            - gst
+            - before_tax
+            - null
+          examples:
+            - before_tax
+          description: "0.8.2: the tax sentence under the prices. `gst`: the prices are in INR, before GST, and GST (18 %) is added to the payment (an Indian card or UPI always pays it; a card issued outside India gets the GST part refunded at once, AUDIT B.103). `before_tax`: another currency, before tax; such a payment is taken from a card issued outside India and is an export of services without GST. Clients must accept values they do not know."
+        no_payment_option:
+          type: boolean
+          description: "0.8.2: `true` when online payment works on this server but no payment provider takes `currency` yet (no provider's \"Currencies accepted\" has it): say \"There is no way to pay in USD online yet\" instead of the plans' buttons; `checkout_available` is `false`."
       required:
         - plan
         - payment
@@ -53678,6 +53771,11 @@ components:
         - phone_required
         - payment_providers
         - currency
+        - currency_reason
+        - paying_country
+        - wanted_currency
+        - tax_note
+        - no_payment_option
     PlanCheckout:
       type: object
       properties:
@@ -54364,7 +54462,7 @@ components:
           examples:
             - - card
               - upi
-          description: "The methods the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`) (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods."
+          description: "The methods the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`) (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods. 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose)."
         phone_required:
           type: boolean
           description: "0.7.2: `true` when the provider of a paid plan of this step needs the payer's mobile number whatever method is chosen (Cashfree and PayU always; Razorpay restricted to cards): ask for it with the plan (digits with the country code, for example +919000090000; the provider's notifications and the saved payment method use it) and send it as `phone`. `false`: only `card` needs one (where `payment_methods` offers the choice). Without it the checkout is `422` at `/phone` (`phone-required`) before anything is recorded."
@@ -54839,7 +54937,7 @@ components:
           examples:
             - - card
               - upi
-          description: "The methods the customer may choose for \"Approve your renewal\" and \"Pay now\" (`POST /v1/plan/subscription/approve-renewal`), through this subscription's provider; `[]` once it ended (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods."
+          description: "The methods the customer may choose for \"Approve your renewal\" and \"Pay now\" (`POST /v1/plan/subscription/approve-renewal`), through this subscription's provider; `[]` once it ended (0.7.1): send one as `method`. Two: ask \"Pay by card\" or \"UPI AutoPay\" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods. 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose)."
         payment_providers:
           type: array
           items:
@@ -56627,8 +56725,21 @@ components:
                 - upi
                 - null
               description: "Restrict the first payment to card or UPI (null: what the account allows)."
+            currencies:
+              type: array
+              items:
+                type: string
+                pattern: ^[A-Z]{3}$
+              minItems: 1
+              maxItems: 30
+              uniqueItems: true
+              examples:
+                - - INR
+                  - USD
+              description: "0.8.2: \"Currencies accepted\": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind's `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`)."
           required:
             - method
+            - currencies
         webhook_url:
           type: string
           format: uri
@@ -56730,11 +56841,22 @@ components:
                 type: array
                 items:
                   type: string
+              currencies:
+                type:
+                  - array
+                  - "null"
+                items:
+                  type: string
+                  pattern: ^[A-Z]{3}$
+                examples:
+                  - - INR
+                description: '0.8.2: the currencies this kind can take for recurring payments, the choices of "Currencies accepted"; `null`: any currency the account is set up for (Razorpay, Stripe, the test provider).'
             required:
               - kind
               - available
               - key_id_label
               - secrets
+              - currencies
       required:
         - data
         - kinds
@@ -56785,6 +56907,18 @@ components:
                 - card
                 - upi
                 - null
+            currencies:
+              type: array
+              items:
+                type: string
+                pattern: ^[A-Z]{3}$
+              minItems: 1
+              maxItems: 30
+              uniqueItems: true
+              examples:
+                - - INR
+                  - USD
+              description: "0.8.2: \"Currencies accepted\": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind's `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`)."
           additionalProperties: false
         code:
           type: string
@@ -56834,7 +56968,20 @@ components:
                 - card
                 - upi
                 - null
+            currencies:
+              type: array
+              items:
+                type: string
+                pattern: ^[A-Z]{3}$
+              minItems: 1
+              maxItems: 30
+              uniqueItems: true
+              examples:
+                - - INR
+                  - USD
+              description: "0.8.2: \"Currencies accepted\": a new checkout in another currency is never offered this provider (renewals of subscriptions already on it continue). Not set: INR. Only currencies of the kind's `currencies` (`kinds[]`): Cashfree and PayU take recurring payments in INR only; Razorpay takes cards in its international currencies once International payments is activated on the Razorpay account (UPI AutoPay stays INR only). Another one is `422` at `/settings/currencies/{i}` (`currency-unsupported`)."
           additionalProperties: false
+          description: The settings to change; one left out keeps its value (0.8.2).
         code:
           type: string
           pattern: ^\d{6}$
@@ -56908,7 +57055,7 @@ components:
         - updated_at
         - updated_by
         - priced_currencies
-      description: "The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's \"first match\" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first."
+      description: "The availability list (ED-88, 0.8.0; the routing rules of ED-85): a new checkout in a currency and country OFFERS every ENABLED provider whose rule matches (`null` = any), in the order of the rules, each once; the first is preselected (the provider 0.7.x's \"first match\" chose, so nothing changes for the customer until a second provider matches). No rule: every enabled provider, oldest first. 0.8.2: a provider is offered only for the currencies of its \"Currencies accepted\" (`settings.currencies` of `GET /v1/operator/payment-providers`); the console warns about a rule for a currency its provider does not take, and about a priced currency no enabled provider takes."
     PaymentRoutingUpdate:
       type: object
       properties:
@@ -57192,7 +57339,7 @@ components:
           examples:
             - - card
               - upi
-          description: 'The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods).'
+          description: 'The methods it takes for the first payment (send one as `method`; two: ask "Pay by card" or "UPI AutoPay"; one: restricted to it; none: its own checkout offers the methods). 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose).'
         phone_required:
           type: boolean
           description: "It needs the payer's mobile number whatever method is chosen (Cashfree, PayU): send `phone`."
@@ -57723,7 +57870,7 @@ components:
           enum:
             - gst
             - local
-          description: "What is added on top at checkout: `gst` GST (18 %) for customers in India (INR); `local` the local tax of the customer's country, if any. Clients must accept values they do not know."
+          description: "What is added on top at checkout: `gst` GST (18 %), the INR prices (an Indian card or UPI always pays it; a card issued outside India gets it back at once); `local` another currency: the prices are before tax and nothing is added today (a payment in it is taken from a card issued outside India, an export without GST; 0.8.2). Clients must accept values they do not know."
         prices:
           type: object
           properties:

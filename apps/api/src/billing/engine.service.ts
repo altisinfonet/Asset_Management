@@ -24,9 +24,11 @@ import {
   type CheckoutResponse,
   type MandateMethod,
   type MandateResult,
+  methodsForCurrency,
   type PaymentProviderAdapter,
   type ProviderKind,
   providerProblem,
+  UPI_CURRENCY,
   VerificationError,
 } from './adapters/adapter.js';
 import { addInterval, type BillingInterval, type PlanPrices } from './catalogue.js';
@@ -206,16 +208,39 @@ export function checkoutUnavailable(
   return new ApiProblem({ code: 'checkout-unavailable', detail });
 }
 
+/**
+ * 0.8.2: online payment works, but no provider takes the payer's currency (its "Currencies accepted", or UPI only).
+ */
+export function noProviderFor(currency: string): string {
+  return `There is no way to pay in ${currency} online yet. Contact us to change your plan.`;
+}
+
 /** No price is set for this plan and interval in the customer's currency. */
 export function pricesNotSet(): ApiProblem {
   return checkoutUnavailable('Prices are not set yet, so this plan cannot be bought online yet.');
 }
 
-/** The methods a customer may choose for the first payment of a mandate through this adapter ([]: no choice). */
+/**
+ * The methods a customer may choose for the first payment of a mandate through this adapter ([]: no choice). With a
+ * `currency` (0.8.2): UPI AutoPay only in INR, so a payment in any other currency is by card only.
+ */
 export function mandateMethodsOf(
   adapter: PaymentProviderAdapter | null | undefined,
+  currency?: string | null,
 ): MandateMethod[] {
-  return adapter?.mandateMethods ? [...adapter.mandateMethods()] : [];
+  return adapter?.mandateMethods ? methodsForCurrency(adapter.mandateMethods(), currency) : [];
+}
+
+/**
+ * The method a checkout uses when the customer chose none (0.8.2): outside INR a card (the only method left; Razorpay
+ * would otherwise make an order without a mobile number UPI AutoPay), else the adapter's own default (null).
+ */
+export function defaultMethodFor(
+  adapter: PaymentProviderAdapter | null | undefined,
+  currency: string | null | undefined,
+): MandateMethod | null {
+  if (!currency || currency === UPI_CURRENCY) return null;
+  return mandateMethodsOf(adapter, currency).includes('card') ? 'card' : null;
 }
 
 /**
@@ -223,23 +248,32 @@ export function mandateMethodsOf(
  * the provider allows (a provider restricted to one method refuses the other), and a card e-mandate only with the
  * payer's mobile number (the bank's pre-debit notifications; Razorpay refuses a card mandate without one). Absent:
  * the adapter's own default. 0.7.2: whatever the method, the mobile number a provider needs for every checkout
- * (Cashfree, PayU: `requiresPhone`). `422 validation` at `/method` or `/phone`. Pure, for the unit tests.
+ * (Cashfree, PayU: `requiresPhone`). 0.8.2: UPI AutoPay only for a payment in INR (`currency`); outside INR the
+ * method is a card even when none was sent. `422 validation` at `/method` or `/phone`. Answers the method the checkout
+ * uses (null: the adapter's own default). Pure, for the unit tests.
  */
 export function checkMandateMethod(
   adapter: PaymentProviderAdapter,
   method: MandateMethod | null | undefined,
   contact: string | null | undefined,
-): void {
-  const allowed = mandateMethodsOf(adapter);
+  currency: string | null = null,
+): MandateMethod | null {
+  const allowed = mandateMethodsOf(adapter, currency);
   if (method && !allowed.includes(method)) {
     const name = (m: MandateMethod) => (m === 'card' ? 'card' : 'UPI AutoPay');
+    const upiOutsideInr =
+      method === 'upi' &&
+      currency !== null &&
+      currency !== UPI_CURRENCY &&
+      mandateMethodsOf(adapter).includes('upi');
     throw problem.validation(
       [
         {
           pointer: '/method',
           code: 'method-unavailable',
-          message:
-            allowed.length > 0
+          message: upiOutsideInr
+            ? `UPI AutoPay takes payments in INR only and this payment is in ${currency}: choose card, or leave method out.`
+            : allowed.length > 0
               ? `This payment provider takes the first payment by ${allowed.map(name).join(' or ')} only: choose ${allowed.join(' or ')}, or leave method out.`
               : "This payment provider's own checkout offers the methods: leave method out.",
         },
@@ -247,8 +281,9 @@ export function checkMandateMethod(
       'This payment method is not offered for this payment.',
     );
   }
-  if (!contact && phoneRequired(adapter, method)) {
-    const always = phoneAlwaysRequired(adapter);
+  const used = method ?? defaultMethodFor(adapter, currency);
+  if (!contact && phoneRequired(adapter, used)) {
+    const always = phoneAlwaysRequired(adapter, currency);
     throw problem.validation(
       [
         {
@@ -264,6 +299,7 @@ export function checkMandateMethod(
         : 'A mobile number is needed to pay by card.',
     );
   }
+  return used;
 }
 
 /**
@@ -281,13 +317,20 @@ export function phoneRequired(
 /**
  * `phone_required` of the sign-up step and the plan (0.7.2): the routed provider needs the mobile number whatever the
  * customer chooses (Cashfree, PayU, Razorpay restricted to cards). A card's own need, where the customer chooses, is
- * known to the page from `payment_methods`.
+ * known to the page from `payment_methods`. 0.8.2: for a payment in `currency` (outside INR a card only, so a
+ * provider whose card needs the number needs it whatever).
  */
-export function phoneAlwaysRequired(adapter: PaymentProviderAdapter | null | undefined): boolean {
+export function phoneAlwaysRequired(
+  adapter: PaymentProviderAdapter | null | undefined,
+  currency: string | null = null,
+): boolean {
   if (!adapter) return false;
-  const methods = mandateMethodsOf(adapter);
+  const methods = mandateMethodsOf(adapter, currency);
   const choices: Array<MandateMethod | null> = methods.length > 0 ? methods : [null];
-  return choices.every((m) => phoneRequired(adapter, m)) && phoneRequired(adapter, null);
+  return (
+    choices.every((m) => phoneRequired(adapter, m)) &&
+    phoneRequired(adapter, defaultMethodFor(adapter, currency))
+  );
 }
 
 /** The public names of the provider kinds (the customer sees these, not the operator's own labels). */
@@ -312,13 +355,17 @@ export interface ProviderOption {
   phone_required: boolean;
 }
 
-export function providerOption(p: ResolvedProvider): ProviderOption {
+/** A provider as offered for a payment in `currency` (0.8.2: UPI AutoPay only in INR). */
+export function providerOption(
+  p: ResolvedProvider,
+  currency: string | null = null,
+): ProviderOption {
   return {
     id: p.id,
     kind: p.kind,
     label: PROVIDER_NAMES[p.kind] ?? p.kind,
-    methods: mandateMethodsOf(p.adapter),
-    phone_required: phoneAlwaysRequired(p.adapter),
+    methods: mandateMethodsOf(p.adapter, currency),
+    phone_required: phoneAlwaysRequired(p.adapter, currency),
   };
 }
 
@@ -421,10 +468,13 @@ export class BillingEngine {
     currency: string;
     prices: PlanPrices;
     providers: ResolvedProvider[];
+    /** 0.8.2: `fallback` = INR because `wanted` (the country's own currency) has no price at all. */
+    source: 'exception' | 'default' | 'fallback';
+    wanted: string;
   }> {
-    const { currency, prices } = await this.prices.forCountry(country);
+    const { currency, prices, source, wanted } = await this.prices.forCountry(country);
     const providers = await this.registry.eligible(currency, country).catch(() => []);
-    return { currency, prices, providers };
+    return { currency, prices, providers, source, wanted };
   }
 
   /**
@@ -438,14 +488,15 @@ export class BillingEngine {
     phone_required: boolean;
     payment_providers: ProviderOption[];
   }> {
-    const providers = await this.checkoutContext(this.config.BILLING_DEFAULT_COUNTRY)
-      .then((c) => c.providers)
-      .catch(() => [] as ResolvedProvider[]);
+    const { providers, currency } = await this.checkoutContext(
+      this.config.BILLING_DEFAULT_COUNTRY,
+    ).catch(() => ({ providers: [] as ResolvedProvider[], currency: null }));
     const first = providers[0];
+    // 0.8.2: the methods of the checkout's currency (UPI AutoPay only in INR)
     return {
-      payment_methods: mandateMethodsOf(first?.adapter),
-      phone_required: phoneAlwaysRequired(first?.adapter),
-      payment_providers: providers.map(providerOption),
+      payment_methods: mandateMethodsOf(first?.adapter, currency),
+      phone_required: phoneAlwaysRequired(first?.adapter, currency),
+      payment_providers: providers.map((p) => providerOption(p, currency)),
     };
   }
 
@@ -726,8 +777,14 @@ export class BillingEngine {
     const price = prices[input.plan][input.interval];
     if (!price) throw pricesNotSet();
     const provider = chooseProvider(providers, input.providerId);
-    if (!provider) throw checkoutUnavailable();
-    checkMandateMethod(provider.adapter, input.method, input.payer.contact);
+    if (!provider) throw checkoutUnavailable(noProviderFor(currency));
+    // 0.8.2: UPI AutoPay only in INR; outside INR a card even when the customer chose none
+    const method = checkMandateMethod(
+      provider.adapter,
+      input.method,
+      input.payer.contact,
+      currency,
+    );
     const amounts = this.amounts(
       price.amount,
       { country, stateCode: profile?.state_code ?? null },
@@ -779,7 +836,7 @@ export class BillingEngine {
         },
         customerId: null,
         notes,
-        method: input.method ?? null,
+        method,
       });
     } catch (err) {
       await this.identity.tx(async (itx) => {
@@ -2260,7 +2317,8 @@ export class BillingEngine {
     if (!provider) throw checkoutUnavailable();
     // the number given at the first checkout when the billing details hold none (Cashfree and PayU require one)
     const contact = payer.contact ?? sub.customer_phone;
-    checkMandateMethod(provider.adapter, method, contact);
+    // 0.8.2: UPI AutoPay only for a renewal in INR
+    const used = checkMandateMethod(provider.adapter, method, contact, sub.currency);
     let pay = await this.payment(
       Prisma.sql`subscription_id = ${sub.id}::uuid and period_start = ${sub.current_period_end} and status in ('created','pending','requires_approval','paid')`,
     );
@@ -2318,7 +2376,7 @@ export class BillingEngine {
         },
         customerId: mandate?.provider_customer_id ?? null,
         notes: { subscription: sub.reference, payment: pay.id, approval: 'renewal' },
-        method,
+        method: used,
       });
     } catch (err) {
       throw providerProblem(err, this.logger);
@@ -2449,8 +2507,8 @@ export class BillingEngine {
       currency: sub.currency,
       payment_method:
         mandate && mandate.status === 'active' ? (mandate.label ?? mandate.method) : null,
-      payment_methods: mandateMethodsOf(provider?.adapter),
-      payment_providers: offered.map(providerOption),
+      payment_methods: mandateMethodsOf(provider?.adapter, sub.currency),
+      payment_providers: offered.map((p) => providerOption(p, sub.currency)),
       renewal_debit: await this.renewalDebit(sub),
     };
   }

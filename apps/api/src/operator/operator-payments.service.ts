@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { authProblem, type ClientInfo } from '../auth/index.js';
 import {
+  acceptedCurrencies,
   buildAdapter,
   BUILT_KINDS,
   CREDENTIAL_FIELDS,
@@ -8,6 +9,7 @@ import {
   modeOfKeyId,
   openSecrets,
   PriceList,
+  PROVIDER_CURRENCY_SUPPORT,
   PROVIDER_KINDS,
   type ProviderKind,
   RefundService,
@@ -54,6 +56,15 @@ export interface Usage {
   mandates: number;
   pending_payments: number;
 }
+
+/** 0.8.2: the currencies a kind's "Currencies accepted" may name; null = any. */
+function supportedOf(kind: ProviderKind): string[] | null {
+  const support = PROVIDER_CURRENCY_SUPPORT[kind];
+  return support === 'any' ? null : [...support];
+}
+
+const methodOf = (settings: Record<string, unknown>) =>
+  settings.method === 'card' || settings.method === 'upi' ? settings.method : null;
 
 const COLUMNS =
   Prisma.raw(`id::text as id, kind, label, mode, status, key_id, secret_ciphertext, secret_hints, settings,
@@ -120,6 +131,8 @@ export class OperatorPaymentsService {
       settings: {
         method:
           r.settings.method === 'card' || r.settings.method === 'upi' ? r.settings.method : null,
+        // 0.8.2: the currencies a new checkout may go through it in (INR when never set)
+        currencies: acceptedCurrencies(r.kind, r.settings),
       },
       webhook_url: this.webhookUrl(r.id),
       last_test: r.last_tested_at
@@ -161,6 +174,8 @@ export class OperatorPaymentsService {
           available: this.addable(kind),
           key_id_label: CREDENTIAL_FIELDS[kind].keyId,
           secrets: [...CREDENTIAL_FIELDS[kind].secrets],
+          // 0.8.2: what "Currencies accepted" may name (null: any currency the account is set up for)
+          currencies: supportedOf(kind),
         })),
       };
     });
@@ -263,6 +278,28 @@ export class OperatorPaymentsService {
     if (errors.length > 0) throw problem.validation(errors);
   }
 
+  /**
+   * 0.8.2: "Currencies accepted" names only currencies the kind can take for recurring payments
+   * (`PROVIDER_CURRENCY_SUPPORT`): `422` at `/settings/currencies/{i}` (`currency-unsupported`).
+   */
+  private validateCurrencies(kind: ProviderKind, currencies: readonly string[] | undefined): void {
+    if (!currencies) return;
+    const support = PROVIDER_CURRENCY_SUPPORT[kind];
+    if (support === 'any') return;
+    const errors = currencies
+      .map((c, i) =>
+        support.includes(c)
+          ? null
+          : {
+              pointer: `/settings/currencies/${i}`,
+              code: 'currency-unsupported',
+              message: `${kind} takes recurring payments in ${support.join(', ')} only.`,
+            },
+      )
+      .filter((e): e is { pointer: string; code: string; message: string } => e !== null);
+    if (errors.length > 0) throw problem.validation(errors);
+  }
+
   /** `POST /v1/operator/payment-providers`: added DISABLED; test it, then enable it. */
   async add(body: PaymentProviderCreateBody, operator: OperatorContext, client: ClientInfo) {
     if (!this.addable(body.kind)) {
@@ -271,6 +308,7 @@ export class OperatorPaymentsService {
         detail: `${body.kind} is not available yet (phase 2). Razorpay, Cashfree and PayU can be added now.`,
       });
     }
+    this.validateCurrencies(body.kind, body.settings?.currencies);
     this.validateCredentials(body.kind, body.key_id ?? null, body.secrets, false);
     await this.assertCode(
       operator,
@@ -305,6 +343,7 @@ export class OperatorPaymentsService {
             mode,
             key_id: body.key_id ?? null,
             secrets_last4: hints,
+            currencies: acceptedCurrencies(body.kind, body.settings ?? {}),
           },
         },
         trx,
@@ -321,6 +360,9 @@ export class OperatorPaymentsService {
     client: ClientInfo,
   ) {
     const current = await operatorTx(this.db, (trx) => this.row(trx, id));
+    this.validateCurrencies(current.kind, body.settings?.currencies);
+    // 0.8.2: a setting left out keeps its value (Rename sends the method, Currencies accepted its list)
+    const settings = body.settings ? { ...current.settings, ...body.settings } : current.settings;
     // AUDIT B.102: the mode (test or live: which account and host the keys reach) is part of the keys: changing it asks
     // for the authenticator code, resets the connection test and disables the provider until it is tested again
     const nextMode =
@@ -363,7 +405,7 @@ export class OperatorPaymentsService {
                status = case when ${modeChange} then 'disabled' else status end,
                secret_ciphertext = coalesce(${sealed ? Buffer.from(sealed) : null}::bytea, secret_ciphertext),
                secret_hints = ${JSON.stringify(hints)}::jsonb,
-               settings = ${JSON.stringify(body.settings ?? current.settings)}::jsonb,
+               settings = ${JSON.stringify(settings)}::jsonb,
                last_test_ok = case when ${keysChange} then null else last_test_ok end,
                last_tested_at = case when ${keysChange} then null else last_tested_at end,
                last_test_error = case when ${keysChange} then null else last_test_error end,
@@ -387,6 +429,8 @@ export class OperatorPaymentsService {
               mode: current.mode,
               status: current.status,
               secrets_last4: current.secret_hints,
+              method: methodOf(current.settings),
+              currencies: acceptedCurrencies(current.kind, current.settings),
             },
             after: {
               label: body.label ?? current.label,
@@ -394,6 +438,8 @@ export class OperatorPaymentsService {
               mode,
               status: modeChange ? 'disabled' : current.status,
               secrets_last4: hints,
+              method: methodOf(settings),
+              currencies: acceptedCurrencies(current.kind, settings),
             },
           },
         },

@@ -13,6 +13,7 @@ import {
   type RefundResult,
   VerificationError,
   type WebhookFact,
+  PROVIDER_CURRENCY_SUPPORT,
 } from './adapter.js';
 
 /**
@@ -96,6 +97,11 @@ export class FakeAdapter implements PaymentProviderAdapter {
     private readonly webhookSecret: string | null,
     private readonly inrAutoDebitLimit: number,
   ) {}
+
+  /** The currencies of its recurring payments (0.8.2, `PROVIDER_CURRENCY_SUPPORT`). */
+  supportedCurrencies(): readonly string[] | 'any' {
+    return PROVIDER_CURRENCY_SUPPORT.fake;
+  }
 
   autoDebitLimit(currency: string): number | null {
     return currency === 'INR' ? this.inrAutoDebitLimit : null;

@@ -6,7 +6,15 @@ import { OPERATOR_ACTIONS } from './operator-actions.js';
 const SECRET_VALUE = z.string().min(8).max(500);
 const providerKind = z.enum(['razorpay', 'stripe', 'cashfree', 'payu', 'fake']);
 const providerSettings = z
-  .object({ method: z.enum(['card', 'upi']).nullable().optional() })
+  .object({
+    method: z.enum(['card', 'upi']).nullable().optional(),
+    // 0.8.2: "Currencies accepted" (the kind's own list is checked by the service: 422 at /settings/currencies/{i})
+    currencies: z
+      .array(z.string().regex(/^[A-Z]{3}$/, 'an ISO 4217 code, for example INR'))
+      .min(1)
+      .max(30)
+      .optional(),
+  })
   .strict();
 export const paymentProviderCreateSchema = z
   .object({

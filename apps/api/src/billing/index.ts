@@ -25,8 +25,10 @@ export {
   checkMandateMethod,
   checkoutUnavailable,
   type CheckoutOutcome,
+  defaultMethodFor,
   type CheckoutOwner,
   mandateMethodsOf,
+  noProviderFor,
   phoneAlwaysRequired,
   phoneRequired,
   PROVIDER_NAMES,
@@ -40,15 +42,20 @@ export {
   writeEnginePlan,
 } from './engine.service.js';
 export {
+  acceptedCurrencies,
   BUILT_KINDS,
+  DEFAULT_ACCEPTED_CURRENCIES,
   lastFour,
   MANDATE_METHODS,
   type MandateMethod,
+  methodsForCurrency,
   type PaymentProviderAdapter,
+  PROVIDER_CURRENCY_SUPPORT,
   PROVIDER_KINDS,
   ProviderError,
   providerProblem,
   type ProviderKind,
+  UPI_CURRENCY,
   VerificationError,
 } from './adapters/adapter.js';
 export { FakeAdapter, fakeProviderControl, settleFakePayment } from './adapters/fake.js';
@@ -70,6 +77,7 @@ export {
   ProviderRegistry,
   providerSecretContext,
   sealSecrets,
+  takesCurrency,
 } from './providers.service.js';
 export { InvoiceService, renderInvoicePdf } from './invoices.js';
 export {

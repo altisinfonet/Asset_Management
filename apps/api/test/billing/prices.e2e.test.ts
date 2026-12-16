@@ -249,6 +249,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         city: 'Elsewhere',
         country: PAYING,
         email: `accounts-${uniq()}@example.org`,
+        // 0.8.2: outside INR the first payment is by card, and a card e-mandate needs the mobile number
+        phone: '+14155550100',
       });
       expect(details.status, details.raw).toBe(200);
       // XG defaults to USD, which has no price: INR as in 0.7.x
@@ -293,6 +295,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         city: 'Elsewhere',
         country: PAYING,
         email,
+        phone: '+14155550100',
       });
       expect((await t.admin.post('/v1/plan/checkout', { plan: 'starter' })).status).toBe(200);
       const sub = await subscriptionOf(t.tenantId);
@@ -370,8 +373,16 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
     it('the customer chooses among the providers offered (in the operator order, the first preselected); provider_id is checked', async () => {
       const a = await addFakeProvider(`Choice A ${uniq()}`);
       const b = await addFakeProvider(`Choice B ${uniq()}`);
-      // A for any currency, B for INR, A again (offered once)
+      // 0.8.2: A accepts XTS besides INR; B keeps the default (INR only), so it is never offered for XTS
+      const { op } = await operator();
+      const accepts = await op.patch(`/v1/operator/payment-providers/${a}`, {
+        settings: { currencies: ['INR', CUR] },
+      });
+      expect(accepts.status, accepts.raw).toBe(200);
+      expect(accepts.body.settings).toEqual({ method: null, currencies: ['INR', CUR] });
+      // A for any currency, B for any currency (it takes INR only), B for INR, A again (offered once)
       await route(a, CHOOSING);
+      await route(b, CHOOSING);
       await route(b, CHOOSING, 'INR');
       await route(a, CHOOSING, 'INR');
       await enable(a);

@@ -49,6 +49,12 @@ export const ROUTING_COUNTRY = {
   review: 'XN',
   /** payments-review.e2e: its own console providers (webhooks) */
   reviewRouted: 'XO',
+  /** plan-currency.e2e: the payer outside India (its currency the test currency XBC) */
+  planCurrencyPaying: 'XJ',
+  /** plan-currency.e2e: the server's default country of its console-only app (its provider routed here) */
+  planCurrencyDefault: 'XK',
+  /** plan-currency.e2e: a country whose own currency (USD) has no price: the INR fallback */
+  planCurrencyFallback: 'XL',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);

@@ -239,11 +239,19 @@ export class PriceList {
     return new Map(rows.map((r) => [r.country, r.currency]));
   }
 
-  /** The currency a paying country pays in, and its prices. */
-  async forCountry(country: string): Promise<{ currency: string; prices: PlanPrices }> {
+  /**
+   * The currency a paying country pays in, and its prices; 0.8.2: why (`source`: `fallback` = INR while `wanted`, the
+   * country's own currency, has no price at all).
+   */
+  async forCountry(country: string): Promise<{
+    currency: string;
+    prices: PlanPrices;
+    source: 'exception' | 'default' | 'fallback';
+    wanted: string;
+  }> {
     const [rows, exceptions] = await Promise.all([this.rows(), this.exceptions()]);
-    const { currency } = resolveCurrency(country, exceptions, new Set(pricedCurrenciesOf(rows)));
-    return { currency, prices: pricesOf(rows, currency) };
+    const resolved = resolveCurrency(country, exceptions, new Set(pricedCurrenciesOf(rows)));
+    return { ...resolved, prices: pricesOf(rows, resolved.currency) };
   }
 
   async priceOf(

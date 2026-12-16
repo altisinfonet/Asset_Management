@@ -14,7 +14,11 @@ const FALLBACK_MAX_BYTES = 10 * MIB;
 
 /** `PUT /v1/settings/files` body: what a tenant administrator may change. */
 export const filesSettingsSchema = z.strictObject({
-  /** Re-encode every uploaded image without EXIF/GPS (the original object is replaced). */
+  /**
+   * Re-encode every uploaded photo without EXIF/GPS (the original object is replaced, the orientation applied). On by
+   * default since the security review of 2026-12-16 (a phone photo carries where it was taken); an organisation that
+   * needs the camera's original turns it off.
+   */
   strip_exif_original: z.boolean(),
   /** Lower the upload cap below the tier default; null = the tier default. */
   max_upload_bytes: z.number().int().min(1024).max(2_147_483_647).nullable(),
@@ -28,7 +32,7 @@ export interface FilesSettings extends FilesSettingsInput {
 }
 
 export const DEFAULT_FILES_SETTINGS: FilesSettingsInput = {
-  strip_exif_original: false,
+  strip_exif_original: true,
   max_upload_bytes: null,
 };
 

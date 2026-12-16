@@ -32,21 +32,22 @@ describe('per-tenant file settings (M2-FILE-01 caps by tier, M2-FILE-03 EXIF opt
     expect(effectiveMaxBytes('enterprise', none, 20 * MIB)).toBe(20 * MIB);
   });
 
-  it('reads tenant settings defensively', () => {
+  it('reads tenant settings defensively; photos lose EXIF/GPS by default (security review 2026-12-16)', () => {
     expect(parseFilesSettings(undefined)).toEqual({
-      strip_exif_original: false,
+      strip_exif_original: true,
       max_upload_bytes: null,
     });
     expect(parseFilesSettings('garbage')).toEqual({
-      strip_exif_original: false,
+      strip_exif_original: true,
       max_upload_bytes: null,
     });
     expect(parseFilesSettings({ strip_exif_original: 'yes' })).toEqual({
-      strip_exif_original: false,
+      strip_exif_original: true,
       max_upload_bytes: null,
     });
-    expect(parseFilesSettings({ strip_exif_original: true })).toEqual({
-      strip_exif_original: true,
+    // an organisation that wants the camera's original keeps it
+    expect(parseFilesSettings({ strip_exif_original: false })).toEqual({
+      strip_exif_original: false,
       max_upload_bytes: null,
     });
   });

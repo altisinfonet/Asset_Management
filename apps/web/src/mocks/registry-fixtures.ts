@@ -777,7 +777,7 @@ export function buildSeed(): RegistryData {
     history,
     // the mock organisation is on the 25 MiB plan (`TIER_MAX_BYTES.starter` of the API)
     filesSettings: {
-      strip_exif_original: false,
+      strip_exif_original: true,
       max_upload_bytes: null,
       tier_max_upload_bytes: 25 * 1024 * 1024,
       version: 1,

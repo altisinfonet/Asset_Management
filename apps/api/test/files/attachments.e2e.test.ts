@@ -256,7 +256,7 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect((await fetchUrl(h, item.download_url)).status).toBe(200);
     });
 
-    it('EXIF and GPS never reach a derivative; the original is kept unless the tenant asks otherwise', async () => {
+    it('EXIF and GPS never reach a derivative, and by default not the stored original either (security review 2026-12-16)', async () => {
       const original = await jpegWithExif(64, 48);
       expect((await sharp(original).metadata()).exif).toBeDefined();
       const { id, key } = await uploadFile(h, A.admin, A.tenantId, pngOwner(), {
@@ -274,19 +274,28 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       expect(meta.exif).toBeUndefined();
       expect(thumb.body.includes(Buffer.from('secret-copyright'))).toBe(false);
       expect(thumb.body.includes(Buffer.from('ACME CAMERA'))).toBe(false);
+      // the original: re-encoded without EXIF (no GPS, no camera), the orientation applied, still downloadable
+      expect(got.download_url).toBeTruthy();
       const stored = await fetchUrl(h, got.download_url);
-      expect(stored.body.equals(original)).toBe(true);
-      expect((await rowOf(A.tenantId, id))?.exif_stripped).toBe(false);
+      expect(stored.status).toBe(200);
+      const storedMeta = await sharp(stored.body).metadata();
+      expect(storedMeta.exif).toBeUndefined();
+      expect(storedMeta).toMatchObject({ width: 48, height: 64 });
+      expect(stored.body.includes(Buffer.from('ACME CAMERA'))).toBe(false);
+      expect(got.size_bytes).toBe(stored.body.length);
+      expect(got.sha256).toBe(createHash('sha256').update(stored.body).digest('hex'));
+      expect((await rowOf(A.tenantId, id))?.exif_stripped).toBe(true);
       expect(key).toMatch(/^tenants\//);
     });
 
-    it('with strip_exif_original the stored original is re-encoded without EXIF/GPS and stays downloadable', async () => {
-      const t = await createTenant(app, tenancy, 'stripx');
+    it('an organisation that turns strip_exif_original off keeps the camera original (thumbnails still have no EXIF)', async () => {
+      const t = await createTenant(app, tenancy, 'keepx');
       const { category } = await seedBasics(t.admin);
       const asset = (await t.admin.post('/v1/assets', { category_id: category.id })).body.id;
       const settings = await t.admin.get('/v1/settings/files');
+      expect(settings.body.strip_exif_original).toBe(true);
       const put = await t.admin.request('PUT', '/v1/settings/files', {
-        body: { strip_exif_original: true, max_upload_bytes: null },
+        body: { strip_exif_original: false, max_upload_bytes: null },
         headers: { 'if-match': String(settings.headers.etag) },
       });
       expect(put.status).toBe(200);
@@ -300,14 +309,11 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       );
       await drainJobs(h);
       const got = (await t.admin.get(`/v1/attachments/${id}`)).body;
-      expect(got.download_url).toBeTruthy(); // etag was refreshed with the replaced object
       const stored = await fetchUrl(h, got.download_url);
-      expect(stored.status).toBe(200);
-      expect((await sharp(stored.body).metadata()).exif).toBeUndefined();
-      expect(stored.body.equals(original)).toBe(false);
-      expect(got.size_bytes).toBe(stored.body.length);
-      expect(got.sha256).toBe(createHash('sha256').update(stored.body).digest('hex'));
-      expect((await rowOf(t.tenantId, id))?.exif_stripped).toBe(true);
+      expect(stored.body.equals(original)).toBe(true);
+      expect((await rowOf(t.tenantId, id))?.exif_stripped).toBe(false);
+      const thumb = await fetchUrl(h, got.thumbnail_url);
+      expect((await sharp(thumb.body).metadata()).exif).toBeUndefined();
     });
 
     it('PDF, CSV and Office files are downloads (attachment), with no thumbnail job', async () => {
@@ -527,7 +533,7 @@ describe.skipIf(!dbEnabled).each(variants)('attachments pipeline: $name', ({ dri
       const asset = (await t.admin.post('/v1/assets', { category_id: category.id })).body.id;
       const settings = await t.admin.get('/v1/settings/files');
       expect(settings.body).toMatchObject({
-        strip_exif_original: false,
+        strip_exif_original: true,
         max_upload_bytes: null,
         tier_max_upload_bytes: 10 * 1024 * 1024,
         effective_max_upload_bytes: 10 * 1024 * 1024,

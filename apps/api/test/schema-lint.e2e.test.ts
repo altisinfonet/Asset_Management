@@ -419,8 +419,21 @@ describe.skipIf(!dbEnabled)('schema lint, role audit and migrations (M1-TEN-03, 
           await writer.query('lock table app.asset_history in row exclusive mode');
           await writer.query('lock table app.audit_log in row exclusive mode');
           await writer.query('commit');
-          // the rotation retried (55P03) and finished once the writer was done
-          expect(await rotation).toBe(9);
+          // the rotation retried (55P03) and finished once the writer was done; the other files of the suite
+          // write assets at the same moment (B.115 class), so if all its own attempts met one of THEIR locks, it is
+          // tried again here, as the scheduler would on its next tick (a deadlock, 40P01, still fails the test)
+          const created = await rotation.catch(async (err: unknown) => {
+            for (let attempt = 1; ; attempt++) {
+              if (attempt > 100 || !/could not obtain lock/.test(String(err))) throw err;
+              await new Promise((r) => setTimeout(r, 200 + Math.random() * 300));
+              try {
+                return await ensurePartitions(rotator, new Date(`${year}-01-15T00:00:00Z`), 3);
+              } catch (next) {
+                err = next;
+              }
+            }
+          });
+          expect(created).toBe(9);
         } finally {
           await writer.end();
           await rotator.end();

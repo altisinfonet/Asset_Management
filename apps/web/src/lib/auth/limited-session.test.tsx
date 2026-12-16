@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequireAuth } from '@/components/auth/require-auth';
 import { getApi } from '@/lib/api';
-import { MOCK_ACCOUNTS, MOCK_TOTP_CODE } from '@/mocks/fixtures';
+import { MOCK_ACCOUNTS, MOCK_PASSWORD, MOCK_TOTP_CODE } from '@/mocks/fixtures';
 import { server } from '@/mocks/server';
 import { loadState } from '@/mocks/state';
 import { resetRouter, router } from '@/test/navigation';
@@ -56,7 +56,7 @@ describe('limited session', () => {
     );
     // the token from /me is what lets the enrolment screen start the TOTP factor
     expect(getCsrfToken()).toBe('csrf-test');
-    await expect(authApi.startMfaEnrolment()).resolves.toMatchObject({
+    await expect(authApi.startMfaEnrolment(MOCK_PASSWORD)).resolves.toMatchObject({
       secret: expect.any(String),
     });
   });
@@ -88,7 +88,7 @@ describe('limited session', () => {
     expect(screen.queryByText('the app')).not.toBeInTheDocument();
     // and the token learned from /me works for the enrolment calls
     expect(getCsrfToken()).toBe('csrf-test');
-    await authApi.startMfaEnrolment();
+    await authApi.startMfaEnrolment(MOCK_PASSWORD);
     await authApi.confirmMfaEnrolment(MOCK_TOTP_CODE);
     expect(loadState().session?.limited).toBe(false);
   });

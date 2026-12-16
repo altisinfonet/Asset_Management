@@ -100,8 +100,11 @@ export const authApi = {
     return response;
   },
 
-  async startMfaEnrolment(): Promise<MfaEnrolment> {
-    const { data } = await http().POST('/v1/auth/mfa/enrol');
+  /** `password`: required when the organisation requires two-step verification and it is not set up yet. */
+  async startMfaEnrolment(password?: string): Promise<MfaEnrolment> {
+    const { data } = await http().POST('/v1/auth/mfa/enrol', {
+      ...(password !== undefined ? { body: { password } } : {}),
+    });
     return data as MfaEnrolment;
   },
 

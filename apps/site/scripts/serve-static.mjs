@@ -11,12 +11,16 @@
  *      them; scripts/lib/segment-prefetch.mjs, ADR-0002 "Segment prefetch files")
  *   5. anything else                  -> out/404.html with status 404
  *
+ * Every answer carries the security headers of lib/security-headers.mjs (review 2026-12-16, INFO 3), what the
+ * production edge must send too (ADR 0002).
+ *
  * Usage: node scripts/serve-static.mjs [outDir] [--port=3005]
  */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SITE_HSTS, SITE_SECURITY_HEADERS } from './lib/security-headers.mjs';
 import { segmentPrefetchNestedPath } from './lib/segment-prefetch.mjs';
 
 const TYPES = /** @type {Record<string, string>} */ ({
@@ -31,12 +35,6 @@ const TYPES = /** @type {Record<string, string>} */ ({
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
 });
-
-const HEADERS = {
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'x-frame-options': 'DENY',
-};
 
 /** @param {string} p */
 async function isFile(p) {
@@ -77,7 +75,11 @@ export function createStaticServer({ root }) {
       file ??= path.join(absRoot, '404.html');
       const body = await readFile(file);
       res.writeHead(status, {
-        ...HEADERS,
+        ...SITE_SECURITY_HEADERS,
+        // HSTS only when the request reached us over HTTPS (a TLS proxy in front says so); never on plain HTTP
+        ...(req.headers['x-forwarded-proto'] === 'https'
+          ? { 'strict-transport-security': SITE_HSTS }
+          : {}),
         'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
         'cache-control': file.includes(`${path.sep}_next${path.sep}static`)
           ? 'public, max-age=31536000, immutable'

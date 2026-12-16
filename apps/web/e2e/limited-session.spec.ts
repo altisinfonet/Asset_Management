@@ -18,6 +18,12 @@ async function signInLimited(page: Page) {
   await expect(page).toHaveURL(/\/mfa\/enroll\/?\?next=%2Fassets/);
 }
 
+/** The required setup asks for the password again first (security review 2026-12-16, L2). */
+async function confirmPassword(page: Page) {
+  await page.getByLabel(/^Password/).fill(MOCK_PASSWORD);
+  await page.getByRole('button', { name: 'Continue' }).click();
+}
+
 test('GET /v1/auth/me answers 200 with mfa_enrolment_required while the session is limited', async ({
   page,
 }) => {
@@ -42,11 +48,13 @@ test('GET /v1/auth/me answers 200 with mfa_enrolment_required while the session 
 
 test('reloading while limited stays on enrolment and can still finish it', async ({ page }) => {
   await signInLimited(page);
+  await confirmPassword(page);
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
 
   await page.reload();
   await expect(page).toHaveURL(/\/mfa\/enroll\/?\?next=%2Fassets/);
   // the CSRF token came from /me, so starting enrolment again after the reload works
+  await confirmPassword(page);
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
   await page.getByLabel(/^Authentication code/).fill(MOCK_TOTP_CODE);
   await page.getByRole('button', { name: 'Verify and turn on' }).click();

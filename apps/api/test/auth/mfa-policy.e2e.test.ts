@@ -10,7 +10,16 @@ import {
   newTenancy,
   startRegistryApp,
 } from '../lifecycle/support.js';
-import { dbEnabled, enrolMfa, setMfaPolicy } from './support.js';
+import {
+  Client,
+  dbEnabled,
+  enrolMfa,
+  mailToken,
+  newPassword,
+  setMfaPolicy,
+  testPorts,
+  uniq,
+} from './support.js';
 
 /**
  * M2-AUTH-01: `GET /v1/auth/me` tells the client whether the organisation enforces two-step
@@ -57,6 +66,46 @@ describe.skipIf(!dbEnabled)(`mfa policy in /auth/me (${mode})`, () => {
     expect(await policy(manager.client)).toEqual({ required: true, scope: 'all' });
     await setMfaPolicy(t.tenantId, 'off');
     expect(await policy(t.admin)).toEqual({ required: false, scope: 'off' });
+  });
+
+  it('"admins" covers an Administrator at a location too (site Administrator; tenant-isolation review 2026-12-16)', async () => {
+    const site = await t.admin.post('/v1/locations', { name: `Site ${uniq()}`, kind: 'site' });
+    expect(site.status, site.raw).toBe(201);
+    const email = `siteadmin-${uniq()}@${t.slug}.example`;
+    const before = testPorts.mail.sent.length;
+    const created = await t.admin.post('/v1/users', {
+      email,
+      display_name: 'Site Administrator',
+      role_assignments: [
+        { role_id: t.roles.tenant_admin, scope_type: 'location', location_id: site.body.id },
+      ],
+    });
+    expect(created.status, created.raw).toBe(201);
+    const mail = testPorts.mail.sent
+      .slice(before)
+      .find((m) => m.to === email && m.template === 'auth.invitation');
+    const password = newPassword();
+    const siteAdmin = new Client(app);
+    const accepted = await siteAdmin.post('/v1/auth/invitations/accept', {
+      token: mailToken(mail!),
+      password,
+      display_name: 'Site Administrator',
+    });
+    expect(accepted.status, accepted.raw).toBe(200);
+    siteAdmin.csrf = accepted.body.csrf_token;
+
+    const viewer = await createUser(app, t, 'viewer');
+    await setMfaPolicy(t.tenantId, 'admins');
+    // a fresh sign-in with the password only: limited to the enrolment (before: a full session)
+    const signedIn = new Client(app);
+    expect((await signedIn.login(email, password)).status).toBe(200);
+    const me = await signedIn.get('/v1/auth/me');
+    expect(me.body.mfa_policy).toEqual({ required: true, scope: 'admins' });
+    expect(me.body.mfa_enrolment_required).toBe(true);
+    const assets = await signedIn.get('/v1/assets?limit=1');
+    expect([assets.status, assets.body.code]).toEqual([403, 'mfa-enrolment-required']);
+    // a viewer is still not an Administrator
+    expect(await policy(viewer.client)).toEqual({ required: false, scope: 'admins' });
   });
 
   it("is the policy of the caller's own organisation", async () => {

@@ -1,7 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
-import { authProblem, type ClientInfo, matchTotp, PasswordService } from '../auth/index.js';
+import {
+  authProblem,
+  bucketKey,
+  type ClientInfo,
+  matchTotp,
+  PasswordService,
+  ThrottleService,
+} from '../auth/index.js';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { generateToken, hashToken } from '../identity/index.js';
@@ -35,8 +42,12 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  *  - MFA always: email, password AND a current TOTP code in one request; any wrong value (or an unknown or
  *    disabled account) answers the same `401 invalid-credentials`, after one password verification of equal cost;
  *  - TOTP replay protection (a code's time step is accepted once);
- *  - throttled like the tenant sign-in: failed attempts per email (since its last success) and per IP inside the
- *    throttle window, counted from the operator audit log, where every attempt is recorded;
+ *  - throttled like the tenant sign-in (AT-009; independent security review 2026-12-16, M3): failed attempts per
+ *    email AND address (5), per email from every address (the much higher account-wide cap, 50), per address (30),
+ *    and, per email from every address, failed attempts whose PASSWORD WAS RIGHT (a wrong code: 5). A stranger who
+ *    only knows an operator's email locks only their own address; the low account-wide lock needs the password. The
+ *    attempt is reserved in the counters before anything is checked (`ThrottleService.attempt`), so parallel
+ *    guesses never get more than the limit evaluated. Every attempt is still recorded in the operator audit log;
  *  - short sessions (15 minutes idle, 4 hours absolute by default), token hashed at rest, a fresh token at every
  *    sign-in, CSRF token required on every mutation.
  */
@@ -46,7 +57,6 @@ export class OperatorAuthService {
   private readonly cookieName: string;
   private readonly idleMs: number;
   private readonly absoluteMs: number;
-  private readonly windowMinutes: number;
 
   constructor(
     @Inject(OPERATOR_DB) private readonly db: OperatorDb,
@@ -54,12 +64,12 @@ export class OperatorAuthService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly passwords: PasswordService,
     private readonly audit: OperatorAuditService,
+    private readonly throttle: ThrottleService,
   ) {
     this.secure = config.SESSION_COOKIE_SECURE;
     this.cookieName = operatorCookieName(this.secure);
     this.idleMs = config.OPERATOR_SESSION_IDLE_MINUTES * 60_000;
     this.absoluteMs = config.OPERATOR_SESSION_ABSOLUTE_HOURS * 3_600_000;
-    this.windowMinutes = config.AUTH_THROTTLE_WINDOW_MINUTES;
   }
 
   csrfFor(token: string): string {
@@ -98,30 +108,47 @@ export class OperatorAuthService {
 
   // ---------------------------------------------------------------------------------- sign-in
 
-  private async assertNotThrottled(trx: Tx, email: string, ip: string | null): Promise<void> {
-    const [counts] = await trx.$queryRaw<Array<{ account: number; address: number }>>`
-      select
-        (select count(*)::int from identity.operator_audit a
-          where a.action = 'operator.login' and a.outcome = 'failed' and a.subject = ${email}
-            and a.at > now() - make_interval(mins => ${this.windowMinutes}::int)
-            and a.at > coalesce((select max(s.at) from identity.operator_audit s
-                                  where s.action = 'operator.login' and s.outcome = 'succeeded'
-                                    and s.subject = ${email}), '-infinity'::timestamptz)) as account,
-        (select count(*)::int from identity.operator_audit a
-          where a.action = 'operator.login' and a.outcome = 'failed'
-            and ${ip}::inet is not null and a.ip = ${ip}::inet
-            and a.at > now() - make_interval(mins => ${this.windowMinutes}::int)) as address`;
-    const retry = this.windowMinutes * 60;
-    if ((counts?.account ?? 0) >= this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT) {
-      throw authProblem.accountLocked(retry);
+  /** The counters of an operator sign-in (see the class comment). Email hashed: the table never holds one. */
+  private buckets(email: string, ip: string | null) {
+    const account = `operator-login:acct:${bucketKey(email)}`;
+    const address = ip ?? 'unknown';
+    return {
+      pair: `${account}:ip:${address}`,
+      account,
+      ip: `operator-login:ip:${address}`,
+      code: `operator-login:code:${bucketKey(email)}`,
+    };
+  }
+
+  private static ipProblem(wait: number): ApiProblem {
+    return new ApiProblem({
+      code: 'too-many-requests',
+      detail: 'Too many failed attempts from this address. Try again later.',
+      headers: { 'Retry-After': String(wait) },
+    });
+  }
+
+  /**
+   * Reserves the attempt in the address-bound and account-wide counters (atomically, before the password is checked);
+   * the second-factor lock is checked for every attempt, so its answer never depends on the password.
+   */
+  private async reserve(email: string, ip: string | null) {
+    const b = this.buckets(email, ip);
+    const codeWait = await this.throttle.blockedFor(
+      b.code,
+      this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT,
+    );
+    if (codeWait > 0) throw authProblem.accountLocked(codeWait);
+    const reserved = await this.throttle.attempt([
+      { bucket: b.pair, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT },
+      { bucket: b.account, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT_ALL_ADDRESSES },
+      { bucket: b.ip, max: this.config.LOGIN_MAX_FAILURES_PER_IP },
+    ]);
+    if (!reserved.ok) {
+      if (reserved.index < 2) throw authProblem.accountLocked(reserved.wait);
+      throw OperatorAuthService.ipProblem(reserved.wait);
     }
-    if ((counts?.address ?? 0) >= this.config.LOGIN_MAX_FAILURES_PER_IP) {
-      throw new ApiProblem({
-        code: 'too-many-requests',
-        detail: 'Too many failed attempts from this address. Try again later.',
-        headers: { 'Retry-After': String(retry) },
-      });
-    }
+    return { b, reserved };
   }
 
   /** Checks a TOTP code against the operator's secret and claims its time step (replay protection). */
@@ -170,7 +197,8 @@ export class OperatorAuthService {
   ): Promise<{ context: OperatorContext; cookie: string }> {
     const email = body.email.trim().toLowerCase();
     const info = { ip: client.ip, userAgent: client.userAgent };
-    await operatorTx(this.db, (trx) => this.assertNotThrottled(trx, email, client.ip));
+    if (!this.db) throw problem.notFound('The operator console is not enabled on this server.');
+    const { b, reserved } = await this.reserve(email, client.ip);
 
     const account = await operatorTx(this.db, (trx) =>
       trx.operator_account.findUnique({ where: { email } }),
@@ -179,6 +207,15 @@ export class OperatorAuthService {
     const passwordOk = account
       ? await this.passwords.verify(account.password_hash, body.password)
       : await this.passwords.verifyDummy(body.password);
+    // The password was right: the code is a guess that only its holder can make, counted account-wide (any address),
+    // reserved before it is checked.
+    let codeAttempt: Awaited<ReturnType<ThrottleService['attempt']>> | null = null;
+    if (account && passwordOk && account.status === 'active') {
+      codeAttempt = await this.throttle.attempt([
+        { bucket: b.code, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT },
+      ]);
+      if (!codeAttempt.ok) throw authProblem.accountLocked(codeAttempt.wait);
+    }
 
     const outcome = await operatorTx(this.db, async (trx) => {
       if (!account || !passwordOk) return { ok: false as const, reason: 'credentials' };
@@ -232,8 +269,13 @@ export class OperatorAuthService {
       };
     });
 
+    if (outcome.ok) {
+      await reserved.refund([b.account, b.ip]);
+      await this.throttle.reset(b.pair);
+      await this.throttle.reset(b.code);
+    }
     if (!outcome.ok) {
-      // The operator audit log is also the sign-in throttle's counter (failed attempts per email and per IP).
+      // Every failed attempt is in the operator audit log (the counters are in the sign-in pool's throttle).
       await this.audit.record({
         action: 'operator.login',
         outcome: 'failed',

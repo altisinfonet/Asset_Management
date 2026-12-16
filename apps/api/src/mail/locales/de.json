@@ -20,7 +20,7 @@
   "auth.mfa-enabled.preheader": "Ihrem Konto wurde ein zweiter Anmeldeschritt hinzugefügt.",
   "auth.mfa-enabled.intro": "Die zweistufige Verifizierung ({method}) wurde für Ihr {product}-Konto aktiviert.",
   "auth.mfa-enabled.intro.at": "Die zweistufige Verifizierung ({method}) wurde am {occurredAt} für Ihr {product}-Konto aktiviert.",
-  "auth.mfa-enabled.warning": "Wenn Sie das nicht waren, melden Sie sich an und prüfen Sie umgehend Ihre Sicherheitseinstellungen, oder wenden Sie sich an Ihren Administrator.",
+  "auth.mfa-enabled.warning": "Wenn Sie das nicht waren, kennt jemand anderes Ihr Passwort und hat die zweistufige Verifizierung für Ihr Konto eingerichtet. Handeln Sie sofort: Bitten Sie einen Administrator Ihrer Organisation, Ihre zweistufige Verifizierung zurückzusetzen, legen Sie dann über „Passwort vergessen?“ auf der Anmeldeseite ein neues Passwort fest, melden Sie sich an und richten Sie die zweistufige Verifizierung selbst neu ein. Als sie aktiviert wurde, wurde Ihr Konto überall sonst abgemeldet.",
   "auth.mfa-enabled.cta": "Sicherheitseinstellungen prüfen",
   "auth.mfa-enabled.method.totp": "Authenticator-App",
   "auth.mfa-enabled.method.passkey": "Passkey",

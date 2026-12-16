@@ -77,7 +77,11 @@ Open `/operator` (it sends you to `/operator/login`), enter the email, the passw
 
 - Any wrong value answers the same "The email or password is incorrect" (the console never says which one).
 - A code is accepted once: if a sign-in fails right after a successful one, wait for the next code.
-- After 5 failed attempts for one email (30 for one address) sign-in is locked for 15 minutes.
+- After 5 failed attempts for one email from one address, sign-in is locked for that address only for 15 minutes; a
+  stranger who knows your email cannot lock you out from your own address (security review 2026-12-16). After 5 wrong
+  authenticator codes with the RIGHT password (from any address) the account is locked everywhere for 15 minutes;
+  after 50 failures for one email from all addresses together, or 30 from one address over any email, too. Every
+  attempt is counted before it is checked, so many attempts at once get no more tries.
 - Every attempt, failed or not, is in the audit log.
 
 ## 4. Create an organisation and invite its owner
@@ -380,9 +384,13 @@ session.
    to do those.
 6. **End the session** with **End session** in the banner (you return to the console) or **End** in the console's
    **Support sessions** list. Signing out of the console ends your sessions too, and so does `operator:disable`.
+   Leaving the console idle (its 15-minute idle timeout) does NOT end a support session: it lives until its own end (at
+   most an hour, never past the grant). End it when you are done (security review 2026-12-16, documented).
 7. **Everything is recorded.** Every page you open and every action you take is in the organisation's audit log as
    you, marked support (`support.request`, `support.session.*`), which the customer's Administrators see under Settings >
-   Support access, and in our **Audit log** (`operator.support.*`).
+   Support access, and in our **Audit log** (`operator.support.*`). The customer sees your **name**; since 0.8.2 your own
+   email is never shown to them (the support banner and `/v1/auth/me` give the team's support address instead), it stays
+   in our audit log only.
 
 | Symptom | Cause and fix |
 | ------- | ------------- |

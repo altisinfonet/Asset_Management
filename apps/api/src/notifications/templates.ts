@@ -119,6 +119,11 @@ export const en: Catalogue = {
   'notification.user.account_deleted.body_other':
     '{name} deleted their login account. Their personal data is erased on {erase_on}; until then they can cancel. {count} items are still checked out to them: the custody stays recorded under "Erased person". Check them in or transfer them.',
 
+  'notification.user.account_deletion_cancelled.title':
+    '{name} cancelled the deletion of their account',
+  'notification.user.account_deletion_cancelled.body':
+    '{name} used the link in their mail to cancel the deletion of their login account. Their personal data will not be erased and the login is back as it was. If you disabled it meanwhile, it stays disabled. If you did not expect this, check the account in Settings > Users and roles.',
+
   'notification.support.session_started.title': 'Support session started by {operator}',
   'notification.support.session_started.body':
     '{operator} from the Asset Tracker team started a support session ({level}) with the support access your organisation granted. Reason: {reason}. It ends at {ends_at} at the latest. Everything they look at or do is in the audit log; you can revoke support access at any time in Settings > Support access.',

@@ -300,6 +300,17 @@ const envSchema = z
     SCAN_RESOLVE_MAX_MISSES: z.coerce.number().int().min(1).max(100_000).default(60),
     /** Failed attempts per client IP before `429 too-many-requests`. */
     LOGIN_MAX_FAILURES_PER_IP: z.coerce.number().int().min(1).max(10_000).default(30),
+    /**
+     * Invalid credentials (an unknown or revoked API key, session cookie or phone access token) per client IP and
+     * minute, per api instance, before `429 too-many-requests` (independent security review 2026-12-16, L1). Each
+     * address writes at most one `identity.security_event` row of a kind a minute, plus one with the count of the rest.
+     */
+    AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1_000_000)
+      .default(120),
     /** Sliding throttling window: the limits count failures in any window of this length; a lock ends this long after the last failure. */
     AUTH_THROTTLE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
     /** argon2id parameters (OWASP minimum: m=19 MiB, t=2, p=1). Lower them only in tests. */

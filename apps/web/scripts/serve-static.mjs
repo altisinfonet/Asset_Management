@@ -68,6 +68,12 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
         return;
       }
       const pathname = decodeURIComponent(url.pathname);
+      // Independent security review 2026-12-16 (INFO 1): a path that decodes to `//host...` or `/\host...` is never
+      // ours (it was an open redirect through --redirect-slash: `Location: //evil.example/...`).
+      if (/^[/\\]{2}/.test(pathname) || /^[/\\]{2}/.test(url.pathname)) {
+        res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+        return;
+      }
       const rel = path.normalize(pathname).replace(/^([/\\])+/, '');
       const target = path.join(absRoot, rel);
       if (target !== absRoot && !target.startsWith(absRoot + path.sep)) {
@@ -89,7 +95,8 @@ export function createStaticServer({ root, fallback = '404', redirectSlash = fal
         const dirIndex = path.join(target, 'index.html');
         if (await isFile(dirIndex)) {
           if (redirectSlash && !pathname.endsWith('/')) {
-            res.writeHead(308, { location: `${pathname}/${url.search}` }).end();
+            // the path as it came, still percent-encoded: a decoded `%2F` or `%5C` never becomes a separator
+            res.writeHead(308, { location: `${url.pathname}/${url.search}` }).end();
             return;
           }
           file = dirIndex;

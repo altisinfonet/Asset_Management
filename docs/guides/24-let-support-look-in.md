@@ -44,7 +44,7 @@ and the audit log names the member of our team, marked **Support**.
 ## The email when support looks in
 
 When a support session starts, every Administrator gets a notification and an email: who from the Asset Tracker team
-started it, why (the reason they typed) and until when.
+started it (their name; their own email address is not shown, since 0.8.2), why (the reason they typed) and until when.
 
 ## See what support did
 

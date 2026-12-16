@@ -5823,6 +5823,87 @@ section 6b (DIO-01..07).
   organisation that had saved its file settings before keeps `strip_exif_original: false` (an explicit choice cannot
   be told from the old default). The data export README is English only, as before.
 
+### B.110 Independent security review 2026-12-16: authentication and sessions - 2026-12-16 (unreleased, in 0.8.2)
+
+- **Source:** independent security review 2026-12-16: authentication (scripts run against a stack of 0.8.1/0.8.2;
+  scenarios turned into regression tests, the scripts themselves not committed), plus one finding of the
+  tenant-isolation review of the same day (the MFA policy "admins"). Summary table in
+  [engineering/security-review-2026-12.md](engineering/security-review-2026-12.md) section 6b; design notes in
+  [engineering/auth-security.md](engineering/auth-security.md) section 4; decision amendments ED-68 (and ED-58).
+  Every test below FAILED against the code before the fix (run with the fixed tests on main's sources: 13 of 13 new
+  API e2e cases and both static-server tests red) and passes after it.
+- **H1 (High) MFA bypass after enrolment.** A browser session or phone token family opened with the password alone
+  (limited while the organisation required MFA) became full once the real person enrolled; the phone refreshed for up
+  to 90 days; the same after an Administrator's MFA reset and a new enrolment. Fix: `AuthenticationService.endUnverified`
+  refuses and revokes a sign-in whose second factor was never verified while the login has one (`401 session-expired`,
+  phone `401 device-signed-out`), the phone's refresh refuses such a family; `POST /v1/auth/mfa/enrol/confirm` revokes
+  every other session and token family of the person first (`sessions_revoked` in `auth.mfa.enabled`). Tests:
+  `test/auth/auth-review-2026-12-16.e2e.test.ts` "the sign-ins an attacker opened with the password (browser and
+  phone) end when the person enrols" (also an authorization code redeemed after the enrolment) and "after an
+  Administrator resets the factor, a password-only sign-in ends when the person enrols again".
+- **MFA policy "admins" missed location-scoped Administrators (tenant-isolation review).** `mfaRequired` read the
+  EFFECTIVE permissions, where a location grant's `*` is expanded without the org-only permissions, so neither marker
+  was present. Now it reads the roles as stored (`mfaRequired(policy, grants)`), whatever the scope. Test:
+  `mfa-policy.e2e.test.ts` "admins covers an Administrator at a location too". Contract text: the policy's `scope`
+  description; the `scope_type` org-only list now names `organisation:manage` (documentation only).
+- **M1 (Medium) check-then-count throttles.** New `ThrottleService.attempt(limits)`: per-bucket
+  `pg_advisory_xact_lock(hashtextextended('throttle:' || bucket, 0))` in a fixed order, sliding check and count in one
+  transaction, `refund()` on success. `LoginThrottle.begin()` replaces `assertNotLocked` + `recordFailure` (the read-only
+  probe stays). Used by the sign-in, the sign-in's second factor, re-authentication (disable MFA, recovery codes,
+  account deletion), MFA enrolment, the switch of organisation (plus a per-source-sign-in cap of 5), the deletion
+  confirmation link, password-reset requests, the sign-up password confirmation, the operator sign-in and the
+  operator's code at a support start. Tests: "100 parallel wrong passwords from one address: at most 5 checked, then
+  even the right one is refused" (before: 100 checked), "parallel second-factor guesses at a switch of organisation"
+  (before: 40 of 40 checked), operator "wrong codes after the RIGHT password ... counted one by one" (before: 12 of 12),
+  `login-throttle.test.ts` "an attempt counts before it is settled".
+- **M2 (Medium) the cancel link re-activated a disabled login.** An Administrator's disable of a login being deleted
+  sets the deletion's `previous_status = 'disabled'` (audited `user.updated`, `during_deletion`); the person's cancel
+  publishes `user.account_deletion_cancelled`, a new notification to the users who manage users (in-app and email;
+  en, hi, es, fr, de, ar). Test: "M2: the person's cancel link brings back a login an Administrator disabled
+  meanwhile as DISABLED, and the Administrators are told".
+- **M3 (Medium) operators locked out by anyone.** The operator sign-in counts like the tenant sign-in (per email AND
+  address 5, per email 50, per address 30) plus a lock fed only by wrong codes after the right password (5, any
+  address, checked read-only on every attempt so its answer never depends on the password); counters in
+  `identity.auth_throttle` (`operator-login:*`, hashed email); the audit log records every attempt as before. Tenants
+  no longer see the operator's email: `support.operator_email` of `GET /v1/auth/me` is deprecated and always
+  `SUPPORT_EMAIL`, and a support session's `user.email` too. Tests: operator-console "a stranger who only knows the
+  email locks only their own address", support-access "is described by the start and by /auth/me" (no operator email
+  anywhere in `/me`).
+- **M4 (Medium) the one-Free rule and the per-email daily limit could be raced.** `ThrottleService.lease` (an exclusive
+  lease under the same lock, 2 minutes at most) makes the check and the creation run one at a time per email for the
+  sign-up's Create organisation, its checkout and the in-app creation (a waiter waits up to 30 s, then `429`). A
+  partial unique index was checked and not added (the operator can put a paid sign-up's organisation on Free and keeps
+  its `signup_email`; ED-68 amendment). **INFO 4:** the one-Free rule compares `freeRuleEmail` (plus-addressing removed,
+  also in SQL over the stored emails); sign-in unchanged. Tests: signup "parallel Create organisation calls of one
+  person make ONE Free organisation" (before: 4 of 4 created), "plus-addressing is one mailbox for the one-Free rule".
+- **L1 (Low) invalid credentials.** `InvalidCredentialLimiter` (in memory, per api instance): per address and minute,
+  `429 too-many-requests` over `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (new, 120); one security-log row per kind
+  per address and minute, the rest summed into one `aggregated` row. Tests: "L1: invalid credentials are throttled per
+  address and logged once a minute" (60 bad keys at a limit of 20: before 60 rows and 60 x 401), `invalid-credentials.test.ts`.
+- **L2 (Low) enrolment without re-authentication.** `POST /v1/auth/mfa/enrol` takes an optional `{ password }`,
+  REQUIRED on a limited session (`422` without, `403 reauth-failed` wrong, counted like a failed sign-in); the web's
+  required setup asks for it first (new texts in all six languages). The "MFA enabled" mail now says what to do if it
+  was not you (en, hi, es, fr, de, ar). Residual risk documented (a password holder can still enrol first; follow-up:
+  a mailbox step). Tests: "L2: setting up the factor on a limited session asks for the password again", web
+  `enrol-screen.test.tsx`, `auth-api.test.ts`, `limited-session.test.tsx`, Playwright `auth.spec.ts`.
+- **INFO 1** open redirect in `apps/web/scripts/serve-static.mjs --redirect-slash`: `Location` from the encoded path, a
+  path decoding to `//` or `/\` is `400`; test `src/lib/serve-static-redirect.test.ts`. **INFO 3** the website's static
+  server sends the app's header set (`apps/site/scripts/lib/security-headers.mjs`, HSTS behind HTTPS), documented for
+  the production edge in ADR 0002; test `apps/site/src/lib/serve-static.test.ts`. **INFO 5 and 6** documented, not
+  changed: a password reset keeps the API keys (guide 07, auth-security.md); an idle operator console does not end a
+  support session (operator-console.md).
+- **Contract (additive):** `MfaEnrolStartRequest` (optional body), `SupportPrincipal.operator_email` deprecated,
+  descriptions (login, enrol, enrol/confirm, the MFA policy scope, `scope_type`, an "Invalid credentials" section);
+  openapi.yaml, API.md, developer docs, api-client and the parity manifest regenerated.
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 28/28 tasks (API 1160 unit tests, web 1624,
+  site 194, schemas 57, ui-tokens 22, api-client 16). API e2e on an own stack (compose `-p atauthfix`, ports
+  57061-57067, Postgres 18, PgBouncer, Mailpit, MinIO, ClamAV; `down -v` after): direct 1387/1387 and through
+  PgBouncer 1387/1387, `assert-no-skips` 0 skipped. Mock Playwright for the touched specs (`auth`, `a11y-auth`,
+  `limited-session`): 83 passed. `i18n-check` 0 problems in every set with ar; `rtl-check` clean (495 files);
+  `pnpm format:check` clean; contract checks (`gen-api-md --check`, `gen-dev-docs --check`, api-client
+  `generate:check`, `ui-api-parity`, openapi.yaml regenerated identical); gitleaks on a clean archive of HEAD and
+  over the branch commits: no leaks.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

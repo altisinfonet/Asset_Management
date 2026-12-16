@@ -244,6 +244,28 @@ for now; more languages appear in the list as soon as they are ready. See guide
   elsewhere does not lock the owner out at their own desk. After 50 wrong passwords for one login **from all
   addresses together**, the login is locked everywhere, until 15 minutes after the last one. Resetting the password
   ends a lockout at once. 30 wrong passwords from one address (for any logins) block that address for 15 minutes.
+  Since 0.8.2 every try is counted before it is checked, so trying many passwords at the same moment gets no more
+  tries.
+
+## Two-step verification
+
+Each person turns it on under **Account** > **Security** with an authenticator app. When the organisation requires it
+(Settings > Organisation; "Administrators" means everyone with the Administrator role or the right to manage users,
+**also at a single site** since 0.8.2), a person without it can only set it up after signing in:
+
+1. Sign in with the email and password. The screen asks for two-step verification.
+2. **Enter the password again** (since 0.8.2) and press **Continue**. This makes sure the person at the screen knows
+   the password, not only somebody with the open browser.
+3. Scan the QR code with the authenticator app, type its 6-digit code and save the recovery codes.
+
+Turning it on **signs the login out everywhere else** (other browsers and the phone): they sign in again, with the
+code. A browser or phone that signed in with the password only can never be used again once the login has two-step
+verification. The person gets an email; if they did not turn it on themselves, somebody else knows their password:
+an Administrator resets their two-step verification (Settings > Users and roles, **...** > **Reset two-step
+verification**), then the person sets a new password with **Forgot password?** and turns it on again.
+
+Changing the password does **not** revoke the person's API keys: revoke them in **Settings** > **API keys** if you think
+the password was known to somebody else ([API keys](19-api-keys.md)).
 
 ## Related guides
 

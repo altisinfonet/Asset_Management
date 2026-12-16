@@ -16,7 +16,10 @@ import { type MobileTokenResponse, MobileTokenService } from './mobile-token.ser
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
 import { SessionService } from './session.service.js';
-import { ThrottleService } from './throttle.service.js';
+import { ThrottleService, type ThrottleTicket } from './throttle.service.js';
+
+/** The sign-in challenge's cap (auth.service `MFA_CHALLENGE_MAX_ATTEMPTS`), per source sign-in of a switch. */
+const SWITCH_MAX_ATTEMPTS_PER_SIGN_IN = 5;
 
 /** `OrganisationChoice` of the contract. */
 export interface OrganisationChoiceDto {
@@ -330,23 +333,27 @@ export class OrganisationSwitchService {
   ): Promise<{ kind: 'mfa' } | { kind: 'ok'; created: C; user: UserDto }> {
     const acctBucket = `mfa:acct:${target.userId}`;
     const ipBucket = `mfa:ip:${client.ip ?? 'unknown'}`;
-    if (target.mfa && body.code !== undefined) {
-      const ipWait = await this.throttle.blockedFor(
-        ipBucket,
-        this.config.LOGIN_MAX_FAILURES_PER_IP,
-      );
-      if (ipWait > 0) {
+    // The switch has no challenge row of its own: the source sign-in is the challenge, and it gets the sign-in
+    // challenge's cap of attempts, whatever the target (review 2026-12-16, M1).
+    const sourceBucket = `mfa:switch:${auth.sessionId ?? 'none'}`;
+    // Every code is reserved in the three counters BEFORE it is checked (review 2026-12-16, M1): parallel guesses
+    // are counted one by one, so no more than the limit are ever evaluated.
+    let reserved: ThrottleTicket | null = null;
+    if (body.code !== undefined) {
+      const r = await this.throttle.attempt([
+        { bucket: acctBucket, max: this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT },
+        { bucket: sourceBucket, max: SWITCH_MAX_ATTEMPTS_PER_SIGN_IN },
+        { bucket: ipBucket, max: this.config.LOGIN_MAX_FAILURES_PER_IP },
+      ]);
+      if (!r.ok) {
+        if (r.index < 2) throw authProblem.accountLocked(r.wait);
         throw new ApiProblem({
           code: 'too-many-requests',
           detail: 'Too many failed attempts from this address. Try again later.',
-          headers: { 'Retry-After': String(ipWait) },
+          headers: { 'Retry-After': String(r.wait) },
         });
       }
-      const acctWait = await this.throttle.blockedFor(
-        acctBucket,
-        this.config.LOGIN_MAX_FAILURES_PER_ACCOUNT,
-      );
-      if (acctWait > 0) throw authProblem.accountLocked(acctWait);
+      reserved = r;
     }
 
     const outcome = await this.tenancy.withTenantTx(
@@ -394,11 +401,16 @@ export class OrganisationSwitchService {
       },
     );
 
+    // Only a wrong code stays counted; a right one clears the account's counter.
+    if (outcome.kind === 'ok' && reserved) {
+      await reserved.refund([ipBucket, sourceBucket]);
+      await this.throttle.reset(acctBucket);
+    } else if (outcome.kind !== 'invalid') {
+      await reserved?.refund();
+    }
     if (outcome.kind === 'gone')
       throw problem.notFound('You have no sign-in in that organisation.');
     if (outcome.kind === 'invalid') {
-      await this.throttle.hit(acctBucket);
-      await this.throttle.hit(ipBucket);
       await this.securityLog.record({
         eventType: 'mfa_failed',
         subject: target.userId,
@@ -408,8 +420,6 @@ export class OrganisationSwitchService {
       });
       throw authProblem.mfaInvalidCode(422);
     }
-    if (outcome.kind === 'mfa') return outcome;
-    if (target.mfa) await this.throttle.reset(acctBucket);
     return outcome;
   }
 

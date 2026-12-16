@@ -45,7 +45,7 @@ export const en: Catalogue = {
   'auth.mfa-enabled.intro.at':
     'Two-factor authentication ({method}) was turned on for your {product} account on {occurredAt}.',
   'auth.mfa-enabled.warning':
-    'If this was not you, sign in and review your security settings right away, or contact your administrator.',
+    'If this was not you, someone else knows your password and has set up two-step verification for your account. Act now: ask an administrator of your organisation to reset your two-step verification, then use "Forgot password?" on the sign-in page to set a new password, sign in and set up two-step verification again yourself. Your account was signed out everywhere else when this was turned on.',
   'auth.mfa-enabled.cta': 'Review security settings',
   'auth.mfa-enabled.method.totp': 'authenticator app',
   'auth.mfa-enabled.method.passkey': 'passkey',

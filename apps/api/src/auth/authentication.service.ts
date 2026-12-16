@@ -5,11 +5,12 @@ import type { FastifyRequest } from 'fastify';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { ControlPlaneService, TenantInactiveError } from '../control-plane/index.js';
-import { hashToken, IdentityLookupService } from '../identity/index.js';
-import { problem } from '../platform/index.js';
+import { hashToken, IdentityDb, IdentityLookupService } from '../identity/index.js';
+import { ApiProblem, problem } from '../platform/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { loadGrants, loadMfaPolicy, mfaRequired, tenantSlugFromHost } from './access-data.js';
 import { type AuthContext, clientInfo } from './auth-context.js';
+import { InvalidCredentialLimiter } from './invalid-credentials.js';
 import { authProblem } from './problems.js';
 import { PolicyService } from './policy.service.js';
 import { SecurityLogService } from './security-log.service.js';
@@ -36,8 +37,11 @@ const KEY_TOUCH_INTERVAL_MS = 60_000;
  */
 @Injectable()
 export class AuthenticationService {
+  private readonly invalidCredentials: InvalidCredentialLimiter;
+
   constructor(
     private readonly identity: IdentityLookupService,
+    private readonly identityDb: IdentityDb,
     private readonly controlPlane: ControlPlaneService,
     private readonly tenancy: TenancyService,
     private readonly sessions: SessionService,
@@ -46,7 +50,11 @@ export class AuthenticationService {
     private readonly mobileTokens: MobileTokenService,
     private readonly supportSessions: SupportSessionService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+  ) {
+    this.invalidCredentials = new InvalidCredentialLimiter(
+      config.AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE,
+    );
+  }
 
   /**
    * `null` when the request carries no credential at all. `allowInactiveTenant` (sign-out only, ED-58): a browser
@@ -68,9 +76,8 @@ export class AuthenticationService {
         return this.authenticateMobile(request, bearer, allowInactive);
       }
       if (bearer.startsWith(REFRESH_TOKEN_PREFIX) || bearer.startsWith(AUTH_CODE_PREFIX)) {
-        await this.securityLog.record({
+        await this.invalidCredential(request, {
           eventType: 'access_token_invalid',
-          client: clientInfo(request),
           detail: { reason: 'not-an-access-token' },
         });
         throw problem.unauthorized('Only an access token is accepted as a bearer token.');
@@ -128,7 +135,8 @@ export class AuthenticationService {
       sessionToken: token,
       user: {
         id: user.id,
-        email: found.operatorEmail,
+        // Review 2026-12-16 (M3): an organisation sees the operator's name and the team's support address only.
+        email: this.config.SUPPORT_EMAIL,
         displayName: `${found.operatorName} (support)`,
         status: user.status,
         locale: user.locale,
@@ -215,10 +223,9 @@ export class AuthenticationService {
       row.expiresAt.getTime() <= now ||
       row.idleExpiresAt.getTime() <= now
     ) {
-      await this.securityLog.record({
+      await this.invalidCredential(request, {
         eventType: 'session_invalid',
         ...(row ? { tenantId: row.tenantId } : {}),
-        client: clientInfo(request),
         detail: { reason: !row ? 'unknown' : row.revokedAt ? 'revoked' : 'expired' },
       });
       throw authProblem.sessionExpired();
@@ -226,6 +233,9 @@ export class AuthenticationService {
     const tenant = await this.assertTenantUsable(request, row.tenantId, allowInactive);
     const loaded = await this.loadPerson(row.tenantId, row.userId);
     if (!loaded) throw authProblem.sessionExpired();
+    if (await this.endUnverified(request, loaded, row, 'browser')) {
+      throw authProblem.sessionExpired();
+    }
     const idleExpiresAt = await this.sessions.touch(
       { id: row.sessionId, lastSeenAt: row.lastSeenAt, absoluteExpiresAt: row.expiresAt },
       clientInfo(request),
@@ -256,9 +266,8 @@ export class AuthenticationService {
     const info = clientInfo(request);
     const found = await this.mobileTokens.lookup(token);
     if (!found || found.kind !== 'access') {
-      await this.securityLog.record({
+      await this.invalidCredential(request, {
         eventType: 'access_token_invalid',
-        client: info,
         detail: { reason: 'unknown' },
       });
       throw problem.unauthorized('The access token is not valid.');
@@ -270,10 +279,9 @@ export class AuthenticationService {
       session.expiresAt.getTime() <= now ||
       session.idleExpiresAt.getTime() <= now
     ) {
-      await this.securityLog.record({
+      await this.invalidCredential(request, {
         eventType: 'session_invalid',
         tenantId: found.tenantId,
-        client: info,
         detail: { reason: session.revokedAt ? 'revoked' : 'expired', client: 'mobile' },
       });
       throw authProblem.deviceSignedOut();
@@ -282,6 +290,20 @@ export class AuthenticationService {
     const tenant = await this.assertTenantUsable(request, found.tenantId, allowInactive);
     const loaded = await this.loadPerson(found.tenantId, found.userId);
     if (!loaded) throw authProblem.deviceSignedOut();
+    if (
+      await this.endUnverified(
+        request,
+        loaded,
+        {
+          sessionId: found.sessionId,
+          tenantId: found.tenantId,
+          mfaVerifiedAt: session.mfaVerifiedAt,
+        },
+        'mobile',
+      )
+    ) {
+      throw authProblem.deviceSignedOut();
+    }
     await this.sessions.touchMobile({ id: found.sessionId, lastSeenAt: session.lastSeenAt }, info);
     return this.personContext(loaded, {
       method: 'mobile',
@@ -294,6 +316,67 @@ export class AuthenticationService {
       session: { idleExpiresAt: session.idleExpiresAt, absoluteExpiresAt: session.expiresAt },
       csrfToken: null,
     });
+  }
+
+  /**
+   * Independent security review 2026-12-16 (H1): a sign-in (browser session or phone token family) whose second factor
+   * was never verified is not usable once the login HAS a second factor. Such a sign-in was opened with the password
+   * alone (before the person enrolled, or while an Administrator's reset had removed the factor); enrolling ends the
+   * other sign-ins, and this check closes any that slipped past (a sign-in finished during the enrolment, an
+   * authorization code redeemed after it). It is revoked here and the person signs in again, with the factor. A
+   * sign-in of a login WITHOUT a factor where the organisation requires one stays limited to the enrolment
+   * (`mfaEnrolmentRequired`). True when the sign-in was ended.
+   */
+  private async endUnverified(
+    request: FastifyRequest,
+    loaded: NonNullable<Awaited<ReturnType<AuthenticationService['loadPerson']>>>,
+    s: { sessionId: string; tenantId: string; mfaVerifiedAt: Date | null },
+    client: 'browser' | 'mobile',
+  ): Promise<boolean> {
+    if (!loaded.user.mfa_enabled || s.mfaVerifiedAt !== null) return false;
+    await this.identityDb.tx((itx) =>
+      itx.session.updateMany({
+        where: { id: s.sessionId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      }),
+    );
+    await this.securityLog.record({
+      eventType: 'session_invalid',
+      tenantId: s.tenantId,
+      subject: loaded.user.id,
+      client: clientInfo(request),
+      detail: { reason: 'mfa-not-verified', client },
+    });
+    return true;
+  }
+
+  /**
+   * An invalid credential (unknown, revoked or expired API key, session cookie or phone token): logged at most once of
+   * a kind per address and minute, the rest summed into one row when the minute is over, and `429` once the address
+   * is over its limit (independent security review 2026-12-16, L1; {@link InvalidCredentialLimiter}). The caller then
+   * answers its `401`.
+   */
+  private async invalidCredential(
+    request: FastifyRequest,
+    event: Omit<Parameters<SecurityLogService['record']>[0], 'client'>,
+  ): Promise<void> {
+    const info = clientInfo(request);
+    const verdict = this.invalidCredentials.observe(info.ip, event.eventType);
+    for (const s of verdict.summaries) {
+      await this.securityLog.record({
+        eventType: s.kind as typeof event.eventType,
+        client: { ip: s.ip === 'unknown' ? null : s.ip, userAgent: null, host: null },
+        detail: { reason: 'aggregated', count: s.count, minute: s.minute.toISOString() },
+      });
+    }
+    if (verdict.log) await this.securityLog.record({ ...event, client: info });
+    if (verdict.throttled) {
+      throw new ApiProblem({
+        code: 'too-many-requests',
+        detail: 'Too many invalid credentials from this address. Try again later.',
+        headers: { 'Retry-After': String(verdict.retryAfter) },
+      });
+    }
   }
 
   private loadPerson(tenantId: string, userId: string) {
@@ -352,7 +435,7 @@ export class AuthenticationService {
       grants,
       permissions,
       mfaVerified: s.mfaVerified,
-      mfaEnrolmentRequired: mfaRequired(mfaPolicy, permissions) && !user.mfa_enabled,
+      mfaEnrolmentRequired: mfaRequired(mfaPolicy, grants) && !user.mfa_enabled,
       session: s.session,
       csrfToken: s.csrfToken,
     };
@@ -370,10 +453,9 @@ export class AuthenticationService {
     const equal =
       expected.length === presented.length && timingSafeEqual(expected, presented) && !!lookup;
     if (!lookup || !equal) {
-      await this.securityLog.record({
+      await this.invalidCredential(request, {
         eventType: 'api_key_invalid',
         subject: parsed?.[1],
-        client: info,
       });
       throw problem.unauthorized('The API key is not valid.');
     }
@@ -404,11 +486,10 @@ export class AuthenticationService {
       },
     );
     if (!loaded) {
-      await this.securityLog.record({
+      await this.invalidCredential(request, {
         eventType: 'api_key_invalid',
         tenantId: lookup.tenantId,
         subject: lookup.keyPrefix,
-        client: info,
         detail: { reason: 'revoked-expired-or-owner-inactive' },
       });
       throw problem.unauthorized('The API key is not valid.');

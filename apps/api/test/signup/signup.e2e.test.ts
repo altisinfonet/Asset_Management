@@ -527,6 +527,59 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
   });
 
   describe('signed in: Create an organisation', () => {
+    it('parallel "Create organisation" calls of one person make ONE Free organisation (security review 2026-12-16, M4)', async () => {
+      const home = await createTenant(app, tenancy, 'InAppRace');
+      const rs = await Promise.all(
+        Array.from({ length: 4 }, (_, i) =>
+          home.admin.post('/v1/auth/new-organisation', {
+            organisation_name: `Race School ${i}`,
+            plan: 'free',
+          }),
+        ),
+      );
+      const outcomes = rs.map((r) => `${r.status} ${r.body?.code ?? r.body?.status}`).sort();
+      expect(outcomes, JSON.stringify(outcomes)).toEqual([
+        '201 authenticated',
+        '403 second-free-organisation',
+        '403 second-free-organisation',
+        '403 second-free-organisation',
+      ]);
+      const plans = await ownerSql(
+        `select count(*)::int as n from identity.tenant_plan where signup_email = $1 and plan_key = 'free'`,
+        [home.adminEmail.toLowerCase()],
+      );
+      expect(plans.rows[0].n).toBe(1);
+    });
+
+    it('plus-addressing is one mailbox for the one-Free rule (review 2026-12-16, INFO 4), not for signing in', async () => {
+      const box = `plus-${uniq()}`;
+      const first = await createTenant(app, tenancy, 'PlusOne', {
+        adminEmail: `${box}+one@signup.example`,
+      });
+      const created = await first.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Plus One School',
+      });
+      expect(created.status, created.raw).toBe(201);
+      const second = await createTenant(app, tenancy, 'PlusTwo', {
+        adminEmail: `${box}+two@signup.example`,
+      });
+      const refused = await second.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Plus Two School',
+      });
+      expect([refused.status, refused.body.code]).toEqual([403, 'second-free-organisation']);
+      // ...and the plain address of the same mailbox too
+      const third = await createTenant(app, tenancy, 'PlusPlain', {
+        adminEmail: `${box}@signup.example`,
+      });
+      const plain = await third.admin.post('/v1/auth/new-organisation', {
+        organisation_name: 'Plain School',
+      });
+      expect([plain.status, plain.body.code]).toEqual([403, 'second-free-organisation']);
+      // signing in still tells the addresses apart
+      const login = await new Client(app).login(second.adminEmail, second.adminPassword);
+      expect(login.body.status).toBe('authenticated');
+    });
+
     it('creates an organisation with the same password and switches the session there; the old session ends', async () => {
       const home = await createTenant(app, tenancy, 'InAppHome');
       const step = await home.admin.get('/v1/auth/new-organisation');

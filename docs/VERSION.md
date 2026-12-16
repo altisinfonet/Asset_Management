@@ -165,6 +165,32 @@ The independent security review of 2026-12-16 (data input and output; AUDIT B.10
 - The address check of webhooks and the importer also refuses the IPv4-compatible and IPv4-translated IPv6 forms
   (`::/96`, `::ffff:0:0:0/96`). `pnpm audit --prod`: 5 moderate advisories in the phone's build tooling, not
   reachable, not changed (majors outside their parents' ranges; see the review).
+The independent security review of authentication and sessions of 2026-12-16 (AUDIT B.110; section 6b of
+[engineering/security-review-2026-12.md](engineering/security-review-2026-12.md)):
+
+- **High: two-step verification could be bypassed after enrolment.** In an organisation that requires it, somebody
+  with a person's password could sign in on a browser and a phone (limited to the setup) and keep them; once the real
+  person set up two-step verification, those sign-ins became full ones (the phone for up to 90 days). Now a sign-in
+  that never passed the second factor is refused while the login has one, and turning it on signs the person out
+  everywhere else.
+- **Lockouts held against parallel attempts.** Wrong passwords and codes sent at the same moment were all checked
+  before any was counted; now each attempt is counted before it is checked, so no burst gets more tries than the limit
+  (sign-in, second factor, switch of organisation, account deletion, re-authentication, operator sign-in).
+- **A disabled login stays disabled** when its person cancels their own account deletion; the Administrators are
+  notified of the cancellation.
+- **Operator console:** a stranger who knows an operator's email can no longer lock the operator out (counted per
+  address, like the tenant sign-in); organisations see a support operator's name, not their email address (the API's
+  `support.operator_email` is deprecated and always the team's support address).
+- **One Free organisation per person** holds against parallel "Create organisation" calls, and `name+tag@` addresses
+  count as the same mailbox for that rule (not for signing in).
+- **Invalid API keys, cookies and phone tokens** from one address are throttled (`429` over
+  `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE`, 120) and logged once a minute with a count instead of once each.
+- **Setting up two-step verification when the organisation requires it asks for the password again**; its email says
+  what to do if it was not you.
+- **Two-step verification "for Administrators" covers site Administrators** (an Administrator role at a location),
+  who could sign in with a password only (tenant-isolation review of the same day).
+- The local static servers: no open redirect through `--redirect-slash`; the website's server sends the security
+  headers (anti-framing, nosniff, HSTS over HTTPS), documented for the production edge (ADR 0002).
 
 ## 0.8.1 - 2026-12-15 - Four languages, the website's live prices, payments security fixes
 

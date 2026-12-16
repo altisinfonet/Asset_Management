@@ -135,7 +135,9 @@ describe('auth API against the mock contract', () => {
     expect(blocked.status).toBe(403);
     expect(blocked.code).toBe('mfa-enrolment-required');
 
-    const enrolment = await authApi.startMfaEnrolment();
+    const missing = await failure(authApi.startMfaEnrolment());
+    expect(missing.status).toBe(422);
+    const enrolment = await authApi.startMfaEnrolment(MOCK_PASSWORD);
     expect(enrolment.provisioning_uri).toMatch(/^otpauth:\/\/totp\//);
     expect(enrolment.secret).toBeTruthy();
     const wrong = await failure(authApi.confirmMfaEnrolment('000000'));
@@ -150,7 +152,7 @@ describe('auth API against the mock contract', () => {
       email: MOCK_ACCOUNTS.mfaRequired,
       password: MOCK_PASSWORD,
     });
-    await authApi.startMfaEnrolment();
+    await authApi.startMfaEnrolment(MOCK_PASSWORD);
     const done = await authApi.confirmMfaEnrolment(MOCK_TOTP_CODE);
     expect(done.recovery_codes).toHaveLength(10);
     // The confirm response carries the rotated CSRF token, which the client stored.

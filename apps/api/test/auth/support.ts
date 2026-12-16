@@ -314,8 +314,10 @@ export async function createUser(
  */
 export async function enrolMfa(
   client: Client,
+  /** The current password: required when the session is limited (security review 2026-12-16, L2). */
+  password?: string,
 ): Promise<{ secret: Uint8Array; recoveryCodes: string[]; enrolStep: number }> {
-  const enrol = await client.post('/v1/auth/mfa/enrol', {});
+  const enrol = await client.post('/v1/auth/mfa/enrol', password === undefined ? {} : { password });
   if (enrol.status !== 200) throw new Error(`enrol failed ${enrol.status} ${enrol.raw}`);
   const secret = base32Decode(enrol.body.secret);
   const enrolStep = totpStep(Date.now());

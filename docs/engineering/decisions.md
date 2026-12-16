@@ -1811,7 +1811,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     `401 invalid-credentials` after one password verification of equal cost. A code's time step is accepted once
     (replay). Throttling as the tenant sign-in (`LOGIN_MAX_FAILURES_PER_ACCOUNT` per email since its last success,
     `LOGIN_MAX_FAILURES_PER_IP` per IP, both in `AUTH_THROTTLE_WINDOW_MINUTES`), counted from the operator audit log
-    where every attempt is written; no separate counter table. The breached-password check does not apply: the password
+    where every attempt is written; no separate counter table (amended 2026-12-16: per address, in the sign-in pool's
+    throttle table, see ED-68). The breached-password check does not apply: the password
     is generated (it is still passed through the policy by the CLI).
   - **Session.** Its own table (`identity.operator_session`, token hash only), its own cookie `__Host-at_operator`
     (`at_operator` with `SESSION_COOKIE_SECURE=false`), `SameSite=Strict`, 15 minutes idle and 4 hours absolute
@@ -2719,6 +2720,29 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     address shares the per-address 30 as before. A client that created company grants gets a 422 (none known; the web
     never did). Users who chose a password like `abcabcabcabc` keep it until they change it. Contract: descriptions
     and `PasswordPolicy.rejection_codes` only.
+- **Amendment 2026-12-16 (independent security review, authentication and sessions; AUDIT B.110).**
+  - **Reserve, then check.** Every lockout counter is taken before the secret is checked, in one transaction under a
+    per-bucket advisory lock (`ThrottleService.attempt`); a success hands the attempt back. Parallel guesses no longer
+    get past the limit (the counters, limits and answers are unchanged).
+  - **Operator sign-in now per address too** (reverses "left as it is" above): a stranger who knows an operator's email
+    locked the console for that operator from any address. The operator sign-in uses the tenant sign-in's three
+    counters (per email AND address 5, per email from all addresses 50, per address 30, in `identity.auth_throttle`
+    under `operator-login:` buckets) plus a fourth that only the password holder can fill: wrong codes after the right
+    password, 5 per email from any address. The operator audit log still records every attempt; it is no longer the
+    counter.
+  - **MFA after enrolment.** A sign-in that never passed the second factor is refused while the login has one, and
+    confirming an enrolment ends the person's other sign-ins; the first enrolment on a limited session asks for the
+    password (guide 07). The "admins" MFA policy counts role assignments at a location too (tenant-isolation review of
+    the same day).
+  - **One Free organisation per mailbox.** The one-Free rule (decision 30) compares the email without plus-addressing
+    (`a+1@x` is `a@x`); sign-in and everything else keep the email as typed. The rule and the daily limit per email are
+    checked and the organisation created one call at a time per email (`ThrottleService.lease`, up to 30 s of waiting,
+    then `429`). A unique index on `tenant_plan(signup_email) where plan_key = 'free'` was considered and NOT added: the
+    operator's Plan action can put an organisation created by a PAID sign-up on Free and keeps its `signup_email`, so
+    a person with two Free rows is legitimate data the index would refuse (the operator's action would fail).
+  - **Consequences.** A burst of attempts gets `429` sooner; an office behind one address shares the same counters as
+    before. Operators locked out by a stranger before are not any more. An attacker's password-only sign-ins end when
+    the real person enrols. Contract: additive (an optional request body, a deprecated member).
 
 ## ED-69. Bug report 2026-12-04, web screens: the list's address, its layout, and what the palette offers
 

@@ -82,7 +82,7 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy `camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")`
+		Permissions-Policy `camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://buy.paddle.com" "https://sandbox-buy.paddle.com")`
 		Cross-Origin-Opener-Policy same-origin-allow-popups
 		# script-src with per-page build-time hashes is deferred (architecture section 9)
 		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in"

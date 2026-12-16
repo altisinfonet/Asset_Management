@@ -5165,3 +5165,116 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     country alone (VPNs, travel); asking the provider for the card's country before the payment (none of ours reports
     it then). To be confirmed by the chartered accountant (FOUNDER-TODO). Details:
     [payments.md](payments.md) section 6b. AUDIT B.114.
+
+## ED-89. Paddle (Paddle Billing) as the Merchant of Record for customers outside India: an externally billed subscription that follows Paddle's webhooks
+
+- **Context** (plan decision 37, INTERNATIONAL-PLAN step 4, sections 2.3 and 2.4; founder 2026-12-16; unreleased, in
+  0.8.4, AUDIT B.116). Outside India a **Merchant of Record** sells to the customer on our behalf: it charges the
+  customer's VAT or sales tax, files it and issues the invoice. Paddle is the first one (Stripe stays "Coming soon":
+  it would make us the seller, INTERNATIONAL-PLAN 2.4). ED-85's engine owns the subscription and charges a saved
+  mandate; a Merchant of Record runs the subscription itself. Built without credentials (the client cannot open a
+  Paddle account yet): from Paddle Billing's current API reference (developer.paddle.com, read 2026-12-16, API version
+  1), a fake Paddle server answering its documented shapes, and an opt-in sandbox check.
+- **Decision.**
+  - **The kind `paddle`, a Merchant of Record** (`MERCHANT_OF_RECORD_KINDS`, `adapters/paddle.ts`,
+    `billing/paddle/`). Credentials: the **client-side token** as the public key id (`test_...` sandbox, `live_...`
+    production: it sets the mode; "Limited to opening checkouts"), the **API key** (`api_key`, Bearer,
+    `pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and the notification destination's **secret key**
+    (`webhook_secret`, `pdl_ntfset_...`), encrypted like every provider secret. Base URL by mode:
+    `https://sandbox-api.paddle.com` or `https://api.paddle.com`, header `Paddle-Version: 1`
+    (https://developer.paddle.com/api-reference/about/authentication, /versioning). Test connection: `GET /event-types`.
+  - **Prices: non-catalog prices on each transaction, products prepared once.** Paddle's catalog prices carry one
+    base price plus per-COUNTRY overrides, while ours is a list per CURRENCY (ED-88). Paddle lets a transaction carry
+    a non-catalog price ("Charge for an item without adding it to your product catalog by passing price or product
+    attributes", https://developer.paddle.com/build/transactions/bill-create-custom-items-prices-products), so each
+    checkout sends our price list's amount in its currency (`unit_price`, `billing_cycle` month or year, `tax_mode:
+    external`: our prices are before tax, Paddle adds the local tax) for the plan's PRODUCT. The two products (Starter,
+    Pro; tax category `saas` by default, a setting) are found by our `custom_data.asset_tracker_plan` or created by the
+    operator's **Test connection**, and kept in the provider's settings (`product_ids`). Nothing to synchronise when a
+    price changes; a change of plan needs the product ("Non-catalog price for an existing product",
+    https://developer.paddle.com/api-reference/subscriptions/update-subscription).
+  - **Checkout.** `POST /transactions` with the item, `currency_code`, `collection_mode: automatic` and OUR references
+    in `custom_data` (`at_subscription`, `at_payment`; "If a transaction is for recurring items, custom data is copied
+    to the related subscription", https://developer.paddle.com/paddlejs/methods/paddle-checkout-open). No customer or
+    address: the transaction is `draft` and Paddle's checkout collects them
+    (https://developer.paddle.com/api-reference/transactions/create-transaction). The API answers the transaction as
+    `order_id`, the client-side token as `key_id` and `environment`; the web loads Paddle.js
+    (`https://cdn.paddle.com/paddle/v2/paddle.js`), `Paddle.Environment.set('sandbox')` for a test account,
+    `Paddle.Initialize({ token })`, `Paddle.Checkout.open({ transactionId })` (overlay); after `checkout.completed`
+    it confirms with our checkout id. Verification fetches the transaction (`include=address`): `paid` or
+    `completed`, our currency, the `subtotal` = our amount before tax.
+  - **Our records.** The subscription is `billed_externally` (migration 0870): our renewal job never charges it
+    (`next_charge_at` null), the scheduler gives Paddle's renewal 24 hours after the period end before our grace
+    starts, and no GST invoice of ours is issued for its payments. Paddle's subscription id (`sub_...`, created when
+    the transaction completes) is its "mandate" token. Each payment keeps Paddle's invoice number, its total with
+    Paddle's tax (`provider_amount_total`) and the customer's country Paddle collected (`payer_country`).
+  - **Renewals, dunning and cancellation follow Paddle.** Webhooks (signed, the event id once per provider, the state
+    always FETCHED): `transaction.completed` / `.paid` of a renewal (no payment of ours yet) is recorded as the renewal
+    payment of the period Paddle bills (`billing_period`), then marked paid like any payment (the period moves, the plan
+    row); `transaction.payment_failed` records nothing (Paddle retries); `subscription.past_due` starts our grace (as
+    our own unpaid period end: the Administrators' notice, the mail); `subscription.canceled` / `.paused` or a scheduled
+    cancellation or pause ends ours at the period end (Free after the grace, ED-77's rule); a cancellation removed at
+    Paddle is removed here; in the grace ours runs out whatever Paddle does; when the grace lapses, Paddle's
+    subscription is cancelled at once (it must not collect for a plan that is Free). Cancel from our page calls
+    `POST /subscriptions/{id}/cancel` with `effective_from: next_billing_period` FIRST (a refusal or an outage: `502`,
+    nothing changed). "Approve your renewal" and "Pay now" do not apply: after a failed renewal the plan page links
+    Paddle's page to update the payment method (`management_urls.update_payment_method`, fetched each time).
+  - **Change of plan** on a live Paddle subscription changes the SAME subscription: `PATCH /subscriptions/{id}` with
+    the complete item list (our price in its currency for the new plan's product) and `proration_billing_mode:
+    prorated_next_billing_period`: Paddle works out the difference now and bills it with the next renewal, so nothing
+    can fail now; ours and the plan row change at once. Refused while past due (Paddle: "You can't update a
+    subscription that's past_due") and when it ends at the period end. A customer who leaves Paddle (another provider
+    or currency) buys anew, which replaces the Paddle subscription (cancelled at once) as for every provider.
+  - **Refunds** by the operator are Paddle adjustments (`POST /adjustments`, `action: refund`,
+    https://developer.paddle.com/api-reference/adjustments/create-adjustment): the whole payment `type: full` (Paddle
+    gives back the grand total, its tax included); a part `type: partial` on the line item with its tax in proportion
+    (our amount x grand total / subtotal). "Must be approved by Paddle in most cases": `pending` until
+    `adjustment.updated` says `approved` (processed) or `rejected` (failed, the amount released). Paddle issues the
+    credit note; none of ours.
+  - **Invoices.** `GET /v1/plan/invoices` lists Paddle's invoices beside ours (`issuer: paddle`: its number, its total
+    with tax, our price before tax, our GST columns 0, `supply_type` `export`: for us the sale to the Merchant of
+    Record is an export of services). Its PDF is fetched through our API (`GET /transactions/{id}/invoice`, a link that
+    "expires after an hour", downloaded at once), so the web downloads it like ours.
+  - **Webhook signature** (https://developer.paddle.com/webhooks/signature-verification): `Paddle-Signature:
+    ts=...;h1=...`, `h1` the hex HMAC-SHA256 of `ts:raw body` under the secret key, compared in constant time; any
+    `h1` may match (secret rotation). `ts` within **5 minutes** of our clock: Paddle's SDKs default to 5 seconds; we
+    allow clock skew because a replay inside the window is harmless (the event id is recorded once, the state fetched).
+  - **Routing and India.** Paddle's currencies are its supported list WITHOUT INR (32; "Currencies accepted" defaults
+    to USD, EUR, GBP). For a paying country outside India it is offered FIRST (preselected); in India never. A customer
+    the evidence already places in India (the billing country, the client address's country, the card country of the
+    organisation's last payment) is refused before anything is recorded (`409 payment-location-mismatch`, "Nothing was
+    charged"). After the payment, Paddle's collected country is evidence like the billing country (ED-88 amendment,
+    payments.md 6b): India refuses the payment, refunds it in full through Paddle and ends Paddle's subscription at once;
+    the plan page says why.
+- **Rationale.** A Merchant of Record exists so that we never register for VAT or sales tax abroad; letting it run the
+  subscription (instead of charging a token ourselves) is how Paddle works and keeps its tax, invoices and dunning
+  consistent. Following its webhooks with the state fetched each time is the engine's existing rule (ED-85) and makes
+  late, repeated and out-of-order deliveries harmless ("We can't guarantee the order of delivery",
+  https://developer.paddle.com/webhooks/about/respond-to-webhooks). Non-catalog prices keep ONE price list (ED-88)
+  without a per-currency catalogue sync.
+- **Rejected.** A catalog price per plan, period and currency synchronised by an operator action (Paddle's overrides
+  are per country, not per currency; a sync job could drift from the list); charging Paddle-saved payment methods from
+  our scheduler (Paddle renews itself; we would be the seller again); Paddle's own invoice numbers in our GST series
+  (they are its invoices); immediate proration (`prorated_immediately` creates a charge that can fail mid-change).
+- **Consequences.** Migration 0870 (expand-only: the kind in five checks and the plan row's, three nullable columns,
+  one with a constant default). Contract additive (block `[PADDLE]`): the kind `paddle` in every enum of provider
+  kinds, `CardSubscription.merchant_of_record` and its `update_payment_url`, `PlanInvoice.issuer`, the provider
+  settings `tax_category` and `product_ids` (Paddle only), `502` on Cancel. Setting `PADDLE_API_BASE_URL` (tests and
+  the fake only). Web: the Paddle.js overlay, the plan page's Paddle lines and invoice marks, the operator's Paddle
+  fields (texts in six languages); the edge's `payment=` permission for Paddle's checkout frames. Tests: unit
+  `billing/paddle/paddle.test.ts` on Paddle-shaped fixtures; e2e `test/billing/paddle.e2e.test.ts` against
+  `test/support/fake-paddle.ts`; `scripts/paddle-live-test.mjs` (opt-in, sandbox keys from the environment).
+- **Not verified until the sandbox exists** (FOUNDER-TODO): that a transaction with a non-catalog price and a product
+  id is accepted as sent and its subscription renews at that price; `tax_mode: external` on a non-catalog price;
+  that an API-created transaction's `custom_data` is copied to the subscription (documented for Paddle.js checkouts);
+  the exact `payments[].method_details` shape; that the transaction answers `subscription_id` when it completes (the
+  `subscription.created` event links it otherwise); Paddle.js's hosts for a future script policy; the partial
+  adjustment amount (tax included or not); the error code of cancelling a cancelled subscription (we fetch first).
+- **Founder questions** (each with a recommendation; built as recommended):
+  1. **Proration** of a plan change: Paddle's `prorated_next_billing_period`. Recommendation: keep (nothing charged
+     mid-change; an upgrade is billed with the next renewal).
+  2. **Webhook tolerance** 5 minutes. Recommendation: keep.
+  3. **Tax category** `saas`. Recommendation: confirm it is enabled on the Paddle account (else choose `standard`).
+  4. **Version**: INTERNATIONAL-PLAN step 4 named 0.9.0; this is built as unreleased in 0.8.4. Recommendation: release
+     it as 0.9.0 once the sandbox check passed.
+- **Milestone.** International plan step 4 (unreleased, in 0.8.4).

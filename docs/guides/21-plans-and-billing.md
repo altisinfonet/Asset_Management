@@ -128,7 +128,7 @@ You cannot move to a plan that allows fewer active assets than you use: retire o
 ### Paying online
 
 Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay**, **Cashfree**
-or **PayU**, Indian payment companies). Where more than one takes payments for your country and currency, you choose
+or **PayU**, Indian payment companies; outside India **Paddle**, see [Paying from outside India through Paddle](#paying-from-outside-india-through-paddle)). Where more than one takes payments for your country and currency, you choose
 one (since 0.8.0, see [Choose the payment company](#choose-the-payment-company)); otherwise there is nothing to choose. We never see or keep your card details:
 you type them into the payment company's own window or page. **Your subscription, its renewals and your invoices are
 ours** (since 0.7.0).
@@ -300,7 +300,8 @@ Kenya paid for by its head office in the United Kingdom.
   where it is published; **Other tax ID** takes any text up to 50 characters. Schools and people without one choose
   **No tax ID**.
 - **GST and payers outside India** (since 0.8.1): see [GST and payments from outside India](#gst-and-payments-from-outside-india).
-  Your own country's VAT or sales tax is not added by us.
+  Your own country's VAT or sales tax is not added by us; when you pay through **Paddle** (outside India, since 0.8.4),
+  Paddle adds it and issues the invoice.
 
 | Payer | What the form asks |
 | --- | --- |
@@ -329,7 +330,8 @@ in India or in another country. A country typed into a form cannot prove that, s
 
 For a billing country outside India, **Billing details** says the same in one line (since 0.8.2): "GST is added when
 you pay with a card or UPI from India. If you pay with a card issued outside India, the invoice is an export of services
-without GST. Your own sales tax or VAT is not added."
+without GST. Your own sales tax or VAT is not added." Since 0.8.4 its last sentence reads: "If you pay through Paddle,
+Paddle adds your local VAT or sales tax and issues the invoice."
 
 ### An Indian card pays in rupees with GST (since 0.8.3)
 
@@ -359,6 +361,34 @@ again (in rupees with GST), or approve the renewal with a card issued outside In
 in another currency is refunded in full, like a first payment.
 
 We keep the countries we saw with each payment and on its invoice, as the tax rules require.
+
+## Paying from outside India through Paddle
+
+(Since 0.8.4.) Outside India the plan can be paid through **Paddle**, a company that sells our plans on our behalf in
+your country (a "Merchant of Record"). When your billing country is outside India and Paddle is offered, it is listed
+first under **Pay with**.
+
+- **Your price and your tax.** The plans show our price in your currency **before tax**. In Paddle's payment window
+  Paddle adds your country's **VAT or sales tax** (or none, where none applies; with a valid VAT number a business may
+  pay none) and shows the total before you pay.
+- **Paying.** Choose a plan: Paddle's window opens over the page. Enter your email, your country (and postcode where
+  asked) and pay by card or the other ways Paddle offers. When it closes, the plan changes within a few seconds. If you
+  close the window without paying, nothing changes.
+- **Invoices.** Paddle issues your invoice, with your local tax, and emails it to you. It is also listed under
+  **Invoices** marked **Issued by Paddle**; **Download PDF** gets Paddle's invoice. There is no GST invoice from us for
+  these payments.
+- **Renewals.** Paddle renews the plan on the same day each month or year with the card you used. If a renewal fails,
+  Paddle tries again and the plan page shows **Update payment method**, which opens Paddle's page for a new card; your
+  plan keeps working for 7 days after the period ends, then the Free limits apply until a payment goes through.
+  **Approve your renewal** and **Pay now** are not used with Paddle.
+- **Change plan.** Choosing another plan or billing period changes your Paddle subscription at once; Paddle works out
+  the difference for the rest of the period and adds it to (or takes it off) your next renewal.
+- **Cancel subscription** stops Paddle's renewals: the plan stays until the end of the period you paid for, then Free.
+- **Refunds** are made through Paddle; Paddle sends the credit note.
+- **India.** Paddle is not offered in India. If your billing details, your internet connection or the card of your last
+  payment are from India, the plan page says so and nothing is charged: set India in **Billing details** and pay in
+  rupees with GST. If Paddle's window collects an address in India, the payment is refunded in full and the page says
+  why.
 
 ## If something goes wrong
 

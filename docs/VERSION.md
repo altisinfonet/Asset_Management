@@ -44,6 +44,43 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.4)
+
+### Added
+
+- **Paddle as the Merchant of Record for customers outside India** (INTERNATIONAL-PLAN step 4, plan decision 37,
+  ED-89, AUDIT B.116, migration 0870; built without a Paddle account: the client's sandbox check is pending,
+  FOUNDER-TODO). Paddle sells our plans to customers outside India: it adds and files their VAT or sales tax, renews
+  and retries the subscription, and issues the invoice.
+  - Operator console: **Add provider > Paddle** (client-side token, API key, notification secret, tax category; the
+    environment from the token). **Test connection** also prepares Paddle's Starter and Pro products once.
+    **Currencies accepted**: USD, EUR and GBP when not set, any of Paddle's currencies, never INR. **Refund...** of a
+    Paddle payment is a Paddle adjustment (pending until Paddle approves it; Paddle issues the credit note).
+  - Plan and billing: for a paying country outside India Paddle is offered first. The checkout is Paddle's overlay
+    (Paddle.js) for a Paddle transaction at our price list's price (no price sync: a non-catalog price per checkout);
+    Paddle shows the local tax on top. A Paddle subscription says Paddle bills it; **Update payment method** (Paddle's
+    page) after a failed renewal; Cancel and Change plan go through Paddle (a change is prorated by Paddle with the next
+    renewal); Paddle's invoices are listed as **Issued by Paddle** and download through our API. Texts in en, hi, es,
+    fr, de, ar.
+  - Our subscription follows Paddle's webhooks (`Paddle-Signature` checked, the state always fetched): a renewal
+    moves the period, past due starts the grace, a cancellation or pause ends it at the period end, and Paddle's
+    subscription is cancelled when our grace lapses. Our renewal job never charges a Paddle subscription and no GST
+    invoice of ours is issued for its payments.
+  - A customer in India never buys through Paddle: refused before paying when the billing country, the connection's
+    country or the card of the last payment says India (`409 payment-location-mismatch`, nothing charged); refunded in
+    full through Paddle (its subscription ended) when Paddle's checkout collected an address in India.
+  - API (additive): the provider kind `paddle`, `subscription.merchant_of_record`, `update_payment_url` filled for a
+    Paddle subscription after a failed renewal, `issuer` on the invoices, the provider settings `tax_category` and
+    `product_ids` (Paddle only), `502` on Cancel subscription. The opt-in sandbox check
+    `apps/api/scripts/paddle-live-test.mjs`.
+
+### Changed
+
+- Billing details, a payer outside India: the last sentence now reads "If you pay through Paddle, Paddle adds your
+  local VAT or sales tax and issues the invoice." (was "Your own sales tax or VAT is not added."), in the six languages.
+- The edge's `Permissions-Policy` `payment=` also allows Paddle's checkout frames (`https://buy.paddle.com`,
+  `https://sandbox-buy.paddle.com`).
+
 ## 0.8.3 - 2026-12-16 - The documentation site, the customer's location from evidence
 
 ### Added

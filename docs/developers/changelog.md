@@ -10,6 +10,28 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.4) - Paddle, the Merchant of Record outside India
+
+369 operations (none added). All changes are additive.
+
+- **Added:** the payment provider kind `paddle` in every list of provider kinds (`ProviderCheckout.provider`,
+  `CardSubscription.provider`, `OrganisationPlan.payment_provider`, `PaymentProviderOption.kind`, the operator's
+  providers). Paddle is a Merchant of Record: its checkout answers `order_id` (a Paddle transaction `txn_...` to open
+  with Paddle.js), `key_id` (Paddle's client-side token) and `environment`; confirm with `checkout_id` after
+  Paddle.js's `checkout.completed`.
+- **Added:** `merchant_of_record` (`paddle` or `null`) on `CardSubscription`; `update_payment_url` (deprecated since
+  0.7.0 and always `null` until now) is Paddle's page to update the payment method of a Paddle subscription whose
+  renewal failed.
+- **Added:** `issuer` (`asset_tracker` or `paddle`) on `PlanInvoice` (`GET /v1/plan/invoices`, which now also lists
+  Paddle's invoices; `GET /v1/plan/invoices/{id}/pdf` downloads them, `502` when Paddle cannot be reached).
+- **Added:** `502 payment-provider-error` on `POST /v1/plan/subscription/cancel` (a Paddle subscription is cancelled at
+  Paddle first).
+- **Added (operator):** `settings.tax_category` and `settings.product_ids` of a Paddle provider; Paddle's secrets
+  `api_key` and `webhook_secret`.
+- **Changed (behaviour):** `POST /v1/plan/checkout` on a live Paddle subscription changes the plan at Paddle and answers
+  the plan without `checkout`; through Paddle, a customer the evidence places in India gets `409
+  payment-location-mismatch` before anything is charged.
+
 ## 0.8.3 - 2026-12-16 - The customer's location from evidence
 
 369 operations (none added). All changes are additive; a payment that was taken before is now refused in one case.

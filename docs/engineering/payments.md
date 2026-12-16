@@ -6,7 +6,9 @@ for a refund); plans, prices, subscriptions, renewals, dunning, the grace and th
 `apps/api/src/billing/` (engine `engine.service.ts`, providers and routing `providers.service.ts`, adapters
 `adapters/`, prices `prices.ts` (the shapes in `catalogue.ts`), GST `gst.ts`, invoices `invoices.ts`), operator side
 `apps/api/src/operator/operator-payments.*`. Razorpay specifics: [razorpay.md](razorpay.md); Cashfree (0.7.1):
-[section 9](#9-cashfree-071); PayU (0.7.1): [section 10](#10-payu-india-071-ed-85-phase-2) below.
+[section 9](#9-cashfree-071); PayU (0.7.1): [section 10](#10-payu-india-071-ed-85-phase-2) below. **The exception since
+0.8.4 (ED-89): Paddle**, a Merchant of Record for customers outside India, sells, renews, retries and invoices itself;
+our subscription follows it ([section 11](#11-paddle-the-merchant-of-record-outside-india-084-ed-89)).
 
 ## 1. Providers
 
@@ -15,6 +17,7 @@ for a refund); plans, prices, subscriptions, renewals, dunning, the grace and th
 | `razorpay` | built (recurring payments) | key id (public), `key_secret`, `webhook_secret` |
 | `cashfree` | built in 0.7.1 (Subscriptions, ON_DEMAND plan; [section 9](#9-cashfree-071)) | app id (public), `secret_key` (also signs the webhooks); the mode chosen (test = sandbox) |
 | `payu` | built in 0.7.1 (standing instructions, hosted checkout; [section 10](#10-payu-india-071-ed-85-phase-2)) | merchant key (public), `salt`; the mode chosen (test = test.payu.in) |
+| `paddle` | built in 0.8.4, a **Merchant of Record** outside India ([section 11](#11-paddle-the-merchant-of-record-outside-india-084-ed-89)) | client-side token (public), `api_key`, `webhook_secret` (the notification secret); the mode from the token (`test_` sandbox, `live_` production) |
 | `fake` | development and tests only (refused in production) | `webhook_secret` |
 | `stripe` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
 
@@ -111,6 +114,7 @@ documentation (read 2026-12-16):
 | `razorpay` | any of its international currencies, cards only, once **International payments** is activated on the account; UPI AutoPay and e-mandates INR only | Razorpay Subscriptions FAQ, settings: "Enable this to accept recurring payments via cards for your subscriptions in any of our supported international currencies", UPI and eMandate: "Only INR is supported", "Only card payments support international currencies" ([razorpay.com/docs/build/llm-docs/payments/subscriptions/faqs.md](https://razorpay.com/docs/build/llm-docs/payments/subscriptions/faqs.md)); activation under Account & Settings, International payments ([razorpay.com/docs/payments/international-payments](https://razorpay.com/docs/payments/international-payments/)) |
 | `cashfree` | INR | Subscriptions plans are created with `plan_currency` INR in every example and their limits are in rupees; international cards are accepted for standing instructions but the plan is in INR ([cashfree.com/docs/payments/subscription/payment-modes](https://www.cashfree.com/docs/payments/subscription/payment-modes.md), [create a plan](https://www.cashfree.com/docs/api-reference/payments/latest/subscription/plans/create)); no non-INR subscription currency is documented |
 | `payu` | INR | "SI on International Cards", current scope: "Card Issuer is Non-Indian, Merchant is registered in India, and Transaction currency is INR" ([docs.payu.in/docs/international-cards-integration-recurring-payments](https://docs.payu.in/docs/international-cards-integration-recurring-payments)); the adapter refused other currencies already |
+| `paddle` | its 33 supported currencies except INR (USD, EUR, GBP when not set); never offered in India | the `currency_code` enum of [create a transaction](https://developer.paddle.com/api-reference/transactions/create-transaction) and [supported currencies](https://developer.paddle.com/concepts/sell/supported-currencies); INR excluded by ED-89 (a customer in India pays our GST invoice). Also XBA, never a customer's currency: the paddle e2e suite's stand-in |
 | `fake` | any | development and tests |
 | `stripe` | any | phase 2, not built |
 
@@ -481,7 +485,9 @@ provider, an approval through another provider, Create an organisation; it price
 its own test countries, so the suites running beside it keep paying INR),
 `apps/api/test/billing/cashfree.e2e.test.ts` (Cashfree against `test/support/fake-cashfree.ts`),
 `apps/api/test/billing/payu.e2e.test.ts` (PayU against `test/support/fake-payu.ts`), `apps/api/test/billing/payments-review.e2e.test.ts` (0.8.1, AUDIT B.103: the security review's regression tests and the GST rule of a payment), `apps/api/test/billing/public-prices.e2e.test.ts` (0.8.1, AUDIT B.105: the public price list, the currency of a country as the checkout's, cache headers and ETag, CORS, the per-address limit; it prices only XBB and its own countries) and unit `public-prices.test.ts`, `apps/api/test/billing/plan-currency.e2e.test.ts` (0.8.2, AUDIT B.112: the reason of the currency, the tax note, card only and `upi` refused outside INR, Currencies accepted and a provider skipped for a currency it does not take, no payment option on a console-only server; it prices only XBC and its own countries XJ, XK, XL; since 0.8.3 its provider reports no card country), `apps/api/test/billing/payment-location.e2e.test.ts` (0.8.3, AUDIT B.114, section 6b: with `IP_COUNTRY_DB` set to the fixture `ip-country.fixture.csv`, whose RFC 5737 documentation addresses are India and the United States; an Indian card outside INR refunded in full with no invoice, nothing activated and `409 payment-location-mismatch`, then `location_refusal`, the audit with the evidence, the operator's refused payment and funnel count, and after India in Billing details the same card pays in INR with GST and the notice is gone; no card country and an Indian address refused; a foreign card outside INR an export with the evidence on the invoice; no card country with billing and address abroad an export; INR with an Indian card pays GST; INR with a foreign card gets the GST back with a note of the Indian billing country; UPI is Indian; INR with no card country and disagreeing billing and address stays India with the mismatch noted; a saved Indian card on a non-INR subscription turns the renewal into an approval with the mail's reason and `location_action`, and approving with the same card is refused and refunded; it prices only XBD and its own country), unit `location.test.ts` (0.8.3: the decision table and the IP database); unit tests `engine.test.ts` (0.8.2: methods and providers by currency), `prices.test.ts` (currency resolution, notice timing, the provider chosen),
-`razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures). The engine's `runRenewals(now, { only })` scopes a
+`razorpay/razorpay.test.ts`, `cashfree/cashfree.test.ts`, `payu/payu.test.ts` (recorded fixtures), and since 0.8.4
+`apps/api/test/billing/paddle.e2e.test.ts` (Paddle against `test/support/fake-paddle.ts`, [section 11](#11-paddle-the-merchant-of-record-outside-india-084-ed-89);
+it prices only XBA and its own country XD) with unit `paddle/paddle.test.ts`. The engine's `runRenewals(now, { only })` scopes a
 test's run to its own subscriptions (the e2e files share a database). Suites that add providers route only their own
 test country (`BILLING_DEFAULT_COUNTRY`) and disable or remove them afterwards.
 
@@ -664,3 +670,179 @@ a flipped hash is refused, the reverse hash both ways, and PayU's answers to a p
 revoke for unknown ids (refused by PayU, not by the hash). Run on 2026-12-14 against PayU's public test merchant:
 9 of 9. Not covered without a real test account and a payment by hand: the answer PayU posts back after a real
 payment (whether `si_details` changes the reverse hash: the docs say not), a real mandate, a debit, a webhook.
+
+## 11. Paddle, the Merchant of Record outside India (0.8.4, ED-89)
+
+Code: `apps/api/src/billing/adapters/paddle.ts` (the adapter), `billing/paddle/paddle-api.ts` (Paddle's REST API over
+the outbound client), `billing/paddle/signatures.ts` (the webhook signature), the engine's Merchant of Record paths
+(`engine.service.ts`: `externalPayment`, `followExternalSubscription`, `changeExternal`, `externalInvoices`); web
+`apps/web/src/lib/plan/paddle-checkout.ts`. Sources: Paddle Billing's API reference and guides at
+[developer.paddle.com](https://developer.paddle.com/api-reference/overview), API version 1, read 2026-12-16 (each link
+below).
+
+**The model: an externally billed subscription.** Razorpay, Cashfree and PayU only take money: our engine charges the
+saved mandate and we issue the GST invoice. **Paddle is a Merchant of Record**: Paddle sells to the customer, runs the
+subscription (renewals, retries, cancellation), charges and files the customer's VAT or sales tax, and issues the
+invoice. So a Paddle subscription of ours is `billed_externally` (migration 0870):
+
+| | Our providers (India) | Paddle (outside India) |
+| --- | --- | --- |
+| Who sells | We do | Paddle |
+| Renewals | our hourly job charges the mandate | Paddle; we record its `transaction.completed` (our job never charges; `next_charge_at` null) |
+| Failed renewal | our retries, then the grace | Paddle retries; its `subscription.past_due` starts our grace |
+| Invoice | our GST tax invoice | Paddle's (with the local tax); listed with ours, `issuer: paddle` |
+| Refund | through the provider, our credit note | a Paddle adjustment, Paddle's credit note |
+| Cancel, change plan | ours | through Paddle's subscription API, then ours |
+
+**Credentials** (Payment providers > Add provider > Paddle): the **client-side token** (public: Paddle.js opens the
+checkout with it; "Limited to opening checkouts, previewing prices, and previewing transactions"; `test_...` in the
+sandbox, `live_...` in production: it sets the mode), the **API key** (secret, `pdl_sdbx_apikey_...` /
+`pdl_live_apikey_...`, sent as `Authorization: Bearer`, [authentication](https://developer.paddle.com/api-reference/about/authentication))
+and the **notification secret** (secret, the notification destination's `pdl_ntfset_...` key). Base URL by mode:
+`https://sandbox-api.paddle.com` or `https://api.paddle.com`, `Paddle-Version: 1`
+([versioning](https://developer.paddle.com/api-reference/about/versioning)). Errors read
+`{ error: { type, code, detail } }` ([errors](https://developer.paddle.com/api-reference/about/errors)); a 4xx shows
+Paddle's `detail` to the operator only. **Test connection**: `GET /event-types`, then the two **products** of our plans
+(Starter, Pro): found by our `custom_data.asset_tracker_plan` or created once (`POST /products`, tax category `saas`
+unless the operator chose another, [create a product](https://developer.paddle.com/api-reference/products/create-product):
+"Selected tax category must be enabled on your Paddle account"); their ids are kept in the provider's settings
+(`product_ids`, shown in the console).
+
+**Prices: no catalog sync.** Each checkout's transaction carries our price list's price as a **non-catalog price**
+("Charge for an item without adding it to your product catalog by passing price or product attributes",
+[bill for custom items](https://developer.paddle.com/build/transactions/bill-create-custom-items-prices-products)):
+`unit_price` (our amount in minor units, our currency), `billing_cycle` (month or year), `tax_mode: external` (our
+prices are before tax: Paddle adds the customer's tax), `product_id` of the plan. A price change in the console applies
+to the next checkout at once. Paddle's catalog prices (one base price plus overrides per country) would need a sync job
+per currency; rejected.
+
+**Routing.** Paddle takes its supported currencies except INR ("Currencies accepted": USD, EUR, GBP when not set; up to
+its 32 others). For a paying country outside India Paddle is offered **first** (preselected) when the availability list
+offers it; in India never.
+
+**Checkout** ([create a transaction](https://developer.paddle.com/api-reference/transactions/create-transaction),
+[Paddle.Checkout.open](https://developer.paddle.com/paddlejs/methods/paddle-checkout-open)):
+
+1. Before anything is recorded, a customer the evidence already places in India is refused (`409
+   payment-location-mismatch`, "Nothing was charged"): the billing country India, the client address's country India
+   (`IP_COUNTRY_DB`, section 6b), or the organisation's last payment made with a card issued in India.
+2. `POST /transactions`: the item, `currency_code`, `collection_mode: automatic`, `custom_data` with OUR references
+   (`at_subscription`, `at_payment`, `at_tenant`). No customer or address: "The created transaction is `draft`. Pass it
+   to a checkout to capture customer and address information." The API answers `checkout.provider: paddle`,
+   `order_id` (the `txn_...`), `key_id` (the client-side token) and `environment` (`sandbox` or `production`).
+3. The web loads `https://cdn.paddle.com/paddle/v2/paddle.js`, calls `Paddle.Environment.set('sandbox')` for a test
+   account, `Paddle.Initialize({ token })` once, then `Paddle.Checkout.open({ transactionId, settings: { displayMode:
+   'overlay', locale }, customer: { email } })`. Paddle's overlay asks the customer's email, country (and postcode where
+   needed) and payment method (cards, PayPal, wallets: Paddle's choice), and shows the local tax on top of our price.
+4. On `checkout.completed` the page confirms with `POST /v1/plan/checkout/confirm` `{ checkout_id }`: the API fetches
+   the transaction with the API key (`include=address`; never the browser's word): `paid` or `completed`, our currency,
+   `details.totals.subtotal` = our amount. A confirmation that comes before Paddle finished is asked again a few times;
+   the signed `transaction.completed` completes it anyway. "When ... an automatically-collected transaction is
+   `completed`, Paddle automatically creates a related subscription": its `sub_...` is our mandate's token
+   (`subscription.created` links it when the transaction answered first).
+5. Paid: our subscription is active for Paddle's billing period, the plan row written, the payment keeps Paddle's
+   invoice number, its total with tax and the customer's country Paddle collected; **no GST invoice of ours**. That
+   country is location evidence like the billing country (section 6b): **India refuses the payment**: refunded in full
+   through Paddle (a `full` adjustment), Paddle's subscription cancelled at once, nothing activated, the plan page's
+   location notice.
+
+**Webhooks** at `/v1/billing/webhooks/<provider id>` ([overview](https://developer.paddle.com/webhooks/overview),
+[signature](https://developer.paddle.com/webhooks/signature-verification)): `Paddle-Signature: ts=<unix seconds>;h1=<hex>`
+where `h1` is HMAC-SHA256 of `<ts>:<raw body>` under the notification secret, compared in constant time (several `h1`
+during a secret rotation: any may match); `ts` within **5 minutes** (Paddle's SDKs use 5 seconds; the event id is
+recorded once per provider and the state always fetched, so a replay inside the window changes nothing). Envelope
+`event_id` (`evt_...`, our event id), `event_type`, `data`. Read:
+
+| Event | What happens |
+| --- | --- |
+| `transaction.completed`, `transaction.paid` | the transaction fetched; our first payment paid; a renewal (Paddle's `subscription_recurring`, no payment of ours yet) recorded as the renewal payment of Paddle's `billing_period` (unique per subscription and period) and paid: the period moves, a late one recovers from the grace |
+| `transaction.payment_failed`, `transaction.past_due` | fetched; nothing recorded (Paddle retries) |
+| `subscription.created` / `.activated` / `.updated` / `.resumed` | fetched; links the mandate if needed; a cancellation or pause scheduled at Paddle (its customer portal) ends ours at the period end; one removed there is removed here |
+| `subscription.past_due` | fetched; our grace starts (`BILLING_PAYMENT_GRACE_DAYS` from the period end; the Administrators' notice and the mail); the plan page links Paddle's "update payment method" page (`management_urls`, a temporary link fetched with each page load) |
+| `subscription.canceled`, `subscription.paused` | fetched; ours ends at the period end (then Free); in the grace, ours lapses when the grace ends |
+| `adjustment.created`, `adjustment.updated` (`action: refund`) | the refund's status: `pending_approval` pending, `approved` processed, `rejected` / `reversed` failed (the amount released) |
+
+Paddle retries a delivery (sandbox 3 times in about two minutes, live up to 60 over about two days) and does not
+guarantee the order ([respond to webhooks](https://developer.paddle.com/webhooks/about/respond-to-webhooks)); since the
+state is fetched each time, order does not matter. Our renewal job gives Paddle's renewal **24 hours** after the period
+end before our grace starts (a webhook that arrives a bit late does not mail "payment failed"); when the grace lapses,
+Paddle's subscription is cancelled at once (it must not collect for a plan that is Free).
+
+**Cancel** (the customer's Cancel subscription): `POST /subscriptions/{id}/cancel` with `effective_from:
+next_billing_period` first ("Its status remains active until after the effective date";
+[cancel](https://developer.paddle.com/api-reference/subscriptions/cancel-subscription)); Paddle refusing or unreachable:
+`502`, nothing changed. A refused payment or a lapse cancels `immediately` (a paused one "can only be canceled with
+immediately"). **Change plan** on a live Paddle subscription: `PATCH /subscriptions/{id}` with the complete item list
+(our price for the new plan's product) and `proration_billing_mode: prorated_next_billing_period`
+([update](https://developer.paddle.com/api-reference/subscriptions/update-subscription)): Paddle works out the
+difference and bills it with the next renewal (nothing is charged now, so nothing can fail now); the API answers the
+new plan at once (no checkout). Refused while past due ("You can't update a subscription that's past_due") or while it
+ends at the period end. Paying through another provider or currency is a new checkout that replaces the Paddle
+subscription (cancelled at once, no proration), as for every provider.
+
+**Refunds** (the operator's Payments... > Refund...): an adjustment ([create an adjustment](https://developer.paddle.com/api-reference/adjustments/create-adjustment)):
+the whole payment `type: full` (the grand total, Paddle's tax included, goes back); a part `type: partial` on the line
+item, the amount with its tax in proportion (our amount x grand total / subtotal). "Must be approved by Paddle in most
+cases": the refund stays `pending` until `adjustment.updated`; sandbox refunds are approved "every ten minutes". Paddle
+issues the credit note (no CN/... of ours); the customer's invoice list marks the payment `credited`.
+
+**The customer's invoices**: `GET /v1/plan/invoices` lists Paddle's invoice of each paid Paddle payment with ours
+(`issuer: paddle`, Paddle's number, `amount` its total with tax, `amount_taxable` our price, our GST columns 0,
+`supply_type: export`: for us the sale to Paddle, the Merchant of Record, is an export of services;
+`place_of_supply` the customer's country). `GET /v1/plan/invoices/{id}/pdf` fetches the PDF from Paddle
+(`GET /transactions/{id}/invoice`: "not a permanent link. It expires after an hour",
+[get the invoice PDF](https://developer.paddle.com/api-reference/transactions/get-transaction-invoice)) and streams it.
+
+**Web.** Paddle's overlay is an iframe from `buy.paddle.com` (`sandbox-buy.paddle.com`); the edge's
+`Permissions-Policy: payment=` allows those two frames (Apple Pay, Google Pay). The web has no script policy yet; when
+SR-16 adds one it must allow `script-src https://cdn.paddle.com`, `frame-src https://buy.paddle.com
+https://sandbox-buy.paddle.com` and `connect-src https://*.paddle.com` (Paddle publishes no official list: check the
+browser console against the sandbox).
+
+**Set-up for the founder (Paddle dashboard)**, sandbox first ([sandbox-vendors.paddle.com](https://sandbox-vendors.paddle.com)),
+then the live account after Paddle approved the business:
+
+1. Open the Paddle account in the company's name (sandbox: at once; live: Paddle reviews the business and the website,
+   which must show the prices, the terms, the privacy policy and a refund policy).
+2. **Checkout > Checkout settings > Default payment link**: the web app's address (for example
+   `https://app.<domain>/settings/plan`). "You must set your default payment link to start selling with Paddle. You
+   can't create transactions without it" ([default payment link](https://developer.paddle.com/build/transactions/default-payment-link)).
+   Live: add the domain under **Paddle > My account > Settings > Website approval** and wait for the approval (each
+   subdomain needs its own; the sandbox needs none).
+3. **Developer tools > Authentication**: create an **API key** (permissions: transactions, subscriptions, adjustments,
+   products, customers and addresses read; transactions, subscriptions, adjustments, products write; event types read)
+   and a **client-side token**.
+4. Operator console > **Payment providers > Add provider > Paddle**: the client-side token, the API key, a placeholder
+   for the notification secret until step 6, the **tax category** (`saas`, or `standard` if `saas` is not enabled on the
+   account), your authenticator code. Copy the **webhook URL** it shows
+   (`https://<api host>/v1/billing/webhooks/<provider id>`).
+5. **Developer tools > Notifications > New destination**: that URL, type webhook, the events `transaction.completed`,
+   `transaction.paid`, `transaction.payment_failed`, `transaction.past_due`, `subscription.created`,
+   `subscription.activated`, `subscription.updated`, `subscription.past_due`, `subscription.paused`,
+   `subscription.resumed`, `subscription.canceled`, `adjustment.created`, `adjustment.updated`.
+6. Copy the destination's **secret key** into the provider (**Change keys...**, the notification secret).
+7. **Test connection** (it prepares the two products), **Currencies accepted** (USD, EUR, GBP, ...), a rule in the
+   availability list for those currencies (no country, or the countries wanted), the prices in **Prices**, **Enable**.
+8. Try it in the sandbox: a Starter checkout from an organisation whose billing country is abroad, Paddle's test card
+   `4242 4242 4242 4242` in the overlay; the plan changes, Paddle's invoice appears under **Invoices**; then
+   Payments... > Refund... in the console. Run the live check below with the sandbox keys.
+9. Live: a second provider with the live token, key and destination (keys are typed into the console only).
+
+**The opt-in live check**: `apps/api/scripts/paddle-live-test.mjs` runs the api's own adapter against Paddle's sandbox
+(the connection and the products, a transaction with a non-catalog price fetched back with our references, an unpaid
+transaction refused by our verification and by the invoice call, the webhook signature both ways, a stale timestamp).
+Keys from environment variables only, live keys refused, nothing printed; never part of CI:
+
+```bash
+pnpm --filter @assettracker/api build
+PADDLE_LIVE_TEST=1 PADDLE_API_KEY=pdl_sdbx_apikey_... PADDLE_CLIENT_TOKEN=test_... \
+  PADDLE_WEBHOOK_SECRET=pdl_ntfset_... node apps/api/scripts/paddle-live-test.mjs
+```
+
+**Not verified until the sandbox exists** (built from the API reference; the fake answers its documented shapes):
+that a transaction with a non-catalog price for a catalog product (and `tax_mode: external`) is accepted as sent and
+its subscription renews at that price; that an API-created transaction's `custom_data` is copied to the subscription
+(documented for Paddle.js checkouts; we also find it by the mandate); that `transaction.completed` carries
+`subscription_id`; the exact `payments[].method_details` (the card label); whether a partial adjustment's amount
+includes the tax; Paddle's answer to cancelling an already cancelled subscription (we fetch first); Paddle.js's hosts
+for a script policy; the overlay's behaviour inside our page (the mock build stands in for it).

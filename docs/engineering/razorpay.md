@@ -83,7 +83,7 @@ Razorpay Checkout loads `https://checkout.razorpay.com/v1/checkout.js`, renders 
 `https://api.razorpay.com` and may open popups (3-D Secure, UPI apps). The web's headers
 (`apps/web/scripts/lib/security-headers.mjs`, copied into the Caddyfile of ADR 0002) allow it:
 
-- `Permissions-Policy: payment=(self "https://api.razorpay.com")`;
+- `Permissions-Policy: payment=(self "https://api.razorpay.com" "https://buy.paddle.com" "https://sandbox-buy.paddle.com")`;
 - `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
 
 There is no `script-src` / `frame-src` in the CSP yet (SR-16). When one is added it must allow

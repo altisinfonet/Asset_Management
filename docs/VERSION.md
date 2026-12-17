@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.4** (Paddle as the Merchant of Record for customers outside India, built without a Paddle account; the client's sandbox check is still to come). Tag `v0.8.4`; see the entry below for the commit.
+**Current version: 0.8.5** (backups with a timed restore drill, monitoring, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, phone push notifications, the App Review organisation, usage views; the storage clean-up is built but switched off). Tag `v0.8.5`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
+## 0.8.5 - 2026-12-17 - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added
 

@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.5) - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage per organisation
+## 0.8.5 - 2026-12-17 - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage per organisation
 
 377 operations (8 added: one for erasing a person, 4 in the operator console, 3 for the phone's push token). Additive only.
 

@@ -155,7 +155,7 @@ The lawyer and the pictures take the longest.
       The Terms of Service must also say (your decision of 2026-12-10, ED-81, story M6-TOPS-05): an organisation that
       stays over the file storage of its plan for 12 months in a row, after warnings 30 and 7 days before and an offer
       of a full data export, has its oldest files removed down to the limit; until then nothing is deleted.
-      **Send the lawyer [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) first** (unreleased, in 0.8.5; AUDIT
+      **Send the lawyer [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) first** (released in 0.8.5; AUDIT
       B.120): what the product is, our roles, the documents needed, the product rules the Terms must state, where the
       website drafts and the code disagree, and the questions for the lawyer and for you (its section 8). With it in
       `docs/legal/`: the data inventory, the subprocessor list, a Security page draft, the incident-response plan and
@@ -167,7 +167,7 @@ The lawyer and the pictures take the longest.
       the New sign-in email needs consent (question 15); answer the brief's section 8 questions 9 and 10. When the
       Terms change, set `LEGAL_TERMS_VERSION` to the new date. When the server is set up, keep request logs 30 days at
       most ([runbook](engineering/runbooks/request-log-retention.md)).
-- [ ] **Cancelling an organisation and the storage clean-up** (unreleased, in 0.8.5; ED-94, AUDIT B.122): confirm with
+- [ ] **Cancelling an organisation and the storage clean-up** (released in 0.8.5; ED-94, AUDIT B.122): confirm with
       the lawyer the 30-day window between a cancellation and the purge
       (`ORGANISATION_CANCEL_RETENTION_DAYS`), the 7-day last notice, the tombstone we keep after a purge (hashes of
       the slug and the name, no personal data) and the 12-month clean-up rule (lawyer brief question 10). Decide two

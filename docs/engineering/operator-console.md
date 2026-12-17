@@ -409,7 +409,7 @@ of the console is). To look into the organisation's data about a message, start 
 API: `GET /v1/operator/support-requests` (`organisation_id`, `category` as a comma list, `from`, `to`, `cursor`,
 `limit`).
 
-## 7b. Usage (M6-TOPS-03, ED-96; unreleased, in 0.8.5)
+## 7b. Usage (M6-TOPS-03, ED-96; released in 0.8.5)
 
 **Usage** (in the console's menu, before Support requests) shows which organisations use the service most or get the
 most errors. Without an organisation it lists the **busiest organisations**: **Period** (last 24 hours or 7 days)

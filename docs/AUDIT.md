@@ -6228,7 +6228,7 @@ section 6b (DIO-01..07).
   provider; the checkout load-failure text also names `cdn.paddle.com` and `buy.paddle.com`; the invoice card's
   subtitle no longer says "Our GST tax invoices" (Paddle's invoices are in the list too). Six languages each.
 
-### B.117 Backups with a timed restore drill, monitoring ready to switch on - 2026-12-17 (unreleased, in 0.8.5)
+### B.117 Backups with a timed restore drill, monitoring ready to switch on - 2026-12-17 (released in 0.8.5)
 
 - **Decided:** pgBackRest (not WAL-G, not a plain nightly `pg_dump`) for PostgreSQL on one server: continuous WAL
   archiving plus a nightly full backup to an S3-compatible bucket, encryption before upload, retention by time,
@@ -6280,7 +6280,7 @@ section 6b (DIO-01..07).
   plan is in [STATUS.md](STATUS.md) section 3d).
 - **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 32/32 (unit: api 1247, web 1657, mobile 537, schemas 69); API e2e on a fresh Postgres 18 with PgBouncer (own compose project), direct 1356/1356 in 130 files with no skips (the S3 and ClamAV variants not generated: no MinIO or clamd in this run), the affected folders (data-export, health, api-conventions, retention) through PgBouncer 81/81; the drill above; promtool 3.16.0 `check rules` (26 rules) and `test rules` SUCCESS; `i18n-check` 0 problems, `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks. Not run: the whole e2e suite through PgBouncer, Postgres 16, Playwright.
 
-### B.118 Load test and capacity model of one server (M6-MON-04) - 2026-12-17 (unreleased, in 0.8.5)
+### B.118 Load test and capacity model of one server (M6-MON-04) - 2026-12-17 (released in 0.8.5)
 
 - **Built:** `loadtest/`: k6 1.3.0 in Docker (pinned by digest, released more than two weeks ago); an imitated Cloud
   server (`loadtest/compose.loadtest.yml`: PostgreSQL 18, PgBouncer 1.26 in transaction mode, the production api,
@@ -6321,7 +6321,7 @@ section 6b (DIO-01..07).
   through PgBouncer on the load stack: `api-conventions`, `health`, `platform-services` 77/77 and `test/auth` 136/136
   (the full suite and Postgres 16 not run); `format:check` clean; ESLint on `loadtest/` clean.
 
-### B.119 An enforcing Content Security Policy, hardened containers, a nightly DAST and the ASVS L2 re-walk - 2026-12-17 (unreleased, in 0.8.5)
+### B.119 An enforcing Content Security Policy, hardened containers, a nightly DAST and the ASVS L2 re-walk - 2026-12-17 (released in 0.8.5)
 
 - **Asked** (M6-SEC-03, security review SR-16; everything that needs no outside account): a strict CSP for the web
   app, the website and the docs; non-root, read-only containers without capabilities; OWASP ZAP against a local
@@ -6394,7 +6394,7 @@ section 6b (DIO-01..07).
   (`webCsp({ errorOrigins })`; the static server's `--error-origin` / `WEB_ERROR_ORIGIN`, by default the origin of
   `NEXT_PUBLIC_SENTRY_DSN`), with a unit test; unset, nothing is added.
 
-### B.120 The lawyer's pack: personal data inventory, subprocessors, security page, incident response, support process - 2026-12-16 (unreleased, in 0.8.5)
+### B.120 The lawyer's pack: personal data inventory, subprocessors, security page, incident response, support process - 2026-12-16 (released in 0.8.5)
 
 - **Asked** (founder): give the lawyer a precise factual basis and our own operational drafts for the Privacy policy,
   Terms and DPA (India DPDP Act, GDPR, UK GDPR); no final legal texts, no legal advice. Stories M4-CLD-03, M6-SEC-04,
@@ -6423,7 +6423,7 @@ section 6b (DIO-01..07).
 - **Verification:** documentation only (no code, no migration); `pnpm format:check` clean (`/docs` is outside
   Prettier's scope); every relative link in the six files resolves.
 
-### B.121 Privacy fixes from the lawyer's pack: retention periods, Terms acceptance, erasure from the web app, the New sign-in email - 2026-12-17 (unreleased, in 0.8.5)
+### B.121 Privacy fixes from the lawyer's pack: retention periods, Terms acceptance, erasure from the web app, the New sign-in email - 2026-12-17 (released in 0.8.5)
 
 - **Asked** (founder): fix the product gaps F-1, F-2, F-3, F-6, F-7, F-8 and F-9 of
   [lawyer-brief.md](legal/lawyer-brief.md), each claim checked in the code first; periods as proposals for the lawyer.
@@ -6472,7 +6472,7 @@ section 6b (DIO-01..07).
   deliveries and support messages, its security events, operator audit rows and sign-ups) before the second run and
   asserts none of them changed or disappeared and none of them is past its period.
 
-### B.122 Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan, off by default - 2026-12-17 (unreleased, in 0.8.5)
+### B.122 Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan, off by default - 2026-12-17 (released in 0.8.5)
 
 - **Asked** (M6-TOPS-02, M6-TOPS-05): a cancelled state with a purge after a window, undo, legal hold, a tombstone and
   mails to the Administrators; the storage clean-up of ED-81 built exactly to the backlog and switched off.
@@ -6520,7 +6520,7 @@ section 6b (DIO-01..07).
   developer docs and UI-API parity current; `i18n-check` 0 problems, `rtl-check` OK; promtool check and rule tests
   pass; `format:check` clean.
 
-### B.123 Phone push notifications through Expo, and the App Review demo organisation - 2026-12-17 (unreleased, in 0.8.5)
+### B.123 Phone push notifications through Expo, and the App Review demo organisation - 2026-12-17 (released in 0.8.5)
 
 - **Asked** (founder): M6-MOBL-03 push notifications (Cloud only, opt-in, tokens removed with the sign-in, generic
   payloads, Expo send and receipts) and M6-MOBL-01 the App Review demo organisation (a CLI that creates and resets it,
@@ -6573,7 +6573,7 @@ section 6b (DIO-01..07).
   needs the EAS project id of an Expo account, which does not exist yet (FOUNDER-TODO section 3). Everything up to
   Expo's HTTP API was tested against the fake server.
 
-### B.124 Usage and errors per organisation in the operator console (M6-TOPS-03) - 2026-12-17 (unreleased, in 0.8.5)
+### B.124 Usage and errors per organisation in the operator console (M6-TOPS-03) - 2026-12-17 (released in 0.8.5)
 
 - **Asked** (founder's product gaps): find noisy organisations without reading logs: requests, 4xx, 5xx and 429 apart,
   p95, the slowest route patterns, jobs and failures per queue, import and export runs, per organisation and hour; 30

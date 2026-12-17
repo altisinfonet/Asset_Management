@@ -12,13 +12,26 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
-## 0.8.5 (not released yet)
+## 0.8.5 (17 December 2026)
 
 - **Notifications on your phone.** In the phone app, Me > **Notifications on this phone** sends a notification to the
   phone when something needs you soon, such as an asset checked out to you or a loan that is overdue. It is off until
   you turn it on, and the phone asks for its permission only then. Choose the kinds in the new **On the phone** column
   of Notification settings on the web. A notification never shows the asset or a name, only what kind of thing
   happened; tap it to open the asset. Cloud only. Guide [29](29-phone-notifications.md).
+
+- **Agreeing to the Terms at sign-up.** Signing up now asks you to tick that you agree to the Terms of Service and the
+  Privacy policy; both open from the sign-up and sign-in pages and from **Terms and privacy** in the user menu.
+  Guide [22](22-sign-up.md).
+- **Erase a person without a login.** When a student, contractor or former employee asks you to delete their personal
+  data, an Administrator presses **Erase** on the person's page. The record stays as "Erased person" so the asset
+  history still makes sense. Guide [7](07-people-and-logins.md).
+- **"New sign-in" email.** When your account is signed in from a browser or phone it has not seen in the last 90 days,
+  you get an email with the time and the device, and a button to secure your account if it was not you.
+  Guide [7](07-people-and-logins.md).
+- **If your organisation is cancelled.** Your data is kept for 30 days after a cancellation, and the Administrators get
+  an email at once and another 7 days before it is deleted. Until then we can undo the cancellation or send you a full
+  export. Guide [13](13-export-all-your-data.md).
 
 ## 0.8.4 (16 December 2026)
 

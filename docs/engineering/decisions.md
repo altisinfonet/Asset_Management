@@ -5281,7 +5281,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 
 ## ED-92. An enforcing Content Security Policy for the three static sites, hardened containers and a nightly DAST
 
-- **Context** (security review 2026-12 SR-16 and the ASVS L2 re-walk; M6-SEC-03; unreleased, in 0.8.5, AUDIT B.119).
+- **Context** (security review 2026-12 SR-16 and the ASVS L2 re-walk; M6-SEC-03; released in 0.8.5, AUDIT B.119).
   The web app, the website and the docs are Next.js static exports. Each page carries its own inline bootstrap
   scripts (the theme snippet, the chunk list and the page's data), so a script policy needs per-page hashes: 77
   different inline scripts in the web export, 125 on the website, 886 in the docs. One header listing all of them
@@ -5336,11 +5336,11 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      variant. Recommendation: the Node image (one tested header path).
   3. The providers' real sandboxes were not opened under the policy (no accounts here; stand-ins with the providers'
      hosts in the mocks). Recommendation: open each real checkout once on staging and watch the console (FOUNDER-TODO).
-- **Milestone.** M6-SEC-03 (unreleased, in 0.8.5).
+- **Milestone.** M6-SEC-03 (released in 0.8.5).
 
 ## ED-93. Retention periods for the records kept forever, and the "New sign-in" email's device rule
 
-- **Context** (lawyer brief F-1, F-2, F-3, F-6, F-7, F-8, F-9; unreleased, in 0.8.5, AUDIT B.121). Ended sessions
+- **Context** (lawyer brief F-1, F-2, F-3, F-6, F-7, F-8, F-9; released in 0.8.5, AUDIT B.121). Ended sessions
   (IP, user agent), the security log, the operator audit and operator sessions, notifications and Contact support
   messages had no expiry; ended sign-ups were swept only by about 1 in 100 later sign-ups. The `auth.new-login`
   template existed but was never sent. Erasure left the organisation's sign-up email in `tenant_plan`. Administrators
@@ -5384,11 +5384,11 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   2. No forced re-acceptance of the Terms for existing accounts and invited people. Recommendation: ask the lawyer
      (question 14) and build a re-acceptance only if required.
   3. Clearing the sign-up email at erasure frees that address for a new Free organisation. Recommendation: accept.
-- **Milestone.** Lawyer brief F-items (unreleased, in 0.8.5).
+- **Milestone.** Lawyer brief F-items (released in 0.8.5).
 
 ## ED-94. Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan
 
-- **Context** (M6-TOPS-02 and M6-TOPS-05; unreleased, in 0.8.5, AUDIT B.122). An organisation could only be suspended
+- **Context** (M6-TOPS-02 and M6-TOPS-05; released in 0.8.5, AUDIT B.122). An organisation could only be suspended
   (data kept forever) or purged by hand with the CLI `tenant:purge`. Nothing remembered that a customer had left,
   nothing deleted the data after a while, and nothing protected an organisation whose data must be kept for a legal
   matter. Separately, ED-81 (amended 2026-12-10) promised that an organisation 12 months continuously over its plan's
@@ -5470,7 +5470,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      Recommendation: keep until the volume grows.
   4. Asset and model pictures may be removed by the clean-up like any file. Recommendation: keep (they are often the
      oldest and biggest; the record stays). Alternative: exclude pictures in use.
-- **Milestone.** M6-TOPS-02, M6-TOPS-05 (unreleased, in 0.8.5).
+- **Milestone.** M6-TOPS-02, M6-TOPS-05 (released in 0.8.5).
 
 ## ED-95. Push notifications on the phone through Expo, and the App Review demo organisation
 
@@ -5543,7 +5543,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 
 ## ED-96. Usage and errors per organisation: counted in memory, stored per hour by the operator role
 
-- **Context** (M6-TOPS-03, the last open item; unreleased, in 0.8.5, AUDIT B.124). The operator needs to see which
+- **Context** (M6-TOPS-03, the last open item; released in 0.8.5, AUDIT B.124). The operator needs to see which
   organisation is noisy (many requests, errors, 429s, slow) without reading logs: the request logs hold IP addresses
   and user agents and are not kept by us, and Prometheus must not carry `tenant_id` labels (cardinality). Writing a row
   per request would double the database work of every request.
@@ -5580,4 +5580,4 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   (opened when it first flushes): 6 more for api, worker and scheduler, inside the capacity model's margin. The
   e2e apps start with `USAGE_RECORDING=false` (a pool per test app exhausted a 100-connection test server); only
   `test/operator/usage` turns it on.
-- **Milestone.** M6-TOPS-03 (unreleased, in 0.8.5).
+- **Milestone.** M6-TOPS-03 (released in 0.8.5).

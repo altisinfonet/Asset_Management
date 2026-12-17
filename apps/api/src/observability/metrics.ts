@@ -51,6 +51,34 @@ export const outboxEvents = new Counter({
   registers: [registry],
 });
 
+/**
+ * M6-TOPS-05 (ED-94): the storage clean-up's files removed, and the organisations it had to stop for (only files that
+ * are never removed left, still over the limit: alert `StorageCleanupBlocked`, an operator looks at it).
+ */
+const storageCleanup = new Counter({
+  name: 'storage_cleanup_total',
+  help: 'Storage clean-up after 12 months over the plan: files removed (removed) and organisations blocked (blocked)',
+  labelNames: ['result'] as const,
+  registers: [registry],
+});
+export function observeStorageCleanup(result: 'removed' | 'blocked'): void {
+  storageCleanup.inc({ result });
+}
+
+/** M6-TOPS-02 (ED-94): the organisation lifecycle job: last notices sent, organisations purged, purges that failed. */
+const organisationLifecycle = new Counter({
+  name: 'organisation_lifecycle_total',
+  help: 'Organisation lifecycle job: last notices before the purge (noticed), purges (purged), failures (failed)',
+  labelNames: ['result'] as const,
+  registers: [registry],
+});
+export function observeOrganisationLifecycle(
+  result: 'noticed' | 'purged' | 'failed',
+  count = 1,
+): void {
+  if (count > 0) organisationLifecycle.inc({ result }, count);
+}
+
 const dbPool = new Gauge({
   name: 'db_pool_connections',
   help: 'Database connection pool (state = max|total|idle|waiting)',

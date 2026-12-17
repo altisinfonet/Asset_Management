@@ -69,9 +69,13 @@ Questions on roles are in section 7.
   adding is refused. Paid card plans (Starter, Pro) have a **soft limit**: 30 days and up to 20 % over, with a warning,
   then the limit applies. Free and invoiced plans have a hard limit.
 - **Over the storage limit**: new uploads refused; nothing deleted; Administrators reminded monthly.
-- **Over-storage clean-up rule (decided 2026-12-10, ED-81, NOT built yet, M6-TOPS-05; the Terms must state it):**
-  after **12 months continuously** over the plan's storage, with warnings **30 and 7 days** before and an offer of a
-  full data export, the **oldest files are removed down to the limit**. Until then nothing is deleted.
+- **Over-storage clean-up rule (decided 2026-12-10, ED-81; built in 0.8.5 but switched OFF, ED-94, M6-TOPS-05; the
+  Terms must state it before it is switched on; to confirm with the lawyer):** after **12 months continuously** over
+  the plan's storage, with warnings **30 and 7 days** before (a late warning moves the day) and a full data export made
+  first (kept until 30 days after the day), the **oldest files are removed down to the limit**, never further. Never
+  removed: files of open repairs, unfinished stocktakes or imports, signatures of open check-outs, files uploaded in
+  the last 30 days; nothing of invoiced (Enterprise) plans or of an organisation on legal hold. The record of a removed
+  file stays (name, size). Until it is switched on nothing is deleted.
 - **Smaller plan and the audit log**: a shorter audit retention applies **30 days** after the Administrators are told.
 - **API**: a 6-month deprecation promise for API changes (decided in 0.6.2).
 
@@ -118,10 +122,14 @@ Questions on roles are in section 7.
   then); the organisation's records stay with "Erased person". The only Administrator cannot.
 - **Suspension**: a manual action by us (operator console); nobody of the organisation can sign in; nothing is
   deleted; can be lifted. There is **no automatic suspension** for non-payment (4.2).
-- **Deleting an organisation**: manual, by us, only after suspension; deletes every record, file and sign-in; keeps
-  invoices (statutory) and our record that the purge happened. **There is no automatic deletion after cancellation and
-  no timing in the code.** The draft Terms say "[after N days]": founder and lawyer to decide (and whether the customer
-  must ask).
+- **Deleting an organisation** (since 0.8.5, ED-94): we **cancel** it in the operator console (on the customer's
+  request or when the contract ended); it is suspended at once, its data kept for **30 days** by default (we may choose
+  7-365), its Administrators are emailed the day and how to get their data (they write to support; we send the full
+  export), and emailed again **7 days before**. On the day it is deleted automatically: every record, file and
+  sign-in; kept: invoices (statutory), our audit record of the cancellation and the purge, and a tombstone without
+  personal data (hashes of the slug and name, dates, counts), kept indefinitely. Until the day we can undo the
+  cancellation. A **legal hold** set by us stops every deletion. **The 30-day window, the tombstone and who may ask for
+  a cancellation: to confirm with the lawyer** (the draft Terms say "[after N days]").
 - **Backups** (planned, not built): encrypted, kept **35 days**; deleted data may remain in backups that long.
 
 ### 4.5 Support access
@@ -167,7 +175,7 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 | D-3 | Privacy, data list | Missing: payment location evidence (billing, IP and card country); the phone's device name, model and random id; sign-up IP and user agent; support message metadata (app version, user agent) | Add |
 | D-4 | Privacy: "error reports" | No error tracking is integrated yet (GlitchTip planned, self-hosted on our server) | Keep generic or say "when enabled" |
 | D-5 | Privacy retention: "audit log ... 1 to 36 months" | Correct, but after erasure the audit log keeps old before/after values, IP addresses and user agents until it expires; asset history kept 84 months. Since 0.8.5 the other logs have periods too (sessions 90 days after they end, security log 12 months, notifications 12 months, support messages 24 months, sign-ups 30 days; proposals, [data-inventory.md](data-inventory.md)) | Say so, with the periods once confirmed |
-| D-6 | Privacy and Terms: "When an organisation leaves, all of its data is deleted [within N days]" / "[after N days]" | No automatic deletion; manual purge on request after suspension; invoices kept | Founder and lawyer to set the rule; the product then needs it built (or stays "on request") |
+| D-6 | Privacy and Terms: "When an organisation leaves, all of its data is deleted [within N days]" / "[after N days]" | Since 0.8.5 (ED-94): an operator cancels the organisation; deleted automatically 30 days later (configurable), after a last email 7 days before; invoices kept | Write "30 days after the cancellation" once the lawyer confirms the window |
 | D-7 | Privacy: "Billing records are kept as long as tax law requires [N years]" | Invoices and credit notes are never deleted; other payment rows go with the organisation | Set the period; we then build the deletion |
 | D-8 | Terms: "billed ... in Indian rupees, plus GST, through our payment provider" | Prices per currency; India in INR with GST; abroad through Paddle with local tax; the customer chooses among offered providers | Rewrite |
 | D-9 | Terms: over the limit "cannot add more until it upgrades" | Starter and Pro by card: soft limit of 30 days and 20 % | Add the soft limit and the storage rules, including the 12-month rule |
@@ -189,7 +197,7 @@ to confirm (section 7 question 6):
 | F-1 | **Fixed in 0.8.5.** Was: no time-based deletion for expired sessions, `security_event`, operator sessions and the operator audit, notifications, Contact support messages. Now the daily retention job deletes them after a period set by environment (proposals): sessions 90 days after they end (`RETENTION_SESSION_DAYS`), security log 12 months, operator audit 24 months (its purge, erasure and billing records kept), notifications 12 months, support messages 24 months after their last change; batched, each batch in our operator audit |
 | F-2 | **Fixed in 0.8.5.** Was: ended sign-ups deleted only when a later sign-up triggered the clean-up. Now the same daily job clears an expired sign-up's password and link hashes one day after it expires and deletes the row 30 days after it ended (`RETENTION_SIGNUP_DAYS`) |
 | F-3 | **Fixed in 0.8.5.** Erasure now also clears `tenant_plan.signup_email`, the operator console's owner address, the organisation's sign-ups of that address and, when no login still uses it, the sign-ups and security events naming it. A test searches every text and JSON column of the database for the address after an erasure. Kept on purpose: the audit log's old values (F-5) and the billing records (invoices, the payer, the invoice address; section 7 question 6). Clearing the sign-up email means that address's organisation no longer counts for the one-Free-organisation rule |
-| F-4 | No automatic organisation deletion and no timing (D-6) |
+| F-4 | ~~No automatic organisation deletion and no timing (D-6)~~ Built in 0.8.5 (ED-94): cancel, 30 days (configurable), last notice 7 days before, automatic purge, legal hold, tombstone. The window is to confirm (question 10) |
 | F-5 | Erasure keeps the audit log's old values, IPs and user agents, free-text notes in other records and custody photos (open question already in STATUS: "scrub them instead?") |
 | F-6 | **Fixed in 0.8.5 (except the invitation emails).** Sign-up now has a required "I agree to the Terms of Service and the Privacy policy" checkbox linking to the website's /terms and /privacy; the API refuses a sign-up without it and records the time and the version of the texts (`LEGAL_TERMS_VERSION`, a date) on the sign-up and on the login; it is in the organisation's data export. The sign-in page, the Help page and the account menu link both texts. Existing accounts are not asked again (section 7 question 14). Still open: the invitation emails do not link the texts, and people who join by invitation do not tick a box |
 | F-7 | **Fixed in 0.8.5.** The "New sign-in" email is sent after a sign-in (web or phone, after any second factor) from a device not seen for that login in the last 90 days: the time, the device (the phone's name, or the browser and system) and a "This wasn't me: secure my account" link; no IP address and no place (we do no location lookup). Never for the first sign-in of an account, nor for support sessions; at most 3 an hour per person. The device is recognised by a random cookie (`__Host-at_device`, 400 days, HttpOnly) or by the phone app's own random id, stored only as a hash ([data-inventory.md](data-inventory.md)) |
@@ -224,8 +232,9 @@ to confirm (section 7 question 6):
    or legitimate use under DPDP s.7, and the GDPR legal basis.
 9. **Cookie notice.** Is consent needed for the payment providers' scripts at checkout (EU/UK)? Is the browser storage
    of preferences "strictly necessary"?
-10. **Terms.** The refund policy (section 4.3, Paddle needs one); the purge rule after leaving (D-6); the 12-month
-    storage rule (4.1); liability cap; governing law and courts ([city]); price-change notice (30 days built); service
+10. **Terms.** The refund policy (section 4.3, Paddle needs one); the purge rule after leaving (D-6; built with a
+    30-day window, 4.4: is 30 days right, and may the tombstone be kept indefinitely?); the 12-month storage rule (4.1,
+    built and switched off until the Terms state it); liability cap; governing law and courts ([city]); price-change notice (30 days built); service
     level (none promised; support targets proposed in [support-process.md](support-process.md)); suspension rules.
 11. **Grievance Officer.** Requirements for the name, contact and response time under the DPDP Rules.
 12. **App stores.** Confirm the App Privacy and Data safety answers ([store-readiness.md](../engineering/store-readiness.md)
@@ -244,7 +253,7 @@ to confirm (section 7 question 6):
 2. The Grievance Officer and the support, security and privacy email addresses.
 3. The server provider (VPS in India), the email provider and the support mailbox provider ([subprocessors.md](subprocessors.md)).
 4. The refund policy beyond what the product does (section 4.3).
-5. When to delete a cancelled organisation's data (D-6), and whether to build it automatically.
+5. When to delete a cancelled organisation's data (D-6): built in 0.8.5 (ED-94) with a 30-day window and a 7-day last notice; confirm the window with the lawyer (question 10).
 6. The support response targets ([support-process.md](support-process.md) section 4).
 7. A deputy for incidents ([incident-response.md](incident-response.md) section 2).
 8. Whether to keep the interim external security test before the first partner's data (F-29) and when the pen test

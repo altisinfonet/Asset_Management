@@ -1167,6 +1167,12 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       'post /v1/operator/organisations/:id/reactivate':
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/organisations/:id/cancel':
+        'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+      'post /v1/operator/organisations/:id/undo-cancel':
+        'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+      'put /v1/operator/organisations/:id/legal-hold':
+        'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
       'get /v1/operator/audit-events':
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       // M6 (ED-77, ED-78): the operator console's Plan action, second Free organisations and funnel (test/billing,

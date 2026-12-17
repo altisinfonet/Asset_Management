@@ -43,6 +43,7 @@ export {
   IDENTITY_TENANT_TABLES,
   purgeTenant,
   tenantObjectKeys,
+  tombstoneHash,
   type PurgeTenantResult,
 } from './tenant-purge.js';
 export { recordRetentionOf } from './record-retention-config.js';

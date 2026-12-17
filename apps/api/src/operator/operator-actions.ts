@@ -55,6 +55,12 @@ export const OPERATOR_ACTIONS = [
   // plan decision 37 (ED-88): the price list per currency (code asked again) and the currency of a paying country
   'operator.billing.prices_updated',
   'operator.billing.currency_rules_updated',
+  // M6-TOPS-02 (ED-94): Cancel organisation, Undo cancel, the legal hold (the console) and the last notice before the
+  // purge (the scheduler; the purge itself is `operator.organisation.purged`)
+  'operator.organisation.cancel',
+  'operator.organisation.cancel_undone',
+  'operator.organisation.legal_hold',
+  'operator.organisation.purge_notice',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

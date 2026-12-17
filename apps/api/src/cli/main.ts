@@ -68,7 +68,10 @@ const USAGE = `usage: cli <command> [options]
   tenant:purge --slug <slug> --confirm <slug>
       Offboarding purge (M4-DB-02, ED-62): deletes EVERY row and stored file of one SUSPENDED organisation (an active
       one is refused; suspend it in the operator console first), its sign-ins, its directory row. Cannot be undone.
-      Recorded in the operator audit. Uses RETENTION_DATABASE_URL (role app_retention) and the storage settings.
+      Recorded in the operator audit, with a tombstone (identity.tenant_tombstone: hashes and dates, no personal data).
+      Refused while the organisation is on legal hold (ED-94). A cancelled organisation is purged by the scheduler
+      after its window; this is for doing it by hand. Uses RETENTION_DATABASE_URL (role app_retention) and the storage
+      settings.
   person:erase --slug <slug> --person <id or email> --confirm <the same id or email>
       Erasure of one person of one organisation (DPDP / DSAR): sign-in rows and personal rows deleted, the person and
       the login anonymised ("Erased person"), history and audit kept. The last active administrator is refused.

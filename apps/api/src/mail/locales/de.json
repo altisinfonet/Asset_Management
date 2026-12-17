@@ -108,5 +108,11 @@
   "billing.credit-note.body": "Wir haben die Gutschrift {number} über {amount} für eine Erstattung ausgestellt. Die Erstattung erreicht Ihr Konto innerhalb von 5–7 Werktagen. Ihre Rechnungen und Gutschriften finden Sie unter Einstellungen > Tarif und Abrechnung > Rechnungen.",
   "billing.unfinished.title": "Wir haben Ihr {product}-Abonnement gekündigt",
   "billing.unfinished.body.refunded": "Sie haben den Tarif {plan} am {day} bezahlt, die Organisation wurde jedoch nie angelegt. Wir haben das Abonnement gekündigt und die Zahlung vollständig erstattet; Ihre Bank zeigt sie innerhalb von 5–7 Werktagen an. Eine Gutschrift folgt per E-Mail. Um neu zu beginnen, registrieren Sie sich erneut.",
-  "billing.unfinished.body.manual": "Sie haben den Tarif {plan} am {day} bezahlt, die Organisation wurde jedoch nie angelegt. Wir haben das Abonnement gekündigt und erstatten die Zahlung innerhalb weniger Werktage vollständig. Um neu zu beginnen, registrieren Sie sich erneut."
+  "billing.unfinished.body.manual": "Sie haben den Tarif {plan} am {day} bezahlt, die Organisation wurde jedoch nie angelegt. Wir haben das Abonnement gekündigt und erstatten die Zahlung innerhalb weniger Werktage vollständig. Um neu zu beginnen, registrieren Sie sich erneut.",
+  "lifecycle.cancelled.title": "{organisation} wurde gekündigt",
+  "lifecycle.cancelled.body": "Ihre Organisation {organisation} bei {product} wurde am {cancelledOn} gekündigt. Niemand kann sich mehr anmelden, und nichts darin ändert sich. Ihre Daten werden bis zum {purgeOn} aufbewahrt. An diesem Tag wird alles darin endgültig gelöscht: Assets, Personen, Verlauf, Dateien und Anmeldungen.",
+  "lifecycle.purge-soon.title": "{organisation} wird am {purgeOn} gelöscht",
+  "lifecycle.purge-soon.body": "Ihre Organisation {organisation} bei {product} wurde am {cancelledOn} gekündigt. Am {purgeOn} wird alles darin endgültig gelöscht: Assets, Personen, Verlauf, Dateien und Anmeldungen. Nach diesem Tag kann sie nicht wiederhergestellt werden.",
+  "lifecycle.export": "Für eine vollständige Kopie Ihrer Daten vor dem {purgeOn} schreiben Sie an {supportEmail}. Wir senden Ihnen dasselbe Archiv wie Einstellungen > Datenexport: eine Tabelle je Art von Datensatz und alle gespeicherten Dateien.",
+  "lifecycle.mistake": "Wenn die Kündigung ein Versehen ist, schreiben Sie vor dem {purgeOn} an {supportEmail}. Ihre Organisation kann dann so wiederhergestellt werden, wie sie war."
 }

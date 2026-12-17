@@ -201,6 +201,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/imports/api.ts'],
   },
   {
+    operationId: 'cancelOperatorOrganisation',
+    method: 'POST',
+    path: '/v1/operator/organisations/{id}/cancel',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'cancelOrganisationSubscription',
     method: 'POST',
     path: '/v1/plan/subscription/cancel',
@@ -1767,6 +1773,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/prices.ts'],
   },
   {
+    operationId: 'setOperatorOrganisationLegalHold',
+    method: 'PUT',
+    path: '/v1/operator/organisations/{id}/legal-hold',
+    usedIn: ['lib/operator/api.ts'],
+  },
+  {
     operationId: 'setOperatorOrganisationPlan',
     method: 'PUT',
     path: '/v1/operator/organisations/{id}/plan',
@@ -1879,6 +1891,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/assets/{id}/undo-custody',
     usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'undoCancelOperatorOrganisation',
+    method: 'POST',
+    path: '/v1/operator/organisations/{id}/undo-cancel',
+    usedIn: ['lib/operator/api.ts'],
   },
   {
     operationId: 'unlinkPersonFromUser',

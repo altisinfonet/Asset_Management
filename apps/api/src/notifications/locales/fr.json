@@ -67,7 +67,7 @@
   "notification.plan.audit_retention_reduced.months_many": "{count} mois",
   "notification.plan.audit_retention_reduced.months_other": "{count} mois",
   "notification.plan.storage_over_limit.title": "Votre organisation dépasse son espace de stockage de fichiers",
-  "notification.plan.storage_over_limit.body": "Votre organisation stocke {used} de fichiers et la formule {plan} en inclut {limit}. La limite est dépassée depuis le {date}. Rien n'est supprimé, mais aucun nouveau fichier ne peut être envoyé tant que vous n'êtes pas repassé sous la limite. Pour y remédier, supprimez les fichiers dont vous n'avez plus besoin ou passez à une formule supérieure dans Paramètres > Formule et facturation. Si votre organisation reste longtemps au-delà de la limite, les fichiers les plus anciens pourront être supprimés après un avertissement préalable. Vous pouvez toujours tout télécharger avec Paramètres > Export des données.",
+  "notification.plan.storage_over_limit.body": "Votre organisation stocke {used} de fichiers et la formule {plan} en inclut {limit}. La limite est dépassée depuis le {date}. Rien n'est supprimé, mais aucun nouveau fichier ne peut être envoyé tant que vous n'êtes pas repassé sous la limite. Pour y remédier, supprimez les fichiers dont vous n'avez plus besoin ou passez à une formule supérieure dans Paramètres > Formule et facturation. Si votre organisation reste longtemps au-delà de la limite, les fichiers les plus anciens pourront être supprimés après un avertissement préalable. Vous pouvez toujours tout télécharger avec Paramètres > Export des données.{cleanup_note}",
   "notification.user.account_deleted.title": "{name} a supprimé son compte",
   "notification.user.account_deleted.body_one": "{name} a supprimé son compte de connexion. Ses données personnelles seront effacées le {erase_on} ; d'ici là, la suppression peut être annulée. {count} élément lui est encore attribué : l'attribution reste enregistrée sous « Personne effacée ». Restituez-le ou transférez-le.",
   "notification.user.account_deleted.body_many": "{name} a supprimé son compte de connexion. Ses données personnelles seront effacées le {erase_on} ; d'ici là, la suppression peut être annulée. {count} d'éléments lui sont encore attribués : les attributions restent enregistrées sous « Personne effacée ». Restituez-les ou transférez-les.",
@@ -93,5 +93,11 @@
   "notification.fallback.organisation": "votre organisation",
   "notification.fallback.export_error": "Une erreur inattendue s'est produite.",
   "notification.fallback.grace_end": "terme du délai de grâce",
-  "notification.fallback.notice_end": "terme du préavis"
+  "notification.fallback.notice_end": "terme du préavis",
+  "notification.plan.storage_over_limit.cleanup_note": " Si elle dépasse encore la limite le {cleanup_date}, les fichiers les plus anciens seront supprimés ce jour-là, jusqu’à revenir à la limite ; vous serez averti 30 et 7 jours avant.",
+  "notification.plan.storage_cleanup_warning.title": "Les fichiers les plus anciens de votre organisation seront supprimés le {date}",
+  "notification.plan.storage_cleanup_warning.body": "Votre organisation dépasse le stockage de fichiers de la formule {plan} ({limit}) depuis le {since}. Le {date}, ses fichiers les plus anciens seront supprimés, du plus ancien au plus récent, jusqu’à revenir à la limite : {files}. Seuls les fichiers stockés sont supprimés ; leurs enregistrements et leurs noms restent, et rien d’autre n’est supprimé. Pour les conserver, supprimez les fichiers dont vous n’avez plus besoin ou passez à une formule supérieure dans Paramètres > Formule et facturation avant cette date. Un export complet des données a été lancé pour vous : téléchargez-le dans Paramètres > Export des données (il est conservé jusqu’à 30 jours après cette date).",
+  "notification.plan.storage_cleanup_warning.files_one": "{count} fichier ({size})",
+  "notification.plan.storage_cleanup_warning.files_many": "{count} de fichiers ({size})",
+  "notification.plan.storage_cleanup_warning.files_other": "{count} fichiers ({size})"
 }

@@ -6966,6 +6966,85 @@ S_.Me.required.push('mfa_policy');
 }
 // [AUTH-REVIEW] END
 
+// [M6-LIFECYCLE] BEGIN - cancelling an organisation, its purge after the window, the legal hold (M6-TOPS-02) and the
+// storage clean-up after 12 months over the plan (M6-TOPS-05), ED-94, 0.8.5. Additive only.
+{
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server.' };
+  const OP_422 = { codes: ['validation'], text: 'A missing reason, a reason over 500 characters, or a malformed body.' };
+
+  const org = S_.OperatorOrganisation;
+  org.properties.status.description += ' A cancelled organisation (ED-94, 0.8.5) is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`.';
+  org.properties.cancellation = {
+    oneOf: [obj({
+      cancelled_at: dt(),
+      purge_after: dt({ description: 'From this time the daily `tenant.lifecycle` job deletes the organisation (not before the last notice to its Administrators has been mailed at least 7 days earlier; a late notice moves this time).' }),
+      reason: nstr({ description: 'The reason the operator gave.' }),
+      purge_notice_sent_at: ndt({ description: 'When the last notice before the purge was mailed to the Administrators; `null` until then.' }),
+    }, ['cancelled_at', 'purge_after', 'reason', 'purge_notice_sent_at']), { type: 'null' }],
+    description: '[ED-94, 0.8.5] `null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back.',
+  };
+  org.properties.legal_hold = {
+    oneOf: [obj({
+      reason: nstr(),
+      since: dt(),
+    }, ['reason', 'since']), { type: 'null' }],
+    description: '[ED-94, 0.8.5] `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files.',
+  };
+  org.required.push('cancellation', 'legal_hold');
+
+  S_.OperatorCancel = obj({
+    reason: str({ minLength: 1, maxLength: 500, description: 'Required; recorded in the operator audit log.' }),
+    retention_days: int({ minimum: 7, maximum: 365, description: 'Days until the purge; default the server\'s `ORGANISATION_CANCEL_RETENTION_DAYS` (30).' }),
+  }, ['reason'], { additionalProperties: false });
+  S_.OperatorLegalHold = obj({
+    hold: bool({ description: '`true` puts the organisation on legal hold, `false` lifts it.' }),
+    reason: str({ minLength: 1, maxLength: 500, description: 'Required when `hold` is `true`; recorded in the operator audit log.' }),
+  }, ['hold'], { additionalProperties: false });
+
+  addOp('/v1/operator/organisations/{id}/cancel', 'post', {
+    tag: 'Operator', id: 'cancelOperatorOrganisation', summary: 'Cancel an organisation (purged after the window)', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: '[ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).',
+    body: jsonBody(S('OperatorCancel'), true, { reason: 'Customer asked to close the account (ticket 4711).' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is already cancelled, or it is being deleted.' }, 422: OP_422 },
+    success: { 200: okResp(200, 'The organisation, now cancelled.', S('OperatorOrganisation'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/undo-cancel', 'post', {
+    tag: 'Operator', id: 'undoCancelOperatorOrganisation', summary: 'Undo the cancellation of an organisation', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: '[ED-94, 0.8.5] Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).',
+    body: jsonBody(S('OperatorStatusChange'), false),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is not cancelled, or its purge has already started.' } },
+    success: { 200: okResp(200, 'The organisation, no longer cancelled.', S('OperatorOrganisation'), { replay: false }) },
+  });
+  addOp('/v1/operator/organisations/{id}/legal-hold', 'put', {
+    tag: 'Operator', id: 'setOperatorOrganisationLegalHold', summary: 'Put an organisation on legal hold, or lift it', params: [ID], idem: 'none', extensions: OPERATOR,
+    description: '[ED-94, 0.8.5] On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).',
+    body: jsonBody(S('OperatorLegalHold'), true, { hold: true, reason: 'Litigation hold requested by counsel.' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: { codes: ['conflict'], text: 'The organisation is being deleted.' }, 422: OP_422 },
+    success: { 200: okResp(200, 'The organisation.', S('OperatorOrganisation'), { replay: false }) },
+  });
+  const reactivate = doc.paths['/v1/operator/organisations/{id}/reactivate'].post;
+  reactivate.description += ' A cancelled organisation is `409` (use Undo cancel, ED-94).';
+  S_.OperatorAuditEvent.properties.action.enum.push('operator.organisation.cancel', 'operator.organisation.cancel_undone', 'operator.organisation.legal_hold', 'operator.organisation.purge_notice');
+
+  PROBLEM_CODES['tenant-inactive'][1] = PROBLEM_CODES['tenant-inactive'][1].replace('The organisation is suspended or being deleted (ED-58)', 'The organisation is suspended, cancelled (ED-94) or being deleted (ED-58)');
+
+  // ---- the storage clean-up (M6-TOPS-05)
+  S_.Attachment.properties.removed = ro({
+    oneOf: [obj({
+      at: dt(),
+      reason: en(['over_storage']),
+    }, ['at', 'reason']), { type: 'null' }],
+    description: '[ED-94, 0.8.5] The file itself was removed by the storage clean-up (the organisation was over its plan\'s file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise.',
+  });
+  const plan = S_.OrganisationPlan;
+  plan.properties.storage_cleanup_on = ndate({ description: '[ED-94, 0.8.5] When the organisation has been over its plan\'s file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first.' });
+  plan.required.push('storage_cleanup_on');
+}
+// [M6-LIFECYCLE] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

@@ -334,6 +334,11 @@ export const planMessages = {
         "Over your plan's file storage since {date}: {used} of the {limit} the {plan} plan includes. Nothing is deleted, but new files cannot be uploaded. Delete files or upgrade.",
       storage_over_limit_short:
         "Your organisation has been over its plan's file storage since {date}. New files cannot be uploaded. Ask an Administrator to delete files or upgrade.",
+      // ED-94 (M6-TOPS-05): 12 months over the plan, the oldest files are removed down to the limit from a day
+      storage_cleanup:
+        "Over your plan's file storage since {date}: {used} of the {limit} the {plan} plan includes. From {cleanup} the oldest files are removed until the organisation is within the limit; a data export is made first. Delete files or upgrade before then.",
+      storage_cleanup_short:
+        "Your organisation has been over its plan's file storage since {date}. From {cleanup} its oldest files are removed. Ask an Administrator to delete files or upgrade.",
       audit_retention_reducing_one:
         'From {date} your {plan} plan keeps the audit log for {count} month; older entries are then deleted.',
       audit_retention_reducing_other:

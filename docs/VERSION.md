@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up
 
 ### Added
 
@@ -72,6 +72,26 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
     (`NEW_LOGIN_KNOWN_DEVICE_DAYS`), with the time, the device and a "This wasn't me" link, in the person's language;
     never for the first sign-in of an account or support sessions, at most 3 an hour (`NEW_LOGIN_MAILS_PER_HOUR`). The
     browser is recognised by a new cookie `__Host-at_device` (random, 400 days), the phone by its device id.
+- **Cancelling an organisation** (M6-TOPS-02, ED-94, AUDIT B.122; migration 0890; runbook
+  [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md)). Operator console > Organisations >
+  Actions: **Cancel organisation...** (reason required, 7-365 days until deletion, default 30,
+  `ORGANISATION_CANCEL_RETENTION_DAYS`), **Undo cancel...** (back to active, or still suspended) and **Legal hold...**;
+  all audited. A cancelled organisation is refused like a suspended one (`403 tenant-inactive`), its data kept; its
+  Administrators are emailed in their language at once and 7 days before (`ORGANISATION_PURGE_NOTICE_DAYS`) with the
+  day and how to ask support for their data (`tenant:export`). The scheduler's daily `tenant.lifecycle` job purges it
+  after the window (never before the last notice; a late notice moves the day) and writes a tombstone without personal
+  data (`identity.tenant_tombstone`, also by `tenant:purge`). A legal hold stops every deletion. Reactivate is refused
+  while cancelled. New metric `organisation_lifecycle_total`, alert `OrganisationPurgeFailed`.
+- **The storage clean-up after 12 months over the plan** (M6-TOPS-05, ED-94, AUDIT B.122; migration 0895), **switched
+  off** (`STORAGE_CLEANUP_ENABLED=false`) until the Terms of Service state it. Switched on: warnings 30 and 7 days
+  before (`plan.storage_cleanup_warning`, in the app and by mail, six languages; a late warning moves the day), a full
+  data export first, then the oldest files removed down to the limit, never further; never files of open repairs,
+  unfinished stocktakes or imports, signatures of open check-outs, files uploaded in the last 30 days, nor anything of
+  invoiced plans, a legal hold or a cancelled organisation; back under the limit resets it; a stopped removal resumes
+  without removing twice. The record stays ("This file was removed on ..."), each removal audited. The plan banner and
+  Settings > Plan and billing show the day (`storage_cleanup_on`); the monthly over-storage mail names it from month
+  11. New metric `storage_cleanup_total`, alert `StorageCleanupBlocked`.
+
 - **The lawyer's pack** (documentation only; M4-CLD-03, M6-SEC-04, M6-GTM-02 drafts ready; AUDIT B.120), in
   `docs/legal/`, every file a draft for the lawyer and not legal advice: `lawyer-brief.md` (the product, our roles,
   the documents needed with SCC/IDTA notes, the product rules the Terms must state, the discrepancies between the
@@ -102,7 +122,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   database size, WAL archiving); new gauges `dependency_up`, `jobs_oldest_ready_age_seconds`, `jobs_failed_last_hour`,
   `worker_last_job_completed_age_seconds`, `db_server_connections`, `db_size_bytes`,
   `db_wal_last_archived_timestamp_seconds`, `db_wal_archive_failures`.
-- **Alert rules and runbooks** (M6-MON-02): 26 Prometheus-format rules for Grafana Cloud
+- **Alert rules and runbooks** (M6-MON-02): 26 Prometheus-format rules (28 with ED-94's two) for Grafana Cloud
   (`docs/engineering/monitoring/alert-rules.yml`, checked and unit-tested with promtool) and runbooks in
   `docs/engineering/runbooks/` (service down, database full or slow, queue backed up, backup failed, backup and
   restore, a suspected leak between organisations, payment webhooks failing, mail not sent);
@@ -121,6 +141,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- `tenant:purge` refuses an organisation on legal hold and writes a tombstone (ED-94).
 - The api's database pool is **20** connections by default (`DB_POOL_MAX`, was 10): with 10 the api queued while
   PostgreSQL still had CPU left.
 - When the api cannot get a database connection in time it answers **`503` `unavailable` with `Retry-After: 5`**

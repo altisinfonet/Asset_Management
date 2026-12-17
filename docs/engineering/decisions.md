@@ -5373,5 +5373,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     each time, so the series count is bounded by N.
 - **Consequences.** A process that crashes loses at most a minute of counts. Per-hour numbers are exact sums across
   processes; p95 is interpolated within a bucket (good to about a bucket's width). Overhead measured: about 0.45 µs
-  per request; a flush of 200 organisation-hours 15 to 18 ms.
+  per request; a flush of 200 organisation-hours 15 to 18 ms. Each process holds up to 2 more database connections
+  (opened when it first flushes): 6 more for api, worker and scheduler, inside the capacity model's margin. The
+  e2e apps start with `USAGE_RECORDING=false` (a pool per test app exhausted a 100-connection test server); only
+  `test/operator/usage` turns it on.
 - **Milestone.** M6-TOPS-03 (unreleased, in 0.8.5).

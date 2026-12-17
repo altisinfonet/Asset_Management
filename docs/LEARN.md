@@ -13,6 +13,11 @@ Lessons so far:
 5. [Read-only, locked-down containers](#5-read-only-locked-down-containers)
 6. [OWASP ZAP: attacking our own app every night](#6-owasp-zap-attacking-our-own-app-every-night)
 7. [Paddle as a Merchant of Record](#7-paddle-as-a-merchant-of-record)
+8. [Data retention: keep personal data only as long as needed](#8-data-retention-keep-personal-data-only-as-long-as-needed)
+9. [Consent records and the right to erasure](#9-consent-records-and-the-right-to-erasure)
+10. [Recognising a new device for the "New sign-in" email](#10-recognising-a-new-device-for-the-new-sign-in-email)
+11. [Cancelling an organisation: grace period, legal hold and tombstone](#11-cancelling-an-organisation-grace-period-legal-hold-and-tombstone)
+12. [Feature switches: built, but off until the Terms allow it](#12-feature-switches-built-but-off-until-the-terms-allow-it)
 
 ---
 
@@ -225,3 +230,113 @@ That is impossible for a small team. With an MoR, we only deal with Paddle.
 and takes care of the tax. Our product records the subscription when Paddle's webhook arrives.
 
 **Where to look.** [engineering/payments.md](engineering/payments.md) section 11, [apps/api/src/billing/paddle/](../apps/api/src/billing/paddle/).
+
+---
+
+## 8. Data retention: keep personal data only as long as needed
+
+**What it is.** A *retention period* is how long we keep a kind of record before we delete it. Privacy laws (India's
+DPDP Act, the EU's GDPR) say personal data must not be kept "forever, just in case".
+
+**How it works in our product.** A daily job deletes old records in **batches** of a few hundred rows, so the database
+never locks a large table for long:
+
+| Record | Kept for |
+|---|---|
+| Ended sign-in sessions | 90 days |
+| Security events | 12 months |
+| Our staff's activity log | 24 months (the records that prove a deletion happened are kept) |
+| Notifications | 12 months |
+| Support messages | 24 months after the last change |
+| Unfinished sign-ups | 30 days |
+
+Each period is a server setting, so the lawyer can change it without new code. The job uses a **separate database
+account**, `app_retention`, which is the only one allowed to delete these records. The normal app account cannot, so a
+bug in everyday code cannot wipe history. This idea is called **least privilege**: give each part only the powers it
+needs.
+
+**Where to look.** [apps/api/src/retention/record-retention.ts](../apps/api/src/retention/record-retention.ts),
+[engineering/database-roles.md](engineering/database-roles.md).
+
+---
+
+## 9. Consent records and the right to erasure
+
+**Consent records.** Ticking "I agree to the Terms" only counts if we can *prove* it later. So we store **when** it was
+ticked and **which version** of the texts it was (`LEGAL_TERMS_VERSION`, for example `2026-12`). If a customer
+disputes it, we can show "you accepted version 2026-12 on 17 December".
+
+**The right to erasure.** People can ask for their personal data to be deleted, and we must delete *every* copy. The
+hard part is *finding* the copies: the person record, the sign-up email, the copy in our operator console, old
+sign-ups and security events. A test searches every text column in the whole database for the email address after an
+erasure and fails if it finds one.
+
+The person record itself stays, renamed "Erased person". The organisation's history (who had which laptop) still makes
+sense, but nobody can tell who it was. This is called **anonymisation**.
+
+**202 Accepted.** The Erase button answers "202: accepted, it will be done shortly" instead of making you wait. The
+scheduler does the work in the background. The page stays fast, and the job can retry if something fails. This
+pattern is called **asynchronous processing**.
+
+**Where to look.** [apps/api/src/retention/person-erasure.ts](../apps/api/src/retention/person-erasure.ts),
+the guide [guides/07-people-and-logins.md](guides/07-people-and-logins.md).
+
+---
+
+## 10. Recognising a new device for the "New sign-in" email
+
+**What it is.** When someone signs in from a device we have not seen for them in 90 days, we email them. If it was not
+them, they can act quickly. Banks and Google do the same.
+
+**How it works.**
+
+- The browser gets a random value in a cookie called `__Host-at_device`. The phone sends its own device id.
+- We store only the **hash** of that value, a one-way fingerprint. Even someone reading our database cannot get the
+  cookie back.
+- At sign-in we compare fingerprints. If there is no match, the email goes out, at most 3 an hour.
+- The `__Host-` prefix makes the browser lock the cookie to our exact site and send it only over HTTPS. No other
+  sub-domain can read or overwrite it.
+- We do *not* use the IP address to recognise a device. It changes all the time (mobile networks, Wi-Fi), and it is
+  itself personal data.
+
+**Where to look.** [apps/api/src/auth/new-device.service.ts](../apps/api/src/auth/new-device.service.ts).
+
+---
+
+## 11. Cancelling an organisation: grace period, legal hold and tombstone
+
+**Grace period.** When an organisation is cancelled, its data is **not** deleted at once. The organisation is blocked
+(nobody can sign in), but its data stays for 30 days. This is called a *soft delete*: a mistake can still be undone
+("Undo cancel"), and the customer can ask support for a full export. Seven days before the end, the Administrators get
+a last-notice email. Only then does the daily job delete everything. This is the *hard delete*, or *purge*.
+
+**Legal hold.** If there is a court case or an investigation, the law can require us to keep the data. An operator
+sets a **legal hold**, and nothing of that organisation is deleted until the hold is lifted, whatever the dates say.
+
+**Tombstone.** After the purge we keep a tiny record that the organisation existed and was deleted on a certain day:
+counts, dates and *hashes* of its name, but no personal data. It is our proof that we deleted it, if anyone asks.
+
+**Where to look.** The runbook [engineering/runbooks/organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md),
+decision ED-94 in [engineering/decisions.md](engineering/decisions.md).
+
+---
+
+## 12. Feature switches: built, but off until the Terms allow it
+
+**What it is.** The storage clean-up removes the oldest files of an organisation that stays over its plan's storage
+for 12 months. Removing a customer's files is serious, so the customer must have agreed to this rule in the Terms of
+Service first. So we built it, tested it, and **switched it off** with a setting: `STORAGE_CLEANUP_ENABLED=false`.
+
+Code that is finished but waits behind a switch like this is called a **feature flag** (or feature switch). It lets us
+release code safely and turn the feature on later, without a new release, once the legal side is ready.
+
+**Safety rules in the clean-up itself:**
+
+- warnings 30 and 7 days before;
+- a full data export made *before* anything is removed;
+- never files that are still in use (an open repair, an unfinished stocktake) or that are less than 30 days old;
+- one file per short transaction, so a crash in the middle can resume without removing anything twice. This property
+  is called **idempotency**: running the same step twice gives the same result as running it once.
+
+**Where to look.** [guides/21-plans-and-billing.md](guides/21-plans-and-billing.md) ("After 12 months over the limit"),
+decision ED-94.

@@ -4246,7 +4246,8 @@
         "person_erased": "Person gelöscht",
         "retention_partitions_dropped": "Alte Audit-Partitionen entfernt",
         "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht",
-        "retention_records_purged": "Abgelaufene Datensätze gelöscht (Sitzungen, Ereignisse, Benachrichtigungen)"
+        "retention_records_purged": "Abgelaufene Datensätze gelöscht (Sitzungen, Ereignisse, Benachrichtigungen)",
+        "organisation_usage_viewed": "Nutzung einer Organisation angesehen"
       },
       "actionGroups": {
         "access": "Anmeldung",
@@ -4410,6 +4411,135 @@
       "onlyThisOrganisation": "Nur diese Organisation",
       "replyByEmail": "Per E-Mail antworten"
     }
+  },
+  "operatorUsage": {
+    "nav": "Nutzung",
+    "title": "Nutzung",
+    "description": "Welche Organisationen den Dienst am meisten nutzen oder die meisten Fehler erhalten. Von jedem Server pro Stunde gezählt; keine personenbezogenen Daten.",
+    "loadFailed": "Die Nutzung konnte nicht geladen werden.",
+    "top": {
+      "heading": "Aktivste Organisationen",
+      "window": "Zeitraum",
+      "windows": {
+        "24h": "Letzte 24 Stunden",
+        "7d": "Letzte 7 Tage"
+      },
+      "by": "Sortieren nach",
+      "metrics": {
+        "requests": "Anfragen",
+        "errors": "Serverfehler",
+        "p95": "Langsamste (p95)"
+      },
+      "tableLabel": "Aktivste Organisationen",
+      "empty": "Keine Organisation hat den Dienst in diesem Zeitraum genutzt.",
+      "columns": {
+        "organisation": "Organisation",
+        "requests": "Anfragen",
+        "errors5xx": "Serverfehler",
+        "errors4xx": "Clientfehler",
+        "throttled": "Zu viele Anfragen",
+        "p95": "p95"
+      },
+      "open": "Nutzung von {name}"
+    },
+    "detail": {
+      "back": "Alle Organisationen",
+      "range": "Zeitraum",
+      "ranges": {
+        "24h": "Letzte 24 Stunden",
+        "7d": "Letzte 7 Tage",
+        "30d": "Letzte 30 Tage",
+        "90d": "Letzte 90 Tage",
+        "13m": "Letzte 13 Monate"
+      },
+      "asOf": "Gezählt bis {time}",
+      "noData": "Keine Anfragen oder Jobs in diesem Zeitraum.",
+      "notFound": "Diese Organisation gibt es nicht.",
+      "byHour": "Pro Stunde (UTC)",
+      "byDay": "Pro Tag (UTC)",
+      "tiles": {
+        "requests": "Anfragen",
+        "errors5xx": "Serverfehler (5xx)",
+        "errors4xx": "Clientfehler (4xx)",
+        "throttled": "Zu viele Anfragen (429)",
+        "avg": "Durchschnittliche Zeit",
+        "p95": "p95-Zeit",
+        "imports": "Importläufe",
+        "exports": "Exporte",
+        "assets": "Aktive Assets",
+        "users": "Benutzer",
+        "storage": "Gespeicherte Dateien"
+      },
+      "failedRuns_one": "{count} fehlgeschlagen",
+      "failedRuns_other": "{count} fehlgeschlagen",
+      "errorRate": "{rate} der Anfragen",
+      "ms": "{value} ms",
+      "none": "Keine",
+      "unknown": "Unbekannt",
+      "sizeHeading": "Aktuelle Größe",
+      "sizeNote": "Assets und Benutzer aus der letzten Zählung ({time}).",
+      "charts": {
+        "requests": "Anfragen",
+        "errors": "Fehler",
+        "latency": "Antwortzeit (p95)",
+        "series": {
+          "requests": "Anfragen",
+          "errors5xx": "Serverfehler (5xx)",
+          "errors4xx": "Clientfehler (4xx)",
+          "p95": "p95 (ms)"
+        },
+        "summary": "{name}, {interval}: {series}",
+        "seriesSummary": "{name} gesamt {total}, höchster Wert {max}",
+        "seriesSummaryLatency": "{name} höchster Wert {max}",
+        "point": "{time}: {values}",
+        "showTable": "Zahlen anzeigen",
+        "hideTable": "Zahlen ausblenden",
+        "time": "Zeit"
+      },
+      "routes": {
+        "heading": "Langsamste Routen",
+        "description": "Die 10 Routenmuster, die im Zeitraum am meisten Zeit brauchten (nie eine URL mit IDs).",
+        "tableLabel": "Langsamste Routen",
+        "route": "Route",
+        "requests": "Anfragen",
+        "errors": "Fehler (4xx / 5xx)",
+        "avg": "Durchschnitt",
+        "total": "Gesamtzeit",
+        "other": "Andere Routen",
+        "empty": "Keine Anfragen in diesem Zeitraum."
+      },
+      "jobs": {
+        "heading": "Hintergrundjobs",
+        "tableLabel": "Hintergrundjobs",
+        "queue": "Warteschlange",
+        "completed": "Abgeschlossen",
+        "failed": "Fehlgeschlagene Versuche",
+        "skipped": "Übersprungen",
+        "avg": "Durchschnitt",
+        "empty": "Keine Hintergrundjobs in diesem Zeitraum."
+      }
+    },
+    "column": {
+      "header": "Nutzung (24 h)",
+      "requests_one": "{n} Anfrage",
+      "requests_other": "{n} Anfragen",
+      "errors": "{n} × 5xx",
+      "throttled": "{n} × 429",
+      "none": "Keine Anfragen",
+      "open": "Nutzung von {name}"
+    },
+    "filter": {
+      "label": "Nutzung (24 h)",
+      "any": "Jede Nutzung",
+      "values": {
+        "server_errors": "Serverfehler",
+        "client_errors": "Clientfehler",
+        "throttled": "Zu viele Anfragen",
+        "active": "Aktiv",
+        "idle": "Seit 7 Tagen inaktiv"
+      }
+    },
+    "action": "Nutzung"
   },
   "operatorPayments": {
     "nav": "Zahlungsanbieter",

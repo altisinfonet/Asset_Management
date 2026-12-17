@@ -42,7 +42,7 @@ import { type OperatorAction, OperatorAuditService } from './operator-audit.serv
 import type { OperatorContext } from './operator-context.js';
 import { operatorPlanDto, OperatorPlansService } from './operator-plans.service.js';
 import { OPERATOR_DB, type OperatorDb, operatorTx } from './operator-db.js';
-import type { OrganisationListQuery } from './operator.schemas.js';
+import { type OrganisationListQuery, USAGE_FILTERS } from './operator.schemas.js';
 
 /** Counts older than this are taken again before the list is shown. */
 const OVERVIEW_MAX_AGE_SECONDS = 60;
@@ -193,6 +193,7 @@ export class OperatorOrganisationsService {
       owner: query.owner,
       setup_guide: query.setup_guide,
       support: query.support,
+      usage: query.usage,
       country: query.country,
       paying_country: query.paying_country,
       created_from: query.created_from,
@@ -214,10 +215,17 @@ export class OperatorOrganisationsService {
                  to_char(d.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
                  ${SORT_EXPR.name} as name,
                  ${SORT_EXPR.active_assets} as active_assets,
-                 ${SORT_EXPR.users} as users
+                 ${SORT_EXPR.users} as users,
+                 ${SORT_EXPR.requests_24h} as requests_24h,
+                 ${SORT_EXPR.errors_24h} as errors_24h,
+                 ${SORT_EXPR.p95_24h} as p95_24h,
+                 ${SORT_EXPR.requests_7d} as requests_7d,
+                 ${SORT_EXPR.errors_7d} as errors_7d,
+                 ${SORT_EXPR.p95_7d} as p95_7d
             from identity.tenant_directory d
             left join identity.tenant_overview v on v.tenant_id = d.tenant_id
             left join identity.tenant_plan p on p.tenant_id = d.tenant_id
+            left join identity.tenant_usage_summary u on u.tenant_id = d.tenant_id
            where ${where} and ${after ? keysetSql(terms, after) : Prisma.sql`true`}
            order by ${order}
            limit ${query.limit + 1}`;
@@ -256,6 +264,7 @@ export class OperatorOrganisationsService {
               from identity.tenant_directory d
               left join identity.tenant_overview v on v.tenant_id = d.tenant_id
               left join identity.tenant_plan p on p.tenant_id = d.tenant_id
+              left join identity.tenant_usage_summary u on u.tenant_id = d.tenant_id
              where ${where}`;
           return row?.n ?? 0;
         })
@@ -263,10 +272,13 @@ export class OperatorOrganisationsService {
     // M6 (ED-77): the plans of every organisation shown, in one read
     const plans = await this.plans.plansOf(page.rows.map((r) => r.tenant_id));
     const paying = await this.payingCountries(page.rows.map((r) => r.tenant_id));
+    // M6-TOPS-03 (ED-96): the usage of the last 24 hours and 7 days of every organisation shown
+    const usage = await this.usageOf(page.rows.map((r) => r.tenant_id));
     return {
-      data: page.rows.map((r) =>
-        this.dto(r, plans.get(r.tenant_id)!, paying.get(r.tenant_id) ?? null),
-      ),
+      data: page.rows.map((r) => ({
+        ...this.dto(r, plans.get(r.tenant_id)!, paying.get(r.tenant_id) ?? null),
+        usage: usageDto(usage.get(r.tenant_id) ?? null),
+      })),
       page: {
         next_cursor: hasMore && last ? encodeCursor(terms, binding, { ...last }) : null,
         has_more: hasMore,
@@ -330,6 +342,11 @@ export class OperatorOrganisationsService {
          where g.tenant_id = d.tenant_id and g.revoked_at is null and g.expires_at > now()))`;
       and.push(query.support === 'granted' ? granted : Prisma.sql`not ${granted}`);
     }
+    // M6-TOPS-03 (ED-96): the usage of the last 24 hours (the 5-minute summary); `idle`: no request in 7 days
+    if (query.usage) {
+      const usage = query.usage.map((u) => USAGE_FILTER_SQL[u]);
+      and.push(Prisma.sql`(${Prisma.join(usage, ' or ')})`);
+    }
     if (query.created_from) {
       and.push(
         Prisma.sql`d.created_at >= (${query.created_from}::date)::timestamp at time zone 'UTC'`,
@@ -341,6 +358,20 @@ export class OperatorOrganisationsService {
       );
     }
     return Prisma.join(and, ' and ');
+  }
+
+  /** M6-TOPS-03 (ED-96): the usage summary rows of many organisations, in one read. */
+  private async usageOf(ids: string[]): Promise<Map<string, UsageSummaryRow>> {
+    if (ids.length === 0) return new Map();
+    const rows = await operatorTx(
+      this.db,
+      (trx) =>
+        trx.$queryRaw<UsageSummaryRow[]>`
+          select tenant_id::text as tenant_id, requests_24h, errors_4xx_24h, errors_5xx_24h, throttled_24h,
+                 p95_ms_24h, requests_7d, errors_4xx_7d, errors_5xx_7d, throttled_7d, p95_ms_7d, refreshed_at
+            from identity.tenant_usage_summary where tenant_id = any(${ids}::uuid[])`,
+    );
+    return new Map(rows.map((r) => [r.tenant_id, r]));
   }
 
   /** One organisation (404 when unknown), refreshing its overview first when it has none yet. */
@@ -1029,10 +1060,19 @@ const ORGANISATION_LIST: ListSpec = {
     name: { kind: 'string' },
     active_assets: { kind: 'number' },
     users: { kind: 'number' },
+    // M6-TOPS-03 (ED-96): the usage summary (0 for an organisation without usage)
+    requests_24h: { kind: 'number' },
+    errors_24h: { kind: 'number' },
+    p95_24h: { kind: 'number' },
+    requests_7d: { kind: 'number' },
+    errors_7d: { kind: 'number' },
+    p95_7d: { kind: 'number' },
   },
   defaultSort: '-created_at',
 };
-type SortKey = 'created_at' | 'name' | 'active_assets' | 'users' | 'id';
+type UsageSortKey =
+  'requests_24h' | 'errors_24h' | 'p95_24h' | 'requests_7d' | 'errors_7d' | 'p95_7d';
+type SortKey = 'created_at' | 'name' | 'active_assets' | 'users' | 'id' | UsageSortKey;
 
 /** One row of the key query: the id and the sort values (the creation time to the microsecond, as text). */
 interface ListKey {
@@ -1041,6 +1081,12 @@ interface ListKey {
   name: string;
   active_assets: number;
   users: number;
+  requests_24h: number;
+  errors_24h: number;
+  p95_24h: number;
+  requests_7d: number;
+  errors_7d: number;
+  p95_7d: number;
 }
 
 const SORT_EXPR: Record<SortKey, Prisma.Sql> = {
@@ -1048,8 +1094,55 @@ const SORT_EXPR: Record<SortKey, Prisma.Sql> = {
   name: Prisma.sql`lower(coalesce(v.name, d.slug))`,
   active_assets: Prisma.sql`coalesce(v.active_assets, 0)`,
   users: Prisma.sql`coalesce(v.users, 0)`,
+  requests_24h: Prisma.sql`coalesce(u.requests_24h, 0)`,
+  errors_24h: Prisma.sql`coalesce(u.errors_5xx_24h, 0)`,
+  p95_24h: Prisma.sql`coalesce(u.p95_ms_24h, 0)`,
+  requests_7d: Prisma.sql`coalesce(u.requests_7d, 0)`,
+  errors_7d: Prisma.sql`coalesce(u.errors_5xx_7d, 0)`,
+  p95_7d: Prisma.sql`coalesce(u.p95_ms_7d, 0)`,
   id: Prisma.sql`d.tenant_id`,
 };
+
+/** M6-TOPS-03 (ED-96): the usage filter values over the summary (`u`). */
+const USAGE_FILTER_SQL: Record<(typeof USAGE_FILTERS)[number], Prisma.Sql> = {
+  server_errors: Prisma.sql`coalesce(u.errors_5xx_24h, 0) > 0`,
+  client_errors: Prisma.sql`coalesce(u.errors_4xx_24h, 0) > 0`,
+  throttled: Prisma.sql`coalesce(u.throttled_24h, 0) > 0`,
+  active: Prisma.sql`coalesce(u.requests_24h, 0) > 0`,
+  idle: Prisma.sql`coalesce(u.requests_7d, 0) = 0`,
+};
+
+interface UsageSummaryRow {
+  tenant_id: string;
+  requests_24h: number;
+  errors_4xx_24h: number;
+  errors_5xx_24h: number;
+  throttled_24h: number;
+  p95_ms_24h: number | null;
+  requests_7d: number;
+  errors_4xx_7d: number;
+  errors_5xx_7d: number;
+  throttled_7d: number;
+  p95_ms_7d: number | null;
+  refreshed_at: Date;
+}
+
+/** The usage member of an organisation in the list (zeros without usage in 7 days). */
+function usageDto(u: UsageSummaryRow | null) {
+  return {
+    requests_24h: u?.requests_24h ?? 0,
+    errors_4xx_24h: u?.errors_4xx_24h ?? 0,
+    errors_5xx_24h: u?.errors_5xx_24h ?? 0,
+    throttled_24h: u?.throttled_24h ?? 0,
+    p95_ms_24h: u?.p95_ms_24h ?? null,
+    requests_7d: u?.requests_7d ?? 0,
+    errors_4xx_7d: u?.errors_4xx_7d ?? 0,
+    errors_5xx_7d: u?.errors_5xx_7d ?? 0,
+    throttled_7d: u?.throttled_7d ?? 0,
+    p95_ms_7d: u?.p95_ms_7d ?? null,
+    summarised_at: u?.refreshed_at.toISOString() ?? null,
+  };
+}
 
 /** A cursor value as SQL of its column's type. */
 function sortValue(key: SortKey, value: string | number | Date): Prisma.Sql {

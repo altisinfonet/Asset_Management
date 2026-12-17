@@ -15,13 +15,14 @@ import {
   SETUP_FILTERS,
   STATUS_FILTERS,
   SUPPORT_FILTERS,
+  USAGE_FILTERS,
   type OrganisationFilters,
 } from './organisation-filters';
 
 /** The "any" value of a filter (Radix Select has no empty value). */
 const ANY = 'any';
 
-type SelectFilter = 'status' | 'plan' | 'payment' | 'owner' | 'setup' | 'support';
+type SelectFilter = 'status' | 'plan' | 'payment' | 'owner' | 'setup' | 'support' | 'usage';
 
 /**
  * The Organisations filter bar (0.6.7, founder 2026-12-11): the search (name, slug or owner email),
@@ -134,6 +135,14 @@ export function OrganisationFilterBar({
           t(`${f}.support`),
           t(`${f}.anySupport`),
           SUPPORT_FILTERS.map((s) => ({ value: s, label: t(`${f}.supportValues.${s}`) })),
+        )}
+        {/* M6-TOPS-03 (ED-96): errors, 429 or no requests in the last 24 hours */}
+        {select(
+          'usage',
+          t('operatorUsage.filter.label'),
+          t('operatorUsage.filter.any'),
+          USAGE_FILTERS.map((u) => ({ value: u, label: t(`operatorUsage.filter.values.${u}`) })),
+          true,
         )}
         {/* [ORG-INTL] ED-86: the organisation's country and who pays */}
         <div className="col-span-2 flex flex-col gap-1.5 text-sm font-medium sm:col-span-1 sm:w-48">

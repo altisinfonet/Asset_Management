@@ -4246,7 +4246,8 @@
         "person_erased": "एक व्यक्ति को मिटाया",
         "retention_partitions_dropped": "पुराने ऑडिट पार्टीशन हटाए",
         "retention_audit_purged": "समाप्त ऑडिट प्रविष्टियाँ हटाईं",
-        "retention_records_purged": "समाप्त रिकॉर्ड हटाए (सत्र, घटनाएँ, सूचनाएँ)"
+        "retention_records_purged": "समाप्त रिकॉर्ड हटाए (सत्र, घटनाएँ, सूचनाएँ)",
+        "organisation_usage_viewed": "किसी संगठन का उपयोग देखा"
       },
       "actionGroups": {
         "access": "साइन इन",
@@ -4410,6 +4411,135 @@
       "onlyThisOrganisation": "केवल यह संगठन",
       "replyByEmail": "ईमेल से जवाब दें"
     }
+  },
+  "operatorUsage": {
+    "nav": "उपयोग",
+    "title": "उपयोग",
+    "description": "कौन-से संगठन सेवा का सबसे अधिक उपयोग करते हैं या सबसे अधिक त्रुटियाँ पाते हैं। हर सर्वर पर प्रति घंटा गिना गया; कोई व्यक्तिगत डेटा नहीं।",
+    "loadFailed": "उपयोग लोड नहीं हो सका।",
+    "top": {
+      "heading": "सबसे व्यस्त संगठन",
+      "window": "अवधि",
+      "windows": {
+        "24h": "पिछले 24 घंटे",
+        "7d": "पिछले 7 दिन"
+      },
+      "by": "इसके अनुसार क्रम",
+      "metrics": {
+        "requests": "अनुरोध",
+        "errors": "सर्वर त्रुटियाँ",
+        "p95": "सबसे धीमे (p95)"
+      },
+      "tableLabel": "सबसे व्यस्त संगठन",
+      "empty": "इस अवधि में किसी संगठन ने सेवा का उपयोग नहीं किया।",
+      "columns": {
+        "organisation": "संगठन",
+        "requests": "अनुरोध",
+        "errors5xx": "सर्वर त्रुटियाँ",
+        "errors4xx": "क्लाइंट त्रुटियाँ",
+        "throttled": "बहुत अधिक अनुरोध",
+        "p95": "p95"
+      },
+      "open": "{name} का उपयोग"
+    },
+    "detail": {
+      "back": "सभी संगठन",
+      "range": "अवधि",
+      "ranges": {
+        "24h": "पिछले 24 घंटे",
+        "7d": "पिछले 7 दिन",
+        "30d": "पिछले 30 दिन",
+        "90d": "पिछले 90 दिन",
+        "13m": "पिछले 13 महीने"
+      },
+      "asOf": "{time} तक की गिनती",
+      "noData": "इस अवधि में कोई अनुरोध या जॉब नहीं।",
+      "notFound": "यह संगठन मौजूद नहीं है।",
+      "byHour": "प्रति घंटा (UTC)",
+      "byDay": "प्रति दिन (UTC)",
+      "tiles": {
+        "requests": "अनुरोध",
+        "errors5xx": "सर्वर त्रुटियाँ (5xx)",
+        "errors4xx": "क्लाइंट त्रुटियाँ (4xx)",
+        "throttled": "बहुत अधिक अनुरोध (429)",
+        "avg": "औसत समय",
+        "p95": "p95 समय",
+        "imports": "इम्पोर्ट रन",
+        "exports": "एक्सपोर्ट",
+        "assets": "सक्रिय एसेट",
+        "users": "उपयोगकर्ता",
+        "storage": "संग्रहीत फ़ाइलें"
+      },
+      "failedRuns_one": "{count} विफल",
+      "failedRuns_other": "{count} विफल",
+      "errorRate": "अनुरोधों का {rate}",
+      "ms": "{value} ms",
+      "none": "कोई नहीं",
+      "unknown": "अज्ञात",
+      "sizeHeading": "वर्तमान आकार",
+      "sizeNote": "पिछली गिनती ({time}) के एसेट और उपयोगकर्ता।",
+      "charts": {
+        "requests": "अनुरोध",
+        "errors": "त्रुटियाँ",
+        "latency": "प्रतिक्रिया समय (p95)",
+        "series": {
+          "requests": "अनुरोध",
+          "errors5xx": "सर्वर त्रुटियाँ (5xx)",
+          "errors4xx": "क्लाइंट त्रुटियाँ (4xx)",
+          "p95": "p95 (ms)"
+        },
+        "summary": "{name}, {interval}: {series}",
+        "seriesSummary": "{name} कुल {total}, सबसे अधिक {max}",
+        "seriesSummaryLatency": "{name} सबसे अधिक {max}",
+        "point": "{time}: {values}",
+        "showTable": "संख्याएँ दिखाएँ",
+        "hideTable": "संख्याएँ छिपाएँ",
+        "time": "समय"
+      },
+      "routes": {
+        "heading": "सबसे धीमे रूट",
+        "description": "वे 10 रूट पैटर्न जिन्होंने इस अवधि में सबसे अधिक समय लिया (कभी भी आईडी वाला URL नहीं)।",
+        "tableLabel": "सबसे धीमे रूट",
+        "route": "रूट",
+        "requests": "अनुरोध",
+        "errors": "त्रुटियाँ (4xx / 5xx)",
+        "avg": "औसत",
+        "total": "कुल समय",
+        "other": "अन्य रूट",
+        "empty": "इस अवधि में कोई अनुरोध नहीं।"
+      },
+      "jobs": {
+        "heading": "बैकग्राउंड जॉब",
+        "tableLabel": "बैकग्राउंड जॉब",
+        "queue": "कतार",
+        "completed": "पूर्ण",
+        "failed": "विफल प्रयास",
+        "skipped": "छोड़े गए",
+        "avg": "औसत",
+        "empty": "इस अवधि में कोई बैकग्राउंड जॉब नहीं।"
+      }
+    },
+    "column": {
+      "header": "उपयोग (24 घंटे)",
+      "requests_one": "{n} अनुरोध",
+      "requests_other": "{n} अनुरोध",
+      "errors": "{n} × 5xx",
+      "throttled": "{n} × 429",
+      "none": "कोई अनुरोध नहीं",
+      "open": "{name} का उपयोग"
+    },
+    "filter": {
+      "label": "उपयोग (24 घंटे)",
+      "any": "कोई भी उपयोग",
+      "values": {
+        "server_errors": "सर्वर त्रुटियाँ",
+        "client_errors": "क्लाइंट त्रुटियाँ",
+        "throttled": "बहुत अधिक अनुरोध",
+        "active": "सक्रिय",
+        "idle": "7 दिनों से निष्क्रिय"
+      }
+    },
+    "action": "उपयोग"
   },
   "operatorPayments": {
     "nav": "भुगतान प्रदाता",

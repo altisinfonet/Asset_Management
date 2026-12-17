@@ -3,6 +3,7 @@ import type { JobResult, JobWithMetadata, PgBoss } from 'pg-boss';
 import { type RequestContext, runWithRequestContext } from '../context/request-context.js';
 import type { ControlPlaneService } from '../control-plane/index.js';
 import { captureError, jobDuration, jobsProcessed, withSpan } from '../observability/index.js';
+import { usageRecorder } from '../usage/usage-recorder.js';
 import type { TenancyService } from '../tenancy/index.js';
 import { type JobRunner, queueDefinition } from './catalogue.js';
 import type {
@@ -148,6 +149,8 @@ export class JobWorker {
       ...(tenantId ? { tenantId } : {}),
     };
     const base = { jobId: job.id, queue, retryCount: job.retryCount, logger };
+    // M6-TOPS-03 (ED-96): the organisation's usage counters (queue, result and duration only)
+    let outcome: 'completed' | 'failed' | 'skipped' = 'failed';
 
     try {
       await runWithRequestContext(context, () =>
@@ -173,6 +176,7 @@ export class JobWorker {
                 'job skipped: tenant not active',
               );
               jobsProcessed.inc({ queue, result: 'skipped' });
+              outcome = 'skipped';
               return;
             }
             const txContext = { tenantId, actorId: job.id, requestId };
@@ -191,6 +195,7 @@ export class JobWorker {
                 },
               );
               jobsProcessed.inc({ queue, result: 'completed' });
+              outcome = 'completed';
               return;
             }
             const run = (tx: Parameters<Parameters<typeof tenancy.withTenantTx>[1]>[0]) =>
@@ -203,6 +208,7 @@ export class JobWorker {
               ? tenancy.withTenantTx(txContext, run, { timeoutMs: txSeconds * 1000 })
               : tenancy.withTenantTx(txContext, run));
             jobsProcessed.inc({ queue, result: 'completed' });
+            outcome = 'completed';
           },
         ),
       );
@@ -224,7 +230,9 @@ export class JobWorker {
       });
       throw err;
     } finally {
-      jobDuration.observe({ queue }, (performance.now() - started) / 1000);
+      const ms = performance.now() - started;
+      jobDuration.observe({ queue }, ms / 1000);
+      if (tenantId) usageRecorder.recordJob(tenantId, queue, outcome, ms);
     }
   }
 

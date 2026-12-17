@@ -2,6 +2,7 @@ import { SpanKind, SpanStatusCode, context, trace, type Span } from '@openteleme
 import type { FastifyInstance } from 'fastify';
 import { runWithRequestContext, type RequestContext } from '../context/request-context.js';
 import { maskSecretPath } from '../logging/secret-paths.js';
+import { usageRecorder } from '../usage/usage-recorder.js';
 import { httpDuration, httpRequests, statusClass } from './metrics.js';
 import { startSpan } from './tracing.js';
 
@@ -21,7 +22,9 @@ declare module 'fastify' {
  *  - RED metrics per route PATTERN (rate: `http_requests_total`, errors: its 5xx series, duration:
  *    `http_request_duration_seconds`);
  *  - a server span per request (no-op unless tracing is on) carrying `request_id`, `http.route`,
- *    status, and, once authentication has bound it, `tenant_id` (an attribute, never a metric label).
+ *    status, and, once authentication has bound it, `tenant_id` (an attribute, never a metric label);
+ *  - the organisation's usage counters (M6-TOPS-03, ED-96): in memory, per organisation and hour, the route
+ *    pattern, status and duration only (`usage/usage-recorder.ts`; flushed every minute).
  */
 export function registerHttpObservability(fastify: FastifyInstance): void {
   fastify.addHook('onRequest', (request, _reply, done) => {
@@ -56,9 +59,11 @@ export function registerHttpObservability(fastify: FastifyInstance): void {
       seconds,
     );
 
+    const tenantId = request.requestContext?.tenantId ?? request.principal?.tenantId;
+    if (tenantId) usageRecorder.recordHttp(tenantId, request.method, route, status, seconds * 1000);
+
     const span = request.obsSpan;
     if (span) {
-      const tenantId = request.requestContext?.tenantId ?? request.principal?.tenantId;
       span.setAttributes({
         'http.route': route,
         'http.response.status_code': status,

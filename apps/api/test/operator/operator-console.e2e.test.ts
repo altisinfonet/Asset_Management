@@ -606,6 +606,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
             'setup_guide',
             'slug',
             'status',
+            // M6-TOPS-03 (ED-96): the usage summary (zeros until the summary job has counted it)
+            'usage',
             'users',
           ].sort(),
         );

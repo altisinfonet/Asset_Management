@@ -68,6 +68,9 @@ export async function startApp(
     RATE_LIMIT_PER_MINUTE: '1000000',
     // the real local storage adapter (unused: the test ports bind fakes) must not write into the repo
     FILES_LOCAL_DIR: join(tmpdir(), 'at-api-e2e-files'),
+    // M6-TOPS-03 (ED-96): usage recording opens a pool of its own per app (on OPERATOR_DATABASE_URL); off here so
+    // the suite's connection count stays as it was; test/operator/usage turns it on
+    USAGE_RECORDING: 'false',
     ...extra,
   });
   const app = await createApiApp(

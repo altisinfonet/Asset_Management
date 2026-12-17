@@ -203,6 +203,11 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.support_request_lookup': ['SELECT'],
   // ED-87 (migration 0830): the operator switches the languages on and off (and their "beta" mark)
   'identity.platform_language': ['SELECT'],
+  // M6-TOPS-03 (ED-96, migration 0940): per-organisation usage; every process adds its counts through this role, the
+  // scheduler's jobs roll up and delete, the console reads
+  'identity.tenant_usage_hourly': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.tenant_usage_daily': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.tenant_usage_summary': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   // M6-TOPS-02 (ED-94, migration 0890): Cancel organisation, Undo cancel and the legal hold
   'identity.tenant_lifecycle': ['SELECT', 'INSERT', 'UPDATE'],
 };
@@ -534,6 +539,10 @@ export const RETENTION_IDENTITY_TABLES = [
   'support_grant_lookup',
   // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages
   'support_request_lookup',
+  // M6-TOPS-03 (ED-96): its usage counters
+  'tenant_usage_hourly',
+  'tenant_usage_daily',
+  'tenant_usage_summary',
   // M6-TOPS-02 (ED-94): its cancellation and legal hold (the scheduler's purge reads it; it goes with the organisation)
   'tenant_lifecycle',
 ] as const;

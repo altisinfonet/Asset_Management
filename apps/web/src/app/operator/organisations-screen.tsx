@@ -49,6 +49,7 @@ import { operatorApi, toOperatorError, type OperatorOrganisation } from '@/lib/o
 import { useOperatorSession } from '@/lib/operator/session';
 import { routes } from '@/lib/routes';
 import { countryName } from '@/lib/country';
+import { UsageCell } from '@/components/operator/usage-cell';
 import { OrganisationFilterBar } from './organisation-filter-bar';
 import {
   apiQuery,
@@ -80,6 +81,8 @@ const SORT_COLUMNS: Record<string, SortKey> = {
   assets: 'active_assets',
   users: 'users',
   created: 'created_at',
+  // M6-TOPS-03 (ED-96): the Usage column sorts by the requests of the last 24 hours
+  usage: 'requests_24h',
 };
 
 const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; icon: LucideIcon }> = {
@@ -341,6 +344,13 @@ export function OrganisationsScreen() {
         cell: (row) => formatNumber(row.users),
       },
       {
+        id: 'usage',
+        header: t('operatorUsage.column.header'),
+        align: 'end',
+        sortable: true,
+        cell: (row) => <UsageCell organisationId={row.id} name={row.name} usage={row.usage} />,
+      },
+      {
         id: 'owner',
         header: t('operator.organisations.columns.owner'),
         cell: (row) =>
@@ -448,6 +458,9 @@ export function OrganisationsScreen() {
                     {t('operator.organisations.actions.audit')}
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={routes.operatorUsage(row.id)}>{t('operatorUsage.action')}</Link>
+                </DropdownMenuItem>
                 {row.status === 'active' ? (
                   <>
                     <DropdownMenuSeparator />
@@ -510,7 +523,10 @@ export function OrganisationsScreen() {
   const searching = isFiltered(filters);
   const sortKey = filters.sort.replace(/^-/, '') as SortKey;
   const sort: SortState = {
-    columnId: Object.keys(SORT_COLUMNS).find((id) => SORT_COLUMNS[id] === sortKey) ?? 'created',
+    columnId:
+      Object.keys(SORT_COLUMNS).find((id) => SORT_COLUMNS[id] === sortKey) ??
+      // the other usage sorts (a link from the Usage page) mark the Usage column
+      (/_(24h|7d)$/.test(sortKey) ? 'usage' : 'created'),
     direction: filters.sort.startsWith('-') ? 'desc' : 'asc',
   };
   const changeSort = (next: SortState | null) => {

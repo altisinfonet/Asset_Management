@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added
 
@@ -110,6 +110,19 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   sign-in steps and six label QR codes that stay valid across resets. The reset is idempotent; the scheduler can run
   it every night at 03:00 UTC (`APP_REVIEW_NIGHTLY_RESET`, `APP_REVIEW_TENANT_SLUG`).
 
+- **Usage and errors per organisation in the operator console** (M6-TOPS-03, ED-96, AUDIT B.124, migration 0940;
+  [operator-console.md](engineering/operator-console.md) section 7b, [monitoring.md](engineering/monitoring.md)
+  section 3a): every api, worker and scheduler process counts each organisation's requests in memory (by route
+  pattern and status: 4xx, 5xx and 429 apart, total time and a small latency histogram for p95) and its background
+  jobs per queue (completed, failed, skipped), and adds them every minute to one row per organisation and UTC hour;
+  several processes add to the same rows. 30 days of hours, 13 months of days. The console's new **Usage** page
+  ranks the busiest organisations over 24 hours or 7 days (by requests, server errors or p95) and shows one
+  organisation's usage: totals, requests, errors and p95 over time (accessible charts with their numbers as a
+  table), the slowest route patterns, jobs, import and export runs and its size. Organisations gains a **Usage
+  (24 h)** column (sortable), a **Usage** filter and a **Usage** action. No IP address, user, email or URL is
+  stored: organisation ids, route patterns and counts only. Opening an organisation's usage is in the operator audit
+  log. Optional Prometheus gauges of the top N organisations (`USAGE_METRICS_TOP_N`, off by default). Measured
+  overhead: about 0.45 µs of CPU per answered request (2 million calls over 200 organisations and 40 route patterns, three runs 439 to 472 ns; under 0.4 MB of memory for 200 organisation-hours); a flush of 200 organisation-hours takes about 15 to 18 ms on PostgreSQL 18 (114 ms the first time in an hour, when the rows are inserted), the summary refresh about 17 ms.
 - **The lawyer's pack** (documentation only; M4-CLD-03, M6-SEC-04, M6-GTM-02 drafts ready; AUDIT B.120), in
   `docs/legal/`, every file a draft for the lawyer and not legal advice: `lawyer-brief.md` (the product, our roles,
   the documents needed with SCC/IDTA notes, the product rules the Terms must state, the discrepancies between the

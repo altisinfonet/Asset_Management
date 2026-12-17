@@ -74,8 +74,44 @@ reads the backup metrics written by `at-backup` / `at-backup-metrics` into `BACK
 | `pgbackrest_backup_last_completion_timestamp_seconds{type}`, `pgbackrest_backup_oldest_start_timestamp_seconds`, `pgbackrest_last_run_success`, `pgbackrest_last_dump_success`, ... | textfile | the backups ([backup-and-restore.md](runbooks/backup-and-restore.md)) |
 | `node_filesystem_avail_bytes`, ... | node exporter | disk |
 
+| `tenant_usage_requests_24h{tenant_id}`, `tenant_usage_server_errors_24h{tenant_id}` | api, opt-in | the top `USAGE_METRICS_TOP_N` organisations (section 3a) |
+
 Tracing: OpenTelemetry, off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Grafana Cloud's OTLP endpoint through Alloy);
 `tenant_id` is a span attribute.
+
+## 3a. Usage and errors per organisation (M6-TOPS-03, ED-96)
+
+Per-organisation numbers do not go into Prometheus labels (an organisation per series would grow without bound).
+Each process (api, worker, scheduler) counts in memory per organisation and UTC hour and adds the counts every
+`USAGE_FLUSH_SECONDS` to `identity.tenant_usage_hourly` through `OPERATOR_DATABASE_URL`; the operator console's
+**Usage** page reads them ([operator-console.md](operator-console.md) section 7b).
+
+| Kept | Where | How long |
+| --- | --- | --- |
+| Requests, 4xx, 5xx, 429, total ms, 12 latency buckets, the 25 costliest route patterns, jobs per queue | `identity.tenant_usage_hourly` (organisation x UTC hour) | 30 days |
+| The same per UTC day | `identity.tenant_usage_daily` | 13 months |
+| 24 h and 7 d totals and p95 for the list | `identity.tenant_usage_summary` | recomputed every 5 minutes |
+
+Never stored: the URL or query, IP address, user, email, user agent. Route patterns only (`GET /v1/assets/:id`).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `USAGE_RECORDING` | `true` | off: nothing is counted (also off without `OPERATOR_DATABASE_URL`) |
+| `USAGE_FLUSH_SECONDS` | `60` (5..600) | how often each process adds its counts (a crash loses at most this much) |
+| `USAGE_METRICS_TOP_N` | `0` (off, at most 50) | the api exports `tenant_usage_requests_24h` and `tenant_usage_server_errors_24h` with a `tenant_id` label for the top N organisations of the summary |
+
+**Cardinality of the opt-in gauges:** at most N series per gauge (2N in all), reset at each refresh (at most every
+60 s), so an organisation that drops out of the top N leaves no stale series; the label value is an organisation id
+(a UUID), never a name. Keep N at 10 to 20; the console has the rest.
+
+**Jobs:** `usage.summary` (scheduler, every 5 minutes) and `usage.rollup` (scheduler, hourly: daily rollup of the
+last two complete days, then the retention deletes in batches of 10,000). Both log and skip when the process has no
+store. A failed flush is retried at the next interval (the counts are kept, at most 20,000 organisation-hours per
+process) and warned in the log at most every 5 minutes.
+
+**Connections:** up to 2 more per process on `OPERATOR_DATABASE_URL` (opened at the first flush).
+
+**Overhead (measured, AUDIT B.124):** about 0.45 µs of CPU per answered request (2 million calls over 200 organisations and 40 route patterns, three runs 439 to 472 ns; under 0.4 MB of memory for 200 organisation-hours); a flush of 200 organisation-hours takes about 15 to 18 ms on PostgreSQL 18 (114 ms the first time in an hour, when the rows are inserted), the summary refresh about 17 ms.
 
 ## 4. Alerts
 

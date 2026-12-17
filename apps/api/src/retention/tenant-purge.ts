@@ -48,6 +48,10 @@ export const IDENTITY_TENANT_TABLES = [
   'support_grant_lookup',
   // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages (they point at the directory row)
   'support_request_lookup',
+  // M6-TOPS-03 (ED-96): its usage counters (no foreign key)
+  'tenant_usage_hourly',
+  'tenant_usage_daily',
+  'tenant_usage_summary',
   // M6-TOPS-02 (ED-94): its cancellation and legal hold (the tombstone, written in the same transaction, stays)
   'tenant_lifecycle',
   'tenant_overview',

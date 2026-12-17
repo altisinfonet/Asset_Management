@@ -10,9 +10,9 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.5) - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation
+## Unreleased (in 0.8.5) - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage per organisation
 
-376 operations (7 added: one for erasing a person, 3 in the operator console, 3 for the phone's push token). Additive only.
+377 operations (8 added: one for erasing a person, 4 in the operator console, 3 for the phone's push token). Additive only.
 
 - **Added:** `POST /v1/people/{id}/erase` (`erasePerson`, `organisation:manage`, signed-in Administrators only: an API
   key is `403`): erases a person without a login, the same as the operators' `person:erase`. Answers `202` with
@@ -39,6 +39,13 @@ release on; earlier entries are listed for completeness.
   plan's file storage for 12 months; the record stays, `download_url` and `thumbnail_url` are `null`.
   `GET /v1/plan` gains `storage_cleanup_on` (date or `null`). A new notification type
   `plan.storage_cleanup_warning`.
+- **Added:** `GET /v1/operator/organisations/{id}/usage` (operator console only): one organisation's usage over
+  `range` `24h`, `7d` (default), `30d`, `90d` or `13m`: totals, a series by hour or day, the 10 slowest route
+  patterns, jobs per queue, import and export runs and its size; audited as `operator.organisation.usage_viewed` (a new
+  value of `OperatorAuditEvent.action`).
+- **Added:** `GET /v1/operator/organisations`: an optional `usage` object on each item (24 h and 7 d requests, 4xx,
+  5xx, 429 and p95), the `usage` filter (`server_errors`, `client_errors`, `throttled`, `active`, `idle`; a comma
+  list) and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`, `p95_7d` (each with `-`).
 - **Added:** `GET`, `PUT` and `DELETE /v1/auth/push-device` (`getPushDevice`, `registerPushDevice`,
   `unregisterPushDevice`; tag Auth): the phone app registers the Expo push token of its own sign-in (`{ token,
   platform }`) and reads `PushDeviceStatus` (`available`, `registered`, `platform`, `registered_at`). A phone sign-in
@@ -52,7 +59,6 @@ release on; earlier entries are listed for completeness.
   `expo-refused` or `expo-unavailable`). Clients must accept enum values they do not know.
 - **Changed:** in the App Review demo organisation (ED-95) `POST /v1/auth/mfa/enrol` and the three
   `/v1/auth/new-organisation` operations answer `403 forbidden` (documented on the operations).
-
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to
   answer `500` where the value reached the database.

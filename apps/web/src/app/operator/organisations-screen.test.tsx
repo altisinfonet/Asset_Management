@@ -101,6 +101,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Suspend...',
       'Cancel organisation...',
       'Legal hold...',
@@ -108,6 +109,11 @@ describe('OrganisationsScreen', () => {
     expect(screen.getByRole('menuitem', { name: 'Audit log' })).toHaveAttribute(
       'href',
       expect.stringContaining('/operator/audit?organisation='),
+    );
+    // M6-TOPS-03: the organisation's usage
+    expect(screen.getByRole('menuitem', { name: 'Usage' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/operator/usage?organisation='),
     );
     expect(screen.getByRole('separator')).toBeInTheDocument();
     await expectNoA11yViolations(container.ownerDocument.body);
@@ -122,6 +128,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Suspend...',
       'Cancel organisation...',
       'Legal hold...',
@@ -133,6 +140,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Reactivate...',
       'Cancel organisation...',
       'Legal hold...',
@@ -237,6 +245,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Undo cancel...',
       'Legal hold...',
     ]);

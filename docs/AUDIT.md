@@ -6466,6 +6466,11 @@ section 6b (DIO-01..07).
   (the job handler calls the same function the e2e test calls); a real phone (the mobile path is covered by the e2e
   test through the API); the retention run's duration at scale (about 7 ms per organisation here: about 70 s a day at
   10,000 organisations).
+- **Follow-up** (2026-12-17, merge of B.123 and B.124): the retention test's "a second run deletes nothing" asserted
+  the second run's GLOBAL counts, which fail when `test/operator/support-requests.e2e.test.ts` plants backdated support
+  messages at the same time. It now snapshots the test's own rows (its organisation's sessions, notifications,
+  deliveries and support messages, its security events, operator audit rows and sign-ups) before the second run and
+  asserts none of them changed or disappeared and none of them is past its period.
 
 ### B.122 Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan, off by default - 2026-12-17 (unreleased, in 0.8.5)
 
@@ -6567,6 +6572,39 @@ section 6b (DIO-01..07).
 - **Not verified:** real delivery to a phone. Expo Go on Android cannot receive remote push since SDK 53 and the app
   needs the EAS project id of an Expo account, which does not exist yet (FOUNDER-TODO section 3). Everything up to
   Expo's HTTP API was tested against the fake server.
+
+### B.124 Usage and errors per organisation in the operator console (M6-TOPS-03) - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (founder's product gaps): find noisy organisations without reading logs: requests, 4xx, 5xx and 429 apart,
+  p95, the slowest route patterns, jobs and failures per queue, import and export runs, per organisation and hour; 30
+  days of hours and 13 months of days; a Usage column, sort and filter on Organisations and a per-organisation Usage
+  page; optional Prometheus top-N; no personal data; the overhead measured. Decisions in ED-96.
+- **Built:** migration 0940 (`identity.tenant_usage_hourly`, `tenant_usage_daily`, `tenant_usage_summary`; app_operator
+  reads and writes, app_retention may delete; no RLS, like the other control-plane tables of the console); the
+  recorder (`apps/api/src/usage/`) in the Fastify `onResponse` hook (the request's organisation, the route pattern,
+  never the URL) and in the job worker; the store (one transaction per flush: missing rows inserted, the rows locked
+  in key order, the counts added, route and queue maps merged and capped at 25 routes and 40 queues per hour); the
+  scheduler's `usage.summary` (every 5 minutes) and `usage.rollup` (hourly: the last two complete days into daily
+  rows, then hours older than 30 days and days older than 13 months deleted in batches); `GET
+  /v1/operator/organisations/{id}/usage` (`range` 24h, 7d, 30d, 90d, 13m; audited `operator.organisation.usage_viewed`,
+  failures too); the `usage` filter, the `usage` summary on each list item and six usage sorts of `GET
+  /v1/operator/organisations`; opt-in gauges `tenant_usage_requests_24h{tenant_id}` and
+  `tenant_usage_server_errors_24h{tenant_id}` (`USAGE_METRICS_TOP_N`, at most 50, api only); the tables in the
+  organisation purge and the role audit. Web: the Usage page (plain SVG charts with a keyboard readout and "Show the
+  numbers" table, no inline script), the Usage (24 h) column, filter and action of Organisations, the audit label, six
+  languages, the mock API.
+- **Overhead (measured):** about 0.45 µs of CPU per answered request (2 million calls over 200 organisations and 40 route patterns, three runs 439 to 472 ns; under 0.4 MB of memory for 200 organisation-hours); a flush of 200 organisation-hours takes about 15 to 18 ms on PostgreSQL 18 (114 ms the first time in an hour, when the rows are inserted), the summary refresh about 17 ms. Against the capacity model (AUDIT B.118: about 50 requests a second
+  on one server, p95 177 ms) the recording costs about 23 µs of CPU a second and one small transaction a minute per
+  process.
+- **Verification:** api unit tests (the aggregate, caps, histogram and p95, a performance bound); the new e2e
+  `test/operator/usage.e2e.test.ts` (5 tests: route patterns only and no personal data in the rows, 10 concurrent
+  flushes from two stores summing exactly, summary, sort with cursor and filter, the detail endpoint with audit rows
+  and 400/401/404, rollup, the 90-day read from daily rows and retention) direct and through PgBouncer; the full api
+  e2e suites on a fresh PostgreSQL 18, 1443 of 1443 direct and 1443 of 1443 through PgBouncer, nothing skipped
+  (`assert-no-skips`; run with `E2E_MAX_WORKERS=3` on a machine shared with other test runs; the e2e apps start with
+  usage recording off, see ED-96); migration classifier, Prisma `db:pull`, schema lint and role audit; contract
+  regenerated (370 operations), UI-API parity, i18n and RTL checks; web unit tests and the mock Playwright
+  `e2e/operator-usage.spec.ts` with axe in light and dark.
 
 ## C. Open items
 

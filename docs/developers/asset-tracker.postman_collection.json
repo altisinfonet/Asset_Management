@@ -12614,6 +12614,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "usage",
+                  "value": "",
+                  "description": "[ED-96, 0.8.5] By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days.",
+                  "disabled": true
+                },
+                {
                   "key": "sort",
                   "value": "-created_at",
                   "description": "One sort key, `-` = descending (the id is the tiebreaker).",
@@ -12621,7 +12627,7 @@
                 }
               ]
             },
-            "description": "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.",
+            "description": "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`. **Usage** (M6-TOPS-03, ED-96, 0.8.5): every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.",
             "auth": {
               "type": "noauth"
             }
@@ -13160,6 +13166,47 @@
                 }
               }
             },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "02575450-481e-459f-ae81-33c9e23ff1d0",
+          "name": "An organisation's usage and errors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/usage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "usage"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d",
+                  "description": "The period.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "[M6-TOPS-03, ED-96, 0.8.5] How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).",
             "auth": {
               "type": "noauth"
             }

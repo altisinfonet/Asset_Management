@@ -3277,3 +3277,62 @@ model tenant_tombstone {
 
   @@schema("identity")
 }
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tenant_usage_daily {
+  tenant_id       String   @db.Uuid
+  day             DateTime @db.Date
+  requests        Int      @default(0)
+  errors_4xx      Int      @default(0)
+  errors_5xx      Int      @default(0)
+  throttled       Int      @default(0)
+  duration_ms     BigInt   @default(0)
+  latency_buckets Int[]    @default([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  routes          Json     @default("{}")
+  jobs            Json     @default("{}")
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([tenant_id, day])
+  @@index([day])
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tenant_usage_hourly {
+  tenant_id       String   @db.Uuid
+  hour            DateTime @db.Timestamptz(6)
+  requests        Int      @default(0)
+  errors_4xx      Int      @default(0)
+  errors_5xx      Int      @default(0)
+  throttled       Int      @default(0)
+  duration_ms     BigInt   @default(0)
+  latency_buckets Int[]    @default([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  routes          Json     @default("{}")
+  jobs            Json     @default("{}")
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([tenant_id, hour])
+  @@index([hour])
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model tenant_usage_summary {
+  tenant_id      String   @id @db.Uuid
+  requests_24h   Int      @default(0)
+  errors_4xx_24h Int      @default(0)
+  errors_5xx_24h Int      @default(0)
+  throttled_24h  Int      @default(0)
+  p95_ms_24h     Int?
+  requests_7d    Int      @default(0)
+  errors_4xx_7d  Int      @default(0)
+  errors_5xx_7d  Int      @default(0)
+  throttled_7d   Int      @default(0)
+  p95_ms_7d      Int?
+  refreshed_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@schema("identity")
+}

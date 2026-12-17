@@ -17,6 +17,7 @@ export {
   setDependencyUp,
   setJobQueueHealth,
   setQueueDepth,
+  setTopTenantUsage,
   setWorkerLastJobAge,
   statusClass,
 } from './metrics.js';

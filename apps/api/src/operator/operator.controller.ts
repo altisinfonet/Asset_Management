@@ -24,6 +24,7 @@ import { OperatorOrganisationsService } from './operator-organisations.service.j
 import { OperatorPlansService } from './operator-plans.service.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
 import { OperatorSupportService } from './operator-support.service.js';
+import { OperatorUsageService } from './operator-usage.service.js';
 import {
   type AuditFilters,
   type CancelOrganisationBody,
@@ -43,6 +44,8 @@ import {
   organisationIdParam,
   organisationListQuery,
   type OrganisationListQuery,
+  organisationUsageQuery,
+  type OrganisationUsageQuery,
   type StatusChangeBody,
   statusChangeSchema,
   type SupportRequestListQuery,
@@ -66,6 +69,7 @@ export class OperatorController {
     private readonly plans: OperatorPlansService,
     private readonly support: OperatorSupportService,
     private readonly supportRequests: OperatorSupportRequestsService,
+    private readonly usage: OperatorUsageService,
   ) {}
 
   @Post('auth/login')
@@ -140,6 +144,19 @@ export class OperatorController {
     @Client() client: ClientInfo,
   ): Promise<void> {
     await this.organisations.resendInvitation(params.id, operator, client);
+  }
+
+  /** M6-TOPS-03 (ED-96): one organisation's usage over a period; written to the operator audit log. */
+  @Get('organisations/:id/usage')
+  @OperatorOnly()
+  @NoStore()
+  organisationUsage(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Query(new ZodValidationPipe(organisationUsageQuery, 'query')) query: OrganisationUsageQuery,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.usage.organisationUsage(params.id, query.range, operator, client);
   }
 
   @Post('organisations/:id/suspend')

@@ -22,6 +22,8 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.organisation.legal_hold',
     'operator.organisation.api_limit_set',
     'operator.signup.free_approved',
+    // M6-TOPS-03 (ED-96): an operator opened an organisation's usage
+    'operator.organisation.usage_viewed',
   ],
   plans: [
     'operator.organisation.plan_set',

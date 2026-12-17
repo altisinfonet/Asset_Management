@@ -5540,3 +5540,44 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   role (could change billing or delete users). A local seed file of fixed passwords (secrets in the repository).
 - **Consequences.** Expo becomes a subprocessor once switched on. Real delivery is untested until the EAS build;
   everything up to Expo is tested against a fake of its API (`test/support/fake-expo-push.ts`).
+
+## ED-96. Usage and errors per organisation: counted in memory, stored per hour by the operator role
+
+- **Context** (M6-TOPS-03, the last open item; unreleased, in 0.8.5, AUDIT B.124). The operator needs to see which
+  organisation is noisy (many requests, errors, 429s, slow) without reading logs: the request logs hold IP addresses
+  and user agents and are not kept by us, and Prometheus must not carry `tenant_id` labels (cardinality). Writing a row
+  per request would double the database work of every request.
+- **Decision.**
+  - **Count in memory, flush every minute.** Each process (api, worker, scheduler) keeps a map of organisation x UTC
+    hour (requests, 4xx, 5xx, 429, total ms, 12 latency buckets 5 ms .. 10 s plus overflow for p95, per route pattern
+    requests/errors/ms, per queue completed/failed/skipped/ms). Every `USAGE_FLUSH_SECONDS` (60) it is added to
+    `identity.tenant_usage_hourly` in ONE transaction: missing rows inserted (`on conflict do nothing`), the rows
+    locked in key order (`for update`, no deadlock between processes), counts added, JSON maps merged in code and
+    capped (25 route patterns per organisation-hour ranked by total time, the rest summed as "(other)"; 40 queues). A
+    failed flush puts the counts back (at most 20,000 pending organisation-hours per process). The last flush runs at
+    shutdown (5 s at most). Only the route PATTERN (`/v1/assets/:id`), never the URL; no user, IP or email.
+  - **The operator role writes, in every process.** Each process opens a pool of 2 on `OPERATOR_DATABASE_URL`
+    (app_operator). Not app_user: the runtime role never writes control-plane tables; not app_identity: the worker
+    has none. Without `OPERATOR_DATABASE_URL`, or with `USAGE_RECORDING=false`, nothing is recorded.
+  - **No RLS, schema `identity`.** The tables are control-plane data read across organisations by the console (like
+    `tenant_overview`): app_operator select/insert/update/delete, app_retention select/delete; app_user has no grant.
+    No foreign key to the directory (a purge deletes the rows explicitly, `IDENTITY_TENANT_TABLES`).
+  - **Retention without partitions.** The scheduler's hourly `usage.rollup` writes the last two complete UTC days into
+    `tenant_usage_daily` (idempotent), then deletes hours older than 30 days and days older than 13 months in batches
+    of 10,000. Size: one row per active organisation-hour (about 1 KB with routes): 250 organisations x 720 hours =
+    180,000 rows, small enough for plain deletes; partitions can come later without an API change.
+  - **The list reads a summary.** `usage.summary` (every 5 minutes) recomputes `tenant_usage_summary` (24 h and 7 d:
+    requests, 4xx, 5xx, 429, p95), which `GET /v1/operator/organisations` joins for the Usage column, its sorts and
+    the `usage` filter; "errors" sorts by 5xx.
+  - **Reading one organisation is audited** (`operator.organisation.usage_viewed`), the list is not (no console list
+    is).
+  - **Prometheus stays tenant-free by default.** `USAGE_METRICS_TOP_N` (0 = off, at most 50) adds two gauges with
+    `tenant_id` for the top N organisations of the summary, api role only, refreshed at most every 60 s and reset
+    each time, so the series count is bounded by N.
+- **Consequences.** A process that crashes loses at most a minute of counts. Per-hour numbers are exact sums across
+  processes; p95 is interpolated within a bucket (good to about a bucket's width). Overhead measured: about 0.45 µs
+  per request; a flush of 200 organisation-hours 15 to 18 ms. Each process holds up to 2 more database connections
+  (opened when it first flushes): 6 more for api, worker and scheduler, inside the capacity model's margin. The
+  e2e apps start with `USAGE_RECORDING=false` (a pool per test app exhausted a 100-connection test server); only
+  `test/operator/usage` turns it on.
+- **Milestone.** M6-TOPS-03 (unreleased, in 0.8.5).

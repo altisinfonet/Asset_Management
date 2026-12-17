@@ -6966,6 +6966,99 @@ S_.Me.required.push('mfa_policy');
 }
 // [AUTH-REVIEW] END
 
+// [OPS-USAGE] BEGIN - per-organisation usage and errors in the operator console (M6-TOPS-03, ED-96, unreleased in
+// 0.8.5). Additive only: a `usage` member and six sort keys and a filter on the organisation list, and one new operation
+// (an organisation's Usage page). No personal data: counts, durations, route patterns and queue names.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[OPS-USAGE] no operation ${id}`);
+  };
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_404 = { codes: ['not-found'], text: 'Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const count = (description) => int({ minimum: 0, examples: [1240], description });
+  const nms = (description) => ({ type: ['integer', 'null'], minimum: 0, examples: [180], description });
+
+  S_.OperatorOrganisationUsageSummary = obj({
+    requests_24h: count('Requests of the last 24 hours (the current hour and the 23 before), every API key, browser and phone of the organisation together.'),
+    errors_4xx_24h: count('Of those, answers 400-499 (`429` included).'),
+    errors_5xx_24h: count('Of those, answers 500-599 (our errors).'),
+    throttled_24h: count('Of those, `429` answers (the rate limit or a quota).'),
+    p95_ms_24h: nms('95th percentile of the request duration in milliseconds, estimated from a histogram (buckets 5, 10, 25, 50, 100, 250, 500 ms, 1, 2.5, 5, 10 s); `null` without requests.'),
+    requests_7d: count('Requests of the last 7 days (168 hours).'),
+    errors_4xx_7d: count('Answers 400-499 of the last 7 days.'),
+    errors_5xx_7d: count('Answers 500-599 of the last 7 days.'),
+    throttled_7d: count('`429` answers of the last 7 days.'),
+    p95_ms_7d: nms('95th percentile of the last 7 days (ms); `null` without requests.'),
+    summarised_at: ndt({ description: 'When the summary was computed (every 5 minutes from the hourly usage); `null`: no usage in the last 7 days.' }),
+  }, ['requests_24h', 'errors_4xx_24h', 'errors_5xx_24h', 'throttled_24h', 'p95_ms_24h', 'requests_7d', 'errors_4xx_7d', 'errors_5xx_7d', 'throttled_7d', 'p95_ms_7d', 'summarised_at'], { description: '[M6-TOPS-03, ED-96, 0.8.5] The organisation\'s usage, from the 5-minute summary. Counts only: no person, IP address or URL.' });
+  S_.OperatorOrganisation.properties.usage = { ...S('OperatorOrganisationUsageSummary'), description: '[0.8.5] In the organisation list only (left out by create, suspend and reactivate).' };
+
+  const list = opById('listOperatorOrganisations');
+  const sort = list.parameters.find((p) => p.name === 'sort');
+  const USAGE_SORTS = ['requests_24h', 'errors_24h', 'p95_24h', 'requests_7d', 'errors_7d', 'p95_7d'];
+  sort.schema.enum.push(...USAGE_SORTS.flatMap((k) => [k, `-${k}`]));
+  list.parameters.splice(list.parameters.indexOf(sort), 0,
+    arrQ('usage', en(['server_errors', 'client_errors', 'throttled', 'active', 'idle']), '[ED-96, 0.8.5] By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days.'),
+  );
+  list.description += ' **Usage** (M6-TOPS-03, ED-96, 0.8.5): every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.';
+
+  const RANGE = en(['24h', '7d', '30d', '90d', '13m'], { default: '7d', description: '`24h` and `7d`: one point per hour; `30d`, `90d` and `13m` (13 months): one point per day. Hourly detail is kept 30 days, daily totals 13 months.' });
+  const totals = (extra = {}, req = []) => obj({
+    ...extra,
+    requests: count('Requests.'),
+    errors_4xx: count('Answers 400-499 (`429` included).'),
+    errors_5xx: count('Answers 500-599.'),
+    throttled: count('`429` answers.'),
+    avg_ms: nms('Average duration (ms); `null` without requests.'),
+    p95_ms: nms('95th percentile of the duration (ms, from the histogram); `null` without requests.'),
+  }, [...req, 'requests', 'errors_4xx', 'errors_5xx', 'throttled', 'avg_ms', 'p95_ms']);
+  const runs = obj({ runs: count('Runs that finished (completed or failed).'), failed: count('Of those, failed attempts.') }, ['runs', 'failed']);
+  S_.OperatorOrganisationUsage = obj({
+    organisation: obj({ id: uuid('Organisation (tenant) id.'), name: str(), slug: str(), status: en(['active', 'suspended', 'pending_deletion']) }, ['id', 'name', 'slug', 'status']),
+    range: RANGE,
+    interval: en(['hour', 'day']),
+    from: dt({ description: 'Start of the first point (UTC).' }),
+    to: dt({ description: 'End of the last point (UTC, exclusive).' }),
+    as_of: ndt({ description: 'When the newest counts of the period were stored (each process adds its counts every minute); `null`: none.' }),
+    totals: totals(),
+    series: arr(totals({ start: dt({ description: 'Start of the hour or UTC day.' }) }, ['start']), { description: 'Every hour or day of the period, oldest first, empty ones included.' }),
+    routes: arr(obj({
+      method: nstr({ examples: ['GET'], description: '`null` for `(other)`.' }),
+      route: str({ examples: ['/v1/assets/:id'], description: 'The route PATTERN (never a URL with an id or a query string); `(other)` sums the routes past the 25 kept per hour.' }),
+      requests: count('Requests.'),
+      errors_4xx: count('Answers 400-499.'),
+      errors_5xx: count('Answers 500-599.'),
+      avg_ms: nms('Average duration (ms).'),
+      total_ms: count('Total time spent (ms): the routes are ordered by it.'),
+    }, ['method', 'route', 'requests', 'errors_4xx', 'errors_5xx', 'avg_ms', 'total_ms']), { description: 'The 10 routes that took the most time in the period.' }),
+    jobs: arr(obj({
+      queue: str({ examples: ['import.analyze'] }),
+      completed: count('Jobs completed.'),
+      failed: count('Attempts that failed (a retried job counts each failed attempt).'),
+      skipped: count('Jobs skipped because the organisation was not active.'),
+      avg_ms: nms('Average duration (ms).'),
+    }, ['queue', 'completed', 'failed', 'skipped', 'avg_ms']), { description: 'Background jobs of the organisation per queue (our own per-minute tick is left out).' }),
+    imports: { ...runs, description: 'Import runs (their analysis job).' },
+    exports: { ...runs, description: 'List exports and full data exports.' },
+    size: obj({
+      active_assets: { type: ['integer', 'null'], minimum: 0, description: 'Active assets at the last count (as the plans count them).' },
+      users: { type: ['integer', 'null'], minimum: 0, description: 'Login accounts at the last count.' },
+      counted_at: ndt({ description: 'When the counts were taken.' }),
+      storage_bytes: { type: ['integer', 'null'], minimum: 0, examples: [52428800], description: 'Bytes of stored files now (the plan counter); `null` when it could not be read.' },
+    }, ['active_assets', 'users', 'counted_at', 'storage_bytes']),
+  }, ['organisation', 'range', 'interval', 'from', 'to', 'as_of', 'totals', 'series', 'routes', 'jobs', 'imports', 'exports', 'size']);
+
+  addOp('/v1/operator/organisations/{id}/usage', 'get', {
+    tag: 'Operator', id: 'getOperatorOrganisationUsage', summary: 'An organisation\'s usage and errors', params: [ID, qp('range', RANGE, 'The period.')], extensions: OPERATOR,
+    description: '[M6-TOPS-03, ED-96, 0.8.5] How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).',
+    problems: { 401: OP_401, 404: OP_404 },
+    success: { 200: okResp(200, 'The usage of the period.', S('OperatorOrganisationUsage'), { replay: false }) },
+  });
+  S_.OperatorAuditEvent.properties.action.enum.push('operator.organisation.usage_viewed');
+}
+// [OPS-USAGE] END
 // [M6-MOBL-03] BEGIN push notifications on the phone and the App Review demo organisation (ED-95). Additive only: three
 // self-service operations of the phone app, a `push` member of the notification preferences (the Phone column), the
 // `push` channel of the delivery log, and notes on the two refusals of the App Review demo account.

@@ -19,6 +19,7 @@ import { SupportAccessModule } from '../support-access/index.js';
 import { OperatorSupportController } from './operator-support.controller.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
 import { OperatorSupportService } from './operator-support.service.js';
+import { OperatorUsageService } from './operator-usage.service.js';
 import { OperatorController } from './operator.controller.js';
 import { OperatorGuard } from './operator.guard.js';
 
@@ -61,6 +62,8 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorPricesService,
     OperatorSupportService,
     OperatorSupportRequestsService,
+    // M6-TOPS-03 (ED-96): an organisation's Usage page
+    OperatorUsageService,
     { provide: APP_GUARD, useClass: OperatorGuard },
   ],
 })

@@ -207,6 +207,11 @@ export const routes = {
     organisation
       ? `/operator/support-requests?organisation=${encodeURIComponent(organisation)}`
       : '/operator/support-requests',
+  /** M6-TOPS-03 (ED-96): the busiest organisations, or one organisation's usage (`?organisation=`). */
+  operatorUsage: (organisation?: string) =>
+    organisation
+      ? `/operator/usage?organisation=${encodeURIComponent(organisation)}`
+      : '/operator/usage',
   /** The operator audit log, optionally narrowed to one organisation (`?organisation=`). */
   operatorAudit: (organisation?: string) =>
     organisation

@@ -31,7 +31,7 @@ import { dbEnabled, env, mode, withClient } from '../support/db.js';
  * PgBouncer):
  *  - F-1/F-2 retention periods: ended sessions, the security log, our operator audit (its purge, erasure and billing
  *    records kept), notifications, Contact support messages and unfinished sign-ups are deleted after their period by
- *    the retention role, batch by batch, each batch audited; a second run deletes nothing;
+ *    the retention role, batch by batch, each batch audited; a second run changes none of the test's own rows;
  *  - F-8 an Administrator erases a person without a login from the web app (`POST /v1/people/{id}/erase`): refused
  *    for an API key, a person with a login and a non-administrator; the scheduler's run erases them like
  *    `cli person:erase`;
@@ -76,7 +76,7 @@ describe.skipIf(!dbEnabled || !env.retentionUrl || !env.adminUrl)(
 
       // two runs over every organisation of the shared e2e database (a few thousand after a full suite)
       it(
-        'deletes what is past its period, batch by batch with an audit row each, keeps the rest; a second run deletes nothing',
+        'deletes what is past its period, batch by batch with an audit row each, keeps the rest; a second run changes none of its rows',
         { timeout: 300_000 },
         async () => {
           const tag = uniq();
@@ -254,10 +254,117 @@ describe.skipIf(!dbEnabled || !env.retentionUrl || !env.adminUrl)(
             expect(Object.keys(r.detail).sort()).toEqual(['before', 'deleted', 'table']);
           }
 
-          // idempotent
+          // idempotent, on this test's OWN rows: the e2e database is shared with files running at the same time
+          // (test/operator/support-requests plants backdated support messages), so the second run's global counts
+          // are not ours to assert. Every row this test made or kept must come out of the second run unchanged,
+          // and none of them may be past its period.
+          const ownRows = async (): Promise<Record<string, Array<Record<string, unknown>>>> => ({
+            session: (
+              await ownerSql(
+                `select id, user_id, created_at, idle_expires_at, expires_at, revoked_at
+                   from identity.session where tenant_id = $1 or user_id = $2 order by id`,
+                [A.tenantId, x.id],
+              )
+            ).rows,
+            security_event: (
+              await ownerSql(
+                'select id, at, event_type from identity.security_event where subject = $1 order by id',
+                [subject],
+              )
+            ).rows,
+            operator_audit: (
+              await ownerSql(
+                'select id, at, action from identity.operator_audit where subject = $1 order by id',
+                [`e2e-${tag}`],
+              )
+            ).rows,
+            notification: (
+              await ownerTenantSql(
+                A.tenantId,
+                'select id, created_at from app.notification where tenant_id = $1 order by id',
+                [A.tenantId],
+              )
+            ).rows,
+            notification_delivery: (
+              await ownerTenantSql(
+                A.tenantId,
+                `select id, notification_id, created_at, status from app.notification_delivery
+                  where tenant_id = $1 order by id`,
+                [A.tenantId],
+              )
+            ).rows,
+            support_request: (
+              await ownerTenantSql(
+                A.tenantId,
+                'select id, reference, updated_at from app.support_request where tenant_id = $1 order by id',
+                [A.tenantId],
+              )
+            ).rows,
+            support_request_lookup: (
+              await ownerSql(
+                'select id, reference, created_at from identity.support_request_lookup where tenant_id = $1 order by id',
+                [A.tenantId],
+              )
+            ).rows,
+            signup_request: (
+              await ownerSql(
+                `select id, email, status, password_hash, token_hash, expires_at, completed_at
+                   from identity.signup_request where email like $1 order by id`,
+                [`%-${tag}@privacy.example`],
+              )
+            ).rows,
+          });
+          const before = await ownRows();
+          expect(before.security_event).toHaveLength(1);
+          expect(before.operator_audit).toHaveLength(3);
+          expect(before.signup_request).toHaveLength(2);
+
           const second = await purge();
-          expect(second.deleted).toEqual({});
-          expect(second.signupsExpired).toBe(0);
+          const after = await ownRows();
+          // none of the test's rows changed or disappeared
+          for (const [table, rows] of Object.entries(before)) {
+            const now = new Map(after[table]!.map((r) => [r.id, r]));
+            expect(
+              rows.map((r) => now.get(r.id)),
+              table,
+            ).toEqual(rows);
+          }
+          // and nothing of its own data is past its period (the second run's cutoffs)
+          const cut = Object.fromEntries(
+            Object.entries(second.cutoffs).map(([k, v]) => [k, new Date(v).getTime()]),
+          );
+          const t = (v: unknown) => (v === null ? Infinity : new Date(v as string).getTime());
+          expect(
+            after.session!.filter(
+              (r) =>
+                Math.min(t(r.expires_at), t(r.idle_expires_at), t(r.revoked_at)) < cut.session!,
+            ),
+          ).toEqual([]);
+          expect(after.security_event!.filter((r) => t(r.at) < cut.security_event!)).toEqual([]);
+          expect(
+            after.operator_audit!.filter(
+              (r) => t(r.at) < cut.operator_audit! && r.action === 'operator.login',
+            ),
+          ).toEqual([]);
+          expect(after.notification!.filter((r) => t(r.created_at) < cut.notification!)).toEqual(
+            [],
+          );
+          expect(
+            after.notification_delivery!.filter((r) => t(r.created_at) < cut.notification!),
+          ).toEqual([]);
+          expect(
+            after.support_request!.filter((r) => t(r.updated_at) < cut.support_request!),
+          ).toEqual([]);
+          expect(after.support_request_lookup!.filter((r) => r.reference === reference)).toEqual(
+            [],
+          );
+          expect(
+            after.signup_request!.filter((r) =>
+              r.status === 'completed' || r.status === 'expired'
+                ? t(r.completed_at ?? r.expires_at) < cut.signup_request!
+                : t(r.expires_at) < Date.now() - 86_400_000,
+            ),
+          ).toEqual([]);
         },
       );
 

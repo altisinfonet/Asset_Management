@@ -42,6 +42,7 @@ import { OrganisationLifecycleModule } from './organisation-lifecycle/index.js';
 import { StorageCleanupModule } from './storage-cleanup/index.js';
 import { TaggingModule } from './tagging/index.js';
 import { TenancyModule } from './tenancy/index.js';
+import { UsageModule } from './usage/index.js';
 
 export interface AppModuleOptions {
   /**
@@ -69,6 +70,8 @@ export class AppModule {
         PlatformModule,
         ControlPlaneModule,
         IdentityModule,
+        // M6-TOPS-03 (ED-96): per-organisation usage counters (every role; off without OPERATOR_DATABASE_URL)
+        UsageModule,
         ...(auth
           ? [
               AuthModule,

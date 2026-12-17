@@ -244,6 +244,8 @@ export const operatorMessages = {
         organisation_purge_notice: 'Mailed the last notice before deletion',
         organisation_api_limit_set: 'Changed API rate limit',
         signup_free_approved: 'Approved a second Free organisation',
+        // M6-TOPS-03 (ED-96)
+        organisation_usage_viewed: 'Viewed usage of an organisation',
         organisation_plan_set: 'Changed plan',
         // ED-79: written by the system when Razorpay reports a payment (subject `razorpay`)
         organisation_plan_checkout: 'Plan paid by card',

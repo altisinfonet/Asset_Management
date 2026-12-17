@@ -411,6 +411,21 @@ const envSchema = z
     /** ...and, regardless of activity, after this long. */
     OPERATOR_SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(12).default(4),
 
+    // --- per-organisation usage (M6-TOPS-03, ED-96, src/usage) -----------------------------------
+    /**
+     * Count each organisation's requests, errors, latency and jobs in memory and add them to the hourly usage rows
+     * (the console's Usage) every USAGE_FLUSH_SECONDS, through OPERATOR_DATABASE_URL (api, worker, scheduler). Off
+     * without OPERATOR_DATABASE_URL. No personal data is recorded (docs/legal/data-inventory.md).
+     */
+    USAGE_RECORDING: z.stringbool().default(true),
+    USAGE_FLUSH_SECONDS: z.coerce.number().int().min(5).max(600).default(60),
+    /**
+     * Opt-in: the api's `/metrics` (internal ops port) shows the requests and 5xx answers of the last 24 hours of the
+     * top N organisations, labelled by tenant id only (never a name). 0 = off (the default): `tenant_id` stays out of
+     * every metric label. At most 50 (cardinality, docs/engineering/monitoring.md).
+     */
+    USAGE_METRICS_TOP_N: z.coerce.number().int().min(0).max(50).default(0),
+
     // --- plans and self-service sign-up (M6, ED-77, ED-78) ------------------------------------
     /**
      * Public self-service sign-up (`/v1/signup`). Unset: on in development and tests, OFF when NODE_ENV=production

@@ -414,7 +414,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **376 operations on 275 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **377 operations on 276 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -922,6 +922,7 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | POST   | `/v1/operator/organisations/{id}/support-sessions`            | operator session (ED-58) | -        | Start a support session                            |
 | POST   | `/v1/operator/organisations/{id}/suspend`                     | operator session (ED-58) | -        | Suspend an organisation                            |
 | POST   | `/v1/operator/organisations/{id}/undo-cancel`                 | operator session (ED-58) | -        | Undo the cancellation of an organisation           |
+| GET    | `/v1/operator/organisations/{id}/usage`                       | operator session (ED-58) | -        | An organisation's usage and errors                 |
 | GET    | `/v1/operator/payment-providers`                              | operator session (ED-58) | -        | Payment providers                                  |
 | POST   | `/v1/operator/payment-providers`                              | operator session (ED-58) | -        | Add a payment provider                             |
 | GET    | `/v1/operator/payment-providers/{id}`                         | operator session (ED-58) | -        | A payment provider                                 |

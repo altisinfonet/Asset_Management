@@ -13,7 +13,26 @@ export const PAYMENT_FILTERS = ['card', 'invoiced', 'none'] as const;
 export const OWNER_FILTERS = ['pending', 'joined'] as const;
 export const SETUP_FILTERS = ['not_offered', 'open', 'completed', 'dismissed'] as const;
 export const SUPPORT_FILTERS = ['granted', 'none'] as const;
-export const SORT_KEYS = ['created_at', 'name', 'active_assets', 'users'] as const;
+/** M6-TOPS-03 (ED-96): the usage of the last 24 hours, from the usage summary (refreshed every 5 minutes). */
+export const USAGE_FILTERS = [
+  'server_errors',
+  'client_errors',
+  'throttled',
+  'active',
+  'idle',
+] as const;
+export const SORT_KEYS = [
+  'created_at',
+  'name',
+  'active_assets',
+  'users',
+  'requests_24h',
+  'errors_24h',
+  'p95_24h',
+  'requests_7d',
+  'errors_7d',
+  'p95_7d',
+] as const;
 
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortValue = SortKey | `-${SortKey}`;
@@ -27,6 +46,8 @@ export interface OrganisationFilters {
   owner: '' | (typeof OWNER_FILTERS)[number];
   setup: '' | (typeof SETUP_FILTERS)[number];
   support: '' | (typeof SUPPORT_FILTERS)[number];
+  /** M6-TOPS-03: server errors, client errors or 429 in the last 24 hours; active or idle. */
+  usage: '' | (typeof USAGE_FILTERS)[number];
   /** [ORG-INTL] ED-86: the organisation's country (ISO 3166-1 alpha-2). */
   country: string;
   /** [ORG-INTL] ED-86: the paying country (billing details), or `none` (not entered). */
@@ -45,6 +66,7 @@ export const NO_FILTERS: OrganisationFilters = {
   owner: '',
   setup: '',
   support: '',
+  usage: '',
   country: '',
   paying: '',
   from: '',
@@ -77,6 +99,7 @@ export function filtersFromParams(params: URLSearchParams): OrganisationFilters 
     owner: oneOf(OWNER_FILTERS, params.get('owner')),
     setup: oneOf(SETUP_FILTERS, params.get('setup')),
     support: oneOf(SUPPORT_FILTERS, params.get('support')),
+    usage: oneOf(USAGE_FILTERS, params.get('usage')),
     country: countryParam(params.get('country'), false),
     paying: countryParam(params.get('paying'), true),
     from: day(params.get('from')),
@@ -96,6 +119,7 @@ export function paramsFromFilters(filters: OrganisationFilters): URLSearchParams
     'owner',
     'setup',
     'support',
+    'usage',
     'country',
     'paying',
     'from',
@@ -138,6 +162,7 @@ export function apiQuery(filters: OrganisationFilters, cursor?: string): Operato
     ...(filters.owner ? { owner: [filters.owner] } : {}),
     ...(filters.setup ? { setup_guide: [filters.setup] } : {}),
     ...(filters.support ? { support: filters.support } : {}),
+    ...(filters.usage ? { usage: [filters.usage] } : {}),
     ...(filters.country ? { country: [filters.country] } : {}),
     ...(filters.paying ? { paying_country: [filters.paying] } : {}),
     ...(from ? { created_from: from } : {}),

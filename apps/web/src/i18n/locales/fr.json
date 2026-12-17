@@ -4351,7 +4351,8 @@
         "person_erased": "Personne effacée",
         "retention_partitions_dropped": "Anciennes partitions d'audit supprimées",
         "retention_audit_purged": "Entrées d'audit expirées supprimées",
-        "retention_records_purged": "Enregistrements expirés supprimés (sessions, événements, notifications)"
+        "retention_records_purged": "Enregistrements expirés supprimés (sessions, événements, notifications)",
+        "organisation_usage_viewed": "Utilisation d'une organisation consultée"
       },
       "actionGroups": {
         "access": "Connexion",
@@ -4517,6 +4518,137 @@
       "onlyThisOrganisation": "Cette organisation uniquement",
       "replyByEmail": "Répondre par e-mail"
     }
+  },
+  "operatorUsage": {
+    "nav": "Utilisation",
+    "title": "Utilisation",
+    "description": "Quelles organisations utilisent le plus le service ou reçoivent le plus d'erreurs. Compté par heure sur chaque serveur ; aucune donnée personnelle.",
+    "loadFailed": "Impossible de charger l'utilisation.",
+    "top": {
+      "heading": "Organisations les plus actives",
+      "window": "Période",
+      "windows": {
+        "24h": "Dernières 24 heures",
+        "7d": "7 derniers jours"
+      },
+      "by": "Classer par",
+      "metrics": {
+        "requests": "Requêtes",
+        "errors": "Erreurs serveur",
+        "p95": "Plus lentes (p95)"
+      },
+      "tableLabel": "Organisations les plus actives",
+      "empty": "Aucune organisation n'a utilisé le service pendant cette période.",
+      "columns": {
+        "organisation": "Organisation",
+        "requests": "Requêtes",
+        "errors5xx": "Erreurs serveur",
+        "errors4xx": "Erreurs client",
+        "throttled": "Trop de requêtes",
+        "p95": "p95"
+      },
+      "open": "Utilisation de {name}"
+    },
+    "detail": {
+      "back": "Toutes les organisations",
+      "range": "Période",
+      "ranges": {
+        "24h": "Dernières 24 heures",
+        "7d": "7 derniers jours",
+        "30d": "30 derniers jours",
+        "90d": "90 derniers jours",
+        "13m": "13 derniers mois"
+      },
+      "asOf": "Compté jusqu'à {time}",
+      "noData": "Aucune requête ni tâche pendant cette période.",
+      "notFound": "Cette organisation n'existe pas.",
+      "byHour": "Par heure (UTC)",
+      "byDay": "Par jour (UTC)",
+      "tiles": {
+        "requests": "Requêtes",
+        "errors5xx": "Erreurs serveur (5xx)",
+        "errors4xx": "Erreurs client (4xx)",
+        "throttled": "Trop de requêtes (429)",
+        "avg": "Temps moyen",
+        "p95": "Temps p95",
+        "imports": "Exécutions d'import",
+        "exports": "Exports",
+        "assets": "Actifs en service",
+        "users": "Utilisateurs",
+        "storage": "Fichiers stockés"
+      },
+      "failedRuns_one": "{count} en échec",
+      "failedRuns_many": "{count} en échec",
+      "failedRuns_other": "{count} en échec",
+      "errorRate": "{rate} des requêtes",
+      "ms": "{value} ms",
+      "none": "Aucun",
+      "unknown": "Inconnu",
+      "sizeHeading": "Taille actuelle",
+      "sizeNote": "Actifs et utilisateurs du dernier comptage ({time}).",
+      "charts": {
+        "requests": "Requêtes",
+        "errors": "Erreurs",
+        "latency": "Temps de réponse (p95)",
+        "series": {
+          "requests": "Requêtes",
+          "errors5xx": "Erreurs serveur (5xx)",
+          "errors4xx": "Erreurs client (4xx)",
+          "p95": "p95 (ms)"
+        },
+        "summary": "{name}, {interval} : {series}",
+        "seriesSummary": "{name} : total {total}, maximum {max}",
+        "seriesSummaryLatency": "{name} : maximum {max}",
+        "point": "{time} : {values}",
+        "showTable": "Afficher les chiffres",
+        "hideTable": "Masquer les chiffres",
+        "time": "Heure"
+      },
+      "routes": {
+        "heading": "Routes les plus lentes",
+        "description": "Les 10 modèles de route qui ont pris le plus de temps sur la période (jamais une URL avec des identifiants).",
+        "tableLabel": "Routes les plus lentes",
+        "route": "Route",
+        "requests": "Requêtes",
+        "errors": "Erreurs (4xx / 5xx)",
+        "avg": "Moyenne",
+        "total": "Temps total",
+        "other": "Autres routes",
+        "empty": "Aucune requête pendant cette période."
+      },
+      "jobs": {
+        "heading": "Tâches en arrière-plan",
+        "tableLabel": "Tâches en arrière-plan",
+        "queue": "File d'attente",
+        "completed": "Terminées",
+        "failed": "Tentatives échouées",
+        "skipped": "Ignorées",
+        "avg": "Moyenne",
+        "empty": "Aucune tâche en arrière-plan pendant cette période."
+      }
+    },
+    "column": {
+      "header": "Utilisation (24 h)",
+      "requests_one": "{n} requête",
+      "requests_many": "{n} de requêtes",
+      "requests_other": "{n} requêtes",
+      "errors": "{n} × 5xx",
+      "throttled": "{n} × 429",
+      "none": "Aucune requête",
+      "open": "Utilisation de {name}"
+    },
+    "filter": {
+      "label": "Utilisation (24 h)",
+      "any": "Toute utilisation",
+      "values": {
+        "server_errors": "Erreurs serveur",
+        "client_errors": "Erreurs client",
+        "throttled": "Trop de requêtes",
+        "active": "Actives",
+        "idle": "Inactives depuis 7 jours"
+      }
+    },
+    "action": "Utilisation"
   },
   "operatorPayments": {
     "nav": "Prestataires de paiement",

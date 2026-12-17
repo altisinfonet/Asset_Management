@@ -21,6 +21,7 @@ import { cameraScanMessages } from './camera-scan';
 import { orgSwitchMessages } from './org-switch';
 import { operatorMessages } from './operator';
 import { operatorSupportRequestsMessages } from './operator-support-requests';
+import { operatorUsageMessages } from './operator-usage';
 import { paymentProvidersMessages } from './payment-providers';
 import { operatorPricesMessages } from './operator-prices';
 import { onboardingMessages } from './onboarding';
@@ -631,6 +632,8 @@ export const en = {
   ...orgSwitchMessages,
   ...operatorMessages,
   ...operatorSupportRequestsMessages,
+  // M6-TOPS-03 (ED-96): usage and errors per organisation
+  ...operatorUsageMessages,
   ...paymentProvidersMessages,
   ...operatorPricesMessages,
   ...onboardingMessages,

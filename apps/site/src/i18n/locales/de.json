@@ -1,6 +1,6 @@
 {
   "common": {
-    "tagline": "Wissen, wo jedes Gerät ist: ein einfaches Asset-Register mit Scannen per Smartphone für Schulen und kleine Teams.",
+    "tagline": "Wissen, wo jedes Gerät ist: ein einfaches Asset-Register mit Scannen per Smartphone für Schulen, gemeinnützige Einrichtungen und Unternehmen.",
     "skipToContent": "Zum Inhalt springen",
     "startFree": "Kostenlos starten",
     "signIn": "Anmelden",
@@ -49,7 +49,7 @@
     "home": "Zur Startseite"
   },
   "home": {
-    "eyebrow": "Für Schulen, gemeinnützige Einrichtungen und kleine Organisationen",
+    "eyebrow": "Für Schulen, gemeinnützige Einrichtungen und Unternehmen",
     "title": "Wissen, wo jedes Gerät ist.",
     "lead": "{product} ist ein einfaches Asset-Register für die Laptops, Tablets und Geräte, die Sie verleihen, umziehen und zählen. Kleben Sie auf jedes ein QR-Etikett und scannen Sie es mit Ihrem Smartphone, um es auszugeben, zurückzunehmen, eine Reparatur zu erfassen oder eine Inventur durchzuführen.",
     "freeNote": "Kostenlos für bis zu {assets} aktive Assets, mit unbegrenzt vielen Benutzern.",
@@ -65,7 +65,7 @@
       "logRepair": "Reparatur erfassen",
       "scanned": "Etikett gescannt"
     },
-    "featuresTitle": "Alles, was ein kleines IT-Team braucht, und nichts, was es nicht braucht",
+    "featuresTitle": "Alles, was Sie für die Verwaltung Ihrer Assets brauchen, und nichts, was Sie nicht brauchen",
     "featuresLead": "Ein Ort für Ihre Geräte, die Personen, die sie haben, und alles, was mit ihnen passiert ist.",
     "howTitle": "So funktioniert es",
     "steps": {
@@ -97,7 +97,7 @@
     "items": {
       "who": {
         "q": "Für wen ist {product} gedacht?",
-        "a": "Für Schulen, gemeinnützige und kleine Organisationen, die Geräte und Ausstattung verleihen, umziehen und zählen: IT-Mitarbeitende und Verwaltungskräfte, ganz ohne technische Vorkenntnisse."
+        "a": "Für Schulen, gemeinnützige Einrichtungen und Unternehmen, die Geräte und Ausstattung verleihen, umziehen und zählen: IT-Mitarbeitende und Verwaltungskräfte, ganz ohne technische Vorkenntnisse."
       },
       "retired": {
         "q": "Zählen ausgemusterte Geräte zu meinem Tarif?",
@@ -417,7 +417,7 @@
     "metaDescription": "Schritt-für-Schritt-Anleitungen für {product}: Import, Etiketten, Leihtage, Reparaturen, Inventur, Berichte, die API und mehr.",
     "eyebrow": "Hilfe",
     "title": "Anleitungen",
-    "lead": "Schritt-für-Schritt-Anleitungen für die Personen, die {product} in einer Schule oder kleinen Organisation einrichten und betreuen. Technische Vorkenntnisse werden nicht vorausgesetzt.",
+    "lead": "Schritt-für-Schritt-Anleitungen für die Personen, die {product} in einer Schule, einer gemeinnützigen Einrichtung oder einem Unternehmen einrichten und betreuen. Technische Vorkenntnisse werden nicht vorausgesetzt.",
     "englishOnly": "Die Anleitungen sind vorerst auf Englisch; Übersetzungen folgen.",
     "guideNumber": "Anleitung {number}",
     "footer": "Sie sind angemeldet? {appHelpLink} verweist auf diese Anleitungen und ermöglicht es Ihnen, uns zu schreiben. Ist etwas unklar? {contactLink}.",

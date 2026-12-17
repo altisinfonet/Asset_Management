@@ -13,7 +13,7 @@ import { deleteAccountText } from '../../content/delete-account';
 export const en = {
   common: {
     tagline:
-      'Know where every device is: a simple asset register with phone scanning for schools and small teams.',
+      'Know where every device is: a simple asset register with phone scanning for schools, nonprofits and businesses.',
     skipToContent: 'Skip to content',
     startFree: 'Start free',
     signIn: 'Sign in',
@@ -62,7 +62,7 @@ export const en = {
     home: 'Go to the home page',
   },
   home: {
-    eyebrow: 'For schools, nonprofits and small organisations',
+    eyebrow: 'For schools, nonprofits and businesses',
     title: 'Know where every device is.',
     lead: '{product} is a simple asset register for the laptops, tablets and equipment you lend, move and count. Stick a QR label on each one and scan it with your phone to check it out, take it back, log a repair or run a stocktake.',
     freeNote: 'Free for up to {assets} active assets, with unlimited users.',
@@ -78,7 +78,7 @@ export const en = {
       logRepair: 'Log repair',
       scanned: 'Label scanned',
     },
-    featuresTitle: 'Everything a small IT team needs, nothing it does not',
+    featuresTitle: "Everything you need to track your assets, nothing you don't",
     featuresLead: 'One place for your devices, the people who hold them and what happened to them.',
     howTitle: 'How it works',
     steps: {
@@ -112,7 +112,7 @@ export const en = {
     items: {
       who: {
         q: 'Who is {product} for?',
-        a: 'Schools, nonprofits and small organisations that lend, move and count devices and equipment: IT staff and office administrators, with no technical knowledge needed.',
+        a: 'Schools, nonprofits and businesses that lend, move and count devices and equipment: IT staff and office administrators, with no technical knowledge needed.',
       },
       retired: {
         q: 'Do retired devices count towards my plan?',
@@ -435,7 +435,7 @@ export const en = {
       'Step-by-step guides for {product}: import, labels, loaner days, repairs, stocktake, reports, the API and more.',
     eyebrow: 'Help',
     title: 'Guides',
-    lead: 'Step-by-step guides for the people who set up and run {product} in a school or a small organisation. No technical knowledge is assumed.',
+    lead: 'Step-by-step guides for the people who set up and run {product} in a school, a nonprofit or a business. No technical knowledge is assumed.',
     englishOnly: 'The guides are in English for now; their translations follow.',
     guideNumber: 'Guide {number}',
     footer:

@@ -6450,7 +6450,9 @@ section 6b (DIO-01..07).
   `test/operator/usage.e2e.test.ts` (5 tests: route patterns only and no personal data in the rows, 10 concurrent
   flushes from two stores summing exactly, summary, sort with cursor and filter, the detail endpoint with audit rows
   and 400/401/404, rollup, the 90-day read from daily rows and retention) direct and through PgBouncer; the full api
-  e2e suites direct and pooled; migration classifier, Prisma `db:pull`, schema lint and role audit; contract
+  e2e suites on a fresh PostgreSQL 18, 1443 of 1443 direct and 1443 of 1443 through PgBouncer, nothing skipped
+  (`assert-no-skips`; run with `E2E_MAX_WORKERS=3` on a machine shared with other test runs; the e2e apps start with
+  usage recording off, see ED-96); migration classifier, Prisma `db:pull`, schema lint and role audit; contract
   regenerated (370 operations), UI-API parity, i18n and RTL checks; web unit tests and the mock Playwright
   `e2e/operator-usage.spec.ts` with axe in light and dark.
 

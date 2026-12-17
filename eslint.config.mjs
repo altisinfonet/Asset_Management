@@ -32,6 +32,13 @@ export const base = tseslint.config(
       ],
     },
   },
+  {
+    // The k6 scripts of the load test (M6-MON-04) run in k6's runtime, which provides these globals.
+    files: ['loadtest/k6/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', open: 'readonly' },
+    },
+  },
   prettier,
 );
 

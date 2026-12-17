@@ -1625,6 +1625,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
     Left: hosting and the domain (F-25), the logo (F-15), the lawyer's texts (F-11, F-31), a changelog page,
     comparison pages, the developer docs on the site (ED-76).
 - **M6-LAUNCH-01** - Launch readiness review. Size: M - Owner: Both - Deps: all M6 stories except LAUNCH-02
+  - _Status 2026-12-17: the checklist is written, [engineering/launch-checklist.md](engineering/launch-checklist.md); the review itself happens when the items close._
   - [ ] Go/no-go checklist covering pen-test closure, restore drill, store approval, billing in live mode, status page, support readiness, DPA and legal pages; open risks accepted in writing.
 - **M6-LAUNCH-02** - M6 founder acceptance (UX). Size: S - Owner: Founder - Deps: M6-LAUNCH-01
   - [ ] Founder completes the exit-criteria script as a new customer, end to end, including a real payment refund test.

@@ -373,8 +373,11 @@ The lawyer and the pictures take the longest.
 
 ## 5. Later (M5-M6, the Cloud launch)
 
-- [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal
-      with the M6 plans work (ED-77); confirm or change it.
+- [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): the proposal is ready
+      (2026-12-17): [PLAN-FEATURES-PROPOSAL.md](PLAN-FEATURES-PROPOSAL.md), 13 questions each with a recommendation; a
+      "yes to all" is a valid answer.
+- [ ] **Launch go / no-go**: [engineering/launch-checklist.md](engineering/launch-checklist.md) lists everything that
+      must be done or accepted in writing before public sign-up is turned on; you sign it at the end.
 - [ ] **Plan limits** (ED-81, unreleased 0.6.6, built as recommended): files Free 1 GB / Starter 10 GB / Pro 50 GB /
       Enterprise by agreement; the audit log kept 1 / 12 / 36 months, shortened only after 30 days' notice; import and
       export quotas; automatic refunds of paid but unfinished sign-ups. Confirm or change (a "yes" is enough). Before

@@ -245,6 +245,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Undo cancel...',
       'Legal hold...',
     ]);

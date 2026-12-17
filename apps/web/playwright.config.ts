@@ -10,6 +10,8 @@ import { cspReportLog } from '../../scripts/lib/e2e-csp.mjs';
  *                                with `/v1` proxied to the compose API (E2E_API_URL, default http://localhost:3000)
  *                                and drives e2e-real/ against the seeded demo tenant; Mailpit (E2E_MAILPIT_URL,
  *                                default http://localhost:8025) shows the mails.
+ *   E2E_WEB_URL=<url>           with E2E_TARGET=real: drive an already running web instead of a local server, e.g. the
+ *                                production image (`docker compose --profile static up`, http://localhost:3004)
  *   E2E_FALLBACK=404|index|none  SPA-fallback mode of the static server (see serve-static.mjs)
  *   PW_CHANNEL=chrome|msedge     use an installed browser instead of the Playwright download
  *
@@ -25,11 +27,13 @@ const port =
 const apiUrl = process.env.E2E_API_URL ?? 'http://localhost:3000';
 // the real stack's object storage, as the browser reaches it (S3_PUBLIC_ENDPOINT): allowed by the CSP
 const filesOrigin = process.env.E2E_FILES_ORIGIN ?? 'http://localhost:9000';
+// AUDIT B.119: a running web (the production image) instead of the local server; its CSP has no report-uri
+const webUrl = target === 'real' ? process.env.E2E_WEB_URL : undefined;
 // SR-16 (AUDIT B.119): the static server collects the run's CSP violation reports; the teardown fails on any
 const cspLog = cspReportLog('web', port);
-process.env.AT_CSP_REPORT_LOG = target === 'dev' ? '' : cspLog;
+process.env.AT_CSP_REPORT_LOG = target === 'dev' || webUrl ? '' : cspLog;
 const cspHooks: PlaywrightTestConfig =
-  target === 'dev'
+  target === 'dev' || webUrl
     ? {}
     : {
         globalSetup: '../../scripts/lib/e2e-csp-setup.mjs',
@@ -43,7 +47,7 @@ const common: PlaywrightTestConfig = {
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: webUrl ?? `http://localhost:${port}`,
     channel: process.env.PW_CHANNEL || undefined,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -59,12 +63,14 @@ export default target === 'real'
       retries: 0,
       timeout: 60_000,
       projects: [{ name: 'real', testDir: './e2e-real' }],
-      webServer: {
-        command: `node scripts/serve-static.mjs out --port=${port} --fallback=${fallback} --proxy=${apiUrl} --files-origin=${filesOrigin} --csp-report=${cspLog}`,
-        port,
-        // Never reuse: a leftover server on this port may proxy /v1 to a different (or dead) API stack.
-        reuseExistingServer: false,
-      },
+      webServer: webUrl
+        ? undefined
+        : {
+            command: `node scripts/serve-static.mjs out --port=${port} --fallback=${fallback} --proxy=${apiUrl} --files-origin=${filesOrigin} --csp-report=${cspLog}`,
+            port,
+            // Never reuse: a leftover server on this port may proxy /v1 to a different (or dead) API stack.
+            reuseExistingServer: false,
+          },
     })
   : defineConfig({
       ...common,

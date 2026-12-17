@@ -175,6 +175,9 @@ describe('edge security headers (SR-11)', () => {
       expect(missing.status).toBe(404);
       expect(missing.headers.get('content-security-policy')).toContain("default-src 'none'");
       expect(missing.headers.get('x-content-type-options')).toBe('nosniff');
+      // ZAP 10049 (DAST, AUDIT B.119): an error answer is never stored
+      expect(missing.headers.get('cache-control')).toBe('no-store');
+      expect(post.headers.get('cache-control')).toBe('no-store');
     });
   });
 });

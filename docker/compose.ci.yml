@@ -20,3 +20,8 @@ services:
     image: ${API_IMAGE:-assettracker-api:ci}
     pull_policy: never
     build: !reset null
+  # the production web image (`--profile static`), built once by scripts/ci/dast.sh (AUDIT B.119)
+  web-static:
+    image: ${WEB_IMAGE:-assettracker-web:ci}
+    pull_policy: never
+    build: !reset null

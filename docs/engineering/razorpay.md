@@ -86,9 +86,10 @@ Razorpay Checkout loads `https://checkout.razorpay.com/v1/checkout.js`, renders 
 - `Permissions-Policy: payment=(self "https://api.razorpay.com" "https://buy.paddle.com" "https://sandbox-buy.paddle.com")`;
 - `Cross-Origin-Opener-Policy: same-origin-allow-popups`.
 
-There is no `script-src` / `frame-src` in the CSP yet (SR-16). When one is added it must allow
-`script-src https://checkout.razorpay.com`, `frame-src https://api.razorpay.com` and
-`connect-src https://lumberjack.razorpay.com`.
+- since 2026-12-17 (SR-16, ED-92) the enforcing CSP allows `script-src https://checkout.razorpay.com`, `frame-src
+https://api.razorpay.com`, `connect-src https://api.razorpay.com https://lumberjack.razorpay.com` and `img-src
+https://cdn.razorpay.com`. Checked against a stand-in checkout from those hosts in the mock e2e (`e2e/csp.spec.ts`); the
+real test-mode checkout under the policy is still to be opened once (FOUNDER-TODO).
 
 ## 5. The opt-in live check
 

@@ -10,7 +10,17 @@ import { SNIPE_OBJECTS } from './snipeit/objects.js';
 export const uuidParam = z.uuid();
 
 const baseUrl = z.string().trim().min(8).max(2000);
-const token = z.string().min(1).max(4096);
+// The token goes into an HTTP header: a pasted line break is trimmed, any other control or non-ASCII character is
+// refused here (DAST, AUDIT B.119: `Invalid character in header content` answered 500).
+const token = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4096)
+  .regex(
+    /^[\x20-\x7E]+$/,
+    'Use the API token exactly as Snipe-IT shows it (visible ASCII characters only).',
+  );
 const rate = z.number().int().min(1).max(6000);
 const pageSize = z.number().int().min(1).max(5000);
 

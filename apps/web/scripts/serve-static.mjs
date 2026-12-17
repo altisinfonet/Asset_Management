@@ -65,7 +65,12 @@ const TYPES = /** @type {Record<string, string>} */ ({
 });
 
 /** A short plain-text answer that still carries the security headers. */
-const plain = { ...EDGE_SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' };
+const plain = {
+  ...EDGE_SECURITY_HEADERS,
+  'content-type': 'text/plain; charset=utf-8',
+  // error answers are never stored (ZAP 10049, AUDIT B.119)
+  'cache-control': 'no-store',
+};
 
 /** @param {string} p */
 async function isFile(p) {
@@ -112,13 +117,7 @@ export function createStaticServer({
       }
       // a static export answers reads only (AUDIT B.119: a POST to a page got the page)
       if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res
-          .writeHead(405, {
-            ...EDGE_SECURITY_HEADERS,
-            allow: 'GET, HEAD',
-            'content-type': 'text/plain; charset=utf-8',
-          })
-          .end('method not allowed');
+        res.writeHead(405, { ...plain, allow: 'GET, HEAD' }).end('method not allowed');
         return;
       }
       const https = req.headers['x-forwarded-proto'] === 'https';
@@ -245,7 +244,14 @@ function forward(upstream, req, res, attempt = 1) {
       },
     },
     (upstreamRes) => {
-      res.writeHead(upstreamRes.statusCode ?? 502, upstreamRes.headers);
+      // the API leaves HSTS to the TLS edge (a LAN install on plain HTTP must not pin it): behind HTTPS, add it
+      const https = req.headers['x-forwarded-proto'] === 'https';
+      res.writeHead(
+        upstreamRes.statusCode ?? 502,
+        https
+          ? { ...upstreamRes.headers, 'strict-transport-security': EDGE_HSTS }
+          : upstreamRes.headers,
+      );
       upstreamRes.pipe(res);
     },
   );

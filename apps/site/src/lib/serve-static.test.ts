@@ -83,15 +83,17 @@ describe('the website static server sends the security headers (review 2026-12-1
     ).not.toContain('script-src');
   });
 
-  it('AUDIT B.119: reads only', async () => {
-    const res = await new Promise<number>((resolve, reject) => {
-      request({ host: '127.0.0.1', port, path: '/', method: 'POST' }, (r) => {
-        r.resume();
-        resolve(r.statusCode ?? 0);
-      })
-        .on('error', reject)
-        .end('x');
-    });
-    expect(res).toBe(405);
+  it('AUDIT B.119: reads only; an error answer is never stored (ZAP 10049)', async () => {
+    const res = await new Promise<{ status: number; cache: string | undefined }>(
+      (resolve, reject) => {
+        request({ host: '127.0.0.1', port, path: '/', method: 'POST' }, (r) => {
+          r.resume();
+          resolve({ status: r.statusCode ?? 0, cache: r.headers['cache-control'] });
+        })
+          .on('error', reject)
+          .end('x');
+      },
+    );
+    expect(res).toEqual({ status: 405, cache: 'no-store' });
   });
 });

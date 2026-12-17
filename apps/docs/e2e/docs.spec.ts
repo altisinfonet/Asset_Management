@@ -61,14 +61,24 @@ for (const scheme of ['light', 'dark'] as const) {
   }
 }
 
+/**
+ * Presses a search shortcut until the dialog is open: right after `goto` the page may not be hydrated yet (the key
+ * listener is not attached), which made these tests fail now and then when the machine was busy.
+ */
+async function openSearch(page: Page, key: string): Promise<void> {
+  const dialog = page.getByTestId('search-dialog');
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.keyboard.press(key);
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 test.describe('search', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('opens with /, finds a guide and a developer page, and leads to it', async ({ page }) => {
     await page.goto('/');
-    await page.keyboard.press('/');
-    const dialog = page.getByTestId('search-dialog');
-    await expect(dialog).toBeVisible();
+    await openSearch(page, '/');
     await page.getByTestId('search-input').fill('idempotency');
     const results = page.getByTestId('search-results');
     await expect(results.getByRole('link', { name: /Idempotency-Key/ }).first()).toBeVisible({
@@ -85,7 +95,7 @@ test.describe('search', () => {
 
   test('opens with Ctrl K and finds a guide; Escape closes it', async ({ page }) => {
     await page.goto('/guides/');
-    await page.keyboard.press('Control+k');
+    await openSearch(page, 'Control+k');
     await page.getByTestId('search-input').fill('label sheet');
     await expect(
       page

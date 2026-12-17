@@ -10,6 +10,19 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.5) - Security hardening
+
+369 operations (none added). No contract change.
+
+- **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
+  refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to
+  answer `500` where the value reached the database.
+- **Changed:** the Snipe-IT `token` (`POST /v1/integrations/connections`, `PATCH /v1/integrations/connections/{id}`,
+  `POST /v1/integrations/snipeit/test`) is trimmed and must be visible ASCII; a control or non-ASCII character is `422`
+  (was `500` on Test connection).
+- **Added:** every API answer carries `Cross-Origin-Resource-Policy: same-origin` and
+  `X-Permitted-Cross-Domain-Policies: none` (a CORS `fetch` is not affected).
+
 ## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 
 369 operations (none added). All changes are additive.

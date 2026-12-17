@@ -1,0 +1,78 @@
+# DAST, nightly and on demand (M6-SEC-03, AUDIT B.119): OWASP ZAP's baseline scan of the web app and its API scan of
+# docs/engineering/openapi.yaml against a production-like stack this job starts itself (scripts/ci/dast.sh: the
+# hardened api and web images, the demo seed, DEV credentials only). Never on pull requests, no secrets: nothing
+# leaves the runner but the reports (an artifact). A red run means ZAP found something that docker/zap/*.conf does not
+# explain: fix it with a test, or record why it is a false positive in that file (docs/engineering/ci.md).
+name: DAST
+
+on:
+  schedule:
+    - cron: '15 2 * * *'
+  workflow_dispatch:
+    inputs:
+      scans:
+        description: Which scans ("baseline api", "baseline" or "api")
+        default: 'baseline api'
+      api_minutes:
+        description: Longest active API scan, minutes
+        default: '60'
+
+concurrency:
+  group: dast
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  API_IMAGE: assettracker-api:dast
+  WEB_IMAGE: assettracker-web:dast
+  COMPOSE_PROJECT: ci-dast
+
+jobs:
+  dast:
+    name: OWASP ZAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: docker/setup-buildx-action@v4
+      - name: Build api image (runtime target)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: runtime
+          load: true
+          push: false
+          tags: ${{ env.API_IMAGE }}
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build web image (runtime target)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          target: runtime
+          load: true
+          push: false
+          tags: ${{ env.WEB_IMAGE }}
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: ZAP scans against the Compose stack
+        env:
+          BUILD_IMAGES: '0'
+          DAST_SCANS: ${{ inputs.scans || 'baseline api' }}
+          DAST_API_MINUTES: ${{ inputs.api_minutes || '60' }}
+        run: scripts/ci/dast.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dast-report-${{ github.run_id }}
+          path: dast-report/
+          if-no-files-found: ignore

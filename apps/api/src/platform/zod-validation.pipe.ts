@@ -38,6 +38,47 @@ export function fieldErrorsFromZod(
 }
 
 /**
+ * Where a value holds a string with the NUL character (U+0000), as paths. PostgreSQL cannot store it in `text` or
+ * `jsonb` (`22021 invalid byte sequence`), so such input is refused before any schema or handler sees it (DAST,
+ * AUDIT B.119: `PUT /v1/plan/billing-details` answered 500). At most 20 paths, never deeper than 32 levels.
+ */
+export function nulCharacterPaths(value: unknown): string[][] {
+  const found: string[][] = [];
+  const walk = (v: unknown, path: string[]) => {
+    if (found.length >= 20 || path.length > 32) return;
+    if (typeof v === 'string') {
+      if (v.includes('\u0000')) found.push(path);
+    } else if (Array.isArray(v)) {
+      v.forEach((item, i) => walk(item, [...path, String(i)]));
+    } else if (v !== null && typeof v === 'object') {
+      for (const [k, item] of Object.entries(v)) {
+        if (k.includes('\u0000')) found.push([...path, k]);
+        else walk(item, [...path, k]);
+      }
+    }
+  };
+  walk(value, []);
+  return found;
+}
+
+function fieldErrorsFromNul(
+  paths: string[][],
+  source: ValidationSource,
+  name?: string,
+): FieldError[] {
+  return paths.map((p) => {
+    const path = p.length > 0 ? p : name ? [name] : [];
+    const pointer =
+      source === 'body'
+        ? path.length
+          ? `/${path.map(escapePointer).join('/')}`
+          : '/'
+        : `${source === 'query' ? 'query' : 'path'}:${path[0] ?? ''}`;
+    return { pointer, message: 'Must not contain the NUL character.', code: 'invalid' };
+  });
+}
+
+/**
  * Validates one controller input against a zod schema and hands the parsed (coerced, defaulted,
  * stripped) value to the handler:
  *
@@ -55,9 +96,12 @@ export class ZodValidationPipe<S extends ZodType> implements PipeTransform<unkno
   ) {}
 
   transform(value: unknown, metadata?: ArgumentMetadata): z.output<S> {
-    const result = this.schema.safeParse(value);
-    if (result.success) return result.data;
-    const errors = fieldErrorsFromZod(result.error, this.source, metadata?.data);
+    const nul = nulCharacterPaths(value);
+    const result = nul.length > 0 ? null : this.schema.safeParse(value);
+    if (result?.success) return result.data;
+    const errors = result
+      ? fieldErrorsFromZod(result.error, this.source, metadata?.data)
+      : fieldErrorsFromNul(nul, this.source, metadata?.data);
     if (this.source === 'body') {
       throw new ApiProblem({
         code: 'validation',

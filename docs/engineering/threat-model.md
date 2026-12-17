@@ -212,7 +212,7 @@ granting Administrator; T-CL-5's "no tenant data for operators" still holds for 
 | No load test of concurrent argon2 logins (T-AUTH-10) | M1-CI-05 performance job once login is in the scripted scenarios |
 | Pre-tenant lookups still use `app_user` with narrow grants | **Done** (M4-DB-01, ED-61) |
 | Cloud network, TLS policy, secrets manager, backups, alerting, edge rate limit and headers (T-CL-1 to T-CL-6, T-CL-10) | M4-CLD-01 / M4-CLD-02 before the first partner's data |
-| No web `script-src` (per-page hashes), no suspended-organisation check on reset and invitation acceptance, sign-in time grows with the number of organisations | security-review-2026-12.md SR-12, SR-13, SR-16 |
+| No suspended-organisation check on reset and invitation acceptance, sign-in time grows with the number of organisations (the web `script-src`, SR-16, is **done**, ED-92) | security-review-2026-12.md SR-12, SR-13 |
 | No single-tenant restore test or runbook | M6-TOPS-02, restore drills (architecture section 8) |
 | No production compose, credential generation or "refuse default password" start-up check | M4-REL (self-hosted bundle) |
 | SPF/DKIM/DMARC and SMTP relay guidance | M4 operator documentation |

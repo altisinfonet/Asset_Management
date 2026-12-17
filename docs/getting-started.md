@@ -52,6 +52,10 @@ node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://l
 
 Open **http://localhost:3001**. Every demo user's password is `Demo-Passw0rd-2026`.
 
+The server sends the app's Content Security Policy (since 0.8.5, ED-92): pictures and attachments may only come from
+the files address, `http://localhost:9000` unless you pass another one (`--files-origin=http://192.168.1.101:9000`, or
+`WEB_FILES_ORIGIN`). A blocked picture shows a CSP message in the browser console.
+
 | User                      | Role                                     | Sign-in                                                                                 |
 | ------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |
 | `owner@acme.example`      | Administrator                            | Password + authenticator code. Setup key: `JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP`            |
@@ -103,7 +107,7 @@ does not stick: the session cookie is `Secure`, and a browser keeps a `Secure` c
 
 2. `docker compose up -d` recreates the api, worker and scheduler with the new settings (no rebuild needed). The API
    log says `SESSION_COOKIE_SECURE=false ...` as a reminder.
-3. Serve the website as usual (binds every interface): `node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://localhost:3000`.
+3. Serve the website as usual (binds every interface), with the files address of step 1: `node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://localhost:3000 --files-origin=http://192.168.1.101:9000`.
    For the dev server (4b) add `DEV_ALLOWED_ORIGINS=192.168.1.101` to `.env` (a comma list), otherwise Next blocks
    its assets and hot reload for that address.
 4. Open `http://192.168.1.101:3001` on the other device and sign in. `http://localhost:3001` keeps working.

@@ -12,6 +12,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 | `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual              | CodeQL for `javascript-typescript` and `actions`                                                       |
 | `.github/workflows/perf.yml`      | nightly (01:30 UTC), manual                           | `perf` (performance budgets)                                                                           |
 | `.github/workflows/upgrade.yml`   | nightly (02:45 UTC), manual (`from_ref`)              | `upgrade` (the previous release against the new schema; section 7)                                     |
+| `.github/workflows/dast.yml`      | nightly (02:15 UTC), manual (`scans`, `api_minutes`)  | `dast` (OWASP ZAP baseline and API scan of a local stack; section 9; never on pull requests)          |
 | `.github/actions/setup`           | composite action                                      | Node from `.nvmrc`, pnpm via corepack, cached pnpm store, `pnpm install --frozen-lockfile`            |
 | `.github/dependabot.yml`          | weekly                                                | grouped updates for npm (pnpm workspace), GitHub Actions, Dockerfiles and compose images                |
 
@@ -247,6 +248,10 @@ unauthenticated call is 401); the authenticated call arrives with the Compose Pl
 fails if it is published or if the public listener serves `/metrics`. Scrape it from inside the Compose
 network or a sidecar.
 
+Hardening (ED-92, AUDIT B.119): the smoke test also asserts that api, worker and scheduler run as `node` with a
+read-only root filesystem, every capability dropped (`CapEff` 0) and `no-new-privileges`, cannot write `/app` and can
+write `/tmp` (a tmpfs; the worker's is a volume), and that `migrate` ran the same way.
+
 ## 6. What cannot be verified before the repository is on GitHub
 
 Everything in the workflows was linted with `actionlint` and each command was run locally, but these only
@@ -357,3 +362,32 @@ Operations a check cannot reach generically are listed, with the reason and the 
 `apps/api/test/conformance/exemptions.ts`; the suite fails on an entry that names no operation. A list or
 single-resource GET whose path the suite cannot point at a record fails (make its parent creatable by example, or add
 an exemption). The suite takes about 10-25 s per mode and needs no extra service.
+
+## 9. DAST: OWASP ZAP (M6-SEC-03, ED-92)
+
+`scripts/ci/dast.sh` is the same script the `DAST` workflow runs (nightly at 02:15 UTC and on demand; not on pull
+requests, because the API scan takes up to an hour). It needs Docker and Node only:
+
+1. builds the api image and the production web image (`apps/web/Dockerfile` target `runtime`) when missing,
+2. starts `docker-compose.yml` + `docker/compose.ci.yml` with the `static` profile (the demo seed, DEV credentials,
+   every service hardened as in production, the per-organisation rate limit off),
+3. **baseline scan** (`zap-baseline.py`: spider and passive rules) of the web image at `http://web-static:8080/`,
+4. **API scan** (`zap-api-scan.py`: passive and active rules) of every operation of `docs/engineering/openapi.yaml`
+   against the api, with an API key of the demo Owner made at run time (`scripts/ci/dast-api-key.mjs`, all 49
+   permissions a key may hold), then checks that the API is still ready,
+5. tears the stack down (`KEEP_STACK=1` keeps it).
+
+ZAP is `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest in the script; bump it on purpose and only to an image at
+least 14 days old. **Triage**: every rule that ever reported is listed in `docker/zap/baseline.conf` or
+`docker/zap/api.conf` with IGNORE and the reason, or fixed in the code with a test. Any other finding is a WARN and
+fails the run: fix it, or add the rule with its reason (a rule id covers all of that rule's alerts). Reports (HTML,
+JSON, Markdown) are the workflow's artifact, locally in `dast-report/` (ignored by git, never committed).
+
+Locally, next to another stack (own project and ports, see section 5):
+
+```bash
+COMPOSE_PROJECT=dast2 ENV_FILE=/path/to/ports.env DAST_API_MINUTES=20 scripts/ci/dast.sh
+```
+
+`DAST_SCANS=baseline` or `api` runs one scan. Never point it at a real installation.
+

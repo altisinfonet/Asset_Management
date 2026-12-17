@@ -84,8 +84,12 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 		Referrer-Policy strict-origin-when-cross-origin
 		Permissions-Policy `camera=(self), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com" "https://buy.paddle.com" "https://sandbox-buy.paddle.com")`
 		Cross-Origin-Opener-Policy same-origin-allow-popups
-		# script-src with per-page build-time hashes is deferred (architecture section 9)
-		Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in"
+		Cross-Origin-Resource-Policy same-origin
+		Origin-Agent-Cluster ?1
+		X-Permitted-Cross-Domain-Policies none
+		# webCsp({ defaultSrc: false, https: true, filesOrigins: [<files origin>] }) (SR-16, amendment 2026-12-17):
+		# no default-src and no script-src here; every page's own <meta> CSP (written by `pnpm build`) sets script-src
+		Content-Security-Policy "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$FILES_ORIGIN} https://cdn.razorpay.com https://cdn.paddle.com; font-src 'self'; connect-src 'self' {$FILES_ORIGIN} https://api.razorpay.com https://lumberjack.razorpay.com https://sdk.cashfree.com https://api.cashfree.com https://sandbox.cashfree.com https://*.paddle.com; media-src 'self' blob:; worker-src 'self'; frame-src https://api.razorpay.com https://buy.paddle.com https://sandbox-buy.paddle.com; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in; frame-ancestors 'none'; upgrade-insecure-requests"
 	}
 	@static path /_next/static/*
 	header @static Cache-Control "public, max-age=31536000, immutable"
@@ -123,7 +127,7 @@ Caddy (self-hosted image; `/v1` stays a reverse proxy):
 
 **Redirects (security review 2026-12-16, INFO 1).** An edge that adds the trailing slash (`/dir` to `/dir/`, Caddy's `file_server`) must build the `Location` from the path **as received** (percent-encoded), never from the decoded path, and must refuse a path that decodes to a leading `//` or `/\`: `GET /%2Fevil.example%2F..%2Flogin` once gave `Location: //evil.example/../login/` from the local static server (`scripts/serve-static.mjs --redirect-slash`, fixed and tested in `src/lib/serve-static-redirect.test.ts`). Caddy's own redirect uses the request URI and was not affected; check any new edge function against that test's paths.
 
-**The public website (`apps/site`, security review 2026-12-16, INFO 3).** Its edge sends the same kind of headers, defined once in `apps/site/scripts/lib/security-headers.mjs` and applied by its local static server (`src/lib/serve-static.test.ts`): `Strict-Transport-Security: max-age=31536000; includeSubDomains` (always at the production edge; the local server only behind `X-Forwarded-Proto: https`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, `Cross-Origin-Opener-Policy: same-origin` and `Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'` (no script policy yet, like the app: the export has inline bootstrap scripts). The site has no forms and no frames; its live prices are a CORS `fetch` to the API, which this policy does not restrict.
+**The public website (`apps/site`, security review 2026-12-16, INFO 3).** Its edge sends the same kind of headers, defined once in `apps/site/scripts/lib/security-headers.mjs` and applied by its local static server (`src/lib/serve-static.test.ts`): `Strict-Transport-Security: max-age=31536000; includeSubDomains` (always at the production edge; the local server only behind `X-Forwarded-Proto: https`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and, since the amendment of 2026-12-17, an enforcing `Content-Security-Policy` (`default-src 'none'; script-src 'self'` plus the page's hashes; `connect-src 'self'` plus the API origin of the live prices; `style-src 'self'`; `img-src 'self' data:`; `frame-ancestors 'none'`; `base-uri 'none'`; `object-src 'none'`; `form-action 'self'`). The site has no forms and no frames.
 
 CloudFront (S3 REST origin with OAC, `/v1/*` to the ALB):
 
@@ -186,3 +190,23 @@ CloudFront (S3 REST origin with OAC, `/v1/*` to the ALB):
 - **Tests.** `src/lib/segment-prefetch.test.ts` (mapping, layout detection, the server with a nested tree, a flat tree, a missing file and traversal) and `e2e/segment-prefetch.spec.ts` (loads `/settings/plan`, waits for the prefetches of the visible links, asserts no `__next.*.txt` response is anything but 200, then follows a prefetched link and checks the document was not reloaded; fails against the old server, skipped for `next dev`, which has nothing to check).
 
 **Founder action.** Restart the process that serves `:3001` (`node apps/web/scripts/serve-static.mjs apps/web/out --port=3001 --proxy=http://localhost:3000`): no rebuild is needed, the existing `out/` is read as it is. The compose `web` container (`next dev`) never had the problem.
+
+## Amendment 2026-12-17: an enforcing script policy (SR-16, ED-92)
+
+The export's inline bootstrap scripts differ per page, so the script policy is written **into each page at build
+time**: `pnpm build` (`apps/web/scripts/apply-csp.mjs`, shared code `scripts/lib/export-csp.mjs`; the website and the
+docs have their own `apply-csp.mjs`) adds `<meta http-equiv="Content-Security-Policy" content="script-src 'self' ...
+'sha256-...'">` after `<meta charset>` of every HTML file. The edge keeps sending everything else.
+
+- **Our Node static server** (`scripts/serve-static.mjs`, the production image `apps/web/Dockerfile` target
+  `runtime`, compose `web-static`): `default-src 'none'` plus every directive, and for an HTML page the page's meta
+  directives merged into the header (one complete policy). A page without the meta gets no `script-src` (scripts
+  blocked); other files get `script-src` without hashes. `--files-origin` / `--api-origin` add the files and API
+  origins; `--csp-report=<file>` adds `report-uri /__csp-report` and logs every report (the e2e runs fail on one).
+- **Caddy / CloudFront** cannot send per-page headers: they send the header of `webCsp({ defaultSrc: false })` (the
+  Caddyfile above) and the page's meta adds `script-src`. Without `default-src` a directive that is not listed is
+  open, so every fetch directive the app uses is listed explicitly.
+- The meta tag must stay in the first 1 KB of the page (before any script): `apply-csp.mjs` puts it right after the
+  charset (or first in `<head>` when there is none) and refuses a page without `<head>`.
+- A change to an inline script (a new Next version, a new theme snippet) only needs a rebuild; there is no hash list
+  to maintain by hand.

@@ -108,8 +108,9 @@ a small WebAssembly module, one index per `<html lang>`, and needs no server.
   ADR 0002's "Edge requirements" (directory index, `404.html`, `_next/static/*` immutable, HTML `no-cache`; also
   `pagefind/*` may be cached) and sends the headers of `apps/docs/scripts/lib/security-headers.mjs` (the website's:
   `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`, nosniff, DENY,
-  strict-origin-when-cross-origin, COOP same-origin, HSTS). A later `script-src` must allow `'wasm-unsafe-eval'`
-  (Pagefind) and the inline bootstrap scripts. The docs need no CORS on the API and no API access at all.
+  strict-origin-when-cross-origin, COOP same-origin, HSTS) and, since 2026-12-17 (ED-92), an enforcing CSP:
+  `default-src 'none'`, `script-src 'self' 'wasm-unsafe-eval'` (Pagefind) plus each page's hashes from a meta tag written by
+  `pnpm build`, `style-src 'self' 'unsafe-inline'` (Redoc), `img-src 'self' data: https://cdn.redoc.ly`, `worker-src 'self' blob:`. The docs need no CORS on the API and no API access at all.
 - **Website forwarding at the edge (optional).** Once `NEXT_PUBLIC_SITE_DOCS_URL` is set, the website's edge may
   answer `/help/` -> `301 https://docs.<domain>/guides/`, `/help/<slug>/` -> `301 https://docs.<domain>/guides/<slug>/`
   and `/<lang>/help/` -> `/<lang>/guides/` (Caddy: `redir /help/* https://docs.{$DOMAIN}/guides/{path.1}... 301`); the

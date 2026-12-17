@@ -55,7 +55,11 @@ async function isFile(p) {
 }
 
 /** A short plain-text answer that still carries the security headers. */
-const plain = { ...DOCS_SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' };
+const plain = {
+  ...DOCS_SECURITY_HEADERS,
+  'content-type': 'text/plain; charset=utf-8',
+  'cache-control': 'no-store',
+};
 
 /** @param {{ root: string, cspReportLog?: string }} options  cspReportLog: test runs only (see --csp-report) */
 export function createStaticServer({ root, cspReportLog }) {

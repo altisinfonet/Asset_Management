@@ -47,7 +47,7 @@ position (log access, a leaked id), or harmless state change; **Info** = noted, 
 | SR-13 | Low | **Sign-in timing tells how many organisations an email has.** One argon2 verification per candidate login (a dummy one when none). | **Deferred to the M6 pen test** (constant work per sign-in; needs a design choice: verify a fixed number of hashes). |
 | SR-14 | Low | **Third-party GitHub Actions and scanner images are pinned by tag, not by SHA/digest** (`actions/*@v7`, `docker/login-action@v4` in the publishing job, `zricethezav/gitleaks:v8.30.1`, `aquasec/trivy:0.76.2`). | **Founder decision** (pin by SHA with Dependabot keeping them current: recommended before the image is published to a registry the beta pulls from). |
 | SR-15 | Low | **The dev compose file publishes Postgres, PgBouncer, Mailpit and MinIO on every interface** with dummy credentials (`docker-compose.yml`), so a developer on a shared LAN exposes the dev database and reset mails. | **Founder decision** (bind to `127.0.0.1` except what the LAN phone test needs, ED-30); dev only, never the beta stack. |
-| SR-16 | Low | **No `script-src` in the web CSP.** The export's inline bootstrap scripts differ per page, so a script policy needs per-page hashes (a meta CSP per HTML file or a hash list at the edge). | **Deferred** (M6-SEC; the API and file origins already send `default-src 'none'`). |
+| SR-16 | Low | **No `script-src` in the web CSP.** The export's inline bootstrap scripts differ per page, so a script policy needs per-page hashes (a meta CSP per HTML file or a hash list at the edge). | **Fixed 2026-12-17** (ED-92, AUDIT B.119, unreleased in 0.8.5): an enforcing policy for the web app, the website and the docs: `pnpm build` writes a meta CSP with `script-src 'self'` and the page's SHA-256 hashes into every HTML file, the static servers merge it into a `default-src 'none'` header; no `'unsafe-inline'` or `'unsafe-eval'` for scripts. |
 | SR-17 | Info | `SCAN_REQUIRED=false` marks uploads clean without a scanner; `WEB_BASE_URL` defaults to `http://localhost:3001`; neither is refused in production. | **Founder decision**: the Cloud configuration (M4-CLD-01) must set `SCAN_REQUIRED=true` with clamd and the real `WEB_BASE_URL`; a production start-up check is cheap if wanted. |
 | SR-18 | Info | Invitation mails carry the organisation and inviter names an administrator controls (escaped, CR/LF stripped): a content-spoofing vector only. | No change. |
 | SR-19 | Info | OOXML/ODF uploads also accept a sniffed `application/zip`; stored, scanned and always served as attachment. | No change then; **reopened and fixed 2026-12-16** (section 6b, DIO-03: the zip's central directory must show the package). |
@@ -100,7 +100,7 @@ Status: **met**, **partly**, **not met**, **N/A**. Paths are relative to the rep
 | 1.1.2 | Threat modelling for each design change | met | [threat-model.md](threat-model.md) (M1, updated here with section 8a); the PR template asks for it |
 | 1.1.4 | Trust boundaries documented | met | threat-model.md section 1; [03_system_architecture.md](../03_system_architecture.md) sections 5, 8 |
 | 1.1.6 | Centralised, reusable security controls | met | global `AuthGuard` `apps/api/src/auth/auth.guard.ts:52-57`; `PolicyService.can`; `withTenantTx` only entry to the database (`apps/api/src/tenancy/boundaries.test.ts`) |
-| 1.2.1 | Components run with least-privilege OS / database accounts | met | five roles (`app_user`, `app_identity`, `app_operator`, `app_retention`, `app_owner`), exact grants checked by the role audit `apps/api/src/db/maintenance.ts:190-380`; image runs as `node` (Trivy run, section 5) |
+| 1.2.1 | Components run with least-privilege OS / database accounts | met | five roles (`app_user`, `app_identity`, `app_operator`, `app_retention`, `app_owner`), exact grants checked by the role audit `apps/api/src/db/maintenance.ts:190-380`; images run as `node`; **since 2026-12-17** every container read-only, all capabilities dropped, `no-new-privileges` (`docker-compose.yml` `x-locked-down`, asserted by `scripts/ci/compose-smoke.sh`; ED-92) |
 | 1.2.2 | Communications between components authenticated | partly | database roles authenticate per role; PgBouncer `userlist`; TLS between services is the Cloud network's (M4-CLD-01, section 8a) |
 | 1.4.1 | Access control enforced at a trusted enforcement point | met | M1 checklist 4.1.1; operator `apps/api/src/auth/access.ts:72-89` |
 | 1.4.4 | Single, well-vetted access control mechanism | met | `decideAccess` + `PolicyService` (`apps/api/src/auth/policy.service.ts:38-43, 86-102`) |
@@ -212,7 +212,7 @@ M1 checklist rows 3.1.1-3.7.1 hold. Mobile tokens (3.5) are now in scope:
 
 | Req | Requirement | Status | Evidence |
 | --- | ----------- | ------ | -------- |
-| 9.1.1 | TLS for all client connectivity | partly | `__Host-` Secure cookies, HSTS in the edge definition; production refuses the insecure dev cookie (ED-30); TLS termination is the Cloud edge (M4-CLD-01, section 8a) |
+| 9.1.1 | TLS for all client connectivity | partly | `__Host-` Secure cookies, HSTS (one year, subdomains) and `upgrade-insecure-requests` sent by the three static servers behind HTTPS (tested); production refuses the insecure dev cookie (ED-30); TLS termination is the Cloud edge (M4-CLD-01, section 8a) |
 | 9.1.2 / 9.1.3 | Strong TLS configuration | not yet assessable | the Cloud load balancer's policy (M4-CLD-01) |
 | 9.2.1 | Trusted certificates for outbound connections | met | Node defaults; HIBP over HTTPS |
 | 9.2.2 | TLS to back-end services | partly | managed Postgres TLS and SMTP TLS are configuration (M4-CLD-01) |
@@ -231,7 +231,7 @@ M1 checklist rows 3.1.1-3.7.1 hold. Mobile tokens (3.5) are now in scope:
 | Req | Requirement | Status | Evidence |
 | --- | ----------- | ------ | -------- |
 | 11.1.1 | Sequential processing of business flows | met | custody state machine, If-Match versions, Idempotency-Key (M1-PLAT-02, `api-conventions.e2e.test.ts`) |
-| 11.1.2 | Business limits (rate) | partly | auth throttles, one data export at a time, 5 pending exports, `IMPORT_MAX_CONCURRENT`; no general per-tenant request rate limit (threat-model section 9) |
+| 11.1.2 | Business limits (rate) | met **since 0.5.5** | auth throttles, one data export at a time, 5 pending exports, `IMPORT_MAX_CONCURRENT`; per-organisation request limit for API keys (ED-75, `RATE_LIMIT_PER_MINUTE`) |
 | 11.1.4 | Anti-automation for excessive calls | partly | as above; the Cloud edge/WAF rate limit is M4-CLD-01 |
 | 11.1.5 | Business logic limits and validation | met | last-administrator protection, grants never above the grantor (`users.service.ts:295-318`) |
 
@@ -271,25 +271,47 @@ M1 checklist rows 3.1.1-3.7.1 hold. Mobile tokens (3.5) are now in scope:
 | 14.1.2 | Compiler flags / hardening | N/A | Node |
 | 14.1.5 | Integrity verification of the deployment | partly | image digest; signed images are with the Self-hosted edition (section 7a of the backlog) |
 | 14.2.1 | Components up to date | met | Dependabot (grouped, cooldown), audit gate; scans section 5 |
-| 14.2.2 | Unneeded features removed | met | runtime image without npm/npx, prod dependencies only (`apps/api/Dockerfile:42-74`) |
-| 14.2.3 | Third-party assets from external hosts with SRI | N/A | everything self-hosted |
+| 14.2.2 | Unneeded features removed | met | runtime images without npm/npx, prod dependencies only (`apps/api/Dockerfile:42-74`; the web runtime image holds the export and the static server only); the static servers answer GET and HEAD only (405 otherwise) |
+| 14.2.3 | Third-party assets from external hosts with SRI | partly (accepted) | our code is self-hosted; the payment providers' checkout scripts (Razorpay, Cashfree, Paddle) load from their hosts on the plan page only. They are unversioned and change without notice, so SRI would break payments; the CSP limits scripts to exactly those hosts (ED-92) |
 | 14.2.4 / 14.2.5 / 14.2.6 | SBOM, component inventory | met | CycloneDX per build |
 | 14.3.2 | Debug modes off in production | met | `NODE_ENV=production` start-up checks (insecure cookie, master key, demo seed refuse) |
 | 14.3.3 | No version disclosure in headers | met | Fastify sends no `Server`/`X-Powered-By`; `/v1/version` is intentional |
 | 14.4.1 | Content-Type with charset | met | JSON and problem+json |
 | 14.4.2 | Attachment disposition for API downloads | met | V12 |
-| 14.4.3 | CSP | partly | API files `default-src 'none'; sandbox`; web `frame-ancestors`/`base-uri`/`object-src`/`form-action` **(SR-11)**; no `script-src` yet (SR-16) |
+| 14.4.3 | CSP | met **since SR-16** (2026-12-17) | API and files `default-src 'none'` (files also `sandbox`); web app, website and docs: enforcing, `default-src 'none'`, per-page script hashes, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `form-action` limited (ED-92); `style-src 'unsafe-inline'` kept for the web app and docs (accepted). Every mock and real e2e run fails on a violation |
 | 14.4.4 | `nosniff` | met **since SR-09** | API default; web edge definition; files |
-| 14.4.5 | HSTS | partly | in the edge definition; applied by the Cloud edge (M4-CLD-01) |
+| 14.4.5 | HSTS | met in the repository | `max-age=31536000; includeSubDomains` by the three static servers and the web image behind HTTPS (also on proxied `/v1` answers), tested; to be checked on the real domain (M6-SEC-03) |
 | 14.4.6 | Referrer-Policy | met | edge definition; files `no-referrer` |
-| 14.4.7 | Anti-framing | met in the repository (SR-11) | `apps/web/scripts/lib/security-headers.mjs`; the Cloud edge must copy it |
+| 14.4.7 | Anti-framing | met in the repository (SR-11) | `frame-ancestors 'none'` + `X-Frame-Options: DENY` on the three sites and the API; the production web image sends them itself (ED-92) |
 | 14.5.1 | Only allowed HTTP methods | met | routes declared per method |
 | 14.5.2 | Origin header not used for auth | met | credential only |
 | 14.5.3 | CORS allow-list | met | single origin (the web and `/v1` share it at the edge); no CORS opened by the API |
+| 14.x (DAST) | Dynamic scan | met for the local stack | OWASP ZAP baseline + API scan nightly (`.github/workflows/dast.yml`, AUDIT B.119); every finding triaged in `docker/zap/*.conf` |
 
 **Not covered by this review** (N/A or out of scope): the Cloud account, network, load balancer, WAF and secrets
 manager (not built yet, M4-CLD-01); denial of service at the network layer; physical security; a device-level test
 of the phone app (code review and screen tests only); browser-level clickjacking test against the real edge.
+
+### Re-walk 2026-12-17 (AUDIT B.119)
+
+The table above was walked again after the CSP, container and DAST work. Changed: 1.2.1, 9.1.1, 11.1.2, 14.2.2, 14.2.3,
+14.4.3, 14.4.5, 14.4.7 and the DAST row. Still **partly** or not assessable, with owners:
+
+| Req | What is missing | Owner |
+| --- | --------------- | ----- |
+| 1.2.2, 9.1.1, 9.1.2/9.1.3, 9.2.2 | TLS between services and at the load balancer: the Cloud network and Coolify set-up | Claude with the Cloud set-up (M4-CLD-01, plan decision 35); founder provides the server |
+| 1.6.1, 6.4.1/6.4.2 | A secrets manager and key backup for the master key | Claude (M4-CLD-01); founder chooses where backups live |
+| 2.2.3 | A mail when the email address or a sign-in factor changes | Claude (M6) |
+| 6.1.1, 8.3.7 | Storage encryption of the managed database and R2 (configuration), no per-organisation key | Claude with the Cloud set-up |
+| 7.3.3/7.3.4 | Log shipping and retention in the Cloud | Claude (M4-CLD-01, GlitchTip) |
+| 8.3.1, 13.1.3 | Tokens in invitation and file links (by design, masked in logs) | accepted |
+| 8.3.4 | DPDP documents | Founder (M4-CLD-03) |
+| 11.1.4 | Rate limit and bot control at the edge (WAF) | Claude with the Cloud edge (M6-SEC-03); founder decides on a WAF service |
+| 14.1.5 | Signed images | Self-hosted edition (backlog 7a) |
+| 14.2.3 | SRI for the providers' scripts (impossible; host allow-list instead) | accepted |
+| 14.4.3 | `style-src 'unsafe-inline'` in the web app and docs | accepted (ED-92) |
+| SR-12, SR-13 | Deferred findings (section 2) | Claude at the next contract change (SR-12); the M6 pen test (SR-13) |
+| (all) | An independent pen test | Founder books it (M6-SEC-02, F-21) |
 
 ## 5. Scans (2026-12-04, at `94505e9`, before the fixes; dependencies unchanged since)
 
@@ -419,7 +441,7 @@ in [AUDIT.md](../AUDIT.md) **B.111**; every fix has a regression test that faile
 
 Still open (founder decision): the operator console is served from the same origin as the customers' web app; a
 separate origin for it would keep a script injected into the web app away from an operator's session. Recorded in
-AUDIT section C together with the web CSP's missing `script-src` (SR-16), which it would complement.
+AUDIT section C. The web CSP's `script-src` (SR-16) is in place since 2026-12-17 (ED-92) and lowers that risk.
 
 ## 7. Keeping this current
 

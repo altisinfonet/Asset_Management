@@ -52,3 +52,6 @@ apps/web/public/mockServiceWorker.js
 
 # local storage driver data (M2-FILE-01 self-hosted fallback), dev only
 apps/api/data/
+
+# OWASP ZAP reports of scripts/ci/dast.sh (AUDIT B.119); never committed
+dast-report/

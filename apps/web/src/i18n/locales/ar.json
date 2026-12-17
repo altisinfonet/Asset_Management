@@ -4627,7 +4627,8 @@
         "organisation_purged": "حذف بيانات مؤسسة",
         "person_erased": "محو بيانات شخص",
         "retention_partitions_dropped": "إسقاط أقسام التدقيق القديمة",
-        "retention_audit_purged": "حذف إدخالات التدقيق المنتهية الصلاحية"
+        "retention_audit_purged": "حذف إدخالات التدقيق المنتهية الصلاحية",
+        "organisation_usage_viewed": "عرض استخدام مؤسسة"
       },
       "actionGroups": {
         "access": "تسجيل الدخول",
@@ -4799,6 +4800,143 @@
       "onlyThisOrganisation": "هذه المؤسسة فقط",
       "replyByEmail": "الرد عبر البريد الإلكتروني"
     }
+  },
+  "operatorUsage": {
+    "nav": "الاستخدام",
+    "title": "الاستخدام",
+    "description": "أي المؤسسات تستخدم الخدمة أكثر، أو تتلقى أكثر الأخطاء. يُحسب كل ساعة على كل خادم؛ دون بيانات شخصية.",
+    "loadFailed": "تعذّر تحميل الاستخدام.",
+    "top": {
+      "heading": "أكثر المؤسسات نشاطًا",
+      "window": "الفترة",
+      "windows": {
+        "24h": "آخر 24 ساعة",
+        "7d": "آخر 7 أيام"
+      },
+      "by": "الترتيب حسب",
+      "metrics": {
+        "requests": "الطلبات",
+        "errors": "أخطاء الخادم",
+        "p95": "الأبطأ (p95)"
+      },
+      "tableLabel": "أكثر المؤسسات نشاطًا",
+      "empty": "لم تستخدم أي مؤسسة الخدمة في هذه الفترة.",
+      "columns": {
+        "organisation": "المؤسسة",
+        "requests": "الطلبات",
+        "errors5xx": "أخطاء الخادم",
+        "errors4xx": "أخطاء العميل",
+        "throttled": "طلبات كثيرة جدًا",
+        "p95": "p95"
+      },
+      "open": "استخدام {name}"
+    },
+    "detail": {
+      "back": "كل المؤسسات",
+      "range": "الفترة",
+      "ranges": {
+        "24h": "آخر 24 ساعة",
+        "7d": "آخر 7 أيام",
+        "30d": "آخر 30 يومًا",
+        "90d": "آخر 90 يومًا",
+        "13m": "آخر 13 شهرًا"
+      },
+      "asOf": "محسوب حتى {time}",
+      "noData": "لا توجد طلبات أو مهام في هذه الفترة.",
+      "notFound": "هذه المؤسسة غير موجودة.",
+      "byHour": "حسب الساعة (UTC)",
+      "byDay": "حسب اليوم (UTC)",
+      "tiles": {
+        "requests": "الطلبات",
+        "errors5xx": "أخطاء الخادم (5xx)",
+        "errors4xx": "أخطاء العميل (4xx)",
+        "throttled": "طلبات كثيرة جدًا (429)",
+        "avg": "متوسط الوقت",
+        "p95": "وقت p95",
+        "imports": "عمليات الاستيراد",
+        "exports": "عمليات التصدير",
+        "assets": "الأصول النشطة",
+        "users": "المستخدمون",
+        "storage": "الملفات المخزنة"
+      },
+      "failedRuns_zero": "لا توجد عمليات فاشلة",
+      "failedRuns_one": "عملية فاشلة واحدة",
+      "failedRuns_two": "عمليتان فاشلتان",
+      "failedRuns_few": "{count} عمليات فاشلة",
+      "failedRuns_many": "{count} عملية فاشلة",
+      "failedRuns_other": "{count} عملية فاشلة",
+      "errorRate": "{rate} من الطلبات",
+      "ms": "{value} مللي ثانية",
+      "none": "لا شيء",
+      "unknown": "غير معروف",
+      "sizeHeading": "الحجم الآن",
+      "sizeNote": "الأصول والمستخدمون من آخر عدّ ({time}).",
+      "charts": {
+        "requests": "الطلبات",
+        "errors": "الأخطاء",
+        "latency": "زمن الاستجابة (p95)",
+        "series": {
+          "requests": "الطلبات",
+          "errors5xx": "أخطاء الخادم (5xx)",
+          "errors4xx": "أخطاء العميل (4xx)",
+          "p95": "p95 (مللي ثانية)"
+        },
+        "summary": "{name}، {interval}: {series}",
+        "seriesSummary": "{name}: الإجمالي {total}، الأعلى {max}",
+        "seriesSummaryLatency": "{name}: الأعلى {max}",
+        "point": "{time}: {values}",
+        "showTable": "عرض الأرقام",
+        "hideTable": "إخفاء الأرقام",
+        "time": "الوقت"
+      },
+      "routes": {
+        "heading": "أبطأ المسارات",
+        "description": "أنماط المسارات العشرة التي استغرقت أطول وقت في الفترة (وليس عنوان URL يحتوي على معرّفات أبدًا).",
+        "tableLabel": "أبطأ المسارات",
+        "route": "المسار",
+        "requests": "الطلبات",
+        "errors": "الأخطاء (4xx / 5xx)",
+        "avg": "المتوسط",
+        "total": "الوقت الإجمالي",
+        "other": "مسارات أخرى",
+        "empty": "لا توجد طلبات في هذه الفترة."
+      },
+      "jobs": {
+        "heading": "المهام في الخلفية",
+        "tableLabel": "المهام في الخلفية",
+        "queue": "قائمة الانتظار",
+        "completed": "مكتملة",
+        "failed": "محاولات فاشلة",
+        "skipped": "متخطاة",
+        "avg": "المتوسط",
+        "empty": "لا توجد مهام في الخلفية في هذه الفترة."
+      }
+    },
+    "column": {
+      "header": "الاستخدام (24 ساعة)",
+      "requests_zero": "{n} طلب",
+      "requests_one": "{n} طلب",
+      "requests_two": "{n} طلبان",
+      "requests_few": "{n} طلبات",
+      "requests_many": "{n} طلبًا",
+      "requests_other": "{n} طلب",
+      "errors": "{n} × 5xx",
+      "throttled": "{n} × 429",
+      "none": "لا طلبات",
+      "open": "استخدام {name}"
+    },
+    "filter": {
+      "label": "الاستخدام (24 ساعة)",
+      "any": "أي استخدام",
+      "values": {
+        "server_errors": "أخطاء الخادم",
+        "client_errors": "أخطاء العميل",
+        "throttled": "طلبات كثيرة جدًا",
+        "active": "نشطة",
+        "idle": "خاملة منذ 7 أيام"
+      }
+    },
+    "action": "الاستخدام"
   },
   "operatorPayments": {
     "nav": "مزوّدو الدفع",

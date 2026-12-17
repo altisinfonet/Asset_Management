@@ -909,6 +909,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'getOperatorOrganisationUsage',
+    method: 'GET',
+    path: '/v1/operator/organisations/{id}/usage',
+    usedIn: ['lib/operator/usage.ts'],
+  },
+  {
     operationId: 'getOperatorPaymentRouting',
     method: 'GET',
     path: '/v1/operator/payment-routing',

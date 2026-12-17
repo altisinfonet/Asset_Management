@@ -101,11 +101,17 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Suspend...',
     ]);
     expect(screen.getByRole('menuitem', { name: 'Audit log' })).toHaveAttribute(
       'href',
       expect.stringContaining('/operator/audit?organisation='),
+    );
+    // M6-TOPS-03: the organisation's usage
+    expect(screen.getByRole('menuitem', { name: 'Usage' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/operator/usage?organisation='),
     );
     expect(screen.getByRole('separator')).toBeInTheDocument();
     await expectNoA11yViolations(container.ownerDocument.body);
@@ -120,6 +126,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Suspend...',
     ]);
     await user.keyboard('{Escape}');
@@ -129,6 +136,7 @@ describe('OrganisationsScreen', () => {
       'Plan...',
       'Payments...',
       'Audit log',
+      'Usage',
       'Reactivate...',
     ]);
     await user.keyboard('{Escape}');

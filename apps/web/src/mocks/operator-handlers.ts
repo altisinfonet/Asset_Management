@@ -16,6 +16,8 @@ import {
   type OperatorAuditEvent,
 } from './operator-state';
 import { activeGrant, SUPPORT_ORGANISATION } from './support-state';
+// M6-TOPS-03 (ED-96): the made-up usage of each organisation
+import { mockUsageMatches, mockUsageSortValue, mockUsageSummary } from './operator-usage';
 
 /**
  * Mock handlers of the operator console (contract tag Operator, M4-TOPS-01), mirroring
@@ -295,8 +297,11 @@ const LIST_VALUES = {
   payment: ['card', 'invoiced', 'none'],
   owner: ['pending', 'joined'],
   setup_guide: ['not_offered', 'open', 'completed', 'dismissed'],
+  // M6-TOPS-03 (ED-96)
+  usage: ['server_errors', 'client_errors', 'throttled', 'active', 'idle'],
 } as const;
-const LIST_SORTS = ['created_at', 'name', 'active_assets', 'users'] as const;
+const USAGE_SORTS = ['requests_24h', 'errors_24h', 'p95_24h', 'requests_7d', 'errors_7d', 'p95_7d'];
+const LIST_SORTS = ['created_at', 'name', 'active_assets', 'users', ...USAGE_SORTS] as const;
 
 /** The organisations with support access in force: Acme's own grant (the support mock) and the seed's others. */
 function operatorGrants(): Array<{ organisation_id: string }> {
@@ -441,17 +446,21 @@ function listOrganisations(params: URLSearchParams): Response {
       (!days.created_from || day >= days.created_from) &&
       (!days.created_to || day <= days.created_to) &&
       (!countries.country || (!!org.country && countries.country.includes(org.country))) &&
-      (!countries.paying_country || countries.paying_country.includes(org.paying_country ?? 'none'))
+      (!countries.paying_country ||
+        countries.paying_country.includes(org.paying_country ?? 'none')) &&
+      (!lists.usage || mockUsageMatches(org.id, lists.usage))
     );
   };
   const value = (org: MockOperatorOrganisation): string | number =>
-    sortKey === 'name'
-      ? org.name.toLowerCase()
-      : sortKey === 'active_assets'
-        ? org.active_assets
-        : sortKey === 'users'
-          ? org.users
-          : org.created_at;
+    USAGE_SORTS.includes(sortKey)
+      ? mockUsageSortValue(org.id, sortKey)
+      : sortKey === 'name'
+        ? org.name.toLowerCase()
+        : sortKey === 'active_assets'
+          ? org.active_assets
+          : sortKey === 'users'
+            ? org.users
+            : org.created_at;
   const direction = sortRaw.startsWith('-') ? -1 : 1;
   const all = operatorState()
     .organisations.filter(matches)
@@ -464,7 +473,7 @@ function listOrganisations(params: URLSearchParams): Response {
   const data = all.slice(offset, offset + limit);
   const hasMore = offset + limit < all.length;
   return HttpResponse.json({
-    data: data.map(view),
+    data: data.map((org) => ({ ...view(org), usage: mockUsageSummary(org.id) })),
     page: {
       next_cursor: hasMore ? btoa(JSON.stringify({ o: offset + limit, b: binding })) : null,
       has_more: hasMore,

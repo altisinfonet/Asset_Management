@@ -68,6 +68,8 @@ export function OperatorShell({ children }: { children: ReactNode }) {
     { href: routes.operatorPrices, label: t('operatorPrices.nav') },
     // ED-87: the languages customers may choose
     { href: routes.operatorLanguages, label: t('operatorLanguages.title') },
+    // M6-TOPS-03 (ED-96): the busiest organisations and each one's usage and errors
+    { href: routes.operatorUsage(), label: t('operatorUsage.nav') },
     // ED-83: the Contact support messages of every organisation
     { href: routes.operatorSupportRequests(), label: t('operatorSupportRequests.nav') },
     { href: routes.operatorAudit(), label: t('operator.nav.audit') },

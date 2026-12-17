@@ -510,6 +510,18 @@ const envSchema = z
     ACCOUNT_DELETION_GRACE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
     ACCOUNT_DELETION_CONFIRM_HOURS: z.coerce.number().int().min(1).max(168).default(72),
     /**
+     * Organisation lifecycle (M6-TOPS-02, ED-94): days between an operator's Cancel organisation and the scheduler's
+     * purge of everything of it (the operator may choose another number per cancellation, 7-365), and the days before
+     * the purge on which the Administrators get the last notice.
+     */
+    ORGANISATION_CANCEL_RETENTION_DAYS: z.coerce.number().int().min(7).max(365).default(30),
+    ORGANISATION_PURGE_NOTICE_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+    /**
+     * The storage clean-up after 12 months over the plan (M6-TOPS-05, ED-94): OFF until the Terms of Service state the
+     * rule (F-11, the lawyer). Off, nothing is warned about and nothing is removed.
+     */
+    STORAGE_CLEANUP_ENABLED: z.stringbool().default(false),
+    /**
      * The support console (M6-TOPS-04, ED-82): the longest one support session lasts (it never outlives the
      * organisation's grant either).
      */

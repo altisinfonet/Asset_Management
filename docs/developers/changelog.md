@@ -10,9 +10,22 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.5) - Security hardening
+## Unreleased (in 0.8.5) - Security hardening, cancelling an organisation, the storage clean-up
 
-369 operations (none added). No contract change.
+372 operations (3 added, operator console only). Additive only.
+
+- **Added (operator console, ED-94):** `POST /v1/operator/organisations/{id}/cancel` (reason required,
+  `retention_days` 7-365), `POST /v1/operator/organisations/{id}/undo-cancel` and
+  `PUT /v1/operator/organisations/{id}/legal-hold`; `OperatorOrganisation` gains `cancellation` and `legal_hold`
+  (nullable); four operator audit actions (`operator.organisation.cancel`, `.cancel_undone`, `.legal_hold`,
+  `.purge_notice`). `POST .../reactivate` of a cancelled organisation is `409`.
+- **Changed:** a cancelled organisation answers like a suspended one: `403 tenant-inactive` on sign-in and on every
+  request of its sessions, phone tokens and API keys, until the cancellation is undone or the organisation is deleted.
+- **Added (ED-94, the storage clean-up, off unless the server switches it on):** `Attachment.removed`
+  (`{ at, reason: "over_storage" }` or `null`): the stored file was removed because the organisation stayed over its
+  plan's file storage for 12 months; the record stays, `download_url` and `thumbnail_url` are `null`.
+  `GET /v1/plan` gains `storage_cleanup_on` (date or `null`). A new notification type
+  `plan.storage_cleanup_warning`.
 
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to

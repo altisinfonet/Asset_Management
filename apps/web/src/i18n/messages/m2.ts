@@ -427,6 +427,9 @@ export const m2Messages = {
     },
     scanInfected: 'A virus was found in this file, so it was rejected.',
     scanInfectedNamed: 'A virus was found in this file ({name}), so it was rejected.',
+    // ED-94 (M6-TOPS-05): the storage clean-up removed the file itself; its name and details stay
+    removedOverStorage:
+      "This file was removed on {date}: the organisation was over its plan's file storage for 12 months.",
     scanUncheckable:
       'This file could not be checked to the end (nested too deep, too many parts, too large or encrypted), so it was rejected.',
     scanError: 'This file could not be scanned, so it cannot be used.',

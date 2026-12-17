@@ -82,6 +82,20 @@ export const PRODUCERS: readonly Producer[] = [
   },
   // M6-BILL-03 (ED-85): our renewals (charges, approvals, polling, grace and lapse), every hour.
   { name: 'billing-renewals', queue: 'billing.renewals', everySeconds: 3600, perTenant: false },
+  // M6-TOPS-02 (ED-94): the last notice before the purge, and the purge of cancelled organisations, once a day.
+  {
+    name: 'organisation-lifecycle',
+    queue: 'tenant.lifecycle',
+    everySeconds: 86_400,
+    perTenant: false,
+  },
+  // M6-TOPS-05 (ED-94): the storage clean-up after 12 months over the plan (off by default), once a day per tenant.
+  {
+    name: 'storage-cleanup',
+    queue: 'plan.storage-cleanup',
+    everySeconds: 86_400,
+    perTenant: true,
+  },
 ];
 
 export interface SchedulerDeps {

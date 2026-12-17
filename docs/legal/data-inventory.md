@@ -88,7 +88,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | What | Photos taken at check-out, check-in, repair or when adding an asset; asset and model pictures; documents attached to records; files attached to a person record; import spreadsheets; label PDFs |
 | Processing | Every upload is scanned by ClamAV (running on our server) before anyone can download it (`SCAN_REQUIRED` defaults to on); infected files are blocked. Photos are re-encoded **without EXIF/GPS** by default (organisation setting `strip_exif_original`, on by default); the phone app also takes and re-encodes photos without EXIF before upload |
 | Stored where | Cloudflare R2 bucket for files (planned); download links are signed and short-lived (120 seconds; upload links 600 seconds) |
-| Retention | Until deleted in the app (then the stored object is removed by the `attachment.purge` job) or the organisation is purged. Erasure of a person deletes **files attached to that person's record** only; custody photos of assets stay. Storage per plan: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; over the limit, new uploads are refused and nothing is deleted. The **12-month over-storage clean-up** (oldest files removed after warnings at 30 and 7 days and an offered export) is **decided but not built** (ED-81, M6-TOPS-05) |
+| Retention | Until deleted in the app (then the stored object is removed by the `attachment.purge` job) or the organisation is purged. Erasure of a person deletes **files attached to that person's record** only; custody photos of assets stay. Storage per plan: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; over the limit, new uploads are refused. The **12-month over-storage clean-up** (ED-94, M6-TOPS-05; **built in 0.8.5 but switched off**, `STORAGE_CLEANUP_ENABLED=false`, until the Terms of Service state it; **to confirm with the lawyer**): after 12 months continuously over the limit, warnings 30 and 7 days before and a full data export first, the oldest files are removed down to the limit (the stored object only; the record with its file name and size stays, marked removed; never files of open repairs, unfinished stocktakes or imports, signatures of open check-outs, files uploaded in the last 30 days, nor anything of an Enterprise or invoiced plan, a cancelled organisation or one on legal hold). Section 4.1 |
 
 ### E. Audit log (`app.audit_log`)
 
@@ -222,6 +222,8 @@ organisation's records.
 | Asset history | 84 months | monthly partitions dropped |
 | Ended sign-ups | 30 days after ending | swept by about 1 in 100 new sign-ups (F-2) |
 | Deleted files | soon after deletion | `attachment.purge` |
+| Oldest files of an organisation over its storage for 12 months (**switched off**, to confirm with the lawyer) | from the removal day: 12 months after going over, at least 30 days after the first warning | `plan.storage-cleanup` (daily, worker; ED-94) |
+| A cancelled organisation (**window to confirm with the lawyer**) | 30 days after cancelling by default (7-365, the operator chooses), never less than 7 days after the last notice | `tenant.lifecycle` (daily, scheduler; section 4.3) |
 | Outgoing mail content | when sent | cleared in `mail_outbox` |
 
 ### 4.2 Erasure of one person (`person:erase`, or 7 days after "Delete my account")
@@ -247,15 +249,27 @@ Runs as the separate retention database role, in one transaction, recorded in th
   login (for example students). The web app has no "erase person" button for Administrators; their "Delete" of a
   person only archives it.
 
-### 4.3 Deleting a whole organisation (`tenant:purge`)
+### 4.3 Deleting a whole organisation (cancel, then the automatic purge; or `tenant:purge`)
 
-- Manual, by our operator, from the command line; only for an organisation **already suspended** in the operator
-  console; asks to repeat the slug. There is **no automatic purge** and **no timing in code** (finding F-4).
+- **Cancel organisation** (operator console, since 0.8.5, ED-94): the organisation is suspended at once (nobody can
+  sign in), its data is kept, and its Administrators are emailed the deletion day (default **30 days** later,
+  `ORGANISATION_CANCEL_RETENTION_DAYS`; the operator may choose 7-365) and how to get their data: by writing to
+  support, who sends the full data export archive (`tenant:export`). **7 days before** they get a last email. On the
+  day the scheduler's daily `tenant.lifecycle` job purges it as below (never before the last email went out; a late
+  email moves the day). Until then the operator can **undo** the cancellation. **The 30-day window is to confirm with
+  the lawyer** (Terms of Service, privacy notice).
+- **Legal hold** (operator console): while set, nothing of the organisation is deleted (no automatic purge, no
+  `tenant:purge`, no storage clean-up), whatever its status.
+- Manual, by our operator, from the command line (`tenant:purge`); only for an organisation **already suspended** in
+  the operator console and not on legal hold; asks to repeat the slug.
 - Deletes the organisation's stored files first, then in one transaction every row of every organisation table and its
   sign-in, overview, plan, sign-up, funnel, billing (payments, mandates, subscriptions, details, refunds), deletion,
-  support and directory rows. Kept: **invoices and credit notes** (statutory) and the **operator audit** row of the
-  purge.
-- A paid plan that ends (cancelled or unpaid) does **not** delete anything: after the grace (7 days for card plans;
+  support and directory rows. Kept: **invoices and credit notes** (statutory), the **operator audit** rows (the
+  cancellation with its reason, the last notice, the purge with counts) and a **tombstone**
+  (`identity.tenant_tombstone`: the organisation id, SHA-256 hashes of its slug and name, plan, dates, counts; no
+  name, no person, no email), kept indefinitely (**to confirm with the lawyer**).
+- A paid plan that ends (cancelled or unpaid) does **not** delete anything by itself (only an operator's Cancel
+  organisation starts the window above): after the grace (7 days for card plans;
   14 days after an Enterprise contract ends unless agreed) the organisation moves to Free limits with all its data.
 - **Backups:** not yet built. Planned: encrypted database backups in R2 kept **35 days**, so deleted data would remain
   in backups for up to 35 days (plan decision 35).

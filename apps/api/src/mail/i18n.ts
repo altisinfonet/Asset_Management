@@ -171,6 +171,16 @@ export const en: Catalogue = {
     'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and refunded the payment in full; your bank shows it within 5-7 working days. A credit note follows by email. To start again, sign up once more.',
   'billing.unfinished.body.manual':
     'You paid for the {plan} plan on {day}, but the organisation was never created. We have cancelled the subscription and will refund the payment in full within a few working days. To start again, sign up once more.',
+  'lifecycle.cancelled.title': '{organisation} has been cancelled',
+  'lifecycle.cancelled.body':
+    'Your organisation {organisation} on {product} was cancelled on {cancelledOn}. Nobody can sign in to it any more, and nothing in it changes. Its data is kept until {purgeOn}. On that day everything in it is deleted for good: assets, people, history, files and sign-ins.',
+  'lifecycle.purge-soon.title': '{organisation} will be deleted on {purgeOn}',
+  'lifecycle.purge-soon.body':
+    'Your organisation {organisation} on {product} was cancelled on {cancelledOn}. On {purgeOn} everything in it is deleted for good: assets, people, history, files and sign-ins. After that day it cannot be restored.',
+  'lifecycle.export':
+    'To get a full copy of your data before {purgeOn}, write to {supportEmail}. We send you the same archive as Settings > Data export: a spreadsheet of every kind of record and all your stored files.',
+  'lifecycle.mistake':
+    'If the cancellation is a mistake, write to {supportEmail} before {purgeOn}. Your organisation can then be restored as it was.',
 };
 
 /** Locale tag -> catalogue. Keys are lower-case BCP 47 tags (`en`, `en-gb`, `de`...). */

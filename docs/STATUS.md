@@ -1178,6 +1178,23 @@ external pen test wait on the founder.
   choose the Cloud web edge (ED-92).
 - **Next:** DAST against staging, the WAF and bot control at the Cloud edge (M6-SEC-03).
 
+### Unreleased (in 0.8.5) — cancelling an organisation, the storage clean-up (off) ✅ (2026-12-17)
+
+- **Stories:** M6-TOPS-02 (tenant lifecycle: cancel, retention window, purge) and M6-TOPS-05 (the storage clean-up
+  after 12 months over the plan); ED-94, AUDIT B.122, migrations 0890 and 0895.
+- **Cancel organisation:** operator console Actions > **Cancel organisation...** (reason, 7-365 days, default 30),
+  **Undo cancel...**, **Legal hold...**, all audited. A cancelled organisation is refused like a suspended one, its
+  data kept; its Administrators are emailed (six languages) at once and 7 days before the deletion, with the day and
+  how to get their data (support exports it with `tenant:export`). The scheduler's daily `tenant.lifecycle` job
+  deletes it after the window with a tombstone without personal data; a legal hold stops every deletion. Runbook
+  [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md); guide 13 "If your organisation was
+  cancelled".
+- **Storage clean-up:** built exactly to the M6-TOPS-05 rules and **switched off** (`STORAGE_CLEANUP_ENABLED=false`);
+  with it off nothing is warned about or removed. Guide 21 "After 12 months over the limit".
+- **Founder / lawyer:** the 30-day window, the tombstone kept indefinitely and the clean-up rule are **to confirm with
+  the lawyer** (F-11, lawyer-brief.md); switch the clean-up on only once the Terms state it; data after cancelling by
+  support or an export-only sign-in; whether pictures may be removed (ED-94 questions).
+
 ### v0.8.3 — the documentation site ✅ (2026-12-16)
 
 - **Story:** M6-GTM-01 (public docs and pricing), second part: the developer docs published at launch (ED-76), the

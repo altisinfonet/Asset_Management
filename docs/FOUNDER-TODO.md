@@ -145,6 +145,14 @@ The lawyer and the pictures take the longest.
       website drafts and the code disagree, and the questions for the lawyer and for you (its section 8). With it in
       `docs/legal/`: the data inventory, the subprocessor list, a Security page draft, the incident-response plan and
       the support process (all drafts for the lawyer).
+- [ ] **Cancelling an organisation and the storage clean-up** (unreleased, in 0.8.5; ED-94, AUDIT B.122): confirm with
+      the lawyer the 30-day window between a cancellation and the purge
+      (`ORGANISATION_CANCEL_RETENTION_DAYS`), the 7-day last notice, the tombstone we keep after a purge (hashes of
+      the slug and the name, no personal data) and the 12-month clean-up rule (lawyer brief question 10). Decide two
+      things: whether a cancelled customer gets the data export from support (`tenant:export`, my choice) or by
+      signing in read-only, and whether pictures may be removed by the clean-up (they are today). The clean-up is
+      built but **off** (`STORAGE_CLEANUP_ENABLED=false`): switch it on only after the Terms of Service state the
+      rule (F-11). The runbook is [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md).
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
       the grievance contact, how long data is kept. The facts are in
       [docs/legal/data-inventory.md](legal/data-inventory.md) and

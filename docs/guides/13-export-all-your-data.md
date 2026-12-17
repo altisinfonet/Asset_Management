@@ -77,6 +77,19 @@ them. Your organisation decides about such a request; we help. Make an export, t
 `data/people.csv`, `data/users.csv` (if they sign in), `data/assignments.csv` (what they held, by `person_id`) and
 `data/audit_log.csv` (what they did, by `actor_user_id`), and send them only those rows. Do not send the whole file.
 
+## If your organisation was cancelled
+
+When an organisation is cancelled (you asked us to close it, or the contract ended), nobody can sign in any more: the
+web and the phone show **"This workspace is not active. Contact your administrator."** with only **Sign out**, and API
+keys are refused. So **Settings > Data export** is out of reach. Your data is kept until the deletion day in the email the Administrators
+received (normally 30 days after the cancellation; a second email comes 7 days before it). Until then:
+
+- **To get your data**, an Administrator writes to support from their own login address before the deletion day. We
+  make the same archive this page describes and send a download link that expires.
+- **To keep the organisation**, ask us to undo the cancellation before the deletion day: everything comes back as it
+  was.
+- On the deletion day every record, file and login of the organisation is deleted for good. It cannot be undone.
+
 ## What is never in the file
 
 Passwords, two-step verification secrets, recovery codes, sign-in sessions, API keys and invitations that were not

@@ -33,5 +33,6 @@ export {
   IDENTITY_TENANT_TABLES,
   purgeTenant,
   tenantObjectKeys,
+  tombstoneHash,
   type PurgeTenantResult,
 } from './tenant-purge.js';

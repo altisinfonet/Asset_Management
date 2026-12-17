@@ -16,6 +16,10 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.organisation.resend_invitation',
     'operator.organisation.suspend',
     'operator.organisation.reactivate',
+    // M6-TOPS-02 (ED-94): cancelling an organisation and the legal hold
+    'operator.organisation.cancel',
+    'operator.organisation.cancel_undone',
+    'operator.organisation.legal_hold',
     'operator.organisation.api_limit_set',
     'operator.signup.free_approved',
   ],
@@ -52,6 +56,7 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.support.session_ended',
   ],
   data: [
+    'operator.organisation.purge_notice',
     'operator.organisation.purged',
     'operator.person.erased',
     'operator.retention.partitions_dropped',

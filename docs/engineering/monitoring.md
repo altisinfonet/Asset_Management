@@ -69,6 +69,8 @@ reads the backup metrics written by `at-backup` / `at-backup-metrics` into `BACK
 | `jobs_oldest_ready_age_seconds{queue}`, `jobs_failed_last_hour{queue}`, `worker_last_job_completed_age_seconds` | api | queue age, failures, the worker's heartbeat (new) |
 | `db_server_connections{state=used\|max}`, `db_size_bytes` | api | server saturation and size (new) |
 | `db_wal_last_archived_timestamp_seconds`, `db_wal_archive_failures` | api | WAL archiving, the RPO (new) |
+| `organisation_lifecycle_total{result=noticed\|purged\|failed}` | scheduler | cancelled organisations: last notices, purges, failures (ED-94) |
+| `storage_cleanup_total{result=removed\|blocked}` | worker | the storage clean-up: files removed, clean-ups blocked (ED-94) |
 | `pgbackrest_backup_last_completion_timestamp_seconds{type}`, `pgbackrest_backup_oldest_start_timestamp_seconds`, `pgbackrest_last_run_success`, `pgbackrest_last_dump_success`, ... | textfile | the backups ([backup-and-restore.md](runbooks/backup-and-restore.md)) |
 | `node_filesystem_avail_bytes`, ... | node exporter | disk |
 
@@ -77,10 +79,11 @@ Tracing: OpenTelemetry, off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set (Grafana 
 
 ## 4. Alerts
 
-[monitoring/alert-rules.yml](monitoring/alert-rules.yml): 26 rules in Prometheus format (availability and the 99.9% error
+[monitoring/alert-rules.yml](monitoring/alert-rules.yml): 28 rules in Prometheus format (availability and the 99.9% error
 budget with fast and slow burn, p95 latency overall and per route, dependencies, worker and scheduler down, worker not
 processing, queue age, failed jobs, dead-lettered events, mail, payment webhooks, database connections and pool waits,
-disk, WAL archiving, backup age, failed backup and dump). Each names its runbook ([runbooks/](runbooks/README.md)).
+disk, WAL archiving, backup age, failed backup and dump; since ED-94 a failed organisation purge or last notice,
+`organisation_lifecycle_total{result="failed"}`, and a blocked storage clean-up, `storage_cleanup_total{result="blocked"}`). Each names its runbook ([runbooks/](runbooks/README.md)).
 Checked and unit-tested with promtool:
 
 ```bash

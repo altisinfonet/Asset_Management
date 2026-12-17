@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { uuidv7 } from '../ids/uuidv7.js';
 import type { StorageAdapter } from '../ports/index.js';
 import { Prisma, type TenancyService, type Tx } from '../tenancy/index.js';
@@ -47,6 +48,8 @@ export const IDENTITY_TENANT_TABLES = [
   'support_grant_lookup',
   // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages (they point at the directory row)
   'support_request_lookup',
+  // M6-TOPS-02 (ED-94): its cancellation and legal hold (the tombstone, written in the same transaction, stays)
+  'tenant_lifecycle',
   'tenant_overview',
   'tenant_directory',
 ] as const;
@@ -59,6 +62,10 @@ export interface PurgeTenantResult {
   /** Stored files removed through the storage port (originals, thumbnails, exports, label sheets). */
   objects: number;
 }
+
+/** SHA-256 (hex) of a lower-cased, trimmed text: the tombstone's slug and name (ED-94: no clear text kept). */
+export const tombstoneHash = (text: string): string =>
+  createHash('sha256').update(text.trim().toLowerCase(), 'utf8').digest('hex');
 
 /** Tenant tables of schema `app` (partitioned parents, never partitions) and the column that holds the tenant. */
 async function tenantTables(trx: Tx): Promise<Array<{ name: string; key: 'tenant_id' | 'id' }>> {
@@ -102,7 +109,10 @@ export async function tenantObjectKeys(trx: Tx): Promise<string[]> {
  *  4. ONE transaction under the organisation's RLS context: one statement deletes every row of every tenant table
  *     and its sign-in, overview and directory rows (writable CTEs: the foreign keys are checked at the end of the
  *     statement, so neither the order of the tables nor a cycle between them matters), then the control-plane
- *     operator audit row `operator.organisation.purged` with the counts, committed together.
+ *     operator audit row `operator.organisation.purged` with the counts, committed together, and (M6-TOPS-02, ED-94)
+ *     the organisation's tombstone (`identity.tenant_tombstone`: its id, hashes of its slug and name, plan, dates and
+ *     counts; no personal data).
+ * Refused while an operator's legal hold is on (`identity.tenant_lifecycle.legal_hold`, ED-94).
  * A tenant table added later is covered automatically (read from the catalogue); the role audit makes sure
  * `app_retention` can delete from it.
  */
@@ -123,6 +133,16 @@ export async function purgeTenant(
     }),
   );
   if (!directory) throw new RetentionRefusedError(`No organisation with the slug ${input.slug}.`);
+  const hold = await retention.withPreTenantTx(
+    (trx) =>
+      trx.$queryRaw<Array<{ legal_hold: boolean }>>`
+      select legal_hold from identity.tenant_lifecycle where tenant_id = ${directory.tenant_id}::uuid`,
+  );
+  if (hold[0]?.legal_hold) {
+    throw new RetentionRefusedError(
+      `${input.slug} is under a legal hold. Lift the hold in the operator console first; it is never purged while the hold is on.`,
+    );
+  }
   if (directory.status === 'active') {
     throw new RetentionRefusedError(
       `${input.slug} is active. Suspend it in the operator console first; an active organisation is never purged.`,
@@ -144,6 +164,14 @@ export async function purgeTenant(
   const rows = await retention.withTenantTx(
     { tenantId },
     async (trx) => {
+      // the tombstone's facts, read before the rows go (ED-94)
+      const [org] = await trx.$queryRaw<Array<{ name: string; created_at: Date }>>`
+        select name, created_at from app.tenant where id = ${tenantId}::uuid`;
+      const [plan] = await trx.$queryRaw<Array<{ plan_key: string }>>`
+        select plan_key from identity.tenant_plan where tenant_id = ${tenantId}::uuid`;
+      const [life] = await trx.$queryRaw<
+        Array<{ cancelled_at: Date | null; purge_after: Date | null }>
+      >`select cancelled_at, purge_after from identity.tenant_lifecycle where tenant_id = ${tenantId}::uuid`;
       const tables = await tenantTables(trx);
       const parts: Prisma.Sql[] = [];
       const labels: string[] = [];
@@ -186,6 +214,16 @@ export async function purgeTenant(
         values (${uuidv7()}::uuid, 'operator.organisation.purged', 'succeeded', ${input.actor.operatorId ?? null}::uuid,
                 ${input.actor.subject.slice(0, 320)}, ${tenantId}::uuid,
                 ${JSON.stringify({ slug: input.slug, rows: deleted, objects: keys.length })}::jsonb)`;
+      const total = Object.values(deleted).reduce((a, b) => a + b, 0);
+      await trx.$executeRaw`
+        insert into identity.tenant_tombstone
+          (tenant_id, slug_sha256, name_sha256, plan_key, created_at, cancelled_at, purge_after, purged_at, purged_by,
+           rows_deleted, objects_deleted)
+        values (${tenantId}::uuid, ${tombstoneHash(input.slug)}, ${org ? tombstoneHash(org.name) : null},
+                ${plan?.plan_key ?? null}, ${org?.created_at ?? null}, ${life?.cancelled_at ?? null},
+                ${life?.purge_after ?? null}, now(), ${input.actor.subject === 'scheduler' ? 'scheduler' : 'cli'},
+                ${total}, ${keys.length})
+        on conflict (tenant_id) do nothing`;
       return deleted;
     },
     { maxWaitMs: 30_000, timeoutMs: 15 * 60_000 },

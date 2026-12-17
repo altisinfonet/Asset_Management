@@ -1339,6 +1339,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
     'post /v1/operator/organisations/:id/reactivate':
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/organisations/:id/cancel':
+      'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+    'post /v1/operator/organisations/:id/undo-cancel':
+      'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+    'put /v1/operator/organisations/:id/legal-hold':
+      'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
     'get /v1/operator/audit-events':
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
     // M6 (ED-77, ED-78): the operator console's Plan action, second Free organisations and funnel (test/billing,
@@ -2550,6 +2556,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console audit log: no operator acts on the tenants of this file',
     'identity.tenant_overview':
       'operator console snapshot: taken only when an operator lists organisations',
+    // M6-TOPS-02 (ED-94): only once an operator cancels the organisation or puts it on legal hold, and the
+    // tombstone only after its purge (test/operator/organisation-lifecycle)
+    'identity.tenant_lifecycle':
+      'cancellation and legal hold: no operator acts on the tenants of this file',
+    'identity.tenant_tombstone': 'purge tombstone: written only when an organisation is purged',
   };
   /**
    * Listed above, but another file may give A a row meanwhile: listing organisations (in parallel test

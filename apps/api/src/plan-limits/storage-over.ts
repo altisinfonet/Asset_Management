@@ -1,8 +1,8 @@
 /**
  * An organisation over its plan's file storage (ED-81, amended 2026-12-10): it moved to a smaller plan, its contract
  * lapsed or an agreed quota was lowered. Nothing is deleted and only new uploads are refused; from the day it went
- * over, the Administrators are reminded once and then monthly while it stays over. (A clean-up after 12 months over
- * the limit, with warnings at 30 and 7 days, is recorded as backlog M6-TOPS-05 and not built.)
+ * over, the Administrators are reminded once and then monthly while it stays over. (The clean-up after 12 months over
+ * the limit, with warnings at 30 and 7 days, is `storage-cleanup/` (M6-TOPS-05, ED-94), switched off by default.)
  */
 
 export interface StorageOverState {

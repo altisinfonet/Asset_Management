@@ -169,6 +169,15 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate' },
   },
+  // M6-TOPS-05 (ED-94): the storage clean-up after 12 months over the plan, 30 and 7 days before (off by default)
+  'plan.storage_cleanup_warning': {
+    label: 'Oldest files to be removed',
+    description:
+      "The organisation has been over its plan's file storage for almost 12 months: on the day named, its oldest files are removed down to the limit. Sent 30 and 7 days before, with a full data export.",
+    recipients: 'Users who manage the organisation (Administrators).',
+    roleConfigurable: false,
+    defaults: { inApp: true, email: 'immediate' },
+  },
   // M6-MOBL-02 (ED-80): a person deleted their own account ("Delete my account")
   'user.account_deleted': {
     label: 'Account deleted',

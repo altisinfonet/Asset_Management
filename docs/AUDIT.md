@@ -6423,6 +6423,54 @@ section 6b (DIO-01..07).
 - **Verification:** documentation only (no code, no migration); `pnpm format:check` clean (`/docs` is outside
   Prettier's scope); every relative link in the six files resolves.
 
+### B.122 Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan, off by default - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (M6-TOPS-02, M6-TOPS-05): a cancelled state with a purge after a window, undo, legal hold, a tombstone and
+  mails to the Administrators; the storage clean-up of ED-81 built exactly to the backlog and switched off.
+- **Built** ([ED-94](engineering/decisions.md#ed-94-cancelling-an-organisation-purge-after-a-window-legal-hold-tombstone-and-the-storage-clean-up-after-12-months-over-the-plan)):
+  1. **Migrations** `0890_organisation_lifecycle.sql` (`identity.tenant_lifecycle`: cancelled at, purge after, reason,
+     earlier status, last notice, legal hold; `identity.tenant_tombstone`: tenant id, hashes of slug and name, counts,
+     dates, no personal data) and `0895_storage_cleanup.sql` (the clean-up state on `app.plan_usage`; `removed_at` and
+     `removed_reason` on `app.attachment`; the check `attachment_purged_needs_archive` relaxed with `NOT VALID` and a
+     `-- compatible:` marker). Expand-only; the classifier OK; `prisma db:pull` reproduces `schema.prisma`; the role
+     audit has the new grants both ways (operator, retention, app_user reads only `tenant_id` and `legal_hold`).
+  2. **Cancel** = the directory status `suspended` plus a lifecycle row, so sign-in and every API call are refused as
+     for a suspension (`403 tenant-inactive`); data kept. Operator API: `POST .../cancel` (reason required, days 7-365,
+     default `ORGANISATION_CANCEL_RETENTION_DAYS=30`), `POST .../undo-cancel` (back to the earlier status), `PUT
+     .../legal-hold`; Reactivate answers `409` for a cancelled organisation. Each action is in the operator audit.
+     Console: Cancel organisation..., Undo cancel..., Legal hold... / Lift legal hold..., the deletion day and a Legal
+     hold badge on the row.
+  3. **Daily job** `tenant.lifecycle` (scheduler): the last notice `ORGANISATION_PURGE_NOTICE_DAYS=7` before
+     the purge (a late notice moves the purge day so that it always has 7 days; a failed mail is retried the next
+     day), then the purge through the existing `purgeTenant` with the tombstone in the same transaction. Never a
+     non-cancelled organisation, never one on legal hold (`purgeTenant` and `tenant:purge` refuse it too). Mails at
+     cancellation and at the last notice, in the 6 languages; the export after a cancellation is made by support
+     (`tenant:export`, the runbook).
+  4. **Storage clean-up** (`STORAGE_CLEANUP_ENABLED=false` by default: nothing is warned about or removed): the pure
+     `decideCleanup` and a daily step per organisation over its limit for 12 months: warnings 30 and 7 days before
+     (in the app and by mail; a missed warning moves the day), a full data export started at the first warning and
+     its expiry extended, removal only after that export succeeded, the oldest files first down to the limit, one
+     file per short transaction (object deleted first, then the row marked; a crash resumes). Never removed: files of
+     an open repair, an in-progress stocktake, an open assignment signature, an import not finished yet, files uploaded in the
+     last 30 days; Enterprise/invoiced, legal hold and cancelled organisations are skipped. Removed files stay listed with
+     "Removed (over the storage limit)". A blocked clean-up (only protected files left) is audited once and retried
+     daily. Plan banner, contract fields `storage_cleanup_on` and `Attachment.removed`.
+  5. **Observability:** two metrics and two alert rules (28 rules; promtool check and rule tests pass).
+- **Contract:** 372 operations (3 new), regenerated `openapi.yaml`, `docs/API.md`, the developer docs and the Postman
+  collection, the api-client and the UI-API parity manifest (340 web actions).
+- **Not verified:** the MinIO and ClamAV variants of the file tests (not set up on this stack); the mails by eye in a
+  mail client (only their text in tests); the jobs under the real scheduler and worker processes (the e2e calls the
+  job functions); the phone app does not mark a removed file yet (the web app does).
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2`: 32/32 (API unit 98 files, 1259 tests,
+  with the new `decide.test.ts`; web unit 165 files, 1675 tests; `imports.test.tsx` timed out once at 15 s on the
+  loaded machine and passed on the rerun, not touched here); the full API e2e on a fresh PostgreSQL 18, direct and
+  through PgBouncer: **1367/1367 each, 0 skipped** (`assert-no-skips.mjs`), with the new
+  `test/operator/organisation-lifecycle.e2e.test.ts` and `test/billing/storage-cleanup.e2e.test.ts`; web mock
+  Playwright of the operator, files, plans, suspended-organisation and CSP specs: 89 passed (a new cancel / legal
+  hold / undo test); the migration classifier OK; `prisma db:pull` reproduces `schema.prisma`; contract, API.md,
+  developer docs and UI-API parity current; `i18n-check` 0 problems, `rtl-check` OK; promtool check and rule tests
+  pass; `format:check` clean.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

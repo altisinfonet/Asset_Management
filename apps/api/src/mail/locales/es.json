@@ -107,5 +107,11 @@
   "billing.credit-note.body": "Hemos emitido la nota de crédito {number} por {amount} correspondiente a un reembolso. El reembolso llega a su cuenta en un plazo de 5 a 7 días hábiles. Sus facturas y notas de crédito están en Configuración > Plan y facturación > Facturas.",
   "billing.unfinished.title": "Hemos cancelado su suscripción a {product}",
   "billing.unfinished.body.refunded": "Pagó el plan {plan} el {day}, pero la organización nunca se creó. Hemos cancelado la suscripción y reembolsado el pago en su totalidad; su banco lo mostrará en un plazo de 5 a 7 días hábiles. Recibirá una nota de crédito por correo electrónico. Para empezar de nuevo, vuelva a registrarse.",
-  "billing.unfinished.body.manual": "Pagó el plan {plan} el {day}, pero la organización nunca se creó. Hemos cancelado la suscripción y reembolsaremos el pago en su totalidad en unos días hábiles. Para empezar de nuevo, vuelva a registrarse."
+  "billing.unfinished.body.manual": "Pagó el plan {plan} el {day}, pero la organización nunca se creó. Hemos cancelado la suscripción y reembolsaremos el pago en su totalidad en unos días hábiles. Para empezar de nuevo, vuelva a registrarse.",
+  "lifecycle.cancelled.title": "{organisation} se ha cancelado",
+  "lifecycle.cancelled.body": "Su organización {organisation} en {product} se canceló el {cancelledOn}. Ya nadie puede iniciar sesión en ella y nada cambia en ella. Sus datos se conservan hasta el {purgeOn}. Ese día se elimina definitivamente todo su contenido: activos, personas, historial, archivos e inicios de sesión.",
+  "lifecycle.purge-soon.title": "{organisation} se eliminará el {purgeOn}",
+  "lifecycle.purge-soon.body": "Su organización {organisation} en {product} se canceló el {cancelledOn}. El {purgeOn} se elimina definitivamente todo su contenido: activos, personas, historial, archivos e inicios de sesión. Después de ese día no se puede restaurar.",
+  "lifecycle.export": "Para obtener una copia completa de sus datos antes del {purgeOn}, escriba a {supportEmail}. Le enviamos el mismo archivo que Configuración > Exportación de datos: una hoja de cálculo por cada tipo de registro y todos sus archivos guardados.",
+  "lifecycle.mistake": "Si la cancelación es un error, escriba a {supportEmail} antes del {purgeOn}. Su organización se puede restaurar tal como estaba."
 }

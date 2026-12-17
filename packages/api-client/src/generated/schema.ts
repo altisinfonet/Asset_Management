@@ -3982,6 +3982,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/organisations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an organisation (purged after the window)
+         * @description [ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).
+         */
+        post: operations["cancelOperatorOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/organisations/{id}/legal-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put an organisation on legal hold, or lift it
+         * @description [ED-94, 0.8.5] On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).
+         */
+        put: operations["setOperatorOrganisationLegalHold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/organisations/{id}/payments/{paymentId}/refund": {
         parameters: {
             query?: never;
@@ -4037,7 +4077,7 @@ export interface paths {
         put?: never;
         /**
          * Reactivate a suspended organisation
-         * @description Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited.
+         * @description Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited. A cancelled organisation is `409` (use Undo cancel, ED-94).
          */
         post: operations["reactivateOperatorOrganisation"];
         delete?: never;
@@ -4100,6 +4140,26 @@ export interface paths {
          * @description Every request of the organisation (browser sessions however they began, phone tokens and their refresh, API keys, sign-in) is refused with `403 tenant-inactive` (the credentials are kept; only sign-out still works) and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
          */
         post: operations["suspendOperatorOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/organisations/{id}/undo-cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo the cancellation of an organisation
+         * @description [ED-94, 0.8.5] Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).
+         */
+        post: operations["undoCancelOperatorOrganisation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8654,6 +8714,13 @@ export interface components {
              * @description Short-lived signed URL, only when `scan_status=clean`; present on the list and on `GET /v1/attachments/{id}` alike (no per-item request needed). Images are served inline, everything else as an attachment download.
              */
             readonly download_url?: string | null;
+            /** @description [ED-94, 0.8.5] The file itself was removed by the storage clean-up (the organisation was over its plan's file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise. */
+            readonly removed?: {
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                reason: "over_storage";
+            } | null;
         };
         AttachmentCreate: {
             /** @enum {string} */
@@ -11396,7 +11463,7 @@ export interface components {
             name: string;
             slug: string;
             /**
-             * @description `suspended`: every request and job of the organisation is refused, its data kept.
+             * @description `suspended`: every request and job of the organisation is refused, its data kept. A cancelled organisation (ED-94, 0.8.5) is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`.
              * @enum {string}
              */
             status: "active" | "suspended" | "pending_deletion";
@@ -11444,6 +11511,29 @@ export interface components {
              * @example IN
              */
             paying_country: string | null;
+            /** @description [ED-94, 0.8.5] `null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back. */
+            cancellation: {
+                /** Format: date-time */
+                cancelled_at: string;
+                /**
+                 * Format: date-time
+                 * @description From this time the daily `tenant.lifecycle` job deletes the organisation (not before the last notice to its Administrators has been mailed at least 7 days earlier; a late notice moves this time).
+                 */
+                purge_after: string;
+                /** @description The reason the operator gave. */
+                reason: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the last notice before the purge was mailed to the Administrators; `null` until then.
+                 */
+                purge_notice_sent_at: string | null;
+            } | null;
+            /** @description [ED-94, 0.8.5] `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files. */
+            legal_hold: {
+                reason: string | null;
+                /** Format: date-time */
+                since: string;
+            } | null;
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
@@ -11504,7 +11594,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -12369,6 +12459,11 @@ export interface components {
                  */
                 at: string;
             } | null;
+            /**
+             * Format: date
+             * @description [ED-94, 0.8.5] When the organisation has been over its plan's file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first.
+             */
+            storage_cleanup_on: string | null;
         };
         PlanCheckout: {
             /**
@@ -14635,6 +14730,18 @@ export interface components {
         MfaEnrolStartRequest: {
             /** @description The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise. */
             password?: string;
+        };
+        OperatorCancel: {
+            /** @description Required; recorded in the operator audit log. */
+            reason: string;
+            /** @description Days until the purge; default the server's `ORGANISATION_CANCEL_RETENTION_DAYS` (30). */
+            retention_days?: number;
+        };
+        OperatorLegalHold: {
+            /** @description `true` puts the organisation on legal hold, `false` lifts it. */
+            hold: boolean;
+            /** @description Required when `hold` is `true`; recorded in the operator audit log. */
+            reason?: string;
         };
     };
     responses: {
@@ -19184,7 +19291,11 @@ export interface operations {
                      *           "width": 1,
                      *           "height": 1,
                      *           "thumbnail_url": "https://files.example.org/thumb.png",
-                     *           "download_url": "https://files.example.org/download/abc"
+                     *           "download_url": "https://files.example.org/download/abc",
+                     *           "removed": {
+                     *             "at": "2026-12-08T09:30:00Z",
+                     *             "reason": "over_storage"
+                     *           }
                      *         }
                      *       ],
                      *       "page": {
@@ -19261,7 +19372,11 @@ export interface operations {
                      *         "width": 1,
                      *         "height": 1,
                      *         "thumbnail_url": "https://files.example.org/thumb.png",
-                     *         "download_url": "https://files.example.org/download/abc"
+                     *         "download_url": "https://files.example.org/download/abc",
+                     *         "removed": {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "reason": "over_storage"
+                     *         }
                      *       },
                      *       "upload": {
                      *         "method": "PUT",
@@ -19380,7 +19495,11 @@ export interface operations {
                      *       "width": 1,
                      *       "height": 1,
                      *       "thumbnail_url": "https://files.example.org/thumb.png",
-                     *       "download_url": "https://files.example.org/download/abc"
+                     *       "download_url": "https://files.example.org/download/abc",
+                     *       "removed": {
+                     *         "at": "2026-12-08T09:30:00Z",
+                     *         "reason": "over_storage"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["Attachment"];
@@ -19475,7 +19594,11 @@ export interface operations {
                      *       "width": 1,
                      *       "height": 1,
                      *       "thumbnail_url": "https://files.example.org/thumb.png",
-                     *       "download_url": "https://files.example.org/download/abc"
+                     *       "download_url": "https://files.example.org/download/abc",
+                     *       "removed": {
+                     *         "at": "2026-12-08T09:30:00Z",
+                     *         "reason": "over_storage"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["Attachment"];
@@ -35957,7 +36080,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -36075,7 +36198,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -37030,7 +37153,17 @@ export interface operations {
                      *             "dismissed_at": null
                      *           },
                      *           "country": "IN",
-                     *           "paying_country": "IN"
+                     *           "paying_country": "IN",
+                     *           "cancellation": {
+                     *             "cancelled_at": "2026-12-08T09:30:00Z",
+                     *             "purge_after": "2026-12-08T09:30:00Z",
+                     *             "reason": "Screen cracked.",
+                     *             "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *           },
+                     *           "legal_hold": {
+                     *             "reason": "Screen cracked.",
+                     *             "since": "2026-12-08T09:30:00Z"
+                     *           }
                      *         }
                      *       ],
                      *       "page": {
@@ -37152,7 +37285,17 @@ export interface operations {
                      *         "dismissed_at": null
                      *       },
                      *       "country": "IN",
-                     *       "paying_country": "IN"
+                     *       "paying_country": "IN",
+                     *       "cancellation": {
+                     *         "cancelled_at": "2026-12-08T09:30:00Z",
+                     *         "purge_after": "2026-12-08T09:30:00Z",
+                     *         "reason": "Screen cracked.",
+                     *         "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "legal_hold": {
+                     *         "reason": "Screen cracked.",
+                     *         "since": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -37238,6 +37381,373 @@ export interface operations {
                 };
             };
             422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    cancelOperatorOrganisation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "Customer asked to close the account (ticket 4711)."
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorCancel"];
+            };
+        };
+        responses: {
+            /** @description The organisation, now cancelled. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Oak Valley School",
+                     *       "slug": "oak-valley",
+                     *       "status": "active",
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free",
+                     *         "payment": "card",
+                     *         "contract_end": "2027-06-30",
+                     *         "lapsed": true
+                     *       },
+                     *       "active_assets": 1,
+                     *       "users": 1,
+                     *       "owner_email": "it-admin@oakvalley.example.org",
+                     *       "owner_status": "invited",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "counted_at": "2026-12-08T09:30:00Z",
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "setup_guide": {
+                     *         "status": "open",
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "completed_at": null,
+                     *         "dismissed_at": null
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN",
+                     *       "cancellation": {
+                     *         "cancelled_at": "2026-12-08T09:30:00Z",
+                     *         "purge_after": "2026-12-08T09:30:00Z",
+                     *         "reason": "Screen cracked.",
+                     *         "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "legal_hold": {
+                     *         "reason": "Screen cracked.",
+                     *         "since": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorOrganisation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is already cancelled, or it is being deleted. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A missing reason, a reason over 500 characters, or a malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOperatorOrganisationLegalHold: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "hold": true,
+                 *       "reason": "Litigation hold requested by counsel."
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorLegalHold"];
+            };
+        };
+        responses: {
+            /** @description The organisation. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Oak Valley School",
+                     *       "slug": "oak-valley",
+                     *       "status": "active",
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free",
+                     *         "payment": "card",
+                     *         "contract_end": "2027-06-30",
+                     *         "lapsed": true
+                     *       },
+                     *       "active_assets": 1,
+                     *       "users": 1,
+                     *       "owner_email": "it-admin@oakvalley.example.org",
+                     *       "owner_status": "invited",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "counted_at": "2026-12-08T09:30:00Z",
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "setup_guide": {
+                     *         "status": "open",
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "completed_at": null,
+                     *         "dismissed_at": null
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN",
+                     *       "cancellation": {
+                     *         "cancelled_at": "2026-12-08T09:30:00Z",
+                     *         "purge_after": "2026-12-08T09:30:00Z",
+                     *         "reason": "Screen cracked.",
+                     *         "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "legal_hold": {
+                     *         "reason": "Screen cracked.",
+                     *         "since": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorOrganisation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is being deleted. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A missing reason, a reason over 500 characters, or a malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -37961,7 +38471,17 @@ export interface operations {
                      *         "dismissed_at": null
                      *       },
                      *       "country": "IN",
-                     *       "paying_country": "IN"
+                     *       "paying_country": "IN",
+                     *       "cancellation": {
+                     *         "cancelled_at": "2026-12-08T09:30:00Z",
+                     *         "purge_after": "2026-12-08T09:30:00Z",
+                     *         "reason": "Screen cracked.",
+                     *         "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "legal_hold": {
+                     *         "reason": "Screen cracked.",
+                     *         "since": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -38401,7 +38921,17 @@ export interface operations {
                      *         "dismissed_at": null
                      *       },
                      *       "country": "IN",
-                     *       "paying_country": "IN"
+                     *       "paying_country": "IN",
+                     *       "cancellation": {
+                     *         "cancelled_at": "2026-12-08T09:30:00Z",
+                     *         "purge_after": "2026-12-08T09:30:00Z",
+                     *         "reason": "Screen cracked.",
+                     *         "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "legal_hold": {
+                     *         "reason": "Screen cracked.",
+                     *         "since": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -38468,6 +38998,171 @@ export interface operations {
                 };
             };
             /** @description The organisation is not active. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    undoCancelOperatorOrganisation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "Screen cracked."
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorStatusChange"];
+            };
+        };
+        responses: {
+            /** @description The organisation, no longer cancelled. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *       "name": "Oak Valley School",
+                     *       "slug": "oak-valley",
+                     *       "status": "active",
+                     *       "plan": {
+                     *         "key": "free",
+                     *         "name": "Free",
+                     *         "payment": "card",
+                     *         "contract_end": "2027-06-30",
+                     *         "lapsed": true
+                     *       },
+                     *       "active_assets": 1,
+                     *       "users": 1,
+                     *       "owner_email": "it-admin@oakvalley.example.org",
+                     *       "owner_status": "invited",
+                     *       "created_at": "2026-12-08T09:30:00Z",
+                     *       "counted_at": "2026-12-08T09:30:00Z",
+                     *       "activation": {
+                     *         "first_asset_at": "2026-12-08T09:30:00Z",
+                     *         "hundred_assets_at": "2026-12-08T09:30:00Z",
+                     *         "first_label_printed_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "setup_guide": {
+                     *         "status": "open",
+                     *         "started_at": "2026-12-08T09:30:00Z",
+                     *         "completed_at": null,
+                     *         "dismissed_at": null
+                     *       },
+                     *       "country": "IN",
+                     *       "paying_country": "IN",
+                     *       "cancellation": {
+                     *         "cancelled_at": "2026-12-08T09:30:00Z",
+                     *         "purge_after": "2026-12-08T09:30:00Z",
+                     *         "reason": "Screen cracked.",
+                     *         "purge_notice_sent_at": "2026-12-08T09:30:00Z"
+                     *       },
+                     *       "legal_hold": {
+                     *         "reason": "Screen cracked.",
+                     *         "since": "2026-12-08T09:30:00Z"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorOrganisation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is not cancelled, or its purge has already started. Codes: `conflict`. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -41700,7 +42395,8 @@ export interface operations {
                      *         "reason": "card_issued_in_india",
                      *         "currency": "USD",
                      *         "at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "storage_cleanup_on": "2026-12-08"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -42095,7 +42791,8 @@ export interface operations {
                      *         "reason": "card_issued_in_india",
                      *         "currency": "USD",
                      *         "at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "storage_cleanup_on": "2026-12-08"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -42420,7 +43117,8 @@ export interface operations {
                      *         "reason": "card_issued_in_india",
                      *         "currency": "USD",
                      *         "at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "storage_cleanup_on": "2026-12-08"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -42888,7 +43586,8 @@ export interface operations {
                      *         "reason": "card_issued_in_india",
                      *         "currency": "USD",
                      *         "at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "storage_cleanup_on": "2026-12-08"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];
@@ -43218,7 +43917,8 @@ export interface operations {
                      *         "reason": "card_issued_in_india",
                      *         "currency": "USD",
                      *         "at": "2026-12-08T09:30:00Z"
-                     *       }
+                     *       },
+                     *       "storage_cleanup_on": "2026-12-08"
                      *     }
                      */
                     "application/json": components["schemas"]["OrganisationPlan"];

@@ -203,6 +203,8 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.support_request_lookup': ['SELECT'],
   // ED-87 (migration 0830): the operator switches the languages on and off (and their "beta" mark)
   'identity.platform_language': ['SELECT'],
+  // M6-TOPS-02 (ED-94, migration 0890): Cancel organisation, Undo cancel and the legal hold
+  'identity.tenant_lifecycle': ['SELECT', 'INSERT', 'UPDATE'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -324,6 +326,8 @@ export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
   // M6-BILL-02 (ED-77, migration 0510): every role reads its organisation's plan (entitlements), like the status;
   // only the plan columns, never the note, the sign-up email or the payment provider's reference
   columns: {
+    // M6-TOPS-05 (ED-94, migration 0890): the storage clean-up never removes a file of an organisation under a legal hold
+    'identity.tenant_lifecycle': { SELECT: ['tenant_id', 'legal_hold'] },
     'identity.tenant_plan': {
       SELECT: [
         'tenant_id',
@@ -530,6 +534,8 @@ export const RETENTION_IDENTITY_TABLES = [
   'support_grant_lookup',
   // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages
   'support_request_lookup',
+  // M6-TOPS-02 (ED-94): its cancellation and legal hold (the scheduler's purge reads it; it goes with the organisation)
+  'tenant_lifecycle',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, Contact support messages cleared, and the directory's status). */
@@ -570,6 +576,8 @@ export const RETENTION_COLUMNS: Readonly<
   // ED-83 amendment (founder 2026-12-11, migration 0720): a person's erasure clears the text and the user agent of
   // their Contact support messages
   'app.support_request': { UPDATE: ['message', 'user_agent'] },
+  // M6-TOPS-02 (ED-94, migration 0890): the scheduler records the last notice before the purge
+  'identity.tenant_lifecycle': { UPDATE: ['purge_after', 'purge_notice_at', 'updated_at'] },
 };
 
 /**
@@ -599,6 +607,8 @@ async function auditRetentionRole(client: Queryable): Promise<string[]> {
   tables['app.audit_log'] = ['SELECT', 'DELETE', 'INSERT'];
   for (const t of RETENTION_IDENTITY_TABLES) tables[`identity.${t}`] = ['SELECT', 'DELETE'];
   tables['identity.operator_audit'] = ['INSERT'];
+  // M6-TOPS-02 (ED-94, migration 0890): the tombstone of a purged organisation, append-only
+  tables['identity.tenant_tombstone'] = ['SELECT', 'INSERT'];
   violations.push(
     ...(await auditRolePrivileges(
       client,

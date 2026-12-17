@@ -67,6 +67,9 @@ export interface AttachmentRow {
   purged_at: Date | null;
   /** ED-48: uploaded by a Photo field and not saved as the record's picture yet (the sweep deletes it after 24 h). */
   pending_picture: boolean;
+  /** M6-TOPS-05 (ED-94): the stored object was removed by the storage clean-up; the row stays. */
+  removed_at?: Date | null;
+  removed_reason?: string | null;
 }
 
 /** `Attachment` of the contract. */
@@ -87,6 +90,8 @@ export interface AttachmentDto {
   height: number | null;
   download_url: string | null;
   thumbnail_url: string | null;
+  /** M6-TOPS-05 (ED-94): the file itself was removed (the organisation was over its plan's storage). */
+  removed: { at: string; reason: 'over_storage' } | null;
 }
 
 export interface UploadInstructions {
@@ -116,6 +121,7 @@ const toDto = (
   height: row.height,
   download_url: urls.download ?? null,
   thumbnail_url: urls.thumbnail ?? null,
+  removed: row.removed_at ? { at: row.removed_at.toISOString(), reason: 'over_storage' } : null,
 });
 
 /** Fields recorded in the audit trail. */
@@ -554,7 +560,9 @@ export class AttachmentsService {
    * overwritten through a still-valid upload URL after the scan is never served).
    */
   async downloadUrl(row: AttachmentRow): Promise<string | null> {
-    if (row.scan_status !== 'clean' || !row.uploaded_at || row.archived_at) return null;
+    if (row.scan_status !== 'clean' || !row.uploaded_at || row.archived_at || row.purged_at) {
+      return null;
+    }
     const info = await this.storage.head(row.storage_key);
     if (!info) return null;
     if (row.etag && info.etag && info.etag !== row.etag) {
@@ -572,7 +580,9 @@ export class AttachmentsService {
   }
 
   async thumbnailUrl(row: AttachmentRow): Promise<string | null> {
-    if (row.scan_status !== 'clean' || row.archived_at || !row.thumb_key) return null;
+    if (row.scan_status !== 'clean' || row.archived_at || row.purged_at || !row.thumb_key) {
+      return null;
+    }
     const url = await this.storage.presignDownload({
       key: row.thumb_key,
       filename: `${row.filename.replace(/\.[^.]*$/, '')}-thumb.webp`,

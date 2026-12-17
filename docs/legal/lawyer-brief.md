@@ -69,9 +69,13 @@ Questions on roles are in section 7.
   adding is refused. Paid card plans (Starter, Pro) have a **soft limit**: 30 days and up to 20 % over, with a warning,
   then the limit applies. Free and invoiced plans have a hard limit.
 - **Over the storage limit**: new uploads refused; nothing deleted; Administrators reminded monthly.
-- **Over-storage clean-up rule (decided 2026-12-10, ED-81, NOT built yet, M6-TOPS-05; the Terms must state it):**
-  after **12 months continuously** over the plan's storage, with warnings **30 and 7 days** before and an offer of a
-  full data export, the **oldest files are removed down to the limit**. Until then nothing is deleted.
+- **Over-storage clean-up rule (decided 2026-12-10, ED-81; built in 0.8.5 but switched OFF, ED-94, M6-TOPS-05; the
+  Terms must state it before it is switched on; to confirm with the lawyer):** after **12 months continuously** over
+  the plan's storage, with warnings **30 and 7 days** before (a late warning moves the day) and a full data export made
+  first (kept until 30 days after the day), the **oldest files are removed down to the limit**, never further. Never
+  removed: files of open repairs, unfinished stocktakes or imports, signatures of open check-outs, files uploaded in
+  the last 30 days; nothing of invoiced (Enterprise) plans or of an organisation on legal hold. The record of a removed
+  file stays (name, size). Until it is switched on nothing is deleted.
 - **Smaller plan and the audit log**: a shorter audit retention applies **30 days** after the Administrators are told.
 - **API**: a 6-month deprecation promise for API changes (decided in 0.6.2).
 
@@ -118,10 +122,14 @@ Questions on roles are in section 7.
   then); the organisation's records stay with "Erased person". The only Administrator cannot.
 - **Suspension**: a manual action by us (operator console); nobody of the organisation can sign in; nothing is
   deleted; can be lifted. There is **no automatic suspension** for non-payment (4.2).
-- **Deleting an organisation**: manual, by us, only after suspension; deletes every record, file and sign-in; keeps
-  invoices (statutory) and our record that the purge happened. **There is no automatic deletion after cancellation and
-  no timing in the code.** The draft Terms say "[after N days]": founder and lawyer to decide (and whether the customer
-  must ask).
+- **Deleting an organisation** (since 0.8.5, ED-94): we **cancel** it in the operator console (on the customer's
+  request or when the contract ended); it is suspended at once, its data kept for **30 days** by default (we may choose
+  7-365), its Administrators are emailed the day and how to get their data (they write to support; we send the full
+  export), and emailed again **7 days before**. On the day it is deleted automatically: every record, file and
+  sign-in; kept: invoices (statutory), our audit record of the cancellation and the purge, and a tombstone without
+  personal data (hashes of the slug and name, dates, counts), kept indefinitely. Until the day we can undo the
+  cancellation. A **legal hold** set by us stops every deletion. **The 30-day window, the tombstone and who may ask for
+  a cancellation: to confirm with the lawyer** (the draft Terms say "[after N days]").
 - **Backups** (planned, not built): encrypted, kept **35 days**; deleted data may remain in backups that long.
 
 ### 4.5 Support access
@@ -166,7 +174,7 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 | D-3 | Privacy, data list | Missing: payment location evidence (billing, IP and card country); the phone's device name, model and random id; sign-up IP and user agent; support message metadata (app version, user agent) | Add |
 | D-4 | Privacy: "error reports" | No error tracking is integrated yet (GlitchTip planned, self-hosted on our server) | Keep generic or say "when enabled" |
 | D-5 | Privacy retention: "audit log ... 1 to 36 months" | Correct, but after erasure the audit log keeps old before/after values, IP addresses and user agents until it expires; asset history kept 84 months | Say so |
-| D-6 | Privacy and Terms: "When an organisation leaves, all of its data is deleted [within N days]" / "[after N days]" | No automatic deletion; manual purge on request after suspension; invoices kept | Founder and lawyer to set the rule; the product then needs it built (or stays "on request") |
+| D-6 | Privacy and Terms: "When an organisation leaves, all of its data is deleted [within N days]" / "[after N days]" | Since 0.8.5 (ED-94): an operator cancels the organisation; deleted automatically 30 days later (configurable), after a last email 7 days before; invoices kept | Write "30 days after the cancellation" once the lawyer confirms the window |
 | D-7 | Privacy: "Billing records are kept as long as tax law requires [N years]" | Invoices and credit notes are never deleted; other payment rows go with the organisation | Set the period; we then build the deletion |
 | D-8 | Terms: "billed ... in Indian rupees, plus GST, through our payment provider" | Prices per currency; India in INR with GST; abroad through Paddle with local tax; the customer chooses among offered providers | Rewrite |
 | D-9 | Terms: over the limit "cannot add more until it upgrades" | Starter and Pro by card: soft limit of 30 days and 20 % | Add the soft limit and the storage rules, including the 12-month rule |
@@ -186,7 +194,7 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 | F-1 | No time-based deletion for: expired session rows (IP, user agent, device name), `security_event` (IP, email), operator sessions and the operator audit, notifications, Contact support messages. They go only with erasure or the organisation purge. A retention period is needed for each |
 | F-2 | Ended sign-ups (name, email, organisation name, IP, user agent) are deleted 30 days after ending only when a later sign-up triggers the clean-up (about 1 in 100); needs a scheduled job |
 | F-3 | `tenant_plan.signup_email` (the address that created the organisation) is not cleared by erasure |
-| F-4 | No automatic organisation deletion and no timing (D-6) |
+| F-4 | ~~No automatic organisation deletion and no timing (D-6)~~ Built in 0.8.5 (ED-94): cancel, 30 days (configurable), last notice 7 days before, automatic purge, legal hold, tombstone. The window is to confirm (question 10) |
 | F-5 | Erasure keeps the audit log's old values, IPs and user agents, free-text notes in other records and custody photos (open question already in STATUS: "scrub them instead?") |
 | F-6 | Sign-up has **no acceptance of the Terms and Privacy policy**, and the web app's sign-in page and invitation emails do not link to them (M4-CLD-03 requires the links). Needs building once the texts exist |
 | F-7 | A "new sign-in" email template exists but is never sent; do not promise it |
@@ -219,8 +227,9 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
    or legitimate use under DPDP s.7, and the GDPR legal basis.
 9. **Cookie notice.** Is consent needed for the payment providers' scripts at checkout (EU/UK)? Is the browser storage
    of preferences "strictly necessary"?
-10. **Terms.** The refund policy (section 4.3, Paddle needs one); the purge rule after leaving (D-6); the 12-month
-    storage rule (4.1); liability cap; governing law and courts ([city]); price-change notice (30 days built); service
+10. **Terms.** The refund policy (section 4.3, Paddle needs one); the purge rule after leaving (D-6; built with a
+    30-day window, 4.4: is 30 days right, and may the tombstone be kept indefinitely?); the 12-month storage rule (4.1,
+    built and switched off until the Terms state it); liability cap; governing law and courts ([city]); price-change notice (30 days built); service
     level (none promised; support targets proposed in [support-process.md](support-process.md)); suspension rules.
 11. **Grievance Officer.** Requirements for the name, contact and response time under the DPDP Rules.
 12. **App stores.** Confirm the App Privacy and Data safety answers ([store-readiness.md](../engineering/store-readiness.md)

@@ -298,28 +298,39 @@ export class PlanService {
       days: this.config.PLAN_SOFT_LIMIT_DAYS,
       percent: this.config.PLAN_SOFT_LIMIT_PERCENT,
     };
-    const { e, usage, overSince, retention, storageSince } = await this.tx(auth, async (trx) => {
-      const e = await this.source.entitlementsFor(auth.tenantId, trx);
-      const usage = await planUsage(trx);
-      const limit = e.limits.assets;
-      const overSince =
-        limit !== null && usage.active_assets > limit && softAssetLimit(e, soft)
-          ? await assetsOverLimitSince(trx, limit)
-          : null;
-      const retention = auditRetentionView(
-        e,
-        await readRetentionState(trx),
-        this.config.AUDIT_LOG_RETENTION_MONTHS,
-      );
-      // the day the organisation went over its storage (the daily job); only while it is over now
-      const [stored] = await trx.$queryRaw<Array<{ since: Date | null }>>`
-        select storage_over_since as since from app.plan_usage`;
-      const storageSince =
-        e.quotas.storageBytes !== null && usage.storage_bytes > e.quotas.storageBytes
-          ? (stored?.since ?? null)
-          : null;
-      return { e, usage, overSince, retention, storageSince };
-    });
+    const { e, usage, overSince, retention, storageSince, cleanupOn } = await this.tx(
+      auth,
+      async (trx) => {
+        const e = await this.source.entitlementsFor(auth.tenantId, trx);
+        const usage = await planUsage(trx);
+        const limit = e.limits.assets;
+        const overSince =
+          limit !== null && usage.active_assets > limit && softAssetLimit(e, soft)
+            ? await assetsOverLimitSince(trx, limit)
+            : null;
+        const retention = auditRetentionView(
+          e,
+          await readRetentionState(trx),
+          this.config.AUDIT_LOG_RETENTION_MONTHS,
+        );
+        // the day the organisation went over its storage (the daily job); only while it is over now
+        const [stored] = await trx.$queryRaw<
+          Array<{ since: Date | null; cleanup_on: Date | null }>
+        >`
+        select storage_over_since as since,
+               -- M6-TOPS-05 (ED-94): the removal day, once the first warning went out and until it ran
+               case when cleanup_warned_30_at is not null and cleanup_done_at is null then cleanup_due_on end
+                 as cleanup_on
+          from app.plan_usage`;
+        const over = e.quotas.storageBytes !== null && usage.storage_bytes > e.quotas.storageBytes;
+        const storageSince = over ? (stored?.since ?? null) : null;
+        const cleanupOn =
+          over && this.config.STORAGE_CLEANUP_ENABLED && stored?.cleanup_on
+            ? stored.cleanup_on.toISOString().slice(0, 10)
+            : null;
+        return { e, usage, overSince, retention, storageSince, cleanupOn };
+      },
+    );
     const admin = isOrganisationAdmin(auth);
     const [paying, subscription, online, locationRefusal] = await Promise.all([
       this.payingWith(auth.tenantId).catch((): Paying => ({
@@ -360,6 +371,7 @@ export class PlanService {
       softRunning,
       retention,
       storageSince,
+      cleanupOn,
     );
     // the counts, the contract and the subscription are for the organisation's administrators; everybody gets the
     // plan, the limits, the warnings and the modules (the banner, the locked menu items)
@@ -418,6 +430,7 @@ export class PlanService {
     softLimitRunning = false,
     retention: AuditRetentionView | null = null,
     storageOverSince: Date | null = null,
+    storageCleanupOn: string | null = null,
   ) {
     const invoiced = e.payment === 'invoiced';
     return {
@@ -436,6 +449,8 @@ export class PlanService {
       },
       usage,
       storage_over_since: storageOverSince ? storageOverSince.toISOString() : null,
+      // M6-TOPS-05 (ED-94): the day the oldest files are removed, once the first warning went out
+      storage_cleanup_on: storageCleanupOn,
       warnings: planWarnings(
         e,
         usage,

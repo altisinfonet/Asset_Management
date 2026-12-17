@@ -20,6 +20,14 @@ The exact grants of `app_identity` and of `app_user` in schema `identity` are in
 role audit checks both ways; those of `app_retention` in ED-62 and in `auditRetentionRole` (computed from the catalogue:
 a tenant table created without the retention grant fails `schema:lint`; `app.apply_tenant_conventions` gives it).
 
+**Cancelled organisations (0.8.5, ED-94, migration 0890).** `identity.tenant_lifecycle` (one row per organisation that
+was cancelled or put on legal hold): `app_operator` SELECT, INSERT, UPDATE (Cancel organisation, Undo cancel, Legal
+hold); `app_retention` SELECT, DELETE and UPDATE of `purge_after`, `purge_notice_at`, `updated_at` only (the scheduler's
+daily `tenant.lifecycle` job records the last notice and purges; it can never lift a hold or change a cancellation);
+`app_user` SELECT of `tenant_id`, `legal_hold`. `identity.tenant_tombstone` (what remains of a purged organisation:
+hashes of its slug and name, dates, counts, no personal data): `app_retention` SELECT, INSERT only; nobody updates or
+deletes one. `tenant:purge` refuses an organisation on legal hold and writes the tombstone too.
+
 **Why `app_user` reads every organisation's directory row and plan columns** (reviewed again by the security review of
 2026-12-16, AUDIT B.111; no change). The two `identity` tables are read by the runtime role **before any tenant context
 exists** or **across organisations by design**, so neither a narrower grant nor a security-invoker view limited to
@@ -37,6 +45,8 @@ exists** or **across organisations by design**, so neither a narrower grant nor 
   reads an organisation's row by id outside a tenant transaction (the rate limit before the request's tenant transaction,
   the daily plan-limits check of the scheduler) and caches it; the note, the sign-up email and the provider reference are
   not granted. The plan columns of another organisation reveal its plan and limits, not its data.
+- `identity.tenant_lifecycle`, SELECT of `tenant_id` and `legal_hold` only (0.8.5, ED-94): the storage clean-up skips
+  an organisation on legal hold. The cancellation dates, reason and the hold's reason are not granted.
 
 A SQL injection in a tenant query would therefore learn the list of organisations, their status and their plans; this
 is accepted (Info) and recorded in [security-review-2026-12.md](security-review-2026-12.md) section 6b.

@@ -20,6 +20,7 @@ Lessons so far:
 12. [Feature switches: built, but off until the Terms allow it](#12-feature-switches-built-but-off-until-the-terms-allow-it)
 13. [Push notifications on the phone](#13-push-notifications-on-the-phone)
 14. [The App Review demo organisation](#14-the-app-review-demo-organisation)
+15. [Usage views: counting cheaply, then rolling up](#15-usage-views-counting-cheaply-then-rolling-up)
 
 ---
 
@@ -399,3 +400,34 @@ reviewer's password unless you ask for a new one. You can run it at any time wit
 
 **Where to look.** [apps/api/src/app-review/](../apps/api/src/app-review/),
 [engineering/store-readiness.md](engineering/store-readiness.md) section 6.
+
+---
+
+## 15. Usage views: counting cheaply, then rolling up
+
+**What it is.** The operator console now shows, for every organisation, how many requests it makes, how many fail, how
+fast it is served (p95), its slowest routes and its background jobs. It also ranks the busiest organisations.
+
+**Counting in memory, writing once a minute.** Writing a database row for every request would double the work of the
+database. Instead, each process (api, worker, scheduler) keeps the counts **in memory**, per organisation and per hour.
+Every 60 seconds it adds them to the database in **one transaction**. Counting costs about half a microsecond per
+request. Several processes can add to the same row safely, because each one locks the rows in the same order before
+adding. Taking locks in a fixed order is the standard way to avoid **deadlocks**, where two processes wait for each
+other forever.
+
+**p95 from a histogram.** To know the p95 exactly, you would have to keep every request's time. Instead we keep a
+**histogram**: 12 buckets ("under 5 ms", "5-10 ms", "10-25 ms", ... "over 10 s") with a count in each. From the buckets we can work
+out the p95 closely enough, and the data stays tiny however many requests there are.
+
+**Roll-ups.** Detailed hourly rows are kept for 30 days. Every hour a job adds them into **daily** rows, which are kept
+for 13 months. Old detail is thrown away, but the long-term trend stays. Most monitoring systems store data this way.
+
+**Cardinality.** In monitoring, *cardinality* means how many separate series (lines on a chart) a metric has. A metric
+labelled with every organisation's id could create 10,000 lines and overload Prometheus. So the Prometheus gauges are
+off by default and, when on, show only the top N organisations (at most 50). The full detail lives in our own database
+tables instead.
+
+**Privacy.** We store route *patterns* like `/v1/assets/{id}`, never real URLs, IP addresses, user ids or emails.
+
+**Where to look.** [engineering/monitoring.md](engineering/monitoring.md) section 3a,
+[engineering/operator-console.md](engineering/operator-console.md) section 7b, decision ED-96.

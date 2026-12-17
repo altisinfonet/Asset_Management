@@ -149,6 +149,7 @@ describe('role x operation matrix', () => {
         'suspendOperatorOrganisation',
         // M6 (ED-77, ED-78): the Plan action, the funnel
         'getOperatorOrganisationPlan',
+        'getOperatorOrganisationUsage',
         'setOperatorOrganisationPlan',
         'getOperatorFunnel',
         // M6-BILL-03 (ED-81): paid but unfinished sign-ups

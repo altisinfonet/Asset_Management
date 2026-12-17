@@ -185,7 +185,23 @@ export const ORGANISATION_SORTS = [
   '-active_assets',
   'users',
   '-users',
+  // M6-TOPS-03 (ED-96): the usage of the last 24 hours and 7 days (`errors` = 5xx answers, `p95` in ms)
+  'requests_24h',
+  '-requests_24h',
+  'errors_24h',
+  '-errors_24h',
+  'p95_24h',
+  '-p95_24h',
+  'requests_7d',
+  '-requests_7d',
+  'errors_7d',
+  '-errors_7d',
+  'p95_7d',
+  '-p95_7d',
 ] as const;
+
+/** M6-TOPS-03 (ED-96): the usage filter of the organisation list. */
+export const USAGE_FILTERS = ['server_errors', 'client_errors', 'throttled', 'active', 'idle'] as const;
 
 /** `GET /v1/operator/organisations` (0.6.7, founder 2026-12-11): search, filters, sort, pages. */
 export const organisationListQuery = z
@@ -210,6 +226,8 @@ export const organisationListQuery = z
     country: countryList(false),
     paying_country: countryList(true),
     support: z.enum(['granted', 'none']).optional(),
+    // M6-TOPS-03 (ED-96): by the usage of the last 24 hours (`idle`: no request in 7 days)
+    usage: csvOf(USAGE_FILTERS),
     created_from: z.iso.date().optional(),
     created_to: z.iso.date().optional(),
     sort: z.enum(ORGANISATION_SORTS).default('-created_at'),
@@ -219,6 +237,11 @@ export const organisationListQuery = z
     message: 'must not be before created_from',
   });
 export type OrganisationListQuery = z.output<typeof organisationListQuery>;
+
+/** `GET /v1/operator/organisations/{id}/usage` (M6-TOPS-03, ED-96). */
+export const organisationUsageQuery = z
+  .object({ range: z.enum(['24h', '7d', '30d', '90d', '13m']).default('7d') });
+export type OrganisationUsageQuery = z.output<typeof organisationUsageQuery>;
 
 /** `GET /v1/operator/support-requests` (M6-TOPS-06 follow-up, ED-83): filters and pages, newest first. */
 export const supportRequestListQuery = z

@@ -454,6 +454,36 @@ export const QUEUES = {
     expireInSeconds: 5 * MINUTE,
     dedupeSeconds: 4 * MINUTE,
   },
+  // ---- M6-TOPS-03 per-organisation usage (ED-96) -----------------------------------------------
+  /**
+   * Every 5 minutes: each organisation's last 24 hours and 7 days (requests, errors, 429s, p95), recomputed from the
+   * hourly usage rows into `identity.tenant_usage_summary` (the console's Usage column, sort and filter). A system job
+   * of the scheduler role on the operator role's pool (`OPERATOR_DATABASE_URL`; skipped without it).
+   */
+  'usage.summary': {
+    name: 'usage.summary',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 1,
+    retryDelay: 60,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 4 * MINUTE,
+  },
+  /**
+   * Every hour: the hourly usage rows of the last two complete UTC days are rolled up into daily rows (idempotent),
+   * hourly rows older than 30 days and daily rows older than 13 months are deleted. Scheduler, operator pool.
+   */
+  'usage.rollup': {
+    name: 'usage.rollup',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 2,
+    retryDelay: 300,
+    expireInSeconds: 15 * MINUTE,
+    dedupeSeconds: 50 * MINUTE,
+  },
 } as const satisfies Record<string, QueueDefinition>;
 
 export type QueueName = keyof typeof QUEUES;

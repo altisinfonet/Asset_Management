@@ -6,7 +6,8 @@ import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom
  *
  * LABEL RULES: labels are low-cardinality and tenant-free. `tenant_id` is deliberately NOT a label
  * anywhere (one series per tenant would explode the TSDB and leak the tenant list into monitoring);
- * it is a span and log attribute instead. `route` is the route PATTERN (`/v1/assets/:id`), never the
+ * it is a span and log attribute instead. The one exception is opt-in and bounded: the top N organisations' usage
+ * gauges (`USAGE_METRICS_TOP_N`, ED-96, below). `route` is the route PATTERN (`/v1/assets/:id`), never the
  * concrete URL.
  */
 export const registry = new Registry();
@@ -147,6 +148,34 @@ export function setDbServer(stats: {
   dbSize.set(stats.sizeBytes);
   if (stats.walLastArchivedAt != null) walLastArchived.set(stats.walLastArchivedAt);
   if (stats.walArchiveFailures != null) walArchiveFailures.set(stats.walArchiveFailures);
+}
+
+// ---- Per-organisation usage (M6-TOPS-03, ED-96): OFF unless USAGE_METRICS_TOP_N > 0. The ONE place a tenant id is a
+// label, bounded on purpose: only the top N organisations by requests of the last 24 hours (N <= 50), ids only (never
+// a name), from the 5-minute summary, the series of an organisation that leaves the top N are removed.
+const tenantRequests24h = new Gauge({
+  name: 'tenant_usage_requests_24h',
+  help: 'Requests of the last 24 hours of the top N organisations by requests (tenant id only; USAGE_METRICS_TOP_N)',
+  labelNames: ['tenant_id'] as const,
+  registers: [registry],
+});
+
+const tenantServerErrors24h = new Gauge({
+  name: 'tenant_usage_server_errors_24h',
+  help: '5xx answers of the last 24 hours of the same top N organisations (tenant id only)',
+  labelNames: ['tenant_id'] as const,
+  registers: [registry],
+});
+
+export function setTopTenantUsage(
+  rows: ReadonlyArray<{ tenant_id: string; requests: number; errors5xx: number }>,
+): void {
+  tenantRequests24h.reset();
+  tenantServerErrors24h.reset();
+  for (const r of rows) {
+    tenantRequests24h.set({ tenant_id: r.tenant_id }, r.requests);
+    tenantServerErrors24h.set({ tenant_id: r.tenant_id }, r.errors5xx);
+  }
 }
 
 /** Async work done right before each scrape (pool gauges, queue depth). Failures never fail a scrape. */

@@ -3967,7 +3967,7 @@ export interface paths {
         };
         /**
          * List organisations (aggregate counts only)
-         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`.
+         * @description Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`. **Usage** (M6-TOPS-03, ED-96, 0.8.5): every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`.
          */
         get: operations["listOperatorOrganisations"];
         put?: never;
@@ -4100,6 +4100,26 @@ export interface paths {
          * @description Every request of the organisation (browser sessions however they began, phone tokens and their refresh, API keys, sign-in) is refused with `403 tenant-inactive` (the credentials are kept; only sign-out still works) and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.
          */
         post: operations["suspendOperatorOrganisation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/organisations/{id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An organisation's usage and errors
+         * @description [M6-TOPS-03, ED-96, 0.8.5] How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`).
+         */
+        get: operations["getOperatorOrganisationUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11444,6 +11464,8 @@ export interface components {
              * @example IN
              */
             paying_country: string | null;
+            /** @description [0.8.5] In the organisation list only (left out by create, suspend and reactivate). */
+            usage?: components["schemas"]["OperatorOrganisationUsageSummary"];
         };
         OperatorOrganisationList: {
             data: components["schemas"]["OperatorOrganisation"][];
@@ -11504,7 +11526,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -14635,6 +14657,275 @@ export interface components {
         MfaEnrolStartRequest: {
             /** @description The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise. */
             password?: string;
+        };
+        /** @description [M6-TOPS-03, ED-96, 0.8.5] The organisation's usage, from the 5-minute summary. Counts only: no person, IP address or URL. */
+        OperatorOrganisationUsageSummary: {
+            /**
+             * @description Requests of the last 24 hours (the current hour and the 23 before), every API key, browser and phone of the organisation together.
+             * @example 1240
+             */
+            requests_24h: number;
+            /**
+             * @description Of those, answers 400-499 (`429` included).
+             * @example 1240
+             */
+            errors_4xx_24h: number;
+            /**
+             * @description Of those, answers 500-599 (our errors).
+             * @example 1240
+             */
+            errors_5xx_24h: number;
+            /**
+             * @description Of those, `429` answers (the rate limit or a quota).
+             * @example 1240
+             */
+            throttled_24h: number;
+            /**
+             * @description 95th percentile of the request duration in milliseconds, estimated from a histogram (buckets 5, 10, 25, 50, 100, 250, 500 ms, 1, 2.5, 5, 10 s); `null` without requests.
+             * @example 180
+             */
+            p95_ms_24h: number | null;
+            /**
+             * @description Requests of the last 7 days (168 hours).
+             * @example 1240
+             */
+            requests_7d: number;
+            /**
+             * @description Answers 400-499 of the last 7 days.
+             * @example 1240
+             */
+            errors_4xx_7d: number;
+            /**
+             * @description Answers 500-599 of the last 7 days.
+             * @example 1240
+             */
+            errors_5xx_7d: number;
+            /**
+             * @description `429` answers of the last 7 days.
+             * @example 1240
+             */
+            throttled_7d: number;
+            /**
+             * @description 95th percentile of the last 7 days (ms); `null` without requests.
+             * @example 180
+             */
+            p95_ms_7d: number | null;
+            /**
+             * Format: date-time
+             * @description When the summary was computed (every 5 minutes from the hourly usage); `null`: no usage in the last 7 days.
+             */
+            summarised_at: string | null;
+        };
+        OperatorOrganisationUsage: {
+            organisation: {
+                /**
+                 * Format: uuid
+                 * @description Organisation (tenant) id.
+                 */
+                id: string;
+                name: string;
+                slug: string;
+                /** @enum {string} */
+                status: "active" | "suspended" | "pending_deletion";
+            };
+            /**
+             * @description `24h` and `7d`: one point per hour; `30d`, `90d` and `13m` (13 months): one point per day. Hourly detail is kept 30 days, daily totals 13 months.
+             * @default 7d
+             * @enum {string}
+             */
+            range: "24h" | "7d" | "30d" | "90d" | "13m";
+            /** @enum {string} */
+            interval: "hour" | "day";
+            /**
+             * Format: date-time
+             * @description Start of the first point (UTC).
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description End of the last point (UTC, exclusive).
+             */
+            to: string;
+            /**
+             * Format: date-time
+             * @description When the newest counts of the period were stored (each process adds its counts every minute); `null`: none.
+             */
+            as_of: string | null;
+            totals: {
+                /**
+                 * @description Requests.
+                 * @example 1240
+                 */
+                requests: number;
+                /**
+                 * @description Answers 400-499 (`429` included).
+                 * @example 1240
+                 */
+                errors_4xx: number;
+                /**
+                 * @description Answers 500-599.
+                 * @example 1240
+                 */
+                errors_5xx: number;
+                /**
+                 * @description `429` answers.
+                 * @example 1240
+                 */
+                throttled: number;
+                /**
+                 * @description Average duration (ms); `null` without requests.
+                 * @example 180
+                 */
+                avg_ms: number | null;
+                /**
+                 * @description 95th percentile of the duration (ms, from the histogram); `null` without requests.
+                 * @example 180
+                 */
+                p95_ms: number | null;
+            };
+            /** @description Every hour or day of the period, oldest first, empty ones included. */
+            series: {
+                /**
+                 * Format: date-time
+                 * @description Start of the hour or UTC day.
+                 */
+                start: string;
+                /**
+                 * @description Requests.
+                 * @example 1240
+                 */
+                requests: number;
+                /**
+                 * @description Answers 400-499 (`429` included).
+                 * @example 1240
+                 */
+                errors_4xx: number;
+                /**
+                 * @description Answers 500-599.
+                 * @example 1240
+                 */
+                errors_5xx: number;
+                /**
+                 * @description `429` answers.
+                 * @example 1240
+                 */
+                throttled: number;
+                /**
+                 * @description Average duration (ms); `null` without requests.
+                 * @example 180
+                 */
+                avg_ms: number | null;
+                /**
+                 * @description 95th percentile of the duration (ms, from the histogram); `null` without requests.
+                 * @example 180
+                 */
+                p95_ms: number | null;
+            }[];
+            /** @description The 10 routes that took the most time in the period. */
+            routes: {
+                /**
+                 * @description `null` for `(other)`.
+                 * @example GET
+                 */
+                method: string | null;
+                /**
+                 * @description The route PATTERN (never a URL with an id or a query string); `(other)` sums the routes past the 25 kept per hour.
+                 * @example /v1/assets/:id
+                 */
+                route: string;
+                /**
+                 * @description Requests.
+                 * @example 1240
+                 */
+                requests: number;
+                /**
+                 * @description Answers 400-499.
+                 * @example 1240
+                 */
+                errors_4xx: number;
+                /**
+                 * @description Answers 500-599.
+                 * @example 1240
+                 */
+                errors_5xx: number;
+                /**
+                 * @description Average duration (ms).
+                 * @example 180
+                 */
+                avg_ms: number | null;
+                /**
+                 * @description Total time spent (ms): the routes are ordered by it.
+                 * @example 1240
+                 */
+                total_ms: number;
+            }[];
+            /** @description Background jobs of the organisation per queue (our own per-minute tick is left out). */
+            jobs: {
+                /** @example import.analyze */
+                queue: string;
+                /**
+                 * @description Jobs completed.
+                 * @example 1240
+                 */
+                completed: number;
+                /**
+                 * @description Attempts that failed (a retried job counts each failed attempt).
+                 * @example 1240
+                 */
+                failed: number;
+                /**
+                 * @description Jobs skipped because the organisation was not active.
+                 * @example 1240
+                 */
+                skipped: number;
+                /**
+                 * @description Average duration (ms).
+                 * @example 180
+                 */
+                avg_ms: number | null;
+            }[];
+            /** @description Import runs (their analysis job). */
+            imports: {
+                /**
+                 * @description Runs that finished (completed or failed).
+                 * @example 1240
+                 */
+                runs: number;
+                /**
+                 * @description Of those, failed attempts.
+                 * @example 1240
+                 */
+                failed: number;
+            };
+            /** @description List exports and full data exports. */
+            exports: {
+                /**
+                 * @description Runs that finished (completed or failed).
+                 * @example 1240
+                 */
+                runs: number;
+                /**
+                 * @description Of those, failed attempts.
+                 * @example 1240
+                 */
+                failed: number;
+            };
+            size: {
+                /** @description Active assets at the last count (as the plans count them). */
+                active_assets: number | null;
+                /** @description Login accounts at the last count. */
+                users: number | null;
+                /**
+                 * Format: date-time
+                 * @description When the counts were taken.
+                 */
+                counted_at: string | null;
+                /**
+                 * @description Bytes of stored files now (the plan counter); `null` when it could not be read.
+                 * @example 52428800
+                 */
+                storage_bytes: number | null;
+            };
         };
     };
     responses: {
@@ -35957,7 +36248,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -36075,7 +36366,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -36978,8 +37269,10 @@ export interface operations {
                 country?: string[];
                 /** @description [ED-86, 0.8.0] Only organisations whose billing details are in these countries; `none`: no billing details entered yet. */
                 paying_country?: string[];
+                /** @description [ED-96, 0.8.5] By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days. */
+                usage?: ("server_errors" | "client_errors" | "throttled" | "active" | "idle")[];
                 /** @description One sort key, `-` = descending (the id is the tiebreaker). */
-                sort?: "created_at" | "-created_at" | "name" | "-name" | "active_assets" | "-active_assets" | "users" | "-users";
+                sort?: "created_at" | "-created_at" | "name" | "-name" | "active_assets" | "-active_assets" | "users" | "-users" | "requests_24h" | "-requests_24h" | "errors_24h" | "-errors_24h" | "p95_24h" | "-p95_24h" | "requests_7d" | "-requests_7d" | "errors_7d" | "-errors_7d" | "p95_7d" | "-p95_7d";
             };
             header?: never;
             path?: never;
@@ -37030,7 +37323,20 @@ export interface operations {
                      *             "dismissed_at": null
                      *           },
                      *           "country": "IN",
-                     *           "paying_country": "IN"
+                     *           "paying_country": "IN",
+                     *           "usage": {
+                     *             "requests_24h": 1240,
+                     *             "errors_4xx_24h": 1240,
+                     *             "errors_5xx_24h": 1240,
+                     *             "throttled_24h": 1240,
+                     *             "p95_ms_24h": 180,
+                     *             "requests_7d": 1240,
+                     *             "errors_4xx_7d": 1240,
+                     *             "errors_5xx_7d": 1240,
+                     *             "throttled_7d": 1240,
+                     *             "p95_ms_7d": 180,
+                     *             "summarised_at": "2026-12-08T09:30:00Z"
+                     *           }
                      *         }
                      *       ],
                      *       "page": {
@@ -37152,7 +37458,20 @@ export interface operations {
                      *         "dismissed_at": null
                      *       },
                      *       "country": "IN",
-                     *       "paying_country": "IN"
+                     *       "paying_country": "IN",
+                     *       "usage": {
+                     *         "requests_24h": 1240,
+                     *         "errors_4xx_24h": 1240,
+                     *         "errors_5xx_24h": 1240,
+                     *         "throttled_24h": 1240,
+                     *         "p95_ms_24h": 180,
+                     *         "requests_7d": 1240,
+                     *         "errors_4xx_7d": 1240,
+                     *         "errors_5xx_7d": 1240,
+                     *         "throttled_7d": 1240,
+                     *         "p95_ms_7d": 180,
+                     *         "summarised_at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -37961,7 +38280,20 @@ export interface operations {
                      *         "dismissed_at": null
                      *       },
                      *       "country": "IN",
-                     *       "paying_country": "IN"
+                     *       "paying_country": "IN",
+                     *       "usage": {
+                     *         "requests_24h": 1240,
+                     *         "errors_4xx_24h": 1240,
+                     *         "errors_5xx_24h": 1240,
+                     *         "throttled_24h": 1240,
+                     *         "p95_ms_24h": 180,
+                     *         "requests_7d": 1240,
+                     *         "errors_4xx_7d": 1240,
+                     *         "errors_5xx_7d": 1240,
+                     *         "throttled_7d": 1240,
+                     *         "p95_ms_7d": 180,
+                     *         "summarised_at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -38401,7 +38733,20 @@ export interface operations {
                      *         "dismissed_at": null
                      *       },
                      *       "country": "IN",
-                     *       "paying_country": "IN"
+                     *       "paying_country": "IN",
+                     *       "usage": {
+                     *         "requests_24h": 1240,
+                     *         "errors_4xx_24h": 1240,
+                     *         "errors_5xx_24h": 1240,
+                     *         "throttled_24h": 1240,
+                     *         "p95_ms_24h": 180,
+                     *         "requests_7d": 1240,
+                     *         "errors_4xx_7d": 1240,
+                     *         "errors_5xx_7d": 1240,
+                     *         "throttled_7d": 1240,
+                     *         "p95_ms_7d": 180,
+                     *         "summarised_at": "2026-12-08T09:30:00Z"
+                     *       }
                      *     }
                      */
                     "application/json": components["schemas"]["OperatorOrganisation"];
@@ -38487,6 +38832,148 @@ export interface operations {
                 };
             };
             422: components["responses"]["Unprocessable"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getOperatorOrganisationUsage: {
+        parameters: {
+            query?: {
+                /** @description The period. */
+                range?: "24h" | "7d" | "30d" | "90d" | "13m";
+            };
+            header?: never;
+            path: {
+                /** @description Resource id (UUIDv7). */
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The usage of the period. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "organisation": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "name": "Oak Valley School",
+                     *         "slug": "oak-valley",
+                     *         "status": "active"
+                     *       },
+                     *       "range": "24h",
+                     *       "interval": "hour",
+                     *       "from": "2026-12-08T09:30:00Z",
+                     *       "to": "2026-12-08T09:30:00Z",
+                     *       "as_of": "2026-12-08T09:30:00Z",
+                     *       "totals": {
+                     *         "requests": 1240,
+                     *         "errors_4xx": 1240,
+                     *         "errors_5xx": 1240,
+                     *         "throttled": 1240,
+                     *         "avg_ms": 180,
+                     *         "p95_ms": 180
+                     *       },
+                     *       "series": [
+                     *         {
+                     *           "start": "2026-12-08T09:30:00Z",
+                     *           "requests": 1240,
+                     *           "errors_4xx": 1240,
+                     *           "errors_5xx": 1240,
+                     *           "throttled": 1240,
+                     *           "avg_ms": 180,
+                     *           "p95_ms": 180
+                     *         }
+                     *       ],
+                     *       "routes": [
+                     *         {
+                     *           "method": "GET",
+                     *           "route": "/v1/assets/:id",
+                     *           "requests": 1240,
+                     *           "errors_4xx": 1240,
+                     *           "errors_5xx": 1240,
+                     *           "avg_ms": 180,
+                     *           "total_ms": 1240
+                     *         }
+                     *       ],
+                     *       "jobs": [
+                     *         {
+                     *           "queue": "import.analyze",
+                     *           "completed": 1240,
+                     *           "failed": 1240,
+                     *           "skipped": 1240,
+                     *           "avg_ms": 180
+                     *         }
+                     *       ],
+                     *       "imports": {
+                     *         "runs": 1240,
+                     *         "failed": 1240
+                     *       },
+                     *       "exports": {
+                     *         "runs": 1240,
+                     *         "failed": 1240
+                     *       },
+                     *       "size": {
+                     *         "active_assets": 1,
+                     *         "users": 1,
+                     *         "counted_at": "2026-12-08T09:30:00Z",
+                     *         "storage_bytes": 52428800
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorOrganisationUsage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };

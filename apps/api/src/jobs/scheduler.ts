@@ -82,6 +82,9 @@ export const PRODUCERS: readonly Producer[] = [
   },
   // M6-BILL-03 (ED-85): our renewals (charges, approvals, polling, grace and lapse), every hour.
   { name: 'billing-renewals', queue: 'billing.renewals', everySeconds: 3600, perTenant: false },
+  // M6-TOPS-03 (ED-96): the per-organisation usage summary every 5 minutes; the daily roll-up and retention hourly.
+  { name: 'usage-summary', queue: 'usage.summary', everySeconds: 300, perTenant: false },
+  { name: 'usage-rollup', queue: 'usage.rollup', everySeconds: 3600, perTenant: false },
 ];
 
 export interface SchedulerDeps {

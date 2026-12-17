@@ -53,6 +53,8 @@ export const OPERATOR_ACTIONS = [
   // plan decision 37 (ED-88): the price list per currency (code asked again) and the currency of a paying country
   'operator.billing.prices_updated',
   'operator.billing.currency_rules_updated',
+  // M6-TOPS-03 (ED-96): an operator opened an organisation's Usage page (counts only, no personal data)
+  'operator.organisation.usage_viewed',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

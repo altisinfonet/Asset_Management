@@ -23023,6 +23023,7 @@ paths:
               - operator.billing.prices_updated
               - operator.billing.currency_rules_updated
               - operator.language.updated
+              - operator.organisation.usage_viewed
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23213,6 +23214,7 @@ paths:
               - operator.billing.prices_updated
               - operator.billing.currency_rules_updated
               - operator.language.updated
+              - operator.organisation.usage_viewed
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -24151,7 +24153,7 @@ paths:
         - Operator
       operationId: listOperatorOrganisations
       summary: List organisations (aggregate counts only)
-      description: "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`."
+      description: "Every organisation with its plan, status, active assets, users, first owner and creation date, newest first. Counts only: nothing of the organisation's data (assets, people, files, audit) is readable through the console. `q` filters by name, slug or the first owner's email (case-insensitive). **Filters** (0.6.7, founder 2026-12-11; lists comma-separated, the values of one filter OR-ed, the filters AND-ed): `status`, `plan` (the plan as set: a lapsed Pro is `pro`), `lapsed`, `payment`, `owner` (`pending`: the invitation is not accepted yet; `joined`), `setup_guide`, `support` (`granted`: an active organisation with support access in force, ED-82; `none`: the others), `created_from` / `created_to` (UTC days, both inclusive), `country` (the organisation's) and `paying_country` (its billing details'; `none`: not entered; ED-86, 0.8.0). The owner, the set-up guide and the counts are those of the last count (taken again when older than a minute for the rows shown). **Sort** by `created_at` (default `-created_at`), `name`, `active_assets` or `users`, `-` = descending, the id as the tiebreaker. Cursor-paginated (`limit` 1-200, default 50); `include_total=true` adds `page.total`. A bad value is `400` with the parameter in `errors[].pointer` (`query:<name>`); a cursor of another sort or filter is `400 invalid-cursor`. **Usage** (M6-TOPS-03, ED-96, 0.8.5): every organisation carries `usage`, its requests, 4xx, 5xx and `429` answers and p95 latency of the last 24 hours and 7 days (recomputed every 5 minutes; zeros without usage); sort by `requests_24h`, `errors_24h` (5xx answers), `p95_24h` and the same for `7d` to find the busiest or most failing organisations; filter with `usage`."
       security:
         - operatorSession: []
       x-operator: true
@@ -24272,6 +24274,21 @@ paths:
             items:
               type: string
               pattern: ^([A-Z]{2}|none)$
+        - name: usage
+          in: query
+          description: "[ED-96, 0.8.5] By the usage of the last 24 hours: `server_errors` (a 5xx answer), `client_errors` (a 4xx answer), `throttled` (a `429`), `active` (a request); `idle`: no request in 7 days."
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - server_errors
+                - client_errors
+                - throttled
+                - active
+                - idle
         - name: sort
           in: query
           description: One sort key, `-` = descending (the id is the tiebreaker).
@@ -24286,6 +24303,18 @@ paths:
               - -active_assets
               - users
               - -users
+              - requests_24h
+              - -requests_24h
+              - errors_24h
+              - -errors_24h
+              - p95_24h
+              - -p95_24h
+              - requests_7d
+              - -requests_7d
+              - errors_7d
+              - -errors_7d
+              - p95_7d
+              - -p95_7d
             default: -created_at
       responses:
         "200":
@@ -24332,6 +24361,18 @@ paths:
                       dismissed_at: null
                     country: IN
                     paying_country: IN
+                    usage:
+                      requests_24h: 1240
+                      errors_4xx_24h: 1240
+                      errors_5xx_24h: 1240
+                      throttled_24h: 1240
+                      p95_ms_24h: 180
+                      requests_7d: 1240
+                      errors_4xx_7d: 1240
+                      errors_5xx_7d: 1240
+                      throttled_7d: 1240
+                      p95_ms_7d: 180
+                      summarised_at: "2026-12-08T09:30:00Z"
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -24453,6 +24494,18 @@ paths:
                   dismissed_at: null
                 country: IN
                 paying_country: IN
+                usage:
+                  requests_24h: 1240
+                  errors_4xx_24h: 1240
+                  errors_5xx_24h: 1240
+                  throttled_24h: 1240
+                  p95_ms_24h: 180
+                  requests_7d: 1240
+                  errors_4xx_7d: 1240
+                  errors_5xx_7d: 1240
+                  throttled_7d: 1240
+                  p95_ms_7d: 180
+                  summarised_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25242,6 +25295,18 @@ paths:
                   dismissed_at: null
                 country: IN
                 paying_country: IN
+                usage:
+                  requests_24h: 1240
+                  errors_4xx_24h: 1240
+                  errors_5xx_24h: 1240
+                  throttled_24h: 1240
+                  p95_ms_24h: 180
+                  requests_7d: 1240
+                  errors_4xx_7d: 1240
+                  errors_5xx_7d: 1240
+                  throttled_7d: 1240
+                  p95_ms_7d: 180
+                  summarised_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25688,6 +25753,18 @@ paths:
                   dismissed_at: null
                 country: IN
                 paying_country: IN
+                usage:
+                  requests_24h: 1240
+                  errors_4xx_24h: 1240
+                  errors_5xx_24h: 1240
+                  throttled_24h: 1240
+                  p95_ms_24h: 180
+                  requests_7d: 1240
+                  errors_4xx_7d: 1240
+                  errors_5xx_7d: 1240
+                  throttled_7d: 1240
+                  p95_ms_7d: 180
+                  summarised_at: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25779,6 +25856,151 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"reason":"Screen cracked."}'
+  /v1/operator/organisations/{id}/usage:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorOrganisationUsage
+      summary: An organisation's usage and errors
+      description: "[M6-TOPS-03, ED-96, 0.8.5] How much the organisation uses the service and how many errors it gets, without reading logs: requests, 4xx, 5xx and `429` answers, average and p95 duration per hour or day, the 10 route patterns that took the most time, background jobs per queue, import and export runs, and its size now (active assets and users at the last count, stored bytes). Recorded per organisation and hour by every api, worker and scheduler process in memory and stored every minute; hourly detail kept 30 days, daily totals 13 months. **No personal data**: no person, IP address, email or URL (route patterns only). Every call is written to the operator audit log (`operator.organisation.usage_viewed`, with the range). A bad `range` is `400` (`query:range`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: range
+          in: query
+          description: The period.
+          schema:
+            type: string
+            enum:
+              - 24h
+              - 7d
+              - 30d
+              - 90d
+              - 13m
+            default: 7d
+            description: "`24h` and `7d`: one point per hour; `30d`, `90d` and `13m` (13 months): one point per day. Hourly detail is kept 30 days, daily totals 13 months."
+      responses:
+        "200":
+          description: The usage of the period.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisationUsage"
+              example:
+                organisation:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  name: Oak Valley School
+                  slug: oak-valley
+                  status: active
+                range: 24h
+                interval: hour
+                from: "2026-12-08T09:30:00Z"
+                to: "2026-12-08T09:30:00Z"
+                as_of: "2026-12-08T09:30:00Z"
+                totals:
+                  requests: 1240
+                  errors_4xx: 1240
+                  errors_5xx: 1240
+                  throttled: 1240
+                  avg_ms: 180
+                  p95_ms: 180
+                series:
+                  - start: "2026-12-08T09:30:00Z"
+                    requests: 1240
+                    errors_4xx: 1240
+                    errors_5xx: 1240
+                    throttled: 1240
+                    avg_ms: 180
+                    p95_ms: 180
+                routes:
+                  - method: GET
+                    route: /v1/assets/:id
+                    requests: 1240
+                    errors_4xx: 1240
+                    errors_5xx: 1240
+                    avg_ms: 180
+                    total_ms: 1240
+                jobs:
+                  - queue: import.analyze
+                    completed: 1240
+                    failed: 1240
+                    skipped: 1240
+                    avg_ms: 180
+                imports:
+                  runs: 1240
+                  failed: 1240
+                exports:
+                  runs: 1240
+                  failed: 1240
+                size:
+                  active_assets: 1
+                  users: 1
+                  counted_at: "2026-12-08T09:30:00Z"
+                  storage_bytes: 52428800
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/usage" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
   /v1/operator/payment-providers:
     get:
       tags:
@@ -51776,6 +51998,9 @@ components:
           examples:
             - IN
           description: "[ED-86, 0.8.0] The country of its billing details (who pays; may differ from `country`). ISO 3166-1 alpha-2 country code (capitals). The apps show its name in the reader's language. `null`: no billing details entered yet."
+        usage:
+          $ref: "#/components/schemas/OperatorOrganisationUsageSummary"
+          description: "[0.8.5] In the organisation list only (left out by create, suspend and reactivate)."
       required:
         - id
         - name
@@ -51926,6 +52151,7 @@ components:
             - operator.billing.prices_updated
             - operator.billing.currency_rules_updated
             - operator.language.updated
+            - operator.organisation.usage_viewed
         outcome:
           type: string
           enum:
@@ -58424,6 +58650,440 @@ components:
           description: The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise.
       additionalProperties: false
       description: "[0.8.2] Optional body of `POST /v1/auth/mfa/enrol`."
+    OperatorOrganisationUsageSummary:
+      type: object
+      properties:
+        requests_24h:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Requests of the last 24 hours (the current hour and the 23 before), every API key, browser and phone of the organisation together.
+        errors_4xx_24h:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Of those, answers 400-499 (`429` included).
+        errors_5xx_24h:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Of those, answers 500-599 (our errors).
+        throttled_24h:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Of those, `429` answers (the rate limit or a quota).
+        p95_ms_24h:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          examples:
+            - 180
+          description: 95th percentile of the request duration in milliseconds, estimated from a histogram (buckets 5, 10, 25, 50, 100, 250, 500 ms, 1, 2.5, 5, 10 s); `null` without requests.
+        requests_7d:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Requests of the last 7 days (168 hours).
+        errors_4xx_7d:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Answers 400-499 of the last 7 days.
+        errors_5xx_7d:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: Answers 500-599 of the last 7 days.
+        throttled_7d:
+          type: integer
+          minimum: 0
+          examples:
+            - 1240
+          description: "`429` answers of the last 7 days."
+        p95_ms_7d:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          examples:
+            - 180
+          description: 95th percentile of the last 7 days (ms); `null` without requests.
+        summarised_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "When the summary was computed (every 5 minutes from the hourly usage); `null`: no usage in the last 7 days."
+      required:
+        - requests_24h
+        - errors_4xx_24h
+        - errors_5xx_24h
+        - throttled_24h
+        - p95_ms_24h
+        - requests_7d
+        - errors_4xx_7d
+        - errors_5xx_7d
+        - throttled_7d
+        - p95_ms_7d
+        - summarised_at
+      description: "[M6-TOPS-03, ED-96, 0.8.5] The organisation's usage, from the 5-minute summary. Counts only: no person, IP address or URL."
+    OperatorOrganisationUsage:
+      type: object
+      properties:
+        organisation:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Organisation (tenant) id.
+            name:
+              type: string
+            slug:
+              type: string
+            status:
+              type: string
+              enum:
+                - active
+                - suspended
+                - pending_deletion
+          required:
+            - id
+            - name
+            - slug
+            - status
+        range:
+          type: string
+          enum:
+            - 24h
+            - 7d
+            - 30d
+            - 90d
+            - 13m
+          default: 7d
+          description: "`24h` and `7d`: one point per hour; `30d`, `90d` and `13m` (13 months): one point per day. Hourly detail is kept 30 days, daily totals 13 months."
+        interval:
+          type: string
+          enum:
+            - hour
+            - day
+        from:
+          type: string
+          format: date-time
+          description: Start of the first point (UTC).
+        to:
+          type: string
+          format: date-time
+          description: End of the last point (UTC, exclusive).
+        as_of:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "When the newest counts of the period were stored (each process adds its counts every minute); `null`: none."
+        totals:
+          type: object
+          properties:
+            requests:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Requests.
+            errors_4xx:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Answers 400-499 (`429` included).
+            errors_5xx:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Answers 500-599.
+            throttled:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: "`429` answers."
+            avg_ms:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+              examples:
+                - 180
+              description: Average duration (ms); `null` without requests.
+            p95_ms:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+              examples:
+                - 180
+              description: 95th percentile of the duration (ms, from the histogram); `null` without requests.
+          required:
+            - requests
+            - errors_4xx
+            - errors_5xx
+            - throttled
+            - avg_ms
+            - p95_ms
+        series:
+          type: array
+          items:
+            type: object
+            properties:
+              start:
+                type: string
+                format: date-time
+                description: Start of the hour or UTC day.
+              requests:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Requests.
+              errors_4xx:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Answers 400-499 (`429` included).
+              errors_5xx:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Answers 500-599.
+              throttled:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: "`429` answers."
+              avg_ms:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                examples:
+                  - 180
+                description: Average duration (ms); `null` without requests.
+              p95_ms:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                examples:
+                  - 180
+                description: 95th percentile of the duration (ms, from the histogram); `null` without requests.
+            required:
+              - start
+              - requests
+              - errors_4xx
+              - errors_5xx
+              - throttled
+              - avg_ms
+              - p95_ms
+          description: Every hour or day of the period, oldest first, empty ones included.
+        routes:
+          type: array
+          items:
+            type: object
+            properties:
+              method:
+                type:
+                  - string
+                  - "null"
+                examples:
+                  - GET
+                description: "`null` for `(other)`."
+              route:
+                type: string
+                examples:
+                  - /v1/assets/:id
+                description: The route PATTERN (never a URL with an id or a query string); `(other)` sums the routes past the 25 kept per hour.
+              requests:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Requests.
+              errors_4xx:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Answers 400-499.
+              errors_5xx:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Answers 500-599.
+              avg_ms:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                examples:
+                  - 180
+                description: Average duration (ms).
+              total_ms:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: "Total time spent (ms): the routes are ordered by it."
+            required:
+              - method
+              - route
+              - requests
+              - errors_4xx
+              - errors_5xx
+              - avg_ms
+              - total_ms
+          description: The 10 routes that took the most time in the period.
+        jobs:
+          type: array
+          items:
+            type: object
+            properties:
+              queue:
+                type: string
+                examples:
+                  - import.analyze
+              completed:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Jobs completed.
+              failed:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Attempts that failed (a retried job counts each failed attempt).
+              skipped:
+                type: integer
+                minimum: 0
+                examples:
+                  - 1240
+                description: Jobs skipped because the organisation was not active.
+              avg_ms:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                examples:
+                  - 180
+                description: Average duration (ms).
+            required:
+              - queue
+              - completed
+              - failed
+              - skipped
+              - avg_ms
+          description: Background jobs of the organisation per queue (our own per-minute tick is left out).
+        imports:
+          type: object
+          properties:
+            runs:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Runs that finished (completed or failed).
+            failed:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Of those, failed attempts.
+          required:
+            - runs
+            - failed
+          description: Import runs (their analysis job).
+        exports:
+          type: object
+          properties:
+            runs:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Runs that finished (completed or failed).
+            failed:
+              type: integer
+              minimum: 0
+              examples:
+                - 1240
+              description: Of those, failed attempts.
+          required:
+            - runs
+            - failed
+          description: List exports and full data exports.
+        size:
+          type: object
+          properties:
+            active_assets:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+              description: Active assets at the last count (as the plans count them).
+            users:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+              description: Login accounts at the last count.
+            counted_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+              description: When the counts were taken.
+            storage_bytes:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+              examples:
+                - 52428800
+              description: Bytes of stored files now (the plan counter); `null` when it could not be read.
+          required:
+            - active_assets
+            - users
+            - counted_at
+            - storage_bytes
+      required:
+        - organisation
+        - range
+        - interval
+        - from
+        - to
+        - as_of
+        - totals
+        - series
+        - routes
+        - jobs
+        - imports
+        - exports
+        - size
 x-problem-codes:
   bad-request:
     status:

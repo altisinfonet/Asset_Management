@@ -203,6 +203,11 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.support_request_lookup': ['SELECT'],
   // ED-87 (migration 0830): the operator switches the languages on and off (and their "beta" mark)
   'identity.platform_language': ['SELECT'],
+  // M6-TOPS-03 (ED-96, migration 0940): per-organisation usage; every process adds its counts through this role, the
+  // scheduler's jobs roll up and delete, the console reads
+  'identity.tenant_usage_hourly': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.tenant_usage_daily': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
+  'identity.tenant_usage_summary': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -530,6 +535,10 @@ export const RETENTION_IDENTITY_TABLES = [
   'support_grant_lookup',
   // M6-TOPS-06 follow-up (ED-83): the copies of its Contact support messages
   'support_request_lookup',
+  // M6-TOPS-03 (ED-96): its usage counters
+  'tenant_usage_hourly',
+  'tenant_usage_daily',
+  'tenant_usage_summary',
 ] as const;
 
 /** Columns the retention role may update (DSAR anonymisation in place, Contact support messages cleared, and the directory's status). */

@@ -1586,6 +1586,7 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [ ] Scope document (tenant isolation first, then auth, files, webhooks, import) delivered to the vendor with two test tenants; test runs on staging; all critical/high findings fixed and retested; zero open cross-tenant findings before launch.
 - **M6-SEC-03** - DAST, WAF and hardening. Size: M - Owner: Claude - Deps: M6-INF-03
   - [ ] Nightly DAST against staging; WAF managed rules and bot control on CloudFront; ASVS L2 checklist complete; CSP/HSTS verified.
+  - _Progress 2026-12-17 (unreleased, in 0.8.5, ED-92, AUDIT B.119):_ done without an account: an enforcing CSP with per-page script hashes for the web app, the website and the docs (SR-16), HSTS/CORP/Permissions-Policy reviewed, the production web image `web-static`, every container read-only, non-root, without capabilities and with `no-new-privileges`, nightly OWASP ZAP (baseline + API scan) against a local production-like stack (`.github/workflows/dast.yml`), the ASVS L2 table re-walked (security-review-2026-12.md section 4). Left: DAST against staging once it exists (M6-INF-03), the WAF and bot control at the Cloud edge, CSP/HSTS checked on the real domain, each payment provider's real checkout under the policy.
 
 ### E6.6 SSO add-on and OIDC login
 

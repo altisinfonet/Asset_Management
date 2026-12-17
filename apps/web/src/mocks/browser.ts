@@ -14,9 +14,26 @@ import { mockRazorpayOpener } from './razorpay';
  */
 let started: Promise<unknown> | undefined;
 
+/**
+ * SR-16 (AUDIT B.119): with `localStorage['at-mock-provider-sdk'] = '1'` the stand-ins stay out and the page opens the
+ * providers' REAL checkouts (their scripts, frames and form posts), so e2e/csp.spec.ts can check the Content Security
+ * Policy against them; the test answers the providers' URLs itself (nothing reaches the providers). Mock-only.
+ */
+export const MOCK_PROVIDER_SDK_KEY = 'at-mock-provider-sdk';
+
+function realProviders(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(MOCK_PROVIDER_SDK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function startMockWorker(): Promise<unknown> {
-  setCheckoutOpener(mockRazorpayOpener);
-  setFormSubmitter(mockPayuSubmitter);
+  if (!realProviders()) {
+    setCheckoutOpener(mockRazorpayOpener);
+    setFormSubmitter(mockPayuSubmitter);
+  }
   started ??= setupWorker(...handlers).start({
     onUnhandledRequest: 'bypass',
     quiet: true,

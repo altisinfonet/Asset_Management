@@ -109,6 +109,20 @@ x-api-env: &api-env
   SIGNUP_ORGS_PER_IP_PER_DAY: ${SIGNUP_ORGS_PER_IP_PER_DAY:-5}
   SIGNUP_FINISH_DAYS: ${SIGNUP_FINISH_DAYS:-7}
 
+# AUDIT B.119 (M6-SEC-03): our runtime containers (migrate, api, worker, scheduler, web-static) run as the image's
+# non-root user with a read-only root filesystem, no Linux capabilities and no privilege gain (no setuid). The only
+# writable place is /tmp: a RAM disk (tmpfs) for most roles; the worker's /tmp is a volume on disk, since a full data
+# export (M4-SHA-02) is built there before it goes to object storage and can be as large as an organisation's files.
+# `API_TARGET=dev` (pnpm dev with watch) writes its build into the image: set API_READ_ONLY=false with it.
+x-locked-down: &locked-down
+  read_only: ${API_READ_ONLY:-true}
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+x-hardened: &hardened
+  <<: *locked-down
+  tmpfs:
+    - /tmp:size=256m,mode=1777
+
 services:
   postgres:
     image: postgres:18
@@ -242,6 +256,7 @@ services:
     restart: 'no'
 
   migrate:
+    <<: *hardened
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -265,6 +280,7 @@ services:
     restart: 'no'
 
   api:
+    <<: *hardened
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -311,6 +327,7 @@ services:
   # Background roles: the SAME image as the api (architecture 3: one image, many roles).
   # worker: pg-boss job workers (mail.send, tenant.heartbeat, ...) + the outbox relay.
   worker:
+    <<: *locked-down
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -321,6 +338,9 @@ services:
     init: true
     environment: *api-env
     secrets: [master_key]
+    # /tmp on disk (data-export archives, XLSX imports); a new volume copies the image's /tmp (mode 1777)
+    volumes:
+      - workertmp:/tmp
     stop_grace_period: 30s
     depends_on:
       migrate:
@@ -350,6 +370,7 @@ services:
   # and owner-only maintenance jobs (partition rotation). It is the only long-running role holding the
   # OWNER credentials, and it connects to Postgres DIRECTLY (never through PgBouncer).
   scheduler:
+    <<: *hardened
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -375,6 +396,38 @@ services:
       pgbouncer:
         condition: service_healthy
     healthcheck: *ops-healthcheck
+
+  # Optional (`--profile static`): the production web image (apps/web/Dockerfile target `runtime`, AUDIT B.119): the
+  # static export behind scripts/serve-static.mjs with the security headers and the per-page Content Security Policy,
+  # `/v1` proxied to the api. What the Cloud runs (Coolify) and what the DAST run scans (scripts/ci/dast.sh).
+  web-static:
+    <<: *locked-down
+    profiles: ['static']
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: runtime
+    environment:
+      API_PROXY_URL: http://api:3000
+      # the object storage as the browser reaches it (photos, uploads): allowed by the CSP
+      WEB_FILES_ORIGIN: ${S3_PUBLIC_ENDPOINT:-http://localhost:${MINIO_PORT:-9000}}
+    ports:
+      - '${WEB_STATIC_PORT:-3004}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/login/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
 
   # Optional: Next.js dev server with hot reload. `/v1` is proxied to the api (dev only; the
   # production build is a static export, which cannot use rewrites).
@@ -458,3 +511,4 @@ volumes:
   pgdata:
   miniodata:
   clamdata:
+  workertmp:

@@ -121,4 +121,20 @@ for role in worker scheduler; do
   log "$role: healthy"
 done
 
+# 7. AUDIT B.119 (M6-SEC-03): our roles run hardened: the image's non-root user, a read-only root filesystem, no Linux
+# capabilities, no privilege gain; /tmp is the only writable place.
+for role in api worker scheduler; do
+  cid="$(compose ps -q "$role")"
+  # shellcheck disable=SC2016
+  got="$(docker inspect -f '{{.Config.User}} {{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}} {{.HostConfig.SecurityOpt}}' "$cid")"
+  [ "$got" = "node true [ALL] [no-new-privileges:true]" ] || fail "$role is not hardened: $got"
+  docker exec "$cid" sh -c 'touch /app/.w 2>/dev/null' && fail "$role can write its root filesystem"
+  docker exec "$cid" sh -c 'touch /tmp/.w && rm /tmp/.w' || fail "$role cannot write /tmp"
+  caps="$(docker exec "$cid" sh -c "grep CapEff /proc/1/status" | awk '{print $2}')"
+  [ "$caps" = "0000000000000000" ] || fail "$role has capabilities: $caps"
+done
+migrate_cfg="$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.CapDrop}}' "$(compose ps -a -q migrate)")"
+[ "$migrate_cfg" = "true [ALL]" ] || fail "migrate is not hardened: $migrate_cfg"
+log "api, worker, scheduler and migrate: non-root, read-only, no capabilities, no privilege gain"
+
 log "PASS"

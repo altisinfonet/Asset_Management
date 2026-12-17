@@ -24,6 +24,10 @@ export const API_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.fre
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
+  // AUDIT B.119 (M6-SEC-03): no other site may embed an API answer as an image, script or the like (a CORS `fetch`,
+  // such as the website's live prices, is not affected), and no Flash/PDF cross-domain policy applies.
+  'cross-origin-resource-policy': 'same-origin',
+  'x-permitted-cross-domain-policies': 'none',
 });
 
 /**

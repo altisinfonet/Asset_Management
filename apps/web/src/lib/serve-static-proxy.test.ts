@@ -76,5 +76,17 @@ describe('serve-static --proxy (AT-032)', () => {
     const response = await fetch(`${base()}/v1/health`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ path: '/v1/health', method: 'GET' });
+    expect(response.headers.get('strict-transport-security')).toBeNull();
+  });
+
+  it('AUDIT B.119: behind HTTPS a proxied answer carries HSTS too', async () => {
+    dropFirst = false;
+    const response = await fetch(`${base()}/v1/health`, {
+      headers: { 'x-forwarded-proto': 'https' },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('strict-transport-security')).toBe(
+      'max-age=31536000; includeSubDomains',
+    );
   });
 });

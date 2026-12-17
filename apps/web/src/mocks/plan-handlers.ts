@@ -105,7 +105,7 @@ export interface MockPlan {
   /** Placeholder checkout off (the production default without a provider). */
   noCheckout?: boolean;
   /** The payment provider (default the fake one, as in development); `noCheckout` means none. */
-  provider?: 'fake' | 'razorpay' | 'payu' | 'paddle';
+  provider?: 'fake' | 'razorpay' | 'payu' | 'paddle' | 'cashfree';
   /** Razorpay: how often the card plan is paid (default monthly). */
   interval?: Interval;
   /** Razorpay: the state of the card subscription (default `paid` on a card plan). */
@@ -568,6 +568,7 @@ export function planView(): OrganisationPlan {
     provider === 'razorpay' ||
     provider === 'payu' ||
     provider === 'paddle' ||
+    provider === 'cashfree' ||
     plan.noPaymentOption === true;
   const subscription = razorpay && payment === 'card' ? cardSubscription(plan) : null;
   let contract: OrganisationPlan['contract'] =
@@ -679,7 +680,10 @@ function dayFrom(days: number): string {
 
 /** A real provider (Razorpay, or PayU's hosted checkout): prices, a provider checkout, a subscription. */
 const isOnline = (provider: OrganisationPlan['payment_provider']) =>
-  provider === 'razorpay' || provider === 'payu' || provider === 'paddle';
+  provider === 'razorpay' ||
+  provider === 'payu' ||
+  provider === 'paddle' ||
+  provider === 'cashfree';
 /** 0.7.1: the methods the customer may choose before the payment page (none without a checkout). */
 function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
   if (plan.noCheckout) return [];
@@ -1076,6 +1080,39 @@ function providerCheckout(
       name: 'Asset Tracker',
       description: `${DEFINITIONS[key].name} plan, ${interval}`,
       prefill: { name, email, contact: null },
+      notes: { checkout_id: checkoutId, plan: key, interval },
+    };
+  }
+  if (currentPlan().provider === 'cashfree') {
+    // Cashfree (ED-85): a subscription session its SDK opens in a new tab; MOCK values only (AUDIT B.119 uses it to
+    // open the real SDK path under the CSP, e2e/csp.spec.ts)
+    const subscription = `sub_EXAMPLEonly${String(n).padStart(4, '0')}`;
+    save({
+      ...load(),
+      pending: {
+        ...(load().pending ?? {}),
+        [checkoutId]: { plan: key, interval, orderId: subscription },
+      },
+    });
+    return {
+      provider: 'cashfree',
+      provider_id: MOCK_PROVIDER_ID,
+      key_id: 'EXAMPLEonlyAppId',
+      checkout_id: checkoutId,
+      order_id: subscription,
+      session_id: `sub_session_EXAMPLEonly${String(n).padStart(4, '0')}`,
+      customer_id: null,
+      recurring: true,
+      form: null,
+      environment: 'sandbox',
+      amount: withGst(price),
+      currency: 'INR',
+      subscription_id: `sub_0193c1a0${String(n).padStart(24, '0')}`,
+      plan: key,
+      interval,
+      name: 'Asset Tracker',
+      description: `${DEFINITIONS[key].name} plan, ${interval}`,
+      prefill: { name, email, contact: billingOf()?.phone ?? null },
       notes: { checkout_id: checkoutId, plan: key, interval },
     };
   }

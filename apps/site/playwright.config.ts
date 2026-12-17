@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { cspReportLog } from '../../scripts/lib/e2e-csp.mjs';
 
 /**
  * Smoke suite of the public website against its static export (`out/`, build it first: `pnpm build`), served by
@@ -8,9 +9,14 @@ import { defineConfig } from '@playwright/test';
  *   SITE_E2E_PORT              port of the test server (default 4183)
  */
 const port = Number(process.env.SITE_E2E_PORT) || 4183;
+// SR-16 (AUDIT B.119): the static server collects the run's CSP violation reports; the teardown fails on any
+const cspLog = cspReportLog('site', port);
+process.env.AT_CSP_REPORT_LOG = cspLog;
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: '../../scripts/lib/e2e-csp-setup.mjs',
+  globalTeardown: '../../scripts/lib/e2e-csp-teardown.mjs',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -23,7 +29,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `node scripts/serve-static.mjs out --port=${port}`,
+    command: `node scripts/serve-static.mjs out --port=${port} --csp-report=${cspLog}`,
     port,
     reuseExistingServer: false,
   },

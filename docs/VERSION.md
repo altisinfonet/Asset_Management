@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, the lawyer's pack
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack
 
 ### Added
 
@@ -90,6 +90,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   (about 250 organisations or 1 million assets); CPU breaks first; the pilot on 4 vCPU / 8 GB, the launch on 8 vCPU /
   16 GB plus the standby. The on-demand CI workflow **Load test smoke** (`.github/workflows/loadtest.yml`).
 
+- The production web image (`apps/web/Dockerfile` target `runtime`, compose service `web-static` in the profile
+  `static`): the export, its headers and policy and the `/v1` proxy in one small Node image on port 8080.
+- `serve-static.mjs --files-origin=<url>` (`WEB_FILES_ORIGIN`, default `http://localhost:9000` outside production)
+  and `--api-origin` (`WEB_API_ORIGIN`): where pictures, attachments and the API may come from.
+
 ### Changed
 
 - The api's database pool is **20** connections by default (`DB_POOL_MAX`, was 10): with 10 the api queued while
@@ -103,6 +108,31 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - The public `/readyz` and `/v1/health` no longer show a failed dependency's error message (host and role names);
   they answer `"error": "unavailable"` and the message is logged.
+
+- **An enforcing Content Security Policy for the web app, the website and the docs** (SR-16, ED-92, AUDIT B.119).
+  `pnpm build` writes each page's own script policy into the page (`script-src 'self'` and the SHA-256 hashes of
+  that page's inline scripts; the web app also the payment providers' script hosts); the static servers and the new
+  production web image send everything else (`default-src 'none'`, `object-src 'none'`, `base-uri 'none'`,
+  `frame-ancestors 'none'`, `form-action` limited, images and fetches only from our origin, the files origin and the
+  payment providers). No `'unsafe-inline'` or `'unsafe-eval'` for scripts. A blocked script or request shows a
+  message in the browser console; every test run fails on one.
+- More response headers: `Cross-Origin-Resource-Policy: same-origin` and `X-Permitted-Cross-Domain-Policies: none`
+  (the three sites and the API), `Origin-Agent-Cluster`, `Permissions-Policy` also denies USB, serial, HID,
+  Bluetooth, MIDI and screen capture; HSTS also on `/v1` answers through the web server behind HTTPS. The static
+  servers answer only GET and HEAD (405 otherwise), and error answers are never cached.
+- **Hardened containers**: migrate, api, worker, scheduler and the web image run with a read-only root filesystem,
+  no Linux capabilities and `no-new-privileges`, as the non-root user `node`; `/tmp` is a small tmpfs (the worker's
+  a volume). The compose smoke test checks it.
+- **Nightly DAST**: OWASP ZAP's baseline scan of the web app and its API scan of every operation of the contract,
+  against a local production-like stack (`scripts/ci/dast.sh`, `.github/workflows/dast.yml`).
+
+### Fixed
+
+- Found by the first DAST run: **Snipe-IT Test connection** answered 500 for a token with a line break or another
+  control character; the token is now trimmed and must be visible ASCII (422 otherwise). **Billing details** (and any
+  other request) answered 500 when a text held the NUL character, which the database cannot store; such input is now
+  refused with 422 (400 in a query or path).
+
 
 ## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 

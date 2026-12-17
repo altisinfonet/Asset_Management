@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ApiProblem } from './problem.js';
-import { fieldErrorsFromZod, ZodValidationPipe } from './zod-validation.pipe.js';
+import { fieldErrorsFromZod, nulCharacterPaths, ZodValidationPipe } from './zod-validation.pipe.js';
+import { snipeTestSchema } from '../integrations/schemas.js';
 
 const schema = z.strictObject({
   asset_tag: z.string().min(1).regex(/^\S+$/, 'must not contain whitespace'),
@@ -89,5 +90,31 @@ describe('ZodValidationPipe', () => {
   it('fieldErrorsFromZod maps format failures to the stable `format`/`pattern` codes', () => {
     const r = z.object({ id: z.uuid(), email: z.email() }).safeParse({ id: 'x', email: 'y' });
     expect(fieldErrorsFromZod(r.error!, 'body').map((e) => e.code)).toEqual(['format', 'format']);
+  });
+
+  it('DAST (AUDIT B.119): a NUL character anywhere is refused before the schema (PostgreSQL cannot store it)', () => {
+    const body = failure(new ZodValidationPipe(schema), {
+      asset_tag: 'A\u00001',
+      items: [{ sku: 'ok' }, { sku: 'b\u0000' }],
+    });
+    expect(body.getStatus()).toBe(422);
+    expect(body.errors).toEqual([
+      { pointer: '/asset_tag', message: 'Must not contain the NUL character.', code: 'invalid' },
+      { pointer: '/items/1/sku', message: 'Must not contain the NUL character.', code: 'invalid' },
+    ]);
+    const query = failure(new ZodValidationPipe(z.object({ q: z.string() }), 'query'), {
+      q: 'x\u0000',
+    });
+    expect(query.getStatus()).toBe(400);
+    expect(query.errors?.[0]?.pointer).toBe('query:q');
+    expect(nulCharacterPaths({ 'k\u0000': 1 })).toEqual([['k\u0000']]);
+    expect(nulCharacterPaths({ a: ['fine', { b: 2 }] })).toEqual([]);
+  });
+
+  it('DAST (AUDIT B.119): a Snipe-IT token is a header value: line breaks trimmed, control characters refused', () => {
+    const base = { base_url: 'https://snipe.example.test' };
+    expect(snipeTestSchema.parse({ ...base, token: 'abc.DEF-123\n' }).token).toBe('abc.DEF-123');
+    expect(snipeTestSchema.safeParse({ ...base, token: 'ZAP%n%s\n%n' }).success).toBe(false);
+    expect(snipeTestSchema.safeParse({ ...base, token: 'tok\u00e9n' }).success).toBe(false);
   });
 });

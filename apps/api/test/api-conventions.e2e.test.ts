@@ -123,6 +123,9 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
         );
         expect(res.headers['x-frame-options']).toBe('DENY');
         expect(res.headers['referrer-policy']).toBe('no-referrer');
+        // AUDIT B.119: not embeddable by another site
+        expect(res.headers['cross-origin-resource-policy']).toBe('same-origin');
+        expect(res.headers['x-permitted-cross-domain-policies']).toBe('none');
       }
     });
 
@@ -250,6 +253,18 @@ describe.skipIf(!dbEnabled)(`API conventions (${mode})`, () => {
       });
       expect(res.statusCode).toBe(422);
       expect(problemOf(res).code).toBe('validation');
+    });
+
+    it('a NUL character in a body is a 422, not a database error (DAST, AUDIT B.119)', async () => {
+      const res = await post(
+        '/v1/demo/assets',
+        { asset_tag: tag('NUL'), name: 'bad\u0000name' },
+        as(A, principalA),
+      );
+      expect(res.statusCode).toBe(422);
+      expect(problemOf(res).errors).toEqual([
+        { pointer: '/name', message: 'Must not contain the NUL character.', code: 'invalid' },
+      ]);
     });
 
     it('query failures are 400 bad-request with query:<name> pointers', async () => {

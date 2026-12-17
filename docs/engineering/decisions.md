@@ -5278,3 +5278,62 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   4. **Version**: INTERNATIONAL-PLAN step 4 named 0.9.0; this is built as unreleased in 0.8.4. Recommendation: release
      it as 0.9.0 once the sandbox check passed.
 - **Milestone.** International plan step 4 (unreleased, in 0.8.4).
+
+## ED-92. An enforcing Content Security Policy for the three static sites, hardened containers and a nightly DAST
+
+- **Context** (security review 2026-12 SR-16 and the ASVS L2 re-walk; M6-SEC-03; unreleased, in 0.8.5, AUDIT B.119).
+  The web app, the website and the docs are Next.js static exports. Each page carries its own inline bootstrap
+  scripts (the theme snippet, the chunk list and the page's data), so a script policy needs per-page hashes: 77
+  different inline scripts in the web export, 125 on the website, 886 in the docs. One header listing all of them
+  would grow with every page and allow every page's scripts everywhere. The containers ran as `node` but with a
+  writable root filesystem and Docker's default capabilities. No dynamic scan (DAST) existed.
+- **Decision.**
+  - **The policy is built with the export.** `pnpm build` of each app (`scripts/apply-csp.mjs`, shared code in
+    `scripts/lib/export-csp.mjs`) hashes every runnable inline script of every HTML file (SHA-256) and writes a
+    `<meta http-equiv="Content-Security-Policy">` right after `<meta charset>`: `script-src` with `'self'`, the
+    page's hashes and (web only) the payment providers' script hosts; the website's meta also names the API origin
+    in `connect-src` (its live prices). A meta CSP cannot carry `frame-ancestors`, `report-uri` or `sandbox`; those
+    stay in the header.
+  - **The header is the rest.** Our static servers (and the production web image) send `default-src 'none'` and
+    every other directive explicitly, and for an HTML page add the page's meta directives to the header
+    (`pageCsp`): the browser then enforces one complete policy. A page without a meta tag gets no `script-src` at all
+    (scripts blocked: fails closed); a non-HTML answer gets a fallback `script-src` without hashes (workers,
+    WebAssembly). An edge that cannot send per-page headers (Caddy, CloudFront) sends the header without
+    `default-src` and leaves `script-src` to the meta (`webCsp({ defaultSrc: false })`, ADR 0002 amendment
+    2026-12-17).
+  - **Web app.** `script-src 'self' 'wasm-unsafe-eval'` (the ZXing WebAssembly fallback of camera scanning)
+    `https://checkout.razorpay.com https://sdk.cashfree.com https://cdn.paddle.com` + hashes; `frame-src
+    https://api.razorpay.com https://buy.paddle.com https://sandbox-buy.paddle.com`; `connect-src 'self'` + the files
+    origin and API origin from configuration (`--files-origin`/`WEB_FILES_ORIGIN`, `--api-origin`/`WEB_API_ORIGIN`)
+    + the providers' API hosts; `img-src 'self' data: blob:` + files origin + the providers' image hosts;
+    `form-action 'self' https://sandbox.cashfree.com https://api.cashfree.com https://*.payu.in` (PayU is a form
+    post, Cashfree's redirect fallback); `object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
+    `upgrade-insecure-requests` and HSTS only over HTTPS. Zod runs without its `Function` probe
+    (`z.config({ jitless: true })`, `validateWithoutEval` in `@assettracker/schemas`), so no `'unsafe-eval'`.
+  - **`style-src 'unsafe-inline'` stays** for the web app and the docs (React and the UI library write style
+    attributes into the exported HTML; Redoc uses styled-components). Scripts are the injection risk and are locked;
+    the website needs no inline style and sends `style-src 'self'`.
+  - **More headers**: `Cross-Origin-Resource-Policy: same-origin`, `Origin-Agent-Cluster: ?1`,
+    `X-Permitted-Cross-Domain-Policies: none` on all three sites (CORP and the last one also on the API);
+    `Permissions-Policy` also denies usb, serial, hid, bluetooth, midi and display-capture. **Not sent**:
+    `Cross-Origin-Embedder-Policy` (would block the providers' scripts and frames; no cross-origin isolation is
+    needed); COOP stays `same-origin-allow-popups` (provider popups report to the opener).
+  - **A production web image** (`apps/web/Dockerfile` target `runtime`): Node's static server with the export, the
+    headers and the per-page policy, `/v1` proxied to the API, as user `node` on port 8080. It is what the DAST scans
+    and the candidate web edge on Coolify (plan decision 35); compose service `web-static` (profile `static`).
+  - **Containers** (`docker-compose.yml` anchors `x-locked-down` and `x-hardened`): migrate, api, worker, scheduler
+    and web-static run read-only (`read_only`, `API_READ_ONLY=false` to switch off), with every capability dropped
+    and `no-new-privileges`; `/tmp` is a 256 MB tmpfs for api, migrate and scheduler, and a named volume for the
+    worker (data exports and imports can be larger than memory). `scripts/ci/compose-smoke.sh` asserts all of it.
+  - **DAST**: `scripts/ci/dast.sh` (OWASP ZAP 2.17.1 pinned by digest) starts its own stack, runs the baseline scan
+    of `web-static` and the API scan of `docs/engineering/openapi.yaml` with an API key of the demo Owner, and fails
+    on any finding not triaged in `docker/zap/baseline.conf` or `docker/zap/api.conf`. Nightly and on demand
+    (`.github/workflows/dast.yml`), never on pull requests, no secrets.
+- **Founder decisions** (recommendations taken; change any of them):
+  1. CSP is **enforcing** from the start, not report-only. Recommendation: keep (every mock and real e2e run reports
+     violations and fails, so a regression is caught before release).
+  2. The Cloud web edge: the Node image `web-static` behind Coolify's proxy, or Caddy/CloudFront with the meta-only
+     variant. Recommendation: the Node image (one tested header path).
+  3. The providers' real sandboxes were not opened under the policy (no accounts here; stand-ins with the providers'
+     hosts in the mocks). Recommendation: open each real checkout once on staging and watch the console (FOUNDER-TODO).
+- **Milestone.** M6-SEC-03 (unreleased, in 0.8.5).

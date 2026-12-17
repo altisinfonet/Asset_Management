@@ -49,6 +49,15 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 - [ ] **Approve the design records** still marked PROPOSED: ADR 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0011, 0012
       (in `docs/adr/`). A "yes, accepted" is enough.
 
+- [ ] **The real payment checkouts under the new Content Security Policy** (0.8.5, ED-92): the app now blocks any
+      script, frame or request it does not expect. I tested it with stand-ins served from the providers' real
+      addresses, not with the real checkouts (no accounts here). Once per provider (Razorpay and PayU test mode, the
+      Cashfree and Paddle sandboxes when you have them): open Settings > Plan and billing, start a payment, press F12
+      and look at the Console for a red "Content Security Policy" message. Send me any you see (the blocked address is
+      in the message); I add that address.
+- [ ] **Decide the Cloud web edge** (ED-92, decision 2): the new production web image (`web-static`, Node, all
+      headers built in) behind Coolify, or Caddy with the header in ADR 0002. I recommend the image.
+
 **Left over from M2** (when you have the hardware and real files; F-02, F-09):
 
 - [ ] A USB barcode scanner, label sheets and a printer: walk-through steps **17** (scanner) and **19** (print labels).

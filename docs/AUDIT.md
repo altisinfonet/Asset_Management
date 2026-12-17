@@ -6321,6 +6321,79 @@ section 6b (DIO-01..07).
   through PgBouncer on the load stack: `api-conventions`, `health`, `platform-services` 77/77 and `test/auth` 136/136
   (the full suite and Postgres 16 not run); `format:check` clean; ESLint on `loadtest/` clean.
 
+### B.119 An enforcing Content Security Policy, hardened containers, a nightly DAST and the ASVS L2 re-walk - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (M6-SEC-03, security review SR-16; everything that needs no outside account): a strict CSP for the web
+  app, the website and the docs; non-root, read-only containers without capabilities; OWASP ZAP against a local
+  production-like stack with every finding triaged; the ASVS L2 table walked again.
+- **Built** (ED-92, ADR 0002 amendment 2026-12-17):
+  1. **CSP.** `pnpm build` of each app writes a meta CSP with `script-src 'self'` and the SHA-256 hashes of the page's
+     inline scripts into every HTML file (web: 76 pages, 304 inline scripts; website 84 pages; docs 261 pages); the
+     static servers send `default-src 'none'` and every other directive and merge the page's directives into the
+     header. Web app: providers' script hosts (`checkout.razorpay.com`, `sdk.cashfree.com`, `cdn.paddle.com`),
+     frames (`api.razorpay.com`, `buy.paddle.com`, `sandbox-buy.paddle.com`), PayU and Cashfree form posts, the
+     files and API origins from configuration, `'wasm-unsafe-eval'` for the ZXing scanner; `style-src 'unsafe-inline'`
+     kept (web, docs). Website: `style-src 'self'`, `connect-src` the API origin. Docs: Pagefind's WebAssembly and
+     worker, Redoc's logo. Zod's `Function` probe switched off (`validateWithoutEval`), so no `'unsafe-eval'`.
+  2. **Headers.** CORP `same-origin`, `X-Permitted-Cross-Domain-Policies: none` (sites and API),
+     `Origin-Agent-Cluster`, more denied features in `Permissions-Policy` (`browsing-topics` left out: Chrome reports
+     it unknown); HSTS and `upgrade-insecure-requests` only behind HTTPS, also on proxied `/v1` answers; COEP not sent
+     (would block the providers), COOP stays `same-origin-allow-popups`.
+  3. **Static servers** (web, site, docs): 405 for anything but GET and HEAD (a POST to a page used to get the page),
+     HEAD without a body, error answers with the security headers and `Cache-Control: no-store`, a 502 that no longer
+     shows the upstream's error text, `report-uri /__csp-report` with `--csp-report=<file>`.
+  4. **Production web image** (`apps/web/Dockerfile` target `runtime`; compose `web-static`, profile `static`). The
+     web Dockerfile's build stage now copies `scripts/` (the web unit tests import `scripts/ci`; the image build was
+     broken before this change).
+  5. **Containers.** `x-locked-down` / `x-hardened` anchors in `docker-compose.yml`: `read_only`, `cap_drop: [ALL]`,
+     `no-new-privileges`, a 256 MB `/tmp` tmpfs (worker: a `workertmp` volume); `API_READ_ONLY=false` switches the
+     read-only root off. `compose-smoke.sh` step 7 asserts it.
+  6. **DAST.** `scripts/ci/dast.sh`, `scripts/ci/dast-api-key.mjs` (the demo Owner with the demo TOTP, a key with the
+     49 permissions a key may hold), `docker/zap/baseline.conf` and `api.conf` (the triage), `.github/workflows/dast.yml`
+     (nightly 02:15 UTC and manual, no secrets). ZAP 2.17.1 pinned by digest (image of 2026-11-29).
+  7. **Tests that fail on a violation.** Web mock and real e2e, website and docs e2e: a console watcher per test and
+     the server's report log checked by a global teardown; `e2e/csp.spec.ts` (6: the policy, Razorpay, Paddle,
+     Cashfree's popup and PayU's form post from stand-ins on the providers' real hosts, and an injected inline script
+     and foreign script blocked). axe is injected with `page.evaluate` (an injected `<script>` is now blocked).
+- **ZAP findings and triage** (2026-12-17, against the hardened stack):
+  - Baseline (web image): 64 rules passed, 4 reported, all triaged in `baseline.conf`: 10049 cacheable content (by
+    design; the real gap, error answers without `Cache-Control`, fixed with tests), 10055 `style-src 'unsafe-inline'`
+    (accepted, ED-92), 10109 modern web app (informational), 90004 COEP/COOP (deliberate, the providers). Rerun after
+    the fix: 0 warnings.
+  - API scan: 120 rules, 349 operations imported (826 URLs). The first full run (with the rate limit lifted) found
+    two **real server errors**, both fixed with tests: `POST /v1/integrations/snipeit/test` answered 500 for a
+    token with a line break (ZAP 30002 format string and 100000; Node refuses it as a header value): the token is now
+    trimmed and must be visible ASCII; `PUT /v1/plan/billing-details` answered 500 for a NUL character (PostgreSQL
+    `22021`): `ZodValidationPipe` now refuses any input with U+0000 as 422 (body) or 400 (query, path) for every
+    route. Rerun on a fresh stack: 0 warnings, 0 failures. Informational only (documented in `api.conf`): client
+    errors for made-up ids and attacks (400 282, 404 571, 401 45, 403 39, 422 31, 429 15 from the sign-in throttles,
+    409 3), the sign-in operations, ids in filter parameters, `no-store` answers. The API stayed ready after every scan.
+  - Fixed on the way: the key script signed in as the Asset Manager (`admin@`; the Administrator is the Owner, with
+    two-step verification), and the demo organisation's plan limit (it wins over `RATE_LIMIT_PER_MINUTE=0`) answered
+    429 to most of the first API scan: `dast.sh` now lifts it with `cli tenant:api-limit --per-minute unlimited`.
+- **ASVS L2 re-walk** (security-review-2026-12.md section 4): 1.2.1, 9.1.1, 11.1.2 (met since 0.5.5), 14.2.2,
+  14.2.3 (partly, accepted: the providers' scripts cannot carry SRI), 14.4.3 (met), 14.4.5, 14.4.7 and a DAST row
+  updated; the remaining gaps listed with owners. SR-16 fixed.
+- **Not verified:** the real checkouts of Razorpay, Cashfree, Paddle and PayU under the policy (stand-ins from their
+  hosts only; FOUNDER-TODO); the policy on a real domain over HTTPS and at Coolify's proxy; the GitHub workflow itself
+  (not run on GitHub); ZAP's active tests of operations with an `{id}` (made-up ids stop at 400/404); Caddy and
+  CloudFront variants of the header (documented, not run).
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 32/32 (api unit 1244, web unit 1669,
+  site 199, docs 12, schemas 59); web mock Playwright 1264/1264 with no CSP report (only the two the enforcement test
+  provokes on purpose); web real-stack e2e on the hardened compose stack 103 passed, 1 skipped, 1 failed
+  (`loaner-desk` "takes the three devices back", a timing race in the desk's feedback; 3/3 on rerun), no CSP report;
+  the real-stack subset against the production web image (`web-static`) 30/30 and a tour of ten screens signed in
+  with 0 CSP console messages; website e2e 66/66; docs e2e 38/38 twice (the two search tests now press the shortcut
+  until the page is hydrated: they failed now and then on a busy machine); API e2e `api-conventions` and
+  `integrations` 60/60 (direct); `compose-smoke.sh` PASS with the hardening step (`CapEff` 0, `/app` read-only,
+  `/tmp` writable); the ZAP runs above; `format:check` clean; `i18n-check` 0 problems, `rtl-check` clean (no UI
+  text changed); gitleaks 8.30.1 on a clean `git archive` export of the committed tree: no leaks.
+
+- **Merge follow-up (B.117 with B.119):** the enforcing policy's `connect-src` would have blocked the web app's error
+  reports to GlitchTip (B.117), so the policy lists the error tracker's origin when error reporting is on
+  (`webCsp({ errorOrigins })`; the static server's `--error-origin` / `WEB_ERROR_ORIGIN`, by default the origin of
+  `NEXT_PUBLIC_SENTRY_DSN`), with a unit test; unset, nothing is added.
+
 ### B.120 The lawyer's pack: personal data inventory, subprocessors, security page, incident response, support process - 2026-12-16 (unreleased, in 0.8.5)
 
 - **Asked** (founder): give the lawyer a precise factual basis and our own operational drafts for the Privacy policy,
@@ -6361,18 +6434,18 @@ section 6b (DIO-01..07).
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
 | External bug report 2026-12-04, layout defaults to confirm: phone assets list as a table or cards (AT-037), tablet rail (AT-041), theme in the user menu on phones (AT-047) (B.68) | Low; defaults taken, options in the triage | Founder 👤 |
 | Snipe-IT importer: the founder run against a real Snipe-IT (M5 checklist 0.5.2); the dockerised Snipe-IT CI bench (evaluated, not built); two Snipe-IT instances in one organisation share `external_source = snipeit` on assets (B.69, ED-71) | The importer is tested against fixtures written from the public API reference only | Founder 👤 |
-| Security review deferrals SR-12, SR-13, SR-16 and founder items SR-14, SR-15, SR-17 (B.62)               | Low; listed with reasons in security-review-2026-12.md                | Founder 👤 / M6-SEC                                                                                      |
-| The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it, together with the web CSP's `script-src` (SR-16) | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
+| Security review deferrals SR-12, SR-13 and founder items SR-14, SR-15, SR-17 (B.62; SR-16 done in B.119) | Low; listed with reasons in security-review-2026-12.md (section 4 "Re-walk 2026-12-17" lists every ASVS L2 gap with its owner) | Founder 👤 / M6-SEC |
+| The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
+| DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |
+| The payment providers' real checkouts not yet opened under the enforcing CSP (stand-ins from their hosts only, B.119) | A provider host missing from the policy would block a payment | Founder 👤 (FOUNDER-TODO), then Claude adds the host |
 | Isolation re-verification on the real cloud stack, RDS Proxy test                                        | The spike covered PgBouncer only                                      | M6-SEC-01                                                                                                |
 | Hosted CI: run 46588395418 confirmed B.40 but for three failures, fixed in B.42 on branch `ci-green-2` (not yet run on GitHub); CodeQL availability unknown; branch protection and CODEOWNERS inactive | Gates exist but are not enforced on the hosted repository             | Founder 👤, F-01; STATUS.md section 4; the first hosted run of `ci-green-2` confirms B.42                 |
 | ADRs 0003 to 0009 still `PROPOSED`                                                                       | Decisions are built but not signed off                                | Founder 👤                                                                                               |
 | No audit-log read endpoint, screen or export (retention enforced since B.58)                             | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
-| No general per-tenant rate limiting                                                                      | Only sign-in and scan-resolve throttling exist                        | M5-API-02                                                                                                |
 | No production Compose bundle, "refuse default password" check, restore drill, single-tenant restore test | Needed before real users and before Cloud                             | M4-BND, M4-REL, M6-MON-03, M6-TOPS-02                                                                    |
 | Sign-in floods from many thousands of addresses (B.118 measured 5,000 addresses at 40 a second: 212% api CPU, others still served; 60 correct sign-ins a second already make everyone wait) | Beyond the per-address limit only the edge can stop a large distributed flood | M6-SEC-03 (edge rate limit), threat model T-AUTH-10 |
 | `effect` overridden to 3.22.4 for `@prisma/config` (GHSA-7589-6fvf-x4pw, dev only); the allow-list is empty since GitHub PR #16 | Remove the override when Prisma ships a fixed `effect`                 | `pnpm-workspace.yaml` overrides                                                                          |
-| Read-only root filesystem for the runtime container not set                                              | Hardening                                                             | M1-REPO-04 (partial)                                                                                     |
 | Two open Dependabot pull requests (GitHub Actions; OpenTelemetry exporter)                               | The exporter was pinned on purpose                                    | Founder 👤, STATUS.md                                                                                    |
 | `ensurePartitions` can use up its 10 NOWAIT attempts under sustained writes (known, not fixed)          | `migrate` or the monthly partition job then fails and must be rerun; no data is lost | `apps/api/src/db/maintenance.ts`; found by the 0.2.7 independent verification (B.30) |
 | `assertAnotherAdmin` is a plain count without a row lock (known, not fixed; predates 0.2.7)              | Two concurrent removals of two different admins could leave a tenant with no admin | `apps/api/src/auth/users.service.ts`; found by the 0.2.7 verification (B.30) |

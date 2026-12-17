@@ -35,6 +35,12 @@ if (!existsSync(worker)) {
   process.exit(1);
 }
 copyFileSync(worker, path.join(appRoot, outDir, 'mockServiceWorker.js'));
+// the same script policy as the production export (SR-16): the e2e suite runs under it
+const csp = spawnSync(process.execPath, [path.join(appRoot, 'scripts', 'apply-csp.mjs'), outDir], {
+  cwd: appRoot,
+  stdio: 'inherit',
+});
+if (csp.status !== 0) process.exit(csp.status ?? 1);
 console.log(
   `mock export ready in ${outDir}/ (serve with: node scripts/serve-static.mjs ${outDir})`,
 );

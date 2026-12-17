@@ -7,7 +7,7 @@
     "predev": "node scripts/prepare-assets.mjs",
     "dev": "next dev --port 3006",
     "prebuild": "node scripts/prepare-assets.mjs",
-    "build": "next build && node scripts/build-search-index.mjs",
+    "build": "next build && node scripts/build-search-index.mjs && node scripts/apply-csp.mjs",
     "lint": "eslint . && node ../../scripts/ci/i18n-check.mjs --set docs && node ../../scripts/ci/rtl-check.mjs --set docs",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

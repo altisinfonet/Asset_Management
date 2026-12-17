@@ -23,6 +23,47 @@ function staleOptional(request: Request, version: number): Response | null {
 }
 
 export const linkHandlers: HttpHandler[] = [
+  // 0.8.5 (F-8): an Administrator erases a person without a login. The API answers 202 and the scheduler erases them
+  // within minutes; the mock erases at once (the record stays as "Erased person").
+  http.post('/v1/people/:id/erase', ({ request, params }) => {
+    const guard = requireSession(request, { mutation: true, permission: 'organisation:manage' });
+    if (!guard.ok) return guard.response;
+    const person = registry().people.find((p) => p.id === params.id);
+    if (!person) return notFound('Person');
+    const stale = staleOptional(request, person._v);
+    if (stale) return stale;
+    if (person.user_id) {
+      return problem(409, 'conflict', 'Conflict', {
+        detail:
+          'This person has a login. Delete the account in Settings > Users instead (the person is erased 7 days later).',
+      });
+    }
+    if (person.display_name === 'Erased person' && !person.email) {
+      return problem(409, 'conflict', 'Conflict', { detail: 'This person is already erased.' });
+    }
+    const requestedAt = nowIso();
+    mutateRegistry((d) => {
+      const target = d.people.find((p) => p.id === person.id)!;
+      Object.assign(target, {
+        display_name: 'Erased person',
+        first_name: null,
+        last_name: null,
+        email: null,
+        phone: null,
+        employee_ref: null,
+        job_title: null,
+        notes: null,
+        status: 'inactive',
+        updated_at: requestedAt,
+      });
+      target._v += 1;
+    });
+    return new Response(JSON.stringify({ status: 'scheduled', requested_at: requestedAt }), {
+      status: 202,
+      headers: { 'content-type': 'application/json' },
+    });
+  }),
+
   http.post('/v1/people/:id/link-user', async ({ request, params }) => {
     const guard = requireSession(request, { mutation: true, permission: 'user:manage' });
     if (!guard.ok) return guard.response;

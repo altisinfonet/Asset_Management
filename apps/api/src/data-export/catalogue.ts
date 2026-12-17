@@ -118,7 +118,7 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     file: 'users',
     table: 'user_account',
     description:
-      'Login accounts: email, name, status, MFA on or off, last sign-in. No password, MFA secret, session or recovery code.',
+      'Login accounts: email, name, status, MFA on or off, last sign-in, when the Terms of Service and Privacy policy were accepted at sign-up and their version. No password, MFA secret, session or recovery code.',
   },
   { file: 'roles', table: 'role', description: 'Roles.' },
   {
@@ -247,6 +247,8 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'Support access granted to the Asset Tracker team (ED-82); every grant, revocation and expiry is also in the audit log.',
   support_session:
     'Support sessions of the Asset Tracker team (ED-82); who looked, when and what they did is also in the audit log.',
+  person_erasure:
+    'Erasures of people an Administrator asked for, waiting for the scheduler (minutes; 0.8.5); the request and the erasure are in the audit log.',
 };
 
 /** Columns of every table that are always left out besides the generated ones. */

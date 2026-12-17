@@ -145,6 +145,21 @@ The lawyer and the pictures take the longest.
       website drafts and the code disagree, and the questions for the lawyer and for you (its section 8). With it in
       `docs/legal/`: the data inventory, the subprocessor list, a Security page draft, the incident-response plan and
       the support process (all drafts for the lawyer).
+      **0.8.5 (AUDIT B.121, ED-93):** the product gaps F-1 to F-3 and F-6 to F-9 are fixed with retention periods that
+      are only PROPOSALS (sessions 90 days after they end, security log 12 months, operator audit 24, notifications 12,
+      support messages 24, sign-ups 30 days, request logs 30 days). Ask the lawyer to confirm them (brief section 7
+      question 6), whether existing accounts must accept the Terms again (question 14) and whether the device cookie of
+      the New sign-in email needs consent (question 15); answer the brief's section 8 questions 9 and 10. When the
+      Terms change, set `LEGAL_TERMS_VERSION` to the new date. When the server is set up, keep request logs 30 days at
+      most ([runbook](engineering/runbooks/request-log-retention.md)).
+- [ ] **Cancelling an organisation and the storage clean-up** (unreleased, in 0.8.5; ED-94, AUDIT B.122): confirm with
+      the lawyer the 30-day window between a cancellation and the purge
+      (`ORGANISATION_CANCEL_RETENTION_DAYS`), the 7-day last notice, the tombstone we keep after a purge (hashes of
+      the slug and the name, no personal data) and the 12-month clean-up rule (lawyer brief question 10). Decide two
+      things: whether a cancelled customer gets the data export from support (`tenant:export`, my choice) or by
+      signing in read-only, and whether pictures may be removed by the clean-up (they are today). The clean-up is
+      built but **off** (`STORAGE_CLEANUP_ENABLED=false`): switch it on only after the Terms of Service state the
+      rule (F-11). The runbook is [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md).
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
       the grievance contact, how long data is kept. The facts are in
       [docs/legal/data-inventory.md](legal/data-inventory.md) and
@@ -373,8 +388,11 @@ The lawyer and the pictures take the longest.
 
 ## 5. Later (M5-M6, the Cloud launch)
 
-- [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): I bring you a proposal
-      with the M6 plans work (ED-77); confirm or change it.
+- [ ] **Which features are in which plan** (Free 250 / Starter 500 / Pro 2,500 / Enterprise): the proposal is ready
+      (2026-12-17): [PLAN-FEATURES-PROPOSAL.md](PLAN-FEATURES-PROPOSAL.md), 13 questions each with a recommendation; a
+      "yes to all" is a valid answer.
+- [ ] **Launch go / no-go**: [engineering/launch-checklist.md](engineering/launch-checklist.md) lists everything that
+      must be done or accepted in writing before public sign-up is turned on; you sign it at the end.
 - [ ] **Plan limits** (ED-81, unreleased 0.6.6, built as recommended): files Free 1 GB / Starter 10 GB / Pro 50 GB /
       Enterprise by agreement; the audit log kept 1 / 12 / 36 months, shortened only after 30 days' notice; import and
       export quotas; automatic refunds of paid but unfinished sign-ups. Confirm or change (a "yes" is enough). Before

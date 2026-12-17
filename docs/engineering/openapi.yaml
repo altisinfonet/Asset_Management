@@ -4944,6 +4944,9 @@ paths:
                     height: 1
                     thumbnail_url: https://files.example.org/thumb.png
                     download_url: https://files.example.org/download/abc
+                    removed:
+                      at: "2026-12-08T09:30:00Z"
+                      reason: over_storage
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -5033,6 +5036,9 @@ paths:
                   height: 1
                   thumbnail_url: https://files.example.org/thumb.png
                   download_url: https://files.example.org/download/abc
+                  removed:
+                    at: "2026-12-08T09:30:00Z"
+                    reason: over_storage
                 upload:
                   method: PUT
                   url: https://hooks.example.com/asset-tracker
@@ -5160,6 +5166,9 @@ paths:
                 height: 1
                 thumbnail_url: https://files.example.org/thumb.png
                 download_url: https://files.example.org/download/abc
+                removed:
+                  at: "2026-12-08T09:30:00Z"
+                  reason: over_storage
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -5272,6 +5281,9 @@ paths:
                 height: 1
                 thumbnail_url: https://files.example.org/thumb.png
                 download_url: https://files.example.org/download/abc
+                removed:
+                  at: "2026-12-08T09:30:00Z"
+                  reason: over_storage
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -6168,7 +6180,7 @@ paths:
         - Auth
       operationId: login
       summary: Sign in with email and password
-      description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.'
+      description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email** (0.8.5, ED-93): a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour. Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.'
       security: []
       requestBody:
         required: true
@@ -7398,7 +7410,7 @@ paths:
         - Auth
       operationId: verifyMfa
       summary: Complete an MFA challenge
-      description: Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code).
+      description: 'Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email** (0.8.5, ED-93): after the second factor, a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.'
       security: []
       requestBody:
         required: true
@@ -23000,6 +23012,7 @@ paths:
               - operator.person.erased
               - operator.retention.partitions_dropped
               - operator.retention.audit_purged
+              - operator.retention.records_purged
               - operator.organisation.plan_set
               - operator.signup.free_approved
               - operator.organisation.contract_reminder
@@ -23024,6 +23037,10 @@ paths:
               - operator.billing.currency_rules_updated
               - operator.language.updated
               - operator.organisation.usage_viewed
+              - operator.organisation.cancel
+              - operator.organisation.cancel_undone
+              - operator.organisation.legal_hold
+              - operator.organisation.purge_notice
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -23191,6 +23208,7 @@ paths:
               - operator.person.erased
               - operator.retention.partitions_dropped
               - operator.retention.audit_purged
+              - operator.retention.records_purged
               - operator.organisation.plan_set
               - operator.signup.free_approved
               - operator.organisation.contract_reminder
@@ -23215,6 +23233,10 @@ paths:
               - operator.billing.currency_rules_updated
               - operator.language.updated
               - operator.organisation.usage_viewed
+              - operator.organisation.cancel
+              - operator.organisation.cancel_undone
+              - operator.organisation.legal_hold
+              - operator.organisation.purge_notice
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -24175,7 +24197,7 @@ paths:
                 - active
                 - suspended
                 - pending_deletion
-              description: "`suspended`: every request and job of the organisation is refused, its data kept."
+              description: "`suspended`: every request and job of the organisation is refused, its data kept. A cancelled organisation (ED-94, 0.8.5) is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`."
         - name: plan
           in: query
           description: Only these plans, as set (a lapsed Pro is `pro`).
@@ -24373,6 +24395,14 @@ paths:
                       throttled_7d: 1240
                       p95_ms_7d: 180
                       summarised_at: "2026-12-08T09:30:00Z"
+                    cancellation:
+                      cancelled_at: "2026-12-08T09:30:00Z"
+                      purge_after: "2026-12-08T09:30:00Z"
+                      reason: Screen cracked.
+                      purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                    legal_hold:
+                      reason: Screen cracked.
+                      since: "2026-12-08T09:30:00Z"
                 page:
                   next_cursor: eyJrIjpbIjIwMjYtMTItMDgiXX0
                   has_more: false
@@ -24506,6 +24536,14 @@ paths:
                   throttled_7d: 1240
                   p95_ms_7d: 180
                   summarised_at: "2026-12-08T09:30:00Z"
+                cancellation:
+                  cancelled_at: "2026-12-08T09:30:00Z"
+                  purge_after: "2026-12-08T09:30:00Z"
+                  reason: Screen cracked.
+                  purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                legal_hold:
+                  reason: Screen cracked.
+                  since: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -24597,6 +24635,389 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"name":"Acme Schools","owner_email":"it-lead@acme-schools.example"}'
+  /v1/operator/organisations/{id}/cancel:
+    post:
+      tags:
+        - Operator
+      operationId: cancelOperatorOrganisation
+      summary: Cancel an organisation (purged after the window)
+      description: "[ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorCancel"
+            example:
+              reason: Customer asked to close the account (ticket 4711).
+      responses:
+        "200":
+          description: The organisation, now cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisation"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Oak Valley School
+                slug: oak-valley
+                status: active
+                plan:
+                  key: free
+                  name: Free
+                  payment: card
+                  contract_end: "2027-06-30"
+                  lapsed: true
+                active_assets: 1
+                users: 1
+                owner_email: it-admin@oakvalley.example.org
+                owner_status: invited
+                created_at: "2026-12-08T09:30:00Z"
+                counted_at: "2026-12-08T09:30:00Z"
+                activation:
+                  first_asset_at: "2026-12-08T09:30:00Z"
+                  hundred_assets_at: "2026-12-08T09:30:00Z"
+                  first_label_printed_at: "2026-12-08T09:30:00Z"
+                setup_guide:
+                  status: open
+                  started_at: "2026-12-08T09:30:00Z"
+                  completed_at: null
+                  dismissed_at: null
+                country: IN
+                paying_country: IN
+                usage:
+                  requests_24h: 1240
+                  errors_4xx_24h: 1240
+                  errors_5xx_24h: 1240
+                  throttled_24h: 1240
+                  p95_ms_24h: 180
+                  requests_7d: 1240
+                  errors_4xx_7d: 1240
+                  errors_5xx_7d: 1240
+                  throttled_7d: 1240
+                  p95_ms_7d: 180
+                  summarised_at: "2026-12-08T09:30:00Z"
+                cancellation:
+                  cancelled_at: "2026-12-08T09:30:00Z"
+                  purge_after: "2026-12-08T09:30:00Z"
+                  reason: Screen cracked.
+                  purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                legal_hold:
+                  reason: Screen cracked.
+                  since: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The organisation is already cancelled, or it is being deleted. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "A missing reason, a reason over 500 characters, or a malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/cancel" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"reason":"Customer asked to close the account (ticket 4711)."}'
+  /v1/operator/organisations/{id}/legal-hold:
+    put:
+      tags:
+        - Operator
+      operationId: setOperatorOrganisationLegalHold
+      summary: Put an organisation on legal hold, or lift it
+      description: "[ED-94, 0.8.5] On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorLegalHold"
+            example:
+              hold: true
+              reason: Litigation hold requested by counsel.
+      responses:
+        "200":
+          description: The organisation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisation"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Oak Valley School
+                slug: oak-valley
+                status: active
+                plan:
+                  key: free
+                  name: Free
+                  payment: card
+                  contract_end: "2027-06-30"
+                  lapsed: true
+                active_assets: 1
+                users: 1
+                owner_email: it-admin@oakvalley.example.org
+                owner_status: invited
+                created_at: "2026-12-08T09:30:00Z"
+                counted_at: "2026-12-08T09:30:00Z"
+                activation:
+                  first_asset_at: "2026-12-08T09:30:00Z"
+                  hundred_assets_at: "2026-12-08T09:30:00Z"
+                  first_label_printed_at: "2026-12-08T09:30:00Z"
+                setup_guide:
+                  status: open
+                  started_at: "2026-12-08T09:30:00Z"
+                  completed_at: null
+                  dismissed_at: null
+                country: IN
+                paying_country: IN
+                usage:
+                  requests_24h: 1240
+                  errors_4xx_24h: 1240
+                  errors_5xx_24h: 1240
+                  throttled_24h: 1240
+                  p95_ms_24h: 180
+                  requests_7d: 1240
+                  errors_4xx_7d: 1240
+                  errors_5xx_7d: 1240
+                  throttled_7d: 1240
+                  p95_ms_7d: 180
+                  summarised_at: "2026-12-08T09:30:00Z"
+                cancellation:
+                  cancelled_at: "2026-12-08T09:30:00Z"
+                  purge_after: "2026-12-08T09:30:00Z"
+                  reason: Screen cracked.
+                  purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                legal_hold:
+                  reason: Screen cracked.
+                  since: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The organisation is being deleted. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "A missing reason, a reason over 500 characters, or a malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/legal-hold" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"hold":true,"reason":"Litigation hold requested by counsel."}'
   /v1/operator/organisations/{id}/payments/{paymentId}/refund:
     post:
       tags:
@@ -25236,7 +25657,7 @@ paths:
         - Operator
       operationId: reactivateOperatorOrganisation
       summary: Reactivate a suspended organisation
-      description: "Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited."
+      description: "Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited. A cancelled organisation is `409` (use Undo cancel, ED-94)."
       security:
         - operatorSession: []
       x-operator: true
@@ -25307,6 +25728,14 @@ paths:
                   throttled_7d: 1240
                   p95_ms_7d: 180
                   summarised_at: "2026-12-08T09:30:00Z"
+                cancellation:
+                  cancelled_at: "2026-12-08T09:30:00Z"
+                  purge_after: "2026-12-08T09:30:00Z"
+                  reason: Screen cracked.
+                  purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                legal_hold:
+                  reason: Screen cracked.
+                  since: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25765,6 +26194,14 @@ paths:
                   throttled_7d: 1240
                   p95_ms_7d: 180
                   summarised_at: "2026-12-08T09:30:00Z"
+                cancellation:
+                  cancelled_at: "2026-12-08T09:30:00Z"
+                  purge_after: "2026-12-08T09:30:00Z"
+                  reason: Screen cracked.
+                  purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                legal_hold:
+                  reason: Screen cracked.
+                  since: "2026-12-08T09:30:00Z"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -25852,6 +26289,182 @@ paths:
           label: curl
           source: |-
             curl -X POST "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/suspend" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"reason":"Screen cracked."}'
+  /v1/operator/organisations/{id}/undo-cancel:
+    post:
+      tags:
+        - Operator
+      operationId: undoCancelOperatorOrganisation
+      summary: Undo the cancellation of an organisation
+      description: "[ED-94, 0.8.5] Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorStatusChange"
+            example:
+              reason: Screen cracked.
+      responses:
+        "200":
+          description: The organisation, no longer cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorOrganisation"
+              example:
+                id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                name: Oak Valley School
+                slug: oak-valley
+                status: active
+                plan:
+                  key: free
+                  name: Free
+                  payment: card
+                  contract_end: "2027-06-30"
+                  lapsed: true
+                active_assets: 1
+                users: 1
+                owner_email: it-admin@oakvalley.example.org
+                owner_status: invited
+                created_at: "2026-12-08T09:30:00Z"
+                counted_at: "2026-12-08T09:30:00Z"
+                activation:
+                  first_asset_at: "2026-12-08T09:30:00Z"
+                  hundred_assets_at: "2026-12-08T09:30:00Z"
+                  first_label_printed_at: "2026-12-08T09:30:00Z"
+                setup_guide:
+                  status: open
+                  started_at: "2026-12-08T09:30:00Z"
+                  completed_at: null
+                  dismissed_at: null
+                country: IN
+                paying_country: IN
+                usage:
+                  requests_24h: 1240
+                  errors_4xx_24h: 1240
+                  errors_5xx_24h: 1240
+                  throttled_24h: 1240
+                  p95_ms_24h: 180
+                  requests_7d: 1240
+                  errors_4xx_7d: 1240
+                  errors_5xx_7d: 1240
+                  throttled_7d: 1240
+                  p95_ms_7d: 180
+                  summarised_at: "2026-12-08T09:30:00Z"
+                cancellation:
+                  cancelled_at: "2026-12-08T09:30:00Z"
+                  purge_after: "2026-12-08T09:30:00Z"
+                  reason: Screen cracked.
+                  purge_notice_sent_at: "2026-12-08T09:30:00Z"
+                legal_hold:
+                  reason: Screen cracked.
+                  since: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Unknown organisation, or the operator console is not enabled on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The organisation is not cancelled, or its purge has already started. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/organisations/0193c1a0-bb20-7ebf-809c-259b6d8a2ea8/undo-cancel" \
               -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
@@ -28705,6 +29318,77 @@ paths:
           source: |-
             curl -X GET "$AT_BASE_URL/v1/people/0193c1a0-5d5b-7506-8197-dba63811f9ef/assignments?limit=50" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/people/{id}/erase:
+    post:
+      tags:
+        - People
+      operationId: erasePerson
+      summary: Erase a person without a login (DPDP / GDPR erasure)
+      description: |-
+        [0.8.5, lawyer brief F-8] An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as our command line `person:erase` (ED-62), run by the scheduler as the retention role within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person's address in the organisation's sign-up records. Emptied: name ("Erased person"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.
+
+        Requires permission `organisation:manage`.
+      x-permission: organisation:manage
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "202":
+          description: The erasure is queued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonErasureScheduled"
+              example:
+                status: scheduled
+                requested_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "The person has a login, is already erased, or a full data export is being made. Codes: `conflict`, `idempotency-key-in-flight`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+            - idempotency-key-in-flight
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/people/0193c1a0-5d5b-7506-8197-dba63811f9ef/erase" \
+              -H "Authorization: Bearer $AT_API_KEY"
   /v1/people/{id}/history:
     get:
       tags:
@@ -29339,6 +30023,7 @@ paths:
                   reason: card_issued_in_india
                   currency: USD
                   at: "2026-12-08T09:30:00Z"
+                storage_cleanup_on: "2026-12-08"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -29716,6 +30401,7 @@ paths:
                   reason: card_issued_in_india
                   currency: USD
                   at: "2026-12-08T09:30:00Z"
+                storage_cleanup_on: "2026-12-08"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -30007,6 +30693,7 @@ paths:
                   reason: card_issued_in_india
                   currency: USD
                   at: "2026-12-08T09:30:00Z"
+                storage_cleanup_on: "2026-12-08"
         "400":
           description: "Malformed body, or the payment could not be verified (`payment-verification-failed`: not this organisation's subscription, a signature that does not match, not paid on the configured plan). Codes: `bad-request`, `payment-verification-failed`."
           headers:
@@ -30445,6 +31132,7 @@ paths:
                   reason: card_issued_in_india
                   currency: USD
                   at: "2026-12-08T09:30:00Z"
+                storage_cleanup_on: "2026-12-08"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -30746,6 +31434,7 @@ paths:
                   reason: card_issued_in_india
                   currency: USD
                   at: "2026-12-08T09:30:00Z"
+                storage_cleanup_on: "2026-12-08"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -33943,6 +34632,7 @@ paths:
               password: correct horse battery staple
               form_token: ft_example_only_1733736600000_0f3c2a
               website: ""
+              accept_terms: true
       responses:
         "202":
           description: A verification link was mailed (if the address may sign up).
@@ -33997,7 +34687,7 @@ paths:
           x-problem-codes:
             - signup-disabled
         "422":
-          description: "A field is missing or wrong; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`). Codes: `validation`."
+          description: "A field is missing or wrong; the Terms of Service and Privacy policy not accepted at `/accept_terms`; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`). Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -34046,7 +34736,7 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/signup" \
               -H "Content-Type: application/json" \
-              -d '{"display_name":"Ana Silva","email":"ana.silva@example.org","password":"correct horse battery staple","form_token":"ft_example_only_1733736600000_0f3c2a","website":""}'
+              -d '{"display_name":"Ana Silva","email":"ana.silva@example.org","password":"correct horse battery staple","form_token":"ft_example_only_1733736600000_0f3c2a","website":"","accept_terms":true}'
   /v1/signup/checkout:
     post:
       tags:
@@ -40104,7 +40794,7 @@ components:
       schema:
         type: boolean
     SetCookie:
-      description: Session cookie `__Host-at_session`.
+      description: Session cookie `__Host-at_session` (a sign-in may also set the device cookie `__Host-at_device`, ED-93).
       schema:
         type: string
     AppMinVersion:
@@ -45696,6 +46386,23 @@ components:
           format: uri
           description: Short-lived signed URL, only when `scan_status=clean`; present on the list and on `GET /v1/attachments/{id}` alike (no per-item request needed). Images are served inline, everything else as an attachment download.
           readOnly: true
+        removed:
+          oneOf:
+            - type: object
+              properties:
+                at:
+                  type: string
+                  format: date-time
+                reason:
+                  type: string
+                  enum:
+                    - over_storage
+              required:
+                - at
+                - reason
+            - type: "null"
+          description: "[ED-94, 0.8.5] The file itself was removed by the storage clean-up (the organisation was over its plan's file storage for 12 months, oldest files first): the row stays, `download_url` and `thumbnail_url` are `null`. `null` otherwise."
+          readOnly: true
       required:
         - id
         - entity_type
@@ -47071,6 +47778,22 @@ components:
       required:
         - user_id
       additionalProperties: false
+    PersonErasureScheduled:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - scheduled
+          description: The erasure is queued; the scheduler erases the person within moments.
+        requested_at:
+          type: string
+          format: date-time
+          description: When the erasure was asked for (the first request, when asked again).
+      required:
+        - status
+        - requested_at
+      description: 'An erasure on its way. The person then reads "Erased person": every personal field is emptied, the person is archived and inactive; custody, history, stocktakes, repairs and the audit log stay.'
     AssetSummaryPoint:
       type: object
       properties:
@@ -51912,7 +52635,7 @@ components:
             - active
             - suspended
             - pending_deletion
-          description: "`suspended`: every request and job of the organisation is refused, its data kept."
+          description: "`suspended`: every request and job of the organisation is refused, its data kept. A cancelled organisation (ED-94, 0.8.5) is `suspended` with `cancellation` set; while its purge runs it is `pending_deletion`."
         plan:
           $ref: "#/components/schemas/OperatorPlan"
         active_assets:
@@ -52001,6 +52724,51 @@ components:
         usage:
           $ref: "#/components/schemas/OperatorOrganisationUsageSummary"
           description: "[0.8.5] In the organisation list only (left out by create, suspend and reactivate)."
+        cancellation:
+          oneOf:
+            - type: object
+              properties:
+                cancelled_at:
+                  type: string
+                  format: date-time
+                purge_after:
+                  type: string
+                  format: date-time
+                  description: From this time the daily `tenant.lifecycle` job deletes the organisation (not before the last notice to its Administrators has been mailed at least 7 days earlier; a late notice moves this time).
+                reason:
+                  type:
+                    - string
+                    - "null"
+                  description: The reason the operator gave.
+                purge_notice_sent_at:
+                  type:
+                    - string
+                    - "null"
+                  format: date-time
+                  description: When the last notice before the purge was mailed to the Administrators; `null` until then.
+              required:
+                - cancelled_at
+                - purge_after
+                - reason
+                - purge_notice_sent_at
+            - type: "null"
+          description: "[ED-94, 0.8.5] `null` unless the organisation is cancelled. Cancelled: refused like a suspension (`403 tenant-inactive`), its data kept until `purge_after`; Undo cancel brings it back."
+        legal_hold:
+          oneOf:
+            - type: object
+              properties:
+                reason:
+                  type:
+                    - string
+                    - "null"
+                since:
+                  type: string
+                  format: date-time
+              required:
+                - reason
+                - since
+            - type: "null"
+          description: "[ED-94, 0.8.5] `null` unless the operator put the organisation on legal hold: then nothing of it is purged (neither by the scheduler nor by `tenant:purge`) and the storage clean-up removes none of its files."
       required:
         - id
         - name
@@ -52017,6 +52785,8 @@ components:
         - setup_guide
         - country
         - paying_country
+        - cancellation
+        - legal_hold
     OperatorOrganisationList:
       type: object
       properties:
@@ -52115,7 +52885,7 @@ components:
           type: string
           examples:
             - operator.organisation.suspend
-          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status). Also `operator.organisation.api_limit_set` (an organisation's API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation's audit log deleted, ED-73), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first."
+          description: "`operator.login`, `operator.logout`, `operator.organisation.create`, `operator.organisation.resend_invitation`, `operator.organisation.suspend`, `operator.organisation.reactivate`, `operator.organisation.plan_set` (ED-77), `operator.signup.free_approved` (ED-78; only in entries before 0.6.7, when the approval of a second Free organisation was removed); recorded by the system: `operator.organisation.plan_checkout` (a card plan activated by a verified Razorpay payment, ED-79), `operator.organisation.plan_payment` (Razorpay: a failed, recovered, cancelled or ended subscription), `operator.organisation.contract_reminder`, `operator.organisation.plan_lapsed` (the scheduler); recorded by the retention CLI and the scheduler (M4-DB-02, ED-62, `operator_email` then names the CLI user or `scheduler`): `operator.organisation.purged`, `operator.person.erased`, `operator.retention.partitions_dropped`. Support console (ED-82): `operator.support.session_started` (a failed start too: no grant, a wrong code), `operator.support.session_ended`, `operator.support.request` (every request of a support session: method, path, status). Also `operator.organisation.api_limit_set` (an organisation's API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation's audit log deleted, ED-73), `operator.retention.records_purged` (records past their retention period deleted: ended sessions, security events, operator audit, notifications, Contact support messages, sign-ups; the table, the number and the cutoff, ED-93), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first."
           enum:
             - operator.login
             - operator.logout
@@ -52128,6 +52898,7 @@ components:
             - operator.person.erased
             - operator.retention.partitions_dropped
             - operator.retention.audit_purged
+            - operator.retention.records_purged
             - operator.organisation.plan_set
             - operator.signup.free_approved
             - operator.organisation.contract_reminder
@@ -52152,6 +52923,10 @@ components:
             - operator.billing.currency_rules_updated
             - operator.language.updated
             - operator.organisation.usage_viewed
+            - operator.organisation.cancel
+            - operator.organisation.cancel_undone
+            - operator.organisation.legal_hold
+            - operator.organisation.purge_notice
         outcome:
           type: string
           enum:
@@ -54249,6 +55024,12 @@ components:
             - currency
             - at
           description: "0.8.3: the organisation's last checkout refused for the customer's location in the last 7 days (refunded in full), unless a plan was paid since; `null` otherwise and for people who are not Administrators. Say why and what to do: \"Your card was issued in India, so this plan is billed in India in rupees with GST. Set India as the billing country in Billing details and pay again.\""
+        storage_cleanup_on:
+          type:
+            - string
+            - "null"
+          format: date
+          description: "[ED-94, 0.8.5] When the organisation has been over its plan's file storage for 12 months and the storage clean-up is switched on on this server: the first day the oldest files may be removed, down to the limit (never further). Set from the first warning (30 days before), `null` otherwise. Files of open repairs, unfinished stocktakes and imports, signatures of open check-outs and files uploaded in the last 30 days are never removed; a data export is made first."
       required:
         - plan
         - payment
@@ -54281,6 +55062,7 @@ components:
         - tax_note
         - no_payment_option
         - location_refusal
+        - storage_cleanup_on
     PlanCheckout:
       type: object
       properties:
@@ -54695,11 +55477,16 @@ components:
           type: string
           maxLength: 200
           description: "Leave empty. A field people never see: a form that fills it is taken as a robot's (answered the same, nothing sent)."
+        accept_terms:
+          type: boolean
+          const: true
+          description: "[0.8.5, lawyer brief F-6] \"I agree to the Terms of Service and the Privacy policy\": must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept with the sign-up and on the login it creates or joins (exported with the organisation's data, Users file)."
       required:
         - display_name
         - email
         - password
         - form_token
+        - accept_terms
       additionalProperties: false
       description: "Your own details only: the organisation comes in the second step, after the email is verified."
     SignupAccepted:
@@ -59084,6 +59871,36 @@ components:
         - imports
         - exports
         - size
+    OperatorCancel:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Required; recorded in the operator audit log.
+        retention_days:
+          type: integer
+          minimum: 7
+          maximum: 365
+          description: Days until the purge; default the server's `ORGANISATION_CANCEL_RETENTION_DAYS` (30).
+      required:
+        - reason
+      additionalProperties: false
+    OperatorLegalHold:
+      type: object
+      properties:
+        hold:
+          type: boolean
+          description: "`true` puts the organisation on legal hold, `false` lifts it."
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Required when `hold` is `true`; recorded in the operator audit log.
+      required:
+        - hold
+      additionalProperties: false
 x-problem-codes:
   bad-request:
     status:

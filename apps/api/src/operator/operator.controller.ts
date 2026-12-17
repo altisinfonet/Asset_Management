@@ -27,6 +27,10 @@ import { OperatorSupportService } from './operator-support.service.js';
 import { OperatorUsageService } from './operator-usage.service.js';
 import {
   type AuditFilters,
+  type CancelOrganisationBody,
+  cancelOrganisationSchema,
+  type LegalHoldBody,
+  legalHoldSchema,
   type AuditListQuery,
   auditExportQuery,
   auditListQuery,
@@ -177,6 +181,44 @@ export class OperatorController {
     @Client() client: ClientInfo,
   ) {
     return this.organisations.reactivate(params.id, body.reason, operator, client);
+  }
+
+  // ---- M6-TOPS-02 (ED-94): the organisation lifecycle
+
+  @Post('organisations/:id/cancel')
+  @OperatorOnly()
+  @HttpCode(200)
+  cancel(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(cancelOrganisationSchema)) body: CancelOrganisationBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.organisations.cancel(params.id, body, operator, client);
+  }
+
+  @Post('organisations/:id/undo-cancel')
+  @OperatorOnly()
+  @HttpCode(200)
+  undoCancel(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(statusChangeSchema)) body: StatusChangeBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.organisations.undoCancel(params.id, body.reason, operator, client);
+  }
+
+  @Put('organisations/:id/legal-hold')
+  @OperatorOnly()
+  @HttpCode(200)
+  legalHold(
+    @Param(new ZodValidationPipe(organisationIdParam, 'params')) params: { id: string },
+    @Body(new ZodValidationPipe(legalHoldSchema)) body: LegalHoldBody,
+    @CurrentOperator() operator: OperatorContext,
+    @Client() client: ClientInfo,
+  ) {
+    return this.organisations.setLegalHold(params.id, body, operator, client);
   }
 
   @Get('audit-events')

@@ -590,6 +590,9 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           [
             'active_assets',
             'activation',
+            // M6-TOPS-02 (ED-94): the cancellation and the legal hold (null here)
+            'cancellation',
+            'legal_hold',
             'counted_at',
             // ED-86: the organisation's country and the paying country (nothing else of the billing details)
             'country',

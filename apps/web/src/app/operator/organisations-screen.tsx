@@ -9,6 +9,7 @@ import {
   Hourglass,
   MoreHorizontal,
   Plus,
+  Scale,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -61,6 +62,7 @@ import {
   type OrganisationFilters,
   type SortKey,
 } from './organisation-filters';
+import { LifecycleDialog, type LifecycleMode } from './lifecycle-dialog';
 import { PaymentsDialog } from './payments-dialog';
 import { PlanDialog } from './plan-dialog';
 // M6-TOPS-04 (ED-82): the support console (grant status and Start support session)
@@ -96,8 +98,8 @@ const STATUS_STYLE: Record<Status, { tone: 'success' | 'danger' | 'warning'; ico
  * and Back returns to the previous filters), pages of 50, "New organisation" (creates it and
  * invites the first owner), and per row one Actions menu: Start support session... while a support
  * access grant is in force (ED-82), resend the owner's invitation while it is pending, the plan,
- * the organisation's operator audit log, and suspend or reactivate (with a
- * confirmation).
+ * the organisation's operator audit log, suspend or reactivate (with a confirmation), and
+ * (M6-TOPS-02, ED-94) cancel organisation / undo cancel and the legal hold.
  */
 export function OrganisationsScreen() {
   const { t, formatNumber, formatDate, locale } = useI18n();
@@ -120,6 +122,11 @@ export function OrganisationsScreen() {
   const [creating, setCreating] = useState(false);
   const [changing, setChanging] = useState<OperatorOrganisation | null>(null);
   const [resending, setResending] = useState<string | null>(null);
+  // M6-TOPS-02 (ED-94): Cancel organisation..., Undo cancel..., Legal hold..., Lift legal hold...
+  const [lifecycle, setLifecycle] = useState<{
+    organisation: OperatorOrganisation;
+    mode: LifecycleMode;
+  } | null>(null);
   // M6-BILL-05 (ED-77): the Plan action
   const [planOf, setPlanOf] = useState<OperatorOrganisation | null>(null);
   /** 0.7.2: Payments... (the paid payments and Refund...). */
@@ -247,6 +254,25 @@ export function OrganisationsScreen() {
               <span className="flex min-w-0 flex-col">
                 <span className="font-medium">{row.name}</span>
                 <span className="font-tag text-sm text-muted">{row.slug}</span>
+                {row.cancellation ? (
+                  <span className="text-sm text-danger-text" data-testid={`cancelled-${row.slug}`}>
+                    {row.legal_hold
+                      ? t('operator.organisations.lifecycle.cancelledHeld')
+                      : t('operator.organisations.lifecycle.cancelledUntil', {
+                          date: formatDate(row.cancellation.purge_after),
+                        })}
+                  </span>
+                ) : null}
+                {row.legal_hold ? (
+                  <Badge
+                    tone="info"
+                    icon={Scale}
+                    className="mt-1 self-start"
+                    data-testid={`legal-hold-${row.slug}`}
+                  >
+                    {t('operator.organisations.lifecycle.legalHold')}
+                  </Badge>
+                ) : null}
               </span>
               <Badge
                 tone={style.tone}
@@ -445,7 +471,7 @@ export function OrganisationsScreen() {
                       {t('operator.organisations.actions.suspendItem')}
                     </DropdownMenuItem>
                   </>
-                ) : row.status === 'suspended' ? (
+                ) : row.status === 'suspended' && !row.cancellation ? (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => setChanging(row)}>
@@ -453,6 +479,38 @@ export function OrganisationsScreen() {
                     </DropdownMenuItem>
                   </>
                 ) : null}
+                {/* M6-TOPS-02 (ED-94): cancel / undo cancel and the legal hold, never once the purge runs */}
+                {row.status === 'pending_deletion' ? null : (
+                  <>
+                    {row.status !== 'active' && row.cancellation ? <DropdownMenuSeparator /> : null}
+                    {row.cancellation ? (
+                      <DropdownMenuItem
+                        onSelect={() => setLifecycle({ organisation: row, mode: 'undo' })}
+                      >
+                        {t('operator.organisations.actions.undoCancelItem')}
+                      </DropdownMenuItem>
+                    ) : (
+                      <DropdownMenuItem
+                        className="text-danger-text"
+                        onSelect={() => setLifecycle({ organisation: row, mode: 'cancel' })}
+                      >
+                        {t('operator.organisations.actions.cancelItem')}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        setLifecycle({
+                          organisation: row,
+                          mode: row.legal_hold ? 'release' : 'hold',
+                        })
+                      }
+                    >
+                      {row.legal_hold
+                        ? t('operator.organisations.actions.liftHoldItem')
+                        : t('operator.organisations.actions.legalHoldItem')}
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           );
@@ -613,6 +671,26 @@ export function OrganisationsScreen() {
         onClose={() => setSupportOf(null)}
         onSessionEnded={sessionEnded}
         onGrantGone={() => setReload((n) => n + 1)}
+      />
+
+      <LifecycleDialog
+        target={lifecycle}
+        onClose={() => setLifecycle(null)}
+        onSessionEnded={sessionEnded}
+        onChanged={(org, mode) => {
+          replaceRow(org);
+          const titles = {
+            cancel: t('operator.organisations.lifecycle.cancelled', {
+              name: org.name,
+              date: org.cancellation ? formatDate(org.cancellation.purge_after) : '',
+            }),
+            undo: t('operator.organisations.lifecycle.undone', { name: org.name }),
+            hold: t('operator.organisations.lifecycle.held', { name: org.name }),
+            release: t('operator.organisations.lifecycle.released', { name: org.name }),
+          };
+          toast({ variant: 'success', title: titles[mode] });
+          setLifecycle(null);
+        }}
       />
 
       <StatusChangeDialog

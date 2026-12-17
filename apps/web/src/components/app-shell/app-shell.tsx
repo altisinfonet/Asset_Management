@@ -16,6 +16,7 @@ import {
   Package,
   Plus,
   Repeat,
+  Scale,
   ScanLine,
   Search,
   ShieldCheck,
@@ -784,6 +785,13 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
                       <Link href={routes.help}>
                         <LifeBuoy aria-hidden className="size-4" />
                         {t('help.menuItem')}
+                      </Link>
+                    </DropdownMenuItem>
+                    {/* 0.8.5 (lawyer brief F-6): the Terms of Service and the Privacy policy, on the Help page */}
+                    <DropdownMenuItem asChild>
+                      <Link href={`${routes.help}#help-legal`}>
+                        <Scale aria-hidden className="size-4" />
+                        {t('legal.menuItem')}
                       </Link>
                     </DropdownMenuItem>
                   </>

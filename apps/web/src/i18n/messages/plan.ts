@@ -334,6 +334,11 @@ export const planMessages = {
         "Over your plan's file storage since {date}: {used} of the {limit} the {plan} plan includes. Nothing is deleted, but new files cannot be uploaded. Delete files or upgrade.",
       storage_over_limit_short:
         "Your organisation has been over its plan's file storage since {date}. New files cannot be uploaded. Ask an Administrator to delete files or upgrade.",
+      // ED-94 (M6-TOPS-05): 12 months over the plan, the oldest files are removed down to the limit from a day
+      storage_cleanup:
+        "Over your plan's file storage since {date}: {used} of the {limit} the {plan} plan includes. From {cleanup} the oldest files are removed until the organisation is within the limit; a data export is made first. Delete files or upgrade before then.",
+      storage_cleanup_short:
+        "Your organisation has been over its plan's file storage since {date}. From {cleanup} its oldest files are removed. Ask an Administrator to delete files or upgrade.",
       audit_retention_reducing_one:
         'From {date} your {plan} plan keeps the audit log for {count} month; older entries are then deleted.',
       audit_retention_reducing_other:
@@ -393,6 +398,9 @@ export const planMessages = {
     closedTitle: 'Sign-up is closed',
     closed: 'Sign-up is closed. Ask us to create your organisation.',
     loadFailed: 'We could not load the sign-up form. Try again in a moment.',
+    /** 0.8.5 (lawyer brief F-6): a required checkbox; {terms} and {privacy} are the links. */
+    acceptTerms: 'I agree to the {terms} and the {privacy}',
+    acceptTermsRequired: 'Agree to the Terms of Service and the Privacy policy to sign up.',
     /** The link's step asks for the password chosen at sign-up before it is used (2026-12-09). */
     linkPassword: {
       title: 'Enter your password',

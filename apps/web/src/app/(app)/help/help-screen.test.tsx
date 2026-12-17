@@ -57,6 +57,16 @@ describe('Help and support (M6-TOPS-06, ED-83)', () => {
       'href',
       '/settings/support-access',
     );
+    // 0.8.5 (F-6): the Terms of Service and the Privacy policy on the website
+    expect(screen.getByRole('heading', { name: 'Terms and privacy' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /^Terms of Service/ })).toHaveAttribute(
+      'href',
+      `${SITE_URL}/terms/`,
+    );
+    expect(screen.getByRole('link', { name: /^Privacy policy/ })).toHaveAttribute(
+      'href',
+      `${SITE_URL}/privacy/`,
+    );
     await expectNoA11yViolations(container);
   });
 

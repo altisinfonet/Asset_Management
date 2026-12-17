@@ -13,8 +13,10 @@ import {
 } from '../platform/index.js';
 import {
   AUDIT_WRITER,
+  JOB_QUEUE,
   OUTBOX_PUBLISHER,
   type AuditWriter,
+  type JobQueue,
   type OutboxPublisher,
 } from '../ports/index.js';
 import {
@@ -92,6 +94,17 @@ export function isLoginPlaceholder(
   return r.user_id !== null && r.created_by === null && r.updated_by === null;
 }
 
+/** A person already erased (`person:erase`, ED-62): the name and every personal field are gone. */
+function isErased(r: PersonRow): boolean {
+  return (
+    r.display_name === 'Erased person' &&
+    r.email === null &&
+    r.first_name === null &&
+    r.last_name === null &&
+    r.archived_at !== null
+  );
+}
+
 const auditView = (dto: Record<string, unknown>) => {
   const {
     created_at: _c,
@@ -114,6 +127,7 @@ export class PeopleService extends RegistryBase {
     tenancy: TenancyService,
     @Inject(AUDIT_WRITER) audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
+    @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -421,6 +435,74 @@ export class PeopleService extends RegistryBase {
         before: auditView(personDto(row)),
         after: auditView(personDto(updated)),
       });
+    });
+  }
+
+  // ------------------------------------------------------------------- erasure (0.8.5, lawyer brief F-8)
+
+  /**
+   * An Administrator erases a person WITHOUT a login (a student, a contractor), the erasure of `cli person:erase`
+   * (ED-62): the request is written to `app.person_erasure` with its audit entry `person.erasure_requested`, and the
+   * scheduler is woken in the same transaction; it erases the person as the retention role within moments (the
+   * person then reads "Erased person"; custody, history and the audit log stay) and records `person.erased`. The api
+   * never holds the retention role (database-roles.md), so the erasure itself always runs in the scheduler.
+   * Refused: an API key (403: a person decides), a person with a login (409 `conflict`: delete the account in Users),
+   * a person already erased (409), a full data export being made (409: it would write the person into a new archive).
+   * Asking again while a request waits answers the same 202.
+   */
+  async requestErasure(
+    auth: AuthContext,
+    id: string,
+    ifMatch: IfMatch,
+  ): Promise<{ status: 'scheduled'; requested_at: string }> {
+    if (auth.method === 'api_key') {
+      throw problem.forbidden(
+        'A person is erased by a signed-in Administrator in the app, not with an API key.',
+      );
+    }
+    return this.tx(auth, async (trx) => {
+      const row = await this.scoped(trx, id);
+      if (!row) throw problem.notFound('Person not found.');
+      assertIfMatch(ifMatch, row.version);
+      if (row.user_id) {
+        throw problem.conflict(
+          'This person has a login. Delete the account in Settings > Users instead (the person is erased 7 days later).',
+        );
+      }
+      const [pending] = await trx.$queryRaw<Array<{ created_at: Date }>>`
+        select created_at from app.person_erasure where person_id = ${id}::uuid`;
+      if (pending)
+        return { status: 'scheduled' as const, requested_at: pending.created_at.toISOString() };
+      if (isErased(row)) throw problem.conflict('This person is already erased.');
+      const [exporting] = await trx.$queryRaw<Array<{ n: number }>>`
+        select count(*)::int as n from app.data_export where status in ('queued', 'running')`;
+      if (Number(exporting?.n) > 0) {
+        throw problem.conflict(
+          'A full data export of the organisation is being made. Erase the person when it has finished.',
+        );
+      }
+      const now = new Date();
+      await trx.$executeRaw`
+        insert into app.person_erasure (id, tenant_id, person_id, requested_by, created_by, created_at, updated_at)
+        values (${uuidv7()}::uuid, ${auth.tenantId}::uuid, ${id}::uuid, ${auth.userId}::uuid, ${auth.userId}::uuid,
+                ${now}, ${now})`;
+      await this.audit.write(trx, {
+        action: 'person.erasure_requested',
+        entityType: 'person',
+        entityId: id,
+        meta: {
+          assets_held: await trx.assignment.count({
+            where: { person_id: id, checked_in_at: null },
+          }),
+        },
+      });
+      // the scheduler erases it now (as the retention role); the hourly run picks up anything left
+      await this.jobs.enqueue(
+        'person.erasure-requested',
+        { organisation: auth.tenantId },
+        { tx: trx },
+      );
+      return { status: 'scheduled' as const, requested_at: now.toISOString() };
     });
   }
 

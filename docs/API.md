@@ -414,7 +414,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **370 operations on 271 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **374 operations on 275 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -638,17 +638,18 @@ Hierarchical locations.
 
 Assignable people (employees, students, contractors), with or without a login.
 
-| Method | Path                          | Permission      | Requires | Purpose                                |
-| ------ | ----------------------------- | --------------- | -------- | -------------------------------------- |
-| GET    | `/v1/people`                  | `person:read`   | -        | List people                            |
-| POST   | `/v1/people`                  | `person:manage` | -        | Create person                          |
-| GET    | `/v1/people/{id}`             | `person:read`   | -        | Get person                             |
-| PATCH  | `/v1/people/{id}`             | `person:manage` | If-Match | Update person                          |
-| DELETE | `/v1/people/{id}`             | `person:manage` | If-Match | Archive person                         |
-| GET    | `/v1/people/{id}/assignments` | `person:read`   | -        | What is checked out to a person        |
-| GET    | `/v1/people/{id}/history`     | `person:read`   | -        | Chain of custody of a person           |
-| POST   | `/v1/people/{id}/link-user`   | `user:manage`   | -        | Link a person to a login account       |
-| DELETE | `/v1/people/{id}/link-user`   | `user:manage`   | -        | Unlink a person from its login account |
+| Method | Path                          | Permission            | Requires | Purpose                                              |
+| ------ | ----------------------------- | --------------------- | -------- | ---------------------------------------------------- |
+| GET    | `/v1/people`                  | `person:read`         | -        | List people                                          |
+| POST   | `/v1/people`                  | `person:manage`       | -        | Create person                                        |
+| GET    | `/v1/people/{id}`             | `person:read`         | -        | Get person                                           |
+| PATCH  | `/v1/people/{id}`             | `person:manage`       | If-Match | Update person                                        |
+| DELETE | `/v1/people/{id}`             | `person:manage`       | If-Match | Archive person                                       |
+| GET    | `/v1/people/{id}/assignments` | `person:read`         | -        | What is checked out to a person                      |
+| POST   | `/v1/people/{id}/erase`       | `organisation:manage` | -        | Erase a person without a login (DPDP / GDPR erasure) |
+| GET    | `/v1/people/{id}/history`     | `person:read`         | -        | Chain of custody of a person                         |
+| POST   | `/v1/people/{id}/link-user`   | `user:manage`         | -        | Link a person to a login account                     |
+| DELETE | `/v1/people/{id}/link-user`   | `user:manage`         | -        | Unlink a person from its login account               |
 
 ### Departments
 
@@ -908,6 +909,8 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | GET    | `/v1/operator/operators`                                      | operator session (ED-58) | -        | Operator accounts                                  |
 | GET    | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | List organisations (aggregate counts only)         |
 | POST   | `/v1/operator/organisations`                                  | operator session (ED-58) | -        | Create an organisation and invite its first owner  |
+| POST   | `/v1/operator/organisations/{id}/cancel`                      | operator session (ED-58) | -        | Cancel an organisation (purged after the window)   |
+| PUT    | `/v1/operator/organisations/{id}/legal-hold`                  | operator session (ED-58) | -        | Put an organisation on legal hold, or lift it      |
 | POST   | `/v1/operator/organisations/{id}/payments/{paymentId}/refund` | operator session (ED-58) | -        | Refund a payment (Refund... action)                |
 | GET    | `/v1/operator/organisations/{id}/plan`                        | operator session (ED-58) | -        | An organisation's plan settings                    |
 | PUT    | `/v1/operator/organisations/{id}/plan`                        | operator session (ED-58) | -        | Set an organisation's plan (Plan action)           |
@@ -915,6 +918,7 @@ Operator console (M4-TOPS-01, ED-58): our own staff sign in separately (never a 
 | POST   | `/v1/operator/organisations/{id}/resend-invitation`           | operator session (ED-58) | -        | Resend the first owner's invitation                |
 | POST   | `/v1/operator/organisations/{id}/support-sessions`            | operator session (ED-58) | -        | Start a support session                            |
 | POST   | `/v1/operator/organisations/{id}/suspend`                     | operator session (ED-58) | -        | Suspend an organisation                            |
+| POST   | `/v1/operator/organisations/{id}/undo-cancel`                 | operator session (ED-58) | -        | Undo the cancellation of an organisation           |
 | GET    | `/v1/operator/organisations/{id}/usage`                       | operator session (ED-58) | -        | An organisation's usage and errors                 |
 | GET    | `/v1/operator/payment-providers`                              | operator session (ED-58) | -        | Payment providers                                  |
 | POST   | `/v1/operator/payment-providers`                              | operator session (ED-58) | -        | Add a payment provider                             |

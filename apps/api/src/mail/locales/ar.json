@@ -33,7 +33,8 @@
   "auth.new-login.detail.device": "الجهاز: {userAgent}",
   "auth.new-login.detail.location": "الموقع التقريبي: {location}",
   "auth.new-login.warning": "إذا كنت أنت من سجّل الدخول، فلا داعي لأي إجراء. وإلا، فغيّر كلمة المرور وراجع جلساتك النشطة.",
-  "auth.new-login.cta": "مراجعة الجلسات النشطة",
+  "auth.new-login.device.browser-on-os": "{browser} على {os}",
+  "auth.new-login.cta.not-me": "لم أكن أنا: تأمين حسابي",
   "auth.account-deletion.subject": "جارٍ حذف حسابك في {product} لدى {tenantName}",
   "auth.account-deletion.preheader": "ستُمحى بياناتك الشخصية في {eraseOn}.",
   "auth.account-deletion.intro": "طلبت منا حذف حسابك في {product} لدى {tenantName}. تم إيقاف الحساب: لقد سُجّل خروجك من جميع الأجهزة ولم يعد بإمكانك تسجيل الدخول.",
@@ -107,5 +108,11 @@
   "billing.credit-note.body": "أصدرنا الإشعار الدائن رقم {number} بمبلغ {amount} مقابل عملية استرداد. يصل المبلغ المسترد إلى حسابك خلال 5-7 أيام عمل. فواتيرك وإشعاراتك الدائنة متاحة في الإعدادات > الخطة والفوترة > الفواتير.",
   "billing.unfinished.title": "ألغينا اشتراكك في {product}",
   "billing.unfinished.body.refunded": "دفعت مقابل خطة {plan} في {day}، لكن المؤسسة لم تُنشأ قط. ألغينا الاشتراك واسترددنا المبلغ بالكامل؛ وسيظهر في حسابك المصرفي خلال 5-7 أيام عمل. سيصلك إشعار دائن عبر البريد الإلكتروني. للبدء من جديد، أنشئ حسابًا مرة أخرى.",
-  "billing.unfinished.body.manual": "دفعت مقابل خطة {plan} في {day}، لكن المؤسسة لم تُنشأ قط. ألغينا الاشتراك وسنسترد المبلغ بالكامل خلال بضعة أيام عمل. للبدء من جديد، أنشئ حسابًا مرة أخرى."
+  "billing.unfinished.body.manual": "دفعت مقابل خطة {plan} في {day}، لكن المؤسسة لم تُنشأ قط. ألغينا الاشتراك وسنسترد المبلغ بالكامل خلال بضعة أيام عمل. للبدء من جديد، أنشئ حسابًا مرة أخرى.",
+  "lifecycle.cancelled.title": "تم إلغاء {organisation}",
+  "lifecycle.cancelled.body": "تم إلغاء مؤسستك {organisation} على {product} في {cancelledOn}. لم يعد بإمكان أحد تسجيل الدخول إليها، ولن يتغير فيها شيء. تُحفظ بياناتها حتى {purgeOn}. في ذلك اليوم يُحذف كل ما فيها نهائيًا: الأصول والأشخاص والسجل والملفات وتسجيلات الدخول.",
+  "lifecycle.purge-soon.title": "ستُحذف {organisation} في {purgeOn}",
+  "lifecycle.purge-soon.body": "تم إلغاء مؤسستك {organisation} على {product} في {cancelledOn}. في {purgeOn} يُحذف كل ما فيها نهائيًا: الأصول والأشخاص والسجل والملفات وتسجيلات الدخول. بعد ذلك اليوم لا يمكن استعادتها.",
+  "lifecycle.export": "للحصول على نسخة كاملة من بياناتك قبل {purgeOn}، راسل {supportEmail}. نرسل إليك الأرشيف نفسه الذي ينشئه الإعدادات > تصدير البيانات: جدول بيانات لكل نوع من السجلات وجميع ملفاتك المخزنة.",
+  "lifecycle.mistake": "إذا كان الإلغاء خطأً، فراسل {supportEmail} قبل {purgeOn}. عندها يمكن استعادة مؤسستك كما كانت."
 }

@@ -1678,6 +1678,7 @@
     },
     "scanInfected": "Se encontró un virus en este archivo, por lo que se rechazó.",
     "scanInfectedNamed": "Se encontró un virus en este archivo ({name}), por lo que se rechazó.",
+    "removedOverStorage": "Este archivo se eliminó el {date}: la organización superó el almacenamiento de archivos de su plan durante 12 meses.",
     "scanUncheckable": "No se pudo revisar este archivo hasta el final (demasiado anidado, demasiadas partes, demasiado grande o cifrado), así que se rechazó.",
     "scanError": "No se pudo analizar este archivo, por lo que no se puede usar.",
     "scanErrorNamed": "No se pudo analizar este archivo ({reason}), por lo que no se puede usar.",
@@ -2589,7 +2590,8 @@
       "asset_warranty_expiring": "Garantía por vencer",
       "plan_payment_failed": "Error en el pago del plan",
       "plan_audit_retention_reduced": "Conservación del registro de auditoría reducida",
-      "plan_storage_over_limit": "Almacenamiento de archivos por encima del plan"
+      "plan_storage_over_limit": "Almacenamiento de archivos por encima del plan",
+      "plan_storage_cleanup_warning": "Archivos más antiguos que se eliminarán"
     }
   },
   "savedViews": {
@@ -4213,12 +4215,41 @@
         "suspend": "Suspender",
         "suspendItem": "Suspender...",
         "reactivate": "Reactivar",
-        "reactivateItem": "Reactivar..."
+        "reactivateItem": "Reactivar...",
+        "cancelItem": "Cancelar organización...",
+        "undoCancelItem": "Deshacer cancelación...",
+        "legalHoldItem": "Retención legal...",
+        "liftHoldItem": "Levantar retención legal..."
       },
       "resent": "Invitación reenviada a {email}.",
       "created": "Organización \"{name}\" creada. Se ha invitado al propietario.",
       "suspended": "\"{name}\" está suspendida.",
       "reactivated": "\"{name}\" vuelve a estar activa.",
+      "lifecycle": {
+        "cancelledUntil": "Cancelada: se elimina el {date}",
+        "cancelledHeld": "Cancelada: no se elimina mientras esté en retención legal",
+        "legalHold": "Retención legal",
+        "cancelled": "\"{name}\" está cancelada. Sus datos se eliminan el {date}.",
+        "undone": "Se deshizo la cancelación de \"{name}\".",
+        "held": "\"{name}\" está en retención legal.",
+        "released": "Se levantó la retención legal de \"{name}\".",
+        "cancelTitle": "¿Cancelar {name}?",
+        "cancelDescription": "Nadie podrá iniciar sesión y sus tareas programadas se detienen, como en una suspensión. Sus administradores reciben un correo con la fecha de eliminación y cómo pedir una exportación de datos. Tras el periodo de conservación se eliminan definitivamente todos sus datos y archivos. Hasta entonces puede deshacer la cancelación.",
+        "cancelConfirm": "Cancelar organización",
+        "retentionDays": "Días hasta la eliminación",
+        "retentionDaysHint": "Entre 7 y 365. Vacío: {days} días.",
+        "retentionDaysInvalid": "Introduzca un número de días entre 7 y 365.",
+        "reasonRequired": "Introduzca un motivo.",
+        "undoTitle": "¿Deshacer la cancelación de {name}?",
+        "undoDescription": "Se anula la eliminación. La organización vuelve al estado que tenía antes: activa o todavía suspendida.",
+        "undoConfirm": "Deshacer cancelación",
+        "holdTitle": "¿Poner {name} en retención legal?",
+        "holdDescription": "Mientras esté en retención legal no se elimina nada de la organización: ni por la eliminación tras una cancelación, ni por tenant:purge, ni por la limpieza de almacenamiento.",
+        "holdConfirm": "Poner en retención legal",
+        "releaseTitle": "¿Levantar la retención legal de {name}?",
+        "releaseDescription": "Una organización cancelada cuya fecha de eliminación ya pasó se elimina en la siguiente ejecución diaria.",
+        "releaseConfirm": "Levantar retención legal"
+      },
       "create": {
         "title": "Nueva organización",
         "description": "Crea la organización y envía a su primer propietario una invitación por correo electrónico.",
@@ -4282,6 +4313,10 @@
         "organisation_resend_invitation": "Reenvió la invitación al propietario",
         "organisation_suspend": "Suspendió una organización",
         "organisation_reactivate": "Reactivó una organización",
+        "organisation_cancel": "Canceló una organización",
+        "organisation_cancel_undone": "Deshizo la cancelación de una organización",
+        "organisation_legal_hold": "Cambió la retención legal",
+        "organisation_purge_notice": "Envió el último aviso antes de la eliminación",
         "organisation_api_limit_set": "Cambió el límite de solicitudes de la API",
         "signup_free_approved": "Aprobó una segunda organización Free",
         "organisation_plan_set": "Cambió el plan",
@@ -4313,6 +4348,7 @@
         "person_erased": "Borró a una persona",
         "retention_partitions_dropped": "Eliminó particiones de auditoría antiguas",
         "retention_audit_purged": "Eliminó entradas de auditoría caducadas",
+        "retention_records_purged": "Eliminó registros caducados (sesiones, eventos, notificaciones)",
         "organisation_usage_viewed": "Consultó el uso de una organización"
       },
       "actionGroups": {
@@ -6666,6 +6702,8 @@
       "storage_at_limit": "Su plan incluye {limit} de archivos. Elimine archivos o cambie a un plan superior.",
       "storage_over_limit": "Por encima del almacenamiento de archivos de su plan desde el {date}: {used} de los {limit} que incluye el plan {plan}. No se elimina nada, pero no se pueden subir archivos nuevos. Elimine archivos o cambie a un plan superior.",
       "storage_over_limit_short": "Su organización supera el almacenamiento de archivos de su plan desde el {date}. No se pueden subir archivos nuevos. Pida a un administrador que elimine archivos o cambie a un plan superior.",
+      "storage_cleanup": "Por encima del almacenamiento de archivos de su plan desde el {date}: {used} de los {limit} que incluye el plan {plan}. A partir del {cleanup} se eliminan los archivos más antiguos hasta que la organización quede dentro del límite; antes se hace una exportación de datos. Elimine archivos o mejore el plan antes de esa fecha.",
+      "storage_cleanup_short": "Su organización supera el almacenamiento de archivos de su plan desde el {date}. A partir del {cleanup} se eliminan sus archivos más antiguos. Pida a un administrador que elimine archivos o mejore el plan.",
       "audit_retention_reducing_one": "A partir del {date}, su plan {plan} conserva el registro de auditoría durante {count} mes; las entradas más antiguas se eliminarán entonces.",
       "audit_retention_reducing_many": "A partir del {date}, su plan {plan} conserva el registro de auditoría durante {count} de meses; las entradas más antiguas se eliminarán entonces.",
       "audit_retention_reducing_other": "A partir del {date}, su plan {plan} conserva el registro de auditoría durante {count} meses; las entradas más antiguas se eliminarán entonces.",
@@ -6727,6 +6765,8 @@
     "closedTitle": "El registro está cerrado",
     "closed": "El registro está cerrado. Pídanos que creemos su organización.",
     "loadFailed": "No pudimos cargar el formulario de registro. Vuelva a intentarlo en un momento.",
+    "acceptTerms": "Acepto los {terms} y la {privacy}",
+    "acceptTermsRequired": "Acepte los Términos del servicio y la Política de privacidad para registrarse.",
     "linkPassword": {
       "title": "Introduzca su contraseña",
       "description": "Su correo electrónico {email} está confirmado. Para proteger su cuenta, introduzca la contraseña que eligió al registrarse.",
@@ -7328,6 +7368,10 @@
       "admin": "Usted es Administrador: concede y revoca el acceso de soporte en Configuración.",
       "openSettings": "Abrir Configuración > Acceso de soporte",
       "notAdmin": "Solo un Administrador puede concederlo: si el soporte se lo pide, consulte a su Administrador."
+    },
+    "legal": {
+      "title": "Términos y privacidad",
+      "text": "Los términos que aceptó y cómo tratamos los datos personales, en nuestro sitio web."
     }
   },
   "timeZone": {
@@ -7517,5 +7561,32 @@
     "numberDecimals_many": "Use como máximo {count} decimales.",
     "numberDecimals_other": "Use como máximo {count} decimales.",
     "numberNoDecimals": "Introduzca un número entero."
+  },
+  "legal": {
+    "terms": "Términos del servicio",
+    "privacy": "Política de privacidad",
+    "newTab": "(se abre en una pestaña nueva)",
+    "menuItem": "Términos y privacidad"
+  },
+  "personErase": {
+    "action": "Borrar",
+    "title": "¿Borrar a {name}?",
+    "description": "Borrar elimina para siempre los datos personales de esta persona, por ejemplo cuando lo pide. Se hace en unos minutos.",
+    "removedTitle": "Se elimina",
+    "removed": {
+      "details": "Su nombre, correo, teléfono, número de empleado, cargo y notas",
+      "photo": "Su foto y los archivos adjuntos",
+      "exports": "Las exportaciones completas de datos de la organización que la contienen"
+    },
+    "keptTitle": "Se conserva, sin su nombre",
+    "kept": {
+      "record": "El registro, mostrado como «Persona borrada», con los activos que aún tiene",
+      "history": "El historial de activos y el registro de auditoría, que muestran «Persona borrada»"
+    },
+    "final": "No se puede deshacer. Una persona con inicio de sesión se borra eliminando su cuenta en Configuración > Usuarios.",
+    "confirm": "Entiendo que los datos personales de {name} se borran para siempre",
+    "submit": "Borrar persona",
+    "scheduled": "Se está borrando a {name}",
+    "scheduledDetail": "Sus datos personales se eliminan en unos minutos."
   }
 }

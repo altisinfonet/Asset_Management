@@ -6,6 +6,8 @@ export {
   httpRequests,
   jobDuration,
   jobsProcessed,
+  observeOrganisationLifecycle,
+  observeStorageCleanup,
   onScrape,
   outboxEvents,
   registry,

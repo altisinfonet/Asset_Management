@@ -153,6 +153,33 @@ export const operatorApi = {
     return data as OperatorOrganisation;
   },
 
+  /** Cancel organisation... (M6-TOPS-02, ED-94): refused like a suspension, purged after the window. */
+  async cancel(id: string, reason: string, retentionDays?: number): Promise<OperatorOrganisation> {
+    const { data } = await http().POST('/v1/operator/organisations/{id}/cancel', {
+      params: { path: { id } },
+      body: retentionDays ? { reason, retention_days: retentionDays } : { reason },
+    });
+    return data as OperatorOrganisation;
+  },
+
+  /** Undo cancel...: the purge is called off, the organisation goes back to its earlier status. */
+  async undoCancel(id: string, reason?: string): Promise<OperatorOrganisation> {
+    const { data } = await http().POST('/v1/operator/organisations/{id}/undo-cancel', {
+      params: { path: { id } },
+      body: reason ? { reason } : {},
+    });
+    return data as OperatorOrganisation;
+  },
+
+  /** Legal hold... (ED-94): nothing of the organisation is purged or cleaned up while it is on hold. */
+  async legalHold(id: string, hold: boolean, reason?: string): Promise<OperatorOrganisation> {
+    const { data } = await http().PUT('/v1/operator/organisations/{id}/legal-hold', {
+      params: { path: { id } },
+      body: reason ? { hold, reason } : { hold },
+    });
+    return data as OperatorOrganisation;
+  },
+
   /** The Plan action (M6-BILL-05, ED-77): the organisation's plan settings. */
   async plan(id: string, signal?: AbortSignal): Promise<OperatorPlanDetail> {
     const { data } = await http().GET('/v1/operator/organisations/{id}/plan', {

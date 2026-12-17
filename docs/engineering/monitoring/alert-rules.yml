@@ -157,6 +157,24 @@ groups:
           summary: 'Mail is failing (sign-in codes, invitations and password resets depend on it)'
           runbook: docs/engineering/runbooks/mail-not-sent.md
 
+      # M6-TOPS-02 (ED-94): a cancelled organisation could not be purged (or its last notice not mailed); the job tries
+      # again the next day, but somebody should look (the organisation stays refused everywhere meanwhile).
+      - alert: OrganisationPurgeFailed
+        expr: sum(increase(organisation_lifecycle_total{result="failed"}[1d])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'The organisation lifecycle job could not mail a last notice or purge an organisation in the last day'
+          runbook: docs/engineering/runbooks/organisation-lifecycle.md
+
+      # M6-TOPS-05 (ED-94): the storage clean-up stopped for an organisation that is still over its limit because only
+      # files that are never removed are left (open repairs, unfinished stocktakes, open check-outs, recent files).
+      - alert: StorageCleanupBlocked
+        expr: sum(increase(storage_cleanup_total{result="blocked"}[1d])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'The storage clean-up is blocked for an organisation still over its plan (only protected files left)'
+          runbook: docs/engineering/runbooks/organisation-lifecycle.md
+
   - name: assettracker-payments
     rules:
       # Provider webhooks: a refused signature is 401/403, a handler failure 5xx. Providers retry, so a short burst

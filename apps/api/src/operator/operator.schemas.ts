@@ -135,6 +135,28 @@ export const statusChangeSchema = z
   .transform((v) => v ?? {});
 export type StatusChangeBody = z.infer<typeof statusChangeSchema>;
 
+/** M6-TOPS-02 (ED-94): Cancel organisation. A reason is required (the operator audit and the record of why). */
+export const cancelOrganisationSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(500),
+    retention_days: z.number().int().min(7).max(365).optional(),
+  })
+  .strict();
+export type CancelOrganisationBody = z.infer<typeof cancelOrganisationSchema>;
+
+/** M6-TOPS-02 (ED-94): a legal hold on (with its reason) or off. */
+export const legalHoldSchema = z
+  .object({
+    hold: z.boolean(),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict()
+  .refine((v) => !v.hold || v.reason !== undefined, {
+    message: 'A legal hold needs a reason.',
+    path: ['reason'],
+  });
+export type LegalHoldBody = z.infer<typeof legalHoldSchema>;
+
 export const organisationIdParam = z.object({ id: z.uuid() });
 
 /** A comma-separated list (`status=active,suspended`; a repeated parameter works too) of known values. */

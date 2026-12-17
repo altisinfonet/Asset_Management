@@ -683,6 +683,17 @@ export const peopleApi = {
     });
     return versioned(data as Person, `/v1/people/${id}`);
   },
+  /**
+   * Erase a person without a login (0.8.5, lawyer brief F-8; Administrators only): `202`, the erasure runs within
+   * minutes (the same as `person:erase`): their name, contact details, notes and photo go, the record stays as
+   * "Erased person" with its history. A person with a login answers `409` (delete the account instead).
+   */
+  async erase(id: string, etag?: string): Promise<{ status: 'scheduled'; requested_at: string }> {
+    const { data } = await http().POST('/v1/people/{id}/erase', {
+      params: { path: { id }, ...(etag ? { header: { 'If-Match': etag } } : {}) },
+    });
+    return data as { status: 'scheduled'; requested_at: string };
+  },
   /** Remove the login from the person; the login gets a new empty person record. */
   async unlinkUser(id: string, etag?: string): Promise<Versioned<Person>> {
     const { data } = await http().DELETE('/v1/people/{id}/link-user', {

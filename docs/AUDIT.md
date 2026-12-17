@@ -6423,6 +6423,98 @@ section 6b (DIO-01..07).
 - **Verification:** documentation only (no code, no migration); `pnpm format:check` clean (`/docs` is outside
   Prettier's scope); every relative link in the six files resolves.
 
+### B.121 Privacy fixes from the lawyer's pack: retention periods, Terms acceptance, erasure from the web app, the New sign-in email - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (founder): fix the product gaps F-1, F-2, F-3, F-6, F-7, F-8 and F-9 of
+  [lawyer-brief.md](legal/lawyer-brief.md), each claim checked in the code first; periods as proposals for the lawyer.
+- **Checked before changing:** every F-item held at `647f585b`: no expiry for `identity.session`, `security_event`,
+  `operator_session`, `operator_audit`, `app.notification`, `app.support_request`; the sign-up sweep was the 1 % inline
+  call in `SignupService.signUp`; `person-erasure.ts` never touched `tenant_plan.signup_email`; `auth.new-login` had a
+  template and no caller; no Administrator route to erase a person; `POST /v1/signup` had no acceptance field. No
+  legal hold exists in the code; invoices and credit notes are never deleted (unchanged).
+- **Built** (ED-93, migration 0880, expand-only, FORCE RLS on the new tenant table `app.person_erasure`):
+  `retention/record-retention.ts` (daily in the partition job and `cli retention:run`, as `app_retention`, batched,
+  each batch audited as `operator.retention.records_purged`, idempotent; the operator audit's purge, erasure and
+  billing rows kept); the scheduled sign-up sweep (secrets cleared a day after expiry, rows after 30 days; the inline
+  sweep removed); `accept_terms` on sign-up (422 without it; time and `LEGAL_TERMS_VERSION` on the sign-up and the
+  login; in the data export); the web sign-up checkbox and the Terms/Privacy links (sign-in page, Help, account menu);
+  `POST /v1/people/{id}/erase` and the person page's Erase dialog (Administrators; the scheduler's
+  `person.erasure-requested` job and the hourly run erase with the `person:erase` code; refused for a login, an API
+  key, the operator-only cases); erasure clears `tenant_plan.signup_email`, `tenant_overview.owner_email`, the
+  sign-ups and organisation-less security events of the address; the New sign-in email (`new-device.service.ts`:
+  device cookie `__Host-at_device` or the phone's device id, hashed; 90 days; not the first sign-in or support
+  sessions; 3 an hour; mail texts in six languages). Request logs: [runbook](engineering/runbooks/request-log-retention.md).
+- **Also fixed:** `test/operator/support-requests.e2e.test.ts` replayed migration 0700's backfill over every
+  organisation of the shared database, re-copying the console copies of a person `support-request-erasure.e2e.test.ts`
+  had just erased (a race between files, 2 of 3 full runs here); the replay now covers its own organisation only.
+- **Verification** (fresh PostgreSQL 18, PgBouncer 1.26, Mailpit; compose project `atgaps`):
+  - migrations twice (second a no-op); `schema:lint` OK (0 violations, role audit OK); migration classifier OK (0880
+    expand, one index without CONCURRENTLY marked compatible); `db:pull` reproduces `schema.prisma`;
+  - contract: `gen.mjs`, `gen-api-md`, the api-client and `gen-dev-docs` in `--check` mode up to date (370
+    operations), `ui-api-parity` 338 actions, 0 problems; `i18n-check` 0 problems in every set; `rtl-check` clean;
+  - `pnpm turbo run lint typecheck test build --concurrency=2`: 32 of 32 tasks (api 1264 unit tests, web 1677, site
+    199); `pnpm format:check` clean;
+  - API e2e on a fresh database, direct: 131 files, 1362 of 1362 passed; through PgBouncer: 1362 of 1362 passed;
+    `assert-no-skips`: none skipped in either; the new `test/retention/privacy-gaps.e2e.test.ts` proves the periods (two batches of
+    two, kept actions, idempotent second run), the erase endpoint (403 API key and Viewer, 409 login, 404 other
+    organisation, 202 twice, the run, 409 after), that no text or JSON column of `app` or `identity` holds the erased
+    address outside the audit log and the billing tables, and the New sign-in email (none at the first sign-in or the
+    same browser, mailed for a new browser and a phone, the fourth in an hour not);
+  - web mock Playwright: 244 tests of the sign-up, sign-in, people, help, shell, accessibility, CSP, languages and RTL
+    specs passed (port 44090).
+- **Not verified:** the real Cloud log rotation (no server yet); the scheduler's job end to end in a running stack
+  (the job handler calls the same function the e2e test calls); a real phone (the mobile path is covered by the e2e
+  test through the API); the retention run's duration at scale (about 7 ms per organisation here: about 70 s a day at
+  10,000 organisations).
+
+### B.122 Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan, off by default - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (M6-TOPS-02, M6-TOPS-05): a cancelled state with a purge after a window, undo, legal hold, a tombstone and
+  mails to the Administrators; the storage clean-up of ED-81 built exactly to the backlog and switched off.
+- **Built** ([ED-94](engineering/decisions.md#ed-94-cancelling-an-organisation-purge-after-a-window-legal-hold-tombstone-and-the-storage-clean-up-after-12-months-over-the-plan)):
+  1. **Migrations** `0890_organisation_lifecycle.sql` (`identity.tenant_lifecycle`: cancelled at, purge after, reason,
+     earlier status, last notice, legal hold; `identity.tenant_tombstone`: tenant id, hashes of slug and name, counts,
+     dates, no personal data) and `0895_storage_cleanup.sql` (the clean-up state on `app.plan_usage`; `removed_at` and
+     `removed_reason` on `app.attachment`; the check `attachment_purged_needs_archive` relaxed with `NOT VALID` and a
+     `-- compatible:` marker). Expand-only; the classifier OK; `prisma db:pull` reproduces `schema.prisma`; the role
+     audit has the new grants both ways (operator, retention, app_user reads only `tenant_id` and `legal_hold`).
+  2. **Cancel** = the directory status `suspended` plus a lifecycle row, so sign-in and every API call are refused as
+     for a suspension (`403 tenant-inactive`); data kept. Operator API: `POST .../cancel` (reason required, days 7-365,
+     default `ORGANISATION_CANCEL_RETENTION_DAYS=30`), `POST .../undo-cancel` (back to the earlier status), `PUT
+     .../legal-hold`; Reactivate answers `409` for a cancelled organisation. Each action is in the operator audit.
+     Console: Cancel organisation..., Undo cancel..., Legal hold... / Lift legal hold..., the deletion day and a Legal
+     hold badge on the row.
+  3. **Daily job** `tenant.lifecycle` (scheduler): the last notice `ORGANISATION_PURGE_NOTICE_DAYS=7` before
+     the purge (a late notice moves the purge day so that it always has 7 days; a failed mail is retried the next
+     day), then the purge through the existing `purgeTenant` with the tombstone in the same transaction. Never a
+     non-cancelled organisation, never one on legal hold (`purgeTenant` and `tenant:purge` refuse it too). Mails at
+     cancellation and at the last notice, in the 6 languages; the export after a cancellation is made by support
+     (`tenant:export`, the runbook).
+  4. **Storage clean-up** (`STORAGE_CLEANUP_ENABLED=false` by default: nothing is warned about or removed): the pure
+     `decideCleanup` and a daily step per organisation over its limit for 12 months: warnings 30 and 7 days before
+     (in the app and by mail; a missed warning moves the day), a full data export started at the first warning and
+     its expiry extended, removal only after that export succeeded, the oldest files first down to the limit, one
+     file per short transaction (object deleted first, then the row marked; a crash resumes). Never removed: files of
+     an open repair, an in-progress stocktake, an open assignment signature, an import not finished yet, files uploaded in the
+     last 30 days; Enterprise/invoiced, legal hold and cancelled organisations are skipped. Removed files stay listed with
+     "Removed (over the storage limit)". A blocked clean-up (only protected files left) is audited once and retried
+     daily. Plan banner, contract fields `storage_cleanup_on` and `Attachment.removed`.
+  5. **Observability:** two metrics and two alert rules (28 rules; promtool check and rule tests pass).
+- **Contract:** 372 operations (3 new), regenerated `openapi.yaml`, `docs/API.md`, the developer docs and the Postman
+  collection, the api-client and the UI-API parity manifest (340 web actions).
+- **Not verified:** the MinIO and ClamAV variants of the file tests (not set up on this stack); the mails by eye in a
+  mail client (only their text in tests); the jobs under the real scheduler and worker processes (the e2e calls the
+  job functions); the phone app does not mark a removed file yet (the web app does).
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2`: 32/32 (API unit 98 files, 1259 tests,
+  with the new `decide.test.ts`; web unit 165 files, 1675 tests; `imports.test.tsx` timed out once at 15 s on the
+  loaded machine and passed on the rerun, not touched here); the full API e2e on a fresh PostgreSQL 18, direct and
+  through PgBouncer: **1367/1367 each, 0 skipped** (`assert-no-skips.mjs`), with the new
+  `test/operator/organisation-lifecycle.e2e.test.ts` and `test/billing/storage-cleanup.e2e.test.ts`; web mock
+  Playwright of the operator, files, plans, suspended-organisation and CSP specs: 89 passed (a new cancel / legal
+  hold / undo test); the migration classifier OK; `prisma db:pull` reproduces `schema.prisma`; contract, API.md,
+  developer docs and UI-API parity current; `i18n-check` 0 problems, `rtl-check` OK; promtool check and rule tests
+  pass; `format:check` clean.
+
 ### B.124 Usage and errors per organisation in the operator console (M6-TOPS-03) - 2026-12-17 (unreleased, in 0.8.5)
 
 - **Asked** (founder's product gaps): find noisy organisations without reading logs: requests, 4xx, 5xx and 429 apart,

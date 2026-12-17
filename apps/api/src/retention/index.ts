@@ -21,11 +21,21 @@ export {
   type PartitionRetention,
 } from './partitions.js';
 export {
+  KEPT_OPERATOR_AUDIT_ACTIONS,
+  KEPT_OPERATOR_AUDIT_PREFIX,
+  monthsBefore,
+  purgeExpiredRecords,
+  recordCutoffs,
+  type RecordPurge,
+  type RecordRetention,
+} from './record-retention.js';
+export {
   ERASED_NAME,
   ERASED_SUPPORT_MESSAGE,
   eraseDeletedAccount,
   eraseDueAccounts,
   erasePerson,
+  eraseRequestedPeople,
   erasedEmail,
   type ErasePersonResult,
 } from './person-erasure.js';
@@ -33,5 +43,7 @@ export {
   IDENTITY_TENANT_TABLES,
   purgeTenant,
   tenantObjectKeys,
+  tombstoneHash,
   type PurgeTenantResult,
 } from './tenant-purge.js';
+export { recordRetentionOf } from './record-retention-config.js';

@@ -10,10 +10,35 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.5) - Security hardening, usage per organisation
+## Unreleased (in 0.8.5) - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, usage per organisation
 
-370 operations (one added). All changes are additive.
+374 operations (5 added: one for erasing a person, 4 in the operator console). Additive only.
 
+- **Added:** `POST /v1/people/{id}/erase` (`erasePerson`, `organisation:manage`, signed-in Administrators only: an API
+  key is `403`): erases a person without a login, the same as the operators' `person:erase`. Answers `202` with
+  `{ "status": "scheduled", "requested_at": ... }`; the erasure runs within minutes (asking again answers the same).
+  `409 conflict` for a person with a login (delete the account instead), a person already erased, or while a full data
+  export is being made. `If-Match` is optional.
+- **Changed (sign-up):** `POST /v1/signup` requires `accept_terms: true` (the person agreed to the Terms of Service and
+  the Privacy policy); without it the answer is `422 validation` with the pointer `/accept_terms`. The acceptance time
+  and version are kept on the login and are in the data export's `users` file (`terms_accepted_at`, `terms_version`).
+  The public sign-up form is the only caller; a script that signs up must send the field.
+- **Changed (sign-in):** `POST /v1/auth/login` and `POST /v1/auth/mfa/verify` may set a second cookie,
+  `__Host-at_device` (`at_device` without HTTPS), that recognises the browser for the "New sign-in" email. A sign-in
+  from a new browser or phone (not seen for the login in 90 days) emails the person; nothing in the answers changed.
+- **Added:** the operator audit action `operator.retention.records_purged` (`OperatorAuditEvent.action`).
+- **Added (operator console, ED-94):** `POST /v1/operator/organisations/{id}/cancel` (reason required,
+  `retention_days` 7-365), `POST /v1/operator/organisations/{id}/undo-cancel` and
+  `PUT /v1/operator/organisations/{id}/legal-hold`; `OperatorOrganisation` gains `cancellation` and `legal_hold`
+  (nullable); four operator audit actions (`operator.organisation.cancel`, `.cancel_undone`, `.legal_hold`,
+  `.purge_notice`). `POST .../reactivate` of a cancelled organisation is `409`.
+- **Changed:** a cancelled organisation answers like a suspended one: `403 tenant-inactive` on sign-in and on every
+  request of its sessions, phone tokens and API keys, until the cancellation is undone or the organisation is deleted.
+- **Added (ED-94, the storage clean-up, off unless the server switches it on):** `Attachment.removed`
+  (`{ at, reason: "over_storage" }` or `null`): the stored file was removed because the organisation stayed over its
+  plan's file storage for 12 months; the record stays, `download_url` and `thumbnail_url` are `null`.
+  `GET /v1/plan` gains `storage_cleanup_on` (date or `null`). A new notification type
+  `plan.storage_cleanup_warning`.
 - **Added:** `GET /v1/operator/organisations/{id}/usage` (operator console only): one organisation's usage over
   `range` `24h`, `7d` (default), `30d`, `90d` or `13m`: totals, a series by hour or day, the 10 slowest route
   patterns, jobs per queue, import and export runs and its size; audited as `operator.organisation.usage_viewed` (a new
@@ -21,7 +46,6 @@ release on; earlier entries are listed for completeness.
 - **Added:** `GET /v1/operator/organisations`: an optional `usage` object on each item (24 h and 7 d requests, 4xx,
   5xx, 429 and p95), the `usage` filter (`server_errors`, `client_errors`, `throttled`, `active`, `idle`; a comma
   list) and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`, `p95_7d` (each with `-`).
-
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to
   answer `500` where the value reached the database.

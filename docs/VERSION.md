@@ -44,9 +44,53 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, usage views in the operator console
 
 ### Added
+
+- **Privacy fixes from the lawyer's pack** (ED-93, AUDIT B.121, migration 0880; lawyer brief F-1, F-2, F-3, F-6, F-7,
+  F-8, F-9):
+  - **Retention periods** for records kept forever until now, deleted by the daily retention job as the retention
+    role in batches, each batch in the operator audit (`operator.retention.records_purged`), and by
+    `cli retention:run`: ended sessions after 90 days (`RETENTION_SESSION_DAYS`), the security log after 12 months
+    (`RETENTION_SECURITY_EVENT_MONTHS`), the operator audit after 24 months except its purge, erasure and billing
+    records (`RETENTION_OPERATOR_AUDIT_MONTHS`), notifications after 12 months (`RETENTION_NOTIFICATION_MONTHS`),
+    Contact support messages 24 months after their last change (`RETENTION_SUPPORT_REQUEST_MONTHS`), ended sign-ups
+    after 30 days (`RETENTION_SIGNUP_DAYS`; a scheduled sweep replaces the 1-in-100 sweep at sign-up). Every period
+    is a proposal to confirm with the lawyer. The Cloud keeps request logs 30 days
+    ([runbook](engineering/runbooks/request-log-retention.md)).
+  - **Terms of Service and Privacy policy at sign-up**: a required checkbox with links to the website; the API refuses
+    a sign-up without it (`422`) and keeps the time and the version (`LEGAL_TERMS_VERSION`) on the login, in the data
+    export. The sign-in page, the Help page (Terms and privacy) and the account menu link both texts.
+  - **Erase a person without a login** (Administrators, person page > Erase; `POST /v1/people/{id}/erase`): a
+    confirmation says what is removed and what stays as "Erased person"; the scheduler erases them within minutes,
+    exactly as `person:erase`, recorded in the audit log.
+  - **Erasure clears every copy of the address**: the organisation's sign-up email, the operator console's owner
+    address, the sign-ups and the security events naming it (the audit log's old values and billing records are kept
+    on purpose). A test searches every text and JSON column of the database for the address.
+  - **"New sign-in" email**: after a sign-in on the web or the phone from a device not seen for the person in 90 days
+    (`NEW_LOGIN_KNOWN_DEVICE_DAYS`), with the time, the device and a "This wasn't me" link, in the person's language;
+    never for the first sign-in of an account or support sessions, at most 3 an hour (`NEW_LOGIN_MAILS_PER_HOUR`). The
+    browser is recognised by a new cookie `__Host-at_device` (random, 400 days), the phone by its device id.
+- **Cancelling an organisation** (M6-TOPS-02, ED-94, AUDIT B.122; migration 0890; runbook
+  [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md)). Operator console > Organisations >
+  Actions: **Cancel organisation...** (reason required, 7-365 days until deletion, default 30,
+  `ORGANISATION_CANCEL_RETENTION_DAYS`), **Undo cancel...** (back to active, or still suspended) and **Legal hold...**;
+  all audited. A cancelled organisation is refused like a suspended one (`403 tenant-inactive`), its data kept; its
+  Administrators are emailed in their language at once and 7 days before (`ORGANISATION_PURGE_NOTICE_DAYS`) with the
+  day and how to ask support for their data (`tenant:export`). The scheduler's daily `tenant.lifecycle` job purges it
+  after the window (never before the last notice; a late notice moves the day) and writes a tombstone without personal
+  data (`identity.tenant_tombstone`, also by `tenant:purge`). A legal hold stops every deletion. Reactivate is refused
+  while cancelled. New metric `organisation_lifecycle_total`, alert `OrganisationPurgeFailed`.
+- **The storage clean-up after 12 months over the plan** (M6-TOPS-05, ED-94, AUDIT B.122; migration 0895), **switched
+  off** (`STORAGE_CLEANUP_ENABLED=false`) until the Terms of Service state it. Switched on: warnings 30 and 7 days
+  before (`plan.storage_cleanup_warning`, in the app and by mail, six languages; a late warning moves the day), a full
+  data export first, then the oldest files removed down to the limit, never further; never files of open repairs,
+  unfinished stocktakes or imports, signatures of open check-outs, files uploaded in the last 30 days, nor anything of
+  invoiced plans, a legal hold or a cancelled organisation; back under the limit resets it; a stopped removal resumes
+  without removing twice. The record stays ("This file was removed on ..."), each removal audited. The plan banner and
+  Settings > Plan and billing show the day (`storage_cleanup_on`); the monthly over-storage mail names it from month
+  11. New metric `storage_cleanup_total`, alert `StorageCleanupBlocked`.
 
 - **Usage and errors per organisation in the operator console** (M6-TOPS-03, ED-96, AUDIT B.124, migration 0940;
   [operator-console.md](engineering/operator-console.md) section 7b, [monitoring.md](engineering/monitoring.md)
@@ -91,7 +135,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   database size, WAL archiving); new gauges `dependency_up`, `jobs_oldest_ready_age_seconds`, `jobs_failed_last_hour`,
   `worker_last_job_completed_age_seconds`, `db_server_connections`, `db_size_bytes`,
   `db_wal_last_archived_timestamp_seconds`, `db_wal_archive_failures`.
-- **Alert rules and runbooks** (M6-MON-02): 26 Prometheus-format rules for Grafana Cloud
+- **Alert rules and runbooks** (M6-MON-02): 26 Prometheus-format rules (28 with ED-94's two) for Grafana Cloud
   (`docs/engineering/monitoring/alert-rules.yml`, checked and unit-tested with promtool) and runbooks in
   `docs/engineering/runbooks/` (service down, database full or slow, queue backed up, backup failed, backup and
   restore, a suspected leak between organisations, payment webhooks failing, mail not sent);
@@ -110,6 +154,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- `tenant:purge` refuses an organisation on legal hold and writes a tombstone (ED-94).
 - The api's database pool is **20** connections by default (`DB_POOL_MAX`, was 10): with 10 the api queued while
   PostgreSQL still had CPU left.
 - When the api cannot get a database connection in time it answers **`503` `unavailable` with `Retry-After: 5`**

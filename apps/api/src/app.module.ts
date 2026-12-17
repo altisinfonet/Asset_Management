@@ -36,6 +36,8 @@ import { StockModule } from './stock/index.js';
 import { StocktakesModule } from './stocktakes/index.js';
 import { SupportAccessModule } from './support-access/index.js';
 import { SupportModule } from './support/index.js';
+import { OrganisationLifecycleModule } from './organisation-lifecycle/index.js';
+import { StorageCleanupModule } from './storage-cleanup/index.js';
 import { TaggingModule } from './tagging/index.js';
 import { TenancyModule } from './tenancy/index.js';
 import { UsageModule } from './usage/index.js';
@@ -112,6 +114,9 @@ export class AppModule {
               SupportAccessModule,
               // M6: Help and support, the Contact support message (ED-83)
               SupportModule,
+              // M6: the organisation lifecycle (cancel, notice, purge) and the storage clean-up (ED-94)
+              OrganisationLifecycleModule,
+              StorageCleanupModule,
             ]
           : []),
         HealthModule,

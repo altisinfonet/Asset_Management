@@ -146,13 +146,21 @@ export function planWarningLines(
         lines.push({
           key,
           tone: 'warning',
+          // ED-94 (M6-TOPS-05): after 12 months over, the day the oldest files are removed
           text: t(
-            short ? 'plan.warnings.storage_over_limit_short' : 'plan.warnings.storage_over_limit',
+            plan.storage_cleanup_on
+              ? short
+                ? 'plan.warnings.storage_cleanup_short'
+                : 'plan.warnings.storage_cleanup'
+              : short
+                ? 'plan.warnings.storage_over_limit_short'
+                : 'plan.warnings.storage_over_limit',
             {
               used: plan.usage ? storageSize(plan.usage.storage_bytes, locale) : '',
               limit: limit === null || limit === undefined ? '' : storageSize(limit, locale),
               plan: plan.plan.name,
               date: plan.storage_over_since ? formatDate(plan.storage_over_since) : '',
+              cleanup: plan.storage_cleanup_on ? formatDate(plan.storage_cleanup_on) : '',
             },
           ),
         });

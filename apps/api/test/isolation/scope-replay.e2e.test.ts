@@ -545,6 +545,8 @@ describe.skipIf(!dbEnabled)(
         'delete /v1/people/:id/link-user': [
           orgOnly('DELETE', `/v1/people/${c.personOut}/link-user`),
         ],
+        // 0.8.5 (F-8): erasing a person is the organisation's Administrator's
+        'post /v1/people/:id/erase': [orgOnly('POST', `/v1/people/${c.personOut}/erase`)],
         'get /v1/people/:id/assignments': [
           notFound('GET', `/v1/people/${c.holderOut}/assignments?state=all`),
           notFound('GET', `/v1/people/${c.personOut}/assignments?state=all`),
@@ -1165,6 +1167,12 @@ describe.skipIf(!dbEnabled)(
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       'post /v1/operator/organisations/:id/reactivate':
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+      'post /v1/operator/organisations/:id/cancel':
+        'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+      'post /v1/operator/organisations/:id/undo-cancel':
+        'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+      'put /v1/operator/organisations/:id/legal-hold':
+        'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
       'get /v1/operator/audit-events':
         'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
       // M6 (ED-77, ED-78): the operator console's Plan action, second Free organisations and funnel (test/billing,

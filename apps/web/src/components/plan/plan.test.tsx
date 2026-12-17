@@ -201,6 +201,25 @@ describe('plan limits (ED-81)', () => {
     );
   });
 
+  // ED-94 (M6-TOPS-05): 12 months over and the clean-up switched on: the day the oldest files go
+  it('over the storage for 12 months names the day the oldest files are removed', () => {
+    const plan: OrganisationPlan = {
+      ...planView(),
+      plan: { key: 'free', name: 'Free' },
+      limits: { assets: 250, users: null, licenses: 25, storage_bytes: 1024 ** 3 },
+      usage: { active_assets: 10, users: 4, licenses: 1, storage_bytes: 9.4 * 1024 ** 3 },
+      storage_over_since: '2025-11-20T06:00:00.000Z',
+      storage_cleanup_on: '2026-12-20',
+      warnings: ['storage_over_limit'],
+    };
+    const [line] = planWarningLines(plan, t, formatNumber, formatDate);
+    expect(line!.text).toBe(
+      `Over your plan's file storage since ${formatDate('2025-11-20T06:00:00.000Z')}: 9.4 GB of the 1 GB the Free plan includes. From ${formatDate('2026-12-20')} the oldest files are removed until the organisation is within the limit; a data export is made first. Delete files or upgrade before then.`,
+    );
+    const [short] = planWarningLines({ ...plan, usage: null }, t, formatNumber, formatDate);
+    expect(short!.text).toContain(`From ${formatDate('2026-12-20')} its oldest files are removed.`);
+  });
+
   it('a storage refusal is worded like a plan limit, with the size', () => {
     expect(storageSize(1024 ** 3)).toBe('1 GB');
     expect(storageSize(1.5 * 1024 ** 3)).toBe('1.5 GB');

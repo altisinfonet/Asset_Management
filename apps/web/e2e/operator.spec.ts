@@ -139,6 +139,49 @@ test('operator console: sign in, search, create, resend, suspend, reactivate, au
   await expect(page.getByRole('heading', { level: 1, name: 'Operator console' })).toBeVisible();
 });
 
+// M6-TOPS-02 (ED-94): cancel with a reason, the legal hold, undo; the audit log shows each action
+test('operator console: cancel an organisation, legal hold, undo cancel', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
+  const acme = row(page, 'Acme Schools');
+  const actions = page.getByRole('button', { name: 'Actions for Acme Schools' });
+  const menu = page.getByRole('menu');
+
+  await actions.click();
+  await menu.getByRole('menuitem', { name: 'Cancel organisation...' }).click();
+  const cancel = page.getByRole('dialog', { name: 'Cancel Acme Schools?' });
+  await expect(cancel).toContainText('deleted for good');
+  await cancel.getByRole('button', { name: 'Cancel organisation' }).click();
+  await expect(cancel.getByText('Enter a reason.')).toBeVisible();
+  await cancel.getByLabel(/^Reason/).fill('Customer asked to close the account');
+  await cancel.getByRole('button', { name: 'Cancel organisation' }).click();
+  await expect(cancel).toBeHidden();
+  await expect(acme.getByTestId('cancelled-acme-schools')).toContainText('Cancelled: deleted on');
+
+  // cancelled: Undo cancel instead of Reactivate
+  await actions.click();
+  await expect(menu.getByRole('menuitem', { name: 'Reactivate...' })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: 'Legal hold...' }).click();
+  const hold = page.getByRole('dialog', { name: 'Put Acme Schools on legal hold?' });
+  await hold.getByLabel(/^Reason/).fill('Litigation');
+  await hold.getByRole('button', { name: 'Put on legal hold' }).click();
+  await expect(hold).toBeHidden();
+  await expect(acme.getByTestId('legal-hold-acme-schools')).toBeVisible();
+  await expect(acme.getByTestId('cancelled-acme-schools')).toContainText(
+    'Cancelled: not deleted while on legal hold',
+  );
+
+  await actions.click();
+  await menu.getByRole('menuitem', { name: 'Undo cancel...' }).click();
+  const undo = page.getByRole('dialog', { name: 'Undo the cancellation of Acme Schools?' });
+  await undo.getByRole('button', { name: 'Undo cancel' }).click();
+  await expect(undo).toBeHidden();
+  await expect(acme.getByTestId('cancelled-acme-schools')).toHaveCount(0);
+  await expect(acme.getByTestId('status-acme-schools')).toHaveText('Active');
+  // the hold stays until it is lifted
+  await expect(acme.getByTestId('legal-hold-acme-schools')).toBeVisible();
+});
+
 test('the tenant session is not an operator credential, and the operator session is not a tenant one', async ({
   page,
 }) => {

@@ -392,6 +392,21 @@ export const QUEUES = {
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 50 * MINUTE,
   },
+  /**
+   * 0.8.5 (lawyer brief F-8): an Administrator asked to erase a person without a login (`POST /v1/people/{id}/erase`
+   * wrote `app.person_erasure`); the api enqueues this in the same transaction so the scheduler erases the person at
+   * once, as the retention role. Payload `{ organisation }` (the organisation's id). A refusal (a full data export
+   * running) leaves the request for the hourly `account.deletion-erase` run.
+   */
+  'person.erasure-requested': {
+    name: 'person.erasure-requested',
+    tenantScoped: false,
+    priorityClass: 'interactive',
+    runsIn: 'scheduler',
+    retryLimit: 3,
+    retryDelay: 60,
+    expireInSeconds: 15 * MINUTE,
+  },
   // ---- M6 plan limits (M6-TOPS-03, M6-BILL-03; ED-81) -------------------------------------------
   /**
    * Daily per tenant: recounts the bytes of the organisation's stored files (`app.plan_usage`, kept by a trigger;
@@ -483,6 +498,39 @@ export const QUEUES = {
     retryDelay: 300,
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 50 * MINUTE,
+  },
+  /**
+   * M6-TOPS-02 (ED-94): once a day, the organisation lifecycle: the last notice to the Administrators of a cancelled
+   * organisation `ORGANISATION_PURGE_NOTICE_DAYS` (7) before its purge, then the purge of the cancelled organisations
+   * past their window (never one under a legal hold), as the retention role (`RETENTION_DATABASE_URL`): a system job
+   * of the scheduler role, which alone holds that connection.
+   */
+  'tenant.lifecycle': {
+    name: 'tenant.lifecycle',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 3,
+    retryDelay: 300,
+    expireInSeconds: 60 * MINUTE,
+    dedupeSeconds: 6 * 60 * MINUTE,
+  },
+  /**
+   * M6-TOPS-05 (ED-94): the storage clean-up after 12 months over the plan, per organisation, once a day. Does nothing
+   * while `STORAGE_CLEANUP_ENABLED` is off (the default). Opens its own short transactions: removing files talks to
+   * the object store with no transaction open, and a removal stopped half way is resumed by the next run.
+   */
+  'plan.storage-cleanup': {
+    name: 'plan.storage-cleanup',
+    tenantScoped: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 3,
+    retryDelay: 300,
+    retryDelayMax: 30 * MINUTE,
+    expireInSeconds: 30 * MINUTE,
+    dedupeSeconds: 6 * 60 * MINUTE,
+    ownTransactions: true,
   },
 } as const satisfies Record<string, QueueDefinition>;
 

@@ -58,5 +58,16 @@ export const helpMessages = {
       openSettings: 'Open Settings > Support access',
       notAdmin: 'Only an Administrator can grant it: if support asks, ask your Administrator.',
     },
+    legal: {
+      title: 'Terms and privacy',
+      text: 'The terms you agreed to and how we handle personal data, on our website.',
+    },
+  },
+  /** 0.8.5 (lawyer brief F-6): the Terms of Service and the Privacy policy on the website. */
+  legal: {
+    terms: 'Terms of Service',
+    privacy: 'Privacy policy',
+    newTab: '(opens in a new tab)',
+    menuItem: 'Terms and privacy',
   },
 } as const;

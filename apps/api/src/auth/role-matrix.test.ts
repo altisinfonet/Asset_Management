@@ -183,6 +183,10 @@ describe('role x operation matrix', () => {
         'getOperatorPrices',
         'setOperatorCurrencyPrices',
         'setOperatorCountryCurrencies',
+        // M6-TOPS-02 (ED-94): cancel an organisation, undo it, the legal hold
+        'cancelOperatorOrganisation',
+        'undoCancelOperatorOrganisation',
+        'setOperatorOrganisationLegalHold',
       ].sort(),
     );
     for (const op of operatorOps) {

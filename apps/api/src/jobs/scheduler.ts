@@ -85,6 +85,20 @@ export const PRODUCERS: readonly Producer[] = [
   // M6-TOPS-03 (ED-96): the per-organisation usage summary every 5 minutes; the daily roll-up and retention hourly.
   { name: 'usage-summary', queue: 'usage.summary', everySeconds: 300, perTenant: false },
   { name: 'usage-rollup', queue: 'usage.rollup', everySeconds: 3600, perTenant: false },
+  // M6-TOPS-02 (ED-94): the last notice before the purge, and the purge of cancelled organisations, once a day.
+  {
+    name: 'organisation-lifecycle',
+    queue: 'tenant.lifecycle',
+    everySeconds: 86_400,
+    perTenant: false,
+  },
+  // M6-TOPS-05 (ED-94): the storage clean-up after 12 months over the plan (off by default), once a day per tenant.
+  {
+    name: 'storage-cleanup',
+    queue: 'plan.storage-cleanup',
+    everySeconds: 86_400,
+    perTenant: true,
+  },
 ];
 
 export interface SchedulerDeps {

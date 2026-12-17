@@ -103,6 +103,8 @@ describe('OrganisationsScreen', () => {
       'Audit log',
       'Usage',
       'Suspend...',
+      'Cancel organisation...',
+      'Legal hold...',
     ]);
     expect(screen.getByRole('menuitem', { name: 'Audit log' })).toHaveAttribute(
       'href',
@@ -128,6 +130,8 @@ describe('OrganisationsScreen', () => {
       'Audit log',
       'Usage',
       'Suspend...',
+      'Cancel organisation...',
+      'Legal hold...',
     ]);
     await user.keyboard('{Escape}');
 
@@ -138,6 +142,8 @@ describe('OrganisationsScreen', () => {
       'Audit log',
       'Usage',
       'Reactivate...',
+      'Cancel organisation...',
+      'Legal hold...',
     ]);
     await user.keyboard('{Escape}');
   });
@@ -197,6 +203,72 @@ describe('OrganisationsScreen', () => {
     expect(operatorState().audit[0]).toMatchObject({
       action: 'operator.organisation.suspend',
       detail: { reason: 'Unpaid invoice' },
+    });
+  });
+
+  // M6-TOPS-02 (ED-94): cancel with a required reason and the days, undo, the legal hold
+  it('cancels an organisation, shows the deletion day, undoes it, and puts it on legal hold', async () => {
+    seedOperatorSession();
+    const { container } = renderConsole();
+    await screen.findByText('Acme Schools');
+    const user = userEvent.setup();
+    await openActions(user, 'Acme Schools');
+    await user.click(screen.getByRole('menuitem', { name: 'Cancel organisation...' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Cancel Acme Schools?' });
+    expect(dialog).toHaveTextContent('deleted for good');
+    await expectNoA11yViolations(container.ownerDocument.body);
+    // the reason is required, the days between 7 and 365
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel organisation' }));
+    expect(await within(dialog).findByText('Enter a reason.')).toBeVisible();
+    expect(within(dialog).getByLabelText(/^Reason/)).toHaveFocus();
+    await user.type(within(dialog).getByLabelText(/^Reason/), 'Customer closed the account');
+    await user.type(within(dialog).getByLabelText(/^Days until deletion/), '3');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel organisation' }));
+    expect(
+      await within(dialog).findByText('Enter a number of days between 7 and 365.'),
+    ).toBeVisible();
+    await user.clear(within(dialog).getByLabelText(/^Days until deletion/));
+    await user.type(within(dialog).getByLabelText(/^Days until deletion/), '14');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel organisation' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(within(row('Acme Schools')).getByText('Suspended')).toBeVisible();
+    expect(screen.getByTestId('cancelled-acme-schools')).toHaveTextContent(
+      /^Cancelled: deleted on /,
+    );
+    expect(operatorState().audit[0]).toMatchObject({
+      action: 'operator.organisation.cancel',
+      detail: { reason: 'Customer closed the account', retention_days: 14 },
+    });
+
+    // cancelled: no Reactivate, Undo cancel instead
+    expect(await openActions(user, 'Acme Schools')).toEqual([
+      'Plan...',
+      'Payments...',
+      'Audit log',
+      'Undo cancel...',
+      'Legal hold...',
+    ]);
+    await user.click(screen.getByRole('menuitem', { name: 'Legal hold...' }));
+    const hold = await screen.findByRole('dialog', { name: 'Put Acme Schools on legal hold?' });
+    await user.type(within(hold).getByLabelText(/^Reason/), 'Litigation');
+    await user.click(within(hold).getByRole('button', { name: 'Put on legal hold' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('legal-hold-acme-schools')).toHaveTextContent('Legal hold');
+    expect(screen.getByTestId('cancelled-acme-schools')).toHaveTextContent(
+      'Cancelled: not deleted while on legal hold',
+    );
+
+    await openActions(user, 'Acme Schools');
+    await user.click(screen.getByRole('menuitem', { name: 'Undo cancel...' }));
+    const undo = await screen.findByRole('dialog', {
+      name: 'Undo the cancellation of Acme Schools?',
+    });
+    await user.click(within(undo).getByRole('button', { name: 'Undo cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByTestId('status-acme-schools')).toHaveTextContent('Active');
+    expect(screen.queryByTestId('cancelled-acme-schools')).toBeNull();
+    expect(operatorState().audit[0]).toMatchObject({
+      action: 'operator.organisation.cancel_undone',
     });
   });
 

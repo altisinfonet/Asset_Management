@@ -885,6 +885,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         refused('POST', `/v1/people/${c.ownPersonId}/link-user`, { user_id: c.userId }),
       ],
       'delete /v1/people/:id/link-user': [notFound('DELETE', `/v1/people/${c.personId}/link-user`)],
+      // 0.8.5 (F-8): an Administrator asks for the erasure of another organisation's person: not found
+      'post /v1/people/:id/erase': [notFound('POST', `/v1/people/${c.personId}/erase`)],
       'get /v1/people/:id/assignments': [
         notFound('GET', `/v1/people/${c.personId}/assignments?state=all`),
       ],
@@ -1339,6 +1341,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
     'post /v1/operator/organisations/:id/reactivate':
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
+    'post /v1/operator/organisations/:id/cancel':
+      'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+    'post /v1/operator/organisations/:id/undo-cancel':
+      'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
+    'put /v1/operator/organisations/:id/legal-hold':
+      'operator console, cancelling an organisation (M6-TOPS-02, ED-94): no tenant credential is accepted (test/operator/organisation-lifecycle)',
     'get /v1/operator/audit-events':
       'operator console (ED-58): no tenant credential is accepted, the operator role reads no tenant data (test/operator)',
     // M6 (ED-77, ED-78): the operator console's Plan action, second Free organisations and funnel (test/billing,
@@ -2009,6 +2017,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       `insert into app.mail_outbox (id, tenant_id, template) values ($1, $2, 'auth.mfa-enabled')`,
       [randomUUID(), A.tenantId],
     );
+    // 0.8.5 (F-8): an Administrator's request to erase A's person (the scheduler would run it; none runs here)
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.person_erasure (id, tenant_id, person_id, requested_by) values ($1, $2, $3, $4)`,
+      [randomUUID(), A.tenantId, person.id, adminId],
+    );
     await ownerTenantSql(
       A.tenantId,
       `insert into app.notification_delivery (id, tenant_id, user_id, type, channel, status)
@@ -2557,6 +2571,11 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'identity.tenant_usage_hourly': 'usage counts: recording is off in these apps',
     'identity.tenant_usage_daily': 'usage counts: rolled up from hourly rows only',
     'identity.tenant_usage_summary': 'usage summary: computed from hourly rows only',
+    // M6-TOPS-02 (ED-94): only once an operator cancels the organisation or puts it on legal hold, and the
+    // tombstone only after its purge (test/operator/organisation-lifecycle)
+    'identity.tenant_lifecycle':
+      'cancellation and legal hold: no operator acts on the tenants of this file',
+    'identity.tenant_tombstone': 'purge tombstone: written only when an organisation is purged',
   };
   /**
    * Listed above, but another file may give A a row meanwhile: listing organisations (in parallel test

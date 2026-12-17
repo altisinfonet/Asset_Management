@@ -1,4 +1,6 @@
 import { initialCountry } from '@assettracker/schemas';
+import { ControlPlaneMailer } from '../billing/index.js';
+import { mailLifecycleNotice } from '../organisation-lifecycle/index.js';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientInfo } from '../auth/index.js';
 import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
@@ -117,7 +119,28 @@ type DirectoryRow = {
         country: string | null;
       } & Activation)
     | null;
+  /** M6-TOPS-02 (ED-94): the cancellation and the legal hold, when any. */
+  tenant_lifecycle: {
+    cancelled_at: Date | null;
+    purge_after: Date | null;
+    cancel_reason: string | null;
+    purge_notice_at: Date | null;
+    legal_hold: boolean;
+    legal_hold_reason: string | null;
+    legal_hold_at: Date | null;
+  } | null;
 };
+
+export interface CancelOrganisationInput {
+  reason: string;
+  /** Days its data is kept before the purge; default `ORGANISATION_CANCEL_RETENTION_DAYS` (30). */
+  retention_days?: number;
+}
+
+export interface LegalHoldInput {
+  hold: boolean;
+  reason?: string;
+}
 
 /**
  * What the operator console does to organisations (M4-TOPS-01, ED-58). Two pools, two roles, on purpose:
@@ -143,6 +166,9 @@ export class OperatorOrganisationsService {
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly plans: OperatorPlansService,
+    // M6-TOPS-02 (ED-94): the cancellation mail to the Administrators (a control-plane mail: the organisation's own
+    // mail queue is not served while it is inactive)
+    private readonly cpMailer: ControlPlaneMailer,
   ) {}
 
   // ------------------------------------------------------------------------------------- reads
@@ -386,6 +412,7 @@ export class OperatorOrganisationsService {
 
   private dto(row: DirectoryRow, plan: Entitlements, payingCountry: string | null) {
     const v = row.tenant_overview;
+    const l = row.tenant_lifecycle;
     return {
       id: row.tenant_id,
       name: v?.name ?? row.slug,
@@ -412,6 +439,19 @@ export class OperatorOrganisationsService {
         completed_at: v?.guide_completed_at?.toISOString() ?? null,
         dismissed_at: v?.guide_dismissed_at?.toISOString() ?? null,
       },
+      // M6-TOPS-02 (ED-94)
+      cancellation:
+        l?.cancelled_at && l.purge_after
+          ? {
+              cancelled_at: l.cancelled_at.toISOString(),
+              purge_after: l.purge_after.toISOString(),
+              reason: l.cancel_reason,
+              purge_notice_sent_at: l.purge_notice_at?.toISOString() ?? null,
+            }
+          : null,
+      legal_hold: l?.legal_hold
+        ? { reason: l.legal_hold_reason, since: (l.legal_hold_at ?? new Date()).toISOString() }
+        : null,
     };
   }
 
@@ -772,6 +812,10 @@ export class OperatorOrganisationsService {
       to === 'suspended' ? 'operator.organisation.suspend' : 'operator.organisation.reactivate';
     await this.audited(operator, client, action, tenantId, reason ? { reason } : {}, async () => {
       const row = await this.directoryRow(tenantId);
+      if (to === 'active' && row.tenant_lifecycle?.cancelled_at) {
+        // ED-94: a cancelled organisation comes back with Undo cancel only (which also stops its purge)
+        throw problem.conflict('The organisation is cancelled: use Undo cancel to bring it back.');
+      }
       if (row.status !== from) {
         throw problem.conflict(
           to === 'suspended'
@@ -783,6 +827,168 @@ export class OperatorOrganisationsService {
       return {};
     });
     return this.get(tenantId);
+  }
+
+  // ------------------------------------------------------------- lifecycle (M6-TOPS-02, ED-94)
+
+  /**
+   * Cancel organisation: from `active` or `suspended`, the organisation becomes (or stays) `suspended` (every request
+   * and job refused with `403 tenant-inactive`, nothing deleted), and its lifecycle row says when it was cancelled,
+   * why, by whom and when it is purged (`retention_days`, default `ORGANISATION_CANCEL_RETENTION_DAYS`). The
+   * Administrators are mailed after the change (when, until when the data is kept, how to get a copy). The lifecycle
+   * row is locked for the change, so the scheduler's purge claim and this never interleave. `409` when it is already
+   * cancelled or being deleted.
+   */
+  async cancel(
+    tenantId: string,
+    input: CancelOrganisationInput,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    const days = input.retention_days ?? this.config.ORGANISATION_CANCEL_RETENTION_DAYS;
+    const cancelledAt = new Date();
+    const purgeAfter = new Date(cancelledAt.getTime() + days * 86_400_000);
+    await this.audited(
+      operator,
+      client,
+      'operator.organisation.cancel',
+      tenantId,
+      { reason: input.reason, retention_days: days, purge_after: purgeAfter.toISOString() },
+      () =>
+        operatorTx(this.db, async (trx) => {
+          const status = await this.lockLifecycle(trx, tenantId);
+          if (status.cancelled) throw problem.conflict('The organisation is already cancelled.');
+          if (status.directory !== 'active' && status.directory !== 'suspended') {
+            throw problem.conflict('The organisation is being deleted.');
+          }
+          await trx.$executeRaw`
+            update identity.tenant_lifecycle
+               set cancelled_at = ${cancelledAt}, purge_after = ${purgeAfter},
+                   cancelled_from = ${status.directory}, cancel_reason = ${input.reason},
+                   cancelled_by = ${operator.operatorId}::uuid, purge_notice_at = null, updated_at = now()
+             where tenant_id = ${tenantId}::uuid`;
+          // last, inside the lock: a failure here rolls the cancellation back
+          if (status.directory === 'active') {
+            await this.controlPlane.setTenantStatus(tenantId, 'suspended');
+          }
+          return {};
+        }),
+    );
+    try {
+      await mailLifecycleNotice(
+        { tenancy: this.tenancy, mailer: this.cpMailer, supportEmail: this.config.SUPPORT_EMAIL },
+        tenantId,
+        'cancelled',
+        { cancelledAt, purgeAfter },
+      );
+    } catch (err) {
+      // the cancellation stands; the last notice before the purge is mailed by the scheduler all the same
+      this.logger.error(`cancellation mail of ${tenantId} not sent: ${String(err)}`);
+    }
+    return this.get(tenantId);
+  }
+
+  /**
+   * Undo cancel: the purge is called off and the organisation goes back to the status it had before the cancellation
+   * (`active`, or still `suspended`). `409` when it is not cancelled, or when the purge has already started.
+   */
+  async undoCancel(
+    tenantId: string,
+    reason: string | undefined,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    await this.audited(
+      operator,
+      client,
+      'operator.organisation.cancel_undone',
+      tenantId,
+      reason ? { reason } : {},
+      () =>
+        operatorTx(this.db, async (trx) => {
+          const status = await this.lockLifecycle(trx, tenantId);
+          if (status.directory === 'pending_deletion') {
+            throw problem.conflict('The organisation is already being deleted.');
+          }
+          if (!status.cancelled) throw problem.conflict('The organisation is not cancelled.');
+          await trx.$executeRaw`
+            update identity.tenant_lifecycle
+               set cancelled_at = null, purge_after = null, cancelled_from = null, cancel_reason = null,
+                   cancelled_by = null, purge_notice_at = null, updated_at = now()
+             where tenant_id = ${tenantId}::uuid`;
+          if (status.cancelledFrom === 'active' && status.directory === 'suspended') {
+            await this.controlPlane.setTenantStatus(tenantId, 'active');
+          }
+          return {};
+        }),
+    );
+    return this.get(tenantId);
+  }
+
+  /**
+   * Legal hold on or off (ED-94): while it is on, the organisation is never purged (neither by the scheduler nor by
+   * `tenant:purge`) and the storage clean-up removes none of its files. A hold needs a reason. `409` when the
+   * organisation is already being deleted.
+   */
+  async setLegalHold(
+    tenantId: string,
+    input: LegalHoldInput,
+    operator: OperatorContext,
+    client: ClientInfo,
+  ) {
+    await this.audited(
+      operator,
+      client,
+      'operator.organisation.legal_hold',
+      tenantId,
+      { hold: input.hold, ...(input.reason ? { reason: input.reason } : {}) },
+      () =>
+        operatorTx(this.db, async (trx) => {
+          const status = await this.lockLifecycle(trx, tenantId);
+          if (status.directory === 'pending_deletion') {
+            throw problem.conflict('The organisation is already being deleted.');
+          }
+          await trx.$executeRaw`
+            update identity.tenant_lifecycle
+               set legal_hold = ${input.hold},
+                   legal_hold_reason = ${input.hold ? (input.reason ?? null) : null},
+                   legal_hold_at = ${input.hold ? new Date() : null},
+                   legal_hold_by = ${input.hold ? operator.operatorId : null}::uuid,
+                   updated_at = now()
+             where tenant_id = ${tenantId}::uuid`;
+          return {};
+        }),
+    );
+    return this.get(tenantId);
+  }
+
+  /**
+   * The organisation's lifecycle row, created when missing and LOCKED until the operator transaction ends (the
+   * scheduler's purge claim locks it too), with the directory status read after the lock.
+   */
+  private async lockLifecycle(
+    trx: Tx,
+    tenantId: string,
+  ): Promise<{ directory: string; cancelled: boolean; cancelledFrom: string | null }> {
+    const [dir] = await trx.$queryRaw<Array<{ status: string }>>`
+      select status from identity.tenant_directory where tenant_id = ${tenantId}::uuid`;
+    if (!dir) throw problem.notFound('Organisation not found.');
+    await trx.$executeRaw`
+      insert into identity.tenant_lifecycle (tenant_id) values (${tenantId}::uuid)
+      on conflict (tenant_id) do nothing`;
+    const [life] = await trx.$queryRaw<
+      Array<{ cancelled_at: Date | null; cancelled_from: string | null }>
+    >`select cancelled_at, cancelled_from from identity.tenant_lifecycle
+       where tenant_id = ${tenantId}::uuid for update`;
+    // read again after the lock: the scheduler may have claimed the purge meanwhile
+    const [now] = await trx.$queryRaw<Array<{ status: string }>>`
+      select status from identity.tenant_directory where tenant_id = ${tenantId}::uuid`;
+    if (!now) throw problem.notFound('Organisation not found.');
+    return {
+      directory: now.status,
+      cancelled: (life?.cancelled_at ?? null) !== null,
+      cancelledFrom: life?.cancelled_from ?? null,
+    };
   }
 
   /** In the new organisation's transaction: its language, regional format and zone (ED-84, ED-87). */
@@ -832,6 +1038,17 @@ const DIRECTORY_SELECT = {
       guide_started_at: true,
       guide_completed_at: true,
       guide_dismissed_at: true,
+    },
+  },
+  tenant_lifecycle: {
+    select: {
+      cancelled_at: true,
+      purge_after: true,
+      cancel_reason: true,
+      purge_notice_at: true,
+      legal_hold: true,
+      legal_hold_reason: true,
+      legal_hold_at: true,
     },
   },
 } as const;

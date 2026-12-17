@@ -53,8 +53,6 @@ const FORM_MAX_AGE_MS = DAY_MS;
 const FORM_CONTEXT = 'signup:form';
 /** Lookups of sign-up links per address per throttle window (like invitation links). */
 const TOKEN_ENDPOINT_MAX_PER_IP = 60;
-/** Ended sign-ups are deleted this long after they ended. */
-const KEEP_ENDED_DAYS = 30;
 /** A request still waiting for its second step or a paid plan (`approval_requested`: rows from before 0.6.2). */
 const WAITING = ['pending', 'needs_approval', 'approval_requested'] as const;
 /**
@@ -76,6 +74,8 @@ export interface SignupInput {
   password: string;
   form_token: string;
   website?: string;
+  /** 0.8.5 (lawyer brief F-6): the person ticked "I agree to the Terms of Service and the Privacy policy". */
+  accept_terms: true;
 }
 
 interface SignupRow {
@@ -90,6 +90,8 @@ interface SignupRow {
   link_opened_at: Date | null;
   password_confirmed_at: Date | null;
   source: string;
+  terms_accepted_at: Date | null;
+  terms_version: string | null;
 }
 
 const ROW_SELECT = {
@@ -104,7 +106,15 @@ const ROW_SELECT = {
   link_opened_at: true,
   password_confirmed_at: true,
   source: true,
+  terms_accepted_at: true,
+  terms_version: true,
 } as const;
+
+/** The acceptance a request holds (null for a request from before 0.8.5). */
+const termsOf = (row: Pick<SignupRow, 'terms_accepted_at' | 'terms_version'>) =>
+  row.terms_accepted_at && row.terms_version
+    ? { acceptedAt: row.terms_accepted_at, version: row.terms_version }
+    : null;
 
 /** An open invitation of a proven email (the internal ids stay here; the person sees `id` and names). */
 interface OpenInvitation {
@@ -387,12 +397,15 @@ export class SignupService implements SignupResumer {
         last_sent_at: now,
       };
       let displayName = input.display_name.trim();
+      // 0.8.5 (lawyer brief F-6): the acceptance of the texts in force (`LEGAL_TERMS_VERSION`), with its time
+      const terms = { terms_accepted_at: now, terms_version: this.config.LEGAL_TERMS_VERSION };
       if (waiting) {
         displayName = waiting.display_name;
         await itx.signup_request.update({
           where: { id: waiting.id },
           data: {
             ...sent,
+            ...terms,
             expires_at: waiting.expires_at > linkEnds ? waiting.expires_at : linkEnds,
             send_count: waiting.send_count + 1,
           },
@@ -410,27 +423,18 @@ export class SignupService implements SignupResumer {
             ip: client.ip,
             user_agent: client.userAgent?.slice(0, 500) ?? null,
             expires_at: linkEnds,
+            ...terms,
           },
           select: { id: true },
         });
         await recordFunnel(itx, 'signup_started', { signupId: id });
       }
-      // Ended sign-ups do not stay (about 1 in 100 sign-ups clears the old ones).
-      if (Math.random() < 0.01) await this.sweep(itx);
+      // Ended sign-ups are deleted by the retention role's daily sweep (0.8.5, ED-93: `RETENTION_SIGNUP_DAYS`; the api's
+      // sweep of about 1 in 100 sign-ups is gone, lawyer brief F-2).
       return displayName;
     });
     await this.mailVerification(email, name, token, client.acceptLanguage);
     return accepted(email);
-  }
-
-  private async sweep(itx: Parameters<Parameters<IdentityDb['tx']>[0]>[0]): Promise<void> {
-    await itx.$executeRaw`
-      update identity.signup_request set status = 'expired', password_hash = null, token_hash = null
-       where status in ('pending','needs_approval','approval_requested') and expires_at < now() - interval '1 day'`;
-    await itx.$executeRaw`
-      delete from identity.signup_request
-       where status in ('completed','expired')
-         and coalesce(completed_at, expires_at) < now() - make_interval(days => ${KEEP_ENDED_DAYS})`;
   }
 
   /**
@@ -964,6 +968,7 @@ export class SignupService implements SignupResumer {
         },
         client,
         true,
+        termsOf(row),
       );
       await this.forgetSecrets(row.id);
       return signedIn!;
@@ -1487,6 +1492,7 @@ export class SignupService implements SignupResumer {
         { invitationToken: created.invitationToken, passwordHash, displayName: row.display_name },
         client,
         true,
+        termsOf(row),
       );
       await this.forgetSecrets(row.id);
       return signedIn!;

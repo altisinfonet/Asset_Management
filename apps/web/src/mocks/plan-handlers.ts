@@ -68,6 +68,8 @@ import { startSession } from './handlers';
  *   { "plan": { "key": "free", "storageInUse": 1000000000 } }               Free, 0.93 of 1 GB (the 90 % warning)
  *   { "plan": { "key": "free", "storageInUse": 1073741824 } }               at the limit: uploads are refused (403)
  *   { "plan": { "key": "free", "storageInUse": 9400000000, "storageOverSince": "2026-11-20" } }   over the plan for a while
+ *   { "plan": { "key": "free", "storageInUse": 9400000000, "storageOverSince": "2025-12-20", "storageCleanupOn": "2026-12-20" } }
+ *                                                                         12 months over: the oldest files removed from that day (ED-94)
  *   { "plan": { "key": "free", "auditPending": true } }                   a shorter audit log announced (30 days)
  *   { "plan": { "key": "starter", "provider": "razorpay", "razorpayPrices": { "starter": { "monthly": 349900,
  *     "yearly": 3499000 } } } }                                             Starter paid by card at ₹3,499 a month
@@ -126,6 +128,8 @@ export interface MockPlan {
   storageInUse?: number;
   /** ED-81 (2026-12-10): the day the organisation went over its storage (needs `storageInUse` over the limit). */
   storageOverSince?: string;
+  /** ED-94 (M6-TOPS-05): the day the storage clean-up removes the oldest files (needs `storageOverSince`). */
+  storageCleanupOn?: string;
   /** ED-81: an operator's storage override in bytes (null: no limit). */
   storageLimit?: number | null;
   /** ED-81: a smaller plan's shorter audit retention announced (applied 30 days from today). */
@@ -621,6 +625,10 @@ export function planView(): OrganisationPlan {
     storage_over_since:
       storage.limit !== null && storage.used > storage.limit && plan.storageOverSince
         ? `${plan.storageOverSince}T06:00:00.000Z`
+        : null,
+    storage_cleanup_on:
+      storage.limit !== null && storage.used > storage.limit && plan.storageOverSince
+        ? (plan.storageCleanupOn ?? null)
         : null,
     limits: { assets: limit, users: null, licenses: def.licenses, storage_bytes: storage.limit },
     usage: { active_assets: active, users, licenses, storage_bytes: storage.used },
@@ -2026,6 +2034,13 @@ export const planHandlers: HttpHandler[] = [
         pointer: '/password',
         message: 'This password has appeared in a data breach. Choose another one.',
         code: 'breached',
+      });
+    // 0.8.5 (F-6): the Terms of Service and the Privacy policy must be accepted
+    if (body.accept_terms !== true)
+      errors.push({
+        pointer: '/accept_terms',
+        message: 'Agree to the Terms of Service and the Privacy policy to sign up.',
+        code: 'invalid',
       });
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
     if (email === MOCK_SIGNUP_TOO_MANY) {

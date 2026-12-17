@@ -84,9 +84,25 @@ else keeps working.
 - The Administrators get an email and a notification **when the organisation first goes over, and then once a month**
   while it stays over. The mail says how much is used against the limit, how to fix it (delete files you no longer
   need, or upgrade) and that you can always download everything with **Settings > Data export**.
-- If your organisation stays over the limit for a very long time, older files may be removed after advance warning.
-  You will be warned well before, and offered a full data export first; there is no date yet.
 - Getting back under the limit (deleting files, or upgrading) ends it at the next nightly check.
+
+#### After 12 months over the limit: the oldest files are removed
+
+Not switched on yet: until the service announces it, nothing is removed however long you stay over. Once it is on:
+
+- If your organisation stays over its plan's storage **for 12 months without a break**, its **oldest files are removed
+  until it is back at the limit**, never more.
+- The Administrators are warned **30 days and 7 days before** (a notification and an email with the day and how many
+  files would go). From the first warning the banner and **Settings > Plan and billing** show the day.
+- With the first warning a **full data export** is made for you (**Settings > Data export**). It is kept until 30 days
+  after the removal day. Nothing is removed before that export is ready.
+- **Never removed:** files of a repair that is still open, of an asset in a stocktake that is not finished, the
+  signature of a check-out that has not been returned, the file of an import that is not finished, and anything
+  uploaded in the last 30 days.
+- A removed file keeps its record: its name, size and where it belonged stay, marked **"This file was removed on
+  (date): the organisation was over its plan's file storage for 12 months."** Each removal is in the audit log.
+- Deleting files or upgrading at any time before the day calls it off; a later overage starts again from zero.
+- Plans paid by invoice (Enterprise) are never cleaned up automatically: your account manager talks to you instead.
 
 ### How long the audit log is kept
 
@@ -426,6 +442,7 @@ first under **Pay with**.
 | A GSTIN is refused | Check it (15 characters) and that its first two digits match the state you chose. |
 | "Your plan includes 1 GB of files. Delete files or upgrade." | Delete files you no longer need, or move to a plan with more storage. Downloads keep working. |
 | "Over your plan's file storage since ..." (banner) or "Your organisation is over its file storage" (monthly email) | Delete files you no longer need, upgrade, or download everything from **Settings > Data export**. Nothing is deleted now. |
+| "From (date) the oldest files are removed" (banner) or "Your organisation's oldest files will be removed on (date)" (notification and email) | Delete files you no longer need or upgrade before that day. Download the data export made for you from **Settings > Data export**. |
 | "Your audit log will be kept for 1 month from ..." (notification) | The plan keeps the log for less time from that date: upgrade before it, or export the audit log. |
 | "An import is running already, and the Free plan runs one import at a time." | Wait for it to finish, then start the next one. |
 | "... exports of your organisation are being written already" | Wait a minute and export again. |

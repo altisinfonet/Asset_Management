@@ -226,6 +226,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments security review (${mod
       password: 'Review test passphrase 2026',
       form_token: await signups.formToken(Date.now() - 10_000),
       website: '',
+      accept_terms: true,
     });
     expect(res.status, res.raw).toBe(202);
     const mail = sent.filter((m) => m.to === email).at(-1)!;

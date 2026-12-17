@@ -196,6 +196,30 @@ export const m2Messages = {
       notes: 'Notes',
     },
   },
+  /** 0.8.5 (lawyer brief F-8): an Administrator erases a person without a login. */
+  personErase: {
+    action: 'Erase',
+    title: 'Erase {name}?',
+    description:
+      "Erasing removes this person's personal data for good, for example when they ask you to. It runs within a few minutes.",
+    removedTitle: 'Removed',
+    removed: {
+      details: 'Their name, email, phone, employee number, job title and notes',
+      photo: 'Their photo and the files attached to them',
+      exports: "The organisation's full data exports that contain them",
+    },
+    keptTitle: 'Kept, without their name',
+    kept: {
+      record: 'The record, shown as "Erased person", with the assets it still holds',
+      history: 'The asset history and the audit log, which show "Erased person"',
+    },
+    final:
+      'This cannot be undone. A person with a login is erased by deleting their account in Settings > Users.',
+    confirm: 'I understand that the personal data of {name} is erased for good',
+    submit: 'Erase person',
+    scheduled: '{name} is being erased',
+    scheduledDetail: 'Their personal data is removed within a few minutes.',
+  },
   personView: {
     title: 'Person',
     noneSelected: 'No person selected',

@@ -134,6 +134,23 @@ test.describe('a person', () => {
     await expect(page.getByText(/ deactivated\./).first()).toBeVisible();
   });
 
+  test('0.8.5 (F-8): an Administrator erases a person without a login, after confirming', async ({
+    page,
+  }) => {
+    await page.goto('/people');
+    await page.getByRole('link', { name: 'Jamie Okafor' }).click();
+    await expect(page.getByTestId('person-name')).toHaveText('Jamie Okafor');
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Erase Jamie Okafor?' });
+    await expect(dialog.getByTestId('person-erase-details')).toContainText('Erased person');
+    expect(await violations(page)).toEqual([]);
+    await expect(dialog.getByRole('button', { name: 'Erase person' })).toBeDisabled();
+    await dialog.getByRole('checkbox', { name: /erased for good/ }).click();
+    await dialog.getByRole('button', { name: 'Erase person' }).click();
+    await expect(page.getByText('Jamie Okafor is being erased').first()).toBeVisible();
+    await expect(page.getByTestId('person-name')).toHaveText('Erased person');
+  });
+
   test('an unknown person shows the not-found screen', async ({ page }) => {
     await page.goto('/people/view?id=0190a6b2-0011-7000-8000-000000009999');
     await expect(page.getByTestId('person-not-found')).toBeVisible();

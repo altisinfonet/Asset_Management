@@ -545,6 +545,8 @@ describe.skipIf(!dbEnabled)(
         'delete /v1/people/:id/link-user': [
           orgOnly('DELETE', `/v1/people/${c.personOut}/link-user`),
         ],
+        // 0.8.5 (F-8): erasing a person is the organisation's Administrator's
+        'post /v1/people/:id/erase': [orgOnly('POST', `/v1/people/${c.personOut}/erase`)],
         'get /v1/people/:id/assignments': [
           notFound('GET', `/v1/people/${c.holderOut}/assignments?state=all`),
           notFound('GET', `/v1/people/${c.personOut}/assignments?state=all`),

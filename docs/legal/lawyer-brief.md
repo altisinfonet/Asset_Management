@@ -150,7 +150,8 @@ resale) fits the product.
 4. **What we keep about cards**: network and last 4 digits, issuing country, the provider's token; never the card
    number.
 5. **Logs with IP addresses**: audit log, sessions, security events and server request logs contain IP addresses and
-   user agents; several have no expiry yet (section 6, F-1).
+   user agents. Since 0.8.5 each has a retention period (a proposal to confirm, section 7 question 6; F-1 fixed); the
+   server request logs' period is set in the Cloud set-up (F-9).
 6. **No marketing email, no analytics, no advertising** anywhere in the product, website or app.
 7. **Erasure is partial by design**: records stay with "Erased person" so the organisation's history stays whole; the
    audit log keeps old values until its retention ends (section 6, F-5).
@@ -165,7 +166,7 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 | D-2 | Privacy: "The service is hosted in {region} [India]" | Files, photos, exports and planned backups at Cloudflare R2, not limited to India; email, Paddle and logs may be abroad | Add the transfers and their safeguards |
 | D-3 | Privacy, data list | Missing: payment location evidence (billing, IP and card country); the phone's device name, model and random id; sign-up IP and user agent; support message metadata (app version, user agent) | Add |
 | D-4 | Privacy: "error reports" | No error tracking is integrated yet (GlitchTip planned, self-hosted on our server) | Keep generic or say "when enabled" |
-| D-5 | Privacy retention: "audit log ... 1 to 36 months" | Correct, but after erasure the audit log keeps old before/after values, IP addresses and user agents until it expires; asset history kept 84 months | Say so |
+| D-5 | Privacy retention: "audit log ... 1 to 36 months" | Correct, but after erasure the audit log keeps old before/after values, IP addresses and user agents until it expires; asset history kept 84 months. Since 0.8.5 the other logs have periods too (sessions 90 days after they end, security log 12 months, notifications 12 months, support messages 24 months, sign-ups 30 days; proposals, [data-inventory.md](data-inventory.md)) | Say so, with the periods once confirmed |
 | D-6 | Privacy and Terms: "When an organisation leaves, all of its data is deleted [within N days]" / "[after N days]" | No automatic deletion; manual purge on request after suspension; invoices kept | Founder and lawyer to set the rule; the product then needs it built (or stays "on request") |
 | D-7 | Privacy: "Billing records are kept as long as tax law requires [N years]" | Invoices and credit notes are never deleted; other payment rows go with the organisation | Set the period; we then build the deletion |
 | D-8 | Terms: "billed ... in Indian rupees, plus GST, through our payment provider" | Prices per currency; India in INR with GST; abroad through Paddle with local tax; the customer chooses among offered providers | Rewrite |
@@ -173,25 +174,27 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 | D-10 | Terms: "We may suspend an organisation for unpaid invoices [after N days]" | Non-payment leads to 7 days of grace, then Free limits; never suspension | Align (or decide a new rule) |
 | D-11 | Terms: export "also after a paid plan ends [for N days]" | Export always available, also on Free, until the organisation is deleted | Align |
 | D-12 | Terms: "[Refunds, cancellation and the end of a paid period]" | The rules of section 4.3 | Use section 4.3; add a refund policy |
-| D-13 | Security page: "Sessions end after 30 minutes without use and after 12 hours at most" | True on the web; the phone app's sign-in lasts up to 90 days (30 days unused) | Add the phone |
+| D-13 | Security page: "Sessions end after 30 minutes without use and after 12 hours at most" | True on the web; the phone app's sign-in lasts up to 90 days (30 days unused). Since 0.8.5 a sign-in from a new device (not seen in 90 days) sends a "New sign-in" email | Add the phone; the new-device email may be mentioned |
 | D-14 | Security page: "Every connection to the service uses HTTPS" | Depends on the production edge, not built yet | Keep, but check at launch |
 | D-15 | Delete-account page: "Backups are overwritten on their normal schedule" | No backups yet; planned 35 days | State the period once built |
 | D-16 | Privacy: "inform ... the Data Protection Board of India as the law requires" | For customer data we are processor; the customer notifies the Board | Split by role ([incident-response.md](incident-response.md) section 6) |
 | D-17 | Privacy: "This website sets no advertising or analytics cookies" | The website sets no cookies at all (two preferences in browser storage); payment scripts at checkout in the web app may set cookies | Reword in the cookie notice |
 
-**Product gaps found while checking (for the founder and engineering; they affect what the texts can promise):**
+**Product gaps found while checking (for the founder and engineering; they affect what the texts can promise).**
+F-1, F-2, F-3, F-6, F-7, F-8 and F-9 were fixed in 0.8.5 (ED-93, AUDIT B.121); the periods chosen are PROPOSALS for you
+to confirm (section 7 question 6):
 
 | # | Gap |
 | - | --- |
-| F-1 | No time-based deletion for: expired session rows (IP, user agent, device name), `security_event` (IP, email), operator sessions and the operator audit, notifications, Contact support messages. They go only with erasure or the organisation purge. A retention period is needed for each |
-| F-2 | Ended sign-ups (name, email, organisation name, IP, user agent) are deleted 30 days after ending only when a later sign-up triggers the clean-up (about 1 in 100); needs a scheduled job |
-| F-3 | `tenant_plan.signup_email` (the address that created the organisation) is not cleared by erasure |
+| F-1 | **Fixed in 0.8.5.** Was: no time-based deletion for expired sessions, `security_event`, operator sessions and the operator audit, notifications, Contact support messages. Now the daily retention job deletes them after a period set by environment (proposals): sessions 90 days after they end (`RETENTION_SESSION_DAYS`), security log 12 months, operator audit 24 months (its purge, erasure and billing records kept), notifications 12 months, support messages 24 months after their last change; batched, each batch in our operator audit |
+| F-2 | **Fixed in 0.8.5.** Was: ended sign-ups deleted only when a later sign-up triggered the clean-up. Now the same daily job clears an expired sign-up's password and link hashes one day after it expires and deletes the row 30 days after it ended (`RETENTION_SIGNUP_DAYS`) |
+| F-3 | **Fixed in 0.8.5.** Erasure now also clears `tenant_plan.signup_email`, the operator console's owner address, the organisation's sign-ups of that address and, when no login still uses it, the sign-ups and security events naming it. A test searches every text and JSON column of the database for the address after an erasure. Kept on purpose: the audit log's old values (F-5) and the billing records (invoices, the payer, the invoice address; section 7 question 6). Clearing the sign-up email means that address's organisation no longer counts for the one-Free-organisation rule |
 | F-4 | No automatic organisation deletion and no timing (D-6) |
 | F-5 | Erasure keeps the audit log's old values, IPs and user agents, free-text notes in other records and custody photos (open question already in STATUS: "scrub them instead?") |
-| F-6 | Sign-up has **no acceptance of the Terms and Privacy policy**, and the web app's sign-in page and invitation emails do not link to them (M4-CLD-03 requires the links). Needs building once the texts exist |
-| F-7 | A "new sign-in" email template exists but is never sent; do not promise it |
-| F-8 | An organisation's Administrator cannot erase a person without a login (for example a student) in the app; "Delete" only archives. Erasure needs our command line on the organisation's request |
-| F-9 | Server request logs (IP, user agent) have no retention set; where they are kept is not configured yet |
+| F-6 | **Fixed in 0.8.5 (except the invitation emails).** Sign-up now has a required "I agree to the Terms of Service and the Privacy policy" checkbox linking to the website's /terms and /privacy; the API refuses a sign-up without it and records the time and the version of the texts (`LEGAL_TERMS_VERSION`, a date) on the sign-up and on the login; it is in the organisation's data export. The sign-in page, the Help page and the account menu link both texts. Existing accounts are not asked again (section 7 question 14). Still open: the invitation emails do not link the texts, and people who join by invitation do not tick a box |
+| F-7 | **Fixed in 0.8.5.** The "New sign-in" email is sent after a sign-in (web or phone, after any second factor) from a device not seen for that login in the last 90 days: the time, the device (the phone's name, or the browser and system) and a "This wasn't me: secure my account" link; no IP address and no place (we do no location lookup). Never for the first sign-in of an account, nor for support sessions; at most 3 an hour per person. The device is recognised by a random cookie (`__Host-at_device`, 400 days, HttpOnly) or by the phone app's own random id, stored only as a hash ([data-inventory.md](data-inventory.md)) |
+| F-8 | **Fixed in 0.8.5.** An Administrator erases a person without a login from the person page (Erase, with a confirmation that says what goes and what stays as "Erased person"). The same erasure as our `person:erase`, run by the scheduler within minutes, recorded in the organisation's audit log and our operator audit. A person with a login is erased by deleting the account (unchanged) |
+| F-9 | **Documented in 0.8.5.** The application stores no request log; the Cloud set-up must keep the reverse proxy's and the platform's request logs (IP, user agent) at most 30 days (a proposal; CERT-In may require 180 days, section 7 question 4) ([data-inventory.md](data-inventory.md)) |
 | F-10 | Backups are not built; the deletion page already mentions them |
 
 ## 7. Open questions for the lawyer
@@ -209,9 +212,11 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
    DPDP Rules (without delay, and a detailed report within 72 hours; from when the rule applies), GDPR Art. 33/34,
    and whether the **CERT-In directions** (6-hour reporting, 180-day log retention in India) apply to us.
 5. **EU/UK representative.** Do we need an Art. 27 representative in the EU and the UK once we have customers there?
-6. **Retention periods** to state and build: audit log after erasure (scrub or keep), session and security logs,
-   sign-ups, support messages, the operator audit, invoices and payment evidence (statutory period under the CGST Act
-   and income tax law), the location evidence of refused payments.
+6. **Retention periods**: built in 0.8.5 as PROPOSALS to confirm or change (each set by environment, see
+   [data-inventory.md](data-inventory.md)): sessions 90 days after they end, security log 12 months, operator audit
+   24 months, notifications 12 months, support messages 24 months after their last change, ended sign-ups 30 days,
+   server request logs 30 days. Still to set: the audit log after erasure (scrub or keep), invoices and payment evidence
+   (statutory period under the CGST Act and income tax law), the location evidence of refused payments.
 7. **Location evidence.** Is recording billing, IP and card country with each payment enough to support an export of
    services (IGST Act s.2(6)) and how long must it be kept? Does the privacy policy need a specific purpose and basis
    for it?
@@ -227,6 +232,11 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
     section 3) and whether the account-deletion rule applies to accounts an organisation creates.
 13. **AI assistance.** Engineering uses an AI assistant on the code only. If production data were ever shared with it,
     what contract and disclosure would be needed?
+14. **Terms acceptance (0.8.5).** Sign-up records the acceptance of the Terms and the Privacy policy with a version
+    date. Accounts from before 0.8.5, and people who join an organisation by invitation, accepted nothing in the
+    product. Must they accept on their next sign-in, or when the texts change? (Nothing forces a re-acceptance today.)
+15. **New sign-in email and device cookie (0.8.5).** Is the device cookie `__Host-at_device` (a random value, kept 400
+    days, used only to recognise a known device for the security email) strictly necessary, or does it need consent?
 
 ## 8. Open questions for the founder
 
@@ -239,3 +249,7 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 7. A deputy for incidents ([incident-response.md](incident-response.md) section 2).
 8. Whether to keep the interim external security test before the first partner's data (F-29) and when the pen test
    happens (F-21).
+9. (0.8.5) Erasing the person who signed an organisation up clears its sign-up email, so that address may then get a
+   new Free organisation (the one-Free-organisation rule counts sign-up emails). Acceptable, or keep a hash of it?
+10. (0.8.5) The retention periods above (section 7 question 6) are proposals: confirm them with the lawyer, then set
+    the `RETENTION_*` values in production if they change.

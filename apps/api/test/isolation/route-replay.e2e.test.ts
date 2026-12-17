@@ -885,6 +885,8 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
         refused('POST', `/v1/people/${c.ownPersonId}/link-user`, { user_id: c.userId }),
       ],
       'delete /v1/people/:id/link-user': [notFound('DELETE', `/v1/people/${c.personId}/link-user`)],
+      // 0.8.5 (F-8): an Administrator asks for the erasure of another organisation's person: not found
+      'post /v1/people/:id/erase': [notFound('POST', `/v1/people/${c.personId}/erase`)],
       'get /v1/people/:id/assignments': [
         notFound('GET', `/v1/people/${c.personId}/assignments?state=all`),
       ],
@@ -2005,6 +2007,12 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       A.tenantId,
       `insert into app.mail_outbox (id, tenant_id, template) values ($1, $2, 'auth.mfa-enabled')`,
       [randomUUID(), A.tenantId],
+    );
+    // 0.8.5 (F-8): an Administrator's request to erase A's person (the scheduler would run it; none runs here)
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.person_erasure (id, tenant_id, person_id, requested_by) values ($1, $2, $3, $4)`,
+      [randomUUID(), A.tenantId, person.id, adminId],
     );
     await ownerTenantSql(
       A.tenantId,

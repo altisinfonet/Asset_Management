@@ -414,7 +414,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **369 operations on 270 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **370 operations on 271 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -638,17 +638,18 @@ Hierarchical locations.
 
 Assignable people (employees, students, contractors), with or without a login.
 
-| Method | Path                          | Permission      | Requires | Purpose                                |
-| ------ | ----------------------------- | --------------- | -------- | -------------------------------------- |
-| GET    | `/v1/people`                  | `person:read`   | -        | List people                            |
-| POST   | `/v1/people`                  | `person:manage` | -        | Create person                          |
-| GET    | `/v1/people/{id}`             | `person:read`   | -        | Get person                             |
-| PATCH  | `/v1/people/{id}`             | `person:manage` | If-Match | Update person                          |
-| DELETE | `/v1/people/{id}`             | `person:manage` | If-Match | Archive person                         |
-| GET    | `/v1/people/{id}/assignments` | `person:read`   | -        | What is checked out to a person        |
-| GET    | `/v1/people/{id}/history`     | `person:read`   | -        | Chain of custody of a person           |
-| POST   | `/v1/people/{id}/link-user`   | `user:manage`   | -        | Link a person to a login account       |
-| DELETE | `/v1/people/{id}/link-user`   | `user:manage`   | -        | Unlink a person from its login account |
+| Method | Path                          | Permission            | Requires | Purpose                                              |
+| ------ | ----------------------------- | --------------------- | -------- | ---------------------------------------------------- |
+| GET    | `/v1/people`                  | `person:read`         | -        | List people                                          |
+| POST   | `/v1/people`                  | `person:manage`       | -        | Create person                                        |
+| GET    | `/v1/people/{id}`             | `person:read`         | -        | Get person                                           |
+| PATCH  | `/v1/people/{id}`             | `person:manage`       | If-Match | Update person                                        |
+| DELETE | `/v1/people/{id}`             | `person:manage`       | If-Match | Archive person                                       |
+| GET    | `/v1/people/{id}/assignments` | `person:read`         | -        | What is checked out to a person                      |
+| POST   | `/v1/people/{id}/erase`       | `organisation:manage` | -        | Erase a person without a login (DPDP / GDPR erasure) |
+| GET    | `/v1/people/{id}/history`     | `person:read`         | -        | Chain of custody of a person                         |
+| POST   | `/v1/people/{id}/link-user`   | `user:manage`         | -        | Link a person to a login account                     |
+| DELETE | `/v1/people/{id}/link-user`   | `user:manage`         | -        | Unlink a person from its login account               |
 
 ### Departments
 

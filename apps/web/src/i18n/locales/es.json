@@ -4312,7 +4312,8 @@
         "organisation_purged": "Eliminó los datos de una organización",
         "person_erased": "Borró a una persona",
         "retention_partitions_dropped": "Eliminó particiones de auditoría antiguas",
-        "retention_audit_purged": "Eliminó entradas de auditoría caducadas"
+        "retention_audit_purged": "Eliminó entradas de auditoría caducadas",
+        "retention_records_purged": "Eliminó registros caducados (sesiones, eventos, notificaciones)"
       },
       "actionGroups": {
         "access": "Inicio de sesión",
@@ -6595,6 +6596,8 @@
     "closedTitle": "El registro está cerrado",
     "closed": "El registro está cerrado. Pídanos que creemos su organización.",
     "loadFailed": "No pudimos cargar el formulario de registro. Vuelva a intentarlo en un momento.",
+    "acceptTerms": "Acepto los {terms} y la {privacy}",
+    "acceptTermsRequired": "Acepte los Términos del servicio y la Política de privacidad para registrarse.",
     "linkPassword": {
       "title": "Introduzca su contraseña",
       "description": "Su correo electrónico {email} está confirmado. Para proteger su cuenta, introduzca la contraseña que eligió al registrarse.",
@@ -7196,6 +7199,10 @@
       "admin": "Usted es Administrador: concede y revoca el acceso de soporte en Configuración.",
       "openSettings": "Abrir Configuración > Acceso de soporte",
       "notAdmin": "Solo un Administrador puede concederlo: si el soporte se lo pide, consulte a su Administrador."
+    },
+    "legal": {
+      "title": "Términos y privacidad",
+      "text": "Los términos que aceptó y cómo tratamos los datos personales, en nuestro sitio web."
     }
   },
   "timeZone": {
@@ -7385,5 +7392,32 @@
     "numberDecimals_many": "Use como máximo {count} decimales.",
     "numberDecimals_other": "Use como máximo {count} decimales.",
     "numberNoDecimals": "Introduzca un número entero."
+  },
+  "legal": {
+    "terms": "Términos del servicio",
+    "privacy": "Política de privacidad",
+    "newTab": "(se abre en una pestaña nueva)",
+    "menuItem": "Términos y privacidad"
+  },
+  "personErase": {
+    "action": "Borrar",
+    "title": "¿Borrar a {name}?",
+    "description": "Borrar elimina para siempre los datos personales de esta persona, por ejemplo cuando lo pide. Se hace en unos minutos.",
+    "removedTitle": "Se elimina",
+    "removed": {
+      "details": "Su nombre, correo, teléfono, número de empleado, cargo y notas",
+      "photo": "Su foto y los archivos adjuntos",
+      "exports": "Las exportaciones completas de datos de la organización que la contienen"
+    },
+    "keptTitle": "Se conserva, sin su nombre",
+    "kept": {
+      "record": "El registro, mostrado como «Persona borrada», con los activos que aún tiene",
+      "history": "El historial de activos y el registro de auditoría, que muestran «Persona borrada»"
+    },
+    "final": "No se puede deshacer. Una persona con inicio de sesión se borra eliminando su cuenta en Configuración > Usuarios.",
+    "confirm": "Entiendo que los datos personales de {name} se borran para siempre",
+    "submit": "Borrar persona",
+    "scheduled": "Se está borrando a {name}",
+    "scheduledDetail": "Sus datos personales se eliminan en unos minutos."
   }
 }

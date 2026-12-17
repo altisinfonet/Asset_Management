@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
+import { LegalLinks } from '@/components/legal-links';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
 import { Banner } from '@/components/ui/banner';
@@ -265,6 +266,8 @@ export function LoginScreen() {
           onOtherEmail={() => backToCredentials(undefined, 'email')}
         />
       ) : null}
+      {/* 0.8.5 (lawyer brief F-6): the Terms of Service and the Privacy policy, below the card */}
+      <LegalLinks className="justify-center text-sm text-muted" linkClassName="hover:text-text" />
     </AuthLayout>
   );
 }

@@ -469,6 +469,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         password: 'Sign-up test passphrase 2026',
         form_token: await signups.formToken(Date.now() - 10_000),
         website: '',
+        accept_terms: true,
       });
       expect(res.status).toBe(202);
       const mail = sent.filter((m) => m.to === email).at(-1)!;

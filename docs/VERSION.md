@@ -44,10 +44,34 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes
 
 ### Added
 
+- **Privacy fixes from the lawyer's pack** (ED-93, AUDIT B.121, migration 0880; lawyer brief F-1, F-2, F-3, F-6, F-7,
+  F-8, F-9):
+  - **Retention periods** for records kept forever until now, deleted by the daily retention job as the retention
+    role in batches, each batch in the operator audit (`operator.retention.records_purged`), and by
+    `cli retention:run`: ended sessions after 90 days (`RETENTION_SESSION_DAYS`), the security log after 12 months
+    (`RETENTION_SECURITY_EVENT_MONTHS`), the operator audit after 24 months except its purge, erasure and billing
+    records (`RETENTION_OPERATOR_AUDIT_MONTHS`), notifications after 12 months (`RETENTION_NOTIFICATION_MONTHS`),
+    Contact support messages 24 months after their last change (`RETENTION_SUPPORT_REQUEST_MONTHS`), ended sign-ups
+    after 30 days (`RETENTION_SIGNUP_DAYS`; a scheduled sweep replaces the 1-in-100 sweep at sign-up). Every period
+    is a proposal to confirm with the lawyer. The Cloud keeps request logs 30 days
+    ([runbook](engineering/runbooks/request-log-retention.md)).
+  - **Terms of Service and Privacy policy at sign-up**: a required checkbox with links to the website; the API refuses
+    a sign-up without it (`422`) and keeps the time and the version (`LEGAL_TERMS_VERSION`) on the login, in the data
+    export. The sign-in page, the Help page (Terms and privacy) and the account menu link both texts.
+  - **Erase a person without a login** (Administrators, person page > Erase; `POST /v1/people/{id}/erase`): a
+    confirmation says what is removed and what stays as "Erased person"; the scheduler erases them within minutes,
+    exactly as `person:erase`, recorded in the audit log.
+  - **Erasure clears every copy of the address**: the organisation's sign-up email, the operator console's owner
+    address, the sign-ups and the security events naming it (the audit log's old values and billing records are kept
+    on purpose). A test searches every text and JSON column of the database for the address.
+  - **"New sign-in" email**: after a sign-in on the web or the phone from a device not seen for the person in 90 days
+    (`NEW_LOGIN_KNOWN_DEVICE_DAYS`), with the time, the device and a "This wasn't me" link, in the person's language;
+    never for the first sign-in of an account or support sessions, at most 3 an hour (`NEW_LOGIN_MAILS_PER_HOUR`). The
+    browser is recognised by a new cookie `__Host-at_device` (random, 400 days), the phone by its device id.
 - **The lawyer's pack** (documentation only; M4-CLD-03, M6-SEC-04, M6-GTM-02 drafts ready; AUDIT B.120), in
   `docs/legal/`, every file a draft for the lawyer and not legal advice: `lawyer-brief.md` (the product, our roles,
   the documents needed with SCC/IDTA notes, the product rules the Terms must state, the discrepancies between the

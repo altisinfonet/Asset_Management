@@ -50,6 +50,33 @@ const envSchema = z
       .min(1)
       .max(120)
       .default(WEBHOOK_DELIVERY_RETENTION_MONTHS),
+    /**
+     * 0.8.5 (ED-93, lawyer brief F-1, F-2): how long records that had no end are kept, deleted daily by the retention
+     * role (the partition job and `cli retention:run`). PROPOSALS to confirm with the lawyer
+     * (docs/legal/data-inventory.md). Sign-in sessions (browser, phone, our operators') this many days after they
+     * ended (signed out, revoked or expired; with their IP address and user agent)...
+     */
+    RETENTION_SESSION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
+    /** ...the security log (`identity.security_event`: failed sign-ins, lockouts, two-step events), whole months... */
+    RETENTION_SECURITY_EVENT_MONTHS: z.coerce.number().int().min(1).max(240).default(12),
+    /** ...our operator audit (the records of a purge and of an erasure are kept)... */
+    RETENTION_OPERATOR_AUDIT_MONTHS: z.coerce.number().int().min(1).max(240).default(24),
+    /** ...in-app notifications, read or not (and their delivery records)... */
+    RETENTION_NOTIFICATION_MONTHS: z.coerce.number().int().min(1).max(240).default(12),
+    /** ...Contact support messages, counted from their last change (and the operator console's copy)... */
+    RETENTION_SUPPORT_REQUEST_MONTHS: z.coerce.number().int().min(1).max(240).default(24),
+    /** ...and sign-ups, this many days after they ended (expired, or finished) or were left unfinished. */
+    RETENTION_SIGNUP_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /** Rows one retention transaction deletes at most (each batch commits with its own operator audit row). */
+    RETENTION_BATCH_SIZE: z.coerce.number().int().min(10).max(50_000).default(5_000),
+    /**
+     * 0.8.5 (lawyer brief F-6): the version of the Terms of Service and the Privacy policy a sign-up accepts, stored
+     * with the acceptance. Change it when the published texts change (a date is fine).
+     */
+    LEGAL_TERMS_VERSION: z
+      .string()
+      .regex(/^[A-Za-z0-9._-]{1,40}$/)
+      .default('2026-12-17'),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
     /**
@@ -363,6 +390,13 @@ const envSchema = z
       .string()
       .regex(/^\d+\.\d+\.\d+$/)
       .optional(),
+    /**
+     * 0.8.5 (ED-93, lawyer brief F-7): the "New sign-in" email. A sign-in from a device (browser device cookie, phone
+     * device id) not seen for the person in this many days mails them; at most this many such mails a person an hour
+     * (0 = the email is off).
+     */
+    NEW_LOGIN_KNOWN_DEVICE_DAYS: z.coerce.number().int().min(1).max(730).default(90),
+    NEW_LOGIN_MAILS_PER_HOUR: z.coerce.number().int().min(0).max(20).default(3),
     /** Issuer shown in authenticator apps. */
     TOTP_ISSUER: z.string().min(1).max(60).default('Asset Tracker'),
 

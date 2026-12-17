@@ -1,7 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, KeyRound, LogIn, Pencil, UserX } from 'lucide-react';
+import { Archive, Eraser, KeyRound, LogIn, Pencil, UserX } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -30,6 +30,7 @@ import { routes } from '@/lib/routes';
 import { PersonFormDialog } from '../person-form';
 import { LicenseSeatsCard } from '@/components/licenses/license-seats-card';
 import { PersonArchiveDialog } from './person-archive-dialog';
+import { PersonEraseDialog } from './person-erase-dialog';
 
 const TABS = ['overview', 'assets', 'history'] as const;
 type Tab = (typeof TABS)[number];
@@ -74,6 +75,7 @@ function PersonById({ id }: { id: string }) {
   const lookups = useLookups();
   const [editing, setEditing] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [erasing, setErasing] = useState(false);
   const [linking, setLinking] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const tabParam = params.get('tab');
@@ -162,6 +164,8 @@ function PersonById({ id }: { id: string }) {
   };
   const heldCount = held.data?.page.total ?? held.data?.data.length;
   const manageLogins = can('user:manage') && !value.archived_at;
+  // 0.8.5 (F-8): an Administrator erases a person without a login (one with a login: Users > Delete account)
+  const erasable = can('organisation:manage') && !value.user_id;
 
   return (
     <>
@@ -193,16 +197,26 @@ function PersonById({ id }: { id: string }) {
           </span>
         }
         actions={
-          manage && !value.archived_at ? (
+          (manage && !value.archived_at) || erasable ? (
             <>
-              <Button onClick={() => setEditing(true)}>
-                <Pencil aria-hidden className="size-4" />
-                {t('common.edit')}
-              </Button>
-              <Button onClick={() => setArchiving(true)}>
-                <Archive aria-hidden className="size-4" />
-                {t('common.archive')}
-              </Button>
+              {manage && !value.archived_at ? (
+                <>
+                  <Button onClick={() => setEditing(true)}>
+                    <Pencil aria-hidden className="size-4" />
+                    {t('common.edit')}
+                  </Button>
+                  <Button onClick={() => setArchiving(true)}>
+                    <Archive aria-hidden className="size-4" />
+                    {t('common.archive')}
+                  </Button>
+                </>
+              ) : null}
+              {erasable ? (
+                <Button variant="danger" onClick={() => setErasing(true)}>
+                  <Eraser aria-hidden className="size-4" />
+                  {t('personErase.action')}
+                </Button>
+              ) : null}
             </>
           ) : null
         }
@@ -307,6 +321,19 @@ function PersonById({ id }: { id: string }) {
             }),
           });
           if (outcome === 'archived') router.replace(routes.people);
+        }}
+      />
+      <PersonEraseDialog
+        open={erasing}
+        onOpenChange={setErasing}
+        person={{ value, etag }}
+        onDone={async () => {
+          await refresh();
+          toast({
+            variant: 'success',
+            title: t('personErase.scheduled', { name: value.display_name }),
+            description: t('personErase.scheduledDetail'),
+          });
         }}
       />
     </>

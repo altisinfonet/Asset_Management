@@ -5,6 +5,7 @@ import { AccountDeletionService } from './account-deletion.service.js';
 import { AccountSecurityService } from './account-security.service.js';
 import { ApiKeysService } from './api-keys.service.js';
 import { AuthMailer } from './auth-mailer.service.js';
+import { NewDeviceService } from './new-device.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
@@ -47,6 +48,7 @@ import { LanguagesController } from './languages.controller.js';
     MfaService,
     MobileTokenService,
     AuthMailer,
+    NewDeviceService,
     AuthService,
     AccountSecurityService,
     AccountDeletionService,

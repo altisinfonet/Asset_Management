@@ -95,6 +95,25 @@ export interface ClientInfo {
   host: string | null;
   /** ED-87: the browser's `Accept-Language` (a new organisation's defaults, the sign-up mail's language). */
   acceptLanguage?: string | null;
+  /** ED-93: the browser's device cookie (`__Host-at_device`, or `at_device` over plain HTTP), when it sent one. */
+  deviceCookie?: string | null;
+}
+
+const DEVICE_COOKIE_NAMES = new Set(['__Host-at_device', 'at_device']);
+const DEVICE_COOKIE_VALUE = /^[A-Za-z0-9_-]{32,64}$/;
+
+/** The device cookie of a `Cookie` header (ED-93), or null; a malformed value counts as none. */
+export function deviceCookieFrom(header: string | undefined): string | null {
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (DEVICE_COOKIE_NAMES.has(part.slice(0, eq).trim())) {
+      const value = part.slice(eq + 1).trim();
+      if (DEVICE_COOKIE_VALUE.test(value)) return value;
+    }
+  }
+  return null;
 }
 
 /** Client address as Fastify resolved it (trustProxy is on) and the user agent, truncated. */
@@ -106,6 +125,7 @@ export function clientInfo(request: FastifyRequest): ClientInfo {
     userAgent: typeof ua === 'string' ? ua.slice(0, 300) : null,
     host: request.headers.host ?? null,
     acceptLanguage: typeof al === 'string' ? al.slice(0, 200) : null,
+    deviceCookie: deviceCookieFrom(request.headers.cookie),
   };
 }
 

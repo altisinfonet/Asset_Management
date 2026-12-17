@@ -27,6 +27,7 @@ async function fill(email = 'ana.silva@example.org', password = PASSWORD) {
   await user.type(await screen.findByLabelText(/^Your name/), 'Ana Silva');
   await user.type(screen.getByLabelText(/^Work email/), email);
   await user.type(screen.getByLabelText(/^Password/), password);
+  await user.click(screen.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }));
   await user.click(screen.getByRole('button', { name: 'Sign up' }));
 }
 
@@ -49,6 +50,33 @@ describe('SignupScreen (ED-78, two steps)', () => {
     expect(screen.getByText(/We sent a link to ana\.silva@example\.org/)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Send again' }));
     expect(await screen.findByText('We sent the link again.')).toBeVisible();
+  });
+
+  it('0.8.5 (F-6): the Terms of Service and the Privacy policy must be accepted; both link to the website', async () => {
+    const user = userEvent.setup();
+    renderApp(<SignupScreen />);
+    await user.type(await screen.findByLabelText(/^Your name/), 'Ana Silva');
+    await user.type(screen.getByLabelText(/^Work email/), 'ana.silva@example.org');
+    await user.type(screen.getByLabelText(/^Password/), PASSWORD);
+    const box = screen.getByRole('checkbox', { name: /^I agree to the Terms of Service/ });
+    expect(box).not.toBeChecked();
+    expect(screen.getByRole('link', { name: /^Terms of Service/ })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/terms\/$/),
+    );
+    expect(screen.getByRole('link', { name: /^Privacy policy/ })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/privacy\/$/),
+    );
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+    expect(
+      await screen.findByText('Agree to the Terms of Service and the Privacy policy to sign up.'),
+    ).toBeVisible();
+    expect(box).toHaveFocus();
+    expect(screen.queryByRole('heading', { name: 'Check your email' })).not.toBeInTheDocument();
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Sign up' }));
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeVisible();
   });
 
   it('checks the fields first, and shows the server password error at the field', async () => {
@@ -77,6 +105,10 @@ describe('SignupScreen (ED-78, two steps)', () => {
     const { unmount } = renderApp(<LoginScreen />);
     expect(await screen.findByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup');
     expect(screen.getByText("Don't have an account?")).toBeVisible();
+    // 0.8.5 (F-6): the Terms of Service and the Privacy policy below the card
+    expect(
+      within(screen.getByTestId('legal-links')).getByRole('link', { name: /^Privacy policy/ }),
+    ).toHaveAttribute('target', '_blank');
     // 2026-12-09: an unfinished sign-up simply signs in; no separate link
     expect(
       screen.queryByRole('link', { name: 'Finish creating your organisation' }),

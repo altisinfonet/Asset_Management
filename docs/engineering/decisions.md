@@ -5337,3 +5337,51 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   3. The providers' real sandboxes were not opened under the policy (no accounts here; stand-ins with the providers'
      hosts in the mocks). Recommendation: open each real checkout once on staging and watch the console (FOUNDER-TODO).
 - **Milestone.** M6-SEC-03 (unreleased, in 0.8.5).
+
+## ED-93. Retention periods for the records kept forever, and the "New sign-in" email's device rule
+
+- **Context** (lawyer brief F-1, F-2, F-3, F-6, F-7, F-8, F-9; unreleased, in 0.8.5, AUDIT B.121). Ended sessions
+  (IP, user agent), the security log, the operator audit and operator sessions, notifications and Contact support
+  messages had no expiry; ended sign-ups were swept only by about 1 in 100 later sign-ups. The `auth.new-login`
+  template existed but was never sent. Erasure left the organisation's sign-up email in `tenant_plan`. Administrators
+  could not erase a person without a login, and sign-up recorded no acceptance of the Terms.
+- **Decision.**
+  - **Record retention** (`src/retention/record-retention.ts`): the scheduler's daily `maintenance.partition-rotate`
+    job (after the audit retention) and `cli retention:run` delete, as `app_retention`, sessions and operator sessions
+    90 days after they ENDED (`least(expires_at, idle_expires_at, revoked_at)`), `security_event` older than 12
+    months, `operator_audit` older than 24 months except `operator.organisation.purged`, `operator.person.erased` and
+    `operator.billing.*`, notifications and their deliveries older than 12 months, Contact support messages (and the
+    console's copy) 24 months after their last change, and sign-ups: secrets cleared (status `expired`) one day after
+    expiry, the row deleted 30 days after it ended. Each period is an environment variable (`RETENTION_SESSION_DAYS`,
+    `RETENTION_SECURITY_EVENT_MONTHS`, `RETENTION_OPERATOR_AUDIT_MONTHS`, `RETENTION_NOTIFICATION_MONTHS`,
+    `RETENTION_SUPPORT_REQUEST_MONTHS`, `RETENTION_SIGNUP_DAYS`) and a PROPOSAL to confirm with the lawyer. Batches of
+    `RETENTION_BATCH_SIZE` (5000), one transaction each with an operator audit row
+    `operator.retention.records_purged` (table, count, cutoff); idempotent. The sign-up service's inline 1 % sweep is
+    removed. Request logs are not the application's: the Cloud set-up keeps them 30 days at most (runbook
+    `request-log-retention.md`). Migration 0880 gives the retention role exactly the columns it needs (role audit
+    updated both ways).
+  - **New sign-in email** (`src/auth/new-device.service.ts`): a device key is the SHA-256 of `device-v1:<kind>:<id>`,
+    where the id is a random 32-byte cookie `__Host-at_device` (HttpOnly, SameSite=Lax, 400 days; set at the first
+    browser sign-in) or the phone app's own random device id. No IP address, user agent or fingerprint is a key.
+    Stored on `identity.session.device_key` (copied on rotation). After a sign-in completes (password, or the second
+    factor; browser and phone), the email is sent inside the sign-in's tenant transaction when: the login already has
+    a keyed session (accounts from before 0.8.5, and the first sign-in of a new account, are recorded quietly); no
+    session of the login with that key was created in the last `NEW_LOGIN_KNOWN_DEVICE_DAYS` (90); and fewer than
+    `NEW_LOGIN_MAILS_PER_HOUR` (3; 0 = off) sessions of the login mailed in the last hour
+    (`session.new_login_mailed_at`). Support sessions and organisation switches never mail. The email names the time,
+    the phone's name or the browser and system, and a "This wasn't me: secure my account" link to Account >
+    Security; no IP address and no place (no location lookup).
+  - **Erasure from the web app**: `POST /v1/people/{id}/erase` (Administrator, `organisation:manage`; never an API
+    key) writes `app.person_erasure` and wakes the scheduler (`person.erasure-requested`); the api never holds the
+    retention role. The scheduler (and the hourly `account.deletion-erase` run) erases with the same code as
+    `person:erase`, refusing a person with a login and the operator-only cases (the only Administrator, a running full
+    export, an organisation being purged). Erasure now also clears `tenant_plan.signup_email`,
+    `tenant_overview.owner_email` and the sign-ups and organisation-less security events of the address.
+  - **Terms acceptance**: `accept_terms: true` is required by `POST /v1/signup` (422 otherwise); the time and
+    `LEGAL_TERMS_VERSION` (a date, default `2026-12-17`) are stored on the sign-up and copied to the login.
+- **Founder decisions** (recommendations taken; change any of them):
+  1. The periods above (proposals). Recommendation: keep until the lawyer answers (lawyer brief section 7 question 6).
+  2. No forced re-acceptance of the Terms for existing accounts and invited people. Recommendation: ask the lawyer
+     (question 14) and build a re-acceptance only if required.
+  3. Clearing the sign-up email at erasure frees that address for a new Free organisation. Recommendation: accept.
+- **Milestone.** Lawyer brief F-items (unreleased, in 0.8.5).

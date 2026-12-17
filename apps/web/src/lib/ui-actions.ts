@@ -627,6 +627,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/support.ts'],
   },
   {
+    operationId: 'erasePerson',
+    method: 'POST',
+    path: '/v1/people/{id}/erase',
+    usedIn: ['lib/registry/api.ts'],
+  },
+  {
     operationId: 'exportOperatorAuditEvents',
     method: 'GET',
     path: '/v1/operator/audit-events/export',

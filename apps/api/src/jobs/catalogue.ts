@@ -392,6 +392,21 @@ export const QUEUES = {
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 50 * MINUTE,
   },
+  /**
+   * 0.8.5 (lawyer brief F-8): an Administrator asked to erase a person without a login (`POST /v1/people/{id}/erase`
+   * wrote `app.person_erasure`); the api enqueues this in the same transaction so the scheduler erases the person at
+   * once, as the retention role. Payload `{ organisation }` (the organisation's id). A refusal (a full data export
+   * running) leaves the request for the hourly `account.deletion-erase` run.
+   */
+  'person.erasure-requested': {
+    name: 'person.erasure-requested',
+    tenantScoped: false,
+    priorityClass: 'interactive',
+    runsIn: 'scheduler',
+    retryLimit: 3,
+    retryDelay: 60,
+    expireInSeconds: 15 * MINUTE,
+  },
   // ---- M6 plan limits (M6-TOPS-03, M6-BILL-03; ED-81) -------------------------------------------
   /**
    * Daily per tenant: recounts the bytes of the organisation's stored files (`app.plan_usage`, kept by a trigger;

@@ -24,6 +24,7 @@ import { cn } from '@/lib/cn';
 import { uiErrorText } from '@/lib/error-text';
 import { toOperatorError } from '@/lib/operator/api';
 import {
+  accountsOfKind,
   paymentProvidersApi,
   providerInUseOf,
   type PaymentMethodRestriction,
@@ -527,11 +528,13 @@ type AddStep = 'kind' | 'keys' | 'code' | 'done';
  * Add provider in three steps (ED-85): the kind (Razorpay, PayU; the test provider where it is available; Stripe and
  * Cashfree "Coming soon"), the name, the key id, the secrets (password fields), test or live for PayU (its key does
  * not say) and an optional payment method restriction, then the operator's authenticator code. Afterwards the webhook URL to set on the provider's
- * dashboard, and Test connection.
+ * dashboard, and Test connection. 0.8.6: a kind that already has accounts says so under its name ("Already added:
+ * RP (Test, Enabled)"), so a second account of it is deliberate.
  */
 export function AddProviderDialog({
   open,
   kinds,
+  providers = [],
   onClose,
   onAdded,
   onTest,
@@ -539,6 +542,8 @@ export function AddProviderDialog({
 }: {
   open: boolean;
   kinds: PaymentProviderKindInfo[];
+  /** The accounts already added (the page's list), for the "Already added" note. */
+  providers?: readonly PaymentProvider[];
   onClose: () => void;
   onAdded: (provider: PaymentProvider) => void;
   onTest: (provider: PaymentProvider) => void;
@@ -691,6 +696,7 @@ export function AddProviderDialog({
                   key={k.kind}
                   kind={k.kind}
                   available={k.available}
+                  existing={accountsOfKind(providers, k.kind)}
                   checked={kind === k.kind}
                   onSelect={() => {
                     setKind(k.kind);
@@ -818,10 +824,12 @@ function KindOption({
   kind,
   available,
   checked,
+  existing = [],
   onSelect,
 }: {
   kind: PaymentProviderKind;
   available: boolean;
+  existing?: ReadonlyArray<Pick<PaymentProvider, 'label' | 'mode' | 'status'>>;
   checked: boolean;
   onSelect: () => void;
 }) {
@@ -863,6 +871,21 @@ function KindOption({
           )}
         </span>
         {hint ? <span className="text-sm text-muted">{hint}</span> : null}
+        {existing.length > 0 ? (
+          <span className="text-sm text-warning-text" data-testid={`already-added-${kind}`}>
+            {t('operatorPayments.addDialog.alreadyAdded', {
+              accounts: existing
+                .map((a) =>
+                  t('operatorPayments.addDialog.alreadyAddedAccount', {
+                    name: a.label,
+                    mode: t(`operatorPayments.modes.${a.mode}`),
+                    status: t(`operatorPayments.statuses.${a.status}`),
+                  }),
+                )
+                .join('; '),
+            })}
+          </span>
+        ) : null}
       </span>
     </label>
   );

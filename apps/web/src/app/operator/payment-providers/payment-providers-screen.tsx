@@ -422,6 +422,7 @@ export function PaymentProvidersScreen() {
         <AddProviderDialog
           open={adding}
           kinds={list.kinds}
+          providers={providers}
           onClose={() => setAdding(false)}
           onAdded={(provider) => replace(provider)}
           onTest={(provider) => {

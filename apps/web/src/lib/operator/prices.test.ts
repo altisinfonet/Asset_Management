@@ -4,6 +4,7 @@ import {
   needsProviderChoice,
   providerIdToSend,
 } from '@/components/plan/payment-provider-choice';
+import { accountsOfKind } from './payment-providers';
 import { defaultCurrencyOf, type PriceList, priceWarnings } from './prices';
 
 const price = (currency: string, plan: 'starter' | 'pro', interval: 'monthly' | 'yearly') => ({
@@ -99,5 +100,25 @@ describe('the provider the customer chooses (ED-88)', () => {
     // the built-in test provider has no id: nothing is sent (the API takes the first)
     expect(providerIdToSend([builtin, b], builtin)).toBeUndefined();
     expect(chosenProvider([builtin, b], 'builtin:fake')).toBe(builtin);
+  });
+});
+
+describe('Add provider: the accounts already added of a kind (0.8.6)', () => {
+  it('lists each account of the kind with its mode and state, in the list order', () => {
+    const providers = [
+      { kind: 'razorpay' as const, label: 'RP', mode: 'test' as const, status: 'enabled' as const },
+      { kind: 'payu' as const, label: 'PayU', mode: 'live' as const, status: 'disabled' as const },
+      {
+        kind: 'razorpay' as const,
+        label: 'RP live',
+        mode: 'live' as const,
+        status: 'disabled' as const,
+      },
+    ];
+    expect(accountsOfKind(providers, 'razorpay')).toEqual([
+      { label: 'RP', mode: 'test', status: 'enabled' },
+      { label: 'RP live', mode: 'live', status: 'disabled' },
+    ]);
+    expect(accountsOfKind(providers, 'cashfree')).toEqual([]);
   });
 });

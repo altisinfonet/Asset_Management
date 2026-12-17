@@ -1,12 +1,13 @@
 import { Global, Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { eraseDueAccounts } from '../retention/index.js';
+import { eraseDueAccounts, eraseRequestedPeople } from '../retention/index.js';
 import { createStorageAdapter } from '../storage/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { registerBuiltinJobs } from './builtin.js';
 import { JobsRuntime } from './jobs-runtime.js';
 import { JobHandlerRegistry } from './registry.js';
+import { recordRetentionOf } from '../retention/record-retention-config.js';
 
 /**
  * pg-boss behind the adapter. Global: any module can inject {@link JobHandlerRegistry} to register
@@ -44,6 +45,23 @@ export class JobsModule implements OnModuleInit {
                 await retention.onModuleDestroy();
               }
             },
+            // 0.8.5 (lawyer brief F-8): the erasures Administrators asked for in the web app
+            eraseRequestedPeople: async (tenantId?: string) => {
+              const retention = new TenancyService({
+                connectionString: retentionUrl,
+                poolMax: 2,
+                applicationName: 'assettracker-scheduler-person-erasure',
+              });
+              try {
+                return await eraseRequestedPeople(
+                  { retention, storage: createStorageAdapter(this.config) },
+                  { subject: 'scheduler' },
+                  tenantId,
+                );
+              } finally {
+                await retention.onModuleDestroy();
+              }
+            },
           }
         : {}),
       ownerDatabaseUrl: this.config.MAINTENANCE_DATABASE_URL ?? this.config.MIGRATOR_DATABASE_URL,
@@ -54,6 +72,7 @@ export class JobsModule implements OnModuleInit {
         assetHistoryMonths: this.config.ASSET_HISTORY_RETENTION_MONTHS,
         webhookDeliveryMonths: this.config.WEBHOOK_DELIVERY_RETENTION_MONTHS,
       },
+      records: recordRetentionOf(this.config),
     });
   }
 }

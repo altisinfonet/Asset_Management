@@ -50,7 +50,7 @@ export function AttachmentsPanel({
   kind = 'document',
   pictureId,
 }: AttachmentsPanelProps) {
-  const { t, formatDateTime, locale } = useI18n();
+  const { t, formatDate, formatDateTime, locale } = useI18n();
   const { toast } = useToast();
   const client = useQueryClient();
   const [removing, setRemoving] = useState<Attachment | null>(null);
@@ -167,10 +167,15 @@ export function AttachmentsPanel({
                 {file.scan_status === 'infected' || file.scan_status === 'error' ? (
                   <p className="break-words text-sm text-danger-text">{scanProblemText(t, file)}</p>
                 ) : null}
+                {file.removed ? (
+                  <p className="break-words text-sm text-muted" data-testid="file-removed">
+                    {t('files.removedOverStorage', { date: formatDate(file.removed.at) })}
+                  </p>
+                ) : null}
               </div>
               <ScanBadge status={file.scan_status} />
               <div className="flex items-center gap-1">
-                {file.scan_status === 'clean' ? (
+                {file.scan_status === 'clean' && !file.removed ? (
                   <IconButton
                     icon={Download}
                     size="icon-sm"

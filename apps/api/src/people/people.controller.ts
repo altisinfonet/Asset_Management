@@ -118,6 +118,21 @@ export class PeopleController {
     return data;
   }
 
+  /**
+   * 0.8.5 (lawyer brief F-8): an Administrator (`organisation:manage`, never a support session) erases a person without
+   * a login; the scheduler does it within moments. 202 with the request.
+   */
+  @Post(':id/erase')
+  @RequirePermission('organisation:manage')
+  @HttpCode(202)
+  erase(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', idParam()) id: string,
+    @OptionalIfMatch() ifMatch: IfMatch,
+  ) {
+    return this.people.requestErasure(auth, id, ifMatch);
+  }
+
   @Delete(':id')
   @RequirePermission('person:manage')
   @HttpCode(204)

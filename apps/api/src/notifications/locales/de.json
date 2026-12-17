@@ -56,7 +56,7 @@
   "notification.plan.audit_retention_reduced.months_one": "{count} Monat",
   "notification.plan.audit_retention_reduced.months_other": "{count} Monate",
   "notification.plan.storage_over_limit.title": "Ihre Organisation hat ihren Dateispeicher überschritten",
-  "notification.plan.storage_over_limit.body": "Ihre Organisation speichert {used} an Dateien, der Tarif {plan} umfasst {limit}. Die Grenze ist seit {date} überschritten. Es wird nichts gelöscht, aber neue Dateien können erst hochgeladen werden, wenn Sie wieder unter der Grenze liegen. Löschen Sie dazu nicht mehr benötigte Dateien oder wechseln Sie unter Einstellungen > Tarif und Abrechnung zu einem größeren Tarif. Bleibt Ihre Organisation längere Zeit über der Grenze, können ältere Dateien nach vorheriger Ankündigung entfernt werden. Unter Einstellungen > Datenexport können Sie jederzeit alles herunterladen.",
+  "notification.plan.storage_over_limit.body": "Ihre Organisation speichert {used} an Dateien, der Tarif {plan} umfasst {limit}. Die Grenze ist seit {date} überschritten. Es wird nichts gelöscht, aber neue Dateien können erst hochgeladen werden, wenn Sie wieder unter der Grenze liegen. Löschen Sie dazu nicht mehr benötigte Dateien oder wechseln Sie unter Einstellungen > Tarif und Abrechnung zu einem größeren Tarif. Bleibt Ihre Organisation längere Zeit über der Grenze, können ältere Dateien nach vorheriger Ankündigung entfernt werden. Unter Einstellungen > Datenexport können Sie jederzeit alles herunterladen.{cleanup_note}",
   "notification.user.account_deleted.title": "{name} hat das eigene Konto gelöscht",
   "notification.user.account_deleted.body_one": "{name} hat das eigene Anmeldekonto gelöscht. Die personenbezogenen Daten werden am {erase_on} gelöscht; bis dahin kann die Löschung abgebrochen werden. {count} Asset ist noch an diese Person ausgegeben: Der Besitz bleibt unter „Gelöschte Person“ erfasst. Nehmen Sie es zurück oder übergeben Sie es.",
   "notification.user.account_deleted.body_other": "{name} hat das eigene Anmeldekonto gelöscht. Die personenbezogenen Daten werden am {erase_on} gelöscht; bis dahin kann die Löschung abgebrochen werden. {count} Assets sind noch an diese Person ausgegeben: Der Besitz bleibt unter „Gelöschte Person“ erfasst. Nehmen Sie sie zurück oder übergeben Sie sie.",
@@ -99,8 +99,14 @@
   "push.plan.payment_failed": "Eine Zahlung für den Tarif ist fehlgeschlagen",
   "push.plan.audit_retention_reduced": "Das Audit-Log wird kürzer aufbewahrt",
   "push.plan.storage_over_limit": "Ihre Organisation hat ihren Dateispeicher überschritten",
+  "push.plan.storage_cleanup_warning": "Dateien Ihrer Organisation werden entfernt",
   "push.user.account_deleted": "Eine Person hat ihr Konto gelöscht",
   "push.user.account_deletion_cancelled": "Eine Person hat die Löschung ihres Kontos abgebrochen",
   "push.support.session_started": "Eine Support-Sitzung hat begonnen",
-  "push.import.completed": "Ihr Import ist abgeschlossen"
+  "push.import.completed": "Ihr Import ist abgeschlossen",
+  "notification.plan.storage_over_limit.cleanup_note": " Liegt sie am {cleanup_date} noch über der Grenze, werden an diesem Tag die ältesten Dateien bis zur Grenze entfernt; Sie werden 30 und 7 Tage vorher gewarnt.",
+  "notification.plan.storage_cleanup_warning.title": "Die ältesten Dateien Ihrer Organisation werden am {date} entfernt",
+  "notification.plan.storage_cleanup_warning.body": "Ihre Organisation liegt seit {since} über dem Dateispeicher des Tarifs {plan} ({limit}). Am {date} werden ihre ältesten Dateien entfernt, die älteste zuerst, bis sie wieder an der Grenze liegt: {files}. Nur die gespeicherten Dateien werden entfernt; ihre Einträge und Namen bleiben, und sonst wird nichts gelöscht. Um sie zu behalten, löschen Sie vor diesem Tag nicht mehr benötigte Dateien oder wechseln Sie unter Einstellungen > Tarif und Abrechnung zu einem größeren Tarif. Für Sie wurde ein vollständiger Datenexport gestartet: Laden Sie ihn unter Einstellungen > Datenexport herunter (er wird bis 30 Tage nach diesem Tag aufbewahrt).",
+  "notification.plan.storage_cleanup_warning.files_one": "{count} Datei ({size})",
+  "notification.plan.storage_cleanup_warning.files_other": "{count} Dateien ({size})"
 }

@@ -158,6 +158,12 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     expect(reportExport.status, reportExport.raw).toBe(202);
     const queued = seen.filter((j) => j.name === 'export.run').at(-1)!;
     expect(Object.keys(queued.payload).sort()).toEqual(['exportId', 'tenantId']);
+    // 0.8.5 (F-8): an Administrator's erasure of a person without a login wakes the scheduler
+    // (person.erasure-requested); before the data export below, which would refuse it while it runs
+    const erasee = await admin.post('/v1/people', { display_name: 'Lint erasee' });
+    expect(erasee.status, erasee.raw).toBe(201);
+    const erase = await admin.post(`/v1/people/${erasee.body.id}/erase`);
+    expect(erase.status, erase.raw).toBe(202);
     // the full data export (data_export.run, M4-SHA-02)
     const dataExport = await admin.post('/v1/data-exports', {});
     expect(dataExport.status, dataExport.raw).toBe(202);

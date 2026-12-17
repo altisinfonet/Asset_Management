@@ -38,6 +38,8 @@ import { StockModule } from './stock/index.js';
 import { StocktakesModule } from './stocktakes/index.js';
 import { SupportAccessModule } from './support-access/index.js';
 import { SupportModule } from './support/index.js';
+import { OrganisationLifecycleModule } from './organisation-lifecycle/index.js';
+import { StorageCleanupModule } from './storage-cleanup/index.js';
 import { TaggingModule } from './tagging/index.js';
 import { TenancyModule } from './tenancy/index.js';
 
@@ -115,6 +117,9 @@ export class AppModule {
               SupportModule,
               // M6: the App Review demo organisation's nightly reset (ED-95)
               AppReviewModule,
+              // M6: the organisation lifecycle (cancel, notice, purge) and the storage clean-up (ED-94)
+              OrganisationLifecycleModule,
+              StorageCleanupModule,
             ]
           : []),
         HealthModule,

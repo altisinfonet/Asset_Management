@@ -87,6 +87,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       password: SIGNUP_PASSWORD,
       form_token: await oldForm(),
       website: '',
+      accept_terms: true,
       ...extra,
     });
   }
@@ -251,6 +252,30 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     // the link works once for creating
     const used = await new Client(app).post('/v1/signup/verify', { token });
     expect([used.status, used.body.code]).toEqual([404, 'token-invalid']);
+  });
+
+  it('0.8.5 (F-6): the Terms of Service and the Privacy policy must be accepted; the acceptance is recorded with its version on the login', async () => {
+    for (const accept of [undefined, false]) {
+      const refused = await signUp(newEmail('noterms'), { accept_terms: accept });
+      expect([refused.status, refused.body.errors?.[0]?.pointer]).toEqual([422, '/accept_terms']);
+    }
+    const email = newEmail('terms');
+    const before = new Date(Date.now() - 1000);
+    const { created, browser } = await signUpAndCreate(email);
+    expect(created.status, created.raw).toBe(201);
+    const tenantId = (await browser.get('/v1/auth/me')).body.tenant.id as string;
+    const request = await ownerSql(
+      `select terms_accepted_at, terms_version from identity.signup_request where email = $1`,
+      [email],
+    );
+    expect(request.rows[0].terms_version).toMatch(/^[A-Za-z0-9._-]{1,40}$/);
+    expect(request.rows[0].terms_accepted_at.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    const login = await ownerTenantSql(
+      tenantId,
+      `select terms_accepted_at, terms_version from app.user_account where email = $1`,
+      [email],
+    );
+    expect(login.rows[0]).toEqual(request.rows[0]);
   });
 
   it('robots: a filled honeypot or a form sent back at once is answered the same and nothing is sent', async () => {
@@ -1107,6 +1132,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
         email: newEmail('closed'),
         password: 'whatever whatever',
         form_token: 'ft.whatever-token',
+        accept_terms: true,
       });
       expect([res.status, res.body.code]).toEqual([403, 'signup-disabled']);
       expect((await c.post('/v1/signup/verify', { token: 'x'.repeat(32) })).body.code).toBe(

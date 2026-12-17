@@ -48,11 +48,18 @@ export const TEMPLATE_SCHEMAS = {
     url: httpUrl.optional(),
     ctaLabel: shortText(60).optional(),
   }),
+  // ED-93 (0.8.5): sent on a sign-in from a device not seen for the person in 90 days. The device is named by the
+  // phone's own name, or the browser and system read from the user agent (`browser`, `os`), never the raw user agent;
+  // the place only when already known (no lookup is made); `securityUrl` is Account > Security (change the password,
+  // sign out everywhere).
   'auth.new-login': z.object({
     userName: shortText(120).optional(),
     occurredAt: shortText(60),
     ip: shortText(64).optional(),
     userAgent: shortText(300).optional(),
+    deviceName: shortText(120).optional(),
+    browser: shortText(40).optional(),
+    os: shortText(40).optional(),
     location: shortText(120).optional(),
     securityUrl: httpUrl.optional(),
   }),
@@ -368,10 +375,18 @@ function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Trans
       };
     }
     case 'auth.new-login': {
+      const device =
+        (d.deviceName as string | undefined) ??
+        (d.browser && d.os
+          ? t('auth.new-login.device.browser-on-os', {
+              browser: String(d.browser),
+              os: String(d.os),
+            })
+          : ((d.browser ?? d.os ?? d.userAgent) as string | undefined));
       const details = [
         t('auth.new-login.detail.time', { occurredAt: d.occurredAt }),
         ...(d.ip ? [t('auth.new-login.detail.ip', { ip: d.ip })] : []),
-        ...(d.userAgent ? [t('auth.new-login.detail.device', { userAgent: d.userAgent })] : []),
+        ...(device ? [t('auth.new-login.detail.device', { userAgent: device })] : []),
         ...(d.location ? [t('auth.new-login.detail.location', { location: d.location })] : []),
       ];
       return {
@@ -386,7 +401,7 @@ function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Trans
             ? [
                 {
                   type: 'button',
-                  label: t('auth.new-login.cta'),
+                  label: t('auth.new-login.cta.not-me'),
                   url: String(d.securityUrl),
                 } as Block,
               ]

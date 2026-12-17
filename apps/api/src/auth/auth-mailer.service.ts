@@ -134,6 +134,33 @@ export class AuthMailer {
     );
   }
 
+  /**
+   * ED-93 (0.8.5, lawyer brief F-7): a sign-in from a device not seen for the person in 90 days. The device is the
+   * phone's name or the browser and system (never the raw user agent); no IP address and no place (we look none up);
+   * the button opens Account > Security (change the password, sign out everywhere).
+   */
+  async newLogin(input: {
+    to: string;
+    displayName: string;
+    at: Date;
+    device: { name?: string | null; browser?: string | null; os?: string | null };
+  }) {
+    const r = await this.recipientOf(input.to);
+    return this.send(
+      'auth.new-login',
+      input.to,
+      {
+        userName: input.displayName,
+        occurredAt: mailTime(input.at, r.zone, r.locale),
+        ...(input.device.name ? { deviceName: input.device.name.slice(0, 120) } : {}),
+        ...(input.device.browser ? { browser: input.device.browser } : {}),
+        ...(input.device.os ? { os: input.device.os } : {}),
+        securityUrl: `${this.config.WEB_BASE_URL.replace(/\/+$/, '')}/account/security`,
+      },
+      r.language,
+    );
+  }
+
   /** ED-80: the account is switched off and erased on `eraseOn`; the cancel link for a person's own request. */
   async accountDeletionScheduled(input: {
     to: string;

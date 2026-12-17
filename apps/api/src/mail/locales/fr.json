@@ -33,7 +33,8 @@
   "auth.new-login.detail.device": "Appareil : {userAgent}",
   "auth.new-login.detail.location": "Lieu approximatif : {location}",
   "auth.new-login.warning": "Si c'était vous, vous n'avez rien à faire. Sinon, changez votre mot de passe et vérifiez vos sessions actives.",
-  "auth.new-login.cta": "Vérifier les sessions actives",
+  "auth.new-login.device.browser-on-os": "{browser} sur {os}",
+  "auth.new-login.cta.not-me": "Ce n'était pas moi : sécuriser mon compte",
   "auth.account-deletion.subject": "Votre compte {product} dans {tenantName} est en cours de suppression",
   "auth.account-deletion.preheader": "Vos données personnelles seront effacées le {eraseOn}.",
   "auth.account-deletion.intro": "Vous nous avez demandé de supprimer votre compte {product} dans {tenantName}. Il est désactivé : vous êtes déconnecté de tous vos appareils et ne pouvez plus vous connecter.",
@@ -107,5 +108,11 @@
   "billing.credit-note.body": "Nous avons émis l'avoir {number} d'un montant de {amount} pour un remboursement. Le remboursement arrive sur votre compte sous 5 à 7 jours ouvrés. Vos factures et avoirs se trouvent dans Paramètres > Formule et facturation > Factures.",
   "billing.unfinished.title": "Nous avons résilié votre abonnement {product}",
   "billing.unfinished.body.refunded": "Vous avez payé la formule {plan} le {day}, mais l'organisation n'a jamais été créée. Nous avons résilié l'abonnement et remboursé intégralement le paiement ; votre banque l'affichera sous 5 à 7 jours ouvrés. Un avoir suivra par e-mail. Pour recommencer, inscrivez-vous à nouveau.",
-  "billing.unfinished.body.manual": "Vous avez payé la formule {plan} le {day}, mais l'organisation n'a jamais été créée. Nous avons résilié l'abonnement et rembourserons intégralement le paiement sous quelques jours ouvrés. Pour recommencer, inscrivez-vous à nouveau."
+  "billing.unfinished.body.manual": "Vous avez payé la formule {plan} le {day}, mais l'organisation n'a jamais été créée. Nous avons résilié l'abonnement et rembourserons intégralement le paiement sous quelques jours ouvrés. Pour recommencer, inscrivez-vous à nouveau.",
+  "lifecycle.cancelled.title": "{organisation} a été résiliée",
+  "lifecycle.cancelled.body": "Votre organisation {organisation} sur {product} a été résiliée le {cancelledOn}. Plus personne ne peut s’y connecter et rien n’y change. Ses données sont conservées jusqu’au {purgeOn}. Ce jour-là, tout son contenu est supprimé définitivement : actifs, personnes, historique, fichiers et connexions.",
+  "lifecycle.purge-soon.title": "{organisation} sera supprimée le {purgeOn}",
+  "lifecycle.purge-soon.body": "Votre organisation {organisation} sur {product} a été résiliée le {cancelledOn}. Le {purgeOn}, tout son contenu est supprimé définitivement : actifs, personnes, historique, fichiers et connexions. Après cette date, elle ne peut plus être restaurée.",
+  "lifecycle.export": "Pour obtenir une copie complète de vos données avant le {purgeOn}, écrivez à {supportEmail}. Nous vous envoyons la même archive que Paramètres > Export des données : un tableur par type d’enregistrement et tous vos fichiers stockés.",
+  "lifecycle.mistake": "Si la résiliation est une erreur, écrivez à {supportEmail} avant le {purgeOn}. Votre organisation peut alors être rétablie telle qu’elle était."
 }

@@ -20,7 +20,9 @@ import {
   dropExpiredPartitions,
   erasePerson,
   purgeExpiredAuditEntries,
+  purgeExpiredRecords,
   purgeTenant,
+  recordRetentionOf,
   type RetentionActor,
   RetentionRefusedError,
 } from '../retention/index.js';
@@ -74,7 +76,10 @@ const USAGE = `usage: cli <command> [options]
   tenant:purge --slug <slug> --confirm <slug>
       Offboarding purge (M4-DB-02, ED-62): deletes EVERY row and stored file of one SUSPENDED organisation (an active
       one is refused; suspend it in the operator console first), its sign-ins, its directory row. Cannot be undone.
-      Recorded in the operator audit. Uses RETENTION_DATABASE_URL (role app_retention) and the storage settings.
+      Recorded in the operator audit, with a tombstone (identity.tenant_tombstone: hashes and dates, no personal data).
+      Refused while the organisation is on legal hold (ED-94). A cancelled organisation is purged by the scheduler
+      after its window; this is for doing it by hand. Uses RETENTION_DATABASE_URL (role app_retention) and the storage
+      settings.
   person:erase --slug <slug> --person <id or email> --confirm <the same id or email>
       Erasure of one person of one organisation (DPDP / DSAR): sign-in rows and personal rows deleted, the person and
       the login anonymised ("Erased person"), history and audit kept. The last active administrator is refused.
@@ -113,7 +118,11 @@ const USAGE = `usage: cli <command> [options]
   retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
-      audit retention (Settings > Audit log; M5-AUD-02) (the scheduler does both daily). Uses RETENTION_DATABASE_URL.
+      audit retention (Settings > Audit log; M5-AUD-02), then the records past their period (ED-93): ended sessions
+      (RETENTION_SESSION_DAYS 90), security events (RETENTION_SECURITY_EVENT_MONTHS 12), the operator audit
+      (RETENTION_OPERATOR_AUDIT_MONTHS 24; purge, erasure and billing records kept), notifications
+      (RETENTION_NOTIFICATION_MONTHS 12), Contact support messages (RETENTION_SUPPORT_REQUEST_MONTHS 24) and sign-ups
+      (RETENTION_SIGNUP_DAYS 30) (the scheduler does all of it daily). Uses RETENTION_DATABASE_URL.
 `;
 
 /** What operator:create / operator:reset need: argon2id with the api's parameters, the api's master key. */
@@ -777,6 +786,22 @@ ${USAGE}`);
       }
       if (purged.length === 0)
         console.log('no organisation has audit entries past its own retention');
+      // 0.8.5 (ED-93): the records that had no end (sessions, security log, operator audit, notifications, Contact
+      // support messages, sign-ups)
+      const records = await withOwnerClient(
+        need('RETENTION_DATABASE_URL'),
+        (c) => purgeExpiredRecords(c, recordRetentionOf(config), cliActor()),
+        'assettracker-cli-retention',
+      );
+      const tables = Object.entries(records.deleted);
+      console.log(
+        tables.length
+          ? `records deleted: ${tables.map(([t, n]) => `${t} ${n}`).join(', ')}`
+          : 'no record is past its retention period',
+      );
+      if (records.signupsExpired > 0) {
+        console.log(`expired sign-ups cleared of their secrets: ${records.signupsExpired}`);
+      }
       return 0;
     }
 

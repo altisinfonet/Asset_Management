@@ -111,7 +111,16 @@ export const en: Catalogue = {
 
   'notification.plan.storage_over_limit.title': 'Your organisation is over its file storage',
   'notification.plan.storage_over_limit.body':
-    'Your organisation stores {used} of files and the {plan} plan includes {limit}. It has been over the limit since {date}. Nothing is deleted, but new files cannot be uploaded until you are back under the limit. To fix it, delete files you no longer need, or upgrade in Settings > Plan and billing. If your organisation stays over the limit for a long time, older files may be removed after advance warning. You can always download everything with Settings > Data export.',
+    'Your organisation stores {used} of files and the {plan} plan includes {limit}. It has been over the limit since {date}. Nothing is deleted, but new files cannot be uploaded until you are back under the limit. To fix it, delete files you no longer need, or upgrade in Settings > Plan and billing. If your organisation stays over the limit for a long time, older files may be removed after advance warning. You can always download everything with Settings > Data export.{cleanup_note}',
+
+  'notification.plan.storage_over_limit.cleanup_note':
+    ' If it is still over the limit on {cleanup_date}, the oldest files are removed on that day, down to the limit; you are warned 30 and 7 days before.',
+  'notification.plan.storage_cleanup_warning.title':
+    'The oldest files of your organisation are removed on {date}',
+  'notification.plan.storage_cleanup_warning.body':
+    'Your organisation has been over the file storage of the {plan} plan ({limit}) since {since}. On {date} its oldest files are removed, oldest first, until it is back at the limit: {files}. Only the stored files go; their records and names stay, and nothing else is deleted. To keep them, delete files you no longer need or upgrade in Settings > Plan and billing before that day. A full data export has been started for you: download it in Settings > Data export (it is kept until 30 days after that day).',
+  'notification.plan.storage_cleanup_warning.files_one': '{count} file ({size})',
+  'notification.plan.storage_cleanup_warning.files_other': '{count} files ({size})',
 
   'notification.user.account_deleted.title': '{name} deleted their account',
   'notification.user.account_deleted.body_one':
@@ -155,6 +164,7 @@ export const en: Catalogue = {
   'push.plan.payment_failed': 'A plan payment failed',
   'push.plan.audit_retention_reduced': 'The audit log will be kept for less time',
   'push.plan.storage_over_limit': 'Your organisation is over its file storage',
+  'push.plan.storage_cleanup_warning': 'Files of your organisation will be removed',
   'push.user.account_deleted': 'A person deleted their account',
   'push.user.account_deletion_cancelled': 'A person cancelled the deletion of their account',
   'push.support.session_started': 'A support session started',
@@ -427,10 +437,32 @@ const DERIVED: Partial<
       isNumber(vars.size_bytes) ? fileSizeText(vars.size_bytes, w.locale) : undefined,
   },
   'plan.storage_over_limit': {
+    // M6-TOPS-05 (ED-94): from month 11, with the clean-up switched on, the day it would run
+    cleanup_note: (w, vars) =>
+      typeof vars.cleanup_on === 'string' && ISO_DAY.test(vars.cleanup_on)
+        ? phrase(w, 'notification.plan.storage_over_limit.cleanup_note', {
+            cleanup_date: formatDay(vars.cleanup_on, w.locale),
+          })
+        : '',
     used: (w, vars) =>
       isNumber(vars.used_bytes) ? storageText(vars.used_bytes, w.locale) : undefined,
     limit: (w, vars) =>
       isNumber(vars.limit_bytes) ? storageText(vars.limit_bytes, w.locale) : undefined,
+  },
+  // M6-TOPS-05 (ED-94): the storage clean-up's warnings ({date} is the removal day, formatted as a date variable)
+  'plan.storage_cleanup_warning': {
+    since: (w, vars) =>
+      typeof vars.since_day === 'string' && ISO_DAY.test(vars.since_day)
+        ? formatDay(vars.since_day, w.locale)
+        : undefined,
+    limit: (w, vars) =>
+      isNumber(vars.limit_bytes) ? storageText(vars.limit_bytes, w.locale) : undefined,
+    files: (w, vars) =>
+      isNumber(vars.files) && isNumber(vars.bytes)
+        ? plural(w, 'notification.plan.storage_cleanup_warning.files', vars.files, {
+            size: storageText(vars.bytes, w.locale),
+          })
+        : undefined,
   },
   'support.session_started': {
     level: (w, vars) =>

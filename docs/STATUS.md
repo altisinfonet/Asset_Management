@@ -1117,6 +1117,25 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.5) — privacy fixes: retention periods, Terms acceptance, erasure from the web app, the New sign-in email 🟡 (2026-12-17)
+
+- **Fixes** the lawyer brief's product gaps F-1, F-2, F-3, F-6, F-7, F-8 and F-9 (ED-93, migration 0880, verification
+  [AUDIT.md](AUDIT.md) B.121). 🟡 because every retention period is a proposal for the lawyer to confirm.
+- **Retention periods** for what was kept forever (each an environment variable): ended sessions 90 days, security log
+  12 months, operator audit 24 months (purge, erasure and billing records kept), notifications 12 months, Contact
+  support messages 24 months after the last change, ended sign-ups 30 days (now a scheduled sweep, not 1 in 100
+  sign-ups). Daily, as the retention role, batched, each batch audited. Request logs: 30 days in the Cloud set-up
+  ([runbook](engineering/runbooks/request-log-retention.md)).
+- **Terms and Privacy acceptance** at sign-up (a required checkbox; the API refuses without it and keeps the time and
+  `LEGAL_TERMS_VERSION`; in the data export). Links on the sign-in page, the Help page and the account menu.
+- **Erase** on the page of a person without a login, for Administrators (the same erasure as `person:erase`, run by the
+  scheduler within minutes). Erasure now also clears the sign-up email and the other copies of the address; a test
+  searches the whole database for it.
+- **New sign-in email** from a device not seen in 90 days (a device cookie on the web, the phone's device id), never at
+  the first sign-in or for support sessions, at most 3 an hour.
+- **Left:** the lawyer's answers on the periods, the device cookie and re-acceptance for existing accounts (brief
+  section 7, questions 6, 14, 15); invitation emails do not yet link the Terms (F-6 remainder).
+
 ### Unreleased (in 0.8.5) — the lawyer's pack: data inventory, subprocessors, security page, incident response, support process 🟡 (2026-12-16)
 
 - **Stories:** M4-CLD-03 (DPDP), M6-SEC-04 (compliance pack), M6-GTM-02 (support process): **drafts ready**, nothing
@@ -1195,6 +1214,23 @@ external pen test wait on the founder.
 - **Founder:** open each real payment checkout once under the new policy and send any console message (FOUNDER-TODO);
   choose the Cloud web edge (ED-92).
 - **Next:** DAST against staging, the WAF and bot control at the Cloud edge (M6-SEC-03).
+
+### Unreleased (in 0.8.5) — cancelling an organisation, the storage clean-up (off) ✅ (2026-12-17)
+
+- **Stories:** M6-TOPS-02 (tenant lifecycle: cancel, retention window, purge) and M6-TOPS-05 (the storage clean-up
+  after 12 months over the plan); ED-94, AUDIT B.122, migrations 0890 and 0895.
+- **Cancel organisation:** operator console Actions > **Cancel organisation...** (reason, 7-365 days, default 30),
+  **Undo cancel...**, **Legal hold...**, all audited. A cancelled organisation is refused like a suspended one, its
+  data kept; its Administrators are emailed (six languages) at once and 7 days before the deletion, with the day and
+  how to get their data (support exports it with `tenant:export`). The scheduler's daily `tenant.lifecycle` job
+  deletes it after the window with a tombstone without personal data; a legal hold stops every deletion. Runbook
+  [organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md); guide 13 "If your organisation was
+  cancelled".
+- **Storage clean-up:** built exactly to the M6-TOPS-05 rules and **switched off** (`STORAGE_CLEANUP_ENABLED=false`);
+  with it off nothing is warned about or removed. Guide 21 "After 12 months over the limit".
+- **Founder / lawyer:** the 30-day window, the tombstone kept indefinitely and the clean-up rule are **to confirm with
+  the lawyer** (F-11, lawyer-brief.md); switch the clean-up on only once the Terms state it; data after cancelling by
+  support or an export-only sign-in; whether pictures may be removed (ED-94 questions).
 
 ### v0.8.3 — the documentation site ✅ (2026-12-16)
 

@@ -1625,6 +1625,7 @@
     },
     "scanInfected": "In dieser Datei wurde ein Virus gefunden, daher wurde sie abgelehnt.",
     "scanInfectedNamed": "In dieser Datei wurde ein Virus gefunden ({name}), daher wurde sie abgelehnt.",
+    "removedOverStorage": "Diese Datei wurde am {date} entfernt: Die Organisation lag 12 Monate über dem Dateispeicher ihres Tarifs.",
     "scanUncheckable": "Diese Datei konnte nicht vollständig geprüft werden (zu tief verschachtelt, zu viele Teile, zu groß oder verschlüsselt), daher wurde sie abgelehnt.",
     "scanError": "Diese Datei konnte nicht geprüft werden und kann daher nicht verwendet werden.",
     "scanErrorNamed": "Diese Datei konnte nicht geprüft werden ({reason}) und kann daher nicht verwendet werden.",
@@ -2523,7 +2524,8 @@
       "asset_warranty_expiring": "Garantie endet",
       "plan_payment_failed": "Tarifzahlung fehlgeschlagen",
       "plan_audit_retention_reduced": "Aufbewahrung des Audit-Protokolls verkürzt",
-      "plan_storage_over_limit": "Dateispeicher über dem Tarif"
+      "plan_storage_over_limit": "Dateispeicher über dem Tarif",
+      "plan_storage_cleanup_warning": "Älteste Dateien werden entfernt"
     }
   },
   "savedViews": {
@@ -4111,12 +4113,41 @@
         "suspend": "Sperren",
         "suspendItem": "Sperren...",
         "reactivate": "Reaktivieren",
-        "reactivateItem": "Reaktivieren..."
+        "reactivateItem": "Reaktivieren...",
+        "cancelItem": "Organisation kündigen...",
+        "undoCancelItem": "Kündigung rückgängig machen...",
+        "legalHoldItem": "Rechtliche Aufbewahrung...",
+        "liftHoldItem": "Rechtliche Aufbewahrung aufheben..."
       },
       "resent": "Einladung erneut an {email} gesendet.",
       "created": "Organisation „{name}“ erstellt. Der Inhaber wurde eingeladen.",
       "suspended": "„{name}“ ist gesperrt.",
       "reactivated": "„{name}“ ist wieder aktiv.",
+      "lifecycle": {
+        "cancelledUntil": "Gekündigt: wird am {date} gelöscht",
+        "cancelledHeld": "Gekündigt: wird während der rechtlichen Aufbewahrung nicht gelöscht",
+        "legalHold": "Rechtliche Aufbewahrung",
+        "cancelled": "„{name}“ ist gekündigt. Die Daten werden am {date} gelöscht.",
+        "undone": "Die Kündigung von „{name}“ ist rückgängig gemacht.",
+        "held": "„{name}“ ist in rechtlicher Aufbewahrung.",
+        "released": "Die rechtliche Aufbewahrung von „{name}“ ist aufgehoben.",
+        "cancelTitle": "{name} kündigen?",
+        "cancelDescription": "Niemand kann sich mehr anmelden und die geplanten Aufgaben stoppen, wie bei einer Sperrung. Die Administratoren erhalten eine E-Mail mit dem Löschdatum und der Anleitung, wie sie einen Datenexport anfordern. Nach der Aufbewahrungsfrist werden alle Daten und Dateien endgültig gelöscht. Bis dahin können Sie die Kündigung rückgängig machen.",
+        "cancelConfirm": "Organisation kündigen",
+        "retentionDays": "Tage bis zur Löschung",
+        "retentionDaysHint": "Zwischen 7 und 365. Leer: {days} Tage.",
+        "retentionDaysInvalid": "Geben Sie eine Anzahl Tage zwischen 7 und 365 ein.",
+        "reasonRequired": "Geben Sie einen Grund ein.",
+        "undoTitle": "Kündigung von {name} rückgängig machen?",
+        "undoDescription": "Die Löschung wird abgesagt. Die Organisation erhält wieder den Status von vorher: aktiv oder weiterhin gesperrt.",
+        "undoConfirm": "Kündigung rückgängig machen",
+        "holdTitle": "{name} in rechtliche Aufbewahrung nehmen?",
+        "holdDescription": "Während der rechtlichen Aufbewahrung wird nichts von der Organisation gelöscht: weder durch die Löschung nach einer Kündigung noch durch tenant:purge oder die Speicherbereinigung.",
+        "holdConfirm": "In Aufbewahrung nehmen",
+        "releaseTitle": "Rechtliche Aufbewahrung von {name} aufheben?",
+        "releaseDescription": "Eine gekündigte Organisation, deren Löschdatum vorbei ist, wird beim nächsten täglichen Lauf gelöscht.",
+        "releaseConfirm": "Aufbewahrung aufheben"
+      },
       "create": {
         "title": "Neue Organisation",
         "description": "Erstellt die Organisation und sendet ihrem ersten Inhaber eine Einladung per E-Mail.",
@@ -4180,6 +4211,10 @@
         "organisation_resend_invitation": "Einladung des Inhabers erneut gesendet",
         "organisation_suspend": "Organisation gesperrt",
         "organisation_reactivate": "Organisation reaktiviert",
+        "organisation_cancel": "Organisation gekündigt",
+        "organisation_cancel_undone": "Kündigung einer Organisation rückgängig gemacht",
+        "organisation_legal_hold": "Rechtliche Aufbewahrung geändert",
+        "organisation_purge_notice": "Letzte Mitteilung vor der Löschung gesendet",
         "organisation_api_limit_set": "API-Ratenlimit geändert",
         "signup_free_approved": "Zweite Free-Organisation genehmigt",
         "organisation_plan_set": "Tarif geändert",
@@ -4210,7 +4245,8 @@
         "organisation_purged": "Daten einer Organisation gelöscht",
         "person_erased": "Person gelöscht",
         "retention_partitions_dropped": "Alte Audit-Partitionen entfernt",
-        "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht"
+        "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht",
+        "retention_records_purged": "Abgelaufene Datensätze gelöscht (Sitzungen, Ereignisse, Benachrichtigungen)"
       },
       "actionGroups": {
         "access": "Anmeldung",
@@ -6384,6 +6420,8 @@
       "storage_at_limit": "Ihr Tarif umfasst {limit} an Dateien. Löschen Sie Dateien oder wechseln Sie zu einem größeren Tarif.",
       "storage_over_limit": "Seit {date} über dem Dateispeicher Ihres Tarifs: {used} der {limit}, die der Tarif {plan} umfasst. Es wird nichts gelöscht, aber neue Dateien können nicht hochgeladen werden. Löschen Sie Dateien oder wechseln Sie zu einem größeren Tarif.",
       "storage_over_limit_short": "Ihre Organisation liegt seit {date} über dem Dateispeicher ihres Tarifs. Neue Dateien können nicht hochgeladen werden. Bitten Sie einen Administrator, Dateien zu löschen oder zu einem größeren Tarif zu wechseln.",
+      "storage_cleanup": "Seit {date} über dem Dateispeicher Ihres Tarifs: {used} von {limit}, die der Tarif {plan} enthält. Ab {cleanup} werden die ältesten Dateien entfernt, bis die Organisation wieder im Limit liegt; vorher wird ein Datenexport erstellt. Löschen Sie bis dahin Dateien oder wechseln Sie zu einem größeren Tarif.",
+      "storage_cleanup_short": "Ihre Organisation liegt seit {date} über dem Dateispeicher ihres Tarifs. Ab {cleanup} werden ihre ältesten Dateien entfernt. Bitten Sie einen Administrator, Dateien zu löschen oder zu einem größeren Tarif zu wechseln.",
       "audit_retention_reducing_one": "Ab {date} bewahrt Ihr Tarif {plan} das Audit-Protokoll {count} Monat lang auf; ältere Einträge werden dann gelöscht.",
       "audit_retention_reducing_other": "Ab {date} bewahrt Ihr Tarif {plan} das Audit-Protokoll {count} Monate lang auf; ältere Einträge werden dann gelöscht.",
       "assets_near_limit_short": "Ihre Organisation ist nahe an den {limit} aktiven Assets, die ihr Tarif {plan} erlaubt.",
@@ -6444,6 +6482,8 @@
     "closedTitle": "Registrierung ist geschlossen",
     "closed": "Die Registrierung ist geschlossen. Bitten Sie uns, Ihre Organisation anzulegen.",
     "loadFailed": "Das Registrierungsformular konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+    "acceptTerms": "Ich stimme den {terms} und der {privacy} zu",
+    "acceptTermsRequired": "Stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu, um sich zu registrieren.",
     "linkPassword": {
       "title": "Passwort eingeben",
       "description": "Ihre E-Mail-Adresse {email} ist bestätigt. Geben Sie zum Schutz Ihres Kontos das Passwort ein, das Sie bei der Registrierung gewählt haben.",
@@ -7039,6 +7079,10 @@
       "admin": "Sie sind Administrator: Sie gewähren und widerrufen den Supportzugriff in den Einstellungen.",
       "openSettings": "Einstellungen > Supportzugriff öffnen",
       "notAdmin": "Nur ein Administrator kann ihn gewähren: Wenn der Support darum bittet, wenden Sie sich an Ihren Administrator."
+    },
+    "legal": {
+      "title": "Bedingungen und Datenschutz",
+      "text": "Die Bedingungen, denen Sie zugestimmt haben, und wie wir mit personenbezogenen Daten umgehen, auf unserer Website."
     }
   },
   "timeZone": {
@@ -7226,5 +7270,32 @@
     "numberDecimals_one": "Verwenden Sie höchstens {count} Nachkommastelle.",
     "numberDecimals_other": "Verwenden Sie höchstens {count} Nachkommastellen.",
     "numberNoDecimals": "Geben Sie eine ganze Zahl ein."
+  },
+  "legal": {
+    "terms": "Nutzungsbedingungen",
+    "privacy": "Datenschutzerklärung",
+    "newTab": "(öffnet in einem neuen Tab)",
+    "menuItem": "Bedingungen und Datenschutz"
+  },
+  "personErase": {
+    "action": "Löschen",
+    "title": "{name} löschen?",
+    "description": "Das Löschen entfernt die personenbezogenen Daten dieser Person endgültig, zum Beispiel auf ihren Wunsch. Es dauert einige Minuten.",
+    "removedTitle": "Entfernt",
+    "removed": {
+      "details": "Name, E-Mail, Telefon, Personalnummer, Stellenbezeichnung und Notizen",
+      "photo": "Das Foto und die angehängten Dateien",
+      "exports": "Die vollständigen Datenexporte der Organisation, die die Person enthalten"
+    },
+    "keptTitle": "Behalten, ohne Namen",
+    "kept": {
+      "record": "Der Datensatz, angezeigt als „Gelöschte Person“, mit den Assets, die er noch hält",
+      "history": "Der Asset-Verlauf und das Audit-Protokoll, die „Gelöschte Person“ zeigen"
+    },
+    "final": "Dies kann nicht rückgängig gemacht werden. Eine Person mit Anmeldung wird gelöscht, indem ihr Konto unter Einstellungen > Benutzer gelöscht wird.",
+    "confirm": "Mir ist bewusst, dass die personenbezogenen Daten von {name} endgültig gelöscht werden",
+    "submit": "Person löschen",
+    "scheduled": "{name} wird gelöscht",
+    "scheduledDetail": "Die personenbezogenen Daten werden in einigen Minuten entfernt."
   }
 }

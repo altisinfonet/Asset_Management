@@ -21,6 +21,7 @@ import {
 import { dayInZone } from '@assettracker/schemas';
 import { Prisma, tenantTimeZone, type Tx } from '../tenancy/index.js';
 import { readRetentionState } from './retention-state.js';
+import { addMonths, CLEANUP_AFTER_MONTHS, earliestRemovalDay } from '../storage-cleanup/decide.js';
 import { decideStorageOver, type StorageOverDecision } from './storage-over.js';
 
 export const PLAN_LIMITS_CHECK_JOB = 'plan.limits-check';
@@ -41,8 +42,9 @@ export const monthsText = (n: number): string => `${n} month${n === 1 ? '' : 's'
  *     applied (`plan.audit_retention_applied`) and the next purge of the retention role keeps only that long.
  *  3. an organisation over its plan's file storage (a smaller plan, a lapse): records the day it went over, reminds the
  *     Administrators when it first does and then at most monthly (`plan.storage_over_limit`), and ends the period when
- *     it is back under. Nothing is deleted (ED-81, amended 2026-12-10; the clean-up after 12 months is backlog
- *     M6-TOPS-05, not built).
+ *     it is back under. Nothing is deleted here (ED-81, amended 2026-12-10). The clean-up after 12 months over is its
+ *     own job (`plan.storage-cleanup`, M6-TOPS-05, ED-94, switched off by default); with it on, the reminder names
+ *     its day from month 11 on, and the end of the period ends any clean-up pending in it.
  * Replay-safe: every step reads the state it changes, so a second run the same day changes nothing.
  */
 @Injectable()
@@ -76,8 +78,12 @@ export class PlanLimitsCheck {
   ): Promise<StorageOverDecision> {
     const e = await this.source.entitlementsFor(tenantId, trx);
     const [row] = await trx.$queryRaw<
-      Array<{ storage_over_since: Date | null; storage_reminded_at: Date | null }>
-    >`select storage_over_since, storage_reminded_at from app.plan_usage`;
+      Array<{
+        storage_over_since: Date | null;
+        storage_reminded_at: Date | null;
+        cleanup_due_on: Date | null;
+      }>
+    >`select storage_over_since, storage_reminded_at, cleanup_due_on from app.plan_usage`;
     const limitBytes = e.quotas.storageBytes;
     const decision = decideStorageOver({
       limitBytes,
@@ -88,8 +94,11 @@ export class PlanLimitsCheck {
     });
     if (decision.kind === 'none' || decision.kind === 'waiting') return decision;
     if (decision.kind === 'cleared') {
+      // M6-TOPS-05 (ED-94): back at or under the limit ends the period, with any clean-up pending in it
       await trx.$executeRaw`
-        update app.plan_usage set storage_over_since = null, storage_reminded_at = null, updated_at = now()
+        update app.plan_usage set storage_over_since = null, storage_reminded_at = null,
+               cleanup_due_on = null, cleanup_warned_30_at = null, cleanup_warned_7_at = null, cleanup_export_id = null,
+               cleanup_started_at = null, cleanup_done_at = null, cleanup_blocked = false, updated_at = now()
          where tenant_id = ${USAGE_ROW}`;
       if (row?.storage_over_since) {
         await this.audit.write(trx, {
@@ -105,6 +114,14 @@ export class PlanLimitsCheck {
     }
     // started or remind: the limit is set here
     const since = decision.kind === 'started' ? now : (row?.storage_over_since ?? now);
+    if (decision.kind === 'started') {
+      // a new period starts from zero (ED-94): nothing of an earlier clean-up carries over
+      await trx.$executeRaw`
+        update app.plan_usage
+           set cleanup_due_on = null, cleanup_warned_30_at = null, cleanup_warned_7_at = null, cleanup_export_id = null,
+               cleanup_started_at = null, cleanup_done_at = null, cleanup_blocked = false
+         where tenant_id = ${USAGE_ROW}`;
+    }
     await trx.$executeRaw`
       update app.plan_usage
          set storage_over_since = ${since}, storage_reminded_at = ${now}, updated_at = now()
@@ -119,6 +136,22 @@ export class PlanLimitsCheck {
         meta: { plan: e.plan.key, used_bytes: usedBytes, limit_bytes: limitBytes },
       });
     }
+    const zone = await tenantTimeZone(trx);
+    const sinceDay = dayInZone(zone, since);
+    // M6-TOPS-05 (ED-94): with the clean-up switched on, the reminder names its day from month 11 on (an invoiced plan
+    // is never cleaned up automatically)
+    let cleanupOn: string | null = null;
+    if (
+      this.config.STORAGE_CLEANUP_ENABLED &&
+      e.payment !== 'invoiced' &&
+      e.plan.key !== 'enterprise'
+    ) {
+      if (decision.kind === 'remind' && row?.cleanup_due_on) {
+        cleanupOn = row.cleanup_due_on.toISOString().slice(0, 10);
+      } else if (dayInZone(zone, now) >= addMonths(sinceDay, CLEANUP_AFTER_MONTHS - 1)) {
+        cleanupOn = earliestRemovalDay(sinceDay);
+      }
+    }
     await this.outbox.publish(trx, {
       type: 'plan.storage_over_limit',
       aggregateType: 'tenant',
@@ -127,7 +160,8 @@ export class PlanLimitsCheck {
         plan: e.plan.key,
         usedBytes,
         limitBytes,
-        since: dayInZone(await tenantTimeZone(trx), since),
+        since: sinceDay,
+        ...(cleanupOn ? { cleanupOn } : {}),
       },
     });
     return decision;

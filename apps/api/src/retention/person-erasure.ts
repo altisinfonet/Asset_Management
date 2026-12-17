@@ -36,6 +36,9 @@ interface Target {
 
 type Deps = { retention: TenancyService; storage: StorageAdapter };
 
+/** A uuid no login has (the address checks of a person without a login compare against it). */
+const NO_USER = '00000000-0000-0000-0000-000000000000';
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function emailsOf(
@@ -178,12 +181,23 @@ async function eraseTarget(
   deps: Deps,
   tenantId: string,
   find: (trx: Tx) => Promise<Target | null>,
-  opts: { actor: RetentionActor; missing: string; viaAccountDeletion?: boolean },
+  opts: {
+    actor: RetentionActor;
+    missing: string;
+    viaAccountDeletion?: boolean;
+    /** 0.8.5 (F-8): an Administrator's request from the web app (`app.person_erasure`): only a person without a login. */
+    viaAdministrator?: { requestedBy: string };
+  },
 ): Promise<ErasePersonResult> {
   const { retention, storage } = deps;
   const found = await retention.withTenantTx({ tenantId }, async (trx) => {
     const target = await find(trx);
     if (!target) return null;
+    if (opts.viaAdministrator && target.userId) {
+      throw new RetentionRefusedError(
+        'This person has a login: delete the account instead (Users > Delete account).',
+      );
+    }
     if (target.userId && (await isLastAdministrator(trx, target.userId))) {
       throw new RetentionRefusedError(
         'This person is the only active administrator of the organisation. Make someone else administrator first.',
@@ -329,7 +343,48 @@ async function eraseTarget(
                  mfa_enabled = false, last_login_at = null
            where id = ${userId}::uuid`;
       }
+      // 0.8.5 (lawyer brief F-3): the copies of the person's address outside the person record. The organisation's
+      // sign-up email (one Free organisation per mailbox: once cleared, it no longer counts) and the operator console's
+      // owner address; the organisation's sign-up requests of that address; and, when no login of any organisation
+      // still uses the address, the sign-ups and security events that name it without an organisation. Kept on purpose:
+      // the audit log's old values (ED-62, lawyer brief F-5) and the billing records (invoices, the payer of a
+      // subscription, the invoice address: billing and the statutory period, lawyer brief section 7).
+      if (target.emails.length > 0) {
+        const n1 = await trx.$executeRaw`
+          update identity.tenant_plan set signup_email = null
+           where tenant_id = ${tenantId}::uuid and lower(signup_email) = any (${target.emails}::text[])`;
+        if (n1 > 0) clearedCounts['identity.tenant_plan'] = n1;
+        const n2 = await trx.$executeRaw`
+          update identity.tenant_overview set owner_email = null
+           where tenant_id = ${tenantId}::uuid and lower(owner_email) = any (${target.emails}::text[])`;
+        if (n2 > 0) clearedCounts['identity.tenant_overview'] = n2;
+        const [other] = await trx.$queryRaw<Array<{ n: number }>>`
+          select count(*)::int as n from identity.login_identity
+           where email_lower = any (${target.emails}::text[])
+             and not (tenant_id = ${tenantId}::uuid and user_id = ${userId ?? NO_USER}::uuid)`;
+        const addressInUse = Number(other?.n ?? 0) > 0;
+        count(
+          'identity.signup_request',
+          await trx.$executeRaw`
+            delete from identity.signup_request
+             where lower(email) = any (${target.emails}::text[])
+               and (tenant_id = ${tenantId}::uuid or (tenant_id is null and not ${addressInUse}))`,
+        );
+        if (!addressInUse) {
+          count(
+            'identity.security_event',
+            await trx.$executeRaw`
+              delete from identity.security_event
+               where tenant_id is null and lower(subject) = any (${target.emails}::text[])`,
+          );
+        }
+      }
       if (personId) {
+        // 0.8.5 (F-8): the Administrator's request of this erasure (the operator audit row below keeps the record)
+        count(
+          'app.person_erasure',
+          await trx.$executeRaw`delete from app.person_erasure where person_id = ${personId}::uuid`,
+        );
         await trx.$executeRaw`
           update app.person
              set display_name = ${ERASED_NAME}, first_name = null, last_name = null, email = null, phone = null,
@@ -344,7 +399,18 @@ async function eraseTarget(
         ...(Object.keys(clearedCounts).length > 0 ? { cleared: clearedCounts } : {}),
         objects: keys.length,
         ...(opts.viaAccountDeletion ? { via: 'account_deletion' } : {}),
+        ...(opts.viaAdministrator
+          ? { via: 'administrator', requested_by: opts.viaAdministrator.requestedBy }
+          : {}),
       };
+      if (opts.viaAdministrator && personId) {
+        // the organisation's own record (Settings > Audit log): who asked is in the request's entry
+        // `person.erasure_requested`; this one says it is done (ids and counts only)
+        await trx.$executeRaw`
+          insert into app.audit_log (id, tenant_id, actor_type, action, entity_type, entity_id, diff)
+          values (${uuidv7()}::uuid, ${tenantId}::uuid, 'system', 'person.erased', 'person', ${personId}::uuid,
+                  ${JSON.stringify({ meta: { deleted: counts, objects: keys.length } })}::jsonb)`;
+      }
       await trx.$executeRaw`
         insert into identity.operator_audit (id, action, outcome, operator_id, subject, tenant_id, detail)
         values (${uuidv7()}::uuid, 'operator.person.erased', 'succeeded', ${opts.actor.operatorId ?? null}::uuid,
@@ -431,6 +497,75 @@ export async function eraseDueAccounts(
     } catch (err) {
       if (!(err instanceof RetentionRefusedError)) throw err;
       refused.push({ id: row.id, reason: err.message });
+    }
+  }
+  return { erased, refused };
+}
+
+/**
+ * 0.8.5 (lawyer brief F-8): the erasures Administrators asked for in the web app (`POST /v1/people/{id}/erase` wrote
+ * `app.person_erasure`): each person is erased exactly as by `cli person:erase` ({@link eraseTarget}), only when the
+ * person has no login, the request deleted in the erasure's transaction and the operator audit row saying
+ * `via: administrator`. All organisations (the hourly run), or the one the api's wake-up job names. A refusal (a full
+ * data export running) leaves the request for the next run; a person who got a login meanwhile has the request deleted
+ * (an account is deleted through Users > Delete account) and is reported as refused.
+ */
+export async function eraseRequestedPeople(
+  deps: Deps,
+  actor: RetentionActor,
+  onlyTenantId?: string,
+): Promise<{ erased: ErasePersonResult[]; refused: Array<{ id: string; reason: string }> }> {
+  const tenants = onlyTenantId
+    ? [{ id: onlyTenantId }]
+    : await deps.retention.withPreTenantTx(
+        (trx) => trx.$queryRaw<Array<{ id: string }>>`
+          select tenant_id::text as id from identity.tenant_directory
+           where status <> 'pending_deletion' order by tenant_id`,
+      );
+  const erased: ErasePersonResult[] = [];
+  const refused: Array<{ id: string; reason: string }> = [];
+  for (const t of tenants) {
+    const requests = await deps.retention.withTenantTx(
+      { tenantId: t.id },
+      (trx) =>
+        trx.$queryRaw<Array<{ id: string; person_id: string; requested_by: string }>>`
+        select id::text as id, person_id::text as person_id, requested_by::text as requested_by
+          from app.person_erasure order by created_at limit 100`,
+    );
+    for (const r of requests) {
+      try {
+        erased.push(
+          await eraseTarget(
+            deps,
+            t.id,
+            async (trx) => {
+              const [person] = await trx.$queryRaw<
+                Array<{ id: string; user_id: string | null; email: string | null }>
+              >`select id::text as id, user_id::text as user_id, email from app.person where id = ${r.person_id}::uuid`;
+              if (!person) return null;
+              return {
+                personId: person.id,
+                userId: person.user_id,
+                emails: await emailsOf(trx, person.email, null),
+              };
+            },
+            {
+              actor,
+              missing: `No person ${r.person_id} in the organisation.`,
+              viaAdministrator: { requestedBy: r.requested_by },
+            },
+          ),
+        );
+      } catch (err) {
+        if (!(err instanceof RetentionRefusedError)) throw err;
+        refused.push({ id: r.id, reason: err.message });
+        if (/has a login/.test(err.message)) {
+          await deps.retention.withTenantTx(
+            { tenantId: t.id },
+            (trx) => trx.$executeRaw`delete from app.person_erasure where id = ${r.id}::uuid`,
+          );
+        }
+      }
     }
   }
   return { erased, refused };

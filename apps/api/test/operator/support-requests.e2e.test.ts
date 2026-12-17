@@ -315,7 +315,16 @@ describe.skipIf(!dbEnabled || !env.operatorUrl || !env.retentionUrl)(
       await ownerSql('delete from identity.support_request_lookup where id = $1', [sent.id]);
       expect(await lookup(sent.id)).toBeUndefined();
       const sql = readFileSync(MIGRATION, 'utf8');
-      const block = sql.slice(sql.indexOf('do $$'));
+      const all = 'select tenant_id from identity.tenant_directory loop';
+      expect(sql).toContain(all);
+      // only this file's organisation: run over every organisation, the backfill would re-copy the messages of a
+      // person another file has just erased (a race between test files, seen in the 0.8.5 runs)
+      const block = sql
+        .slice(sql.indexOf('do $$'))
+        .replace(
+          all,
+          `select tenant_id from identity.tenant_directory where tenant_id = '${A.tenantId}' loop`,
+        );
       expect(block).toMatch(/^do \$\$[\s\S]+\$\$;\s*$/);
       await ownerSql(block);
       expect(await lookup(sent.id)).toEqual(before);

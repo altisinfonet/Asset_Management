@@ -238,6 +238,19 @@ describe.skipIf(!dbEnabled)(`notification scope replay: a location administrator
         since: inDays(0),
       }),
     },
+    // M6-TOPS-05 (ED-94): the storage clean-up's warnings 30 and 7 days before (organisation-only)
+    'plan.storage_cleanup_warning': {
+      kind: 'org-only',
+      publish: plan('plan.storage_cleanup_warning', {
+        plan: 'free',
+        warning: 30,
+        removalOn: inDays(30),
+        since: inDays(-335),
+        files: 3,
+        bytes: 3_000_000,
+        limitBytes: 1_000_000_000,
+      }),
+    },
     'user.account_deleted': { kind: 'org-only', publish: accountDeleted },
     'user.account_deletion_cancelled': { kind: 'org-only', publish: accountDeletionCancelled },
     'support.session_started': { kind: 'org-only', publish: supportSessionStarted },

@@ -17,7 +17,10 @@ what happens when you already have a Free organisation, and how a signed-in pers
 
 1. On the sign-in page, under the form, press **Sign up** ("Don't have an account? Sign up"), or open `/signup`.
 2. Fill in **Your name**, **Work email** and **Password** (at least 12 characters; a long phrase is best).
-3. Press **Sign up**. The page says **Check your email**. Nothing is created yet.
+3. Tick **I agree to the Terms of Service and the Privacy policy** (since 0.8.5). Both names are links: each opens the
+   text on our website in a new tab. You cannot sign up without ticking it; we keep the date you agreed and the version
+   of the texts with your account.
+4. Press **Sign up**. The page says **Check your email**. Nothing is created yet.
 
 ## Step 2: create your organisation
 
@@ -97,6 +100,7 @@ new organisations. The menu item is there only while sign-up is open.
 | "Too many sign-ups from here today." | There is a daily limit per address and per email: try again tomorrow or contact us. |
 | "Too many organisations were created today ..." | There is a daily limit of new organisations: try again tomorrow. |
 | The password is refused | Use at least 12 characters and avoid common passwords and repeated patterns. |
+| "Agree to the Terms of Service and the Privacy policy to sign up." | Read the two texts (the links open them) and tick the box. |
 | "This link is not valid" | The link was already used (your organisation exists: sign in) or a newer link replaced it. |
 | **Confirm your email** after signing in | Your sign-up is waiting for the link in the email: open it, or press **Send again**. |
 | "That is not the password you chose." | Type the password you chose at sign-up, or press **Forgot the password you chose? Set a new one**. |

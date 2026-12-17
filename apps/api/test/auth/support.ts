@@ -92,6 +92,8 @@ export class Client {
 
   /** A mobile access token (ED-44): when set, requests carry `Authorization: Bearer` instead of the cookie. */
   bearer: string | undefined;
+  /** The browser's device cookie (`name=value`, 0.8.5, ED-93): kept like a browser keeps it, sent with every request. */
+  deviceCookie: string | undefined;
 
   clone(): Client {
     const c = new Client(this.app, this.ip);
@@ -99,6 +101,7 @@ export class Client {
     c.cookieName = this.cookieName;
     c.csrf = this.csrf;
     c.bearer = this.bearer;
+    c.deviceCookie = this.deviceCookie;
     return c;
   }
 
@@ -126,7 +129,11 @@ export class Client {
         : typeof opts.cookie === 'string'
           ? opts.cookie
           : this.cookie;
-    if (cookie) headers.cookie = cookie.includes('=') ? cookie : `${this.cookieName}=${cookie}`;
+    const cookies = [
+      ...(cookie ? [cookie.includes('=') ? cookie : `${this.cookieName}=${cookie}`] : []),
+      ...(this.deviceCookie && opts.cookie !== false ? [this.deviceCookie] : []),
+    ];
+    if (cookies.length) headers.cookie = cookies.join('; ');
     if (method !== 'GET' && opts.csrf !== false) {
       const token = typeof opts.csrf === 'string' ? opts.csrf : this.csrf;
       if (token) headers['x-csrf-token'] = token;
@@ -147,6 +154,8 @@ export class Client {
         this.cookieName = name;
         const value = rest.join('=');
         this.cookie = /Max-Age=0/i.test(line) || value === '' ? undefined : `${name}=${value}`;
+      } else if (name === '__Host-at_device' || name === 'at_device') {
+        this.deviceCookie = `${name}=${rest.join('=')}`;
       }
     }
     let body: unknown;

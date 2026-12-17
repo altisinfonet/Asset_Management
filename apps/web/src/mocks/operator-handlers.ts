@@ -284,6 +284,9 @@ function view(org: MockOperatorOrganisation) {
       completed_at: null,
       dismissed_at: null,
     },
+    // M6-TOPS-02 (ED-94)
+    cancellation: org.cancellation ?? null,
+    legal_hold: org.legal_hold ?? null,
   };
 }
 
@@ -631,13 +634,15 @@ function statusChange(to: 'suspended' | 'active') {
       to === 'suspended' ? 'operator.organisation.suspend' : 'operator.organisation.reactivate';
     const detail = reason ? { reason } : {};
     const from = to === 'suspended' ? 'active' : 'suspended';
-    if (org.status !== from) {
+    if (org.status !== from || (to === 'active' && org.cancellation)) {
       audit(action, 'failed', org, { ...detail, error: 'conflict' });
       return problem(409, 'conflict', 'Conflict', {
         detail:
           to === 'suspended'
             ? 'The organisation is not active.'
-            : 'The organisation is not suspended.',
+            : org.cancellation
+              ? 'The organisation is cancelled: use Undo cancel to bring it back.'
+              : 'The organisation is not suspended.',
       });
     }
     const updated = mutateOperator((state) => {
@@ -648,6 +653,141 @@ function statusChange(to: 'suspended' | 'active') {
     audit(action, 'succeeded', updated, detail);
     return HttpResponse.json(view(updated));
   };
+}
+
+/** M6-TOPS-02 (ED-94): the body of a lifecycle change, or the `422` / `400` it answers. */
+async function lifecycleBody(
+  request: Request,
+  allowed: string[],
+): Promise<Record<string, unknown> | Response> {
+  const body = await readBody(request);
+  if (body === null) return problem(400, 'bad-request', 'Malformed JSON');
+  const unknown = Object.keys(body).filter((k) => !allowed.includes(k));
+  if (unknown.length > 0)
+    return validation([{ pointer: `/${unknown[0]}`, message: 'Invalid input' }]);
+  if (body.reason !== undefined) {
+    if (typeof body.reason !== 'string' || !body.reason.trim() || body.reason.trim().length > 500) {
+      return validation([{ pointer: '/reason', message: 'Invalid input' }]);
+    }
+    body.reason = body.reason.trim();
+  }
+  return body;
+}
+
+/** Cancel organisation... (ED-94): suspended, purged after the window (default 30 days). */
+async function cancelOrganisation({
+  request,
+  params,
+}: {
+  request: Request;
+  params: Record<string, unknown>;
+}) {
+  const denied = guard(request, true);
+  if (denied) return denied;
+  const org = findOrganisation(String(params.id));
+  if (!org) return notFound();
+  const body = await lifecycleBody(request, ['reason', 'retention_days']);
+  if (body instanceof Response) return body;
+  if (typeof body.reason !== 'string') {
+    return validation([{ pointer: '/reason', message: 'Required' }]);
+  }
+  const days = body.retention_days ?? 30;
+  if (typeof days !== 'number' || !Number.isInteger(days) || days < 7 || days > 365) {
+    return validation([{ pointer: '/retention_days', message: 'Between 7 and 365' }]);
+  }
+  const action = 'operator.organisation.cancel';
+  if (org.cancellation || org.status === 'pending_deletion') {
+    audit(action, 'failed', org, { reason: body.reason, error: 'conflict' });
+    return problem(409, 'conflict', 'Conflict', {
+      detail: org.cancellation
+        ? 'The organisation is already cancelled.'
+        : 'The organisation is being deleted.',
+    });
+  }
+  const now = new Date();
+  const updated = mutateOperator((state) => {
+    const target = state.organisations.find((o) => o.id === org.id)!;
+    target.status = 'suspended';
+    target.cancellation = {
+      cancelled_at: now.toISOString(),
+      purge_after: new Date(now.getTime() + days * 86_400_000).toISOString(),
+      reason: body.reason as string,
+      purge_notice_sent_at: null,
+    };
+    return target;
+  });
+  audit(action, 'succeeded', updated, { reason: body.reason, retention_days: days });
+  return HttpResponse.json(view(updated));
+}
+
+/** Undo cancel... (ED-94): back to active (the mock does not remember an earlier suspension). */
+async function undoCancel({
+  request,
+  params,
+}: {
+  request: Request;
+  params: Record<string, unknown>;
+}) {
+  const denied = guard(request, true);
+  if (denied) return denied;
+  const org = findOrganisation(String(params.id));
+  if (!org) return notFound();
+  const body = await lifecycleBody(request, ['reason']);
+  if (body instanceof Response) return body;
+  const action = 'operator.organisation.cancel_undone';
+  if (!org.cancellation || org.status === 'pending_deletion') {
+    audit(action, 'failed', org, { error: 'conflict' });
+    return problem(409, 'conflict', 'Conflict', {
+      detail: org.cancellation
+        ? 'The organisation is already being deleted.'
+        : 'The organisation is not cancelled.',
+    });
+  }
+  const updated = mutateOperator((state) => {
+    const target = state.organisations.find((o) => o.id === org.id)!;
+    target.status = 'active';
+    target.cancellation = null;
+    return target;
+  });
+  audit(action, 'succeeded', updated, body.reason ? { reason: body.reason } : {});
+  return HttpResponse.json(view(updated));
+}
+
+/** Legal hold... / Lift legal hold... (ED-94). */
+async function legalHold({
+  request,
+  params,
+}: {
+  request: Request;
+  params: Record<string, unknown>;
+}) {
+  const denied = guard(request, true);
+  if (denied) return denied;
+  const org = findOrganisation(String(params.id));
+  if (!org) return notFound();
+  const body = await lifecycleBody(request, ['hold', 'reason']);
+  if (body instanceof Response) return body;
+  if (typeof body.hold !== 'boolean') {
+    return validation([{ pointer: '/hold', message: 'Required' }]);
+  }
+  if (body.hold && typeof body.reason !== 'string') {
+    return validation([{ pointer: '/reason', message: 'A reason is required for a legal hold.' }]);
+  }
+  const action = 'operator.organisation.legal_hold';
+  if (org.status === 'pending_deletion') {
+    audit(action, 'failed', org, { error: 'conflict' });
+    return problem(409, 'conflict', 'Conflict', { detail: 'The organisation is being deleted.' });
+  }
+  const hold = body.hold;
+  const updated = mutateOperator((state) => {
+    const target = state.organisations.find((o) => o.id === org.id)!;
+    target.legal_hold = hold
+      ? { reason: (body.reason as string | undefined) ?? null, since: new Date().toISOString() }
+      : null;
+    return target;
+  });
+  audit(action, 'succeeded', updated, { hold, ...(body.reason ? { reason: body.reason } : {}) });
+  return HttpResponse.json(view(updated));
 }
 
 export const operatorHandlers: HttpHandler[] = [
@@ -840,6 +980,10 @@ export const operatorHandlers: HttpHandler[] = [
 
   http.post('/v1/operator/organisations/:id/suspend', statusChange('suspended')),
   http.post('/v1/operator/organisations/:id/reactivate', statusChange('active')),
+  // M6-TOPS-02 (ED-94)
+  http.post('/v1/operator/organisations/:id/cancel', cancelOrganisation),
+  http.post('/v1/operator/organisations/:id/undo-cancel', undoCancel),
+  http.put('/v1/operator/organisations/:id/legal-hold', legalHold),
 
   http.get('/v1/operator/audit-events', ({ request }) => {
     const denied = guard(request);

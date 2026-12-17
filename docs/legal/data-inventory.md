@@ -1,7 +1,10 @@
 # Personal data inventory
 
 > **DRAFT FOR THE LAWYER. Not legal advice.** A factual record of what personal data the product collects or creates,
-> checked against the code of version 0.8.4 (commit `a35c96ff`, 2026-12-16). Roles ("processor", "controller",
+> checked against the code of version 0.8.4 (commit `a35c96ff`, 2026-12-16), updated for the privacy fixes of 0.8.5
+> (unreleased; ED-93, AUDIT B.121: retention periods, Terms acceptance, erasure from the web app, the New sign-in
+> email). **Every retention period marked "proposal" is to confirm with the lawyer**; each is set by an environment
+> variable (section 4.1). Roles ("processor", "controller",
 > "Data Fiduciary") are our working assumption for the lawyer to confirm. Where the code and an existing draft disagree,
 > see [lawyer-brief.md](lawyer-brief.md) section 6.
 
@@ -56,17 +59,17 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
 | Purpose | Record who holds which device; loans; reports |
 | Children | Schools can record students (kind `student`). Students do not sign in unless the school invites them. The product has no age field and no parental-consent feature |
 | Who can see | The organisation's users according to their role (Administrator, Asset manager, Technician, Auditor, Viewer; a role may be limited to a location subtree); our support staff only during a support session the organisation granted (H); nobody at our company otherwise (the operator console has no access to organisation data, ED-58) |
-| Retention | As long as the organisation keeps it. "Delete" in the app **archives** the record (soft delete, the data stays). Full erasure: (1) the person deletes their own account (B, only if they have a login), or (2) we run `person:erase` on request (section 4.2). Everything goes when the organisation is purged (section 4.3) |
+| Retention | As long as the organisation keeps it. "Delete" in the app **archives** the record (soft delete, the data stays). Full erasure: (1) the person deletes their own account (B, only if they have a login), (2) since 0.8.5 an **Administrator erases a person without a login** from the person page (Erase; section 4.2), or (3) we run `person:erase` on request. Everything goes when the organisation is purged (section 4.3) |
 
 ### B. Logins (accounts) of an organisation's users
 
 | Item | Detail |
 | ---- | ------ |
-| Fields | `app.user_account`: email, display name, status, language, locale, time zone, two-step flag, last sign-in time. Sign-in tables (schema `identity`, readable only by the separate sign-in database role): password as an Argon2id hash (`credential`), the authenticator (TOTP) secret **encrypted** (`mfa_factor`), recovery codes as SHA-256 hashes, sessions (`session`: start, last seen, expiry, **IP address, user agent**, sign-in method; for phones a random device id the app makes, the phone's name or model and its platform), phone tokens (hashes only), reset, invitation and confirmation links (hashes only), role assignments |
+| Fields | `app.user_account`: email, display name, status, language, locale, time zone, two-step flag, last sign-in time, when the Terms of Service and Privacy policy were accepted at sign-up and their version (0.8.5; empty for invited people and accounts from before). Sign-in tables (schema `identity`, readable only by the separate sign-in database role): password as an Argon2id hash (`credential`), the authenticator (TOTP) secret **encrypted** (`mfa_factor`), recovery codes as SHA-256 hashes, sessions (`session`: start, last seen, expiry, **IP address, user agent**, sign-in method; for phones a random device id the app makes, the phone's name or model and its platform; since 0.8.5 a **device key**: the SHA-256 hash of the browser's device cookie or of the phone's device id, and when a New sign-in email was sent), phone tokens (hashes only), reset, invitation and confirmation links (hashes only), role assignments |
 | Source | Invitation by an Administrator, or self-service sign-up (K); the person sets the password; the browser or phone sends IP and user agent |
-| Purpose | Sign-in, access control, showing the person their own sessions, security |
+| Purpose | Sign-in, access control, showing the person their own sessions, security; the **New sign-in email** (0.8.5): a sign-in from a device whose key no sign-in of the login had in the last 90 days is mailed to the person (time, device name or browser and system, a link to secure the account; no IP address or place). Not for the first sign-in of an account or support sessions; at most 3 an hour (`NEW_LOGIN_KNOWN_DEVICE_DAYS`, `NEW_LOGIN_MAILS_PER_HOUR`, 0 = off) |
 | Who can see | The person (own sessions on the Security page); Administrators (users list, roles, sessions); not support sessions (passwords, two-step, sign-ins are on the support deny-list) |
-| Retention | Session cookie: 30 minutes idle, 12 hours at most (`SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`). Phone: access token 15 minutes, sign-in ends after 30 days unused or 90 days at most (`MOBILE_*`). Invitation link 7 days, password-reset link 60 minutes. **The session rows themselves (with IP and user agent) are not deleted when they expire**: no clean-up job exists; they go only with erasure (section 4.2) or the organisation purge. See finding F-1 in [lawyer-brief.md](lawyer-brief.md) |
+| Retention | Session cookie: 30 minutes idle, 12 hours at most (`SESSION_IDLE_MINUTES`, `SESSION_ABSOLUTE_HOURS`). Phone: access token 15 minutes, sign-in ends after 30 days unused or 90 days at most (`MOBILE_*`). Invitation link 7 days, password-reset link 60 minutes. Since 0.8.5 the session rows (with IP, user agent and device key) are **deleted 90 days after the session ended** (signed out, revoked or expired; proposal, `RETENTION_SESSION_DAYS`) by the daily retention job; also with erasure (section 4.2) and the organisation purge. Finding F-1 fixed |
 | Erasure | "Delete my account" (web: Account > Security; phone: Me > Delete my account; or an Administrator's Delete account): switched off and signed out everywhere at once, API keys stop; erased **7 days** later by the hourly `account.deletion-erase` job (so 7 days plus up to about an hour). The person can cancel from the email until then. The only Administrator of an organisation is refused. One login = one organisation; logins of the same email in other organisations can be included, each confirmed by an emailed link |
 
 ### C. Custody, history and operations records
@@ -88,7 +91,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | What | Photos taken at check-out, check-in, repair or when adding an asset; asset and model pictures; documents attached to records; files attached to a person record; import spreadsheets; label PDFs |
 | Processing | Every upload is scanned by ClamAV (running on our server) before anyone can download it (`SCAN_REQUIRED` defaults to on); infected files are blocked. Photos are re-encoded **without EXIF/GPS** by default (organisation setting `strip_exif_original`, on by default); the phone app also takes and re-encodes photos without EXIF before upload |
 | Stored where | Cloudflare R2 bucket for files (planned); download links are signed and short-lived (120 seconds; upload links 600 seconds) |
-| Retention | Until deleted in the app (then the stored object is removed by the `attachment.purge` job) or the organisation is purged. Erasure of a person deletes **files attached to that person's record** only; custody photos of assets stay. Storage per plan: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; over the limit, new uploads are refused and nothing is deleted. The **12-month over-storage clean-up** (oldest files removed after warnings at 30 and 7 days and an offered export) is **decided but not built** (ED-81, M6-TOPS-05) |
+| Retention | Until deleted in the app (then the stored object is removed by the `attachment.purge` job) or the organisation is purged. Erasure of a person deletes **files attached to that person's record** only; custody photos of assets stay. Storage per plan: Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement; over the limit, new uploads are refused. The **12-month over-storage clean-up** (ED-94, M6-TOPS-05; **built in 0.8.5 but switched off**, `STORAGE_CLEANUP_ENABLED=false`, until the Terms of Service state it; **to confirm with the lawyer**): after 12 months continuously over the limit, warnings 30 and 7 days before and a full data export first, the oldest files are removed down to the limit (the stored object only; the record with its file name and size stays, marked removed; never files of open repairs, unfinished stocktakes or imports, signatures of open check-outs, files uploaded in the last 30 days, nor anything of an Enterprise or invoiced plan, a cancelled organisation or one on legal hold). Section 4.1 |
 
 ### E. Audit log (`app.audit_log`)
 
@@ -105,7 +108,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | ---- | ------ |
 | What | In-app notifications, notification preferences, digest emails; transactional emails: invitation, password reset, two-step enabled, new sign-in, account deletion, support confirmations, billing emails (receipts, renewals, failed payment, invoices) |
 | Stored | `app.notification` and `notification_delivery`; outgoing mail is queued in `app.mail_outbox` **encrypted** (recipient and content), and the content is cleared once sent (the row keeps template name, language, status) |
-| Retention | Notifications and preferences: **no expiry**; deleted at erasure and purge. Mail content: cleared on sending; the email provider keeps its own logs (see [subprocessors.md](subprocessors.md)) |
+| Retention | Notifications (read or not) and their delivery records: **12 months** (proposal, `RETENTION_NOTIFICATION_MONTHS`, daily retention job, 0.8.5); preferences: no expiry; both deleted at erasure and purge. Mail content: cleared on sending; the email provider keeps its own logs (see [subprocessors.md](subprocessors.md)) |
 | Marketing | The code sends **no marketing email**; there is no newsletter or consent flag |
 | Phone notifications (M6-MOBL-03, ED-95; Cloud only, off unless `PUSH_ENABLED`) | Only for a user who turned **Notifications on this phone** on in the app (off by default; the phone's permission is asked then). `app.push_device`: the Expo push token of one phone sign-in (**encrypted** with the server's key, plus its SHA-256 hash for uniqueness), the platform, the sign-in's id and end; `app.push_message`: a waiting or sent push (notification id, user id, status, attempts, error code); `app.push_ticket`: Expo's ticket id per phone for up to a day. The `push` column of `notification_preference` (the user's choice per type). What leaves for Expo: the token, a generic title, a fixed text and ids (see [subprocessors.md](subprocessors.md)) |
 | Phone notifications: retention | A token is deleted with its sign-in (sign-out, revocation, a new sign-in on the same phone, the sign-in's end, account deletion), when the user turns the setting off, and when Expo reports the app uninstalled (`DeviceNotRegistered`). Tickets: 24 hours. Sent and failed pushes: 7 days. All of a person's rows at erasure (4.2) and purge (4.3) |
@@ -116,7 +119,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | ---- | ------ |
 | Fields | Reference (SR-...), category (question, problem, billing, other), message text, app version, user agent, the user, time |
 | Flow | Stored in the organisation, then emailed to the support address (`SUPPORT_EMAIL`, a placeholder today) with the organisation's name, the person's name, email and roles, the plan, app version and user agent; no IP address. A confirmation email goes to the person. Limit: 5 messages a person an hour |
-| Retention | No expiry in the product. At erasure the text becomes "[Message erased]" and the user agent is removed (reference, category, version, time stay); the operator console's copy (`identity.support_request_lookup`) is deleted. **The copy in the support mailbox is not touched by the product**; it must be handled by our mailbox procedure ([support-process.md](support-process.md)) |
+| Retention | **24 months after the message last changed** (proposal, `RETENTION_SUPPORT_REQUEST_MONTHS`, daily retention job, 0.8.5), with the operator console's copy. At erasure the text becomes "[Message erased]" and the user agent is removed (reference, category, version, time stay); the operator console's copy (`identity.support_request_lookup`) is deleted. **The copy in the support mailbox is not touched by the product**; it must be handled by our mailbox procedure ([support-process.md](support-process.md)) |
 
 ### H. Support access sessions (ED-82)
 
@@ -148,9 +151,9 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 
 | Item | Detail |
 | ---- | ------ |
-| Fields | Name, email, organisation name, password (Argon2id hash only), link hash, chosen plan, **IP address, user agent**, number of emails sent, times |
+| Fields | Name, email, organisation name, password (Argon2id hash only), link hash, chosen plan, **IP address, user agent**, number of emails sent, times; since 0.8.5 when the Terms of Service and Privacy policy were accepted (a required checkbox) and their version (`LEGAL_TERMS_VERSION`, a date), copied to the login when the organisation is created or an invitation joined |
 | Purpose | Verify the email before an organisation is created; abuse limits (5 sign-ups an email a day, 20 an address a day; 3 organisations an email a day, 5 an address a day); one Free organisation per mailbox |
-| Retention | Link valid 48 hours; an unfinished sign-up can be finished within 7 days. Once ended, the password hash and link hash are cleared and the row is deleted **30 days** after it ended. **The clean-up runs only when another sign-up arrives (about 1 in 100 new sign-ups triggers it)**, so with few sign-ups old rows can stay longer (finding F-2). A completed sign-up stays until 30 days after completion; the organisation's sign-up email is also kept in `identity.tenant_plan.signup_email` for the one-Free-organisation rule (not cleared by erasure, finding F-3) |
+| Retention | Link valid 48 hours; an unfinished sign-up can be finished within 7 days. Since 0.8.5 the daily retention job clears the password and link hashes of a sign-up one day after it expired and deletes the row **30 days** after it ended (proposal, `RETENTION_SIGNUP_DAYS`; finding F-2 fixed). A completed sign-up stays until 30 days after completion; the organisation's sign-up email is also kept in `identity.tenant_plan.signup_email` for the one-Free-organisation rule; erasure of that person clears it (finding F-3 fixed) |
 | Funnel | `signup_funnel` events (`signup_started`, `email_verified`, `organisation_created`, `checkout_completed`) hold ids only, **no email and no IP** |
 
 ### L. Billing and payments (controller)
@@ -171,9 +174,9 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 
 | Item | Detail |
 | ---- | ------ |
-| `identity.security_event` | Failed sign-ins, lockouts, two-step events, invalid credentials (aggregated per address and minute): event type, organisation, subject (an email address or a user id), **IP address, user agent**, request id, details. **No time limit**; deleted at erasure (rows naming the person in that organisation) and with the organisation purge (finding F-1) |
+| `identity.security_event` | Failed sign-ins, lockouts, two-step events, invalid credentials (aggregated per address and minute): event type, organisation, subject (an email address or a user id), **IP address, user agent**, request id, details. **12 months** (proposal, `RETENTION_SECURITY_EVENT_MONTHS`, daily retention job, 0.8.5); also deleted at erasure (rows naming the person in that organisation, and rows naming the address without an organisation when no login still uses it) and with the organisation purge |
 | `identity.auth_throttle` | Sign-in counters keyed by a hash of the email and/or the IP; deleted after 3 days |
-| Server request logs | JSON lines to standard output (pino): time, method, URL (secrets in the path masked), status, **client IP address and headers including the user agent** (authorisation, cookies and signatures redacted), request id, organisation id, user id. Retention depends on where the logs are kept (Coolify/Docker on the server, or the log service, planned: Grafana Cloud); **not configured yet** |
+| Server request logs | JSON lines to standard output (pino): time, method, URL (secrets in the path masked), status, **client IP address and headers including the user agent** (authorisation, cookies and signatures redacted), request id, organisation id, user id. The application keeps **no request log of its own**. **The Cloud set-up must keep them at most 30 days** (proposal; CERT-In's 180-day rule is a question for the lawyer): Docker's `json-file` driver with `max-size`/`max-file` rotation on the server, the reverse proxy's access log rotated the same way, and a 30-day retention on the log service if one is used ([runbook](../engineering/runbooks/request-log-retention.md)). Finding F-9 |
 | Metrics and traces | Counts and timings; optional OpenTelemetry traces carry ids, no names or emails |
 | Error tracking | **Not integrated in the code yet.** Planned: GlitchTip, self-hosted on our server (plan decision 35) |
 
@@ -181,8 +184,10 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 
 Operator accounts (`identity.operator_account`: email, name, password hash, TOTP secret encrypted, last sign-in),
 operator sessions (IP, user agent; 15 minutes idle, 4 hours at most) and the operator audit (`identity.operator_audit`:
-every action with IP and user agent). The operator audit has **no expiry** and survives an organisation purge (our
-record that the organisation existed and was deleted; it holds ids and counts, plus the evidence of refused payments).
+every action with IP and user agent). Since 0.8.5 operator sessions are deleted 90 days after they ended and the
+operator audit after **24 months** (proposal, `RETENTION_OPERATOR_AUDIT_MONTHS`), except its records of organisation
+purges and person erasures (ids and counts: our proof the deletion happened) and of billing (the evidence of refused
+and refunded payments, kept like the invoices), which survive an organisation purge and have no expiry.
 The console shows per organisation: name, slug, counts, owner's name and email, country, plan, payments; never the
 organisation's records.
 
@@ -212,7 +217,7 @@ organisation's records.
 
 | What | When | Mechanism |
 | ---- | ---- | --------- |
-| Browser session | 30 min idle / 12 h absolute | checked on every request (row kept, see F-1) |
+| Browser session | 30 min idle / 12 h absolute | checked on every request; the row is deleted 90 days after it ended (below) |
 | Phone sign-in | 15 min token, 30 days unused, 90 days absolute | checked on refresh |
 | Invitation link / reset link / sign-up link | 7 days / 60 min / 48 h | checked on use |
 | Sign-in throttle counters | 3 days | deleted by the throttle service |
@@ -222,11 +227,24 @@ organisation's records.
 | Webhook delivery log | 3 months | monthly partitions dropped |
 | Audit log | plan maximum (1/12/36 months) or less | daily job, whole months |
 | Asset history | 84 months | monthly partitions dropped |
-| Ended sign-ups | 30 days after ending | swept by about 1 in 100 new sign-ups (F-2) |
+| Ended sign-ups | secrets 1 day after expiry; row 30 days after ending (proposal, `RETENTION_SIGNUP_DAYS`) | daily retention job (0.8.5) |
+| Ended sessions (browser, phone, operator) | 90 days after they ended (proposal, `RETENTION_SESSION_DAYS`) | daily retention job (0.8.5) |
+| Security log (`security_event`) | 12 months (proposal, `RETENTION_SECURITY_EVENT_MONTHS`) | daily retention job (0.8.5) |
+| Operator audit | 24 months (proposal, `RETENTION_OPERATOR_AUDIT_MONTHS`); purge, erasure and billing records kept | daily retention job (0.8.5) |
+| Notifications | 12 months (proposal, `RETENTION_NOTIFICATION_MONTHS`) | daily retention job (0.8.5) |
+| Contact support messages | 24 months after the last change (proposal, `RETENTION_SUPPORT_REQUEST_MONTHS`) | daily retention job (0.8.5) |
+| Server request logs | 30 days (proposal) | log rotation of the Cloud set-up (not in the application) |
 | Deleted files | soon after deletion | `attachment.purge` |
+| Oldest files of an organisation over its storage for 12 months (**switched off**, to confirm with the lawyer) | from the removal day: 12 months after going over, at least 30 days after the first warning | `plan.storage-cleanup` (daily, worker; ED-94) |
+| A cancelled organisation (**window to confirm with the lawyer**) | 30 days after cancelling by default (7-365, the operator chooses), never less than 7 days after the last notice | `tenant.lifecycle` (daily, scheduler; section 4.3) |
 | Outgoing mail content | when sent | cleared in `mail_outbox` |
 
-### 4.2 Erasure of one person (`person:erase`, or 7 days after "Delete my account")
+The daily retention job (the scheduler's partition job and `cli retention:run`, as the retention database role)
+deletes in batches of `RETENTION_BATCH_SIZE` (5000) rows, each batch in its own transaction with a row in the operator
+audit (`operator.retention.records_purged`: the table, the number, the cutoff; no names). A second run the same day
+deletes nothing. Legal holds: the product has none; invoices and credit notes are never deleted.
+
+### 4.2 Erasure of one person (`person:erase`, an Administrator's Erase, or 7 days after "Delete my account")
 
 Runs as the separate retention database role, in one transaction, recorded in the operator audit (ids and counts).
 
@@ -234,30 +252,47 @@ Runs as the separate retention database role, in one transaction, recorded in th
   login: password, two-step factors and codes, sessions and phone tokens, phone push tokens with their waiting and sent pushes, reset/invitation/challenge links, external
   identities, security events of that organisation naming the person, notifications and preferences, saved views, role
   assignments, API keys the person created, invitations, stored idempotency responses, deletion requests, the operator
-  console's copies of their support messages.
+  console's copies of their support messages; since 0.8.5 the other copies of their address: the organisation's
+  sign-up email (`tenant_plan.signup_email`) and the console's owner address are cleared, the organisation's sign-ups of
+  that address deleted, and, when no login of any organisation still uses the address, the sign-ups and security
+  events that name it without an organisation. An automated test searches every text and JSON column of the database
+  for the address after an erasure; the only copies left are the exceptions under "Kept".
 - **Anonymised in place:** the person record (name becomes "Erased person"; first and last name, email, phone,
   employee number, department text, job title and notes emptied; inactive, archived) and the login (email becomes
   `erased-<id>@erased.invalid`, name "Erased person", language, time zone and last sign-in cleared, disabled); support
   message texts become "[Message erased]".
 - **Kept:** custody, history, stocktakes, repairs, stock movements, the audit log (with its old before/after values,
-  IP addresses and user agents), free-text notes on other records, custody photos, the support mailbox copy,
-  `tenant_plan.signup_email`.
+  IP addresses and user agents), free-text notes on other records, custody photos, the support mailbox copy, the
+  billing records (invoices, the payer of a subscription, the invoice address; statutory, a question for the lawyer).
 - **Refused:** the organisation's only active Administrator; while a full data export is running; an organisation
   being purged.
 - **Who can start it:** the person (own account, via Delete my account), an Administrator (Delete account of a user
-  with a login), or **our operator through the command line** (`person:erase`) for anyone, including people without a
-  login (for example students). The web app has no "erase person" button for Administrators; their "Delete" of a
-  person only archives it.
+  with a login; since 0.8.5 **Erase** on the page of a person without a login, for example a student: a confirmation
+  says what goes and what stays, `POST /v1/people/{id}/erase`, the scheduler erases them within minutes as the
+  retention role, recorded in the organisation's audit log and the operator audit), or **our operator through the
+  command line** (`person:erase`) for anyone. "Delete" (Archive) of a person still only archives it.
 
-### 4.3 Deleting a whole organisation (`tenant:purge`)
+### 4.3 Deleting a whole organisation (cancel, then the automatic purge; or `tenant:purge`)
 
-- Manual, by our operator, from the command line; only for an organisation **already suspended** in the operator
-  console; asks to repeat the slug. There is **no automatic purge** and **no timing in code** (finding F-4).
+- **Cancel organisation** (operator console, since 0.8.5, ED-94): the organisation is suspended at once (nobody can
+  sign in), its data is kept, and its Administrators are emailed the deletion day (default **30 days** later,
+  `ORGANISATION_CANCEL_RETENTION_DAYS`; the operator may choose 7-365) and how to get their data: by writing to
+  support, who sends the full data export archive (`tenant:export`). **7 days before** they get a last email. On the
+  day the scheduler's daily `tenant.lifecycle` job purges it as below (never before the last email went out; a late
+  email moves the day). Until then the operator can **undo** the cancellation. **The 30-day window is to confirm with
+  the lawyer** (Terms of Service, privacy notice).
+- **Legal hold** (operator console): while set, nothing of the organisation is deleted (no automatic purge, no
+  `tenant:purge`, no storage clean-up), whatever its status.
+- Manual, by our operator, from the command line (`tenant:purge`); only for an organisation **already suspended** in
+  the operator console and not on legal hold; asks to repeat the slug.
 - Deletes the organisation's stored files first, then in one transaction every row of every organisation table and its
   sign-in, overview, plan, sign-up, funnel, billing (payments, mandates, subscriptions, details, refunds), deletion,
-  support and directory rows. Kept: **invoices and credit notes** (statutory) and the **operator audit** row of the
-  purge.
-- A paid plan that ends (cancelled or unpaid) does **not** delete anything: after the grace (7 days for card plans;
+  support and directory rows. Kept: **invoices and credit notes** (statutory), the **operator audit** rows (the
+  cancellation with its reason, the last notice, the purge with counts) and a **tombstone**
+  (`identity.tenant_tombstone`: the organisation id, SHA-256 hashes of its slug and name, plan, dates, counts; no
+  name, no person, no email), kept indefinitely (**to confirm with the lawyer**).
+- A paid plan that ends (cancelled or unpaid) does **not** delete anything by itself (only an operator's Cancel
+  organisation starts the window above): after the grace (7 days for card plans;
   14 days after an Enterprise contract ends unless agreed) the organisation moves to Free limits with all its data.
 - **Backups:** not yet built. Planned: encrypted database backups in R2 kept **35 days**, so deleted data would remain
   in backups for up to 35 days (plan decision 35).
@@ -275,6 +310,7 @@ individual user.
 | `__Host-at_session` | Cookie, HttpOnly, Secure, SameSite=Lax | API | The sign-in session (opaque random token; only its hash is stored) | Until sign-out or 12 h at most |
 | `__Host-at_support` | Cookie, HttpOnly, Secure, SameSite=Strict | API | A support session of **our staff** only | At most 1 h |
 | `__Host-at_operator` | Cookie, HttpOnly, Secure, SameSite=Strict | API | Our operator console only | 15 min idle / 4 h |
+| `__Host-at_device` | Cookie, HttpOnly, Secure, SameSite=Lax | API (0.8.5) | Recognises a browser already used to sign in, only for the New sign-in email (a random value; the database keeps only its hash in the sessions) | 400 days |
 | `at-theme` | localStorage | Web | Light/dark | Until changed |
 | `assettracker.language` | localStorage | Web | Chosen language | Until changed |
 | `at-sidebar`, `at-sidebar-tablet` | localStorage | Web | Sidebar collapsed | Until changed |
@@ -288,7 +324,7 @@ individual user.
 | `at.apiKeys.showCodes`, `at.webhooks.showCodes` | localStorage | Web | Show technical codes in pickers | Until changed |
 | `at-stocktake-plan:<id>` | sessionStorage | Web | A stocktake's plan while the tab is open | Tab |
 
-In development without HTTPS the three cookies are named `at_session`, `at_support`, `at_operator` (production refuses
+In development without HTTPS the four cookies are named `at_session`, `at_support`, `at_operator`, `at_device` (production refuses
 that mode). The CSRF token is kept in memory, not stored.
 
 **Third-party scripts at checkout only.** When an Administrator opens a payment, the web app loads the chosen

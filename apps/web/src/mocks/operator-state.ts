@@ -36,6 +36,9 @@ export interface MockOperatorOrganisation {
     completed_at: string | null;
     dismissed_at: string | null;
   };
+  /** M6-TOPS-02 (ED-94): the cancellation and the legal hold (absent: none). */
+  cancellation?: components['schemas']['OperatorOrganisation']['cancellation'];
+  legal_hold?: components['schemas']['OperatorOrganisation']['legal_hold'];
 }
 
 /** M6-BILL-05 (ED-77): the plan an operator set (absent: Free). */

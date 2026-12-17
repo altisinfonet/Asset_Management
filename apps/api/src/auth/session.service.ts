@@ -148,6 +148,9 @@ export class SessionService {
       /** Keep the lifetime of the session being replaced (rotation must not extend the absolute limit). */
       absoluteExpiresAt?: Date;
       createdAt?: Date;
+      /** ED-93: the browser's device key (SHA-256 of its device cookie), and whether this sign-in mailed "New sign-in". */
+      deviceKey?: string | null;
+      newLoginMailed?: boolean;
     },
   ): Promise<CreatedSession> {
     const now = Date.now();
@@ -167,6 +170,8 @@ export class SessionService {
         expires_at: absoluteExpiresAt,
         ip: input.ip,
         user_agent: input.userAgent,
+        device_key: input.deviceKey ?? null,
+        new_login_mailed_at: input.newLoginMailed ? new Date(now) : null,
       },
     });
     return { id, token, csrfToken: this.csrfFor(token), idleExpiresAt, absoluteExpiresAt };
@@ -181,6 +186,11 @@ export class SessionService {
     current: { id: string; tenantId: string; userId: string; absoluteExpiresAt: Date },
     opts: { mfaVerified: boolean; ip: string | null; userAgent: string | null },
   ): Promise<CreatedSession> {
+    // ED-93: the same browser, so the same device key
+    const old = await trx.session.findUnique({
+      where: { id: current.id },
+      select: { device_key: true },
+    });
     const next = await this.create(trx, {
       tenantId: current.tenantId,
       userId: current.userId,
@@ -188,6 +198,7 @@ export class SessionService {
       ip: opts.ip,
       userAgent: opts.userAgent,
       absoluteExpiresAt: current.absoluteExpiresAt,
+      deviceKey: old?.device_key ?? null,
     });
     await trx.session.updateMany({
       where: { id: current.id, revoked_at: null },
@@ -275,6 +286,9 @@ export class SessionService {
       absoluteMs: number;
       /** M4-TOPS-02 (ED-59): a switch keeps the end of the sign-in it replaces (never later than `absoluteMs`). */
       notAfter?: Date;
+      /** ED-93: the phone's device key (SHA-256 of its device id), and whether this sign-in mailed "New sign-in". */
+      deviceKey?: string | null;
+      newLoginMailed?: boolean;
     },
   ): Promise<{ id: string; idleExpiresAt: Date; absoluteExpiresAt: Date; replaced: number }> {
     const now = Date.now();
@@ -313,6 +327,8 @@ export class SessionService {
         device_id: input.device.id,
         device_name: input.device.name,
         device_platform: input.device.platform,
+        device_key: input.deviceKey ?? null,
+        new_login_mailed_at: input.newLoginMailed ? new Date(now) : null,
       },
     });
     return { id, idleExpiresAt, absoluteExpiresAt, replaced: replaced.count };

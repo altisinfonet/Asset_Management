@@ -56,8 +56,10 @@ import { authProblem } from './problems.js';
 
 const NoStore = () => Header('Cache-Control', 'no-store');
 
-function withCookie(reply: FastifyReply, cookie: string | undefined): void {
-  if (cookie) void reply.header('set-cookie', cookie);
+function withCookie(reply: FastifyReply, cookie: string | undefined, deviceCookie?: string): void {
+  const cookies = [cookie, deviceCookie].filter((c): c is string => Boolean(c));
+  if (cookies.length === 1) void reply.header('set-cookie', cookies[0]);
+  else if (cookies.length > 1) void reply.header('set-cookie', cookies);
 }
 
 /** `/v1/auth/*` (tag Auth). Handlers are thin: validation here, rules in AuthService / AccountSecurityService. */
@@ -82,7 +84,7 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const result = await this.auth.login(body, client);
-    withCookie(reply, result.cookie);
+    withCookie(reply, result.cookie, result.deviceCookie);
     return result.body;
   }
 
@@ -96,7 +98,7 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     const result = await this.auth.verifyMfa(body, client);
-    withCookie(reply, result.cookie);
+    withCookie(reply, result.cookie, result.deviceCookie);
     return result.body;
   }
 

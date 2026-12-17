@@ -214,6 +214,36 @@ export const NOTIFICATION_SUBSCRIPTIONS: readonly Subscription[] = [
           used_bytes: num(event.payload.usedBytes),
           limit_bytes: num(event.payload.limitBytes),
           date: since,
+          // M6-TOPS-05 (ED-94): the day of the clean-up, from month 11 when it is switched on ({cleanup_note})
+          ...(typeof event.payload.cleanupOn === 'string'
+            ? { cleanup_on: event.payload.cleanupOn }
+            : {}),
+        },
+        entity: { type: 'tenant', id: event.aggregateId },
+        link: '/settings/plan',
+      };
+    },
+  },
+  // M6-TOPS-05 (ED-94): the storage clean-up's warning, 30 and 7 days before the removal day. Payload { plan (key), warning,
+  // removalOn, since, files, bytes, limitBytes }. Recipients: the Administrators.
+  {
+    event: 'plan.storage_cleanup_warning',
+    type: 'plan.storage_cleanup_warning',
+    recipients: holdersOf('organisation:manage'),
+    async describe(event) {
+      const key = typeof event.payload.plan === 'string' ? event.payload.plan : '';
+      const plan = Object.hasOwn(PLANS, key) ? PLANS[key as keyof typeof PLANS].name : '';
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      const day = (v: unknown) => (typeof v === 'string' ? v : '');
+      return {
+        vars: {
+          plan,
+          // {date}, {since}, {limit} and {files} are written per recipient (templates.ts)
+          date: day(event.payload.removalOn),
+          since_day: day(event.payload.since),
+          limit_bytes: num(event.payload.limitBytes),
+          files: num(event.payload.files),
+          bytes: num(event.payload.bytes),
         },
         entity: { type: 'tenant', id: event.aggregateId },
         link: '/settings/plan',

@@ -1,0 +1,342 @@
+# Learn: the ideas and technologies behind Asset Tracker
+
+This guide explains, in plain words, the new ideas and tools we bring into the product. Each lesson says **what it is**,
+**why we need it**, **how it works in our product**, gives **a simple example**, and says **where to look** in the
+repository. A new lesson is added every time we build something that uses a new idea.
+
+Lessons so far:
+
+1. [Backups with pgBackRest, and RPO and RTO](#1-backups-with-pgbackrest-and-rpo-and-rto)
+2. [Monitoring and alerts](#2-monitoring-and-alerts)
+3. [Load testing with k6, and the capacity model](#3-load-testing-with-k6-and-the-capacity-model)
+4. [Content Security Policy (CSP) with page hashes](#4-content-security-policy-csp-with-page-hashes)
+5. [Read-only, locked-down containers](#5-read-only-locked-down-containers)
+6. [OWASP ZAP: attacking our own app every night](#6-owasp-zap-attacking-our-own-app-every-night)
+7. [Paddle as a Merchant of Record](#7-paddle-as-a-merchant-of-record)
+8. [Data retention: keep personal data only as long as needed](#8-data-retention-keep-personal-data-only-as-long-as-needed)
+9. [Consent records and the right to erasure](#9-consent-records-and-the-right-to-erasure)
+10. [Recognising a new device for the "New sign-in" email](#10-recognising-a-new-device-for-the-new-sign-in-email)
+11. [Cancelling an organisation: grace period, legal hold and tombstone](#11-cancelling-an-organisation-grace-period-legal-hold-and-tombstone)
+12. [Feature switches: built, but off until the Terms allow it](#12-feature-switches-built-but-off-until-the-terms-allow-it)
+
+---
+
+## 1. Backups with pgBackRest, and RPO and RTO
+
+**What it is.** pgBackRest is a backup tool made for PostgreSQL, our database. It makes two kinds of copies:
+
+- a **full backup** every night: a complete copy of the database;
+- a **continuous WAL archive**: PostgreSQL writes every change into a running diary called the *write-ahead log* (WAL).
+  pgBackRest ships each page of that diary to storage as soon as it is finished, at least once a minute.
+
+**Why we need it.** A full copy once a night alone would lose up to a day of customers' work. With the diary we can
+replay the changes on top of last night's copy and stop at any moment we choose. This is called **point-in-time
+recovery** (PITR): "give me the database as it was at 14:32, just before someone deleted 5,000 assets by mistake".
+
+**Two numbers every backup plan promises:**
+
+| Term | Meaning | Our target | Measured in the drill |
+|---|---|---|---|
+| **RPO**, recovery point objective | How much finished work we may lose | 15 minutes | 48.5 seconds |
+| **RTO**, recovery time objective | How long until the service works again | 4 hours | 34 seconds (small local database) |
+
+**How it works in our product.**
+
+- The backups go to Cloudflare R2, which is cheap cloud file storage. They go to their own bucket, separate from the
+  customers' files.
+- Everything is **encrypted before upload** with a passphrase only we keep. Anyone who steals the bucket gets
+  unreadable data.
+- We keep 35 days of history.
+- A **restore drill** script restores the backup into a fresh database, checks the data and times every step. A backup
+  you have never restored is only a hope.
+
+**Example.** At 10:00 a customer reports that their whole site list vanished at about 09:40. We restore a side copy of
+the database to 09:39, export that one organisation's sites and give them back. Nobody else is affected.
+
+**Where to look.** [docker/backup/](../docker/backup/), [scripts/backup/restore-drill.sh](../scripts/backup/restore-drill.sh),
+the runbook [engineering/runbooks/backup-and-restore.md](engineering/runbooks/backup-and-restore.md).
+
+---
+
+## 2. Monitoring and alerts
+
+**What it is.** Monitoring means that the product reports its own health all the time, so we learn about a problem
+before customers do. It has three parts:
+
+- **Error tracking**: when the app crashes somewhere, the error and where it happened are sent to a dashboard. We use
+  GlitchTip, a free tool that is compatible with Sentry.
+- **Metrics**: numbers measured every few seconds, such as requests a second, slow answers, jobs waiting and database
+  connections in use. These go to Grafana Cloud's free plan.
+- **Uptime checks**: an outside service (Better Stack) calls our `/readyz` address every minute from the internet.
+  It shows a public status page.
+
+**Alerts** are rules on those numbers. For example: "if more than 5% of requests fail for 5 minutes, wake someone up".
+We wrote 26 rules. Each one points to a **runbook**, a short "what to do when this happens" page, and we wrote 8 of
+them.
+
+**Why we need it.** We are one person running a service that companies depend on. Without monitoring, the first sign
+of trouble is an angry email.
+
+**How it works in our product.**
+
+- Every part (the api, the worker and the scheduler) has a private port, 9464, with `/metrics` (the numbers) and
+  `/status` (each dependency checked).
+- Error reports go through a **scrubber** that removes passwords, tokens and email addresses before anything leaves
+  the server.
+- Each piece stays **off** until its address or key is set, so nothing is sent anywhere by accident.
+
+**Example.** The mail provider stops accepting our emails. The alert "mail not sent" fires, the runbook
+[mail-not-sent.md](engineering/runbooks/mail-not-sent.md) tells us what to check, and the emails wait in the queue and
+are retried. They are not lost.
+
+**Where to look.** [engineering/monitoring.md](engineering/monitoring.md), [engineering/runbooks/](engineering/runbooks/README.md).
+
+---
+
+## 3. Load testing with k6, and the capacity model
+
+**What it is.** A load test pretends to be many users at once and measures how the server copes. We use **k6**, a
+free tool where you write in JavaScript what a "virtual user" does (sign in, open the asset list, search, check an
+asset out) and then run hundreds of them together.
+
+**Words you will see:**
+
+- **rps**, requests a second: how busy the server is.
+- **p95**, the 95th percentile: 95 out of 100 requests were faster than this. It is better than the average, because
+  the average hides the slow requests that annoy people.
+- **Capacity model**: from the measurements, how many organisations and assets one server can carry, and when we need
+  a bigger one.
+
+**Why we need it.** It tells us which server to rent and what it costs per customer, *before* customers find the limit
+for us.
+
+**What we learned.**
+
+- One server with 4 CPUs and 8 GB of memory serves **about 50 requests a second** with a p95 of 177 ms. That is
+  enough for about 250 organisations or 1 million assets.
+- It did **not** reach 100 a second. The CPU runs out first.
+- So: a 4 CPU / 8 GB server for the pilot, and an 8 CPU / 16 GB server for the launch.
+- The server costs about $0.20-0.25 a month per organisation.
+- When the database is too busy, the api now answers **503 with `Retry-After`** ("try again in 5 seconds") instead of
+  a confusing error.
+
+**Where to look.** [loadtest/](../loadtest/README.md), [engineering/capacity.md](engineering/capacity.md).
+
+---
+
+## 4. Content Security Policy (CSP) with page hashes
+
+**What it is.** CSP is a list of rules the server sends with every page. It tells the browser exactly which scripts it
+may run and which addresses the page may talk to. Anything not on the list is blocked.
+
+**Why we need it.** The most common web attack is **cross-site scripting (XSS)**: an attacker gets their own JavaScript
+into our page, for example through an asset name like `<script>steal()</script>`, and it runs in a customer's browser
+with their session. React already escapes such text, and CSP is the **second lock**. Even if something slips through,
+the browser refuses to run a script that is not on the list.
+
+**Page hashes.** Our pages have a few small scripts written directly inside them. Instead of allowing "any inline
+script", which would defeat the point, our build computes a **SHA-256 hash**, a fingerprint, of each of these scripts
+and puts the fingerprints in the policy. The browser runs an inline script only if its fingerprint matches. If an
+attacker changes even one character, the fingerprint no longer matches and the script is blocked.
+
+**Example of a rule.**
+
+```
+script-src 'self' 'sha256-Abc123…' https://checkout.razorpay.com https://cdn.paddle.com
+frame-ancestors 'none'
+```
+
+This means: run scripts only from our own site, the exact inline script with that fingerprint, and the payment
+providers' checkout code. `frame-ancestors 'none'` means no other website may show our app inside a frame. That stops
+"clickjacking", where an attacker hides our page under their own buttons.
+
+**Where to look.** [apps/web/scripts/lib/security-headers.mjs](../apps/web/scripts/lib/security-headers.mjs)
+(the same idea is used for the website and the help site).
+
+---
+
+## 5. Read-only, locked-down containers
+
+**What it is.** Our services run in **Docker containers**: sealed boxes that hold one program and everything it needs.
+We lock these boxes down in three ways:
+
+- `read_only: true`: the program cannot change its own files. The only writable place is `/tmp`, which is a small RAM
+  disk.
+- `cap_drop: [ALL]`: Linux gives programs special powers called "capabilities", such as changing file owners or
+  binding to low ports. We remove all of them.
+- `no-new-privileges`: the program can never become a more powerful user, even through a bug.
+
+**Why we need it.** If an attacker ever found a hole in our code, they would land in a box where they cannot install
+tools, cannot change our program to hide inside it, and cannot climb to more power. The damage stays small. This idea
+is called **defence in depth**: several locks, so that one failure is not a disaster.
+
+**Example.** An attacker tries to download a hacking tool into the api container. The write fails because the file
+system is read-only.
+
+**Where to look.** [docker-compose.yml](../docker-compose.yml) (the `x-locked-down` settings), [engineering/threat-model.md](engineering/threat-model.md).
+
+---
+
+## 6. OWASP ZAP: attacking our own app every night
+
+**What it is.** OWASP is a non-profit organisation for web security. **ZAP** is its free tool that behaves like an
+attacker. It visits the pages, sends strange and dangerous inputs to every API endpoint, and reports anything that
+looks weak. This is called **DAST**, *dynamic* application security testing, because it tests the *running* app. It
+does not read the code. (CodeQL, which we also run, reads the code instead. That is *static* testing.)
+
+**Why we need it.** It finds the kind of problems a human tester forgets to try, every night, for free.
+
+**How it works in our product.** A GitHub workflow starts the whole product in a temporary machine every night at
+02:15 UTC. It runs ZAP's *baseline* scan of the web app and its *API* scan using our OpenAPI contract. If ZAP finds
+something we have not reviewed and accepted, the run turns red.
+
+**Example: what it found.** The first full run found two endpoints that crashed with a `500` error instead of politely
+saying "bad input":
+
+- **Billing details:** saving billing details with an invisible NUL character (character zero) crashed, because
+  PostgreSQL refuses that character. Now *every* endpoint refuses it up front, with `422` (body) or `400` (address).
+- **Snipe-IT test:** testing a Snipe-IT connection with a token that contained a line break crashed. The token is now
+  trimmed and checked.
+
+**Where to look.** [.github/workflows/dast.yml](../.github/workflows/dast.yml), [docker/zap/](../docker/zap/),
+[engineering/security-review-2026-12.md](engineering/security-review-2026-12.md).
+
+---
+
+## 7. Paddle as a Merchant of Record
+
+**What it is.** Normally *we* are the seller. The customer pays us through a payment gateway such as Razorpay, and we
+must charge the right tax and file it. A **Merchant of Record (MoR)** is a company that becomes the official seller in
+our place. Paddle buys the subscription from us and resells it to the customer. Paddle then:
+
+- charges the correct VAT or sales tax for every country and pays it to that country;
+- issues the invoices;
+- handles card retries, refunds and chargebacks;
+- pays us the rest, after its fee (about 5% plus a small amount per payment).
+
+**Why we need it.** Selling to the EU, the UK, the US and other countries means registering for tax in many of them.
+That is impossible for a small team. With an MoR, we only deal with Paddle.
+
+**How it works in our product.**
+
+- Customers in India pay through Razorpay (or another Indian gateway), and we issue the GST invoice ourselves.
+- Customers outside India can pay through Paddle. Paddle's checkout opens on our Plan page.
+- Paddle tells our server about payments and renewals with **webhooks**. A webhook is a message Paddle sends to our
+  address, signed with a secret, so that we can prove it really came from Paddle.
+- The organisation's admin picks the provider. Paddle's invoices, which carry the local tax, appear in the same
+  invoice list as ours.
+
+**Example.** A company in Germany picks Pro in euros. Paddle charges 19% German VAT on top, sends them a VAT invoice
+and takes care of the tax. Our product records the subscription when Paddle's webhook arrives.
+
+**Where to look.** [engineering/payments.md](engineering/payments.md) section 11, [apps/api/src/billing/paddle/](../apps/api/src/billing/paddle/).
+
+---
+
+## 8. Data retention: keep personal data only as long as needed
+
+**What it is.** A *retention period* is how long we keep a kind of record before we delete it. Privacy laws (India's
+DPDP Act, the EU's GDPR) say personal data must not be kept "forever, just in case".
+
+**How it works in our product.** A daily job deletes old records in **batches** of a few hundred rows, so the database
+never locks a large table for long:
+
+| Record | Kept for |
+|---|---|
+| Ended sign-in sessions | 90 days |
+| Security events | 12 months |
+| Our staff's activity log | 24 months (the records that prove a deletion happened are kept) |
+| Notifications | 12 months |
+| Support messages | 24 months after the last change |
+| Unfinished sign-ups | 30 days |
+
+Each period is a server setting, so the lawyer can change it without new code. The job uses a **separate database
+account**, `app_retention`, which is the only one allowed to delete these records. The normal app account cannot, so a
+bug in everyday code cannot wipe history. This idea is called **least privilege**: give each part only the powers it
+needs.
+
+**Where to look.** [apps/api/src/retention/record-retention.ts](../apps/api/src/retention/record-retention.ts),
+[engineering/database-roles.md](engineering/database-roles.md).
+
+---
+
+## 9. Consent records and the right to erasure
+
+**Consent records.** Ticking "I agree to the Terms" only counts if we can *prove* it later. So we store **when** it was
+ticked and **which version** of the texts it was (`LEGAL_TERMS_VERSION`, for example `2026-12`). If a customer
+disputes it, we can show "you accepted version 2026-12 on 17 December".
+
+**The right to erasure.** People can ask for their personal data to be deleted, and we must delete *every* copy. The
+hard part is *finding* the copies: the person record, the sign-up email, the copy in our operator console, old
+sign-ups and security events. A test searches every text column in the whole database for the email address after an
+erasure and fails if it finds one.
+
+The person record itself stays, renamed "Erased person". The organisation's history (who had which laptop) still makes
+sense, but nobody can tell who it was. This is called **anonymisation**.
+
+**202 Accepted.** The Erase button answers "202: accepted, it will be done shortly" instead of making you wait. The
+scheduler does the work in the background. The page stays fast, and the job can retry if something fails. This
+pattern is called **asynchronous processing**.
+
+**Where to look.** [apps/api/src/retention/person-erasure.ts](../apps/api/src/retention/person-erasure.ts),
+the guide [guides/07-people-and-logins.md](guides/07-people-and-logins.md).
+
+---
+
+## 10. Recognising a new device for the "New sign-in" email
+
+**What it is.** When someone signs in from a device we have not seen for them in 90 days, we email them. If it was not
+them, they can act quickly. Banks and Google do the same.
+
+**How it works.**
+
+- The browser gets a random value in a cookie called `__Host-at_device`. The phone sends its own device id.
+- We store only the **hash** of that value, a one-way fingerprint. Even someone reading our database cannot get the
+  cookie back.
+- At sign-in we compare fingerprints. If there is no match, the email goes out, at most 3 an hour.
+- The `__Host-` prefix makes the browser lock the cookie to our exact site and send it only over HTTPS. No other
+  sub-domain can read or overwrite it.
+- We do *not* use the IP address to recognise a device. It changes all the time (mobile networks, Wi-Fi), and it is
+  itself personal data.
+
+**Where to look.** [apps/api/src/auth/new-device.service.ts](../apps/api/src/auth/new-device.service.ts).
+
+---
+
+## 11. Cancelling an organisation: grace period, legal hold and tombstone
+
+**Grace period.** When an organisation is cancelled, its data is **not** deleted at once. The organisation is blocked
+(nobody can sign in), but its data stays for 30 days. This is called a *soft delete*: a mistake can still be undone
+("Undo cancel"), and the customer can ask support for a full export. Seven days before the end, the Administrators get
+a last-notice email. Only then does the daily job delete everything. This is the *hard delete*, or *purge*.
+
+**Legal hold.** If there is a court case or an investigation, the law can require us to keep the data. An operator
+sets a **legal hold**, and nothing of that organisation is deleted until the hold is lifted, whatever the dates say.
+
+**Tombstone.** After the purge we keep a tiny record that the organisation existed and was deleted on a certain day:
+counts, dates and *hashes* of its name, but no personal data. It is our proof that we deleted it, if anyone asks.
+
+**Where to look.** The runbook [engineering/runbooks/organisation-lifecycle.md](engineering/runbooks/organisation-lifecycle.md),
+decision ED-94 in [engineering/decisions.md](engineering/decisions.md).
+
+---
+
+## 12. Feature switches: built, but off until the Terms allow it
+
+**What it is.** The storage clean-up removes the oldest files of an organisation that stays over its plan's storage
+for 12 months. Removing a customer's files is serious, so the customer must have agreed to this rule in the Terms of
+Service first. So we built it, tested it, and **switched it off** with a setting: `STORAGE_CLEANUP_ENABLED=false`.
+
+Code that is finished but waits behind a switch like this is called a **feature flag** (or feature switch). It lets us
+release code safely and turn the feature on later, without a new release, once the legal side is ready.
+
+**Safety rules in the clean-up itself:**
+
+- warnings 30 and 7 days before;
+- a full data export made *before* anything is removed;
+- never files that are still in use (an open repair, an unfinished stocktake) or that are less than 30 days old;
+- one file per short transaction, so a crash in the middle can resume without removing anything twice. This property
+  is called **idempotency**: running the same step twice gives the same result as running it once.
+
+**Where to look.** [guides/21-plans-and-billing.md](guides/21-plans-and-billing.md) ("After 12 months over the limit"),
+decision ED-94.

@@ -130,7 +130,8 @@ for organisations never counted before a search). No index was needed (one row p
 ## 5. Suspend and reactivate
 
 Every action on an organisation is in its row's **Actions** menu (⋯, since 0.6.7): **Resend invitation** (while the
-owner is invited), **Plan...**, **Audit log**, then **Suspend...** or **Reactivate...**; each "..." item asks first.
+owner is invited), **Plan...**, **Audit log**, then **Suspend...** or **Reactivate...**, then **Cancel organisation...** / **Undo cancel...**
+and **Legal hold...** (0.8.5); each "..." item asks first.
 
 **Suspend** (with an optional reason) stops the organisation at once: its people cannot sign in, open sessions, phone
 sign-ins and API keys are refused (`403 tenant-inactive`, "This workspace is not active. Contact your administrator."),
@@ -138,6 +139,26 @@ and its background jobs are skipped. Nothing is deleted. The web shows its peopl
 active" with **Sign out** (the sign-in page says the same), the phone the same screen; **Sign out** still works and ends
 the session for good. **Reactivate** lifts it; sessions and phones that have not expired or signed out meanwhile work
 again.
+
+### Cancel organisation, Undo cancel, Legal hold (0.8.5, ED-94)
+
+Below Suspend / Reactivate the menu has **Cancel organisation...** (or **Undo cancel...** once cancelled) and **Legal
+hold...** (or **Lift legal hold...**); none of them once the organisation is being deleted.
+
+- **Cancel organisation...** asks for a reason (required) and the days until deletion (7 to 365; empty: 30,
+  `ORGANISATION_CANCEL_RETENTION_DAYS`). The organisation is suspended at once (everything above applies), its data is
+  kept, and its Administrators are mailed in their language with the deletion day and how to ask support for their data.
+  The name cell says "Cancelled: deleted on <day>". Reactivate is not offered (and is `409`) while cancelled.
+- The scheduler's daily `tenant.lifecycle` job mails the last notice 7 days before and deletes the organisation on the
+  day (every row, file and sign-in), recording "Mailed the last notice before deletion" and "Deleted the data of an
+  organisation" in this audit log and a tombstone without personal data.
+- **Undo cancel...** (optional reason) calls the deletion off: the organisation goes back to active, or stays suspended
+  if it was suspended before the cancellation.
+- **Legal hold...** (reason required) keeps everything of the organisation: no deletion (not by the scheduler, not by
+  `tenant:purge`) and no storage clean-up while the "Legal hold" badge shows. **Lift legal hold...** ends it.
+
+How to hand a cancelled organisation its data, and what to do when a purge fails:
+[runbooks/organisation-lifecycle.md](runbooks/organisation-lifecycle.md).
 
 ## 6. What the counts mean
 

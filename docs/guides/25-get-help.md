@@ -58,6 +58,12 @@ The **Guides** part lists every user guide by its title. Each title is a link to
 a new tab, so the app stays where you were. **All guides on the website** opens the list of guides. On the phone,
 **Guides** (above **Email support**) opens the guides in your browser.
 
+## Terms and privacy
+
+The **Terms and privacy** part links the **Terms of Service** and the **Privacy policy** on our website (each opens in
+a new tab). The user menu has **Terms and privacy** too, and the sign-in page links both texts under the form
+(since 0.8.5).
+
 ## If something goes wrong
 
 - **"Write at least 10 characters."** The message is too short: add what you were doing and what happened.

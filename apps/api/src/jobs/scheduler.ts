@@ -87,6 +87,20 @@ export const PRODUCERS: readonly Producer[] = [
   // M6-MOBL-01 (ED-95): the App Review demo organisation's nightly reset; the job itself runs only at 03:00 UTC and
   // only when APP_REVIEW_NIGHTLY_RESET=true.
   { name: 'app-review-reset', queue: 'app_review.reset', everySeconds: 3600, perTenant: false },
+  // M6-TOPS-02 (ED-94): the last notice before the purge, and the purge of cancelled organisations, once a day.
+  {
+    name: 'organisation-lifecycle',
+    queue: 'tenant.lifecycle',
+    everySeconds: 86_400,
+    perTenant: false,
+  },
+  // M6-TOPS-05 (ED-94): the storage clean-up after 12 months over the plan (off by default), once a day per tenant.
+  {
+    name: 'storage-cleanup',
+    queue: 'plan.storage-cleanup',
+    everySeconds: 86_400,
+    perTenant: true,
+  },
 ];
 
 export interface SchedulerDeps {

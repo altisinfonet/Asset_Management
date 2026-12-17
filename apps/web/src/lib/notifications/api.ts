@@ -160,6 +160,11 @@ const TYPES: Record<string, TypeInfo> = {
     icon: HardDrive,
     label: 'notifications.types.plan_storage_over_limit',
   },
+  // ED-94 (M6-TOPS-05): 30 and 7 days before the storage clean-up removes the oldest files
+  'plan.storage_cleanup_warning': {
+    icon: HardDrive,
+    label: 'notifications.types.plan_storage_cleanup_warning',
+  },
 };
 
 export function notificationIcon(type: string): LucideIcon {

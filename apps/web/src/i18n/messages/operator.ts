@@ -127,11 +127,46 @@ export const operatorMessages = {
         suspendItem: 'Suspend...',
         reactivate: 'Reactivate',
         reactivateItem: 'Reactivate...',
+        // M6-TOPS-02 (ED-94)
+        cancelItem: 'Cancel organisation...',
+        undoCancelItem: 'Undo cancel...',
+        legalHoldItem: 'Legal hold...',
+        liftHoldItem: 'Lift legal hold...',
       },
       resent: 'Invitation sent again to {email}.',
       created: 'Organisation "{name}" created. The owner has been invited.',
       suspended: '"{name}" is suspended.',
       reactivated: '"{name}" is active again.',
+      /** M6-TOPS-02 (ED-94): cancelling an organisation, its purge after the window, the legal hold. */
+      lifecycle: {
+        cancelledUntil: 'Cancelled: deleted on {date}',
+        cancelledHeld: 'Cancelled: not deleted while on legal hold',
+        legalHold: 'Legal hold',
+        cancelled: '"{name}" is cancelled. Its data is deleted on {date}.',
+        undone: 'The cancellation of "{name}" is undone.',
+        held: '"{name}" is on legal hold.',
+        released: 'The legal hold of "{name}" is lifted.',
+        cancelTitle: 'Cancel {name}?',
+        cancelDescription:
+          'Nobody can sign in any more and its scheduled jobs stop, as for a suspension. Its Administrators get an email with the deletion date and how to ask for a data export. After the retention period all its data and files are deleted for good. You can undo the cancellation until then.',
+        cancelConfirm: 'Cancel organisation',
+        retentionDays: 'Days until deletion',
+        retentionDaysHint: 'Between 7 and 365. Empty: {days} days.',
+        retentionDaysInvalid: 'Enter a number of days between 7 and 365.',
+        reasonRequired: 'Enter a reason.',
+        undoTitle: 'Undo the cancellation of {name}?',
+        undoDescription:
+          'The deletion is called off. The organisation goes back to the status it had before: active, or still suspended.',
+        undoConfirm: 'Undo cancel',
+        holdTitle: 'Put {name} on legal hold?',
+        holdDescription:
+          'While on legal hold nothing of the organisation is deleted: not by the deletion after a cancellation, not by tenant:purge and not by the storage clean-up.',
+        holdConfirm: 'Put on legal hold',
+        releaseTitle: 'Lift the legal hold of {name}?',
+        releaseDescription:
+          'A cancelled organisation whose deletion date has passed is deleted by the next daily run.',
+        releaseConfirm: 'Lift legal hold',
+      },
       create: {
         title: 'New organisation',
         description: 'Creates the organisation and sends its first owner an invitation by email.',
@@ -202,6 +237,11 @@ export const operatorMessages = {
         organisation_resend_invitation: 'Resent owner invitation',
         organisation_suspend: 'Suspended organisation',
         organisation_reactivate: 'Reactivated organisation',
+        // M6-TOPS-02 (ED-94)
+        organisation_cancel: 'Cancelled organisation',
+        organisation_cancel_undone: 'Undid the cancellation of an organisation',
+        organisation_legal_hold: 'Changed the legal hold',
+        organisation_purge_notice: 'Mailed the last notice before deletion',
         organisation_api_limit_set: 'Changed API rate limit',
         signup_free_approved: 'Approved a second Free organisation',
         organisation_plan_set: 'Changed plan',
@@ -236,6 +276,7 @@ export const operatorMessages = {
         person_erased: 'Erased a person',
         retention_partitions_dropped: 'Dropped old audit partitions',
         retention_audit_purged: 'Deleted expired audit entries',
+        retention_records_purged: 'Deleted expired records (sessions, events, notifications)',
       },
       /** The action filter's groups. */
       actionGroups: {

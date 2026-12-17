@@ -633,6 +633,7 @@ const PUSH_BY_DEFAULT = new Set([
   'plan.payment_failed',
   'plan.audit_retention_reduced',
   'plan.storage_over_limit',
+  'plan.storage_cleanup_warning',
   'user.account_deleted',
   'user.account_deletion_cancelled',
   'support.session_started',

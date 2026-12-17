@@ -213,7 +213,7 @@
                 "login"
               ]
             },
-            "description": "Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the \"Create your organisation\" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.",
+            "description": "Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the \"Create your organisation\" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email** (0.8.5, ED-93): a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person \"New sign-in\" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour. Since 0.8.2 (security review 2026-12-16): every attempt is counted BEFORE the password is checked (and handed back when it was right), so parallel attempts never get more than the limit checked; the same for every second-factor and re-authentication check.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"alice@example.org\",\n  \"password\": \"correct horse battery staple\"\n}",
@@ -589,7 +589,7 @@
                 "verify"
               ]
             },
-            "description": "Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code).",
+            "description": "Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email** (0.8.5, ED-93): after the second factor, a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person \"New sign-in\" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"challenge_id\": \"mfa_ch_example_only\",\n  \"method\": \"totp\",\n  \"code\": \"R12\"\n}",
@@ -5790,6 +5790,48 @@
               ]
             },
             "description": "Assignments (assets and accessories) targeting this person; defaults to open ones, which is the offboarding checklist.\n\nRequires permission `person:read`."
+          },
+          "response": []
+        },
+        {
+          "id": "a920d43e-5a1c-4179-a17c-7030b46442ad",
+          "name": "Erase a person without a login (DPDP / GDPR erasure)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the asset the client acted on; if it changed, the request fails with `412` and the client should refresh.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/people/:id/erase",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "people",
+                ":id",
+                "erase"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "[0.8.5, lawyer brief F-8] An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as our command line `person:erase` (ED-62), run by the scheduler as the retention role within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person's address in the organisation's sign-up records. Emptied: name (\"Erased person\"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.\n\nRequires permission `organisation:manage`."
           },
           "response": []
         },
@@ -12630,6 +12672,110 @@
           "response": []
         },
         {
+          "id": "2a9d0e48-ace8-44cf-a8d0-9e2d066d150c",
+          "name": "Cancel an organisation (purged after the window)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "[ED-94, 0.8.5] The organisation stops working at once, like a suspension (`403 tenant-inactive` for every request and sign-in, jobs skipped), and its data is kept until `cancellation.purge_after` (default 30 days, `retention_days` 7 to 365). Its Administrators are mailed (in their language) with the purge day and how to get a data export: by writing to support, who exports it with `tenant:export`. Seven days before the purge they are mailed again. Undo cancel calls the purge off. From `active` or `suspended`. Audited (`operator.organisation.cancel`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Customer asked to close the account (ticket 4711).\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "c6e8d617-f1a8-4205-a8ae-cbc9221bee1b",
+          "name": "Put an organisation on legal hold, or lift it",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/legal-hold",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "legal-hold"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "[ED-94, 0.8.5] On legal hold nothing of the organisation is deleted by the purge (scheduler or `tenant:purge`) or by the storage clean-up, whatever its status; lifting the hold lets a due purge run on the next daily run. Audited (`operator.organisation.legal_hold`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hold\": true,\n  \"reason\": \"Litigation hold requested by counsel.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "eb30be0b-90e9-425f-ae62-73393e8c23e2",
           "name": "Refund a payment (Refund... action)",
           "request": {
@@ -12809,7 +12955,7 @@
                 }
               ]
             },
-            "description": "Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited.",
+            "description": "Lifts a suspension: requests and jobs work again (sessions that have not expired meanwhile still work). Only from `suspended`. Audited. A cancelled organisation is `409` (use Undo cancel, ED-94).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Screen cracked.\"\n}",
@@ -12953,6 +13099,58 @@
               ]
             },
             "description": "Every request of the organisation (browser sessions however they began, phone tokens and their refresh, API keys, sign-in) is refused with `403 tenant-inactive` (the credentials are kept; only sign-out still works) and its background jobs are skipped; nothing is deleted. Suspending a suspended organisation is `409`. Audited.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Screen cracked.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "fa2f7856-535c-4a03-a36c-265a23453ea8",
+          "name": "Undo the cancellation of an organisation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/organisations/:id/undo-cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "organisations",
+                ":id",
+                "undo-cancel"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "",
+                  "description": "Resource id (UUIDv7)."
+                }
+              ]
+            },
+            "description": "[ED-94, 0.8.5] Calls the purge off: the organisation goes back to the status it had before it was cancelled (`active`, or still `suspended`). Not once the purge has started (`pending_deletion`). Audited (`operator.organisation.cancel_undone`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"reason\": \"Screen cracked.\"\n}",
@@ -15222,7 +15420,7 @@
             "description": "Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"display_name\": \"Ana Silva\",\n  \"email\": \"ana.silva@example.org\",\n  \"password\": \"correct horse battery staple\",\n  \"form_token\": \"ft_example_only_1733736600000_0f3c2a\",\n  \"website\": \"\"\n}",
+              "raw": "{\n  \"display_name\": \"Ana Silva\",\n  \"email\": \"ana.silva@example.org\",\n  \"password\": \"correct horse battery staple\",\n  \"form_token\": \"ft_example_only_1733736600000_0f3c2a\",\n  \"website\": \"\",\n  \"accept_terms\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

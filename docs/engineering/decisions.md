@@ -5338,6 +5338,140 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
      hosts in the mocks). Recommendation: open each real checkout once on staging and watch the console (FOUNDER-TODO).
 - **Milestone.** M6-SEC-03 (unreleased, in 0.8.5).
 
+## ED-93. Retention periods for the records kept forever, and the "New sign-in" email's device rule
+
+- **Context** (lawyer brief F-1, F-2, F-3, F-6, F-7, F-8, F-9; unreleased, in 0.8.5, AUDIT B.121). Ended sessions
+  (IP, user agent), the security log, the operator audit and operator sessions, notifications and Contact support
+  messages had no expiry; ended sign-ups were swept only by about 1 in 100 later sign-ups. The `auth.new-login`
+  template existed but was never sent. Erasure left the organisation's sign-up email in `tenant_plan`. Administrators
+  could not erase a person without a login, and sign-up recorded no acceptance of the Terms.
+- **Decision.**
+  - **Record retention** (`src/retention/record-retention.ts`): the scheduler's daily `maintenance.partition-rotate`
+    job (after the audit retention) and `cli retention:run` delete, as `app_retention`, sessions and operator sessions
+    90 days after they ENDED (`least(expires_at, idle_expires_at, revoked_at)`), `security_event` older than 12
+    months, `operator_audit` older than 24 months except `operator.organisation.purged`, `operator.person.erased` and
+    `operator.billing.*`, notifications and their deliveries older than 12 months, Contact support messages (and the
+    console's copy) 24 months after their last change, and sign-ups: secrets cleared (status `expired`) one day after
+    expiry, the row deleted 30 days after it ended. Each period is an environment variable (`RETENTION_SESSION_DAYS`,
+    `RETENTION_SECURITY_EVENT_MONTHS`, `RETENTION_OPERATOR_AUDIT_MONTHS`, `RETENTION_NOTIFICATION_MONTHS`,
+    `RETENTION_SUPPORT_REQUEST_MONTHS`, `RETENTION_SIGNUP_DAYS`) and a PROPOSAL to confirm with the lawyer. Batches of
+    `RETENTION_BATCH_SIZE` (5000), one transaction each with an operator audit row
+    `operator.retention.records_purged` (table, count, cutoff); idempotent. The sign-up service's inline 1 % sweep is
+    removed. Request logs are not the application's: the Cloud set-up keeps them 30 days at most (runbook
+    `request-log-retention.md`). Migration 0880 gives the retention role exactly the columns it needs (role audit
+    updated both ways).
+  - **New sign-in email** (`src/auth/new-device.service.ts`): a device key is the SHA-256 of `device-v1:<kind>:<id>`,
+    where the id is a random 32-byte cookie `__Host-at_device` (HttpOnly, SameSite=Lax, 400 days; set at the first
+    browser sign-in) or the phone app's own random device id. No IP address, user agent or fingerprint is a key.
+    Stored on `identity.session.device_key` (copied on rotation). After a sign-in completes (password, or the second
+    factor; browser and phone), the email is sent inside the sign-in's tenant transaction when: the login already has
+    a keyed session (accounts from before 0.8.5, and the first sign-in of a new account, are recorded quietly); no
+    session of the login with that key was created in the last `NEW_LOGIN_KNOWN_DEVICE_DAYS` (90); and fewer than
+    `NEW_LOGIN_MAILS_PER_HOUR` (3; 0 = off) sessions of the login mailed in the last hour
+    (`session.new_login_mailed_at`). Support sessions and organisation switches never mail. The email names the time,
+    the phone's name or the browser and system, and a "This wasn't me: secure my account" link to Account >
+    Security; no IP address and no place (no location lookup).
+  - **Erasure from the web app**: `POST /v1/people/{id}/erase` (Administrator, `organisation:manage`; never an API
+    key) writes `app.person_erasure` and wakes the scheduler (`person.erasure-requested`); the api never holds the
+    retention role. The scheduler (and the hourly `account.deletion-erase` run) erases with the same code as
+    `person:erase`, refusing a person with a login and the operator-only cases (the only Administrator, a running full
+    export, an organisation being purged). Erasure now also clears `tenant_plan.signup_email`,
+    `tenant_overview.owner_email` and the sign-ups and organisation-less security events of the address.
+  - **Terms acceptance**: `accept_terms: true` is required by `POST /v1/signup` (422 otherwise); the time and
+    `LEGAL_TERMS_VERSION` (a date, default `2026-12-17`) are stored on the sign-up and copied to the login.
+- **Founder decisions** (recommendations taken; change any of them):
+  1. The periods above (proposals). Recommendation: keep until the lawyer answers (lawyer brief section 7 question 6).
+  2. No forced re-acceptance of the Terms for existing accounts and invited people. Recommendation: ask the lawyer
+     (question 14) and build a re-acceptance only if required.
+  3. Clearing the sign-up email at erasure frees that address for a new Free organisation. Recommendation: accept.
+- **Milestone.** Lawyer brief F-items (unreleased, in 0.8.5).
+
+## ED-94. Cancelling an organisation (purge after a window, legal hold, tombstone) and the storage clean-up after 12 months over the plan
+
+- **Context** (M6-TOPS-02 and M6-TOPS-05; unreleased, in 0.8.5, AUDIT B.122). An organisation could only be suspended
+  (data kept forever) or purged by hand with the CLI `tenant:purge`. Nothing remembered that a customer had left,
+  nothing deleted the data after a while, and nothing protected an organisation whose data must be kept for a legal
+  matter. Separately, ED-81 (amended 2026-12-10) promised that an organisation 12 months continuously over its plan's
+  file storage has its oldest files removed down to the limit, after warnings and a data export; it was not built.
+- **Decision (cancel).**
+  - **Cancelled is a suspension with a date.** Cancel organisation... (operator console, `POST
+    /v1/operator/organisations/{id}/cancel`, reason required, `retention_days` 7 to 365, default
+    `ORGANISATION_CANCEL_RETENTION_DAYS` = 30) sets the directory status to `suspended` and writes
+    `identity.tenant_lifecycle` (`cancelled_at`, `purge_after`, `cancelled_from`, `cancel_reason`, `cancelled_by`). No
+    new status value: every refusal of a suspension applies unchanged (sign-in, sessions, phone tokens, API keys:
+    `403 tenant-inactive`; jobs skipped; the scheduler fans out to active organisations only). Its data is kept until
+    `purge_after`. Reactivate is refused while cancelled (`409`).
+  - **Undo cancel** (`POST .../undo-cancel`) clears the cancellation and returns to the status before it (`active`,
+    or still `suspended`), until the purge has started (`pending_deletion`: `409`). Both actions are audited in the
+    operator audit (`operator.organisation.cancel`, `operator.organisation.cancel_undone`), refusals too.
+  - **Mails.** The Administrators (holders of `organisation:manage`, organisation-wide) are mailed at once in their
+    own language (six languages) with the deletion day and how to get their data; 7 days before the purge
+    (`ORGANISATION_PURGE_NOTICE_DAYS`) the daily job mails the last notice (`operator.organisation.purge_notice`). The
+    purge never runs before that notice went out; a notice that went out late moves `purge_after` to 7 days after it;
+    a notice no mail could be delivered for is not recorded and is tried again the next day.
+  - **How the customer gets the data.** A cancelled organisation cannot sign in, so it cannot use Settings > Data
+    export. The mails tell the Administrators to write to support (`SUPPORT_EMAIL`) before the deletion day; the
+    operator runs `tenant:export --slug <slug> --out <file.zip>` (the same archive as Settings > Data export) and
+    sends it over a secure channel. Cheaper than a special read-only sign-in, and the volume is small at this stage.
+    (Founder question below.)
+  - **The purge** (daily scheduler job `tenant.lifecycle`, as the retention role, on its own pool from
+    `RETENTION_DATABASE_URL`): a cancelled organisation past `purge_after`, notified, not on legal hold, is claimed
+    (its lifecycle row locked `FOR UPDATE`, conditions checked again, status `pending_deletion`) and purged by the
+    existing `purgeTenant` (every row, file, sign-in and the directory; operator audit `operator.organisation.purged`
+    with subject `scheduler`). A failed purge leaves the organisation `pending_deletion` (refused everywhere) and is
+    run again the next day. It never touches an organisation that is not cancelled. Idempotent.
+  - **Tombstone** (`identity.tenant_tombstone`, written in the purge's own transaction, also by the CLI
+    `tenant:purge`): the organisation id, SHA-256 of the lower-cased slug and of the name (so "did organisation X
+    exist and when was it deleted" can be answered for someone who knows the name, without storing it), the plan,
+    created / cancelled / purge-due / purged times, who purged (`scheduler` or `cli`) and the counts of rows and files
+    deleted. No personal data. Kept indefinitely (to confirm with the lawyer).
+  - **Legal hold** (`PUT .../legal-hold`, reason required to set): an organisation-wide flag on
+    `identity.tenant_lifecycle`. While set, the daily job neither notifies nor purges, `tenant:purge` refuses, and the
+    storage clean-up removes none of the organisation's files. Organisation-wide, not per file: the operator console
+    never sees an organisation's files (ED-58), so a per-file hold could not be set by anyone who may set it.
+    Audited (`operator.organisation.legal_hold`).
+- **Decision (storage clean-up)**, exactly the M6-TOPS-05 rules, built **switched off** (`STORAGE_CLEANUP_ENABLED`,
+  default `false`; then nothing is warned about and nothing is removed, and the plan and mails say nothing about it):
+  - Daily per-organisation worker job `plan.storage-cleanup`, as the runtime role in the organisation's own short
+    transactions (RLS: it can only see and remove that organisation's files). The rules are a pure function
+    (`decideCleanup`): the earliest removal day is 12 months after `storage_over_since`; the first warning 30 days
+    before, the second 7 days before (`plan.storage_cleanup_warning`, in the app and by mail, with the day and how many
+    files and bytes would go); a warning that goes out late moves the day so that each warning keeps its full
+    distance. The state lives on `app.plan_usage` and the event commits with it: a replay never warns twice.
+  - **Export first**: the first warning starts a full data export (in the first Administrator's name; an export
+    already running is used) and keeps its archive until 30 days after the removal day. The removal waits until it
+    succeeded; a failed one is started again.
+  - **Removal**: the oldest file first (by upload time), one at a time: its stored object and thumbnail are deleted,
+    then the row is marked `removed_at` / `removed_reason = 'over_storage'` / `purged_at` (the counter drops) with the
+    audit entry `attachment.removed_over_storage`, until the stored bytes are at or under the limit, never further.
+    The record stays listed with its name and "removed" (`Attachment.removed`), no download. A run that stopped half
+    way resumes: a file whose object went but whose row was not marked is the oldest again, its delete is a no-op and
+    it is marked once.
+  - **Never removed**: a file of an open or in-progress repair; a file of an asset counted by an open or in-progress
+    stocktake; the signature of a check-out not returned; the file of an import that has not finished; a file
+    uploaded in the last 30 days; and nothing of an organisation on legal hold. Asset and model pictures are files
+    like the others (the spec names no exception; founder question below).
+  - **Reset**: at or under the limit at any time (files deleted, a bigger plan or quota) ends the period; the state is
+    cleared (`plan.storage_cleanup_cancelled`) and a later overage starts from zero.
+  - **Skipped**: invoiced plans and Enterprise (an operator task), a legal hold, and a cancelled or suspended
+    organisation (its jobs never run).
+  - **Blocked**: when only never-removed files are left and it is still over, it stops, audits
+    `plan.storage_cleanup_blocked` once, counts `storage_cleanup_total{result="blocked"}` (alert
+    `StorageCleanupBlocked`) and tries again the next day.
+- **Roles.** `app_operator`: SELECT, INSERT, UPDATE on `identity.tenant_lifecycle`. `app_retention`: SELECT, DELETE
+  and UPDATE of `purge_after`, `purge_notice_at`, `updated_at` on it; SELECT, INSERT on `identity.tenant_tombstone`.
+  `app_user`: SELECT of `tenant_id`, `legal_hold` only. Nobody updates or deletes a tombstone. The role audit checks
+  all of it both ways.
+- **Founder / lawyer questions** (recommendations taken; change any of them):
+  1. The 30-day window after cancelling and the tombstone kept indefinitely: **to confirm with the lawyer** (Terms of
+     Service and the privacy notice must state them). Recommendation: 30 days.
+  2. The storage clean-up rule: **to confirm with the lawyer** before `STORAGE_CLEANUP_ENABLED=true` (F-11).
+  3. Data export of a cancelled organisation by support (`tenant:export`) instead of an export-only sign-in.
+     Recommendation: keep until the volume grows.
+  4. Asset and model pictures may be removed by the clean-up like any file. Recommendation: keep (they are often the
+     oldest and biggest; the record stays). Alternative: exclude pictures in use.
+- **Milestone.** M6-TOPS-02, M6-TOPS-05 (unreleased, in 0.8.5).
+
 ## ED-95. Push notifications on the phone through Expo, and the App Review demo organisation
 
 - **Context** (M6-MOBL-03 push notifications, Should, Cloud only; M6-MOBL-01 App Review demo tenant; unreleased, in
@@ -5352,7 +5486,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     first; the operating system's permission is asked only when it is turned on (never at start). The types follow the
     per-user preferences with a new **Phone** channel (`notification_preference.push`, null = the type's default).
     Defaults: **on** for what needs attention soon (attachment blocked, asset checked out to you, loan due soon and
-    overdue, webhook paused, the plan notices, account deleted and deletion cancelled, support session started),
+    overdue, webhook paused, the plan notices (the storage clean-up warning of ED-94 included), account deleted and deletion cancelled, support session started),
     **off** for reports and digests (exports, data exports, label sheets, imports, low stock, licences and warranties
     expiring). The web shows the column only when the server sends push (`push_available`).
   - **The token belongs to one phone sign-in** (`app.push_device`, FORCE RLS: tenant, user, session, platform; the token

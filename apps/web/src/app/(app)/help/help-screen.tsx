@@ -9,10 +9,19 @@ import {
   helpGuideUrl,
   helpGuidesIndexUrl,
 } from '@assettracker/schemas';
-import { BookOpen, CircleCheck, ExternalLink, LifeBuoy, Mail, ShieldCheck } from 'lucide-react';
+import {
+  BookOpen,
+  CircleCheck,
+  ExternalLink,
+  LifeBuoy,
+  Mail,
+  Scale,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { FormError } from '@/components/auth/form-error';
+import { LegalLinks } from '@/components/legal-links';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Button } from '@/components/ui/button';
@@ -110,6 +119,11 @@ export function HelpScreen() {
               {t('help.guides.all')}
             </ExternalAnchor>
           </p>
+        </Section>
+
+        <Section id="help-legal" icon={Scale} title={t('help.legal.title')}>
+          <p className="text-base text-muted">{t('help.legal.text')}</p>
+          <LegalLinks className="text-base" linkClassName={linkClass} />
         </Section>
       </div>
     </>

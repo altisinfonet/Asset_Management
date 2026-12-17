@@ -36,6 +36,7 @@ Kept up to date with every change (see [docs/engineering/contributing.md](docs/e
 ## Quick start
 
 New here? Start with [docs/getting-started.md](docs/getting-started.md): how to run, rebuild and test everything.
+The ideas and technologies behind the product, explained in plain words: [docs/LEARN.md](docs/LEARN.md).
 
 ```bash
 pnpm install                      # frozen lockfile in CI: pnpm install --frozen-lockfile

@@ -9,6 +9,7 @@ export {
 } from './notification.service.js';
 export { NotificationSubscribers } from './subscribers.js';
 export { NOTIFICATION_SUBSCRIPTIONS, type Described, type Subscription } from './subscriptions.js';
+export { usersWithPermission } from './recipients.js';
 export { renderNotification, renderPush } from './templates.js';
 export {
   NOTIFICATION_TYPES,

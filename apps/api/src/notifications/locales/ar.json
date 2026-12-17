@@ -100,7 +100,7 @@
   "notification.plan.audit_retention_reduced.months_many": "{count} شهرًا",
   "notification.plan.audit_retention_reduced.months_other": "{count} شهر",
   "notification.plan.storage_over_limit.title": "تجاوزت مؤسستك مساحة تخزين الملفات",
-  "notification.plan.storage_over_limit.body": "تخزّن مؤسستك {used} من الملفات، بينما تتضمن خطة {plan} مساحة قدرها {limit}. وقد تجاوزت المؤسسة الحد منذ {date}. لن يُحذف أي شيء، لكن لا يمكن رفع ملفات جديدة حتى تعود إلى ما دون الحد. لحل ذلك، احذف الملفات التي لم تعد بحاجة إليها، أو قم بالترقية من الإعدادات > الخطة والفوترة. إذا ظلت مؤسستك فوق الحد لفترة طويلة، فقد تُحذف الملفات الأقدم بعد إشعار مسبق. يمكنك دائمًا تنزيل كل شيء من الإعدادات > تصدير البيانات.",
+  "notification.plan.storage_over_limit.body": "تخزّن مؤسستك {used} من الملفات، بينما تتضمن خطة {plan} مساحة قدرها {limit}. وقد تجاوزت المؤسسة الحد منذ {date}. لن يُحذف أي شيء، لكن لا يمكن رفع ملفات جديدة حتى تعود إلى ما دون الحد. لحل ذلك، احذف الملفات التي لم تعد بحاجة إليها، أو قم بالترقية من الإعدادات > الخطة والفوترة. إذا ظلت مؤسستك فوق الحد لفترة طويلة، فقد تُحذف الملفات الأقدم بعد إشعار مسبق. يمكنك دائمًا تنزيل كل شيء من الإعدادات > تصدير البيانات.{cleanup_note}",
   "notification.user.account_deleted.title": "حذف {name} حسابه",
   "notification.user.account_deleted.body_zero": "حذف {name} حساب تسجيل الدخول الخاص به. تُمحى بياناته الشخصية في {erase_on}؛ ويمكنه الإلغاء حتى ذلك الحين. لا يزال {count} عنصر مُسلَّمًا إليه: تبقى العهدة مسجّلة باسم «شخص محذوف». أرجِعها أو انقلها.",
   "notification.user.account_deleted.body_one": "حذف {name} حساب تسجيل الدخول الخاص به. تُمحى بياناته الشخصية في {erase_on}؛ ويمكنه الإلغاء حتى ذلك الحين. لا يزال عنصر واحد مُسلَّمًا إليه: تبقى العهدة مسجّلة باسم «شخص محذوف». أرجِعه أو انقله.",
@@ -155,8 +155,18 @@
   "push.plan.payment_failed": "فشلت دفعة الخطة",
   "push.plan.audit_retention_reduced": "سيُحتفظ بسجل التدقيق لمدة أقصر",
   "push.plan.storage_over_limit": "تجاوزت مؤسستك مساحة تخزين الملفات",
+  "push.plan.storage_cleanup_warning": "ستُحذف ملفات من مؤسستك",
   "push.user.account_deleted": "حذف شخص حسابه",
   "push.user.account_deletion_cancelled": "ألغى شخص حذف حسابه",
   "push.support.session_started": "بدأت جلسة دعم",
-  "push.import.completed": "اكتمل الاستيراد"
+  "push.import.completed": "اكتمل الاستيراد",
+  "notification.plan.storage_over_limit.cleanup_note": " إذا ظلت فوق الحد في {cleanup_date}، فستُحذف الملفات الأقدم في ذلك اليوم حتى تعود إلى الحد؛ وستتلقى تحذيرًا قبل 30 يومًا و7 أيام.",
+  "notification.plan.storage_cleanup_warning.title": "ستُحذف أقدم ملفات مؤسستك في {date}",
+  "notification.plan.storage_cleanup_warning.body": "تتجاوز مؤسستك مساحة تخزين الملفات في خطة {plan} ({limit}) منذ {since}. في {date} تُحذف أقدم ملفاتها، بدءًا بالأقدم، حتى تعود إلى الحد: {files}. تُحذف الملفات المخزنة فقط؛ وتبقى سجلاتها وأسماؤها، ولا يُحذف أي شيء آخر. للاحتفاظ بها، احذف الملفات التي لم تعد بحاجة إليها أو قم بالترقية من الإعدادات > الخطة والفوترة قبل ذلك اليوم. بدأنا لك تصديرًا كاملًا للبيانات: نزّله من الإعدادات > تصدير البيانات (يُحتفظ به حتى 30 يومًا بعد ذلك اليوم).",
+  "notification.plan.storage_cleanup_warning.files_zero": "{count} ملف ({size})",
+  "notification.plan.storage_cleanup_warning.files_one": "ملف واحد ({size})",
+  "notification.plan.storage_cleanup_warning.files_two": "ملفان ({size})",
+  "notification.plan.storage_cleanup_warning.files_few": "{count} ملفات ({size})",
+  "notification.plan.storage_cleanup_warning.files_many": "{count} ملفًا ({size})",
+  "notification.plan.storage_cleanup_warning.files_other": "{count} ملف ({size})"
 }

@@ -196,6 +196,30 @@ export const m2Messages = {
       notes: 'Notes',
     },
   },
+  /** 0.8.5 (lawyer brief F-8): an Administrator erases a person without a login. */
+  personErase: {
+    action: 'Erase',
+    title: 'Erase {name}?',
+    description:
+      "Erasing removes this person's personal data for good, for example when they ask you to. It runs within a few minutes.",
+    removedTitle: 'Removed',
+    removed: {
+      details: 'Their name, email, phone, employee number, job title and notes',
+      photo: 'Their photo and the files attached to them',
+      exports: "The organisation's full data exports that contain them",
+    },
+    keptTitle: 'Kept, without their name',
+    kept: {
+      record: 'The record, shown as "Erased person", with the assets it still holds',
+      history: 'The asset history and the audit log, which show "Erased person"',
+    },
+    final:
+      'This cannot be undone. A person with a login is erased by deleting their account in Settings > Users.',
+    confirm: 'I understand that the personal data of {name} is erased for good',
+    submit: 'Erase person',
+    scheduled: '{name} is being erased',
+    scheduledDetail: 'Their personal data is removed within a few minutes.',
+  },
   personView: {
     title: 'Person',
     noneSelected: 'No person selected',
@@ -427,6 +451,9 @@ export const m2Messages = {
     },
     scanInfected: 'A virus was found in this file, so it was rejected.',
     scanInfectedNamed: 'A virus was found in this file ({name}), so it was rejected.',
+    // ED-94 (M6-TOPS-05): the storage clean-up removed the file itself; its name and details stay
+    removedOverStorage:
+      "This file was removed on {date}: the organisation was over its plan's file storage for 12 months.",
     scanUncheckable:
       'This file could not be checked to the end (nested too deep, too many parts, too large or encrypted), so it was rejected.',
     scanError: 'This file could not be scanned, so it cannot be used.',

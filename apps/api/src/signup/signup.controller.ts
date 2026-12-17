@@ -66,6 +66,10 @@ export const signupSchema = z.strictObject({
   password: z.string().min(1).max(1024),
   form_token: z.string().min(10).max(1000),
   website: z.string().max(200).optional(),
+  // 0.8.5 (lawyer brief F-6): "I agree to the Terms of Service and the Privacy policy" is required (422 without it)
+  accept_terms: z.literal(true, {
+    error: 'Agree to the Terms of Service and the Privacy policy to sign up.',
+  }),
 });
 export const signupResendSchema = z.strictObject({ email });
 export const signupTokenSchema = z.strictObject({ token });

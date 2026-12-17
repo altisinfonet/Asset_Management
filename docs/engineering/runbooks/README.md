@@ -14,6 +14,8 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 | [tenant-data-leak.md](tenant-data-leak.md) | A report or a sign that one organisation saw another's data (escalation) |
 | [payment-webhooks-failing.md](payment-webhooks-failing.md) | `PaymentWebhooksFailing`, a customer paid but the plan did not change |
 | [mail-not-sent.md](mail-not-sent.md) | `MailNotSent`, "I did not get the code / invitation / reset mail" |
+| [request-log-retention.md](request-log-retention.md) | Setting up the server: how long request logs keep IP addresses (30 days, proposal); checking the daily record retention (0.8.5) |
+| [organisation-lifecycle.md](organisation-lifecycle.md) | `OrganisationPurgeFailed`, `StorageCleanupBlocked`; cancelling an organisation, undo, its data after cancelling, legal hold, the storage clean-up |
 
 ## Conventions used in the commands
 

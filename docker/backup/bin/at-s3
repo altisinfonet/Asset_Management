@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Signed requests (AWS SigV4, curl --aws-sigv4) to the backup bucket of pgBackRest's repository (M6-MON-03): the
+# logical dump's upload and download, the drill's checks. Reads the same PGBACKREST_REPO1_* variables as pgBackRest,
+# so there is one set of bucket settings. The key never appears on a command line (curl reads it from stdin).
+#
+#   at-s3 create-bucket            create the bucket (local MinIO only; in production the bucket is made in R2)
+#   at-s3 put <key> <file>         upload a file
+#   at-s3 get <key> <file>         download an object
+#   at-s3 list [prefix]            object keys, one per line
+#   at-s3 head-bytes <key> <n>     the first n bytes of an object, hex (the drill checks they are not plain text)
+set -euo pipefail
+
+: "${PGBACKREST_REPO1_S3_KEY:?}" "${PGBACKREST_REPO1_S3_KEY_SECRET:?}" "${PGBACKREST_REPO1_S3_BUCKET:?}"
+: "${PGBACKREST_REPO1_S3_ENDPOINT:?}"
+port="${PGBACKREST_REPO1_STORAGE_PORT:-443}"
+region="${PGBACKREST_REPO1_S3_REGION:-auto}"
+bucket_url="https://${PGBACKREST_REPO1_S3_ENDPOINT}:${port}/${PGBACKREST_REPO1_S3_BUCKET}"
+
+s3() {
+  local ca=()
+  [ -n "${PGBACKREST_REPO1_STORAGE_CA_FILE:-}" ] && ca=(--cacert "$PGBACKREST_REPO1_STORAGE_CA_FILE")
+  printf 'user = "%s:%s"\n' "$PGBACKREST_REPO1_S3_KEY" "$PGBACKREST_REPO1_S3_KEY_SECRET" |
+    curl -sS --fail-with-body --retry 3 --max-time 600 "${ca[@]}" \
+      --aws-sigv4 "aws:amz:${region}:s3" -K - "$@"
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  create-bucket)
+    # 409 BucketAlreadyOwnedByYou is fine (idempotent); anything else fails
+    out="$(s3 -X PUT "$bucket_url" 2>&1)" || case "$out" in
+      *BucketAlreadyOwnedByYou*|*BucketAlreadyExists*) ;;
+      *) printf '%s\n' "$out" >&2; exit 1 ;;
+    esac
+    echo "bucket ${PGBACKREST_REPO1_S3_BUCKET} ready"
+    ;;
+  put)
+    [ $# -eq 3 ] || { echo "usage: at-s3 put <key> <file>" >&2; exit 2; }
+    s3 -T "$3" "${bucket_url}/$2" >/dev/null
+    ;;
+  get)
+    [ $# -eq 3 ] || { echo "usage: at-s3 get <key> <file>" >&2; exit 2; }
+    s3 -o "$3" "${bucket_url}/$2"
+    ;;
+  list)
+    prefix="${2:-}"
+    token=''
+    while :; do
+      q="list-type=2&prefix=${prefix}"
+      [ -n "$token" ] && q="${q}&continuation-token=$(printf '%s' "$token" | sed 's/+/%2B/g; s/\//%2F/g; s/=/%3D/g')"
+      page="$(s3 "${bucket_url}?${q}")"
+      printf '%s' "$page" | grep -o '<Key>[^<]*</Key>' | sed 's#</\?Key>##g' || true
+      token="$(printf '%s' "$page" | grep -o '<NextContinuationToken>[^<]*' | sed 's#<NextContinuationToken>##' || true)"
+      [ -n "$token" ] || break
+    done
+    ;;
+  head-bytes)
+    [ $# -eq 3 ] || { echo "usage: at-s3 head-bytes <key> <n>" >&2; exit 2; }
+    s3 -r "0-$(($3 - 1))" "${bucket_url}/$2" | od -An -tx1 | tr -d ' \n'
+    echo
+    ;;
+  *)
+    sed -n '2,12p' "$0" >&2
+    exit 2
+    ;;
+esac

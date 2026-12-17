@@ -9,3 +9,8 @@ export {
 } from './data-export-runner.js';
 export { DataExportModule } from './data-export.module.js';
 export { DataExportService } from './data-export.service.js';
+export {
+  exportTenantArchive,
+  TenantArchiveRefusedError,
+  type TenantArchiveResult,
+} from './tenant-archive.js';

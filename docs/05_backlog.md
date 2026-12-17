@@ -605,7 +605,7 @@ Size: M - Owner: Claude - Deps: M1-PLAT-01, M1-AUTH-06
 Status: done - pino with redaction, metrics on an internal port, health and readiness probes.
 - [ ] Structured JSON logs (pino) with `request_id`, `tenant_id`, `actor_id`; a redaction test proves passwords, tokens and keys never appear.
 - [ ] OpenTelemetry tracing with `tenant_id` as a span/log attribute and not a metric label; Prometheus `/metrics` (RED metrics per route, DB pool, queue depth) on an internal port.
-- [ ] Optional Sentry via env var; errors carry request id.
+- [x] Optional Sentry via env var; errors carry request id. Done in 0.8.5 (AUDIT B.117, M6-MON-01).
 
 #### M1-DOC-01 - ADRs, developer guide and tenancy threat model
 Size: M - Owner: Claude - Deps: M1-TEN-05
@@ -1296,18 +1296,22 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
   - [x] Carved out of M6-TOPS-01: when the invited owner first signs in, a short guided set-up: organisation details, currency, invite teammates, import prompt (spreadsheet), print the first labels; every step skippable and reachable again from Settings. Done in 0.4.0: Settings > Set-up guide (the first dashboard visit of an administrator of a new organisation lands there), the name and currency through the new `PUT /v1/settings/organisation` (also on Settings > Organisation), the invitation form of Settings > Users, links into the import wizard and the asset list's Print labels; a dashboard card while the guide is open, Hide, and Settings > Set-up guide to open it again; `organisation:manage` (Administrator, organisation-wide) only.
   - [x] Activation events (first asset, 100 assets, first label printed) recorded for the beta metrics (decision 20). Done in 0.4.0: `app.tenant_onboarding` (one row per organisation, FORCE RLS), each timestamp written once in the transaction that causes it (registry `createInTx`, the label worker) without ever waiting on another writer; the guide's started / completed / dismissed times too; copied by the system into `identity.tenant_overview` with the counts and shown in the operator console's Activation column (ED-60).
 - **M6-TOPS-02** - Tenant lifecycle. Size: M - Owner: Claude - Deps: M6-TOPS-01
-  - [ ] Suspend, cancel, retention window, scheduled purge (all data, files, search/cache entries) as audited per-tenant jobs; per-tenant logical export used for single-tenant restore requests with a documented runbook.
+  - [ ] Suspend, cancel, retention window, scheduled purge (all data, files, search/cache entries) as audited per-tenant jobs.
+  - [x] Per-tenant logical export used for single-tenant restore requests with a documented runbook. Done in 0.8.5 (AUDIT B.117): `tenant:export --slug` on a side server restored to the point in time ([backup-and-restore.md](engineering/runbooks/backup-and-restore.md) section 5). Cancel, the retention window and the purge are planned in [STATUS.md](STATUS.md) section 3d.
   - _Re-plan 2026-12-02:_ suspend and reactivate are driven from the operator console (M4-TOPS-01).
 
 ### E6.4 Monitoring and backups (moved from M6)
 
 - **M6-MON-01** - Observability stack. Size: M - Owner: Both - Deps: M6-INF-03, F-22
-  - [ ] OpenTelemetry to the chosen backend, golden-signal dashboards, per-route and per-queue panels, `tenant_id` as trace/log attribute only; Sentry wired for api, web and mobile.
+  - [ ] OpenTelemetry to the chosen backend, golden-signal dashboards, per-route and per-queue panels, `tenant_id` as trace/log attribute only.
+  - [x] Sentry wired for api, web and mobile. Done in 0.8.5 (AUDIT B.117): a Sentry-protocol reporter of our own for api, worker, scheduler, web and phone, pointed at GlitchTip by `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` / `EXPO_PUBLIC_SENTRY_DSN`, off when empty, personal data scrubbed; dependency checks on the internal `/status` and new gauges ([monitoring.md](engineering/monitoring.md)). The GlitchTip and Grafana Cloud accounts and dashboards wait on F-22.
 - **M6-MON-02** - Alerting, status page and runbooks. Size: M - Owner: Both - Deps: M6-MON-01
-  - [ ] Alarms on availability SLO (99.9% proposal), p95 budgets, queue age, DB saturation, failed deploys; on-call route to the founder; public status page; synthetic checks for login and scan flow; runbooks for the top ten incident types.
+  - [x] Alarm rules on availability SLO (99.9% proposal), p95 budgets, queue age, DB saturation, disk, backup age, failed jobs; runbooks for the main incident types. Done in 0.8.5 (AUDIT B.117): `docs/engineering/monitoring/alert-rules.yml` (26 rules, promtool-tested) and `docs/engineering/runbooks/` (eight runbooks).
+  - [ ] Failed-deploy alarm; on-call route to the founder; public status page; synthetic checks for login and scan flow (need the F-22 accounts).
   - _Re-plan 2026-12-02:_ the on-call route to the founder's phone, error tracking and uptime/synthetic checks are required for the beta; the public status page may wait for M6.
 - **M6-MON-03** - Backups and timed restore drill (never cut). Size: M - Owner: Both - Deps: M6-INF-02
-  - [ ] PITR, daily snapshots retained 35 days, cross-region encrypted copy, S3 versioning; a timed restore into a fresh environment is executed and recorded against RPO 15 min / RTO 4 h; quarterly repeat scheduled.
+  - [x] PITR, nightly full backups retained 35 days, encrypted before upload; a timed restore into a fresh environment executed and recorded against RPO 15 min / RTO 4 h; the quarterly drill checklist. Done in 0.8.5 (AUDIT B.117) with pgBackRest against a local MinIO standing in for R2: [backup-and-restore.md](engineering/runbooks/backup-and-restore.md), `scripts/backup/restore-drill.sh`.
+  - [ ] The same against the real R2 bucket on the production server; cross-region copy, bucket versioning and object lock; the first quarterly drill in the calendar (need the founder's accounts).
 
 ### E4.7 Production readiness and data protection
 

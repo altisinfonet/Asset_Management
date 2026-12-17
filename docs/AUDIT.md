@@ -6228,6 +6228,58 @@ section 6b (DIO-01..07).
   provider; the checkout load-failure text also names `cdn.paddle.com` and `buy.paddle.com`; the invoice card's
   subtitle no longer says "Our GST tax invoices" (Paddle's invoices are in the list too). Six languages each.
 
+### B.117 Backups with a timed restore drill, monitoring ready to switch on - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Decided:** pgBackRest (not WAL-G, not a plain nightly `pg_dump`) for PostgreSQL on one server: continuous WAL
+  archiving plus a nightly full backup to an S3-compatible bucket, encryption before upload, retention by time,
+  `verify`, parallel restore and delta restore in one packaged tool; a nightly encrypted `pg_dump` as a second line.
+  The reasoning is in [backup-and-restore.md](engineering/runbooks/backup-and-restore.md) section 1. Error tracking
+  through a small Sentry-protocol reporter of our own instead of the Sentry SDKs (they would bring a second
+  OpenTelemetry set-up into the api, a native module the Expo Go check refuses, and new packages younger than the
+  release-age rule allows for some); [monitoring.md](engineering/monitoring.md).
+- **Built (M6-MON-03):** `docker/backup/` (an image on `postgres:18` pinned by digest with `pgbackrest=2.60.1-1.pgdg13+1`,
+  published 2026-11-17; scripts `at-backup`, `at-restore`, `at-dump`, `at-backup-metrics`, `at-s3`,
+  `at-stanza-init`, `at-dev-certs`), the overlay `docker/backup/compose.backup.yml` (WAL archived asynchronously with
+  `archive_timeout=60`, `aes-256-cbc` repository encryption, 35 days of retention, a MinIO over HTTPS standing in for
+  R2, the restore and side-server services), `scripts/backup/restore-drill.sh`. Two findings fixed on the way and
+  written into the runbook: the database container needs `init: true` (without it the asynchronous archiver's
+  orphaned child is reaped by the postmaster as PID 1, which treats it as a crashed backend and restarts in a loop),
+  and a recovering server needs `max_connections` at least the primary's (300).
+- **Built (single organisation, M6-TOPS-02 part):** `tenant:export --slug <slug> --out <file.zip>` in the api CLI
+  (`apps/api/src/data-export/tenant-archive.ts`): the Settings > Data export archive of one organisation built under
+  its row-level security from any database (a side server restored to a point in time), nothing written to it.
+- **Built (M6-MON-01/02):** error reporting for api, worker, scheduler, web and phone (`packages/schemas`
+  `error-reporting.ts` for the scrubbing, the envelope and the DSN; `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`,
+  `EXPO_PUBLIC_SENTRY_DSN`, off when empty; no user, IP, body, header, cookie or query string; emails, bearer tokens,
+  keys and long hex or base64 runs replaced in every text; 5xx in the problem filter, failed jobs in the worker, crashes,
+  the web's new error page, the phone's root); `DependencyStatusService` and `/status` on the internal ops port
+  (database through PgBouncer or direct, sign-in database, jobs per queue with the oldest ready age and failures in
+  the last hour, the worker's last completed job, storage, mail `verify()`, connections, size, WAL archiving; cached
+  30 s, 5 s per check) with eight new gauges; the public `/readyz` and `/v1/health` answer `"error": "unavailable"`
+  for a failed dependency and log the message; `docs/engineering/monitoring/alert-rules.yml` (26 rules: availability
+  and error budget burn, p95, queue age and failures, worker heartbeat, outbox dead letters, payment webhooks, mail,
+  connections and pool waits, disk, WAL archiving, backup age, missing backup metrics, failed backups and dumps) with promtool unit tests; eight runbooks
+  in `docs/engineering/runbooks/`.
+- **Tests:** unit `packages/schemas/src/error-reporting.test.ts` (10), `apps/api/src/observability/error-reporting.test.ts`
+  (3), `apps/api/src/health/dependency-status.test.ts` (2), `health.controller.test.ts` (no error text leaks), web
+  `lib/error-reporting.test.ts` (3), mobile `lib/error-reporting.test.ts` (3); e2e
+  `test/data-export/tenant-archive.e2e.test.ts` (two organisations: the archive holds the first one's asset and file
+  and nothing of the second; an unknown slug refused; no export row written); promtool `test rules` (backup too old,
+  WAL archiving stalled, queue backed up, error budget fast burn; firing and quiet cases).
+- **The drill (2026-12-17, PASS):** 119 MB, 119 tables; latest restore and point in time T1 each into a fresh volume
+  with every table's row count and checksum equal and 390 lines of roles, memberships, RLS flags, policies and grants
+  equal; migrations clean; the api ready on the restored database, the demo viewer signed in, 6,016 assets listed;
+  Acme at T1 from a side server, 5,710 asset rows and no Globex id in the archive; the logical dump restored with every
+  table equal; every bucket object checked encrypted; `pgbackrest verify` clean. Timings: last commit to the bucket
+  48.5 s (RPO 15 min), disaster to the first signed-in request 34.0 s (RTO 4 h), point in time 21.4 s, one
+  organisation 33.6 s; the table is in the runbook section 7.
+- **Not verified:** the real R2 bucket (its TLS, speed and object lock), a production-sized database, Postgres 16
+  with pgBackRest (the image is 18), GlitchTip receiving an event (the envelope format is tested against the protocol
+  description, not against a server), the web error page in a browser, the phone reporter on a device, the alert
+  rules in Grafana Cloud. Cancel, the retention window and the scheduled purge of M6-TOPS-02 are not built (the
+  plan is in [STATUS.md](STATUS.md) section 3d).
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2` 32/32 (unit: api 1247, web 1657, mobile 537, schemas 69); API e2e on a fresh Postgres 18 with PgBouncer (own compose project), direct 1356/1356 in 130 files with no skips (the S3 and ClamAV variants not generated: no MinIO or clamd in this run), the affected folders (data-export, health, api-conventions, retention) through PgBouncer 81/81; the drill above; promtool 3.16.0 `check rules` (26 rules) and `test rules` SUCCESS; `i18n-check` 0 problems, `rtl-check` clean, `format:check` clean; gitleaks 8.30.1 on a clean `git archive HEAD` export: no leaks. Not run: the whole e2e suite through PgBouncer, Postgres 16, Playwright.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

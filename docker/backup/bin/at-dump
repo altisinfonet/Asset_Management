@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# The logical dump, the second line behind pgBackRest (plan decision 35; M6-MON-03): `pg_dump` of the database in
+# the custom format, encrypted with AES-256 (openssl, PBKDF2, the passphrase LOGICAL_DUMP_PASSPHRASE or else the
+# repository's PGBACKREST_REPO1_CIPHER_PASS), uploaded to the backup bucket under `logical/`. Run as `postgres`.
+# The bucket's lifecycle rule expires `logical/` after 35 days (the runbook); pgBackRest never touches that prefix.
+#
+#   at-dump create                       dump, encrypt, upload; prints the object key
+#   at-dump list                         the dumps in the bucket, oldest first
+#   at-dump fetch <key> <out.dump>       download and decrypt one (then: pg_restore -d <db> <out.dump>)
+set -euo pipefail
+
+db="${LOGICAL_DUMP_DATABASE:-${POSTGRES_DB:-app}}"
+pass_var=LOGICAL_DUMP_PASSPHRASE
+[ -n "${LOGICAL_DUMP_PASSPHRASE:-}" ] || pass_var=PGBACKREST_REPO1_CIPHER_PASS
+[ -n "${!pass_var:-}" ] || { echo "at-dump: no LOGICAL_DUMP_PASSPHRASE or PGBACKREST_REPO1_CIPHER_PASS" >&2; exit 1; }
+work="${LOGICAL_DUMP_WORKDIR:-/var/lib/pgbackrest}"
+
+case "${1:-}" in
+  create)
+    key="logical/${db}-$(date -u +%Y%m%dT%H%M%SZ).dump.enc"
+    tmp="$(mktemp "${work}/dump.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    pg_dump --format=custom --compress=zstd:3 -d "$db" |
+      openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "env:${pass_var}" -out "$tmp"
+    at-s3 put "$key" "$tmp"
+    echo "$key ($(stat -c %s "$tmp") bytes)"
+    ;;
+  list)
+    at-s3 list logical/ | sort
+    ;;
+  fetch)
+    [ $# -eq 3 ] || { echo "usage: at-dump fetch <key> <out.dump>" >&2; exit 2; }
+    tmp="$(mktemp "${work}/fetch.XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    at-s3 get "$2" "$tmp"
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass "env:${pass_var}" -in "$tmp" -out "$3"
+    echo "$3"
+    ;;
+  *)
+    sed -n '2,9p' "$0" >&2
+    exit 2
+    ;;
+esac

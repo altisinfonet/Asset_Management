@@ -52,7 +52,7 @@ describe('HealthController', () => {
     expect(reply.status).toHaveBeenCalledWith(503);
     expect(body).toMatchObject({
       status: 'degraded',
-      checks: { db: { status: 'error', error: 'connection refused' } },
+      checks: { db: { status: 'error', error: 'unavailable' } },
     });
   });
 
@@ -128,7 +128,7 @@ describe('HealthController', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks.identity_db).toEqual({
         status: 'error',
-        error: 'SASL authentication failed',
+        error: 'unavailable',
       });
       expect(reply.status).toHaveBeenCalledWith(503);
     });
@@ -146,7 +146,9 @@ describe('HealthController', () => {
       const reply = replyStub();
       const body = await controller.ready(reply);
       expect(body.status).toBe('not_ready');
-      expect(body.checks.db).toEqual({ status: 'error', error: 'connection refused' });
+      expect(body.checks.db).toEqual({ status: 'error', error: 'unavailable' });
+      // AUDIT B.117: the driver's message (host, role) is logged, never answered on a public route
+      expect(JSON.stringify(body)).not.toContain('refused');
       expect(reply.status).toHaveBeenCalledWith(503);
     });
   });

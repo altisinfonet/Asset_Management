@@ -11,7 +11,11 @@ export {
   registry,
   renderMetrics,
   setDbPool,
+  setDbServer,
+  setDependencyUp,
+  setJobQueueHealth,
   setQueueDepth,
+  setWorkerLastJobAge,
   statusClass,
 } from './metrics.js';
 export {
@@ -30,3 +34,10 @@ export {
   withSpan,
   type TracingOptions,
 } from './tracing.js';
+export {
+  captureError,
+  errorReportingEnabled,
+  flushErrorReporting,
+  initErrorReporting,
+  type ErrorReportingOptions,
+} from './error-reporting.js';

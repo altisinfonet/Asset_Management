@@ -13,6 +13,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { errorReporter, installGlobalErrorHandler } from '@/lib/error-reporting';
 import { OutboxProvider } from '@/lib/outbox-context';
 import { SessionProvider, useSession } from '@/lib/session';
 import { StocktakeMemoryProvider } from '@/lib/stocktake-context';
@@ -20,6 +21,9 @@ import { useThemePreferenceState } from '@/lib/theme-preference';
 import { LaunchScreen } from '@/ui/LaunchScreen';
 import { ThemeProvider, useTheme } from '@/ui/theme';
 import { UpdateGate } from '@/ui/UpdateGate';
+
+// M6-MON-01: uncaught errors to error tracking (GlitchTip) when EXPO_PUBLIC_SENTRY_DSN is set; nothing otherwise.
+installGlobalErrorHandler(errorReporter);
 
 // Keep the native splash up until the launch screen has drawn in the person's theme (no white flash).
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);

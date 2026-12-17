@@ -1,0 +1,255 @@
+# Alert rules of the Asset Tracker Cloud (M6-MON-02, AUDIT B.117), in Prometheus rule format. Grafana Cloud imports
+# them as data-source-managed rules (`mimirtool rules load alert-rules.yml`, or Alerting > Alert rules > Import);
+# checked locally with `promtool check rules` (docs/engineering/monitoring.md). Every rule names its runbook.
+#
+# Scrape jobs these rules expect (Grafana Alloy on the server, docs/engineering/monitoring.md section 3):
+#   assettracker-api, assettracker-worker, assettracker-scheduler   the ops port :9464/metrics of each role (internal)
+#   node                                                            the host (disk), with the textfile collector that
+#                                                                   reads the backup metrics (docker/backup/bin/at-backup-metrics)
+# Severity: critical pages the founder's phone (Better Stack / Grafana OnCall); warning goes to email.
+# External availability (from outside the server) is Better Stack's check of https://<api>/readyz, not a rule here.
+
+groups:
+  - name: assettracker-availability
+    rules:
+      - alert: ApiDown
+        expr: up{job="assettracker-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'The api does not answer its metrics scrape ({{ $labels.instance }})'
+          runbook: docs/engineering/runbooks/service-down.md
+
+      # SLO 99.9% of requests without a 5xx over 30 days (error budget 0.1%). Multi-window burn rates: 14.4x over
+      # 1 h (2% of the month's budget gone in an hour) pages; 6x over 6 h emails.
+      - alert: ApiErrorBudgetFastBurn
+        expr: |
+          (
+            sum(rate(http_requests_total{job="assettracker-api",status=~"5.."}[1h]))
+              / sum(rate(http_requests_total{job="assettracker-api"}[1h])) > (14.4 * 0.001)
+          ) and (
+            sum(rate(http_requests_total{job="assettracker-api",status=~"5.."}[5m]))
+              / sum(rate(http_requests_total{job="assettracker-api"}[5m])) > (14.4 * 0.001)
+          )
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'More than 1.44% of api requests fail with a 5xx (error budget burning 14x)'
+          runbook: docs/engineering/runbooks/service-down.md
+
+      - alert: ApiErrorBudgetSlowBurn
+        expr: |
+          (
+            sum(rate(http_requests_total{job="assettracker-api",status=~"5.."}[6h]))
+              / sum(rate(http_requests_total{job="assettracker-api"}[6h])) > (6 * 0.001)
+          ) and (
+            sum(rate(http_requests_total{job="assettracker-api",status=~"5.."}[30m]))
+              / sum(rate(http_requests_total{job="assettracker-api"}[30m])) > (6 * 0.001)
+          )
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'More than 0.6% of api requests fail with a 5xx over 6 hours'
+          runbook: docs/engineering/runbooks/service-down.md
+
+      # p95 budgets (scripts/ci/perf-budgets.json): lists 300-500 ms, reports 500 ms. Over all routes, 1 s for
+      # 15 minutes means something is slow for everyone.
+      - alert: ApiLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="assettracker-api"}[5m]))) > 1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'api p95 latency {{ $value | humanizeDuration }} over 15 minutes (budget: 1 s overall)'
+          runbook: docs/engineering/runbooks/database-full-or-slow.md
+
+      - alert: ApiLatencyP95RouteHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le, route) (rate(http_request_duration_seconds_bucket{job="assettracker-api",route!~"/v1/(data-exports|exports|reports).*"}[10m]))) > 2.5
+          and sum by (route) (rate(http_request_duration_seconds_count{job="assettracker-api"}[10m])) > 0.05
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: 'p95 of {{ $labels.route }} is {{ $value | humanizeDuration }}'
+          runbook: docs/engineering/runbooks/database-full-or-slow.md
+
+      - alert: DependencyDown
+        expr: dependency_up{dependency=~"database|identity_db|jobs"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: 'The api cannot reach {{ $labels.dependency }}'
+          runbook: docs/engineering/runbooks/service-down.md
+
+      - alert: StorageUnavailable
+        expr: dependency_up{dependency="storage"} == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'File storage (R2) does not answer: uploads and downloads fail'
+          runbook: docs/engineering/runbooks/service-down.md
+
+  - name: assettracker-jobs
+    rules:
+      - alert: WorkerDown
+        expr: up{job="assettracker-worker"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: 'The worker does not answer its metrics scrape: mails, exports, webhooks stop'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      - alert: SchedulerDown
+        expr: up{job="assettracker-scheduler"} == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'The scheduler is down: daily jobs (renewals, reminders, retention) do not start'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      # The scheduler queues a heartbeat job per organisation every minute; no job completed for 5 minutes means no
+      # worker is taking jobs even if its process answers.
+      - alert: WorkerNotProcessing
+        expr: worker_last_job_completed_age_seconds > 300
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'No job completed for {{ $value | humanizeDuration }}'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      - alert: QueueBackedUp
+        expr: max by (queue) (jobs_oldest_ready_age_seconds) > 600
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Jobs of {{ $labels.queue }} wait {{ $value | humanizeDuration }} to start'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      - alert: QueueBackedUpLong
+        expr: max by (queue) (jobs_oldest_ready_age_seconds) > 1800
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Jobs of {{ $labels.queue }} wait more than 30 minutes'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      - alert: JobsFailing
+        expr: max by (queue) (jobs_failed_last_hour) >= 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} jobs of {{ $labels.queue }} failed for good in the last hour'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      - alert: OutboxDeadLettered
+        expr: sum(increase(outbox_events_total{result="dead_lettered"}[1h])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'Domain events were dead-lettered (notifications, webhooks or mails not produced)'
+          runbook: docs/engineering/runbooks/queue-backed-up.md
+
+      - alert: MailNotSent
+        expr: |
+          max(jobs_failed_last_hour{queue="mail.send"}) > 0 or max(dependency_up{dependency="mail"}) == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Mail is failing (sign-in codes, invitations and password resets depend on it)'
+          runbook: docs/engineering/runbooks/mail-not-sent.md
+
+  - name: assettracker-payments
+    rules:
+      # Provider webhooks: a refused signature is 401/403, a handler failure 5xx. Providers retry, so a short burst
+      # is normal; an hour of failures means renewals and cancellations are not reaching us.
+      - alert: PaymentWebhooksFailing
+        expr: |
+          sum(increase(http_requests_total{job="assettracker-api",route=~"/v1/billing/(webhooks/:providerId|razorpay/webhook)",status=~"4..|5.."}[1h])) >= 3
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $value }} payment provider webhooks were refused or failed in the last hour'
+          runbook: docs/engineering/runbooks/payment-webhooks-failing.md
+
+  - name: assettracker-database
+    rules:
+      - alert: DbConnectionsSaturated
+        expr: max(db_server_connections{state="used"}) / max(db_server_connections{state="max"}) > 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'PostgreSQL uses {{ $value | humanizePercentage }} of max_connections'
+          runbook: docs/engineering/runbooks/database-full-or-slow.md
+
+      - alert: DbPoolWaiting
+        expr: max by (job) (db_pool_connections{state="waiting"}) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Requests of {{ $labels.job }} wait for a database connection'
+          runbook: docs/engineering/runbooks/database-full-or-slow.md
+
+      - alert: DiskFillingUp
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} < 0.15
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $labels.mountpoint }} has {{ $value | humanizePercentage }} free'
+          runbook: docs/engineering/runbooks/database-full-or-slow.md
+
+      - alert: DiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"} < 0.05
+          or predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[6h], 24 * 3600) < 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $labels.mountpoint }} is (or within a day will be) full: PostgreSQL stops writing when it is'
+          runbook: docs/engineering/runbooks/database-full-or-slow.md
+
+  - name: assettracker-backups
+    rules:
+      # RPO 15 minutes: with archive_timeout=60 a WAL file is archived at least every minute, so 15 minutes without
+      # one means WAL is piling up on the server and the bucket is behind.
+      - alert: WalArchivingStalled
+        expr: time() - max(db_wal_last_archived_timestamp_seconds) > 900
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 'No WAL archived for {{ $value | humanizeDuration }} (RPO 15 min at risk)'
+          runbook: docs/engineering/runbooks/backup-failed.md
+
+      - alert: WalArchiveFailing
+        expr: increase(db_wal_archive_failures[15m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'WAL archive attempts are failing (the bucket refuses or cannot be reached)'
+          runbook: docs/engineering/runbooks/backup-failed.md
+
+      - alert: BackupTooOld
+        expr: time() - max(pgbackrest_backup_last_completion_timestamp_seconds{type="full"}) > 26 * 3600
+        labels: { severity: critical }
+        annotations:
+          summary: 'The newest full backup is {{ $value | humanizeDuration }} old (nightly expected)'
+          runbook: docs/engineering/runbooks/backup-failed.md
+
+      - alert: BackupMetricsMissing
+        expr: absent(pgbackrest_backup_last_completion_timestamp_seconds{type="full"})
+        for: 2h
+        labels: { severity: warning }
+        annotations:
+          summary: 'No backup metrics: the textfile collector or at-backup-metrics is not running'
+          runbook: docs/engineering/runbooks/backup-failed.md
+
+      - alert: BackupRunFailed
+        expr: max(pgbackrest_last_run_success) == 0
+        labels: { severity: critical }
+        annotations:
+          summary: 'The last nightly backup failed'
+          runbook: docs/engineering/runbooks/backup-failed.md
+
+      - alert: LogicalDumpFailed
+        expr: max(pgbackrest_last_dump_success) == 0
+        labels: { severity: warning }
+        annotations:
+          summary: 'The last nightly logical dump (the second line) failed'
+          runbook: docs/engineering/runbooks/backup-failed.md

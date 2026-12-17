@@ -257,6 +257,15 @@ const envSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
     OTEL_SERVICE_NAME: z.string().min(1).default('assettracker'),
 
+    /**
+     * Error tracking (M6-MON-01): the DSN of the GlitchTip project (Sentry-compatible), e.g.
+     * `https://<key>@errors.example.com/1`. Unset or empty = off. Every role reports its unexpected errors (5xx
+     * answers, failed jobs, crashes) without personal data (src/observability/error-reporting.ts).
+     */
+    SENTRY_DSN: z.url().optional(),
+    /** The environment the events are filed under (`production`, `staging`); default NODE_ENV. */
+    SENTRY_ENVIRONMENT: z.string().max(64).optional(),
+
     // --- authentication (M1-AUTH, src/auth) ---------------------------------------------------
     /** Base URL of the web app: invitation and password reset links are built from it. */
     WEB_BASE_URL: z.url().default('http://localhost:3001'),

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Once per new database cluster (a restore keeps the cluster's system identifier, so it is not needed after one):
+# create the pgBackRest stanza in the bucket and check that WAL archiving reaches it. Idempotent. Run as `postgres`
+# inside the database container while the database runs.
+set -euo pipefail
+pgbackrest stanza-create
+pgbackrest check
+echo "stanza ${PGBACKREST_STANZA:-?} ready: WAL archiving reaches the repository"

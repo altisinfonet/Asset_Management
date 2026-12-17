@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# The nightly backup of the Cloud's database (M6-MON-03, AUDIT B.117). Run as the `postgres` user inside the database
+# container, by whatever schedules it (a host cron entry or the platform's scheduled task):
+#
+#   docker exec -u postgres <postgres container> at-backup            # full backup (the nightly one)
+#   docker exec -u postgres <postgres container> at-backup diff       # differential (optional, between fulls)
+#
+# 1. `pgbackrest backup` (full by default): encrypted (aes-256-cbc, repo1-cipher-pass) and compressed (zstd) before
+#    upload to the bucket; it then expires what is past retention (repo1-retention-full=35 days, time based: the
+#    newest full backup older than 35 days is kept, so a point in time 35 days back can always be restored, and the
+#    WAL that only older backups need is removed with them).
+# 2. `at-dump create` (unless LOGICAL_DUMP=off): the second line, a pg_dump of the database, encrypted, uploaded.
+# 3. The outcome as Prometheus metrics (BACKUP_METRICS_FILE, for a node exporter's textfile collector) and a
+#    heartbeat ping (BACKUP_HEARTBEAT_URL, e.g. a Better Stack heartbeat: `<url>` on success, `<url>/fail` on
+#    failure; a heartbeat that does not arrive within 26 hours alerts). Both are optional and off when unset.
+# Exit code: 0 when the backup (and the dump, when on) succeeded, 1 otherwise.
+set -uo pipefail
+
+type="${1:-full}"
+case "$type" in full | diff | incr) ;; *)
+  echo "usage: at-backup [full|diff|incr]" >&2
+  exit 2
+  ;;
+esac
+
+log() { printf '%s at-backup: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+
+started="$(date +%s)"
+ok=1
+log "pgbackrest backup --type=${type} (stanza ${PGBACKREST_STANZA:-?})"
+if ! pgbackrest backup --type="$type"; then
+  ok=0
+  log "FAILED: pgbackrest backup"
+fi
+backup_seconds=$(($(date +%s) - started))
+
+dump_ok=1
+if [ "$ok" = 1 ] && [ "${LOGICAL_DUMP:-on}" != off ]; then
+  if ! at-dump create; then
+    dump_ok=0
+    log "FAILED: logical dump"
+  fi
+fi
+
+at-backup-metrics --last-run "$ok" --last-dump "$dump_ok" --last-seconds "$backup_seconds" || log "metrics not written"
+
+if [ -n "${BACKUP_HEARTBEAT_URL:-}" ]; then
+  url="${BACKUP_HEARTBEAT_URL%/}"
+  [ "$ok" = 1 ] && [ "$dump_ok" = 1 ] || url="${url}/fail"
+  curl -fsS --max-time 15 --retry 3 -o /dev/null "$url" || log "heartbeat ping failed"
+fi
+
+if [ "$ok" = 1 ] && [ "$dump_ok" = 1 ]; then
+  log "done in ${backup_seconds}s"
+  exit 0
+fi
+exit 1

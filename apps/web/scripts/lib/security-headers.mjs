@@ -40,6 +40,10 @@
  * `script-src https://cdn.paddle.com`, `frame-src https://buy.paddle.com https://sandbox-buy.paddle.com` and
  * `connect-src https://*.paddle.com` (and check the browser console against Paddle's sandbox: images and styles of
  * the overlay are inside its own frame).
+ *
+ * Error tracking (M6-MON-01): with `NEXT_PUBLIC_SENTRY_DSN` set at build time the app POSTs its errors to the
+ * GlitchTip origin of that DSN (`text/plain`, no preflight). The policy has no `connect-src` (nor `default-src`)
+ * today, so that needs no change here; when SR-16 adds one it must list that origin, and only when the DSN is set.
  */
 export const EDGE_CSP = [
   "frame-ancestors 'none'",

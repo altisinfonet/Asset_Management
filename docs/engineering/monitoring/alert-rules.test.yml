@@ -1,0 +1,86 @@
+# Unit tests of alert-rules.yml (AUDIT B.117):  promtool test rules alert-rules.test.yml
+# (docs/engineering/monitoring.md shows the docker command). Series are made-up samples, one per minute.
+rule_files:
+  - alert-rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # The nightly full backup stops: 26 hours after the last one the critical alert fires, not before.
+  - interval: 1h
+    input_series:
+      - series: 'pgbackrest_backup_last_completion_timestamp_seconds{type="full"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: BackupTooOld
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'The newest full backup is 1d 3h 0m 0s old (nightly expected)'
+              runbook: docs/engineering/runbooks/backup-failed.md
+
+  # WAL archived every minute until minute 10, then nothing: 15 minutes later plus the 2-minute hold it fires.
+  - interval: 1m
+    input_series:
+      - series: 'db_wal_last_archived_timestamp_seconds'
+        values: '0+60x10 600x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: WalArchivingStalled
+        exp_alerts: []
+      - eval_time: 28m
+        alertname: WalArchivingStalled
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'No WAL archived for 18m 0s (RPO 15 min at risk)'
+              runbook: docs/engineering/runbooks/backup-failed.md
+
+  # A queue whose oldest due job keeps ageing: warning after 10 minutes over 600 s.
+  - interval: 1m
+    input_series:
+      - series: 'jobs_oldest_ready_age_seconds{queue="mail.send"}'
+        values: '0+60x40'
+      - series: 'jobs_oldest_ready_age_seconds{queue="tenant.heartbeat"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: QueueBackedUp
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: QueueBackedUp
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: mail.send }
+            exp_annotations:
+              summary: 'Jobs of mail.send wait 25m 0s to start'
+              runbook: docs/engineering/runbooks/queue-backed-up.md
+
+  # 3% of requests fail for an hour and a half: the fast burn pages; 0.05% does not.
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="assettracker-api",status="200"}'
+        values: '0+970x90'
+      - series: 'http_requests_total{job="assettracker-api",status="500"}'
+        values: '0+30x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ApiErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: 'More than 1.44% of api requests fail with a 5xx (error budget burning 14x)'
+              runbook: docs/engineering/runbooks/service-down.md
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="assettracker-api",status="200"}'
+        values: '0+9995x90'
+      - series: 'http_requests_total{job="assettracker-api",status="500"}'
+        values: '0+5x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ApiErrorBudgetFastBurn
+        exp_alerts: []

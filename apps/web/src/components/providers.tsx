@@ -10,6 +10,7 @@ import { sessionZones } from '@/lib/time-zone';
 import { AuthProvider, useAuth } from '@/lib/auth/auth-context';
 import { createQueryClient } from '@/lib/query-client';
 import { ThemeProvider } from '@/lib/theme';
+import { ErrorReporting } from '@/components/error-reporting';
 import { MockBoundary } from '@/components/mock-boundary';
 import { ToastProvider } from '@/components/ui/toast';
 
@@ -22,6 +23,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   return (
     <ThemeProvider>
+      <ErrorReporting />
       <I18nProvider locale="en">
         <ToastProvider>
           <MockBoundary>

@@ -65,6 +65,90 @@ const queueDepth = new Gauge({
   registers: [registry],
 });
 
+// ---- Dependencies and saturation (M6-MON-01, AUDIT B.117): set by the api role's DependencyStatusService on scrape.
+const dependencyUp = new Gauge({
+  name: 'dependency_up',
+  help: 'Dependency check of the api role: 1 answers, 0 fails (database, identity_db, jobs, storage, mail)',
+  labelNames: ['dependency'] as const,
+  registers: [registry],
+});
+
+const queueOldestReady = new Gauge({
+  name: 'jobs_oldest_ready_age_seconds',
+  help: 'Age of the oldest job that is due and not yet started, per queue (0 = none waiting)',
+  labelNames: ['queue'] as const,
+  registers: [registry],
+});
+
+const queueFailedLastHour = new Gauge({
+  name: 'jobs_failed_last_hour',
+  help: 'Jobs that ended failed (no retries left) in the last hour, per queue',
+  labelNames: ['queue'] as const,
+  registers: [registry],
+});
+
+const workerLastJob = new Gauge({
+  name: 'worker_last_job_completed_age_seconds',
+  help: 'Seconds since any worker last completed a job (the per-tenant heartbeat runs every minute)',
+  registers: [registry],
+});
+
+const dbServerConnections = new Gauge({
+  name: 'db_server_connections',
+  help: 'PostgreSQL server connections (state = used|max), across every pool and role',
+  labelNames: ['state'] as const,
+  registers: [registry],
+});
+
+const dbSize = new Gauge({
+  name: 'db_size_bytes',
+  help: 'Size of the application database on disk',
+  registers: [registry],
+});
+
+export function setDependencyUp(dependency: string, up: boolean): void {
+  dependencyUp.set({ dependency }, up ? 1 : 0);
+}
+
+export function setJobQueueHealth(
+  queue: string,
+  stats: { oldestReadySeconds: number; failedLastHour: number },
+): void {
+  queueOldestReady.set({ queue }, stats.oldestReadySeconds);
+  queueFailedLastHour.set({ queue }, stats.failedLastHour);
+}
+
+export function setWorkerLastJobAge(seconds: number | null): void {
+  if (seconds === null) workerLastJob.reset();
+  else workerLastJob.set(seconds);
+}
+
+const walLastArchived = new Gauge({
+  name: 'db_wal_last_archived_timestamp_seconds',
+  help: 'When PostgreSQL last archived a WAL file to the backup repository (pg_stat_archiver; RPO 15 min)',
+  registers: [registry],
+});
+
+const walArchiveFailures = new Gauge({
+  name: 'db_wal_archive_failures',
+  help: 'Failed WAL archive attempts since the server statistics were reset (pg_stat_archiver.failed_count)',
+  registers: [registry],
+});
+
+export function setDbServer(stats: {
+  used: number;
+  max: number;
+  sizeBytes: number;
+  walLastArchivedAt?: number | null;
+  walArchiveFailures?: number;
+}): void {
+  dbServerConnections.set({ state: 'used' }, stats.used);
+  dbServerConnections.set({ state: 'max' }, stats.max);
+  dbSize.set(stats.sizeBytes);
+  if (stats.walLastArchivedAt != null) walLastArchived.set(stats.walLastArchivedAt);
+  if (stats.walArchiveFailures != null) walArchiveFailures.set(stats.walArchiveFailures);
+}
+
 /** Async work done right before each scrape (pool gauges, queue depth). Failures never fail a scrape. */
 const scrapeHooks = new Set<() => Promise<void> | void>();
 

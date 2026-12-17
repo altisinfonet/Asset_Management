@@ -1,0 +1,178 @@
+# Backups of the database (M6-MON-03, AUDIT B.117): PostgreSQL with pgBackRest, continuous WAL archiving and nightly
+# full backups to S3-compatible storage, encrypted before upload. LOCAL stand-in: a MinIO over HTTPS plays Cloudflare
+# R2 (`backup-store`). Used WITH the main file (and the CI file for a prebuilt api image):
+#
+#   docker compose -f docker-compose.yml -f docker/compose.ci.yml -f docker/backup/compose.backup.yml \
+#     -p <project> --env-file <env> up -d postgres
+#
+# scripts/backup/restore-drill.sh drives it end to end (seed, backups, restores, checks, timings); the runbook is
+# docs/engineering/runbooks/backup-and-restore.md. Required variables (the drill generates them at runtime; never
+# commit real ones): BACKUP_S3_KEY, BACKUP_S3_KEY_SECRET, BACKUP_CIPHER_PASS.
+#
+# Production (Cloudflare R2) sets the same PGBACKREST_* variables on the database service with
+#   BACKUP_S3_ENDPOINT=<account id>.r2.cloudflarestorage.com, BACKUP_S3_PORT=443, BACKUP_S3_CA_FILE unset (the
+#   public certificate), a bucket of its own and an R2 key limited to that bucket (the runbook, section 2).
+
+x-pgbackrest-env: &pgbackrest-env
+  PGBACKREST_STANZA: app
+  PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
+  PGBACKREST_REPO1_TYPE: s3
+  PGBACKREST_REPO1_PATH: /pgbackrest
+  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-assettracker-db-backups}
+  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-backup-store}
+  PGBACKREST_REPO1_STORAGE_PORT: ${BACKUP_S3_PORT:-9000}
+  PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:-auto}
+  PGBACKREST_REPO1_S3_URI_STYLE: ${BACKUP_S3_URI_STYLE:-path}
+  PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_KEY:?set BACKUP_S3_KEY}
+  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_KEY_SECRET:?set BACKUP_S3_KEY_SECRET}
+  PGBACKREST_REPO1_STORAGE_CA_FILE: ${BACKUP_S3_CA_FILE:-/certs/ca.crt}
+  # Encrypted by pgBackRest before upload: the bucket (and Cloudflare) only ever hold ciphertext. Lose the
+  # passphrase and every backup is lost: it is kept in the password manager next to the master key.
+  PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:?set BACKUP_CIPHER_PASS}
+  # Retention: full backups for 35 days (time based: the newest full backup older than 35 days is kept too, so the
+  # point-in-time window is always at least 35 days); WAL is expired with the backups that need it.
+  PGBACKREST_REPO1_RETENTION_FULL_TYPE: time
+  PGBACKREST_REPO1_RETENTION_FULL: ${BACKUP_RETENTION_DAYS:-35}
+  PGBACKREST_REPO1_BUNDLE: 'y'
+  PGBACKREST_REPO1_BLOCK: 'y'
+  PGBACKREST_COMPRESS_TYPE: zst
+  PGBACKREST_PROCESS_MAX: ${BACKUP_PROCESS_MAX:-2}
+  PGBACKREST_ARCHIVE_ASYNC: 'y'
+  PGBACKREST_SPOOL_PATH: /var/spool/pgbackrest
+  PGBACKREST_ARCHIVE_TIMEOUT: '120'
+  PGBACKREST_START_FAST: 'y'
+  PGBACKREST_LOG_LEVEL_CONSOLE: info
+  PGBACKREST_LOG_LEVEL_FILE: 'off'
+  # Optional: a heartbeat URL pinged after each nightly backup (Better Stack; `/fail` appended on failure) and the
+  # metrics file for a textfile collector. Both off when empty.
+  BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+  BACKUP_METRICS_FILE: ${BACKUP_METRICS_FILE:-}
+
+x-backup-image: &backup-image
+  image: ${BACKUP_PG_IMAGE:-assettracker-postgres-backup:18}
+  pull_policy: never
+
+services:
+  # The database with WAL archiving on. archive_timeout=60 switches to a new WAL file at least every minute even
+  # when the database is quiet, so a finished transaction reaches the bucket within about a minute (RPO 15 min).
+  postgres:
+    <<: *backup-image
+    build:
+      context: ./docker/backup
+    # REQUIRED with pgBackRest's asynchronous archiving: its background archiver is detached from archive_command, and
+    # without an init process it is re-parented to the postmaster (PID 1), which takes the exit of a child it does not
+    # know for a crash and restarts every connection ("untracked child process exited"). tini reaps it instead.
+    init: true
+    command:
+      [
+        'postgres',
+        '-c',
+        'max_connections=300',
+        '-c',
+        'wal_level=replica',
+        '-c',
+        'archive_mode=on',
+        '-c',
+        'archive_command=pgbackrest --stanza=app archive-push %p',
+        '-c',
+        'archive_timeout=60',
+      ]
+    environment:
+      <<: *pgbackrest-env
+    volumes:
+      - backup-certs:/certs:ro
+    depends_on:
+      backup-bucket:
+        condition: service_completed_successfully
+
+  # LOCAL ONLY: the MinIO standing in for Cloudflare R2 (HTTPS with a throw-away CA; not published).
+  backup-certs:
+    <<: *backup-image
+    user: '0'
+    entrypoint: ['at-dev-certs', '/certs', 'backup-store']
+    volumes:
+      - backup-certs:/certs
+    restart: 'no'
+
+  backup-store:
+    image: ${MINIO_IMAGE:-chainguard/minio:latest}
+    user: '0'
+    command: ['server', '/data', '--certs-dir', '/certs']
+    environment:
+      MINIO_ROOT_USER: ${BACKUP_S3_KEY:?set BACKUP_S3_KEY}
+      MINIO_ROOT_PASSWORD: ${BACKUP_S3_KEY_SECRET:?set BACKUP_S3_KEY_SECRET}
+      MINIO_SITE_REGION: ${BACKUP_S3_REGION:-auto}
+    volumes:
+      - backup-store:/data
+      - backup-certs:/certs:ro
+    depends_on:
+      backup-certs:
+        condition: service_completed_successfully
+
+  backup-bucket:
+    <<: *backup-image
+    entrypoint:
+      [
+        'bash',
+        '-c',
+        'for i in $$(seq 1 30); do at-s3 create-bucket && exit 0; sleep 1; done; exit 1',
+      ]
+    environment:
+      <<: *pgbackrest-env
+    volumes:
+      - backup-certs:/certs:ro
+    depends_on:
+      backup-store:
+        condition: service_started
+    restart: 'no'
+
+  # A restore into the database's (empty) volume: `docker compose ... run --rm postgres-restore [--time '...']`
+  # with the `postgres` service stopped and its volume new (scripts/backup/restore-drill.sh, the runbook).
+  postgres-restore:
+    <<: *backup-image
+    profiles: ['restore']
+    user: postgres
+    entrypoint: ['at-restore']
+    environment:
+      <<: *pgbackrest-env
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - backup-certs:/certs:ro
+    restart: 'no'
+
+  # A SIDE server for one organisation's data or a check (never archives into the repository; no published port).
+  postgres-side:
+    <<: *backup-image
+    profiles: ['side']
+    init: true
+    # Recovery refuses a max_connections lower than the primary's (300): keep it equal.
+    command: ['postgres', '-c', 'max_connections=300']
+    environment:
+      <<: *pgbackrest-env
+      POSTGRES_PASSWORD: unused-the-restore-brings-its-own
+    volumes:
+      - pgside:/var/lib/postgresql
+      - backup-certs:/certs:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d app']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  postgres-side-restore:
+    <<: *backup-image
+    profiles: ['side']
+    user: postgres
+    entrypoint: ['at-restore', '--side']
+    environment:
+      <<: *pgbackrest-env
+    volumes:
+      - pgside:/var/lib/postgresql
+      - backup-certs:/certs:ro
+    restart: 'no'
+
+volumes:
+  backup-certs:
+  backup-store:
+  pgside:

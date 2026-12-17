@@ -23,11 +23,13 @@ import {
 interface Edit {
   in_app?: boolean;
   email?: EmailMode;
+  push?: boolean;
 }
 
 /**
- * Notification preferences (M2-NOT-02): for each notification type, whether it shows in the bell
- * and whether it is e-mailed right away, in a daily summary or not at all. Changes are collected
+ * Notification preferences (M2-NOT-02): for each notification type, whether it shows in the bell,
+ * whether it is e-mailed right away, in a daily summary or not at all, and (M6-MOBL-03, ED-95; only
+ * when the server has phone notifications) whether it is sent to the phone. Changes are collected
  * and saved together (one `PUT /v1/notification-preferences/{type}` per changed type).
  */
 export function NotificationSettingsScreen() {
@@ -39,24 +41,29 @@ export function NotificationSettingsScreen() {
 
   const prefs = useQuery({
     queryKey: ['notifications', 'preferences'],
-    queryFn: () => notificationsApi.preferences(),
+    queryFn: () => notificationsApi.preferenceList(),
     retry: false,
   });
-  const rows = useMemo(() => prefs.data ?? [], [prefs.data]);
+  const rows = useMemo(() => prefs.data?.data ?? [], [prefs.data]);
+  const phone = prefs.data?.push_available === true;
   const current = (pref: NotificationPreference) => ({
     in_app: edits[pref.type]?.in_app ?? pref.in_app,
     email: edits[pref.type]?.email ?? pref.email,
+    push: edits[pref.type]?.push ?? pref.push,
   });
   const changed = rows.filter((pref) => {
     const now = current(pref);
-    return now.in_app !== pref.in_app || now.email !== pref.email;
+    return now.in_app !== pref.in_app || now.email !== pref.email || now.push !== pref.push;
   });
 
   const save = async () => {
     setSaving(true);
     try {
       const results = await Promise.allSettled(
-        changed.map((pref) => notificationsApi.savePreference(pref.type, current(pref))),
+        changed.map((pref) => {
+          const { push, ...rest } = current(pref);
+          return notificationsApi.savePreference(pref.type, phone ? { ...rest, push } : rest);
+        }),
       );
       const failed = results.find((result) => result.status === 'rejected');
       // keep the edits of the types that failed, so they can be tried again
@@ -114,6 +121,9 @@ export function NotificationSettingsScreen() {
         {rows.length > 0 ? (
           <>
             <p className="text-base text-muted">{t('notifications.settings.hint')}</p>
+            {phone ? (
+              <p className="text-base text-muted">{t('notifications.settings.phoneHint')}</p>
+            ) : null}
             <div className="overflow-x-auto rounded-lg border border-border bg-surface">
               <table className="w-full min-w-[36rem] text-start text-base">
                 <caption className="sr-only">{t('notifications.settings.table')}</caption>
@@ -128,6 +138,11 @@ export function NotificationSettingsScreen() {
                     <th scope="col" className="px-4 py-2 font-medium">
                       {t('notifications.settings.email')}
                     </th>
+                    {phone ? (
+                      <th scope="col" className="px-4 py-2 font-medium">
+                        {t('notifications.settings.phone')}
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody data-density="comfortable">
@@ -174,6 +189,22 @@ export function NotificationSettingsScreen() {
                             }))}
                           />
                         </td>
+                        {phone ? (
+                          <td className="px-4 py-2">
+                            <Checkbox
+                              aria-label={t('notifications.settings.phoneNamed', {
+                                event: pref.label,
+                              })}
+                              checked={now.push}
+                              onCheckedChange={(value) =>
+                                setEdits((existing) => ({
+                                  ...existing,
+                                  [pref.type]: { ...existing[pref.type], push: value === true },
+                                }))
+                              }
+                            />
+                          </td>
+                        ) : null}
                       </tr>
                     );
                   })}

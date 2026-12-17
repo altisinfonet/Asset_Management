@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, usage views in the operator console
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added
 
@@ -91,6 +91,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   without removing twice. The record stays ("This file was removed on ..."), each removal audited. The plan banner and
   Settings > Plan and billing show the day (`storage_cleanup_on`); the monthly over-storage mail names it from month
   11. New metric `storage_cleanup_total`, alert `StorageCleanupBlocked`.
+- **Notifications on the phone** (M6-MOBL-03, ED-95, AUDIT B.123; Cloud only, off unless `PUSH_ENABLED=true`;
+  [guide 29](guides/29-phone-notifications.md)): Me > **Notifications on this phone** (off by default; the phone asks
+  for its permission only when it is turned on) registers the phone's Expo push token for that sign-in
+  (`GET`/`PUT`/`DELETE /v1/auth/push-device`). The worker sends through Expo's push service (100 messages a request,
+  retried 1, 2, 4, 8 minutes, receipts read after 15 minutes) with generic text in the person's language and ids
+  only; tapping one opens the asset card, else Home. Which events follows a new **Phone** column of Notification
+  settings (`push`; on by default for what needs attention soon, off for reports and digests). The token is deleted
+  with the sign-in (sign-out, revocation, a new sign-in on the same phone, account deletion, an erased person) and when
+  Expo reports the app uninstalled. `EXPO_ACCESS_TOKEN` (optional, Expo's enhanced security). Real delivery needs an
+  EAS build of the app (an Expo account): Expo Go on Android cannot receive remote notifications since SDK 53.
+- **The App Review demo organisation** (M6-MOBL-01, ED-95, AUDIT B.123;
+  [store-readiness.md](engineering/store-readiness.md)): `cli demo:review-tenant [--slug app-review] [--reset]
+  [--new-password] [--sheet file.pdf]` creates (or checks) a Pro organisation of made-up data (200 assets with labels,
+  people, loans, a loaner pool, an open stocktake, licences) with one reviewer login: Asset manager, never expires, no
+  two-step verification, which cannot manage users, the plan or billing, turn on two-step verification or create or
+  join another organisation. The password is generated and printed once; `--sheet` writes a printable sheet with the
+  sign-in steps and six label QR codes that stay valid across resets. The reset is idempotent; the scheduler can run
+  it every night at 03:00 UTC (`APP_REVIEW_NIGHTLY_RESET`, `APP_REVIEW_TENANT_SLUG`).
 
 - **Usage and errors per organisation in the operator console** (M6-TOPS-03, ED-96, AUDIT B.124, migration 0940;
   [operator-console.md](engineering/operator-console.md) section 7b, [monitoring.md](engineering/monitoring.md)

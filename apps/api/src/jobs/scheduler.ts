@@ -85,6 +85,11 @@ export const PRODUCERS: readonly Producer[] = [
   // M6-TOPS-03 (ED-96): the per-organisation usage summary every 5 minutes; the daily roll-up and retention hourly.
   { name: 'usage-summary', queue: 'usage.summary', everySeconds: 300, perTenant: false },
   { name: 'usage-rollup', queue: 'usage.rollup', everySeconds: 3600, perTenant: false },
+  // M6-MOBL-03 (ED-95): Expo's push receipts (phones that are gone are removed) and lost sends, every 15 minutes.
+  { name: 'push-receipts', queue: 'push.receipts', everySeconds: 900, perTenant: true },
+  // M6-MOBL-01 (ED-95): the App Review demo organisation's nightly reset; the job itself runs only at 03:00 UTC and
+  // only when APP_REVIEW_NIGHTLY_RESET=true.
+  { name: 'app-review-reset', queue: 'app_review.reset', everySeconds: 3600, perTenant: false },
   // M6-TOPS-02 (ED-94): the last notice before the purge, and the purge of cancelled organisations, once a day.
   {
     name: 'organisation-lifecycle',

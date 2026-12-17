@@ -61,7 +61,10 @@ export interface W2Data {
   /** `user id` -> `type` -> what the user chose (absent fields keep the default). */
   preferences: Record<
     string,
-    Record<string, { in_app?: boolean; email?: S['NotificationPreference']['email'] }>
+    Record<
+      string,
+      { in_app?: boolean; email?: S['NotificationPreference']['email']; push?: boolean }
+    >
   >;
   /** `type` -> rule. */
   rules: Record<string, MockRule>;

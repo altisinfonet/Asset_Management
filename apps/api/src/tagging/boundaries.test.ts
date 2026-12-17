@@ -18,11 +18,13 @@ function sources(dir: string): string[] {
 }
 
 describe('tagging boundaries (M2-TAG-02, ADR 0007)', () => {
-  it('the PDF and barcode libraries are imported only by the tagging module and the GST invoice (ED-85)', () => {
+  it('the PDF and barcode libraries are imported only by the tagging module the GST invoice (ED-85) and the App Review sheet (ED-95)', () => {
     const offenders = sources(srcRoot)
       .filter((f) => !f.startsWith(join(srcRoot, 'tagging')))
       // ED-85: our GST tax invoices and credit notes are the one other PDF (pdfkit only, no barcode)
       .filter((f) => f !== join(srcRoot, 'billing', 'invoices.ts'))
+      // ED-95: the App Review reviewer sheet (pdfkit only; its QR codes come from this module's qrMatrix)
+      .filter((f) => f !== join(srcRoot, 'app-review', 'sheet.ts'))
       .filter((f) => /from '(pdfkit|bwip-js)'/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });

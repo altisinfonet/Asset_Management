@@ -33,9 +33,11 @@ export const preferenceUpdateSchema = z
   .strictObject({
     in_app: z.boolean().optional(),
     email: z.enum(EMAIL_MODES as [string, ...string[]]).optional(),
+    /** M6-MOBL-03 (ED-95): on the phones where the person turned phone notifications on. */
+    push: z.boolean().optional(),
   })
-  .refine((v) => v.in_app !== undefined || v.email !== undefined, {
-    message: 'send at least one of in_app and email',
+  .refine((v) => v.in_app !== undefined || v.email !== undefined || v.push !== undefined, {
+    message: 'send at least one of in_app, email and push',
   });
 export type PreferenceUpdate = z.output<typeof preferenceUpdateSchema>;
 
@@ -60,7 +62,7 @@ const instant = z.iso
 export const deliveryListSchema = listQuerySchema.pick({ limit: true, cursor: true }).extend({
   user_id: z.uuid().optional(),
   type: z.string().min(1).max(64).optional(),
-  channel: z.enum(['in_app', 'email']).optional(),
+  channel: z.enum(['in_app', 'email', 'push']).optional(),
   status: csv(z.enum(['delivered', 'queued', 'deferred', 'skipped', 'failed'])).optional(),
   from: instant.optional(),
   to: instant.optional(),

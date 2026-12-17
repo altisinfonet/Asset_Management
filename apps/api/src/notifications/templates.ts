@@ -144,6 +144,32 @@ export const en: Catalogue = {
   'notification.import.completed.body':
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',
 
+  // M6-MOBL-03 (ED-95): the phone's push text: generic on purpose (no names, tags, places or amounts), one per type
+  'push.body': 'Open Asset Tracker to see it.',
+  'push.attachment.infected': 'A file you uploaded was blocked',
+  'push.asset.checked_out': 'An asset was checked out to you',
+  'push.export.completed': 'Your export is ready',
+  'push.data_export.ready': 'Your data export is ready',
+  'push.data_export.failed': 'Your data export could not be made',
+  'push.consumable.low_stock': 'A consumable is low on stock',
+  'push.accessory.low_stock': 'An accessory is low on stock',
+  'push.asset_model.low_stock': 'A model is low on stock',
+  'push.license.expiring': 'A licence ends soon',
+  'push.asset.warranty_expiring': 'A warranty ends soon',
+  'push.label.batch.failed': 'Your labels could not be rendered',
+  'push.label.batch.ready': 'Your labels are ready',
+  'push.loan.overdue': 'A loan is overdue',
+  'push.loan.due_soon': 'A loan is due back soon',
+  'push.webhook_endpoint.paused': 'A webhook was paused',
+  'push.plan.payment_failed': 'A plan payment failed',
+  'push.plan.audit_retention_reduced': 'The audit log will be kept for less time',
+  'push.plan.storage_over_limit': 'Your organisation is over its file storage',
+  'push.plan.storage_cleanup_warning': 'Files of your organisation will be removed',
+  'push.user.account_deleted': 'A person deleted their account',
+  'push.user.account_deletion_cancelled': 'A person cancelled the deletion of their account',
+  'push.support.session_started': 'A support session started',
+  'push.import.completed': 'Your import finished',
+
   'notification.digest.title_one': 'Your daily digest: {count} notification',
   'notification.digest.title_other': 'Your daily digest: {count} notifications',
   'notification.digest.body': 'Here is what happened since the last digest.',
@@ -564,4 +590,22 @@ export function renderMore(recipient: Recipient, count: number): string {
     'notification.digest.more',
     count,
   );
+}
+
+/**
+ * The push text of a type on the phone (M6-MOBL-03, ED-95), in the recipient's language: a generic title ("A loan is
+ * overdue") and one generic line. Never the notification's own title or body, which name assets, people, files and
+ * amounts: what a push says is shown on a locked screen and passes through Expo, Apple and Google.
+ */
+export function renderPush(
+  type: NotificationType,
+  recipient: Recipient,
+): { title: string; body: string } {
+  const language = typeof recipient === 'object' && recipient ? recipient.language : recipient;
+  const catalogue = catalogueFor(language);
+  const key = `push.${type}`;
+  return {
+    title: catalogue[key] ?? en[key] ?? 'Asset Tracker',
+    body: catalogue['push.body'] ?? en['push.body']!,
+  };
 }

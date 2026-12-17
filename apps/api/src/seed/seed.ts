@@ -428,12 +428,18 @@ export async function seedDemoData(
   return { tenants };
 }
 
-async function seedTenantData(
+/**
+ * The demo data of one organisation, in its tenant transaction (exported for the App Review demo organisation,
+ * M6-MOBL-01, ED-95: it passes `logins: false`, since its only login is the reviewer's, and `webhooks: false`, since a
+ * demo endpoint would send the reviewer's changes to an outside address).
+ */
+export async function seedTenantData(
   trx: Tx,
-  identity: IdentityDb,
+  identity: IdentityDb | null,
   tenantId: string,
   spec: SeedTenantSpec,
   secretBox: SecretBox | undefined,
+  opts: { logins?: boolean; webhooks?: boolean } = {},
 ): Promise<{ seeded: boolean; licenses: { licenses: number; seats: number } }> {
   const existing = await trx.asset.count();
   if (existing > 0) {
@@ -442,7 +448,7 @@ async function seedTenantData(
     await topUpDepartments(trx, tenantId);
     await ensureDemoLoaners(trx, tenantId);
     const licenses = await ensureDemoLicenses(trx, tenantId, spec.name, secretBox);
-    await ensureDemoWebhooks(trx, tenantId, secretBox);
+    if (opts.webhooks !== false) await ensureDemoWebhooks(trx, tenantId, secretBox);
     return { seeded: false, licenses };
   }
 
@@ -456,7 +462,8 @@ async function seedTenantData(
     { local: 'technician', name: 'Demo Technician', roleKey: 'technician' },
     { local: 'viewer', name: 'Demo Viewer', roleKey: 'viewer' },
   ];
-  for (const p of people) {
+  for (const p of opts.logins === false ? [] : people) {
+    if (!identity) throw new Error('the demo logins need the sign-in pool');
     await addUser(trx, identity, tenantId, {
       email: `${p.local}@${spec.domain}`,
       displayName: p.name,
@@ -623,7 +630,7 @@ async function seedTenantData(
   await seedStock(trx, tenantId, company.id, staff, places);
   await ensureDemoLoaners(trx, tenantId);
   const licenses = await ensureDemoLicenses(trx, tenantId, spec.name, secretBox);
-  await ensureDemoWebhooks(trx, tenantId, secretBox);
+  if (opts.webhooks !== false) await ensureDemoWebhooks(trx, tenantId, secretBox);
 
   return { seeded: true, licenses };
 }

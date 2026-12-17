@@ -212,9 +212,20 @@ export async function purgeExpiredRecords(
   const { rows: tenants } = await client.query(
     `select tenant_id::text as id from identity.tenant_directory order by tenant_id`,
   );
-  // One transaction per organisation and batch for its four tables (most organisations have nothing to delete:
+  // One transaction per organisation and batch for its five tables (most organisations have nothing to delete:
   // one round trip of statements each, not one transaction per table).
   const perTenant: Array<{ table: string; cutoff: Date; sql: string; withTenant?: boolean }> = [
+    // M6-MOBL-03 (ED-95): a phone push of an old notification (push.receipts deletes them after 7 days; one left
+    // behind, for example while PUSH_ENABLED was switched off, would hold its notification)
+    {
+      table: 'app.push_message',
+      cutoff: cut.notification!,
+      sql: `delete from app.push_message where id in (
+              select m.id from app.push_message m
+               where m.created_at < $1
+                  or m.notification_id in (select n.id from app.notification n where n.created_at < $1)
+               limit $2)`,
+    },
     {
       table: 'app.notification_delivery',
       cutoff: cut.notification!,

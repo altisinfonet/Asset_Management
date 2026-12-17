@@ -23,7 +23,7 @@ Guidelines checked on **2026-12-03** (sources at the end). Guideline numbers cha
 
 | # | Requirement (store, rule) | Status | Evidence (file) | Who / next step |
 |---|---|---|---|---|
-| 1 | Demo account for review (Apple 2.1(a); Play "App access" sign-in details) | **M6** | A Cloud demo tenant with a non-expiring, no-MFA reviewer account is M6-MOBL-01; the review notes also need a printed sample label QR (the server address is built into the app since 0.6.1: no setup QR or address to enter) | Claude builds M6-MOBL-01; founder enters the credentials in App Store Connect and Play Console (F-24) |
+| 1 | Demo account for review (Apple 2.1(a); Play "App access" sign-in details) | **Fixed** (0.8.5, M6-MOBL-01, ED-95) / **Founder** (create it on Cloud, enter the notes) | `cli demo:review-tenant` creates the App Review demo organisation (fake data, Pro) and its reviewer login (never expires, no two-step verification, limited as in section 6); `--sheet` prints the label QR sheet (the server address is built into the app since 0.6.1: no setup QR or address to enter); a nightly reset. The notes to paste are in section 6 | Founder: run it on Cloud, paste the notes and the printed password into App Store Connect and Play Console (F-24) |
 | 2 | Account deletion in the app (Apple 5.1.1(v); Play account-deletion policy, in-app path **and** a web link) | **Fixed** (0.6.5, ED-80) / **Founder** (text, URL) | **In the app:** Me > **Delete my account** starts and completes the deletion inside the app (password, plus the authenticator code when enrolled; `src/screens/DeleteAccountSheet.tsx`); Apple asks that deletion is not only a deactivation: the account is switched off at once and its personal data erased 7 days later by the server (ED-62's erasure; the person can cancel from the email meanwhile, which Apple allows for a short grace). **On the web:** Account > Security > Delete my account... **Public web link** (Play): `/delete-account` of the web app, no sign-in, says how to delete (app, web, email), what is deleted and kept, and the timing; Me > About > **Deleting your account** opens it (`expo.extra.links.deleteAccount`, else `<server>/delete-account`). The only Administrator of an organisation is refused with the way out | Founder: the lawyer's text (F-11, F-31), the final page on the marketing site (`assettrack.com/delete-account`, F-03) and the support mailbox (F-27); then set `expo.extra.links.deleteAccount`, the Play Console's "Delete account URL" and the Data safety answer "users can request that data is deleted" with that URL. Review notes: "Me > Delete my account" |
 | 3 | Privacy policy URL in the store listing **and** inside the app (Apple 5.1.1(i); Play privacy policy: public, no login, not a PDF) | **Fixed** (in-app link) / **Founder** (text) | Me > About > Privacy policy opens `expo.extra.links.privacy` (`apps/mobile/app.json`, `src/screens/MeScreen.tsx`); until it is set the row says "Not published yet" | Founder: the policy text with the lawyer (F-11, India DPDP Act F-31), published at a public HTTPS URL on the product domain (F-03); then one line in `app.json` |
 | 4 | Support URL / contact (Apple 1.5; Play contact details) | **Fixed** (in-app link) / **Founder** (page) | Me > About > Help and support opens `expo.extra.links.support`; until set it says "Ask your organisation's administrator" | Founder: support@ mailbox and a support page (F-27), then one line in `app.json` |
@@ -69,14 +69,15 @@ What leaves the phone, and why. The app has no analytics, advertising or crash-r
 | App version (`X-App-Version`) | The server, in its logs | Log retention | With the request | Compatibility (ED-56) |
 | Scan-to-result timings | **Memory only on the phone**, never sent; wiped at sign-out | No | No | Not collected |
 | Theme, accent, dismissed update banner | Phone only | Until changed | No | Not collected |
+| Expo push token (only when the person turns Me > Notifications on this phone on; 0.8.5, ED-95) | The server (encrypted), and with each notification to Expo's push service, then Apple or Google | Until the setting is off, the sign-in ends or the app is uninstalled | Yes (the login's phone) | App functionality (notifications) |
 
 **Apple App Privacy (draft).** Data used to track you: none. Data linked to you: Contact Info (Name, Email Address),
-Identifiers (User ID, Device ID), User Content (Photos or Videos, Other User Content), all for **App Functionality**.
+Identifiers (User ID, Device ID; the Expo push token counts as a device identifier when notifications are on), User Content (Photos or Videos, Other User Content), all for **App Functionality**.
 Diagnostics: not collected (no crash or performance SDK; server logs are the organisation's operational records; check
 with the lawyer whether IP address in the audit log needs a line).
 
 **Google Play Data safety (draft).** Collected, not shared, encrypted in transit (HTTPS: yes): Personal info (Name,
-Email address, User IDs), Photos and videos (Photos), Device or other IDs, App activity (Other user-generated content).
+Email address, User IDs), Photos and videos (Photos), Device or other IDs (including the push token when notifications are on), App activity (Other user-generated content). The notification texts sent through Expo, Apple and Google carry no personal data (generic text and ids); the lawyer to confirm whether that is "shared".
 Purposes: App functionality, Account management, Security. Optional or required: required for sign-in; photos
 optional. Deletion: "users can request that data is deleted" with the URL of row 2.
 
@@ -132,3 +133,82 @@ Not confirmed from an official page on 2026-12-03 (check at submission): whether
 policy apply to accounts an organisation creates; whether Play organisation accounts are exempt from the 12-tester
 closed test; the exact required iPhone screenshot set (6.9" vs 6.1"); Apple's icon page (1024 x 1024 without alpha is
 the long-standing rule).
+
+## 6. App Review: the demo organisation and the reviewer notes (M6-MOBL-01, ED-95)
+
+Apple (Guideline 2.1, "provide a demo account") and Google Play ("App access": sign-in details for every restricted
+part) review the app signed in. They get a permanent organisation of made-up data on the Cloud service, the **App
+Review demo organisation**, and one login in it.
+
+### 6.1 Creating it, the password, the sheet and the reset
+
+Run on the Cloud server (the api container, with the api's environment: `DATABASE_URL`, `IDENTITY_DATABASE_URL`,
+`RETENTION_DATABASE_URL`, `MASTER_KEY_FILE`, the storage settings):
+
+```sh
+node dist/cli/main.js demo:review-tenant --slug app-review --sheet /tmp/app-review-sheet.pdf
+```
+
+- **Creates** (or, when it exists, checks and completes) the organisation `app-review` ("Asset Tracker Demo", Pro,
+  country US, time zone UTC, English) and the login `app-review@app-review.example` (`--email` to choose another
+  address; use a mailbox you own if Apple should be able to receive the reset mail, it never needs to).
+- **The password** is generated (`Review-` and 20 random characters) and **printed once**; only its hash is stored. It
+  is never in this file or the repository. Running the command again keeps it; `--new-password` makes a new one (and
+  ends the sign-ins made with the old one), for example after the store notes leaked or a reviewer changed it.
+- **The demo data** is the demo seed (fake names only, all email addresses under `.example`): 200 assets with labels
+  in the demo sites and rooms, people and departments, custody with loans due and overdue, repairs, accessories and consumables, a
+  loaner pool of ten Chromebooks with five loans, 13 software licences with seats, and one **open stocktake** of the
+  first site with a third already counted. No webhooks, no API keys, no other logins.
+- **`--sheet <file.pdf>`** writes the reviewer sheet (A4): the sign-in steps without the password, a QR of the web
+  sign-in page and six asset labels (QR) to scan with the app. Their label codes are derived from the slug, so a sheet
+  printed once stays valid after every reset. Attach it to the review notes as a picture or print it for a demo.
+- **`--reset`** puts the demo data back: everything the reviewer changed is deleted (as the retention role, in one
+  statement, under the organisation's own row-level security) and the demo data written again; the organisation, the
+  login, its password and its notification choices stay. A reset is idempotent (two in a row leave the same rows).
+- **Nightly reset**: set `APP_REVIEW_NIGHTLY_RESET=true` and `APP_REVIEW_TENANT_SLUG=app-review` on the **scheduler**
+  (it also needs `RETENTION_DATABASE_URL`; with `IDENTITY_DATABASE_URL` it also unlocks the login after failed
+  attempts). It resets at 03:00 UTC.
+- **Safety**: the organisation is marked `settings.app_review = true` and only the command sets it. A slug that belongs
+  to any other organisation is refused ("not the App Review demo organisation: nothing was changed"); a typo can never
+  wipe a customer.
+
+### 6.2 What the reviewer's account can and cannot do
+
+The login has the built-in **Asset manager** role, organisation-wide, and the organisation's sign-in rules are
+relaxed for it:
+
+| Can | Cannot |
+| --- | --- |
+| Everything of the app: scan, asset cards, check out and in, transfers, loans and the loaner pool, repairs, photos, quick create, stocktakes, licences, the retry queue | See or change anything of another organisation (row-level security, as for every account) |
+| The web app's asset, people, locations, stock, reports and labels screens | Invite, change or remove users, roles, API keys, webhooks or integrations (not in the role) |
+| Me > Delete my account (Apple tests it): it works as for any account; the next reset (or the command) brings the login back | See or change the plan, billing, payments or invoices; the organisation's settings or data export (not in the role) |
+| Change its own password (a reset does not change it back: run the command with `--new-password` and update the notes) | Turn on two-step verification (`403`: the next reviewer could not sign in) |
+| | Create or join another organisation (Create an organisation answers `403`) |
+| | Be asked for two-step verification: the organisation's MFA policy never applies to it |
+
+The login **never expires** (no password expiry exists; a phone sign-in lasts 90 days and the reviewer simply signs
+in again). A locked login (too many wrong passwords) is unlocked by the nightly reset or by running the command.
+
+### 6.3 Notes to paste
+
+**App Store Connect** (App Review Information > Sign-in required: user name and password; Notes):
+
+> Asset Tracker is a business app for an organisation's IT staff; accounts are created by the organisation's
+> administrator, so the app has no sign-up. Please use the demo organisation:
+> 1. Open the app and tap Sign in. Email: `app-review@app-review.example`. Password: (the one in the password field).
+>    No second step is asked.
+> 2. The Home tab shows the organisation's assets, loans and alerts. Tap Scan and point the camera at one of the QR
+>    labels in the attached picture to open an asset; from the asset card you can check it out to a person, check it
+>    in, log a repair or add a photo.
+> 3. Loaners: lend a Chromebook from the pool. Stocktakes: open "Monthly count" and scan labels.
+> 4. Me > Delete my account deletes the account (password asked); Me > About links the privacy policy.
+> 5. Me > Notifications on this phone turns on notifications (the system prompt is shown only then).
+> The data is made up and put back every night.
+
+**Google Play Console** (App content > App access > "All or some functionality is restricted" > Add instructions):
+the same email and password, and: "Sign in with these credentials on the first screen. No other steps, no
+two-step verification, no location or other requirement. Scan the QR codes in the attached instructions to open
+assets."
+
+Attach the reviewer sheet's labels as an image where the form allows it (App Store Connect: an attachment to the notes).
+

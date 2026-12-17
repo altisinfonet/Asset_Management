@@ -468,3 +468,40 @@ ED-84 lists nine questions, each built as recommended: Asia/Kolkata for existing
 zone for a new one; 08:00 local, fixed; days start at local midnight; a change applies at once; a person's zone only
 changes how times are shown; the operator console keeps the operator's browser zone; billing dates stay as recorded;
 CSV with the offset, XLSX in local time, the full data export in UTC. Tell us if any should be different.
+
+## Phone notifications and the App Review demo organisation (0.8.5)
+
+Notifications on the phone (M6-MOBL-03) and the organisation for the stores' reviewers (M6-MOBL-01; ED-95; user guide
+[29](../guides/29-phone-notifications.md), [store-readiness.md section 6](../engineering/store-readiness.md)). About 30
+minutes, after the Expo account exists (FOUNDER-TODO section 3).
+
+- Written for **version 0.8.5** (unreleased). Before release (AUDIT B.123) the whole API suite ran directly and through
+  PgBouncer, with the push suite against a fake of Expo's push service and the App Review suite. A real notification
+  on a real phone was **not** tested: it needs a development or store build (Expo Go on Android cannot receive remote
+  notifications since SDK 53) with the EAS project id.
+- Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0910 runs by itself). Set
+  `PUSH_ENABLED=true` on the api and the worker for N1-N8.
+
+| Date | Tester | Phone (build) |
+| ---- | ------ | ------------- |
+|      |        |               |
+
+| #   | Do this | Expected | OK / Not OK |
+| --- | ------- | -------- | ----------- |
+| N1  | Phone (development or store build), signed in: **Me** | **Notifications on this phone** is off, with a sentence on what it sends; no permission was asked at start | |
+| N2  | Turn it on | The phone asks for permission once; allowed, the setting stays on | |
+| N3  | Web, as another user: check out an asset to the phone's user | Within a minute the phone shows a notification with a generic title and "Open Asset Tracker to see it." (no asset or person name) | |
+| N4  | Tap the notification | The app opens on that asset's card | |
+| N5  | Web, the phone's user: user menu > **Notifications**; in the **Phone** column turn off "Asset assigned to you", repeat N3 | No notification on the phone; the bell in the web still shows it | |
+| N6  | Phone: **Sign out**, repeat N3 for the same user | No notification on that phone | |
+| N7  | Sign in again and turn the setting on; web **Security**: sign the phone out | No notification after the next N3 | |
+| N8  | Turn the setting off in **Me** | No notification after the next N3 | |
+| N9  | Server: `node dist/cli/main.js demo:review-tenant --sheet /tmp/review.pdf` | Prints the reviewer's email and a password once; the PDF has the steps and seven QR codes | |
+| N10 | Sign in on the phone with the reviewer's login | No MFA step; Home shows the demo organisation's assets; scanning a label of the sheet opens its asset | |
+| N11 | Web as the reviewer: **Settings > Billing**, invite a user, **Create an organisation** | Refused or not offered | |
+| N12 | Run the command again with `--reset` | The same password works; the data is back to the demo data | |
+
+### Founder decisions to take (ED-95)
+
+Push defaults (on for what needs attention soon, off for reports and digests), Expo as the push service and the
+reviewer's role (Asset manager) were built as recommended in ED-95. Tell us if any should be different.

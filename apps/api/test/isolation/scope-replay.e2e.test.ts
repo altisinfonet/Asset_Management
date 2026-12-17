@@ -1290,6 +1290,10 @@ describe.skipIf(!dbEnabled)(
       'post /v1/auth/logout': "principal-scoped: the caller's own session",
       'get /v1/auth/sessions': "principal-scoped: the caller's own sessions",
       'delete /v1/auth/sessions': "principal-scoped: the caller's own sessions",
+      // M6-MOBL-03 (ED-95): the phone's push token belongs to the caller's own sign-in (test/push)
+      'get /v1/auth/push-device': "principal-scoped: the caller's own sign-in",
+      'put /v1/auth/push-device': "principal-scoped: the caller's own sign-in",
+      'delete /v1/auth/push-device': "principal-scoped: the caller's own sign-in",
       'delete /v1/auth/mfa': "principal-scoped: the caller's own factor",
       'post /v1/auth/mfa/enrol': "principal-scoped: the caller's own factor",
       'post /v1/auth/mfa/enrol/confirm': "principal-scoped: the caller's own factor",

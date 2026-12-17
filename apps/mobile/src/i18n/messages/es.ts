@@ -147,6 +147,22 @@ export const es: Catalogue = {
       switch: 'Cambiar',
       switchHint: 'Abre sus otras organizaciones',
     },
+    push: {
+      title: 'Notificaciones en este teléfono',
+      explain:
+        'Reciba una notificación en este teléfono de lo que requiere su atención pronto: un activo prestado a usted, un préstamo que vence o está vencido, un archivo bloqueado. Elija cuáles en Configuración de notificaciones en la web (la columna Teléfono). Desactivado hasta que lo active; entonces el teléfono pide su permiso.',
+      channel: 'Asset Tracker',
+      on: 'Activado. Puede desactivarlo aquí en cualquier momento.',
+      denied:
+        'Las notificaciones de Asset Tracker están bloqueadas en la configuración de este teléfono. Permítalas allí y vuelva a activar esta opción.',
+      failed: 'No pudimos activar las notificaciones. Compruebe la conexión e inténtelo de nuevo.',
+      unsupported: {
+        expoGo:
+          'No disponible en Expo Go en Android. Las notificaciones funcionan en la aplicación de la tienda.',
+        noProject: 'No disponible en esta versión de prueba de la aplicación.',
+        platform: 'Solo disponible en un teléfono.',
+      },
+    },
     timeZone: {
       title: 'Zona horaria',
       openHint: 'Abre Zona horaria',

@@ -5,6 +5,7 @@ import { problem } from '../platform/index.js';
 import { IdentityDb } from '../identity/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
 import { TenancyService, type Tx } from '../tenancy/index.js';
+import { AppReviewPolicy } from '../app-review/policy.js';
 import { loadMfaPolicy, lowerEmail, mfaRequired } from './access-data.js';
 import type { AuthContext, ClientInfo } from './auth-context.js';
 import { AuthMailer } from './auth-mailer.service.js';
@@ -54,6 +55,8 @@ export class AccountSecurityService {
    * somebody else's choosing to the login. A wrong one is `403 reauth-failed`, counted like a failed sign-in.
    */
   async startEnrolment(auth: AuthContext, body: MfaEnrolStartBody, client: ClientInfo) {
+    // M6-MOBL-01 (ED-95): the App Review demo account stays usable by the next reviewer
+    await new AppReviewPolicy(this.tenancy).assertAllowed(auth, 'mfa-enrolment');
     if (auth.mfaEnrolmentRequired) {
       if (body?.password === undefined) {
         throw problem.validation(

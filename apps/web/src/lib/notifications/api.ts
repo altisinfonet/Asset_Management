@@ -66,13 +66,17 @@ export const notificationsApi = {
     return (data as S['NotificationReadAllResult']).updated;
   },
   async preferences(): Promise<NotificationPreference[]> {
-    const { data } = await http().GET('/v1/notification-preferences');
-    return (data as S['NotificationPreferenceList']).data;
+    return (await this.preferenceList()).data;
   },
-  /** Choose in-app and email delivery of one type; omitted fields keep their value. */
+  /** The preferences and whether phone notifications exist on this server (the Phone column, ED-95). */
+  async preferenceList(): Promise<S['NotificationPreferenceList']> {
+    const { data } = await http().GET('/v1/notification-preferences');
+    return data as S['NotificationPreferenceList'];
+  },
+  /** Choose in-app, email and phone delivery of one type; omitted fields keep their value. */
   async savePreference(
     type: string,
-    body: { in_app?: boolean; email?: EmailMode },
+    body: { in_app?: boolean; email?: EmailMode; push?: boolean },
   ): Promise<NotificationPreference> {
     const { data } = await http().PUT('/v1/notification-preferences/{type}', {
       params: { path: { type } },

@@ -499,6 +499,54 @@ export const QUEUES = {
     expireInSeconds: 15 * MINUTE,
     dedupeSeconds: 50 * MINUTE,
   },
+  // ---- M6-MOBL-03 push notifications on the phone (ED-95) ---------------------------------------
+  /**
+   * Sends the waiting push messages of an organisation through Expo's push service (batches of 100), queued by the
+   * notifier in the transaction that created the notification. Waits on the network with no transaction open
+   * (`ownTransactions`); a batch Expo could not take is tried again by the message's own backoff.
+   */
+  'push.send': {
+    name: 'push.send',
+    tenantScoped: true,
+    ownTransactions: true,
+    priorityClass: 'interactive',
+    runsIn: 'worker',
+    retryLimit: 2,
+    retryDelay: 30,
+    expireInSeconds: 5 * MINUTE,
+  },
+  /**
+   * Every 15 minutes per organisation: Expo's receipts of the sent pushes (a phone that is gone is removed), old rows
+   * cleaned, lost sends queued again.
+   */
+  'push.receipts': {
+    name: 'push.receipts',
+    tenantScoped: true,
+    ownTransactions: true,
+    priorityClass: 'scheduled',
+    runsIn: 'worker',
+    retryLimit: 1,
+    retryDelay: 60,
+    expireInSeconds: 5 * MINUTE,
+    dedupeSeconds: 10 * MINUTE,
+  },
+  // ---- M6-MOBL-01 the App Review demo organisation (ED-95) ---------------------------------------
+  /**
+   * Every night (03:00 UTC) when `APP_REVIEW_NIGHTLY_RESET=true`: the App Review demo organisation
+   * (`APP_REVIEW_TENANT_SLUG`) is put back to its demo data. A system job of the scheduler role: the wipe runs as the
+   * retention role (`RETENTION_DATABASE_URL`), the demo data is written as the runtime role in the organisation's own
+   * tenant transaction. The reviewer's login and password are kept.
+   */
+  'app_review.reset': {
+    name: 'app_review.reset',
+    tenantScoped: false,
+    priorityClass: 'scheduled',
+    runsIn: 'scheduler',
+    retryLimit: 2,
+    retryDelay: 300,
+    expireInSeconds: 15 * MINUTE,
+    dedupeSeconds: 50 * MINUTE,
+  },
   /**
    * M6-TOPS-02 (ED-94): once a day, the organisation lifecycle: the last notice to the Administrators of a cancelled
    * organisation `ORGANISATION_PURGE_NOTICE_DAYS` (7) before its purge, then the purge of the cancelled organisations

@@ -151,6 +151,22 @@ export const fr = {
       switch: 'Changer',
       switchHint: 'Affiche vos autres organisations',
     },
+    push: {
+      title: 'Notifications sur ce téléphone',
+      explain:
+        "Recevez une notification sur ce téléphone pour ce qui vous attend bientôt : un bien qui vous est attribué, un prêt à rendre ou en retard, un fichier bloqué. Choisissez lesquelles dans Paramètres des notifications sur le web (la colonne Téléphone). Désactivé tant que vous ne l'activez pas ; le téléphone demande alors son autorisation.",
+      channel: 'Asset Tracker',
+      on: 'Activé. Vous pouvez le désactiver ici à tout moment.',
+      denied:
+        "Les notifications d'Asset Tracker sont bloquées dans les réglages de ce téléphone. Autorisez-les, puis réactivez cette option.",
+      failed: "Impossible d'activer les notifications. Vérifiez la connexion et réessayez.",
+      unsupported: {
+        expoGo:
+          "Indisponible dans Expo Go sur Android. Les notifications fonctionnent dans l'application de la boutique.",
+        noProject: "Indisponible dans cette version de test de l'application.",
+        platform: 'Disponible uniquement sur un téléphone.',
+      },
+    },
     timeZone: {
       title: 'Fuseau horaire',
       openHint: 'Ouvre Fuseau horaire',

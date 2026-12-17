@@ -94,6 +94,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       // the flush is driven by the test (a long interval keeps the timer out of the way)
       ({ app } = await startApp({
         OPERATOR_DATABASE_URL: env.operatorUrl!,
+        USAGE_RECORDING: 'true',
         USAGE_FLUSH_SECONDS: '600',
       }));
       tenancy = newTenancy();

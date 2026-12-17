@@ -1369,6 +1369,9 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     // M6-TOPS-06 follow-up (ED-83): the Contact support messages, from their control-plane copy (test/operator)
     'get /v1/operator/support-requests':
       'operator console (ED-58, ED-83): no tenant credential is accepted, control-plane rows only (test/operator)',
+    // M6-TOPS-03 (ED-96): one organisation's usage counts (test/operator/usage)
+    'get /v1/operator/organisations/:id/usage':
+      'operator console (ED-58, ED-96): no tenant credential is accepted, control-plane counts only (test/operator/usage)',
     'get /v1/signup': 'pre-tenant: public sign-up status, no tenant data (ED-78)',
     'post /v1/signup':
       'pre-tenant: public sign-up, no tenant credential or id (ED-78, test/signup)',
@@ -2550,12 +2553,22 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       'operator console audit log: no operator acts on the tenants of this file',
     'identity.tenant_overview':
       'operator console snapshot: taken only when an operator lists organisations',
+    // M6-TOPS-03 (ED-96): usage counts are written only where recording is on (test/operator/usage)
+    'identity.tenant_usage_hourly': 'usage counts: recording is off in these apps',
+    'identity.tenant_usage_daily': 'usage counts: rolled up from hourly rows only',
+    'identity.tenant_usage_summary': 'usage summary: computed from hourly rows only',
   };
   /**
    * Listed above, but another file may give A a row meanwhile: listing organisations (in parallel test
    * files sharing the database) counts every organisation not counted yet, these fixtures' included.
    */
-  const MAY_GAIN_ROWS_OF_A = new Set(['identity.tenant_overview']);
+  const MAY_GAIN_ROWS_OF_A = new Set([
+    'identity.tenant_overview',
+    // a summary or rollup run by another file covers every organisation with counts
+    'identity.tenant_usage_hourly',
+    'identity.tenant_usage_daily',
+    'identity.tenant_usage_summary',
+  ]);
 
   // the probe reads each table's truth as the owner (ADMIN_DATABASE_URL); without it the test is skipped
   it.skipIf(!env.adminUrl)(

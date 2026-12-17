@@ -201,7 +201,13 @@ export const ORGANISATION_SORTS = [
 ] as const;
 
 /** M6-TOPS-03 (ED-96): the usage filter of the organisation list. */
-export const USAGE_FILTERS = ['server_errors', 'client_errors', 'throttled', 'active', 'idle'] as const;
+export const USAGE_FILTERS = [
+  'server_errors',
+  'client_errors',
+  'throttled',
+  'active',
+  'idle',
+] as const;
 
 /** `GET /v1/operator/organisations` (0.6.7, founder 2026-12-11): search, filters, sort, pages. */
 export const organisationListQuery = z
@@ -239,8 +245,9 @@ export const organisationListQuery = z
 export type OrganisationListQuery = z.output<typeof organisationListQuery>;
 
 /** `GET /v1/operator/organisations/{id}/usage` (M6-TOPS-03, ED-96). */
-export const organisationUsageQuery = z
-  .object({ range: z.enum(['24h', '7d', '30d', '90d', '13m']).default('7d') });
+export const organisationUsageQuery = z.object({
+  range: z.enum(['24h', '7d', '30d', '90d', '13m']).default('7d'),
+});
 export type OrganisationUsageQuery = z.output<typeof organisationUsageQuery>;
 
 /** `GET /v1/operator/support-requests` (M6-TOPS-06 follow-up, ED-83): filters and pages, newest first. */

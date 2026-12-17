@@ -388,6 +388,34 @@ of the console is). To look into the organisation's data about a message, start 
 API: `GET /v1/operator/support-requests` (`organisation_id`, `category` as a comma list, `from`, `to`, `cursor`,
 `limit`).
 
+## 7b. Usage (M6-TOPS-03, ED-96; unreleased, in 0.8.5)
+
+**Usage** (in the console's menu, before Support requests) shows which organisations use the service most or get the
+most errors. Without an organisation it lists the **busiest organisations**: **Period** (last 24 hours or 7 days)
+and **Rank by** (requests, server errors or slowest p95), with requests, server errors (5xx, with their share),
+client errors (4xx), too many requests (429) and p95 per organisation; organisations without a request in the
+period are left out. A name opens that organisation's usage.
+
+An organisation's usage (also **Actions > Usage** on Organisations, or the Usage column's link): **Period** last 24
+hours, 7 days (by hour), 30 days, 90 days or 13 months (by day; UTC hours and days); tiles with requests, server
+errors and their rate, client errors, 429s, average and p95 time, import runs and exports (with failures); charts of
+requests, errors (5xx and 4xx) and p95 (arrow keys read each point; **Show the numbers** shows them as a table); the
+**slowest routes** (the 10 route patterns that took the most time; never a URL with ids); **background jobs** per
+queue (completed, failed attempts, skipped); and the size now (active assets, users, stored files). Opening it is
+written to the operator audit log (**Viewed usage of an organisation**).
+
+On **Organisations**: the **Usage (24 h)** column (requests, 5xx and 429 when there are any; sortable, the busiest
+first), and the **Usage (24 h)** filter: server errors, client errors, too many requests, active (a request in 24
+hours), idle for 7 days.
+
+How fresh: each server adds its counts every minute; the list's column, sort and filter come from a summary
+recomputed every 5 minutes. Hours are kept 30 days, days 13 months. What is counted and the switches
+(`USAGE_RECORDING`, `USAGE_FLUSH_SECONDS`, `USAGE_METRICS_TOP_N`): [monitoring.md](monitoring.md) section 3a.
+
+API: `GET /v1/operator/organisations/{id}/usage?range=7d`; on `GET /v1/operator/organisations` the `usage` filter,
+the `usage` summary of each item and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`,
+`p95_7d`.
+
 ## 8. Troubleshooting
 
 | Symptom                                                         | Cause and fix                                                                                     |

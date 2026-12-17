@@ -173,6 +173,7 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | `identity.auth_throttle` | Sign-in counters keyed by a hash of the email and/or the IP; deleted after 3 days |
 | Server request logs | JSON lines to standard output (pino): time, method, URL (secrets in the path masked), status, **client IP address and headers including the user agent** (authorisation, cookies and signatures redacted), request id, organisation id, user id. Retention depends on where the logs are kept (Coolify/Docker on the server, or the log service, planned: Grafana Cloud); **not configured yet** |
 | Metrics and traces | Counts and timings; optional OpenTelemetry traces carry ids, no names or emails |
+| Usage per organisation (`identity.tenant_usage_hourly`, `tenant_usage_daily`, `tenant_usage_summary`; since 0.8.5, ED-96) | Not personal data: per organisation id and UTC hour or day, counts of requests by route pattern (`GET /v1/assets/:id`, never the URL or query) and status class, durations, background jobs per queue. No IP address, user, email or user agent. Hours kept **30 days**, days **13 months** (hourly `usage.rollup`); read by our operators (each opening of an organisation's usage is in the operator audit log); deleted with the organisation (section 4.3) |
 | Error tracking | **Not integrated in the code yet.** Planned: GlitchTip, self-hosted on our server (plan decision 35) |
 
 ### N. Our staff (operator console)
@@ -223,6 +224,7 @@ organisation's records.
 | Ended sign-ups | 30 days after ending | swept by about 1 in 100 new sign-ups (F-2) |
 | Deleted files | soon after deletion | `attachment.purge` |
 | Outgoing mail content | when sent | cleared in `mail_outbox` |
+| Usage counts per organisation (no personal data) | hours 30 days, days 13 months | `usage.rollup` (hourly) |
 
 ### 4.2 Erasure of one person (`person:erase`, or 7 days after "Delete my account")
 

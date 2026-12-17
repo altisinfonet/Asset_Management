@@ -10,9 +10,17 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.5) - Security hardening
+## Unreleased (in 0.8.5) - Security hardening, usage per organisation
 
-369 operations (none added). No contract change.
+370 operations (one added). All changes are additive.
+
+- **Added:** `GET /v1/operator/organisations/{id}/usage` (operator console only): one organisation's usage over
+  `range` `24h`, `7d` (default), `30d`, `90d` or `13m`: totals, a series by hour or day, the 10 slowest route
+  patterns, jobs per queue, import and export runs and its size; audited as `operator.organisation.usage_viewed` (a new
+  value of `OperatorAuditEvent.action`).
+- **Added:** `GET /v1/operator/organisations`: an optional `usage` object on each item (24 h and 7 d requests, 4xx,
+  5xx, 429 and p95), the `usage` filter (`server_errors`, `client_errors`, `throttled`, `active`, `idle`; a comma
+  list) and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`, `p95_7d` (each with `-`).
 
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to

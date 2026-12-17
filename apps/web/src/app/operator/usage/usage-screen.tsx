@@ -61,11 +61,14 @@ export function OperatorUsageScreen() {
     const base = routes.operatorUsage();
     router.replace(address ? `${base}?${address}` : base, { scroll: false });
   }, [address, router]);
-  // a link to another organisation of this page (the address changes, the component stays)
+  // a link to another organisation of this page (the address changes, the component stays): the view follows
+  // it, adjusted while rendering (no effect)
   const fromAddress = params.toString();
-  useEffect(() => {
+  const [seenAddress, setSeenAddress] = useState(fromAddress);
+  if (seenAddress !== fromAddress) {
+    setSeenAddress(fromAddress);
     setView(usageViewFromParams(new URLSearchParams(fromAddress)));
-  }, [fromAddress]);
+  }
 
   const update = (patch: Partial<UsageView>) => setView((v) => ({ ...v, ...patch }));
   return view.organisation ? (
@@ -97,14 +100,16 @@ function TopOrganisations({
 }) {
   const { t, formatNumber } = useI18n();
   const fail = useFail();
-  const [rows, setRows] = useState<OperatorOrganisation[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const p = 'operatorUsage.top';
+  // the rows of the query they answer: another query shows the loading state until its answer
+  const key = `${view.by}|${view.window}|${reload}`;
+  const [result, setResult] = useState<{ key: string; rows: OperatorOrganisation[] } | null>(null);
+  const rows = result?.key === key ? result.rows : null;
 
   useEffect(() => {
     const controller = new AbortController();
-    setRows(null);
     operatorApi
       .organisationList(
         { limit: TOP_LIMIT, sort: topSort(view.by, view.window) },
@@ -112,14 +117,17 @@ function TopOrganisations({
       )
       .then((page) => {
         // an organisation without a request in the period is not "busy"
-        setRows(page.data.filter((o) => windowOf(o.usage, view.window).requests > 0));
+        setResult({
+          key,
+          rows: page.data.filter((o) => windowOf(o.usage, view.window).requests > 0),
+        });
         setFailed(false);
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) fail(err, setFailed);
       });
     return () => controller.abort();
-  }, [view.by, view.window, reload, fail]);
+  }, [key, view.by, view.window, fail]);
 
   const ms = useCallback(
     (v: number | null) =>
@@ -287,29 +295,31 @@ function OrganisationUsage({
 }) {
   const { t, formatNumber, formatDate, formatDateTime, locale } = useI18n();
   const fail = useFail();
-  const [data, setData] = useState<OperatorUsage | null>(null);
   const [failed, setFailed] = useState(false);
-  const [missing, setMissing] = useState(false);
   const [reload, setReload] = useState(0);
   const d = 'operatorUsage.detail';
+  // the answer of the query it belongs to (the usage, or "not found"); another query loads first
+  const key = `${view.organisation}|${view.range}|${reload}`;
+  const [result, setResult] = useState<{ key: string; data: OperatorUsage | null } | null>(null);
+  const current = result?.key === key ? result : null;
+  const data = current?.data ?? null;
+  const missing = !!current && current.data === null;
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
-    setMissing(false);
     operatorUsageApi
       .organisation(view.organisation, view.range, controller.signal)
       .then((u) => {
-        setData(u);
+        setResult({ key, data: u });
         setFailed(false);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        if (toOperatorError(err).status === 404) setMissing(true);
+        if (toOperatorError(err).status === 404) setResult({ key, data: null });
         else fail(err, setFailed);
       });
     return () => controller.abort();
-  }, [view.organisation, view.range, reload, fail]);
+  }, [key, view.organisation, view.range, fail]);
 
   const n = (v: number) => formatNumber(v);
   const axis = (v: number) => formatNumber(v, { notation: v >= 10_000 ? 'compact' : 'standard' });

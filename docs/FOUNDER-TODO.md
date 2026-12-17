@@ -145,6 +145,13 @@ The lawyer and the pictures take the longest.
       website drafts and the code disagree, and the questions for the lawyer and for you (its section 8). With it in
       `docs/legal/`: the data inventory, the subprocessor list, a Security page draft, the incident-response plan and
       the support process (all drafts for the lawyer).
+      **0.8.5 (AUDIT B.121, ED-93):** the product gaps F-1 to F-3 and F-6 to F-9 are fixed with retention periods that
+      are only PROPOSALS (sessions 90 days after they end, security log 12 months, operator audit 24, notifications 12,
+      support messages 24, sign-ups 30 days, request logs 30 days). Ask the lawyer to confirm them (brief section 7
+      question 6), whether existing accounts must accept the Terms again (question 14) and whether the device cookie of
+      the New sign-in email needs consent (question 15); answer the brief's section 8 questions 9 and 10. When the
+      Terms change, set `LEGAL_TERMS_VERSION` to the new date. When the server is set up, keep request logs 30 days at
+      most ([runbook](engineering/runbooks/request-log-retention.md)).
 - [ ] **Data protection, India DPDP Act** with the lawyer (F-31): our role, the privacy notice, breach reporting,
       the grievance contact, how long data is kept. The facts are in
       [docs/legal/data-inventory.md](legal/data-inventory.md) and

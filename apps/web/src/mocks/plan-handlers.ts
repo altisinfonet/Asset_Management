@@ -2027,6 +2027,13 @@ export const planHandlers: HttpHandler[] = [
         message: 'This password has appeared in a data breach. Choose another one.',
         code: 'breached',
       });
+    // 0.8.5 (F-6): the Terms of Service and the Privacy policy must be accepted
+    if (body.accept_terms !== true)
+      errors.push({
+        pointer: '/accept_terms',
+        message: 'Agree to the Terms of Service and the Privacy policy to sign up.',
+        code: 'invalid',
+      });
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
     if (email === MOCK_SIGNUP_TOO_MANY) {
       return problem(429, 'too-many-requests', 'Too many requests', {

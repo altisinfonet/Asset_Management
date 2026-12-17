@@ -141,7 +141,7 @@ C.headers = {
   RateLimitReset: { description: 'Seconds until the window resets.', schema: int() },
   RetryAfter: { description: 'Seconds to wait before retrying.', schema: int() },
   IdempotentReplayed: { description: '`true` when the response is a replay of an earlier request with the same Idempotency-Key.', schema: bool() },
-  SetCookie: { description: 'Session cookie `__Host-at_session`.', schema: str() },
+  SetCookie: { description: 'Session cookie `__Host-at_session` (a sign-in may also set the device cookie `__Host-at_device`, ED-93).', schema: str() },
   AppMinVersion: { description: 'Oldest mobile app version the server serves (`a.b.c`); only on responses to requests that sent `X-App-Version` (ED-56).', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
   AppLatestVersion: { description: 'Newest mobile app release the server knows of; only with `X-App-Min-Version` and only when configured (ED-56).', schema: str({ pattern: '^\\d+\\.\\d+\\.\\d+$' }) },
 };
@@ -1476,14 +1476,14 @@ function crud({ tag, base, name, plural, singular, permBase, readPerm, writePerm
 // ---------------------------------------------------------------- AUTH
 addOp('/v1/auth/login', 'post', {
   tag: 'Auth', id: 'login', summary: 'Sign in with email and password', anon: true, mutate: true, idem: 'none', conflict: false,
-  description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password.',
+  description: 'Creates a server-side session and sets the `__Host-at_session` cookie. If the account has MFA the response is `mfa_required` and no session is created until `POST /v1/auth/mfa/verify`. Throttled per email and per IP. **A sign-up not finished yet** (ED-78, 2026-12-09): only when no login matches the email and password, the newest sign-up of the email that still waits (not expired, not finished) is checked with the same password check; when it matches the answer is `signup_verification_required` (confirm the email first: the link of the mail) or `signup_organisation_required` (the "Create your organisation" step and a 30-minute `signup.token` for it), and no session is created. Sign-up switched off, an organisation named (`tenant_slug` or its hostname), a wrong password, an expired sign-up or no sign-up: the same `401 invalid-credentials`, at the same cost and counted by the same lockout as any wrong password. **New sign-in email** (0.8.5, ED-93): a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.',
   problems: { 401: { codes: ['invalid-credentials'], text: 'Wrong email or password (same answer for an unknown account, and for a sign-up with a wrong password or one that expired).' }, 403: { codes: ['tenant-inactive', 'forbidden'], text: 'The password was right, but the organisation is suspended or being deleted (`tenant-inactive`, detail "This workspace is not active. Contact your administrator."), or the hostname names another organisation (`forbidden`).' }, 429: THROTTLED },
   body: jsonBody(S('LoginRequest'), true, { email: 'alice@example.org', password: 'correct horse battery staple' }),
   success: { 200: { description: 'Authenticated, or a next step is required.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
 });
 addOp('/v1/auth/mfa/verify', 'post', {
   tag: 'Auth', id: 'verifyMfa', summary: 'Complete an MFA challenge', anon: true, mutate: true, idem: 'none', conflict: false,
-  description: 'Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code).',
+  description: 'Exchanges a pending MFA challenge for a session (TOTP, WebAuthn/passkey or a one-time recovery code). **New sign-in email** (0.8.5, ED-93): after the second factor, a sign-in from a browser not seen for the login in the last 90 days (its device cookie `__Host-at_device`, set by the first sign-in of a browser: a random id, 400 days, `HttpOnly`) mails the person "New sign-in" (time, browser and system; no IP address, no place); not for the first sign-ins of an account, at most 3 such mails a person an hour.',
   problems: { 401: { codes: ['mfa-invalid-code', 'mfa-challenge-expired'], text: 'The code is wrong (also: a TOTP code replayed inside its window) or the challenge is gone.' }, 429: THROTTLED },
   body: jsonBody(S('MfaVerifyRequest')),
   success: { 200: { description: 'Session created.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
@@ -1756,6 +1756,18 @@ addOp('/v1/people/{id}/link-user', 'delete', {
   success: { 200: okResp(200, 'Unlinked. The person (`user_id` null); `ETag` is its new version.', S('Person'), { etag: true }) },
 });
 // [M2-USR-03] END
+// [0.8.5 F-8] BEGIN - an Administrator erases a person without a login
+S_.PersonErasureScheduled = obj({
+  status: en(['scheduled'], { description: 'The erasure is queued; the scheduler erases the person within moments.' }),
+  requested_at: dt({ description: 'When the erasure was asked for (the first request, when asked again).' }),
+}, ['status', 'requested_at'], { description: 'An erasure on its way. The person then reads "Erased person": every personal field is emptied, the person is archived and inactive; custody, history, stocktakes, repairs and the audit log stay.' });
+addOp('/v1/people/{id}/erase', 'post', {
+  tag: 'People', id: 'erasePerson', summary: 'Erase a person without a login (DPDP / GDPR erasure)', perm: 'organisation:manage', params: [ID], ifMatchOptional: true,
+  description: '[0.8.5, lawyer brief F-8] An Administrator erases a person who has **no login** (a student, a contractor): the same erasure as our command line `person:erase` (ED-62), run by the scheduler as the retention role within moments. Deleted: the files attached to the person, every full data export of the organisation (each contains the person), the copies of the person\'s address in the organisation\'s sign-up records. Emptied: name ("Erased person"), first and last name, email, phone, employee number, department text, job title and notes; the person becomes inactive and archived. Kept: what the person had, custody, history, stocktakes, repairs, stock movements and the audit log (with its old values until its retention ends). Audited as `person.erasure_requested` (who asked) and `person.erased` (done). Asking again while the erasure waits answers the same `202`. Never with an API key or in a support session (`403`). `409 conflict`: the person has a login (delete the account in Users: the person is erased 7 days later), is already erased, or a full data export is being made. It cannot be undone.',
+  problems: { 409: { codes: ['conflict', 'idempotency-key-in-flight'], text: 'The person has a login, is already erased, or a full data export is being made.' } },
+  success: { 202: okResp(202, 'The erasure is queued.', S('PersonErasureScheduled'), { replay: false }) },
+});
+// [0.8.5 F-8] END
 // [DEPT] BEGIN - departments (ED-17)
 crud({
   tag: 'Departments', base: 'departments', name: 'Department', plural: 'Departments', singular: 'department', readPerm: 'department:read', writePerm: 'department:manage',
@@ -4909,7 +4921,8 @@ S_.Me.required.push('mfa_policy');
     password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'The password policy of the sign-in applies (`GET /v1/auth/password-policy`).' }),
     form_token: str({ minLength: 10, maxLength: 1000, description: 'From `GET /v1/signup`.' }),
     website: str({ maxLength: 200, description: 'Leave empty. A field people never see: a form that fills it is taken as a robot\'s (answered the same, nothing sent).' }),
-  }, ['display_name', 'email', 'password', 'form_token'], { additionalProperties: false, description: 'Your own details only: the organisation comes in the second step, after the email is verified.' });
+    accept_terms: bool({ const: true, description: '[0.8.5, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept with the sign-up and on the login it creates or joins (exported with the organisation\'s data, Users file).' }),
+  }, ['display_name', 'email', 'password', 'form_token', 'accept_terms'], { additionalProperties: false, description: 'Your own details only: the organisation comes in the second step, after the email is verified.' });
   S_.SignupAccepted = obj({
     status: en(['verification_sent']),
     email: str({ format: 'email' }),
@@ -4964,8 +4977,8 @@ S_.Me.required.push('mfa_policy');
   addOp('/v1/signup', 'post', {
     tag: 'Sign-up', id: 'signUp', summary: 'Sign up with your own details (the email is verified first)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
     description: 'Public (M6-TOPS-01, ED-78). The first step: your name, email and password. Nothing is created yet: the request waits until the email is verified, and a link (valid 48 hours) goes to the address; the link opens the second step (`POST /v1/signup/verify`). Signing up again with the same email while a request waits only sends a new link: it never replaces the password or the name (2026-12-09: anybody can send this form with any email; the password is used only once the holder of the link confirmed it). The answer is always `202` with the same body (it never tells whether the address has an account). Robots: a filled `website` field, or a form sent back within 3 seconds of `GET /v1/signup` or after a day, is answered the same and nothing is sent. Limits per day: sign-ups and mails per email and per address (`429`). The password policy applies (`422` at `/password`).',
-    body: jsonBody(S('SignupRequest'), true, { display_name: 'Ana Silva', email: 'ana.silva@example.org', password: 'correct horse battery staple', form_token: 'ft_example_only_1733736600000_0f3c2a', website: '' }),
-    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'A field is missing or wrong; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`).' }, 429: SIGNUP_429 },
+    body: jsonBody(S('SignupRequest'), true, { display_name: 'Ana Silva', email: 'ana.silva@example.org', password: 'correct horse battery staple', form_token: 'ft_example_only_1733736600000_0f3c2a', website: '', accept_terms: true }),
+    problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: SIGNUP_403, 422: { codes: ['validation'], text: 'A field is missing or wrong; the Terms of Service and Privacy policy not accepted at `/accept_terms`; a rejected password at `/password` (`too-short`, `too-long`, `repetitive`, `breached`).' }, 429: SIGNUP_429 },
     success: { 202: okResp(202, 'A verification link was mailed (if the address may sign up).', S('SignupAccepted'), { replay: false }) },
   });
   addOp('/v1/signup/resend', 'post', {
@@ -5724,7 +5737,7 @@ S_.Me.required.push('mfa_policy');
     'operator.login', 'operator.logout',
     'operator.organisation.create', 'operator.organisation.resend_invitation', 'operator.organisation.suspend', 'operator.organisation.reactivate',
     'operator.organisation.api_limit_set',
-    'operator.organisation.purged', 'operator.person.erased', 'operator.retention.partitions_dropped', 'operator.retention.audit_purged',
+    'operator.organisation.purged', 'operator.person.erased', 'operator.retention.partitions_dropped', 'operator.retention.audit_purged', 'operator.retention.records_purged',
     'operator.organisation.plan_set', 'operator.signup.free_approved', 'operator.organisation.contract_reminder', 'operator.organisation.plan_lapsed',
     'operator.organisation.plan_checkout', 'operator.organisation.plan_payment',
     'operator.billing.unfinished_signup_swept', 'operator.billing.unfinished_signup_resolved',
@@ -5735,7 +5748,7 @@ S_.Me.required.push('mfa_policy');
   ];
   const auditAction = S_.OperatorAuditEvent.properties.action;
   auditAction.enum = ACTIONS;
-  auditAction.description += ' Also `operator.organisation.api_limit_set` (an organisation\'s API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation\'s audit log deleted, ED-73), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first.';
+  auditAction.description += ' Also `operator.organisation.api_limit_set` (an organisation\'s API rate limit set by the CLI, ED-75), `operator.retention.audit_purged` (expired entries of an organisation\'s audit log deleted, ED-73), `operator.retention.records_purged` (records past their retention period deleted: ended sessions, security events, operator audit, notifications, Contact support messages, sign-ups; the table, the number and the cutoff, ED-93), `operator.billing.unfinished_signup_swept` and `operator.billing.unfinished_signup_resolved` (a paid but unfinished sign-up found by the scheduler, its refund marked by an operator, ED-81). A new action is added to this enum first.';
   Object.assign(S_.OperatorAuditEvent.properties, {
     user_agent: nstr({ description: 'The browser of the operator (null for the scheduler, the CLI and Razorpay).' }),
     request_id: nstr({ description: 'The `X-Request-Id` of the request that wrote the entry.' }),

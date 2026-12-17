@@ -28,6 +28,7 @@ import type { LoginBody, MeUpdateBody, MfaVerifyBody } from './auth.schemas.js';
 import { MfaService } from './mfa.service.js';
 import { type MobileAuthRequest, mobileAuthRequestSchema } from './mobile-auth.schemas.js';
 import { MobileTokenService } from './mobile-token.service.js';
+import { NewDeviceService } from './new-device.service.js';
 import { PasswordService } from './password.service.js';
 import { locationScopeFor } from './policy.service.js';
 import { authProblem } from './problems.js';
@@ -56,6 +57,8 @@ export interface AuthResult<T> {
   body: T;
   /** `Set-Cookie` header value to send. */
   cookie?: string;
+  /** ED-93: a second `Set-Cookie`, the browser's new device cookie (its first sign-in). */
+  deviceCookie?: string;
 }
 
 /**
@@ -91,6 +94,7 @@ export class AuthService {
     private readonly controlPlane: ControlPlaneService,
     private readonly signupResume: SignupResumeHook,
     private readonly supportSessions: SupportSessionService,
+    private readonly newDevice: NewDeviceService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -276,6 +280,9 @@ export class AuthService {
           entityId: user.id,
           meta: { method: 'password', session_id: sessionId },
         });
+        // ED-93: a browser not seen for this login in 90 days mails "New sign-in"
+        const device = this.newDevice.browser(client);
+        const mailNew = await this.newDevice.shouldMail(chosen.tenantId, user.id, device.key);
         const session = await this.identityDb.tx((itx) =>
           this.sessions.create(itx, {
             id: sessionId,
@@ -284,9 +291,19 @@ export class AuthService {
             mfaVerified: false,
             ip: client.ip,
             userAgent: client.userAgent,
+            deviceKey: device.key,
+            newLoginMailed: mailNew,
           }),
         );
-        return { kind: 'ok' as const, session, user: updated, grants };
+        if (mailNew) {
+          await this.newDevice.mail(trx, {
+            to: user.email,
+            displayName: user.display_name,
+            at: new Date(),
+            userAgent: client.userAgent,
+          });
+        }
+        return { kind: 'ok' as const, session, user: updated, grants, device };
       },
     );
 
@@ -315,6 +332,7 @@ export class AuthService {
         user: userDto(outcome.user, outcome.grants),
       },
       cookie: this.sessions.cookieFor(outcome.session.token, outcome.session.absoluteExpiresAt),
+      ...(outcome.device.setCookie ? { deviceCookie: outcome.device.setCookie } : {}),
     };
   }
 
@@ -517,6 +535,9 @@ export class AuthService {
           entityId: user.id,
           meta: { method: 'password+mfa', mfa_method: body.method, session_id: sessionId },
         });
+        // ED-93: after the second factor, a browser not seen for this login in 90 days mails "New sign-in"
+        const device = this.newDevice.browser(client);
+        const mailNew = await this.newDevice.shouldMail(user.tenantId, user.id, device.key);
         const session = await this.identityDb.tx((itx) =>
           this.sessions.create(itx, {
             id: sessionId,
@@ -525,9 +546,19 @@ export class AuthService {
             mfaVerified: true,
             ip: client.ip,
             userAgent: client.userAgent,
+            deviceKey: device.key,
+            newLoginMailed: mailNew,
           }),
         );
-        return { kind: 'ok' as const, session, user: updated, grants };
+        if (mailNew) {
+          await this.newDevice.mail(trx, {
+            to: account.email,
+            displayName: account.display_name,
+            at: new Date(),
+            userAgent: client.userAgent,
+          });
+        }
+        return { kind: 'ok' as const, session, user: updated, grants, device };
       },
     );
 
@@ -557,6 +588,7 @@ export class AuthService {
         user: userDto(outcome.user, outcome.grants),
       },
       cookie: this.sessions.cookieFor(outcome.session.token, outcome.session.absoluteExpiresAt),
+      ...(outcome.device.setCookie ? { deviceCookie: outcome.device.setCookie } : {}),
     };
   }
 
@@ -1122,6 +1154,8 @@ export class AuthService {
       | { tenantId: string; invitationId: string; passwordHash: string; displayName: string },
     client: ClientInfo,
     signIn: boolean,
+    /** 0.8.5 (lawyer brief F-6): the Terms of Service and Privacy policy the sign-up accepted (copied to the login). */
+    terms?: { acceptedAt: Date; version: string } | null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
     let d: Awaited<ReturnType<AuthService['resolveInvitation']>>;
     if ('invitationToken' in input) {
@@ -1148,6 +1182,7 @@ export class AuthService {
       client,
       'signup',
       signIn,
+      terms ?? null,
     );
   }
 
@@ -1158,6 +1193,7 @@ export class AuthService {
     client: ClientInfo,
     method: 'invitation' | 'signup',
     signIn = true,
+    terms: { acceptedAt: Date; version: string } | null = null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
     const body = { display_name: displayName };
     const tenantId = d.found.tenantId;
@@ -1172,7 +1208,12 @@ export class AuthService {
         if (claimed.count === 0) throw authProblem.invitationNotFound();
         const user = await trx.user_account.update({
           where: { id: d.user.id },
-          data: { status: 'active', display_name: body.display_name, last_login_at: new Date() },
+          data: {
+            status: 'active',
+            display_name: body.display_name,
+            last_login_at: new Date(),
+            ...(terms ? { terms_accepted_at: terms.acceptedAt, terms_version: terms.version } : {}),
+          },
         });
         const grants = await loadGrants(trx, user.id);
         const sessionId = this.sessions.newId();

@@ -4207,7 +4207,8 @@
         "organisation_purged": "Daten einer Organisation gelöscht",
         "person_erased": "Person gelöscht",
         "retention_partitions_dropped": "Alte Audit-Partitionen entfernt",
-        "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht"
+        "retention_audit_purged": "Abgelaufene Audit-Einträge gelöscht",
+        "retention_records_purged": "Abgelaufene Datensätze gelöscht (Sitzungen, Ereignisse, Benachrichtigungen)"
       },
       "actionGroups": {
         "access": "Anmeldung",
@@ -6441,6 +6442,8 @@
     "closedTitle": "Registrierung ist geschlossen",
     "closed": "Die Registrierung ist geschlossen. Bitten Sie uns, Ihre Organisation anzulegen.",
     "loadFailed": "Das Registrierungsformular konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",
+    "acceptTerms": "Ich stimme den {terms} und der {privacy} zu",
+    "acceptTermsRequired": "Stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu, um sich zu registrieren.",
     "linkPassword": {
       "title": "Passwort eingeben",
       "description": "Ihre E-Mail-Adresse {email} ist bestätigt. Geben Sie zum Schutz Ihres Kontos das Passwort ein, das Sie bei der Registrierung gewählt haben.",
@@ -7036,6 +7039,10 @@
       "admin": "Sie sind Administrator: Sie gewähren und widerrufen den Supportzugriff in den Einstellungen.",
       "openSettings": "Einstellungen > Supportzugriff öffnen",
       "notAdmin": "Nur ein Administrator kann ihn gewähren: Wenn der Support darum bittet, wenden Sie sich an Ihren Administrator."
+    },
+    "legal": {
+      "title": "Bedingungen und Datenschutz",
+      "text": "Die Bedingungen, denen Sie zugestimmt haben, und wie wir mit personenbezogenen Daten umgehen, auf unserer Website."
     }
   },
   "timeZone": {
@@ -7223,5 +7230,32 @@
     "numberDecimals_one": "Verwenden Sie höchstens {count} Nachkommastelle.",
     "numberDecimals_other": "Verwenden Sie höchstens {count} Nachkommastellen.",
     "numberNoDecimals": "Geben Sie eine ganze Zahl ein."
+  },
+  "legal": {
+    "terms": "Nutzungsbedingungen",
+    "privacy": "Datenschutzerklärung",
+    "newTab": "(öffnet in einem neuen Tab)",
+    "menuItem": "Bedingungen und Datenschutz"
+  },
+  "personErase": {
+    "action": "Löschen",
+    "title": "{name} löschen?",
+    "description": "Das Löschen entfernt die personenbezogenen Daten dieser Person endgültig, zum Beispiel auf ihren Wunsch. Es dauert einige Minuten.",
+    "removedTitle": "Entfernt",
+    "removed": {
+      "details": "Name, E-Mail, Telefon, Personalnummer, Stellenbezeichnung und Notizen",
+      "photo": "Das Foto und die angehängten Dateien",
+      "exports": "Die vollständigen Datenexporte der Organisation, die die Person enthalten"
+    },
+    "keptTitle": "Behalten, ohne Namen",
+    "kept": {
+      "record": "Der Datensatz, angezeigt als „Gelöschte Person“, mit den Assets, die er noch hält",
+      "history": "Der Asset-Verlauf und das Audit-Protokoll, die „Gelöschte Person“ zeigen"
+    },
+    "final": "Dies kann nicht rückgängig gemacht werden. Eine Person mit Anmeldung wird gelöscht, indem ihr Konto unter Einstellungen > Benutzer gelöscht wird.",
+    "confirm": "Mir ist bewusst, dass die personenbezogenen Daten von {name} endgültig gelöscht werden",
+    "submit": "Person löschen",
+    "scheduled": "{name} wird gelöscht",
+    "scheduledDetail": "Die personenbezogenen Daten werden in einigen Minuten entfernt."
   }
 }

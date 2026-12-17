@@ -138,6 +138,25 @@ roles**.
 | You cannot see **Link to a login**                           | Only Administrators may link. Ask one.                                                                                 |
 | The linked person was renamed unexpectedly                   | Renaming a login account renames the linked person. Rename it back from the person's page, or change the login's name. |
 | You want to remove a person who has a login                  | A person with a login cannot be archived. Unlink or deactivate the login first.                                        |
+| **Erase** says the person has a login                         | A person with a login is erased by deleting their account: **Settings** > **Users and roles**, **...** > **Delete account**. |
+| **Erase** says a full data export is being made               | Wait until the export on **Settings** > **Data export** has finished, then erase again.                                |
+
+## Erase a person without a login (their personal data, for good)
+
+Since 0.8.5, when someone without a login (for example a student, a contractor or a former employee) asks you to delete
+their personal data, an **Administrator** can erase them. Archiving only hides a person; erasing removes their data.
+
+1. Open the person under **People**.
+2. Press **Erase** (at the top, next to **Edit** and **Archive**). Only Administrators see it, and only for a person
+   without a login.
+3. The dialog says what is **removed** (their name, email, phone, employee number, job title and notes; their photo and
+   the files attached to them; the organisation's full data exports that contain them) and what is **kept, without
+   their name** (the record, shown as "Erased person", with any assets it still holds; the asset history and the audit
+   log).
+4. Tick **I understand that the personal data of ... is erased for good** and press **Erase person**.
+
+The page says the person is being erased; it happens within a few minutes. It cannot be undone. The audit log records
+who asked and when it was done. Devices still checked out stay with "Erased person": check them in as usual.
 
 ## One email in several organisations: Switch organisation
 
@@ -268,6 +287,17 @@ code. A browser or phone that signed in with the password only can never be used
 verification. The person gets an email; if they did not turn it on themselves, somebody else knows their password:
 an Administrator resets their two-step verification (Settings > Users and roles, **...** > **Reset two-step
 verification**), then the person sets a new password with **Forgot password?** and turns it on again.
+
+### The "New sign-in" email (since 0.8.5)
+
+When someone signs in to your account from a browser or a phone that has not signed in to it in the last 90 days, you
+get an email **New sign-in to your account** with the time and the device (the phone's name, or the browser and
+system), in your language. It is not sent for the very first sign-in of a new account, and at most 3 times an hour. If
+it was not you, press **This wasn't me: secure my account** in the email: it opens **Account** > **Security**, where you
+change your password, sign out everywhere and turn on two-step verification.
+
+The browser is recognised by a small cookie that only says "this browser signed in before" (it holds a random value and
+nothing about you); clearing your cookies makes the next sign-in count as a new device.
 
 Changing the password does **not** revoke the person's API keys: revoke them in **Settings** > **API keys** if you think
 the password was known to somebody else ([API keys](19-api-keys.md)).

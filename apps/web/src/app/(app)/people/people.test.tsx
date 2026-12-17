@@ -205,6 +205,43 @@ describe('PersonView', () => {
     expect(await screen.findByText(/deactivated\./)).toBeVisible();
   });
 
+  it('0.8.5 (F-8): an Administrator erases a person without a login after confirming; not one with a login', async () => {
+    const people = (await peopleApi.list({ limit: 200 })).data;
+    const noLogin = people.find((p) => !p.user_id && p.email)!;
+    const withLogin = people.find((p) => p.user_id)!;
+    const user = userEvent.setup();
+    window.history.pushState({}, '', `/people/view/?id=${withLogin.id}`);
+    const { unmount } = renderApp(<PersonView />, { workflows: true });
+    await screen.findByTestId('person-name');
+    expect(screen.queryByRole('button', { name: 'Erase' })).not.toBeInTheDocument();
+    unmount();
+
+    window.history.pushState({}, '', `/people/view/?id=${noLogin.id}`);
+    const { container } = renderApp(<PersonView />, { workflows: true });
+    await user.click(await screen.findByRole('button', { name: 'Erase' }));
+    const dialog = await screen.findByRole('dialog', { name: `Erase ${noLogin.display_name}?` });
+    expect(within(dialog).getByTestId('person-erase-details')).toHaveTextContent(/Erased person/);
+    await expectNoA11yViolations(container);
+    const submit = within(dialog).getByRole('button', { name: 'Erase person' });
+    expect(submit).toBeDisabled();
+    await user.click(within(dialog).getByRole('checkbox', { name: /erased for good/ }));
+    await user.click(submit);
+    expect(await screen.findByText(`${noLogin.display_name} is being erased`)).toBeVisible();
+    expect((await peopleApi.get(noLogin.id)).value).toMatchObject({
+      display_name: 'Erased person',
+      email: null,
+    });
+  });
+
+  it('a Manager does not see Erase', async () => {
+    seedSession(MOCK_ACCOUNTS.manager);
+    const noLogin = (await peopleApi.list({ limit: 200 })).data.find((p) => !p.user_id)!;
+    window.history.pushState({}, '', `/people/view/?id=${noLogin.id}`);
+    renderApp(<PersonView />, { workflows: true });
+    await screen.findByTestId('person-name');
+    expect(screen.queryByRole('button', { name: 'Erase' })).not.toBeInTheDocument();
+  });
+
   it('shows the not-found screen for an unknown person', async () => {
     window.history.pushState({}, '', '/people/view/?id=0190a6b2-0011-7000-8000-000000009999');
     renderApp(<PersonView />, { workflows: true });

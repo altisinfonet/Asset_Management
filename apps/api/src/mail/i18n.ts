@@ -62,7 +62,8 @@ export const en: Catalogue = {
   'auth.new-login.detail.location': 'Approximate location: {location}',
   'auth.new-login.warning':
     'If this was you, no action is needed. If not, change your password and review your active sessions.',
-  'auth.new-login.cta': 'Review active sessions',
+  'auth.new-login.device.browser-on-os': '{browser} on {os}',
+  'auth.new-login.cta.not-me': "This wasn't me: secure my account",
 
   'auth.account-deletion.subject': 'Your {product} account in {tenantName} is being deleted',
   'auth.account-deletion.preheader': 'Your personal data will be erased on {eraseOn}.',

@@ -6423,6 +6423,50 @@ section 6b (DIO-01..07).
 - **Verification:** documentation only (no code, no migration); `pnpm format:check` clean (`/docs` is outside
   Prettier's scope); every relative link in the six files resolves.
 
+### B.121 Privacy fixes from the lawyer's pack: retention periods, Terms acceptance, erasure from the web app, the New sign-in email - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (founder): fix the product gaps F-1, F-2, F-3, F-6, F-7, F-8 and F-9 of
+  [lawyer-brief.md](legal/lawyer-brief.md), each claim checked in the code first; periods as proposals for the lawyer.
+- **Checked before changing:** every F-item held at `647f585b`: no expiry for `identity.session`, `security_event`,
+  `operator_session`, `operator_audit`, `app.notification`, `app.support_request`; the sign-up sweep was the 1 % inline
+  call in `SignupService.signUp`; `person-erasure.ts` never touched `tenant_plan.signup_email`; `auth.new-login` had a
+  template and no caller; no Administrator route to erase a person; `POST /v1/signup` had no acceptance field. No
+  legal hold exists in the code; invoices and credit notes are never deleted (unchanged).
+- **Built** (ED-93, migration 0880, expand-only, FORCE RLS on the new tenant table `app.person_erasure`):
+  `retention/record-retention.ts` (daily in the partition job and `cli retention:run`, as `app_retention`, batched,
+  each batch audited as `operator.retention.records_purged`, idempotent; the operator audit's purge, erasure and
+  billing rows kept); the scheduled sign-up sweep (secrets cleared a day after expiry, rows after 30 days; the inline
+  sweep removed); `accept_terms` on sign-up (422 without it; time and `LEGAL_TERMS_VERSION` on the sign-up and the
+  login; in the data export); the web sign-up checkbox and the Terms/Privacy links (sign-in page, Help, account menu);
+  `POST /v1/people/{id}/erase` and the person page's Erase dialog (Administrators; the scheduler's
+  `person.erasure-requested` job and the hourly run erase with the `person:erase` code; refused for a login, an API
+  key, the operator-only cases); erasure clears `tenant_plan.signup_email`, `tenant_overview.owner_email`, the
+  sign-ups and organisation-less security events of the address; the New sign-in email (`new-device.service.ts`:
+  device cookie `__Host-at_device` or the phone's device id, hashed; 90 days; not the first sign-in or support
+  sessions; 3 an hour; mail texts in six languages). Request logs: [runbook](engineering/runbooks/request-log-retention.md).
+- **Also fixed:** `test/operator/support-requests.e2e.test.ts` replayed migration 0700's backfill over every
+  organisation of the shared database, re-copying the console copies of a person `support-request-erasure.e2e.test.ts`
+  had just erased (a race between files, 2 of 3 full runs here); the replay now covers its own organisation only.
+- **Verification** (fresh PostgreSQL 18, PgBouncer 1.26, Mailpit; compose project `atgaps`):
+  - migrations twice (second a no-op); `schema:lint` OK (0 violations, role audit OK); migration classifier OK (0880
+    expand, one index without CONCURRENTLY marked compatible); `db:pull` reproduces `schema.prisma`;
+  - contract: `gen.mjs`, `gen-api-md`, the api-client and `gen-dev-docs` in `--check` mode up to date (370
+    operations), `ui-api-parity` 338 actions, 0 problems; `i18n-check` 0 problems in every set; `rtl-check` clean;
+  - `pnpm turbo run lint typecheck test build --concurrency=2`: 32 of 32 tasks (api 1264 unit tests, web 1677, site
+    199); `pnpm format:check` clean;
+  - API e2e on a fresh database, direct: 131 files, 1362 of 1362 passed; through PgBouncer: 1362 of 1362 passed;
+    `assert-no-skips`: none skipped in either; the new `test/retention/privacy-gaps.e2e.test.ts` proves the periods (two batches of
+    two, kept actions, idempotent second run), the erase endpoint (403 API key and Viewer, 409 login, 404 other
+    organisation, 202 twice, the run, 409 after), that no text or JSON column of `app` or `identity` holds the erased
+    address outside the audit log and the billing tables, and the New sign-in email (none at the first sign-in or the
+    same browser, mailed for a new browser and a phone, the fourth in an hour not);
+  - web mock Playwright: 244 tests of the sign-up, sign-in, people, help, shell, accessibility, CSP, languages and RTL
+    specs passed (port 44090).
+- **Not verified:** the real Cloud log rotation (no server yet); the scheduler's job end to end in a running stack
+  (the job handler calls the same function the e2e test calls); a real phone (the mobile path is covered by the e2e
+  test through the API); the retention run's duration at scale (about 7 ms per organisation here: about 70 s a day at
+  10,000 organisations).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

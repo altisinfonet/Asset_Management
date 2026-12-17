@@ -4312,7 +4312,8 @@
         "organisation_purged": "Données d'une organisation supprimées",
         "person_erased": "Personne effacée",
         "retention_partitions_dropped": "Anciennes partitions d'audit supprimées",
-        "retention_audit_purged": "Entrées d'audit expirées supprimées"
+        "retention_audit_purged": "Entrées d'audit expirées supprimées",
+        "retention_records_purged": "Enregistrements expirés supprimés (sessions, événements, notifications)"
       },
       "actionGroups": {
         "access": "Connexion",
@@ -6595,6 +6596,8 @@
     "closedTitle": "Les inscriptions sont fermées",
     "closed": "Les inscriptions sont fermées. Demandez-nous de créer votre organisation.",
     "loadFailed": "Impossible de charger le formulaire d'inscription. Réessayez dans un instant.",
+    "acceptTerms": "J'accepte les {terms} et la {privacy}",
+    "acceptTermsRequired": "Acceptez les Conditions d'utilisation et la Politique de confidentialité pour vous inscrire.",
     "linkPassword": {
       "title": "Saisissez votre mot de passe",
       "description": "Votre e-mail {email} est confirmé. Pour protéger votre compte, saisissez le mot de passe choisi lors de votre inscription.",
@@ -7196,6 +7199,10 @@
       "admin": "Vous êtes administrateur : vous accordez et révoquez l'accès de l'assistance dans Paramètres.",
       "openSettings": "Ouvrir Paramètres > Accès de l'assistance",
       "notAdmin": "Seul un administrateur peut l'accorder : si l'assistance vous le demande, adressez-vous à votre administrateur."
+    },
+    "legal": {
+      "title": "Conditions et confidentialité",
+      "text": "Les conditions que vous avez acceptées et notre traitement des données personnelles, sur notre site web."
     }
   },
   "timeZone": {
@@ -7385,5 +7392,32 @@
     "numberDecimals_many": "Utilisez au plus {count} décimales.",
     "numberDecimals_other": "Utilisez au plus {count} décimales.",
     "numberNoDecimals": "Saisissez un nombre entier."
+  },
+  "legal": {
+    "terms": "Conditions d'utilisation",
+    "privacy": "Politique de confidentialité",
+    "newTab": "(s’ouvre dans un nouvel onglet)",
+    "menuItem": "Conditions et confidentialité"
+  },
+  "personErase": {
+    "action": "Effacer",
+    "title": "Effacer {name} ?",
+    "description": "L’effacement supprime définitivement les données personnelles de cette personne, par exemple à sa demande. Il s’effectue en quelques minutes.",
+    "removedTitle": "Supprimé",
+    "removed": {
+      "details": "Son nom, e-mail, téléphone, matricule, poste et notes",
+      "photo": "Sa photo et les fichiers joints",
+      "exports": "Les exports complets des données de l’organisation qui la contiennent"
+    },
+    "keptTitle": "Conservé, sans son nom",
+    "kept": {
+      "record": "La fiche, affichée « Personne effacée », avec les actifs qu’elle détient encore",
+      "history": "L’historique des actifs et le journal d’audit, qui affichent « Personne effacée »"
+    },
+    "final": "Cette action est irréversible. Une personne avec un identifiant est effacée en supprimant son compte dans Paramètres > Utilisateurs.",
+    "confirm": "Je comprends que les données personnelles de {name} sont effacées définitivement",
+    "submit": "Effacer la personne",
+    "scheduled": "{name} est en cours d’effacement",
+    "scheduledDetail": "Ses données personnelles sont supprimées dans quelques minutes."
   }
 }

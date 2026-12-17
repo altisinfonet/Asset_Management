@@ -13,6 +13,7 @@ import { type UserDto, userDto } from './auth.dto.js';
 import type { MobileAuthRequest, MobileTokenBody } from './mobile-auth.schemas.js';
 import { authProblem } from './problems.js';
 import { SecurityLogService } from './security-log.service.js';
+import { NewDeviceService } from './new-device.service.js';
 import { SessionService } from './session.service.js';
 import { ThrottleService } from './throttle.service.js';
 
@@ -95,6 +96,7 @@ export class MobileTokenService {
     private readonly throttle: ThrottleService,
     private readonly securityLog: SecurityLogService,
     private readonly controlPlane: ControlPlaneService,
+    private readonly newDevice: NewDeviceService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
@@ -352,8 +354,14 @@ export class MobileTokenService {
       async (trx) => {
         const user = await trx.user_account.findUnique({ where: { id: row.user_id } });
         if (!user || user.archived_at || user.status !== 'active') return null;
+        // ED-93: a phone not seen for this login in 90 days mails "New sign-in" (the code exists only after every
+        // factor checked out)
+        const deviceKey = this.newDevice.mobile(row.device_id);
+        const mailNew = await this.newDevice.shouldMail(row.tenant_id, row.user_id, deviceKey);
         const { session, pair } = await this.identity.tx(async (itx) => {
           const created = await this.sessions.createMobile(itx, {
+            deviceKey,
+            newLoginMailed: mailNew,
             tenantId: row.tenant_id,
             userId: row.user_id,
             mfaVerified: row.mfa_verified,
@@ -388,6 +396,21 @@ export class MobileTokenService {
             replaced_sessions: session.replaced,
           },
         });
+        if (mailNew) {
+          await this.newDevice.mail(trx, {
+            to: user.email,
+            displayName: user.display_name,
+            at: new Date(),
+            userAgent: null,
+            deviceName:
+              row.device_name ??
+              (row.device_platform === 'ios'
+                ? 'iPhone or iPad'
+                : row.device_platform === 'android'
+                  ? 'Android'
+                  : null),
+          });
+        }
         return { user, grants: await loadGrants(trx, user.id), session, pair };
       },
     );

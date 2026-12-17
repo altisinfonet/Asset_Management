@@ -56,6 +56,7 @@ export const OPERATOR_ACTION_GROUPS = {
     'operator.person.erased',
     'operator.retention.partitions_dropped',
     'operator.retention.audit_purged',
+    'operator.retention.records_purged',
   ],
 } as const satisfies Record<string, readonly OperatorAuditAction[]>;
 

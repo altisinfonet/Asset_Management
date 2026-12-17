@@ -338,6 +338,22 @@ describe.skipIf(!dbEnabled)(`wave-1 contract (live, ${mode})`, () => {
     await hit('unlinkPersonFromUser', 'DELETE', `/v1/people/${linkee.id}/link-user`, 409);
     await hit('unlinkPersonFromUser', 'DELETE', `/v1/people/${uuid()}/link-user`, 404);
 
+    // ---- 0.8.5 (F-8): an Administrator asks for the erasure of a person without a login
+    const erasee = await newPerson(t.admin);
+    await hit('erasePerson', 'POST', `/v1/people/${erasee.id}/erase`, 412, {
+      headers: ifMatch('W/"99"').headers,
+    });
+    await hit('erasePerson', 'POST', `/v1/people/${erasee.id}/erase`, 202);
+    await hit('erasePerson', 'POST', `/v1/people/${erasee.id}/erase`, 202);
+    const withLogin = (
+      (await t.admin.get('/v1/people?limit=200')).body.data as Array<{
+        id: string;
+        user_id: string | null;
+      }>
+    ).find((p) => p.user_id)!;
+    await hit('erasePerson', 'POST', `/v1/people/${withLogin.id}/erase`, 409);
+    await hit('erasePerson', 'POST', `/v1/people/${uuid()}/erase`, 404);
+
     // ---- clean up what the walk made (archive rules)
     await hit('archiveLocation', 'DELETE', `/v1/locations/${room3.body.id}`, 409, {
       headers: ifMatch('*').headers,

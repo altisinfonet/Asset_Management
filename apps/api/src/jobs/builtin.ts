@@ -2,7 +2,9 @@ import { ensurePartitions, withOwnerClient } from '../db/maintenance.js';
 import {
   dropExpiredPartitions,
   purgeExpiredAuditEntries,
+  purgeExpiredRecords,
   type PartitionRetention,
+  type RecordRetention,
 } from '../retention/index.js';
 import type { JobHandlerRegistry } from './registry.js';
 
@@ -23,10 +25,19 @@ export function registerBuiltinJobs(
     ownerDatabaseUrl?: string;
     retentionDatabaseUrl?: string;
     retention?: PartitionRetention;
+    /** 0.8.5 (ED-93): the retention periods of sessions, security log, operator audit, notifications, support, sign-ups. */
+    records?: RecordRetention;
     /** ED-81: the plan's grace after a contract end (which plan's audit maximum applies), `PLAN_GRACE_DAYS`. */
     planGraceDays?: number;
     /** ED-80: erases the deleted accounts whose grace has passed (bound to the retention pool), if configured. */
     eraseDueAccounts?: () => Promise<{ erased: unknown[]; refused: Array<{ reason: string }> }>;
+    /**
+     * 0.8.5 (lawyer brief F-8): erases the people an Administrator asked to erase (bound to the retention pool), all
+     * organisations or the one named by the api's wake-up job.
+     */
+    eraseRequestedPeople?: (
+      tenantId?: string,
+    ) => Promise<{ erased: unknown[]; refused: Array<{ reason: string }> }>;
   },
 ): void {
   registry.registerTenant('tenant.heartbeat', async (payload, ctx) => {
@@ -34,6 +45,7 @@ export function registerBuiltinJobs(
   });
 
   // M6-MOBL-02 (ED-80): the erasure of deleted accounts after their grace, as the retention role
+  // (0.8.5, F-8: the hourly run also erases the people whose erasure an Administrator asked for and that are left over)
   registry.registerSystem('account.deletion-erase', async (_payload, ctx) => {
     if (!options.eraseDueAccounts) {
       ctx.logger.info('account erasure skipped: no RETENTION_DATABASE_URL');
@@ -46,6 +58,31 @@ export function registerBuiltinJobs(
         'account erasure done',
       );
     }
+    if (options.eraseRequestedPeople) {
+      const people = await options.eraseRequestedPeople();
+      if (people.erased.length > 0 || people.refused.length > 0) {
+        ctx.logger.info(
+          { erased: people.erased.length, refused: people.refused.map((r) => r.reason) },
+          'requested person erasure done',
+        );
+      }
+    }
+  });
+
+  // 0.8.5 (lawyer brief F-8): the api wakes the scheduler as soon as an Administrator asked to erase a person
+  registry.registerSystem('person.erasure-requested', async (payload, ctx) => {
+    if (!options.eraseRequestedPeople) {
+      ctx.logger.info('person erasure skipped: no RETENTION_DATABASE_URL (the request waits)');
+      return;
+    }
+    const organisation = (payload as { organisation?: unknown }).organisation;
+    const { erased, refused } = await options.eraseRequestedPeople(
+      typeof organisation === 'string' ? organisation : undefined,
+    );
+    ctx.logger.info(
+      { erased: erased.length, refused: refused.map((r) => r.reason) },
+      'requested person erasure done',
+    );
   });
 
   registry.registerSystem('maintenance.partition-rotate', async (_payload, ctx) => {
@@ -89,5 +126,20 @@ export function registerBuiltinJobs(
       { organisations: purged.length, deleted: purged.reduce((n, p) => n + p.deleted, 0) },
       'audit retention done',
     );
+
+    // 0.8.5 (ED-93, lawyer brief F-1, F-2): then the records that had no end (sessions, security log, operator audit,
+    // notifications, Contact support messages, sign-ups)
+    if (options.records) {
+      const records = options.records;
+      const done = await withOwnerClient(
+        retentionUrl,
+        (client) => purgeExpiredRecords(client, records, { subject: 'scheduler' }),
+        'record-retention',
+      );
+      ctx.logger.info(
+        { deleted: done.deleted, signups_expired: done.signupsExpired },
+        'record retention done',
+      );
+    }
   });
 }

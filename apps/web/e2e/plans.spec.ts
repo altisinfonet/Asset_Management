@@ -700,6 +700,10 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
   test('from "Don\'t have an account? Sign up" to "Check your email"', async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByText("Don't have an account?")).toBeVisible();
+    // 0.8.5 (F-6): the Terms of Service and the Privacy policy below the sign-in card
+    await expect(
+      page.getByTestId('legal-links').getByRole('link', { name: /^Terms of Service/ }),
+    ).toHaveAttribute('href', /\/terms\/$/);
     await page.getByRole('link', { name: 'Sign up', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign up' })).toBeVisible();
     await expect(page.getByLabel(/^Organisation name/)).toHaveCount(0);
@@ -707,6 +711,12 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await page.getByLabel(/^Your name/).fill('Ana Silva');
     await page.getByLabel(/^Work email/).fill('ana.silva@example.org');
     await page.getByLabel(/^Password/).fill('a long enough passphrase');
+    // 0.8.5 (F-6): the Terms of Service and the Privacy policy must be accepted
+    await page.getByRole('button', { name: 'Sign up' }).click();
+    await expect(
+      page.getByText('Agree to the Terms of Service and the Privacy policy to sign up.'),
+    ).toBeVisible();
+    await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
     await page.getByRole('button', { name: 'Sign up' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await expect(page.getByText(/We sent a link to ana\.silva@example\.org/)).toBeVisible();

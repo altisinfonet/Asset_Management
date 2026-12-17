@@ -236,6 +236,7 @@ export const operatorMessages = {
         person_erased: 'Erased a person',
         retention_partitions_dropped: 'Dropped old audit partitions',
         retention_audit_purged: 'Deleted expired audit entries',
+        retention_records_purged: 'Deleted expired records (sessions, events, notifications)',
       },
       /** The action filter's groups. */
       actionGroups: {

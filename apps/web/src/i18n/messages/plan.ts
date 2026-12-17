@@ -393,6 +393,9 @@ export const planMessages = {
     closedTitle: 'Sign-up is closed',
     closed: 'Sign-up is closed. Ask us to create your organisation.',
     loadFailed: 'We could not load the sign-up form. Try again in a moment.',
+    /** 0.8.5 (lawyer brief F-6): a required checkbox; {terms} and {privacy} are the links. */
+    acceptTerms: 'I agree to the {terms} and the {privacy}',
+    acceptTermsRequired: 'Agree to the Terms of Service and the Privacy policy to sign up.',
     /** The link's step asks for the password chosen at sign-up before it is used (2026-12-09). */
     linkPassword: {
       title: 'Enter your password',

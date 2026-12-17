@@ -26,7 +26,7 @@ export default defineConfig({
     hookTimeout: 30_000,
     // The suite has its own pg-boss schema (see test/support/global-setup.ts), so a running compose
     // worker/scheduler (default schema `pgboss`) and the tests never compete for the same jobs.
-    // DB_POOL_MAX: a smaller pool per app than the production default of 10; a file never needs more
+    // DB_POOL_MAX: a smaller pool per app than the production default of 20; a file never needs more
     // than a handful of concurrent connections (the 40-request concurrency tests queue on the pool).
     env: { JOBS_SCHEMA: E2E_JOBS_SCHEMA, DB_POOL_MAX: '6' },
     globalSetup: ['./test/support/global-setup.ts'],

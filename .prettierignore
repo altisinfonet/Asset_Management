@@ -24,3 +24,5 @@ apps/docs/out-*
 apps/docs/public/guides
 apps/docs/public/downloads
 apps/docs/public/api-reference
+loadtest/results/raw
+loadtest/.state

@@ -128,6 +128,17 @@ export class ProblemFilter implements ExceptionFilter {
         fastifyStatus,
       );
     }
+    // Overload (M6-MON-04, AUDIT B.118): no database connection came free within the transaction's maxWait. The
+    // request did nothing, so it is safe to retry: 503 with Retry-After, not a 500 that reads like a bug.
+    if (isTransactionStartTimeout(exception)) {
+      return make(
+        'unavailable',
+        'The service is busy. Try again in a few seconds.',
+        undefined,
+        undefined,
+        { 'retry-after': '5' },
+      );
+    }
     // Safety net for constraint violations nobody translated into a domain error.
     const state = sqlStateOf(exception);
     if (state === '23505' || state === '23503') {
@@ -138,4 +149,19 @@ export class ProblemFilter implements ExceptionFilter {
       'An unexpected error occurred. Quote the request id when contacting support.',
     );
   }
+}
+
+/**
+ * Prisma's P2028 "Transaction API error: Unable to start a transaction in the given time": the pool had no connection
+ * free within `maxWait` (DEFAULT_TX_OPTIONS, 5 s), so the transaction never began. Other P2028 errors (a transaction
+ * already closed, one that timed out while running) are not this and stay 500.
+ */
+export function isTransactionStartTimeout(exception: unknown): boolean {
+  const e = exception as { code?: unknown; message?: unknown } | null;
+  return (
+    !!e &&
+    e.code === 'P2028' &&
+    typeof e.message === 'string' &&
+    e.message.includes('Unable to start a transaction in the given time')
+  );
 }

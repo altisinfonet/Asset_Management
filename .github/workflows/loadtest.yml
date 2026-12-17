@@ -1,0 +1,68 @@
+# Load-test smoke (M6-MON-04): on demand only, never on a pull request. The harness of loadtest/ in small (20
+# organisations, about 55,000 assets, the request mix at 30 requests a second for a minute, sign-ins next to reads)
+# against the production image on an imitated small server. It proves the load test still runs and catches a gross
+# regression; the capacity numbers come from the full run (loadtest/README.md, docs/engineering/capacity.md).
+name: Load test smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      rps:
+        description: Requests a second of the mix
+        default: '30'
+      duration:
+        description: Length of the mix (k6 duration)
+        default: '60s'
+
+concurrency:
+  group: loadtest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Load test smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: docker/setup-buildx-action@v4
+      - name: Build api image (runtime target)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: runtime
+          load: true
+          push: false
+          tags: atload-api:local
+          build-args: GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke
+        env:
+          # the runner has 4 CPUs: three for the imitated server, one for k6, mail and storage
+          VPS_CPUS: '0-2'
+          K6_CPUS: '3'
+          EXT_CPUS: '3'
+          SMOKE_RPS: ${{ inputs.rps }}
+          SMOKE_DURATION: ${{ inputs.duration }}
+        run: loadtest/smoke.sh
+      - name: Summary
+        if: always()
+        run: |
+          if ls loadtest/results/raw/*.json >/dev/null 2>&1; then
+            node loadtest/summarize.mjs >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: loadtest-smoke-${{ github.run_id }}
+          path: loadtest/results/raw/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -44,6 +44,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.5)
+
+### Added
+
+- **Load test and capacity model** (M6-MON-04, AUDIT B.118): `loadtest/` (k6, an imitated 4 vCPU / 8 GB server, 402
+  organisations and 1.8 million assets, the realistic request mix, sign-in bursts and floods) and
+  [engineering/capacity.md](engineering/capacity.md): one 4 vCPU / 8 GB server serves about 50 requests a second well
+  (about 250 organisations or 1 million assets); CPU breaks first; the pilot on 4 vCPU / 8 GB, the launch on 8 vCPU /
+  16 GB plus the standby. The on-demand CI workflow **Load test smoke** (`.github/workflows/loadtest.yml`).
+
+### Changed
+
+- The api's database pool is **20** connections by default (`DB_POOL_MAX`, was 10): with 10 the api queued while
+  PostgreSQL still had CPU left.
+- When the api cannot get a database connection in time it answers **`503` `unavailable` with `Retry-After: 5`**
+  instead of a `500`.
+
+---
+
 ## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 
 ### Added

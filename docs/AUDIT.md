@@ -6228,11 +6228,53 @@ section 6b (DIO-01..07).
   provider; the checkout load-failure text also names `cdn.paddle.com` and `buy.paddle.com`; the invoice card's
   subtitle no longer says "Our GST tax invoices" (Paddle's invoices are in the list too). Six languages each.
 
+### B.118 Load test and capacity model of one server (M6-MON-04) - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Built:** `loadtest/`: k6 1.3.0 in Docker (pinned by digest, released more than two weeks ago); an imitated Cloud
+  server (`loadtest/compose.loadtest.yml`: PostgreSQL 18, PgBouncer 1.26 in transaction mode, the production api,
+  worker, scheduler and ClamAV pinned to the same 4 CPUs with memory limits adding up to about 8 GB; own compose
+  project `atload` and ports 42000-42099); a seed of 402 organisations and 1,809,420 assets (4.5 GB) through the demo
+  seed's code path, with tiers of 400,000, 25,000, 2,500 and about 200 assets; the realistic request mix (scan, detail,
+  list, search, filter, dashboard, check-out/check-in, reports, CSV export, public prices, sign-ins) at a fixed arrival
+  rate; sign-in bursts and wrong-password floods from one and from 5,000 addresses; an argon2 CPU benchmark; a sampler
+  of CPU, memory, database connections, PgBouncer and the api's pool; a summary generator
+  (`loadtest/results/summary.md`); the on-demand CI smoke (`.github/workflows/loadtest.yml`, `loadtest/smoke.sh`).
+  The load password is generated per run, never stored in a file of the repository.
+- **Measured** ([capacity.md](engineering/capacity.md)): one 4 vCPU / 8 GB server serves **about 50 requests a second**
+  of the mix well (p95 177 ms, no errors, 214% of 400% CPU, 5 minutes); from **60-80 a second** a queue builds every
+  minute or two (p95 2-10 s); at 100 a second 16% of the requests failed. **CPU breaks first**, shared by PostgreSQL
+  (whole-organisation counts and reports of the 400,000-asset organisations: assets summary about 119 ms, inventory
+  report 458 ms, global search 42-91 ms) and the api's one Node process. argon2id: 18 ms of CPU per check alone,
+  24-33 ms when several run at once (about 40 a second per core); 30 correct sign-ins a second leave the other tenants
+  served normally (their scan p95 44 ms), 60 a second take more than 2 CPUs and everyone waits (p95 2.6 s). Wrong
+  passwords: one address at 20 a second is cut off after 30 (then `429` in 5.5 ms, no argon2 work); 5,000 addresses at
+  40 a second cost 212% api CPU but the others' scan p95 stayed 141 ms.
+- **Fixed:** (1) `DB_POOL_MAX` default 10 to **20** (`apps/api/src/config/env.ts`): with 10 the api queued at
+  80 requests a second while PostgreSQL had CPU left (p95 4.1 s; with 20 and a PgBouncer pool of 24, 308 ms). (2) A
+  request that cannot get a database connection within the transaction start timeout now answers **`503`
+  `unavailable` with `Retry-After: 5`** instead of a `500` (`problem.filter.ts`, unit tests; the `unavailable` code
+  was already in the contract, so the contract is unchanged). (3) The load stack's PgBouncer pool is 24 (to copy into
+  the Cloud's PgBouncer).
+- **Recommended** (open items below): cache or pre-compute the whole-organisation counts of the dashboard and assets
+  summary for large organisations; a trigram index for global search; a second api process only with more CPUs (on 4
+  CPUs it made things worse: 37% errors at 80 a second); the pilot on 4 vCPU / 8 GB (up to about 250 organisations or
+  1 million assets), the launch on 8 vCPU / 16 GB plus the standby.
+- **Not verified:** a real VPS (the imitation shares a development host with other workloads, so results are noisy); 8
+  vCPU (estimated, not run); the 100 requests a second target on any size; webhooks deliveries under load (they are
+  paused in the seed); imports, label PDFs and mobile sync under load; Coolify's proxy and TLS; disk of a VPS
+  (DataFileRead and WAL waits were seen); memory over hours (runs were 3-5 minutes); sign-in floods from far more
+  addresses (the edge's job, M6-SEC-03).
+- **Verification:** `pnpm turbo run lint typecheck test build --concurrency=2`: 31/32 at once, the 32nd (web unit,
+  `imports.test.tsx`, a 15 s timeout on a loaded machine; not touched here) 58/58 on its own; API unit 95 files; API e2e
+  through PgBouncer on the load stack: `api-conventions`, `health`, `platform-services` 77/77 and `test/auth` 136/136
+  (the full suite and Postgres 16 not run); `format:check` clean; ESLint on `loadtest/` clean.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Report throughput at scale (B.76): each report page evaluates the whole organisation (about 0.3 CPU-s at 50,000 assets; 13 inventory pages/s per 4 database cores); an index-ordered first page would need nested loops under RLS | Capacity of the Cloud database as organisations grow; the nightly measures reports at 2 connections | Claude, M6 capacity planning |
+| Report throughput at scale (B.76), confirmed by the load test (B.118): each report page and the dashboard's counts evaluate the whole organisation (inventory report 458 ms, assets summary about 119 ms at 400,000 assets); cache or pre-compute the counts of large organisations; an index-ordered first page would need nested loops under RLS | The first thing that uses up the Cloud server's CPU as organisations grow | Claude, before the launch ([capacity.md](engineering/capacity.md) section 5) |
+| Global search scans with `strpos` (42-91 ms on a 400,000-asset organisation, B.118); a trigram index on the search text would make it an index lookup | Search is 11% of the load test's mix | Claude, before the launch |
 | Audit log `request_id` filter has no index (B.76: 35 ms sequential scan over 600,000 entries, linear in the log) | Slower filter once the log reaches millions of rows | Claude, revisit with the Cloud's real volumes |
 | Label die-lines and print calibration unverified                                                         | Labels may be off the physical stock until printed and measured       | Founder 👤, M2-TAG-04, F-02                                                                              |
 | Real USB scanner not yet tested                                                                          | Scanner input timing is only simulated                                | Founder 👤, LIFE-08, F-02                                                                                |
@@ -6247,7 +6289,7 @@ section 6b (DIO-01..07).
 | No audit-log read endpoint, screen or export (retention enforced since B.58)                             | The record cannot be inspected in the product; it grows without bound | M5-AUD-01, M5-AUD-02, M4-DB-02                                                                           |
 | No general per-tenant rate limiting                                                                      | Only sign-in and scan-resolve throttling exist                        | M5-API-02                                                                                                |
 | No production Compose bundle, "refuse default password" check, restore drill, single-tenant restore test | Needed before real users and before Cloud                             | M4-BND, M4-REL, M6-MON-03, M6-TOPS-02                                                                    |
-| Load test of concurrent argon2 logins                                                                    | CPU and memory exhaustion by logins not measured                      | threat model T-AUTH-10                                                                                   |
+| Sign-in floods from many thousands of addresses (B.118 measured 5,000 addresses at 40 a second: 212% api CPU, others still served; 60 correct sign-ins a second already make everyone wait) | Beyond the per-address limit only the edge can stop a large distributed flood | M6-SEC-03 (edge rate limit), threat model T-AUTH-10 |
 | `effect` overridden to 3.22.4 for `@prisma/config` (GHSA-7589-6fvf-x4pw, dev only); the allow-list is empty since GitHub PR #16 | Remove the override when Prisma ships a fixed `effect`                 | `pnpm-workspace.yaml` overrides                                                                          |
 | Read-only root filesystem for the runtime container not set                                              | Hardening                                                             | M1-REPO-04 (partial)                                                                                     |
 | Two open Dependabot pull requests (GitHub Actions; OpenTelemetry exporter)                               | The exporter was pinned on purpose                                    | Founder 👤, STATUS.md                                                                                    |

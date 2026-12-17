@@ -52,7 +52,13 @@ const envSchema = z
       .default(WEBHOOK_DELIVERY_RETENTION_MONTHS),
     /** Owner role (`app_owner`), DIRECT to Postgres. Used only by the `migrate` role. */
     MIGRATOR_DATABASE_URL: postgresUrl.optional(),
-    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+    /**
+     * Connections of each pool of a process (the tenant pool and the sign-in pool), through PgBouncer. 20 since the load
+     * test of M6-MON-04 (docs/engineering/capacity.md, AUDIT B.118): at 10 the api queued requests for a connection
+     * while PostgreSQL still had idle CPU (p95 4.1 s at 80 requests a second on 4 vCPU; 0.3 s at 20). PgBouncer's
+     * `default_pool_size` must be at least as large, or the queue only moves there.
+     */
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
     /** `migrate` role only: also create the demo tenants (dev; refused when NODE_ENV=production). */
     SEED_DEMO_DATA: z.stringbool().default(false),
 

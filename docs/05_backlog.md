@@ -1570,7 +1570,8 @@ Status: done (v0.2.12, 2026-11-30, ED-42; migration 0190; ADR 0005 and 0008 amen
 ### E6.4 Capacity
 
 - **M6-MON-04** - Load test and capacity model. Size: M - Owner: Claude - Deps: M6-INF-03
-  - [ ] Load tests approximate one cell at 500 active tenants, 2M assets and 100 requests/s sustained; capacity limits and cost per 1,000 assets and per tenant are measured for the gross-margin model.
+  - [x] Load tests approximate one cell at 500 active tenants, 2M assets and 100 requests/s sustained; capacity limits and cost per 1,000 assets and per tenant are measured for the gross-margin model.
+  - _Done 2026-12-17 (unreleased, in 0.8.5; AUDIT B.118):_ `loadtest/` (k6, an imitated 4 vCPU / 8 GB server, 402 organisations and 1.8M assets, the request mix, sign-in bursts and floods, a CI smoke on demand) and [engineering/capacity.md](engineering/capacity.md). One 4 vCPU / 8 GB server serves about 50 requests/s well (about 250 organisations at the planning ratio), not the 100 of the target; 8 vCPU / 16 GB is estimated for the launch, not measured. Fixed: `DB_POOL_MAX` 20, `503` + `Retry-After` on an overloaded pool, PgBouncer pool 24 for the Cloud. To repeat on the real server before the first pilot customer.
 
 ### E6.5 Security and compliance
 

@@ -14,7 +14,7 @@ describe('loadConfig', () => {
       PORT: 3000,
       HOST: '0.0.0.0',
       LOG_LEVEL: 'info',
-      DB_POOL_MAX: 10,
+      DB_POOL_MAX: 20,
       GIT_SHA: 'dev',
     });
   });

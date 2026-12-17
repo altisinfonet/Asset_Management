@@ -11,6 +11,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 | `.github/workflows/security.yml`  | PR, push to `main`, daily (03:41 UTC), manual         | `dependency-audit`, `secret-scan`                                                                      |
 | `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual              | CodeQL for `javascript-typescript` and `actions`                                                       |
 | `.github/workflows/perf.yml`      | nightly (01:30 UTC), manual                           | `perf` (performance budgets)                                                                           |
+| `.github/workflows/loadtest.yml`  | manual only (never on a PR)                           | `smoke` (the load test in small: 20 organisations, the request mix 1 minute, sign-ins; [loadtest/README.md](../../loadtest/README.md), M6-MON-04) |
 | `.github/workflows/upgrade.yml`   | nightly (02:45 UTC), manual (`from_ref`)              | `upgrade` (the previous release against the new schema; section 7)                                     |
 | `.github/actions/setup`           | composite action                                      | Node from `.nvmrc`, pnpm via corepack, cached pnpm store, `pnpm install --frozen-lockfile`            |
 | `.github/dependabot.yml`          | weekly                                                | grouped updates for npm (pnpm workspace), GitHub Actions, Dockerfiles and compose images                |

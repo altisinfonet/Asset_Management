@@ -116,6 +116,24 @@ describe('ProblemFilter.render', () => {
     ).toBe(409);
   });
 
+  it('answers 503 with Retry-After when no database connection came free in time (overload, AUDIT B.118)', () => {
+    const p2028 = (message: string) => Object.assign(new Error(message), { code: 'P2028' });
+    const r = filter.render(
+      p2028('Transaction API error: Unable to start a transaction in the given time.'),
+      RID,
+    );
+    expect(r.status).toBe(503);
+    expect(r.headers).toEqual({ 'retry-after': '5' });
+    expect(r.body).toMatchObject({ code: 'unavailable', request_id: RID });
+    // other transaction errors are bugs, not overload
+    expect(
+      filter.render(p2028('Transaction API error: Transaction already closed'), RID).status,
+    ).toBe(500);
+    expect(
+      filter.render(new Error('Unable to start a transaction in the given time'), RID).status,
+    ).toBe(500);
+  });
+
   it('answers 500 with a generic message and never the exception text', () => {
     const r = filter.render(new Error('password=hunter2 at /srv/app/secret.ts:12'), RID);
     expect(r.status).toBe(500);

@@ -1,0 +1,107 @@
+# Load test stack (M6-MON-04): the production image on ONE imitated VPS of 4 vCPU / 8 GB.
+# Use WITH the main file and the CI override (the api image is built once, never by compose):
+#
+#   docker compose -p atload --env-file loadtest/stack.env \
+#     -f docker-compose.yml -f docker/compose.ci.yml -f loadtest/compose.loadtest.yml up -d
+#
+# loadtest/run.sh does this for you. What it imitates:
+#   - one server: postgres, pgbouncer, api, worker, scheduler and clamav share the SAME four CPUs (cpuset, set by
+#     VPS_CPUS, default 0-3), like the processes of one VPS, instead of four CPUs each;
+#   - memory limits that add up to about 8 GB (the rest of the VPS's RAM is the operating system's page cache);
+#   - NODE_ENV=production for api / worker / scheduler (the migrate one-shot stays in development: it creates the demo
+#     tenants the seed builds on, and the seed refuses production);
+#   - a reverse proxy in front (TRUST_PROXY=1): the load generator sends X-Forwarded-For, one address per virtual
+#     user, as Coolify's proxy would for real visitors;
+#   - mail and object storage are outside services in the Cloud set-up (an SMTP provider, Cloudflare R2): mailpit and
+#     minio run on other CPUs (EXT_CPUS) and do not count against the VPS.
+# Ports come from loadtest/stack.env (420xx), never the founder's stack (3000, 5433, 6432, ...).
+x-vps-api-env: &vps-api-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-warn}
+  PAYMENT_PROVIDER: none
+  SIGNUP_ENABLED: 'false'
+  TRUST_PROXY: '1'
+  SESSION_COOKIE_SECURE: 'true'
+  # The Cloud default of the per-organisation API-key limit; sessions are not counted (ED-75), as in production.
+  RATE_LIMIT_PER_MINUTE: '120'
+  RATE_LIMIT_SESSIONS: 'false'
+  DB_POOL_MAX: ${DB_POOL_MAX:-20}
+  # The scan's miss limit is per signed-in principal; every VU here scans codes that exist.
+  SCAN_REQUIRED: 'true'
+
+services:
+  postgres:
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: ${PG_MEM:-3g}
+    # Settings for 8 GB shared with the app (docs/engineering/capacity.md, "PostgreSQL settings"): a quarter of the
+    # machine for shared_buffers is too much next to Node and ClamAV; 1 GB plus the OS cache is what fits.
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=3GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - max_parallel_workers_per_gather=1
+      - -c
+      - track_io_timing=on
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+    shm_size: 1gb
+  pgbouncer:
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: 128m
+    volumes:
+      - ./loadtest/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+  migrate:
+    cpuset: ${VPS_CPUS:-0-3}
+  api:
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: ${API_MEM:-1536m}
+    environment:
+      <<: *vps-api-env
+  # A second api process on the same CPUs (profile `two-api`: `COMPOSE_PROFILES=two-api loadtest/run.sh up`), as
+  # Coolify's replicas would run it. Not published: k6 reaches it on the compose network (BASE_URL=http://api:3000,
+  # http://api2:3000; each virtual user keeps one of them).
+  api2:
+    profiles: ['two-api']
+    extends:
+      file: docker-compose.yml
+      service: api
+    image: ${API_IMAGE:-assettracker-api:ci}
+    pull_policy: never
+    build: !reset null
+    ports: !reset []
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: ${API_MEM:-1536m}
+    environment:
+      <<: *vps-api-env
+  worker:
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: 768m
+    environment:
+      <<: *vps-api-env
+  scheduler:
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: 512m
+    environment:
+      <<: *vps-api-env
+  clamav:
+    cpuset: ${VPS_CPUS:-0-3}
+    mem_limit: 2g
+  mailpit:
+    cpuset: ${EXT_CPUS:-16-17}
+  minio:
+    cpuset: ${EXT_CPUS:-16-17}

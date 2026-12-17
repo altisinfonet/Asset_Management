@@ -18,6 +18,8 @@ Lessons so far:
 10. [Recognising a new device for the "New sign-in" email](#10-recognising-a-new-device-for-the-new-sign-in-email)
 11. [Cancelling an organisation: grace period, legal hold and tombstone](#11-cancelling-an-organisation-grace-period-legal-hold-and-tombstone)
 12. [Feature switches: built, but off until the Terms allow it](#12-feature-switches-built-but-off-until-the-terms-allow-it)
+13. [Push notifications on the phone](#13-push-notifications-on-the-phone)
+14. [The App Review demo organisation](#14-the-app-review-demo-organisation)
 
 ---
 
@@ -340,3 +342,60 @@ release code safely and turn the feature on later, without a new release, once t
 
 **Where to look.** [guides/21-plans-and-billing.md](guides/21-plans-and-billing.md) ("After 12 months over the limit"),
 decision ED-94.
+
+---
+
+## 13. Push notifications on the phone
+
+**What it is.** A push notification is a message that appears on a phone's lock screen even when our app is closed.
+Our server cannot reach a phone directly. Phones only accept notifications from their maker's service:
+
+- **APNs**, the Apple Push Notification service, for iPhones;
+- **FCM**, Firebase Cloud Messaging, Google's service, for Android.
+
+**Expo's push service** sits in front of both. We send one message to Expo, and Expo passes it to Apple or Google. So
+we write the code once, not twice.
+
+**How it works in our product.**
+
+1. The person turns on "Notifications on this phone" in the app (Me). Only then does the phone ask for permission.
+2. The phone gets a **push token** from Apple or Google, through Expo. This is an address for *this app on this phone*.
+   The app sends it to our server, which stores it **encrypted**.
+3. When something happens (an asset checked out to them, a loan overdue), the worker sends the message to Expo, 100 at
+   a time, and retries if Expo is busy.
+4. Expo first answers with a **ticket** ("received"). A few minutes later we ask for the **receipt** ("delivered", or
+   "this phone no longer exists"). If the phone is gone, we delete its token.
+5. Signing out, deleting the account or erasing the person deletes the token too.
+
+**Privacy.** A lock screen can be seen by anyone nearby, and the text passes through Apple's and Google's servers. So a
+notification says only *what kind* of thing happened ("An asset was checked out to you"), never the asset's name or a
+person's name. Tapping it opens the app, which loads the details after sign-in.
+
+**Opt-in.** It is off until the person turns it on. They then choose the kinds on the web: urgent ones are on, reports
+and digests off. Respecting people's attention is part of good design, and app stores check for it.
+
+**Where to look.** [apps/api/src/push/](../apps/api/src/push/), the guide
+[guides/29-phone-notifications.md](guides/29-phone-notifications.md), decision ED-95.
+
+---
+
+## 14. The App Review demo organisation
+
+**What it is.** Before Apple and Google publish an app, a human reviewer tries it. Our app needs a sign-in, so we must
+give them a working account with realistic data. Otherwise the app is rejected.
+
+**How it works in our product.**
+
+- One command, `demo:review-tenant`, creates (or resets) a special organisation full of demo assets. It works only for
+  the organisation marked as the review organisation and refuses any other.
+- The reviewer signs in as an **Asset manager**. They can try everything a normal user does, but they cannot buy a
+  plan, invite people, make API keys or change the organisation's settings. They cannot see any other organisation.
+- The command also prints a one-page **PDF sheet** with the steps, a QR code to sign in, and 6 label QR codes to scan,
+  so the reviewer can test scanning without our physical labels.
+- An optional nightly job resets the data, so every reviewer starts from the same clean state.
+
+**Why the reset is "idempotent".** Running it twice gives the same result as running it once, and it keeps the
+reviewer's password unless you ask for a new one. You can run it at any time without breaking anything (see lesson 12).
+
+**Where to look.** [apps/api/src/app-review/](../apps/api/src/app-review/),
+[engineering/store-readiness.md](engineering/store-readiness.md) section 6.

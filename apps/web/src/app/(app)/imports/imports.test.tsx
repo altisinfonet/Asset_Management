@@ -944,7 +944,9 @@ describe('import: match the values', () => {
     expect(screen.queryByRole('option', { name: 'Create it' })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Leave it empty' })).toBeVisible();
     await user.keyboard('{Escape}');
-    await user.type(screen.getByLabelText('Search the values of status'), 'Mystery 99');
+    // pasted, not typed: each typed letter re-renders the 200 rows, which took over 30 s on a loaded CI runner
+    await user.click(screen.getByLabelText('Search the values of status'));
+    await user.paste('Mystery 99');
     await waitFor(() => expect(within(status).getByText('Mystery 99')).toBeVisible());
     expect(within(status).queryByText('Mystery 0')).not.toBeInTheDocument();
   });

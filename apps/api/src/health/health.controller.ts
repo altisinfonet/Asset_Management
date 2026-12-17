@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Logger, Res } from '@nestjs/common';
 import type { CapabilitiesResponse, HealthResponse, VersionResponse } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
 import { Public } from '../auth/index.js';
@@ -26,11 +26,20 @@ export interface ReadyResponse {
   };
 }
 
+/**
+ * What a public probe shows for a failed dependency. The real error (host names, role names, driver messages) is
+ * logged, never answered: these routes are public (AUDIT B.117). The internal ops port's `/status` has the details.
+ */
+export const PUBLIC_DEPENDENCY_ERROR = 'unavailable';
+
+const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
 /** Orchestrator and load-balancer probes: no credential, never behind the auth guard. */
 @Public()
 @Controller()
 export class HealthController {
   private expectedMigrations?: Promise<string[]>;
+  private readonly logger = new Logger('Health');
 
   constructor(
     private readonly db: TenancyService,
@@ -70,7 +79,8 @@ export class HealthController {
       };
       if (pending.length) body.status = 'not_ready';
     } catch (err) {
-      const error = err instanceof Error ? err.message : 'unknown';
+      this.logger.error(`readyz: database: ${errorText(err)}`);
+      const error = PUBLIC_DEPENDENCY_ERROR;
       body.checks.db = { status: 'error', error };
       body.checks.migrations = { status: 'error', error: 'not checked: database unavailable' };
       body.status = 'not_ready';
@@ -80,10 +90,8 @@ export class HealthController {
         await this.identity.ping();
         body.checks.identity_db = { status: 'ok' };
       } catch (err) {
-        body.checks.identity_db = {
-          status: 'error',
-          error: err instanceof Error ? err.message : 'unknown',
-        };
+        this.logger.error(`readyz: sign-in database: ${errorText(err)}`);
+        body.checks.identity_db = { status: 'error', error: PUBLIC_DEPENDENCY_ERROR };
         body.status = 'not_ready';
       }
     }
@@ -101,11 +109,12 @@ export class HealthController {
       const { latencyMs } = await this.db.ping();
       return { status: 'ok', checks: { db: { status: 'ok', latencyMs } }, uptimeSeconds };
     } catch (err) {
-      // 503 with the same JSON shape so load balancers fail the target and humans see why.
+      // 503 with the same JSON shape so load balancers fail the target; the reason is in the log only.
+      this.logger.error(`health: database: ${errorText(err)}`);
       void reply?.status(503);
       return {
         status: 'degraded',
-        checks: { db: { status: 'error', error: err instanceof Error ? err.message : 'unknown' } },
+        checks: { db: { status: 'error', error: PUBLIC_DEPENDENCY_ERROR } },
         uptimeSeconds,
       };
     }

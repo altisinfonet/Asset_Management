@@ -10,6 +10,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
 import { maskSecretPath } from '../logging/secret-paths.js';
+import { captureError } from '../observability/index.js';
 import { sqlStateOf } from '../tenancy/index.js';
 import {
   ApiProblem,
@@ -57,6 +58,19 @@ export class ProblemFilter implements ExceptionFilter {
         `[${requestId}] ${request.method} ${maskSecretPath(request.url)} -> ${status}: ${err.message}`,
         err.stack,
       );
+      // M6-MON-01: an unexpected server error goes to error tracking (off without SENTRY_DSN). The route PATTERN,
+      // never the concrete URL, its query or the body; the request and tenant ids come from the request context.
+      // A problem the code raised on purpose (ApiProblem, HttpException: a 503 "try again") is expected, not sent.
+      if (!(exception instanceof ApiProblem) && !(exception instanceof HttpException)) {
+        captureError(err, {
+          tags: {
+            request_id: requestId,
+            method: request.method,
+            route: request.routeOptions?.url ?? 'unmatched',
+            status: String(status),
+          },
+        });
+      }
     }
     void reply
       .status(status)

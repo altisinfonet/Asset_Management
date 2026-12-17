@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# The backup state as Prometheus text (M6-MON-03, M6-MON-02 alert "backup too old"), from `pgbackrest info` and
+# pg_stat_archiver, parsed by the database itself (no jq in the image). Written atomically to BACKUP_METRICS_FILE
+# (a node exporter / Grafana Alloy textfile collector directory) or printed when it is unset.
+#
+#   at-backup-metrics [--last-run 0|1] [--last-dump 0|1] [--last-seconds N]
+#
+# Metrics (alert rules: docs/engineering/monitoring/alert-rules.yml):
+#   pgbackrest_backup_last_completion_timestamp_seconds{type}   end of the newest backup of each type
+#   pgbackrest_backup_oldest_start_timestamp_seconds            start of the oldest kept backup (PITR window start)
+#   pgbackrest_backup_count                                     backups in the repository
+#   pgbackrest_backup_last_size_bytes / _repo_size_bytes        newest backup: database size, size in the bucket
+#   pgbackrest_last_run_success, pgbackrest_last_dump_success, pgbackrest_last_run_duration_seconds
+#   pg_stat_archiver_last_archived_timestamp_seconds, pg_stat_archiver_failed_count, pg_stat_archiver_last_failed_timestamp_seconds
+set -uo pipefail
+
+last_run='' last_dump='' last_seconds=''
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --last-run) last_run="$2"; shift 2 ;;
+    --last-dump) last_dump="$2"; shift 2 ;;
+    --last-seconds) last_seconds="$2"; shift 2 ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+done
+
+info="$(pgbackrest info --output=json 2>/dev/null || echo '[]')"
+
+body="$(psql -X -At -v ON_ERROR_STOP=1 -d postgres -v info="$info" <<'SQL'
+with s as (select value as stanza from json_array_elements(:'info'::json)),
+b as (
+  select stanza->>'name' as stanza, bk->>'type' as type, (bk->'timestamp'->>'start')::bigint as started,
+         (bk->'timestamp'->>'stop')::bigint as stopped, (bk->'info'->>'size')::bigint as size,
+         (bk->'info'->'repository'->>'delta')::bigint as repo_size
+    from s, json_array_elements(coalesce(stanza->'backup', '[]'::json)) bk
+),
+newest as (select distinct on (type) type, stopped from b order by type, stopped desc),
+latest as (select * from b order by stopped desc limit 1)
+select format('pgbackrest_backup_last_completion_timestamp_seconds{type="%s"} %s', type, stopped) from newest
+union all select format('pgbackrest_backup_oldest_start_timestamp_seconds %s', min(started)) from b having count(*) > 0
+union all select format('pgbackrest_backup_count %s', count(*)) from b
+union all select format('pgbackrest_backup_last_size_bytes %s', size) from latest
+union all select format('pgbackrest_backup_last_repo_size_bytes %s', repo_size) from latest
+union all select format('pg_stat_archiver_last_archived_timestamp_seconds %s', coalesce(extract(epoch from last_archived_time)::bigint, 0)) from pg_stat_archiver
+union all select format('pg_stat_archiver_failed_count %s', failed_count) from pg_stat_archiver
+union all select format('pg_stat_archiver_last_failed_timestamp_seconds %s', coalesce(extract(epoch from last_failed_time)::bigint, 0)) from pg_stat_archiver;
+SQL
+)" || { echo "at-backup-metrics: could not read the backup state" >&2; exit 1; }
+
+text="$(
+  echo '# Asset Tracker database backups (docker/backup/bin/at-backup-metrics)'
+  printf '%s\n' "$body"
+  if [ -n "$last_run" ]; then
+    echo "pgbackrest_last_run_success $last_run"
+    echo "pgbackrest_last_run_timestamp_seconds $(date +%s)"
+  fi
+  if [ -n "$last_dump" ]; then echo "pgbackrest_last_dump_success $last_dump"; fi
+  if [ -n "$last_seconds" ]; then echo "pgbackrest_last_run_duration_seconds $last_seconds"; fi
+)"
+
+if [ -n "${BACKUP_METRICS_FILE:-}" ]; then
+  printf '%s\n' "$text" > "${BACKUP_METRICS_FILE}.tmp.$$" && mv -f "${BACKUP_METRICS_FILE}.tmp.$$" "$BACKUP_METRICS_FILE"
+else
+  printf '%s\n' "$text"
+fi

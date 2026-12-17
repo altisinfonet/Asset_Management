@@ -24,7 +24,9 @@ import {
   type RetentionActor,
   RetentionRefusedError,
 } from '../retention/index.js';
+import { exportTenantArchive, TenantArchiveRefusedError } from '../data-export/index.js';
 import { seedDemoData } from '../seed/seed.js';
+import { getVersionInfo } from '../version.js';
 import { createStorageAdapter } from '../storage/index.js';
 import { TenancyService, tenantToday } from '../tenancy/index.js';
 import { lastFour, runContractCheck, sealSecrets } from '../billing/index.js';
@@ -83,7 +85,13 @@ const USAGE = `usage: cli <command> [options]
       RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET (or their _FILE forms) from the environment into a payment
       provider of the operator console (disabled; the secrets encrypted with the api's master key). Enable it in the
       console after its connection test. In production the operator adds providers in the console only. Uses
-      MIGRATOR_DATABASE_URL (the owner) and MASTER_KEY / MASTER_KEY_FILE.  retention:run
+      MIGRATOR_DATABASE_URL (the owner) and MASTER_KEY / MASTER_KEY_FILE.
+  tenant:export --slug <slug> --out <file.zip>
+      The full data export of ONE organisation (the archive of Settings > Data export, M4-SHA-02) written to a local
+      file. For giving back one organisation's data from a database restored to a side server
+      (docs/engineering/runbooks/backup-and-restore.md); writes nothing to the database. Reads in one tenant
+      transaction of DATABASE_URL (runtime role, RLS: that organisation's rows only); files through the storage settings.
+  retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
       audit retention (Settings > Audit log; M5-AUD-02) (the scheduler does both daily). Uses RETENTION_DATABASE_URL.
@@ -463,6 +471,45 @@ ${USAGE}`);
         throw err;
       } finally {
         await retention.onModuleDestroy();
+      }
+    }
+
+    case 'tenant:export': {
+      const { values } = parseArgs({
+        args: rest,
+        options: { slug: { type: 'string' }, out: { type: 'string' } },
+      });
+      if (!values.slug || !values.out) {
+        console.error(`tenant:export needs --slug and --out\n\n${USAGE}`);
+        return 2;
+      }
+      const config = retentionConfig();
+      const tenancy = new TenancyService({
+        connectionString: need('DATABASE_URL'),
+        poolMax: 2,
+        applicationName: 'assettracker-cli-export',
+      });
+      try {
+        const result = await exportTenantArchive(
+          { tenancy, storage: createStorageAdapter(config) },
+          {
+            slug: values.slug,
+            out: values.out,
+            appVersion: getVersionInfo(config).version,
+            requestedBy: cliActor().subject,
+          },
+        );
+        console.log(JSON.stringify(result, null, 2));
+        console.log(`${values.slug}: ${result.sizeBytes} bytes written to ${result.path}`);
+        return 0;
+      } catch (err) {
+        if (err instanceof TenantArchiveRefusedError) {
+          console.error(`refused: ${err.message}`);
+          return 1;
+        }
+        throw err;
+      } finally {
+        await tenancy.onModuleDestroy();
       }
     }
 

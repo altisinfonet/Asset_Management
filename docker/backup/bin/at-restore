@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Restore the database from the pgBackRest repository into an EMPTY data directory (M6-MON-03, AUDIT B.117). Run as
+# the `postgres` user in a container of this image with the new server's data volume mounted and the database NOT
+# running; then start the database container: PostgreSQL replays the archived WAL up to the target and opens.
+#
+#   at-restore                                   latest: the newest backup and every archived WAL after it
+#   at-restore --time '2026-12-16 10:42:00+00'   point in time (PITR): stop just before that moment, then open
+#   at-restore --set <backup label>              one backup exactly as it was taken (no WAL replay past its end)
+#   ... --side                                   a side server (one organisation's data, a check): it never archives
+#                                                WAL into the production repository (archive_mode=off)
+#
+# Refuses a data directory that is not empty. The target moment is in the past and inside the window the repository
+# holds (pgbackrest info: the oldest backup's start up to the newest archived WAL).
+set -euo pipefail
+
+pgdata="${PGBACKREST_PG1_PATH:-${PGDATA:?}}"
+args=()
+side=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --time)
+      args+=(--type=time "--target=$2" --target-action=promote --target-timeline=current)
+      shift 2
+      ;;
+    --set)
+      args+=(--type=immediate --target-action=promote "--set=$2")
+      shift 2
+      ;;
+    --side)
+      side=1
+      shift
+      ;;
+    *)
+      echo "unknown option $1 (see the header of $0)" >&2
+      exit 2
+      ;;
+  esac
+done
+[ "$side" = 1 ] && args+=(--archive-mode=off)
+
+if [ -d "$pgdata" ] && [ -n "$(ls -A "$pgdata" 2>/dev/null)" ]; then
+  echo "at-restore: $pgdata is not empty; restore only into a fresh volume" >&2
+  exit 1
+fi
+mkdir -p "$pgdata"
+chmod 0700 "$pgdata"
+
+echo "at-restore: pgbackrest restore ${args[*]:-(latest)} into $pgdata"
+pgbackrest restore "${args[@]}"
+echo "at-restore: files restored; start the database to replay the WAL"

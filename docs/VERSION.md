@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.5)
+## Unreleased (in 0.8.5) - Backups with a timed restore drill, monitoring ready to switch on, the lawyer's pack
 
 ### Added
 
@@ -56,6 +56,38 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   from the code; phone permissions; cookies and browser storage by name), `subprocessors.md`,
   `security-page-draft.md`, `incident-response.md` (deadlines to confirm with the lawyer) and `support-process.md`
   (response targets as a proposal). The website's legal drafts are unchanged.
+
+- **Database backups and the timed restore drill** (M6-MON-03, AUDIT B.117; [runbook](engineering/runbooks/backup-and-restore.md)):
+  PostgreSQL 18 with pgBackRest 2.60.1 (`docker/backup/`): continuous WAL archiving (at least once a minute) and a
+  nightly full backup to an S3-compatible bucket (Cloudflare R2 in production), encrypted before upload, 35 days of
+  point-in-time recovery, a nightly encrypted `pg_dump` as a second line, backup metrics and a heartbeat ping. A local
+  overlay (`docker/backup/compose.backup.yml`) runs it against a MinIO standing in for R2, and
+  `scripts/backup/restore-drill.sh` proves it end to end: restore the latest state and a point in time into fresh
+  volumes, every table and every role, policy and grant compared exactly, migrations clean, the api signed in on the
+  restored database, one organisation's data from a side server, the logical dump restored; timings against RPO 15
+  minutes and RTO 4 hours.
+- **`tenant:export --slug <slug> --out <file.zip>`** (CLI): one organisation's full data export (the Settings > Data
+  export archive) written to a file from any database, under that organisation's row-level security; how one
+  organisation's data is given back from a restore.
+- **Error tracking ready for GlitchTip** (M6-MON-01): api, worker, scheduler, web and phone report errors to a
+  Sentry-compatible DSN (`SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_DSN`; off when empty) through a
+  small reporter of our own; never a user, IP, body, header, cookie or query string, and emails and secrets scrubbed
+  from every text. The web has an error page with Try again.
+- **Internal `/status` and new metrics** (M6-MON-01): the api's ops port answers `/status` with every dependency in
+  detail (database through PgBouncer, sign-in database, jobs and the worker's last job, storage, mail, connections,
+  database size, WAL archiving); new gauges `dependency_up`, `jobs_oldest_ready_age_seconds`, `jobs_failed_last_hour`,
+  `worker_last_job_completed_age_seconds`, `db_server_connections`, `db_size_bytes`,
+  `db_wal_last_archived_timestamp_seconds`, `db_wal_archive_failures`.
+- **Alert rules and runbooks** (M6-MON-02): 26 Prometheus-format rules for Grafana Cloud
+  (`docs/engineering/monitoring/alert-rules.yml`, checked and unit-tested with promtool) and runbooks in
+  `docs/engineering/runbooks/` (service down, database full or slow, queue backed up, backup failed, backup and
+  restore, a suspected leak between organisations, payment webhooks failing, mail not sent);
+  [monitoring.md](engineering/monitoring.md).
+
+### Security
+
+- The public `/readyz` and `/v1/health` no longer show a failed dependency's error message (host and role names);
+  they answer `"error": "unavailable"` and the message is logged.
 
 ## 0.8.4 - 2026-12-16 - Paddle, the Merchant of Record outside India
 

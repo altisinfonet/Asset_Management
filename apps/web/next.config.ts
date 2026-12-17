@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
@@ -18,7 +19,15 @@ export default function config(phase: string): NextConfig {
     // The mock API (MSW) is compiled in only for `dev:mock` and `build:mock`. Always defining the
     // flag makes it a build-time constant, so the production build drops the mock import as dead
     // code (verified by the `--built` check: no msw or mock code in out/).
-    env: { NEXT_PUBLIC_API_MOCKS: process.env.NEXT_PUBLIC_API_MOCKS === '1' ? '1' : '0' },
+    // NEXT_PUBLIC_WEB_VERSION: the release error tracking files events under (M6-MON-01).
+    env: {
+      NEXT_PUBLIC_API_MOCKS: process.env.NEXT_PUBLIC_API_MOCKS === '1' ? '1' : '0',
+      NEXT_PUBLIC_WEB_VERSION: (
+        JSON.parse(readFileSync(path.join(__dirname, 'package.json'), 'utf8')) as {
+          version: string;
+        }
+      ).version,
+    },
     // `build:mock` writes its export to out-mock/ so it never overwrites the production `out/`.
     ...(process.env.AT_EXPORT_DIR ? { distDir: process.env.AT_EXPORT_DIR } : {}),
   };

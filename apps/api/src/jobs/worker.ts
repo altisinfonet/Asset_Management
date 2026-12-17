@@ -2,7 +2,7 @@ import type { Logger } from 'pino';
 import type { JobResult, JobWithMetadata, PgBoss } from 'pg-boss';
 import { type RequestContext, runWithRequestContext } from '../context/request-context.js';
 import type { ControlPlaneService } from '../control-plane/index.js';
-import { jobDuration, jobsProcessed, withSpan } from '../observability/index.js';
+import { captureError, jobDuration, jobsProcessed, withSpan } from '../observability/index.js';
 import type { TenancyService } from '../tenancy/index.js';
 import { type JobRunner, queueDefinition } from './catalogue.js';
 import type {
@@ -212,6 +212,16 @@ export class JobWorker {
         { queue, job_id: job.id, retry_count: job.retryCount, tenant_id: tenantId, err },
         'job failed',
       );
+      // M6-MON-01: to error tracking (off without SENTRY_DSN), with the queue and tenant, never the payload
+      captureError(err, {
+        tags: {
+          queue,
+          job_id: job.id,
+          retry_count: String(job.retryCount),
+          request_id: requestId,
+          tenant_id: tenantId,
+        },
+      });
       throw err;
     } finally {
       jobDuration.observe({ queue }, (performance.now() - started) / 1000);

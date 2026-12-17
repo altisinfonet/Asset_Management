@@ -5,6 +5,8 @@ import type { RenderedEmail } from './templates.js';
 export interface MailTransport {
   deliver(mail: OutgoingMail): Promise<{ messageId: string }>;
   close(): void;
+  /** Connects and greets the relay without sending (the internal `/status`, AUDIT B.117). Absent = not checkable. */
+  verify?(): Promise<void>;
 }
 
 export interface OutgoingMail extends Pick<RenderedEmail, 'subject' | 'text' | 'html'> {
@@ -43,6 +45,10 @@ export class SmtpMailTransport implements MailTransport {
       },
     });
     return { messageId: info.messageId };
+  }
+
+  async verify(): Promise<void> {
+    await this.transporter.verify();
   }
 
   close(): void {

@@ -220,6 +220,7 @@ describe.skipIf(!dbEnabled)(`security review 2026-12-16: authentication (${mode}
         token: mailToken(mail!),
         password: newPassword(),
         display_name: 'Switcher in B',
+        accept_terms: true,
       });
       expect(accepted.status, accepted.raw).toBe(200);
       inB.csrf = accepted.body.csrf_token;

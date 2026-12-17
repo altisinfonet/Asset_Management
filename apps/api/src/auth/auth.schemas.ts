@@ -31,6 +31,11 @@ export const acceptInvitationSchema = z.strictObject({
   token: z.string().min(16).max(256),
   password: passwordInput,
   display_name: z.string().trim().min(1).max(200),
+  // 0.8.6 (lawyer brief F-6): "I agree to the Terms of Service and the Privacy policy" is required, as at sign-up (422
+  // without it); the acceptance is kept on the login with the version of the texts (`LEGAL_TERMS_VERSION`)
+  accept_terms: z.literal(true, {
+    error: 'Agree to the Terms of Service and the Privacy policy to accept the invitation.',
+  }),
 });
 
 export const invitationTokenParam = z.string().min(16).max(256);

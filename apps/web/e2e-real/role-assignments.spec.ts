@@ -59,7 +59,12 @@ test.beforeAll(async ({ browser }) => {
         const res = await fetch('/v1/auth/invitations/accept', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token, password: `Access-${name}-Passw0rd`, display_name: name }),
+          body: JSON.stringify({
+            token,
+            password: `Access-${name}-Passw0rd`,
+            display_name: name,
+            accept_terms: true,
+          }),
         });
         return res.status;
       },

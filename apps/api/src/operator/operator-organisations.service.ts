@@ -5,7 +5,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { ClientInfo } from '../auth/index.js';
 import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
 import { APP_CONFIG } from '../config/config.module.js';
-import type { AppConfig } from '../config/env.js';
+import { type AppConfig, siteUrl } from '../config/env.js';
 import {
   ControlPlaneService,
   countActiveAssets,
@@ -1011,6 +1011,8 @@ export class OperatorOrganisationsService {
         inviteeName: input.inviteeName.slice(0, 120),
         acceptUrl: `${base}/invitation?token=${encodeURIComponent(input.token)}`,
         expiresAt: mailTime(input.expiresAt, await tenantTimeZone(trx), regional.locale),
+        // 0.8.6 (lawyer brief F-6): the owner accepts the Terms of Service and the Privacy policy with the invitation
+        siteUrl: siteUrl(this.config),
       },
     });
   }

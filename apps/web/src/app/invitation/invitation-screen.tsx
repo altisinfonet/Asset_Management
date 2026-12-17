@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AcceptTerms } from '@/components/auth/accept-terms';
 import { AuthCard, AuthLayout } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
@@ -24,6 +25,8 @@ import {
 import type { InvitationInfo } from '@/lib/auth/types';
 import { routes } from '@/lib/routes';
 
+const TERMS_ID = 'invitation-accept-terms';
+
 type Load =
   | { kind: 'loading' }
   | { kind: 'ready'; invitation: InvitationInfo }
@@ -33,7 +36,8 @@ type Load =
 
 /**
  * Accept an invitation (`/invitation?token=...`): shows who invited you, then sets the display
- * name and password. Accepting creates the session; when the organisation requires MFA the
+ * name and password, and asks the person to agree to the Terms of Service and the Privacy policy
+ * (required, as at sign-up; 0.8.6, lawyer brief F-6). Accepting creates the session; when the organisation requires MFA the
  * session is limited and `AuthProvider` reports `mfa_enrolment_required`, which sends the user
  * to the enrolment screen before anything else (M1-AUTH-05).
  */
@@ -46,7 +50,14 @@ export function InvitationScreen() {
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; password?: string; confirm?: string }>({});
+  // 0.8.6 (lawyer brief F-6): accepted on purpose, never ticked for them (the API refuses the invitation without it)
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [errors, setErrors] = useState<{
+    name?: string;
+    password?: string;
+    confirm?: string;
+    acceptTerms?: string;
+  }>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -89,15 +100,22 @@ export function InvitationScreen() {
       found.password = t('password.tooShort', { min: MIN_PASSWORD_LENGTH });
     }
     if (confirm !== password) found.confirm = t('password.mismatch');
+    if (!acceptTerms) found.acceptTerms = t('invitation.acceptTermsRequired');
     setErrors(found);
     if (found.name) return void nameRef.current?.focus();
     if (found.password) return void passwordRef.current?.focus();
     if (found.confirm) return void confirmRef.current?.focus();
+    if (found.acceptTerms) return void document.getElementById(TERMS_ID)?.focus();
 
     setFormError(null);
     setSubmitting(true);
     try {
-      await authApi.acceptInvitation({ token, password, display_name: displayName.trim() });
+      await authApi.acceptInvitation({
+        token,
+        password,
+        display_name: displayName.trim(),
+        accept_terms: true,
+      });
       const result = await auth.refresh();
       if (result.status === 'tenant_inactive') {
         setFormError(t('error.tenantInactive'));
@@ -113,8 +131,15 @@ export function InvitationScreen() {
         setLoad({ kind: 'expired' });
       } else if (isStatus(err, 404)) setLoad({ kind: 'invalid' });
       else if (isStatus(err, 422)) {
-        setErrors({ password: passwordFieldError(err) ?? t('error.validation') });
-        passwordRef.current?.focus();
+        const password = passwordFieldError(err);
+        if (!password && toUiError(err).fieldErrors.some((fe) => fe.pointer === '/accept_terms')) {
+          setAcceptTerms(false);
+          setErrors({ acceptTerms: t('invitation.acceptTermsRequired') });
+          document.getElementById(TERMS_ID)?.focus();
+        } else {
+          setErrors({ password: password ?? t('error.validation') });
+          passwordRef.current?.focus();
+        }
       } else if (isStatus(err, 429)) setFormError(tooManyAttemptsMessage(err, t));
       else setFormError(t(toUiError(err).messageKey));
     }
@@ -212,6 +237,15 @@ export function InvitationScreen() {
               onChange={setConfirm}
               error={errors.confirm}
               inputRef={confirmRef}
+            />
+            <AcceptTerms
+              id={TERMS_ID}
+              checked={acceptTerms}
+              onChange={(v) => {
+                setAcceptTerms(v);
+                if (v) setErrors((current) => ({ ...current, acceptTerms: undefined }));
+              }}
+              error={errors.acceptTerms}
             />
             <FormError message={formError} />
             <Button type="submit" variant="primary" loading={submitting}>

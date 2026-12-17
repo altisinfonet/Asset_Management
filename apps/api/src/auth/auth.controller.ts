@@ -144,7 +144,7 @@ export class AuthController {
   @NoStore()
   async acceptInvitation(
     @Body(new ZodValidationPipe(acceptInvitationSchema))
-    body: { token: string; password: string; display_name: string },
+    body: { token: string; password: string; display_name: string; accept_terms: true },
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {

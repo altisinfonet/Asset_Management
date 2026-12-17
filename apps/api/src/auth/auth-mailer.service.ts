@@ -6,7 +6,7 @@ import {
   DEFAULT_TIME_ZONE,
   effectiveTimeZone,
 } from '@assettracker/schemas';
-import type { AppConfig } from '../config/env.js';
+import { type AppConfig, siteUrl } from '../config/env.js';
 import { recipientRegional } from '../languages/index.js';
 import { mailDay, mailTime } from '../mail/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
@@ -87,6 +87,8 @@ export class AuthMailer {
         ...(input.invitedBy ? { inviterName: input.invitedBy } : {}),
         acceptUrl: this.link('/invitation', input.token),
         expiresAt: mailTime(input.expiresAt, r.zone, r.locale),
+        // 0.8.6 (lawyer brief F-6): the Terms of Service and the Privacy policy accepted with the invitation
+        siteUrl: siteUrl(this.config),
       },
       r.language,
     );

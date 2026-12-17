@@ -469,6 +469,7 @@ describe.skipIf(!dbEnabled)(`mobile sign-in (${mode})`, () => {
         token: mailToken(mail),
         password,
         display_name: 'Both',
+        accept_terms: true,
       });
       expect(res.status, res.raw).toBe(200);
     }

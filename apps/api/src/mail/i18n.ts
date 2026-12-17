@@ -27,6 +27,11 @@ export const en: Catalogue = {
   'auth.invitation.intro.anonymous': 'You have been invited to join {tenantName} on {product}.',
   'auth.invitation.expires': 'This invitation expires on {expiresAt}.',
   'auth.invitation.cta': 'Accept invitation',
+  // 0.8.6 (lawyer brief F-6): {terms} and {privacy} are the links to the two texts on the website
+  'auth.invitation.legal':
+    'When you accept the invitation, you agree to the {terms} and the {privacy}.',
+  'auth.invitation.legal.terms': 'Terms of Service',
+  'auth.invitation.legal.privacy': 'Privacy policy',
 
   'auth.password-reset.subject': 'Reset your {product} password',
   'auth.password-reset.preheader': 'Use this link to choose a new password.',

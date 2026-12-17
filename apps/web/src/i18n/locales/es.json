@@ -429,6 +429,7 @@
     "password": "Contraseña",
     "submit": "Crear cuenta",
     "nameRequired": "Introduzca su nombre.",
+    "acceptTermsRequired": "Acepte los Términos del servicio y la Política de privacidad para aceptar la invitación.",
     "expiredTitle": "Esta invitación ha caducado",
     "expiredDescription": "Pida a un administrador que le envíe una invitación nueva.",
     "invalidTitle": "Esta invitación no es válida",

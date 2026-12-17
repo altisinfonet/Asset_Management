@@ -105,6 +105,7 @@ describe.skipIf(!dbEnabled)(`account deletion (${mode})`, () => {
       token: mailToken(mail!),
       password,
       display_name: `Person in ${tenant.slug}`,
+      accept_terms: true,
     });
     expect(accepted.status, accepted.raw).toBe(200);
     client.csrf = accepted.body.csrf_token;

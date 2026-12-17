@@ -410,6 +410,7 @@
     "password": "Passwort",
     "submit": "Konto erstellen",
     "nameRequired": "Geben Sie Ihren Namen ein.",
+    "acceptTermsRequired": "Stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu, um die Einladung anzunehmen.",
     "expiredTitle": "Diese Einladung ist abgelaufen",
     "expiredDescription": "Bitten Sie einen Administrator, Ihnen eine neue Einladung zu senden.",
     "invalidTitle": "Diese Einladung ist ungültig",

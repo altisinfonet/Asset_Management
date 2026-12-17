@@ -164,6 +164,7 @@ describe('InvitationScreen', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/^Password/), MOCK_REPETITIVE_PASSWORD);
     await user.type(screen.getByLabelText(/^Confirm password/), MOCK_REPETITIVE_PASSWORD);
+    await user.click(screen.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     expect(await screen.findByText(/repeats a short pattern or a simple sequence/)).toBeVisible();
     expect(router.replace).not.toHaveBeenCalled();
@@ -183,6 +184,7 @@ describe('InvitationScreen', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/^Password/), GOOD_PASSWORD);
     await user.type(screen.getByLabelText(/^Confirm password/), GOOD_PASSWORD);
+    await user.click(screen.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
   });
@@ -193,6 +195,7 @@ describe('InvitationScreen', () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText(/^Password/), GOOD_PASSWORD);
     await user.type(screen.getByLabelText(/^Confirm password/), GOOD_PASSWORD);
+    await user.click(screen.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/mfa/enroll'));
   });
@@ -217,6 +220,42 @@ describe('InvitationScreen', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'This invitation is not valid' }),
     ).toBeVisible();
+  });
+
+  it('0.8.6 (F-6): links the Terms of Service and the Privacy policy and requires agreeing to them', async () => {
+    window.history.pushState({}, '', `/invitation/?token=${MOCK_INVITATIONS.valid}`);
+    const { container } = renderApp(<InvitationScreen />);
+    await screen.findByLabelText(/^Your name/);
+    const terms = screen.getByRole('link', { name: /^Terms of Service/ });
+    const privacy = screen.getByRole('link', { name: /^Privacy policy/ });
+    expect(terms.getAttribute('href')).toMatch(/\/terms\/$/);
+    expect(privacy.getAttribute('href')).toMatch(/\/privacy\/$/);
+    expect(terms).toHaveAttribute('target', '_blank');
+    const box = screen.getByRole('checkbox', { name: /^I agree to the Terms of Service/ });
+    expect(box).not.toBeChecked();
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/^Password/), GOOD_PASSWORD);
+    await user.type(screen.getByLabelText(/^Confirm password/), GOOD_PASSWORD);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(
+      await screen.findByText(
+        'Agree to the Terms of Service and the Privacy policy to accept the invitation.',
+      ),
+    ).toBeVisible();
+    expect(box).toHaveFocus();
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(router.replace).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+
+    await user.click(box);
+    expect(
+      screen.queryByText(
+        'Agree to the Terms of Service and the Privacy policy to accept the invitation.',
+      ),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/'));
   });
 
   it('requires a name and matching passwords', async () => {

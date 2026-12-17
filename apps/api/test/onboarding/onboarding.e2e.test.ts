@@ -437,6 +437,7 @@ describe.skipIf(!dbEnabled)(`first-run onboarding (${mode})`, () => {
         token: boot.invitationToken,
         password: newPassword(),
         display_name: 'Owner',
+        accept_terms: true,
       });
       expect(accepted.status, accepted.raw).toBe(200);
       owner.csrf = accepted.body.csrf_token;

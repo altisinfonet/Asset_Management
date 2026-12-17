@@ -263,6 +263,7 @@ export async function createTenant(
     token: boot.invitationToken,
     password: adminPassword,
     display_name: `Admin ${label}`,
+    accept_terms: true,
   });
   if (res.status !== 200) throw new Error(`accept failed: ${res.status} ${res.raw}`);
   admin.csrf = res.body.csrf_token;
@@ -313,6 +314,7 @@ export async function createUser(
     token: mailToken(mail),
     password,
     display_name: `User ${label}`,
+    accept_terms: true,
   });
   if (res.status !== 200) throw new Error(`accept failed: ${res.status} ${res.raw}`);
   client.csrf = res.body.csrf_token;

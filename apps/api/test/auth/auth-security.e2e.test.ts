@@ -951,6 +951,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         token,
         password: newPassword(),
         display_name: 'N',
+        accept_terms: true,
       });
       c.csrf = accepted.body.csrf_token;
       const me = await c.get('/v1/auth/me');
@@ -1053,6 +1054,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         token,
         password: 'password1234',
         display_name: 'R',
+        accept_terms: true,
       });
       expect(bad.status).toBe(422);
       expect(bad.body.errors[0].code).toBe('breached');
@@ -1062,6 +1064,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
             token,
             password: 'x'.repeat(129),
             display_name: 'R',
+            accept_terms: true,
           })
         ).body.errors[0].code,
       ).toBe('too-long');
@@ -1071,6 +1074,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
             token,
             password: newPassword(),
             display_name: 'R',
+            accept_terms: true,
           })
         ).status,
       ).toBe(200);
@@ -1125,6 +1129,7 @@ describe.skipIf(!dbEnabled)('auth security', () => {
         token,
         password: newPassword(),
         display_name: 'Mgr',
+        accept_terms: true,
       });
       mgr.csrf = accepted.body.csrf_token;
       const mgrId = accepted.body.user.id as string;

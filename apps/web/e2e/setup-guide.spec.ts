@@ -15,6 +15,7 @@ async function acceptOwnerInvitation(page: import('@playwright/test').Page) {
   await expect(page.getByText('Role: Administrator')).toBeVisible();
   await page.getByLabel(/^Password/).fill(PASSWORD);
   await page.getByLabel(/^Confirm password/).fill(PASSWORD);
+  await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 

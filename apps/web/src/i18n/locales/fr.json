@@ -429,6 +429,7 @@
     "password": "Mot de passe",
     "submit": "Créer le compte",
     "nameRequired": "Saisissez votre nom.",
+    "acceptTermsRequired": "Acceptez les Conditions d'utilisation et la Politique de confidentialité pour accepter l'invitation.",
     "expiredTitle": "Cette invitation a expiré",
     "expiredDescription": "Demandez à un administrateur de vous envoyer une nouvelle invitation.",
     "invalidTitle": "Cette invitation n'est pas valide",

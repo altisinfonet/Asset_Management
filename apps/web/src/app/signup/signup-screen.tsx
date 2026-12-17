@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AcceptTerms } from '@/components/auth/accept-terms';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,7 +16,6 @@ import { toUiError } from '@/lib/api';
 import { errorCode, isStatus, MIN_PASSWORD_LENGTH, passwordFieldError } from '@/lib/auth/messages';
 import { signupApi } from '@/lib/plan/api';
 import { EMAIL_SHAPE } from '@/lib/plan/signup';
-import { legalUrl } from '@/lib/legal';
 import { routes } from '@/lib/routes';
 
 type Load =
@@ -39,7 +38,7 @@ const ORDER: FieldKey[] = ['display_name', 'email', 'password', 'accept_terms'];
  * unfinished simply signs in: the sign-in page takes them on from where they left off (2026-12-09).
  */
 export function SignupScreen() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [values, setValues] = useState({
     display_name: '',
@@ -236,32 +235,13 @@ export function SignupScreen() {
               hint={t('password.hint', { min: MIN_PASSWORD_LENGTH })}
             />
             <AcceptTerms
+              id="signup-accept-terms"
               checked={acceptTerms}
               onChange={(v) => {
                 setAcceptTerms(v);
                 if (v) setErrors((current) => ({ ...current, accept_terms: undefined }));
               }}
               error={errors.accept_terms}
-              label={(terms, privacy) => {
-                // the two links go where the language puts {terms} and {privacy} (private-use markers)
-                const text = t('signup.acceptTerms', { terms: '\uE000', privacy: '\uE001' });
-                return text
-                  .split(/(\uE000|\uE001)/u)
-                  .map((part, i) =>
-                    part === '\uE000' ? (
-                      <span key={i}>{terms}</span>
-                    ) : part === '\uE001' ? (
-                      <span key={i}>{privacy}</span>
-                    ) : (
-                      part
-                    ),
-                  );
-              }}
-              termsHref={legalUrl('terms', language)}
-              privacyHref={legalUrl('privacy', language)}
-              termsText={t('legal.terms')}
-              privacyText={t('legal.privacy')}
-              newTab={t('legal.newTab')}
             />
             {/* A field people never see or reach: a form that fills it in is taken as a robot's. */}
             <div aria-hidden className="absolute -start-[10000px] h-px w-px overflow-hidden">
@@ -291,74 +271,5 @@ export function SignupScreen() {
         </AuthCard>
       ) : null}
     </AuthLayout>
-  );
-}
-
-/**
- * The required "I agree to the Terms of Service and the Privacy policy" checkbox of the sign-up (0.8.5, lawyer brief
- * F-6), the two documents linked on the website (a new tab). The API refuses a sign-up without it (`422`) and keeps
- * the time and the version of the documents.
- */
-function AcceptTerms({
-  checked,
-  onChange,
-  error,
-  label,
-  termsHref,
-  privacyHref,
-  termsText,
-  privacyText,
-  newTab,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  error?: string;
-  label: (terms: ReactNode, privacy: ReactNode) => ReactNode;
-  termsHref: string;
-  privacyHref: string;
-  termsText: string;
-  privacyText: string;
-  newTab: string;
-}) {
-  const link = (href: string, text: string) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={authLinkClass}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {text}
-      <span className="sr-only"> {newTab}</span>
-    </a>
-  );
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-start gap-2">
-        <Checkbox
-          id="signup-accept-terms"
-          name="accept_terms"
-          checked={checked}
-          onCheckedChange={(v) => onChange(v === true)}
-          aria-required
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'signup-accept-terms-error' : undefined}
-          aria-labelledby="signup-accept-terms-label"
-          className="mt-1"
-        />
-        <label
-          id="signup-accept-terms-label"
-          htmlFor="signup-accept-terms"
-          className="cursor-pointer text-base text-text"
-        >
-          {label(link(termsHref, termsText), link(privacyHref, privacyText))}
-        </label>
-      </div>
-      {error ? (
-        <p id="signup-accept-terms-error" role="alert" className="text-sm text-danger-text">
-          {error}
-        </p>
-      ) : null}
-    </div>
   );
 }

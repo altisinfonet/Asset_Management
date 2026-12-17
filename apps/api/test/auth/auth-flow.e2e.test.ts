@@ -17,6 +17,7 @@ import {
   mailToken,
   newPassword,
   newTenancy,
+  ownerTenantSql,
   startApp,
   testPorts,
   withClient,
@@ -90,6 +91,7 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
         token,
         password: 'short',
         display_name: 'Invitee',
+        accept_terms: true,
       });
       expect(weak.status).toBe(422);
       expect(weak.body.code).toBe('validation');
@@ -99,6 +101,7 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
         token,
         password: newPassword(),
         display_name: 'Invitee Renamed',
+        accept_terms: true,
       });
       expect(accept.status).toBe(200);
       expect(accept.body.status).toBe('authenticated');
@@ -116,9 +119,64 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
         token,
         password: newPassword(),
         display_name: 'X',
+        accept_terms: true,
       });
       expect(replay.status).toBe(404);
       expect(replay.body.code).toBe('invitation-not-found');
+    });
+
+    it('0.8.6 (F-6): the invitation links the Terms of Service and the Privacy policy; accepting requires agreeing to them and records it like a sign-up', async () => {
+      const email = `inv-terms-${Date.now()}@${T.slug}.example`;
+      const before = testPorts.mail.sent.length;
+      const created = await T.admin.post('/v1/users', {
+        email,
+        display_name: 'Terms Invitee',
+        role_assignments: [{ role_id: T.roles.technician }],
+      });
+      expect(created.status, created.raw).toBe(201);
+      const mail = testPorts.mail.sent.slice(before).find((m) => m.to === email)!;
+      // the website of SITE_URL (its default here), for the links of the mail (rendered in its language)
+      expect(mail.data.siteUrl).toBe('http://localhost:3005');
+      const token = mailToken(mail);
+
+      const anon = new Client(app);
+      for (const accept_terms of [undefined, false]) {
+        const refused = await anon.post('/v1/auth/invitations/accept', {
+          token,
+          password: newPassword(),
+          display_name: 'Terms Invitee',
+          ...(accept_terms === undefined ? {} : { accept_terms }),
+        });
+        expect([refused.status, refused.body.code, refused.body.errors?.[0]?.pointer]).toEqual([
+          422,
+          'validation',
+          '/accept_terms',
+        ]);
+      }
+      // a refused accept does not spend the link
+      expect((await anon.get(`/v1/auth/invitations/${token}`)).status).toBe(200);
+
+      const startedAt = new Date(Date.now() - 1000);
+      const accepted = await anon.post('/v1/auth/invitations/accept', {
+        token,
+        password: newPassword(),
+        display_name: 'Terms Invitee',
+        accept_terms: true,
+      });
+      expect(accepted.status, accepted.raw).toBe(200);
+      const userId = accepted.body.user.id as string;
+      const login = await ownerTenantSql(
+        T.tenantId,
+        `select terms_accepted_at, terms_version from app.user_account where id = $1`,
+        [userId],
+      );
+      expect(login.rows[0].terms_version).toMatch(/^[A-Za-z0-9._-]{1,40}$/);
+      expect(login.rows[0].terms_accepted_at.getTime()).toBeGreaterThanOrEqual(startedAt.getTime());
+      // the audit entry of the acceptance names the version accepted (this suite captures the audit writer)
+      const entry = testPorts.audit.entries.find(
+        (e) => e.action === 'invitation.accepted' && e.entityId === userId,
+      );
+      expect(entry?.meta).toMatchObject({ terms_version: login.rows[0].terms_version });
     });
 
     it('logs in, serves /me with the documented shape, and logs out', async () => {
@@ -563,6 +621,7 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
         token,
         password: newPassword(),
         display_name: 'Late',
+        accept_terms: true,
       });
       expect(accept.status).toBe(410);
       expect((await T.admin.post(`/v1/users/${created.body.id}/invitation/resend`)).status).toBe(

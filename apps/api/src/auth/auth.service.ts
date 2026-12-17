@@ -1104,7 +1104,7 @@ export class AuthService {
   }
 
   async acceptInvitation(
-    body: { token: string; password: string; display_name: string },
+    body: { token: string; password: string; display_name: string; accept_terms: true },
     client: ClientInfo,
   ): Promise<AuthResult<LoginResponseDto>> {
     const d = await this.resolveInvitation(body.token, client);
@@ -1117,6 +1117,9 @@ export class AuthService {
       body.display_name,
       client,
       'invitation',
+      true,
+      // 0.8.6 (lawyer brief F-6): the texts in force, accepted now (the same record as a sign-up's)
+      { acceptedAt: new Date(), version: this.config.LEGAL_TERMS_VERSION },
     ))!;
   }
 
@@ -1221,7 +1224,11 @@ export class AuthService {
           action: 'invitation.accepted',
           entityType: 'user',
           entityId: user.id,
-          meta: { invitation_id: d.invitation.id },
+          // 0.8.6 (lawyer brief F-6): the version of the Terms of Service and Privacy policy accepted, when one was
+          meta: {
+            invitation_id: d.invitation.id,
+            ...(terms ? { terms_version: terms.version } : {}),
+          },
         });
         if (signIn) {
           await this.audit.write(trx, {

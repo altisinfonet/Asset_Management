@@ -654,6 +654,19 @@ export const handlers: HttpHandler[] = [
     }
     const errors = passwordProblems(body.password);
     if (errors.length > 0) return problem(422, 'validation', 'Validation failed', { errors });
+    // 0.8.6 (lawyer brief F-6): the Terms of Service and the Privacy policy must be accepted, as at sign-up
+    if (body.accept_terms !== true) {
+      return problem(422, 'validation', 'Validation failed', {
+        errors: [
+          {
+            pointer: '/accept_terms',
+            message:
+              'Agree to the Terms of Service and the Privacy policy to accept the invitation.',
+            code: 'invalid',
+          },
+        ],
+      });
+    }
     const email = found.email.toLowerCase();
     const user: MockUser = {
       id: newId('user'),

@@ -70,8 +70,9 @@ const envSchema = z
     /** Rows one retention transaction deletes at most (each batch commits with its own operator audit row). */
     RETENTION_BATCH_SIZE: z.coerce.number().int().min(10).max(50_000).default(5_000),
     /**
-     * 0.8.5 (lawyer brief F-6): the version of the Terms of Service and the Privacy policy a sign-up accepts, stored
-     * with the acceptance. Change it when the published texts change (a date is fine).
+     * 0.8.5 (lawyer brief F-6): the version of the Terms of Service and the Privacy policy a sign-up accepts (and,
+     * since 0.8.6, an accepted invitation), stored with the acceptance. Change it when the published texts change (a
+     * date is fine).
      */
     LEGAL_TERMS_VERSION: z
       .string()
@@ -778,6 +779,17 @@ export function paymentMode(
 /** The reminder days of PLAN_REMINDER_DAYS, largest first, without duplicates. */
 export function planReminderDays(config: Pick<AppConfig, 'PLAN_REMINDER_DAYS'>): number[] {
   return [...new Set(config.PLAN_REMINDER_DAYS.split(',').map(Number))].sort((a, b) => b - a);
+}
+
+/**
+ * The public website's address: the first entry of SITE_URL, without a trailing slash. The invitation mail links the
+ * Terms of Service and the Privacy policy on it (0.8.6, lawyer brief F-6).
+ */
+export function siteUrl(config: Pick<AppConfig, 'SITE_URL'>): string {
+  const first = config.SITE_URL.split(',')
+    .map((s) => s.trim())
+    .find(Boolean)!;
+  return first.replace(/\/+$/, '');
 }
 
 /** The origins of SITE_URL (`https://assettrack.com`), for the public price list's CORS answer. */

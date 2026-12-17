@@ -229,6 +229,7 @@ test.describe('invitation', () => {
 
     await page.getByLabel(/^Password/).fill('short');
     await page.getByLabel(/^Confirm password/).fill('short');
+    await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.getByText('Use at least 12 characters.', { exact: true })).toBeVisible();
 
@@ -248,6 +249,7 @@ test.describe('invitation', () => {
     await page.goto(`/invitation?token=${MOCK_INVITATIONS.mfaRequired}`);
     await page.getByLabel(/^Password/).fill(NEW_PASSWORD);
     await page.getByLabel(/^Confirm password/).fill(NEW_PASSWORD);
+    await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
     await page.getByRole('button', { name: 'Create account' }).click();
 
     await expect(page).toHaveURL(/\/mfa\/enroll/);

@@ -5471,3 +5471,72 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   4. Asset and model pictures may be removed by the clean-up like any file. Recommendation: keep (they are often the
      oldest and biggest; the record stays). Alternative: exclude pictures in use.
 - **Milestone.** M6-TOPS-02, M6-TOPS-05 (unreleased, in 0.8.5).
+
+## ED-95. Push notifications on the phone through Expo, and the App Review demo organisation
+
+- **Context** (M6-MOBL-03 push notifications, Should, Cloud only; M6-MOBL-01 App Review demo tenant; unreleased, in
+  0.8.5, AUDIT B.123). The phone app is built with Expo (ED-44) and runs in Expo Go until there is an Expo account; the
+  stores' reviewers need a working account in a real organisation (Apple 2.1, Play "App access").
+- **Decision: push.**
+  - **Expo's push service** (`https://exp.host/--/api/v2/push/send` and `/getReceipts`), not FCM and APNs directly:
+    one HTTP API for both platforms, no Firebase or Apple key on our servers (Expo holds the FCM and APNs credentials of
+    the EAS project). `EXPO_ACCESS_TOKEN` (optional) when Expo's enhanced security is on. A new subprocessor
+    (docs/legal/subprocessors.md): it receives the push token, a generic title, a fixed text and ids.
+  - **Opt-in per phone, then per type.** The setting "Notifications on this phone" (Me) is off by default and explained
+    first; the operating system's permission is asked only when it is turned on (never at start). The types follow the
+    per-user preferences with a new **Phone** channel (`notification_preference.push`, null = the type's default).
+    Defaults: **on** for what needs attention soon (attachment blocked, asset checked out to you, loan due soon and
+    overdue, webhook paused, the plan notices (the storage clean-up warning of ED-94 included), account deleted and deletion cancelled, support session started),
+    **off** for reports and digests (exports, data exports, label sheets, imports, low stock, licences and warranties
+    expiring). The web shows the column only when the server sends push (`push_available`).
+  - **The token belongs to one phone sign-in** (`app.push_device`, FORCE RLS: tenant, user, session, platform; the token
+    encrypted with the SecretBox under `<tenant>:push:<row id>`, its SHA-256 for uniqueness; one token, one row: a
+    token registered by another sign-in moves). It is deleted with the sign-in: every revocation path of
+    `SessionService` (sign-out, revoke one or all, a new sign-in replacing the same device, password and MFA changes,
+    disabling and deleting a user, an unverified MFA sign-in) registers an after-commit hook of the identity
+    transaction (`afterIdentityCommit`) that deletes the rows in the tenant's own transaction (ED-61: an identity
+    callback never opens a tenant transaction inside it). The row also carries the sign-in's absolute end, so a missed
+    hook only leaves a row that is never used and is deleted by the next send. An erased person's rows go in the
+    person erasure (retention role); a purge deletes the organisation's tables. Expo's `DeviceNotRegistered` (ticket or
+    receipt) deletes the device at once.
+  - **The worker sends, outside any transaction.** The notifier inserts `app.push_message` (one per notification and
+    user, only for users with a live phone and the type on) and queues `push.send` in the same transaction. The job
+    claims up to 100 due messages (`FOR UPDATE SKIP LOCKED`, so runs in parallel share them), builds one Expo message
+    per phone (at most 10 per person), packs a message's phones into the same request (at most 100 per request), sends
+    with no transaction open, then records the tickets. The client retries a network error, 429 and 5xx (3 attempts,
+    1 s then 2 s); a batch still failing waits 1, 2, 4, 8 minutes and is given up after 5 attempts; a 4xx refusal fails
+    at once. `push.receipts` every 15 minutes per organisation reads the receipts of tickets older than 15 minutes,
+    forgets tickets after a day and pushes after 7 days, and requeues `push.send` for waiting messages. Each outcome is
+    in the delivery log (channel `push`).
+  - **Payloads**: a generic title per type in the user's language (`push.<type>` in the notification catalogues) and
+    the fixed body "Open Asset Tracker to see it."; `data` holds `notification_id`, `type`, `entity_type`, `entity_id`
+    only. A lock screen shows no asset, person or organisation detail. A tap opens the asset card (the app reads the
+    asset by id to get its label code) or Home.
+  - **Off unless `PUSH_ENABLED=true`** (Cloud). Self-hosted has no Expo project of its own; its phones get no setting.
+  - **Expo Go**: the app loads `expo-notifications` lazily and only once the setting is on; on Android Expo Go cannot
+    receive remote notifications since SDK 53, and a token needs the EAS project id: the setting says why it is not
+    available. Real delivery needs an EAS build, so the Expo account (FOUNDER-TODO).
+- **Decision: the App Review demo organisation.**
+  - **A real Cloud organisation**, marked `tenant.settings.app_review = true` (only the CLI sets it), created and reset
+    by `cli demo:review-tenant` with the demo seed's fake data (`seedTenantData` without its demo logins and webhooks)
+    on Pro, plus an open stocktake and six label codes derived from the slug (the printed sheet stays valid).
+  - **One reviewer login, Asset manager**: everything the app does, nothing of users, roles, API keys, webhooks,
+    integrations, the plan, billing or the organisation's settings. On top of the role (`AppReviewPolicy`): MFA
+    enrolment refused and the organisation's MFA policy ignored (the next reviewer must get in), Create an organisation
+    and Join refused. Delete my account stays allowed (Apple tests it); the reset restores the login.
+  - **The password** is generated and printed once (only the hash stored), kept across resets, renewed only by
+    `--new-password` (which ends the old sign-ins and removes their phone tokens).
+  - **The reset** deletes, as the retention role in one writable-CTE statement under the organisation's RLS context,
+    every tenant table but the organisation's skeleton and the login (tenant, company, roles and tenant-wide
+    assignments, the user, status labels, label templates, notification choices, plan usage, onboarding, job ledgers,
+    mail queue, support access, phones) and the login's identity side rows a reviewer could add (MFA, API keys,
+    invitations, reset links, deletion requests, external identities), plus the stored files; then writes the demo data
+    in one tenant transaction. Idempotent. Nightly at 03:00 UTC with `APP_REVIEW_NIGHTLY_RESET` and
+    `APP_REVIEW_TENANT_SLUG` (scheduler, system job `app_review.reset`).
+  - **Refused** for any organisation not marked `app_review`: a typo never wipes a customer.
+- **Alternatives rejected.** FCM and APNs directly (two credentials on our servers, two APIs; Expo's service is free
+  and already what the Expo toolchain expects). A push on by default (Apple and Android 13 require a prompt; the client
+  asked for opt-in). Asset tags or names in the payload (visible on a locked phone). A reviewer with the Administrator
+  role (could change billing or delete users). A local seed file of fixed passwords (secrets in the repository).
+- **Consequences.** Expo becomes a subprocessor once switched on. Real delivery is untested until the EAS build;
+  everything up to Expo is tested against a fake of its API (`test/support/fake-expo-push.ts`).

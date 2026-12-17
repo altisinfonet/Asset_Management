@@ -1074,7 +1074,7 @@ export interface paths {
         put?: never;
         /**
          * Start TOTP enrolment
-         * @description Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before.
+         * @description Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before. **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. Two-step verification there would lock the next reviewer out; the organisation's MFA policy never applies to it either.
          */
         post: operations["startMfaEnrolment"];
         delete?: never;
@@ -1252,13 +1252,13 @@ export interface paths {
         };
         /**
          * Create an organisation: the step
-         * @description The "Create your organisation" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`).
+         * @description The "Create your organisation" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation.
          */
         get: operations["getNewOrganisationStep"];
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`).
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation.
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -1278,7 +1278,7 @@ export interface paths {
         put?: never;
         /**
          * Join an organisation that invited you, and switch to it
-         * @description Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         * @description Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`.
          */
         post: operations["joinNewOrganisationInvitation"];
         delete?: never;
@@ -1362,6 +1362,34 @@ export interface paths {
          */
         post: operations["resetPassword"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/push-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Push notifications of this phone
+         * @description Whether phone notifications are available on this server and registered for this phone sign-in. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
+         */
+        get: operations["getPushDevice"];
+        /**
+         * Register this phone for push notifications
+         * @description Registers (or refreshes) the Expo push token of this phone sign-in; the phone calls it when the person turns phone notifications on and on each start while they are on. The same token held by another sign-in moves here. Idempotent. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
+         */
+        put: operations["registerPushDevice"];
+        post?: never;
+        /**
+         * Stop push notifications on this phone
+         * @description Deletes the push token of this phone sign-in (the person turned phone notifications off). Idempotent: `204` also when none was registered. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).
+         */
+        delete: operations["unregisterPushDevice"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3544,7 +3572,7 @@ export interface paths {
         get?: never;
         /**
          * Set my preference for a type
-         * @description Chooses in-app and email delivery (`immediate`, `digest`, `off`) for one notification type. Omitted fields keep their current value (or the default).
+         * @description Chooses in-app, email (`immediate`, `digest`, `off`) and phone (`push`, 0.8.5) delivery for one notification type. Omitted fields keep their current value (or the default).
          */
         put: operations["updateNotificationPreference"];
         post?: never;
@@ -9766,9 +9794,13 @@ export interface components {
             email: "immediate" | "digest" | "off";
             /** @description True while the user has not chosen: the values are the type's defaults. */
             is_default: boolean;
+            /** @description [0.8.5] Send to the person's phone (push notification; ED-95). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties). */
+            push: boolean;
         };
         NotificationPreferenceList: {
             data: components["schemas"]["NotificationPreference"][];
+            /** @description [0.8.5] Phone notifications exist on this server (`PUSH_ENABLED`; Cloud): show the Phone column (`push`). When false `push` has no effect. */
+            push_available: boolean;
         };
         /** @description At least one field. */
         NotificationPreferenceUpdate: {
@@ -9778,6 +9810,7 @@ export interface components {
              * @enum {string}
              */
             email?: "immediate" | "digest" | "off";
+            push?: boolean;
         };
         NotificationRule: {
             type: string;
@@ -9803,7 +9836,7 @@ export interface components {
             /** @description Role keys, or null to go back to the default recipients. Only for `role_configurable` types. */
             recipient_roles?: string[] | null;
         };
-        /** @description `queued` = handed to the mail queue (the mail job has its own retries and dead-letter list). */
+        /** @description `queued` = handed to the mail queue (the mail job has its own retries and dead-letter list). `push` (0.8.5): `queued` = waiting for the worker, `delivered` = Expo accepted it for at least one phone, `failed` = no phone took it (`reason`: `DeviceNotRegistered`, `no-phone`, `expo-refused`, `expo-unavailable` after five attempts). */
         NotificationDelivery: {
             /** Format: uuid */
             id: string;
@@ -9813,7 +9846,7 @@ export interface components {
             user_id: string;
             type: string;
             /** @enum {string} */
-            channel: "in_app" | "email";
+            channel: "in_app" | "email" | "push";
             /** @enum {string} */
             status: "delivered" | "queued" | "deferred" | "skipped" | "failed";
             /** @description Why a delivery was skipped or deferred, e.g. `preference-off`, `no-email`, `throttled`, `digest`. */
@@ -14770,6 +14803,30 @@ export interface components {
         MfaEnrolStartRequest: {
             /** @description The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise. */
             password?: string;
+        };
+        /** @description [0.8.5] Push notifications of THIS phone sign-in. */
+        PushDeviceStatus: {
+            /** @description Phone notifications are switched on on this server (`PUSH_ENABLED`; Cloud). When false the app does not offer the setting. */
+            available: boolean;
+            /** @description This phone sign-in has a push token registered. */
+            registered: boolean;
+            /**
+             * @description The platform registered with the token.
+             * @enum {string|null}
+             */
+            platform: "ios" | "android" | null;
+            /**
+             * Format: date-time
+             * @description When the token was registered or last refreshed.
+             */
+            registered_at: string | null;
+        };
+        /** @description [0.8.5] The phone's push token. */
+        PushDeviceRegistration: {
+            /** @description The Expo push token (`ExponentPushToken[...]` or `ExpoPushToken[...]`) from `getExpoPushTokenAsync`. Stored encrypted; never shown again. */
+            token: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
         };
         OperatorCancel: {
             /** @description Required; recorded in the operator audit log. */
@@ -23401,6 +23458,215 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": true,
+                     *       "registered": true,
+                     *       "platform": "ios",
+                     *       "registered_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a phone sign-in (a browser session, an API key or a support session). Codes: `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    registerPushDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "token": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]",
+                 *       "platform": "android"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PushDeviceRegistration"];
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "available": true,
+                     *       "registered": true,
+                     *       "platform": "ios",
+                     *       "registered_at": "2026-12-08T09:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a phone sign-in (a browser session, an API key or a support session). Codes: `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Phone notifications are not available on this server (`PUSH_ENABLED` is off). Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not an Expo push token, or an unknown platform. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    unregisterPushDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Not a phone sign-in (a browser session, an API key or a support session). Codes: `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listMySessions: {
@@ -35245,7 +35511,7 @@ export interface operations {
                 /** @description Notification type. */
                 type?: string;
                 /** @description Channel. */
-                channel?: "in_app" | "email";
+                channel?: "in_app" | "email" | "push";
                 /** @description Status. */
                 status?: ("delivered" | "queued" | "deferred" | "skipped" | "failed")[];
                 /** @description At or after. */
@@ -35328,9 +35594,11 @@ export interface operations {
                      *           "description": "Laptops for the science department.",
                      *           "in_app": true,
                      *           "email": "immediate",
-                     *           "is_default": true
+                     *           "is_default": true,
+                     *           "push": true
                      *         }
-                     *       ]
+                     *       ],
+                     *       "push_available": true
                      *     }
                      */
                     "application/json": components["schemas"]["NotificationPreferenceList"];
@@ -35405,7 +35673,8 @@ export interface operations {
                      *       "description": "Laptops for the science department.",
                      *       "in_app": true,
                      *       "email": "immediate",
-                     *       "is_default": true
+                     *       "is_default": true,
+                     *       "push": true
                      *     }
                      */
                     "application/json": components["schemas"]["NotificationPreference"];

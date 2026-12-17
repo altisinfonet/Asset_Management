@@ -36,6 +36,10 @@ export const notificationsMessages = {
       inAppNamed: 'Show {event} in the bell',
       email: 'By email',
       emailNamed: 'Email for {event}',
+      phone: 'On the phone',
+      phoneNamed: 'Send {event} to my phone',
+      phoneHint:
+        '"On the phone" sends a notification to the phones where you turned on notifications in the Asset Tracker app (Me > Notifications on this phone).',
       isDefault: 'Default',
       save: 'Save changes',
       saved: 'Notification settings saved.',

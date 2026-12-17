@@ -35,6 +35,14 @@ import { lastFour, runContractCheck, sealSecrets } from '../billing/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { readSecret } from '../crypto/index.js';
 import { renderTemplate, SmtpMailTransport } from '../mail/index.js';
+import {
+  DEFAULT_REVIEW_SLUG,
+  ensureReviewTenant,
+  renderReviewSheet,
+  reviewSheetLabels,
+  ReviewTenantRefusedError,
+} from '../app-review/index.js';
+import { writeFile } from 'node:fs/promises';
 
 const USAGE = `usage: cli <command> [options]
 
@@ -96,6 +104,17 @@ const USAGE = `usage: cli <command> [options]
       file. For giving back one organisation's data from a database restored to a side server
       (docs/engineering/runbooks/backup-and-restore.md); writes nothing to the database. Reads in one tenant
       transaction of DATABASE_URL (runtime role, RLS: that organisation's rows only); files through the storage settings.
+  demo:review-tenant [--slug app-review] [--email <email>] [--reset] [--new-password] [--sheet <file.pdf>]
+      The App Review demo organisation for Apple's and Google's reviewers (M6-MOBL-01, ED-95). Creates it (Pro, fake
+      data only, marked app_review) with ONE reviewer login (Asset manager, never expires, no two-step verification;
+      it cannot manage users, the plan or billing, turn on two-step verification or create another organisation), or
+      makes sure it is complete. --reset puts the demo data back (the scheduler can do it nightly:
+      APP_REVIEW_NIGHTLY_RESET with APP_REVIEW_TENANT_SLUG). The password is generated on creation or with
+      --new-password and printed ONCE (it ends the reviewer's sign-ins); paste it into the store's review notes.
+      --sheet writes the printable reviewer sheet (sign-in steps without the password, label QR codes). A slug that
+      belongs to another organisation is refused. Uses DATABASE_URL, IDENTITY_DATABASE_URL, RETENTION_DATABASE_URL
+      (the reset's wipe), MASTER_KEY / MASTER_KEY_FILE and the storage settings. --email defaults to
+      app-review@<slug>.example.
   retention:run
       Drop the months of audit_log, asset_history and webhook_delivery past AUDIT_LOG_RETENTION_MONTHS (36) /
       ASSET_HISTORY_RETENTION_MONTHS (84) / WEBHOOK_DELIVERY_RETENTION_MONTHS (3) now, then remove each organisation's audit entries older than its own
@@ -480,6 +499,80 @@ ${USAGE}`);
         throw err;
       } finally {
         await retention.onModuleDestroy();
+      }
+    }
+
+    case 'demo:review-tenant': {
+      const { values } = parseArgs({
+        args: rest,
+        options: {
+          slug: { type: 'string' },
+          email: { type: 'string' },
+          reset: { type: 'boolean' },
+          'new-password': { type: 'boolean' },
+          sheet: { type: 'string' },
+        },
+      });
+      const slug = values.slug ?? process.env.APP_REVIEW_TENANT_SLUG ?? DEFAULT_REVIEW_SLUG;
+      const email = values.email ?? `app-review@${slug}.example`;
+      const config = loadConfig({
+        ...process.env,
+        APP_ROLE: 'api',
+        DATABASE_URL: need('DATABASE_URL'),
+        IDENTITY_DATABASE_URL: need('IDENTITY_DATABASE_URL'),
+      });
+      const tenancy = new TenancyService({
+        connectionString: need('DATABASE_URL'),
+        poolMax: 2,
+        applicationName: 'assettracker-cli',
+      });
+      const retention = retentionDb();
+      const identity = identityDb();
+      const passwords = new PasswordService(config);
+      try {
+        const result = await ensureReviewTenant(
+          {
+            tenancy,
+            retention,
+            identity,
+            storage: createStorageAdapter(config),
+            secretBox: createStandaloneSecretBox(config, (m) => console.warn(m)),
+            hashPassword: (p) => passwords.hash(p),
+          },
+          { slug, email, reset: values.reset, newPassword: values['new-password'] },
+        );
+        const { password, ...summary } = result;
+        console.log(JSON.stringify(summary, null, 2));
+        console.log(`${slug}: ${result.created ? 'created' : values.reset ? 'reset' : 'checked'}`);
+        console.log(`reviewer:  ${result.reviewerEmail}`);
+        if (password) {
+          console.log(`password:  ${password}`);
+          console.log(
+            'Shown ONCE: paste it into the App Review notes (App Store Connect, Google Play Console). Only its hash is stored.',
+          );
+        }
+        if (values.sheet) {
+          const labels = await reviewSheetLabels(tenancy, result.tenantId, slug);
+          const pdf = await renderReviewSheet({
+            webBaseUrl: config.WEB_BASE_URL,
+            reviewerEmail: result.reviewerEmail,
+            slug,
+            labels,
+          });
+          await writeFile(values.sheet, pdf);
+          console.log(`sheet:     ${values.sheet} (${labels.length} label(s))`);
+        }
+        return 0;
+      } catch (err) {
+        if (err instanceof ReviewTenantRefusedError) {
+          console.error(`refused: ${err.message}`);
+          return 1;
+        }
+        throw err;
+      } finally {
+        await tenancy.onModuleDestroy();
+        await retention.onModuleDestroy();
+        await identity.close();
       }
     }
 

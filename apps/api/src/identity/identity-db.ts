@@ -9,6 +9,22 @@ declare const identityBrand: unique symbol;
  */
 export type IdentityTx = Tx & { readonly [identityBrand]: true };
 
+/** Callbacks of an open identity transaction, run once it committed ({@link afterIdentityCommit}). */
+const commitHooks = new WeakMap<object, Array<() => Promise<unknown>>>();
+
+/**
+ * Runs `fn` once the identity transaction `itx` has COMMITTED (never when it rolls back), after `IdentityDb.tx`'s
+ * callback returned and before `tx` resolves. For the tenant side of a change of the sign-in tables that must follow
+ * it without being in the same transaction (ED-61: an identity callback never opens a tenant transaction itself), such
+ * as the push tokens of a revoked sign-in (M6-MOBL-03). A hook that throws is reported on stderr and does not fail
+ * the caller: hooks are best-effort clean-ups whose data has a safety net of its own.
+ */
+export function afterIdentityCommit(itx: IdentityTx, fn: () => Promise<unknown>): void {
+  const hooks = commitHooks.get(itx);
+  if (!hooks) throw new Error('afterIdentityCommit needs an open IdentityDb.tx transaction');
+  hooks.push(fn);
+}
+
 /**
  * The `identity` schema's own connection pool (ED-61). `app_identity` holds the tables of authentication
  * (passwords, sessions, phone tokens, MFA, throttling, reset and invitation tokens, API-key lookups) and nothing
@@ -39,7 +55,23 @@ export class IdentityDb {
         ),
       );
     }
-    return this.db.withPreTenantTx((trx) => fn(trx as IdentityTx), options);
+    const hooks: Array<() => Promise<unknown>> = [];
+    return this.db
+      .withPreTenantTx((trx) => {
+        hooks.length = 0; // a retried callback registers its hooks again
+        commitHooks.set(trx, hooks);
+        return fn(trx as IdentityTx);
+      }, options)
+      .then(async (result) => {
+        for (const hook of hooks.splice(0)) {
+          try {
+            await hook();
+          } catch (err) {
+            console.error('identity after-commit hook failed:', err);
+          }
+        }
+        return result;
+      });
   }
 
   /** Cheap round trip for the readiness probe. */

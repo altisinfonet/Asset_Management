@@ -334,12 +334,14 @@ export class AuthenticationService {
     client: 'browser' | 'mobile',
   ): Promise<boolean> {
     if (!loaded.user.mfa_enabled || s.mfaVerifiedAt !== null) return false;
-    await this.identityDb.tx((itx) =>
-      itx.session.updateMany({
+    await this.identityDb.tx(async (itx) => {
+      await itx.session.updateMany({
         where: { id: s.sessionId, revoked_at: null },
         data: { revoked_at: new Date() },
-      }),
-    );
+      });
+      // M6-MOBL-03 (ED-95): the push token of the ended sign-in goes with it
+      this.sessions.forgetPush(itx, s.tenantId, { sessionIds: [s.sessionId] });
+    });
     await this.securityLog.record({
       eventType: 'session_invalid',
       tenantId: s.tenantId,

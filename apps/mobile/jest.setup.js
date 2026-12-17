@@ -216,3 +216,28 @@ jest.mock('expo-splash-screen', () => ({
   hide: jest.fn(),
   setOptions: jest.fn(),
 }));
+
+// expo-notifications (M6-MOBL-03, ED-95): loaded lazily by src/lib/push-native.ts; a stand-in that never touches a
+// phone. `__notifications.permission` is what the permission calls answer; `__notifications.token` the push token.
+jest.mock('expo-notifications', () => {
+  const state = {
+    permission: { granted: false, canAskAgain: true, status: 'undetermined' },
+    token: null,
+    listeners: [],
+  };
+  return {
+    __notifications: state,
+    AndroidImportance: { DEFAULT: 3, HIGH: 4, MAX: 5 },
+    setNotificationHandler: jest.fn(),
+    getPermissionsAsync: jest.fn(async () => state.permission),
+    requestPermissionsAsync: jest.fn(async () => state.permission),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    getExpoPushTokenAsync: jest.fn(async () => ({ type: 'expo', data: state.token })),
+    addNotificationResponseReceivedListener: jest.fn((listener) => {
+      state.listeners.push(listener);
+      return { remove: () => (state.listeners = state.listeners.filter((l) => l !== listener)) };
+    }),
+    getLastNotificationResponseAsync: jest.fn(async () => null),
+    clearLastNotificationResponse: jest.fn(),
+  };
+});

@@ -6,7 +6,9 @@ import { idsOnlyViolations } from '../../src/ids/ids-only.js';
 import { QUEUES, TenantPayloadError, UnknownQueueError } from '../../src/jobs/index.js';
 import { PRODUCERS, Scheduler } from '../../src/jobs/scheduler.js';
 import { QueuedMailSender } from '../../src/mail/index.js';
+import { NotificationService } from '../../src/notifications/index.js';
 import { TenancyService } from '../../src/tenancy/index.js';
+import { mobileSignIn } from '../auth/mobile-support.js';
 import { dbEnabled, testPorts } from '../auth/support.js';
 import { drainJobs, uploadFile } from '../files/support.js';
 import {
@@ -23,6 +25,7 @@ import {
   startImportApp,
 } from '../importer/support.js';
 import { mode } from '../support/db.js';
+import { FakeExpoPush } from '../support/fake-expo-push.js';
 import { png } from '../support/file-fixtures.js';
 import { LintingJobQueue } from '../support/test-ports.js';
 
@@ -32,7 +35,7 @@ import { LintingJobQueue } from '../support/test-ports.js';
  * pg-boss adapter and, since M2-SEC-01, in the e2e suite's in-memory queue as well, so every job any e2e
  * test makes the application queue is linted. This file makes the REAL producer of every queue in the
  * catalogue run once (the scheduler's fan-out, the attachment pipeline, labels, exports, the importer,
- * mail) and fails when a catalogued queue was not produced: a new job type cannot be added without its
+ * mail, a phone notification) and fails when a catalogued queue was not produced: a new job type cannot be added without its
  * producer being exercised here, through the lint.
  */
 describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, () => {
@@ -44,7 +47,12 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
 
   beforeAll(async () => {
     // webhooks (ED-74): a local endpoint address is allowed (nothing listens there; the delivery is never run)
-    ih = await startImportApp({ OUTBOUND_PRIVATE_ALLOWLIST: '127.0.0.1:9' });
+    // push (ED-95): switched on so the notifier queues push.send; the queued job is never run, nothing listens there
+    ih = await startImportApp({
+      OUTBOUND_PRIVATE_ALLOWLIST: '127.0.0.1:9',
+      PUSH_ENABLED: 'true',
+      EXPO_PUSH_API_URL: 'http://127.0.0.1:9/--/api/v2/push',
+    });
     t = await createTenant(ih.h.app, tenancy, 'jobs');
     const queue = ih.h.jobs;
     const lint = queue.enqueue.bind(queue);
@@ -190,6 +198,25 @@ describe.skipIf(!dbEnabled)(`job payload lint covers every job type (${mode})`, 
     const sender = new QueuedMailSender(testPorts.secretBox, ih.h.jobs);
     await runtime.withTenantTx({ tenantId: t.tenantId }, () =>
       sender.send({ to: 'lint@example.test', template: 'auth.mfa-enabled', data: {} }),
+    );
+
+    // phone notifications (push.send, M6-MOBL-03, ED-95): a phone registers its token, a notification queues the push
+    const phone = await mobileSignIn(ih.h.app, t.adminEmail, t.adminPassword);
+    const registered = await phone.client.put('/v1/auth/push-device', {
+      token: FakeExpoPush.newToken(),
+      platform: 'android',
+    });
+    expect(registered.status, registered.raw).toBe(200);
+    const adminId = (await admin.get('/v1/auth/me')).body.user.id as string;
+    const notifications = ih.h.app.get(NotificationService, { strict: false });
+    await runtime.withTenantTx({ tenantId: t.tenantId }, (tx) =>
+      notifications.notify(tx, {
+        type: 'asset.checked_out',
+        recipients: [adminId],
+        vars: { asset_tag: 'LINT-1', asset_name: 'Lint laptop' },
+        entity: { type: 'asset', id: asset.id },
+        dedupeKey: `job-lint:${randomUUID()}`,
+      }),
     );
 
     const produced = new Set(seen.map((j) => j.name));

@@ -6,6 +6,8 @@ import { type GrantedRole, permits } from './policy.service.js';
 export type MfaPolicy = 'off' | 'admins' | 'all';
 
 export function parseMfaPolicy(settings: unknown): MfaPolicy {
+  // M6-MOBL-01 (ED-95): the App Review demo organisation never asks for a second factor, whatever its setting says
+  if ((settings as { app_review?: unknown } | null)?.app_review === true) return 'off';
   const value = (settings as { mfa_required?: unknown } | null)?.mfa_required;
   if (value === true || value === 'all') return 'all';
   if (value === 'admins') return 'admins';

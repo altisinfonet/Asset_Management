@@ -29,6 +29,8 @@ import { PlanLimitsModule } from './plan-limits/index.js';
 import { OperatorModule } from './operator/index.js';
 import { PeopleModule } from './people/index.js';
 import { PlatformModule } from './platform/index.js';
+import { PushModule } from './push/index.js';
+import { AppReviewModule } from './app-review/app-review.module.js';
 import { ReportsModule } from './reports/index.js';
 import { FilesModule } from './files/index.js';
 import { RegistryModule } from './registry/index.js';
@@ -70,6 +72,8 @@ export class AppModule {
         ...(auth
           ? [
               AuthModule,
+              // M6-MOBL-03: push notifications on the phone (ED-95); global, the session service uses it
+              PushModule,
               RegistryModule,
               LocationsModule,
               PeopleModule,
@@ -111,6 +115,8 @@ export class AppModule {
               SupportAccessModule,
               // M6: Help and support, the Contact support message (ED-83)
               SupportModule,
+              // M6: the App Review demo organisation's nightly reset (ED-95)
+              AppReviewModule,
               // M6: the organisation lifecycle (cancel, notice, purge) and the storage clean-up (ED-94)
               OrganisationLifecycleModule,
               StorageCleanupModule,

@@ -6515,6 +6515,59 @@ section 6b (DIO-01..07).
   developer docs and UI-API parity current; `i18n-check` 0 problems, `rtl-check` OK; promtool check and rule tests
   pass; `format:check` clean.
 
+### B.123 Phone push notifications through Expo, and the App Review demo organisation - 2026-12-17 (unreleased, in 0.8.5)
+
+- **Asked** (founder): M6-MOBL-03 push notifications (Cloud only, opt-in, tokens removed with the sign-in, generic
+  payloads, Expo send and receipts) and M6-MOBL-01 the App Review demo organisation (a CLI that creates and resets it,
+  a reviewer that never expires and has no MFA and cannot leave, change billing or delete the organisation, a printable
+  sheet, a nightly reset, reviewer notes). Decisions in ED-95.
+- **Push, built:** migration `0910_push_notifications` (expand only: `app.push_device`, `app.push_message`,
+  `app.push_ticket`, all FORCE RLS through `app.create_tenant_table`, granted to `app_retention`;
+  `notification_preference.push`; the delivery log's channel `push`); module `src/push` (Expo client with 100 messages
+  per request, retries of network errors, 429 and 5xx, a 4xx refusal fails at once without logging the access token;
+  the device store with the token encrypted by the SecretBox; the sender jobs `push.send` and `push.receipts`; the
+  operations `GET`, `PUT` and `DELETE /v1/auth/push-device`); the notifier queues a push for users with a live phone and
+  the type on; the Phone channel in the preferences (`push`, `push_available`) and a Phone column in the web's
+  Notification settings when the server sends push; push texts (`push.<type>`) in the six languages. The token is
+  removed on sign-out, every revocation, a new sign-in of the same device, password and MFA changes, disabling or
+  deleting a user (an after-commit hook of the identity transaction, `afterIdentityCommit`), on erasure (the person
+  erasure, `retention/person-erasure.ts`, which belongs to the retention work, now also calls `erasePushRows`) and on
+  Expo's `DeviceNotRegistered`. Off unless `PUSH_ENABLED=true`; `EXPO_ACCESS_TOKEN` optional.
+- **Phone app:** `expo-notifications` 58.1.11 (SDK 58, older than two weeks; the `app.json` plugin with the Android
+  channel `default`); **Notifications on this phone** in Me, off by default with an explanation; the permission asked
+  only when it is turned on; Expo Go and a build without an EAS project id say so and stay off; the token is sent again
+  on start and dropped on sign-out; a tap opens the asset card (`/asset/<label code>`) or Home.
+- **App Review, built:** `src/app-review` (`AppReviewPolicy`, the reset, the sheet, the nightly job
+  `app_review.reset` at 03:00 UTC when `APP_REVIEW_NIGHTLY_RESET=true` and `APP_REVIEW_TENANT_SLUG` is set); the CLI
+  `demo:review-tenant [--slug] [--email] [--reset] [--new-password] [--sheet <file.pdf>]`. The organisation is marked
+  in its settings; a command against an organisation without the mark is refused. The reviewer is an Asset manager:
+  no MFA whatever the organisation's policy (`parseMfaPolicy` returns off, enrolment refused), never expires (the
+  ordinary 90-day phone sign-in, no password expiry), cannot create another organisation, open checkout or billing
+  details, invite users, make API keys or change the organisation settings (403), and cannot see other organisations
+  (404). The reset deletes every tenant table except the organisation's own rows and its settings, then seeds the demo
+  data again (fake names, `.example` addresses, an open stocktake, six fixed label codes for the sheet); it keeps the
+  reviewer's password and sign-in. The sheet (pdfkit, A4) has the steps, a QR for sign-in and six asset labels. The
+  PDF boundary test allows `app-review/sheet.ts` (ED-95). Reviewer notes, without the password, in
+  [store-readiness.md section 6](engineering/store-readiness.md).
+- **Tests:** `src/push/push.test.ts` (8, the Expo client, texts in six languages, defaults); a fake Expo push server
+  `test/support/fake-expo-push.ts` (tokens generated at run time); `test/push/push.e2e.test.ts` (15: registration and
+  RLS, send and payload, preferences, batches of 100 and 50, retry, `DeviceNotRegistered` on the ticket and the
+  receipt, sign-out, revocation, same-device sign-in, erasure, the server with push off);
+  `test/app-review/app-review.e2e.test.ts` (6: the data, sign-in without MFA under policy `all`, the refused calls,
+  idempotent reset and the sheet, password kept and `--new-password`, other slugs refused); phone
+  `src/lib/push.test.ts` (9) and `src/screens/push-setting.test.tsx` (4); the web mock and its test.
+- **Verification:** the whole API e2e suite on a fresh Postgres 18 (migrated twice, the second a no-op; the classifier: 9 expand statements; schema lint and role audit clean; `db:pull` reproduces `schema.prisma`) **1458/1458 directly and 1458/1458 through PgBouncer**, no skipped test (`assert-no-skips`), with MinIO and ClamAV; the job payload lint now produces `push.send` too, the route and scope replays list the three push operations as the caller's own and give the three tables fixture rows, the data export lists them as not exported; `pnpm turbo run lint typecheck test build`: API unit 98 files / 1258 tests, web 1673, phone 62 suites / 550 tests; web mock Playwright (notifications and the wave 2 accessibility and layout specs) 122/122; the contract, API.md, developer docs and UI-API parity current; i18n and RTL checks; `format:check` clean.
+- **With B.121 and B.122** (merged): the daily retention job (ED-93) also deletes the phone pushes of notifications past
+  their period (`app.push_message` first, so a push left behind never holds its notification); the person erasure runs
+  both the push rows and B.121's additional copies; the organisation purge and the role audit cover the three push
+  tables from the catalogue; the storage clean-up's warning `plan.storage_cleanup_warning` is on by default for the phone
+  (a notice that needs attention soon) with its push title in the six languages.
+  After the merge: the whole API e2e suite 1473/1473 directly and through PgBouncer, no skipped test; API unit 1281,
+  web 1679, phone 550; 376 operations.
+- **Not verified:** real delivery to a phone. Expo Go on Android cannot receive remote push since SDK 53 and the app
+  needs the EAS project id of an Expo account, which does not exist yet (FOUNDER-TODO section 3). Everything up to
+  Expo's HTTP API was tested against the fake server.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -6528,6 +6581,7 @@ section 6b (DIO-01..07).
 | Snipe-IT importer: the founder run against a real Snipe-IT (M5 checklist 0.5.2); the dockerised Snipe-IT CI bench (evaluated, not built); two Snipe-IT instances in one organisation share `external_source = snipeit` on assets (B.69, ED-71) | The importer is tested against fixtures written from the public API reference only | Founder 👤 |
 | Security review deferrals SR-12, SR-13 and founder items SR-14, SR-15, SR-17 (B.62; SR-16 done in B.119) | Low; listed with reasons in security-review-2026-12.md (section 4 "Re-walk 2026-12-17" lists every ASVS L2 gap with its owner) | Founder 👤 / M6-SEC |
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
+| Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |
 | The payment providers' real checkouts not yet opened under the enforcing CSP (stand-ins from their hosts only, B.119) | A provider host missing from the policy would block a payment | Founder 👤 (FOUNDER-TODO), then Claude adds the host |

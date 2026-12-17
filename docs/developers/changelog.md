@@ -10,9 +10,9 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.5) - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up
+## Unreleased (in 0.8.5) - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation
 
-373 operations (4 added: one for erasing a person, 3 in the operator console). Additive only.
+376 operations (7 added: one for erasing a person, 3 in the operator console, 3 for the phone's push token). Additive only.
 
 - **Added:** `POST /v1/people/{id}/erase` (`erasePerson`, `organisation:manage`, signed-in Administrators only: an API
   key is `403`): erases a person without a login, the same as the operators' `person:erase`. Answers `202` with
@@ -39,6 +39,19 @@ release on; earlier entries are listed for completeness.
   plan's file storage for 12 months; the record stays, `download_url` and `thumbnail_url` are `null`.
   `GET /v1/plan` gains `storage_cleanup_on` (date or `null`). A new notification type
   `plan.storage_cleanup_warning`.
+- **Added:** `GET`, `PUT` and `DELETE /v1/auth/push-device` (`getPushDevice`, `registerPushDevice`,
+  `unregisterPushDevice`; tag Auth): the phone app registers the Expo push token of its own sign-in (`{ token,
+  platform }`) and reads `PushDeviceStatus` (`available`, `registered`, `platform`, `registered_at`). A phone sign-in
+  only: a browser session, an API key or a support session gets `403 forbidden`; `409 conflict` when the server has no
+  phone notifications (`available: false`); `422` for a token that is not an Expo push token.
+- **Added:** `push` (boolean) on `NotificationPreference` (always sent) and `NotificationPreferenceUpdate`
+  (optional): the Phone column. `push_available` on `NotificationPreferenceList`: whether the server sends phone
+  notifications at all.
+- **Added:** the channel `push` in `NotificationDelivery.channel` and in the `channel` filter of
+  `GET /v1/notification-deliveries` (`queued`, `delivered`, `failed` with `reason` `DeviceNotRegistered`, `no-phone`,
+  `expo-refused` or `expo-unavailable`). Clients must accept enum values they do not know.
+- **Changed:** in the App Review demo organisation (ED-95) `POST /v1/auth/mfa/enrol` and the three
+  `/v1/auth/new-organisation` operations answer `403 forbidden` (documented on the operations).
 
 - **Changed:** a text holding the NUL character (U+0000) anywhere in a request body, query or path parameter is
   refused with `422 validation` (body) or `400 bad-request` (query, path), with `errors[].code` `invalid`. It used to

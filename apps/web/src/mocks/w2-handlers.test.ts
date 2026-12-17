@@ -871,6 +871,7 @@ describe('mock notifications', () => {
       description: 'A consumable fell to or below its reorder level.',
       in_app: true,
       email: 'digest',
+      push: false,
       is_default: true,
     });
   });

@@ -90,7 +90,7 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
   {
     file: 'notification_preferences',
     table: 'notification_preference',
-    description: "Each user's own notification choices (in the app, email, digest).",
+    description: "Each user's own notification choices (in the app, email, digest, phone).",
   },
   // ---- the catalogue
   {
@@ -247,6 +247,11 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
     'Support access granted to the Asset Tracker team (ED-82); every grant, revocation and expiry is also in the audit log.',
   support_session:
     'Support sessions of the Asset Tracker team (ED-82); who looked, when and what they did is also in the audit log.',
+  push_device:
+    'Phones registered for notifications: an ENCRYPTED push token bound to one sign-in, never exported (ED-95). Turn notifications on again in the new system.',
+  push_message:
+    'Phone notifications waiting to be sent or sent (copies of notifications, kept 7 days; ED-95).',
+  push_ticket: "Expo's receipts of sent phone notifications (internal, kept a day; ED-95).",
   person_erasure:
     'Erasures of people an Administrator asked for, waiting for the scheduler (minutes; 0.8.5); the request and the erasure are in the audit log.',
 };

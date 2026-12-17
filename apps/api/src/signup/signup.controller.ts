@@ -1,3 +1,5 @@
+import { AppReviewPolicy } from '../app-review/policy.js';
+import { TenancyService } from '../tenancy/index.js';
 import { Body, Controller, Get, Header, Headers, HttpCode, Post, Res } from '@nestjs/common';
 import { LANGUAGE_CODES, countryOfLanguages, regionalDefaults } from '@assettracker/schemas';
 import type { FastifyReply } from 'fastify';
@@ -335,12 +337,21 @@ export class SignupController {
  */
 @Controller('auth/new-organisation')
 export class NewOrganisationController {
-  constructor(private readonly signups: SignupService) {}
+  private readonly review: AppReviewPolicy;
+
+  constructor(
+    private readonly signups: SignupService,
+    tenancy: TenancyService,
+  ) {
+    // M6-MOBL-01 (ED-95): the App Review demo account never leaves its organisation
+    this.review = new AppReviewPolicy(tenancy);
+  }
 
   @Get()
   @SelfService()
   @NoStore()
-  step(@CurrentAuth() auth: AuthContext, @Client() client: ClientInfo) {
+  async step(@CurrentAuth() auth: AuthContext, @Client() client: ClientInfo) {
+    await this.review.assertAllowed(auth, 'new-organisation');
     return this.signups.inAppStep(auth, client);
   }
 
@@ -356,6 +367,7 @@ export class NewOrganisationController {
     @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('accept-language') acceptLanguage?: string,
   ) {
+    await this.review.assertAllowed(auth, 'new-organisation');
     const result = await this.signups.createInApp(
       auth,
       {
@@ -382,6 +394,7 @@ export class NewOrganisationController {
     body: z.infer<typeof newOrganisationJoinSchema>,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
+    await this.review.assertAllowed(auth, 'new-organisation');
     const result = await this.signups.joinInApp(auth, body.invitation_id, client);
     withCookie(reply, result.cookie);
     return result.body;

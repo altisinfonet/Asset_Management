@@ -148,6 +148,23 @@ export const de: Catalogue = {
       switch: 'Wechseln',
       switchHint: 'Öffnet Ihre anderen Organisationen',
     },
+    push: {
+      title: 'Benachrichtigungen auf diesem Telefon',
+      explain:
+        'Erhalten Sie auf diesem Telefon eine Benachrichtigung für das, was bald Ihre Aufmerksamkeit braucht: ein an Sie ausgegebenes Asset, eine fällige oder überfällige Ausleihe, ein blockierter Upload. Wählen Sie in den Benachrichtigungseinstellungen im Web aus, welche (Spalte Telefon). Aus, bis Sie es einschalten; dann fragt das Telefon nach der Berechtigung.',
+      channel: 'Asset Tracker',
+      on: 'Ein. Sie können es hier jederzeit ausschalten.',
+      denied:
+        'Benachrichtigungen von Asset Tracker sind in den Einstellungen dieses Telefons blockiert. Erlauben Sie sie dort und schalten Sie dies dann wieder ein.',
+      failed:
+        'Die Benachrichtigungen konnten nicht eingeschaltet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+      unsupported: {
+        expoGo:
+          'In Expo Go auf Android nicht verfügbar. Benachrichtigungen funktionieren in der App aus dem Store.',
+        noProject: 'In dieser Testversion der App nicht verfügbar.',
+        platform: 'Nur auf einem Telefon verfügbar.',
+      },
+    },
     timeZone: {
       title: 'Zeitzone',
       openHint: 'Öffnet die Zeitzone',

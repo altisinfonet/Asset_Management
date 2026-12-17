@@ -1182,6 +1182,24 @@ external pen test wait on the founder.
   server's overlay switched on and the first drill there; GlitchTip and Grafana Cloud accounts (F-22), the on-call
   route, the status page.
 
+### Unreleased (in 0.8.5) — phone notifications and the App Review demo organisation 🟡 (2026-12-17)
+
+- **Stories:** M6-MOBL-03 (push notifications, Should, Cloud only) and M6-MOBL-01 (App Review demo tenant); ED-95,
+  AUDIT B.123.
+- **Phone notifications:** Me > Notifications on this phone (off by default, the permission asked only when turned
+  on); the token stored encrypted per sign-in (`/v1/auth/push-device`) and deleted with it; the worker sends through
+  Expo's push service in batches of 100 with retries and receipt checks; generic text, ids only; a tap opens the
+  asset card. A **Phone** column in Notification settings (web) chooses the events. Off unless `PUSH_ENABLED=true`.
+- **App Review demo organisation:** `cli demo:review-tenant` creates and resets it (fake data, Pro, one reviewer
+  login without two-step verification that cannot leave the organisation, manage users or touch the plan); a printable
+  reviewer sheet; a nightly reset option; the reviewer notes for Apple and Google in
+  [store-readiness.md](engineering/store-readiness.md).
+- **Not verified:** real delivery to a phone (needs an EAS build, so an Expo account; Expo Go on Android cannot receive
+  remote notifications since SDK 53). Everything up to Expo's push service is tested against a fake of it.
+- **Founder:** the Expo account and the EAS project, FCM and APNs credentials, `EXPO_ACCESS_TOKEN`, then
+  `PUSH_ENABLED=true`; create the review organisation on Cloud and put the reviewer email and password in App Store
+  Connect and Play Console (FOUNDER-TODO).
+
 ### Unreleased (in 0.8.5) — security hardening ✅ (2026-12-17)
 
 - **Story:** M6-SEC-03 (DAST, WAF and hardening), the parts that need no outside account (ED-92, AUDIT B.119).

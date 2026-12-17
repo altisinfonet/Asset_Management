@@ -33,7 +33,7 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
 | C | Custody, history, stocktakes, repairs, loans, licence seats | Same as A | Processor | Database (India) | Backups |
 | D | Photos and files | Anyone shown in a photo; uploaders | Processor | Cloudflare R2 | **Yes**: R2 cannot be pinned to India |
 | E | Audit log | Users who make changes; people changed | Processor | Database (India) | Backups |
-| F | Notifications and emails | Users | Processor | Database; email provider | Depends on email provider |
+| F | Notifications, emails and phone notifications | Users | Processor | Database; email provider; Expo push service (ids and generic text only) | Depends on email provider; phone notifications: **yes** (Expo, US; Apple, Google) |
 | G | Contact support messages | Users who write to us | Controller (support) and processor (stored in the organisation) | Database; support mailbox | Depends on mailbox provider |
 | H | Support access sessions | Our support staff; the granting Administrator | Both | Database (India) | Backups |
 | I | Data exports and list exports | Everything the export contains | Processor | Cloudflare R2 | **Yes** |
@@ -107,6 +107,8 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | Stored | `app.notification` and `notification_delivery`; outgoing mail is queued in `app.mail_outbox` **encrypted** (recipient and content), and the content is cleared once sent (the row keeps template name, language, status) |
 | Retention | Notifications and preferences: **no expiry**; deleted at erasure and purge. Mail content: cleared on sending; the email provider keeps its own logs (see [subprocessors.md](subprocessors.md)) |
 | Marketing | The code sends **no marketing email**; there is no newsletter or consent flag |
+| Phone notifications (M6-MOBL-03, ED-95; Cloud only, off unless `PUSH_ENABLED`) | Only for a user who turned **Notifications on this phone** on in the app (off by default; the phone's permission is asked then). `app.push_device`: the Expo push token of one phone sign-in (**encrypted** with the server's key, plus its SHA-256 hash for uniqueness), the platform, the sign-in's id and end; `app.push_message`: a waiting or sent push (notification id, user id, status, attempts, error code); `app.push_ticket`: Expo's ticket id per phone for up to a day. The `push` column of `notification_preference` (the user's choice per type). What leaves for Expo: the token, a generic title, a fixed text and ids (see [subprocessors.md](subprocessors.md)) |
+| Phone notifications: retention | A token is deleted with its sign-in (sign-out, revocation, a new sign-in on the same phone, the sign-in's end, account deletion), when the user turns the setting off, and when Expo reports the app uninstalled (`DeviceNotRegistered`). Tickets: 24 hours. Sent and failed pushes: 7 days. All of a person's rows at erasure (4.2) and purge (4.3) |
 
 ### G. Contact support messages (`app.support_request`)
 
@@ -198,9 +200,9 @@ organisation's records.
 
 | Item | Detail |
 | ---- | ------ |
-| Permissions requested | **Camera** (iOS text: "Asset Tracker uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset."). **Photo library** on iOS ("...Only the photos you choose are uploaded."); on Android the system photo picker is used and `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` and `RECORD_AUDIO` are blocked. **No microphone, no location, no contacts, no push notifications** (no notifications library is installed; the app shows in-app information only) |
-| Sent to our server | Email and password at sign-in (the password is checked, never stored on the phone); a random device id the app makes, the phone's name or model and its platform; every action with its notes, scans and photos; `X-App-Version` on every request; IP address and user agent as for the web |
-| Stored on the phone | In the secure store (Keychain / Keystore, this device only, when unlocked): access and refresh tokens (`at.tokens.v1`), the device id (`at.device-id.v1`), appearance and accent (`at.theme.v1`, `at.accent.v1`), the dismissed update banner (`at.update-dismissed.v1`), a layout-direction flag (`at.direction-reload.v1`). In the app's private files: the retry queue (`outbox/queue.json`), its photos (`outbox/photos/*.jpg`) and an open stocktake (`outbox/stocktake.json`). Tokens, queue and photos are deleted at sign-out |
+| Permissions requested | **Camera** (iOS text: "Asset Tracker uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset."). **Photo library** on iOS ("...Only the photos you choose are uploaded."); on Android the system photo picker is used and `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_AUDIO`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` and `RECORD_AUDIO` are blocked. **No microphone, no location, no contacts.** **Notifications** (since 0.8.5, Cloud only): asked only when the user turns Me > Notifications on this phone on (off by default; iOS and Android 13+ show the system prompt then); never asked at start |
+| Sent to our server | Email and password at sign-in (the password is checked, never stored on the phone); a random device id the app makes, the phone's name or model and its platform; every action with its notes, scans and photos; `X-App-Version` on every request; IP address and user agent as for the web; the Expo push token when the user turned phone notifications on |
+| Stored on the phone | In the secure store (Keychain / Keystore, this device only, when unlocked): access and refresh tokens (`at.tokens.v1`), the device id (`at.device-id.v1`), appearance and accent (`at.theme.v1`, `at.accent.v1`), the dismissed update banner (`at.update-dismissed.v1`), a layout-direction flag (`at.direction-reload.v1`), whether phone notifications are on (`at.push.v1`, removed at sign-out). The Expo push token is not stored by the app (the notifications library keeps it); the server stores it encrypted. In the app's private files: the retry queue (`outbox/queue.json`), its photos (`outbox/photos/*.jpg`) and an open stocktake (`outbox/stocktake.json`). Tokens, queue and photos are deleted at sign-out |
 | Not present | No analytics, advertising, crash-reporting or tracking SDK; no over-the-air update service configured yet (F-08). Scan timings are kept in memory only and never sent |
 | Links | Me > About opens the privacy policy, support page and "Deleting your account" page (addresses in `app.json` `expo.extra.links`, empty until the founder supplies them) |
 
@@ -229,7 +231,7 @@ organisation's records.
 Runs as the separate retention database role, in one transaction, recorded in the operator audit (ids and counts).
 
 - **Deleted:** the person's own attachments and their stored files; every full data export of the organisation; for a
-  login: password, two-step factors and codes, sessions and phone tokens, reset/invitation/challenge links, external
+  login: password, two-step factors and codes, sessions and phone tokens, phone push tokens with their waiting and sent pushes, reset/invitation/challenge links, external
   identities, security events of that organisation naming the person, notifications and preferences, saved views, role
   assignments, API keys the person created, invitations, stored idempotency responses, deletion requests, the operator
   console's copies of their support messages.
@@ -303,6 +305,7 @@ is to be confirmed with each provider (cookie-notice question in [lawyer-brief.m
 | Database backups (planned) | Cloudflare R2, encrypted before upload with our key | Disaster recovery |
 | Emails | The email provider's region (not chosen: SES has a Mumbai region; Postmark and Brevo do not, to confirm) | Delivery |
 | Payments outside India | Paddle (Merchant of Record) | Sale and tax abroad |
+| Phone notifications (Cloud, when switched on) | Expo's push service (US), then Apple (APNs) or Google (FCM): push token, generic text, ids | Delivery to phones |
 | Logs and metrics (planned) | Grafana Cloud (region to choose) | Operations |
 | Uptime checks (planned) | Better Stack (checks our public URLs; no customer data) | Monitoring |
 | Webhooks | Wherever the organisation points them | Customer's choice |

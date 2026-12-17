@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { AppState, Platform } from 'react-native';
 import { appVersionGate } from './app-update';
+import { disablePush, pushApi, pushWanted, PUSH_KEY } from './push';
 import { clearHandoffs } from './asset-card';
 import {
   AuthClient,
@@ -186,6 +187,8 @@ export function SessionProvider({
         setMe(null);
         setApi(null);
         forgetSignInMemory();
+        // ED-95: an ended sign-in took its push token with it on the server; the setting starts off next time
+        void store.remove(PUSH_KEY).catch(() => undefined);
         setWorkspaceInactive(false);
         setNotice(reason === 'user' ? null : signOutNotice(reason));
         setPhase('sign-in');
@@ -296,6 +299,9 @@ export function SessionProvider({
       await loadMe(auth, server);
     },
     async signOut() {
+      // M6-MOBL-03 (ED-95): the push token goes first (the server also deletes it with the sign-in), and the
+      // phone forgets the setting, so the next person signing in here starts with it off
+      if (api && (await pushWanted(store))) await disablePush(pushApi(api), store);
       await auth?.signOut();
     },
     async reloadMe() {

@@ -414,7 +414,7 @@ Grouped by contract tag. Tags marked "contract only" are specified but have no r
 
 <!-- api-catalogue:start -->
 
-Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **369 operations on 270 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
+Generated from `docs/engineering/openapi.yaml` (contract version `1.0.0-m3`): **372 operations on 271 paths in 36 tags**. Paths are shown as served, with the `/v1` prefix.
 
 "Requires" lists headers that are mandatory for that operation beyond the credential: `If-Match` (stale or missing gives `412` / `428`) and `Idempotency-Key` (missing gives `400 idempotency-key-required`).
 
@@ -451,6 +451,9 @@ Login, MFA enrolment and verification, password reset, invitation acceptance, br
 | GET    | `/v1/auth/password-policy`               | public                      | -        | Password policy                                                    |
 | POST   | `/v1/auth/password/forgot`               | public                      | -        | Request a password-reset email                                     |
 | POST   | `/v1/auth/password/reset`                | public                      | -        | Set a new password with a reset token                              |
+| GET    | `/v1/auth/push-device`                   | signed in (browser session) | -        | Push notifications of this phone                                   |
+| PUT    | `/v1/auth/push-device`                   | signed in (browser session) | -        | Register this phone for push notifications                         |
+| DELETE | `/v1/auth/push-device`                   | signed in (browser session) | -        | Stop push notifications on this phone                              |
 | GET    | `/v1/auth/sessions`                      | signed in (browser session) | -        | List my active sessions                                            |
 | DELETE | `/v1/auth/sessions`                      | signed in (browser session) | -        | Sign out everywhere else                                           |
 | DELETE | `/v1/auth/sessions/{id}`                 | signed in (browser session) | -        | Revoke one of my sessions                                          |

@@ -1,11 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Linking } from 'react-native';
 import { t } from '@/i18n';
 import { AuthError, type Organisation } from '@/lib/auth-client';
 import { APP_LINKS, IS_DEV } from '@/lib/config';
 import { useOutbox } from '@/lib/outbox-context';
+import { disablePush, enablePush, pushApi, pushState } from '@/lib/push';
+import { nativePush, pushSettingChanged } from '@/lib/push-native';
 import { useScanTimings } from '@/lib/scan-timings';
 import { useSession } from '@/lib/session';
+import { secureStore } from '@/lib/storage';
+import type { PushSetting } from '@/screens/PushSettingCard';
 import { MeScreen } from '@/screens/MeScreen';
 
 export default function MeTab() {
@@ -26,11 +31,39 @@ export default function MeTab() {
   // M4-TOPS-02: read the person's organisations each time the tab is opened.
   useFocusEffect(refresh);
 
+  // M6-MOBL-03 (ED-95): Notifications on this phone
+  const api = session.api;
+  const push = useMemo<PushSetting | null>(
+    () =>
+      api
+        ? {
+            load: () => pushState(nativePush, pushApi(api)),
+            enable: async () => {
+              const result = await enablePush(
+                nativePush,
+                pushApi(api),
+                secureStore,
+                t('me.push.channel'),
+              );
+              pushSettingChanged();
+              return result;
+            },
+            disable: async () => {
+              await disablePush(pushApi(api), secureStore);
+              pushSettingChanged();
+            },
+            openSettings: () => void Linking.openSettings().catch(() => undefined),
+          }
+        : null,
+    [api],
+  );
+
   return (
     <MeScreen
       me={session.me}
       {...(IS_DEV ? { devServerUrl: session.server.url } : {})}
       scanTimings={timings}
+      push={push}
       organisations={organisations}
       queued={outbox.snapshot.entries.length}
       onOpenQueue={() => router.push('/queue')}

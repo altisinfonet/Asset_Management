@@ -78,6 +78,9 @@ info:
     ## Invalid credentials (0.8.2)
     A request with an unknown, revoked or expired API key, session cookie or phone access token answers `401`; from one address, more than `AUTH_INVALID_CREDENTIALS_PER_IP_PER_MINUTE` (120 by default) of them in a minute answer `429 too-many-requests` with `Retry-After` instead. A valid credential from the same address is never affected.
 
+    ## Push notifications on the phone (0.8.5)
+    On Cloud the phone app can register an Expo push token for its own sign-in (`PUT /v1/auth/push-device`); the person chooses per type in the Phone column of the notification preferences (`push`). The worker sends through Expo's push service with generic text and ids only. Not available when `PUSH_ENABLED` is off (`available: false`).
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
 
@@ -7008,7 +7011,7 @@ paths:
         - Auth
       operationId: startMfaEnrolment
       summary: Start TOTP enrolment
-      description: "Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before."
+      description: "Creates a pending TOTP factor (secret stored envelope-encrypted) and returns the secret and the `otpauth://` URI for the QR code. Works on a *limited* session (MFA enrolment pending). Not active until `POST /v1/auth/mfa/enrol/confirm`; calling it again replaces the pending secret. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.2 (security review 2026-12-16): on a LIMITED session the current `password` must be sent in the body first (`422 validation` at `/password` without it, `403 reauth-failed` for a wrong one, counted like a failed sign-in, `429` when locked): the session alone is not enough to bind a second factor to the login. A full session sends no body, as before. **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. Two-step verification there would lock the next reviewer out; the organisation's MFA policy never applies to it either."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -8220,7 +8223,7 @@ paths:
         - Auth
       operationId: getNewOrganisationStep
       summary: "Create an organisation: the step"
-      description: "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`)."
+      description: "The \"Create your organisation\" step for the signed-in person's email: the organisation waiting for a paid plan if any, and the other organisations that invited this email. Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation."
       x-self-service: true
       responses:
         "200":
@@ -8300,7 +8303,7 @@ paths:
         - Auth
       operationId: createNewOrganisation
       summary: Create an organisation and switch to it
-      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`)."
+      description: "Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -8532,7 +8535,7 @@ paths:
         - Auth
       operationId: joinNewOrganisationInvitation
       summary: Join an organisation that invited you, and switch to it
-      description: "Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      description: "Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`."
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -9029,6 +9032,226 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/auth/password/reset" \
               -H "Content-Type: application/json" \
               -d '{"token":"tok_from_the_email_link_example_only","password":"correct horse battery staple"}'
+  /v1/auth/push-device:
+    get:
+      tags:
+        - Auth
+      operationId: getPushDevice
+      summary: Push notifications of this phone
+      description: 'Whether phone notifications are available on this server and registered for this phone sign-in. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).'
+      x-self-service: true
+      responses:
+        "200":
+          description: The status.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushDeviceStatus"
+              example:
+                available: true
+                registered: true
+                platform: ios
+                registered_at: "2026-12-08T09:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a phone sign-in (a browser session, an API key or a support session). Codes: `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/auth/push-device" \
+              -b "__Host-at_session=$AT_SESSION"
+    put:
+      tags:
+        - Auth
+      operationId: registerPushDevice
+      summary: Register this phone for push notifications
+      description: 'Registers (or refreshes) the Expo push token of this phone sign-in; the phone calls it when the person turns phone notifications on and on each start while they are on. The same token held by another sign-in moves here. Idempotent. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).'
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushDeviceRegistration"
+            example:
+              token: ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+              platform: android
+      responses:
+        "200":
+          description: Registered.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushDeviceStatus"
+              example:
+                available: true
+                registered: true
+                platform: ios
+                registered_at: "2026-12-08T09:30:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a phone sign-in (a browser session, an API key or a support session). Codes: `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+        "409":
+          description: "Phone notifications are not available on this server (`PUSH_ENABLED` is off). Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "422":
+          description: "Not an Expo push token, or an unknown platform. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/auth/push-device" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"token":"ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]","platform":"android"}'
+    delete:
+      tags:
+        - Auth
+      operationId: unregisterPushDevice
+      summary: Stop push notifications on this phone
+      description: 'Deletes the push token of this phone sign-in (the person turned phone notifications off). Idempotent: `204` also when none was registered. Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).'
+      x-self-service: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Not a phone sign-in (a browser session, an API key or a support session). Codes: `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X DELETE "$AT_BASE_URL/v1/auth/push-device" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
   /v1/auth/sessions:
     get:
       tags:
@@ -22026,6 +22249,7 @@ paths:
             enum:
               - in_app
               - email
+              - push
         - name: status
           in: query
           description: Status.
@@ -22131,6 +22355,8 @@ paths:
                     in_app: true
                     email: immediate
                     is_default: true
+                    push: true
+                push_available: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -22166,7 +22392,7 @@ paths:
         - Notifications
       operationId: updateNotificationPreference
       summary: Set my preference for a type
-      description: Chooses in-app and email delivery (`immediate`, `digest`, `off`) for one notification type. Omitted fields keep their current value (or the default).
+      description: Chooses in-app, email (`immediate`, `digest`, `off`) and phone (`push`, 0.8.5) delivery for one notification type. Omitted fields keep their current value (or the default).
       x-self-service: true
       parameters:
         - name: type
@@ -22213,6 +22439,7 @@ paths:
                 in_app: true
                 email: immediate
                 is_default: true
+                push: true
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -47621,6 +47848,9 @@ components:
         is_default:
           type: boolean
           description: "True while the user has not chosen: the values are the type's defaults."
+        push:
+          type: boolean
+          description: "[0.8.5] Send to the person's phone (push notification; ED-95). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties)."
       required:
         - type
         - label
@@ -47628,6 +47858,7 @@ components:
         - in_app
         - email
         - is_default
+        - push
     NotificationPreferenceList:
       type: object
       properties:
@@ -47635,8 +47866,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NotificationPreference"
+        push_available:
+          type: boolean
+          description: "[0.8.5] Phone notifications exist on this server (`PUSH_ENABLED`; Cloud): show the Phone column (`push`). When false `push` has no effect."
       required:
         - data
+        - push_available
     NotificationPreferenceUpdate:
       type: object
       properties:
@@ -47649,6 +47884,8 @@ components:
             - digest
             - off
           description: "`immediate`: one email per notification (more than a handful per hour are folded into the digest); `digest`: collected into one daily email (at most 50 items listed); `off`: no email."
+        push:
+          type: boolean
       additionalProperties: false
       description: At least one field.
     NotificationRule:
@@ -47736,6 +47973,7 @@ components:
           enum:
             - in_app
             - email
+            - push
         status:
           type: string
           enum:
@@ -47761,7 +47999,7 @@ components:
         - status
         - reason
         - created_at
-      description: "`queued` = handed to the mail queue (the mail job has its own retries and dead-letter list)."
+      description: "`queued` = handed to the mail queue (the mail job has its own retries and dead-letter list). `push` (0.8.5): `queued` = waiting for the worker, `delivered` = Expo accepted it for at least one phone, `failed` = no phone took it (`reason`: `DeviceNotRegistered`, `no-phone`, `expo-refused`, `expo-unavailable` after five attempts)."
     NotificationDeliveryList:
       type: object
       properties:
@@ -58424,6 +58662,54 @@ components:
           description: The current password. REQUIRED on a limited session (the organisation requires two-step verification and the login has none yet); ignored otherwise.
       additionalProperties: false
       description: "[0.8.2] Optional body of `POST /v1/auth/mfa/enrol`."
+    PushDeviceStatus:
+      type: object
+      properties:
+        available:
+          type: boolean
+          description: Phone notifications are switched on on this server (`PUSH_ENABLED`; Cloud). When false the app does not offer the setting.
+        registered:
+          type: boolean
+          description: This phone sign-in has a push token registered.
+        platform:
+          type:
+            - string
+            - "null"
+          enum:
+            - ios
+            - android
+            - null
+          description: The platform registered with the token.
+        registered_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the token was registered or last refreshed.
+      required:
+        - available
+        - registered
+        - platform
+        - registered_at
+      description: "[0.8.5] Push notifications of THIS phone sign-in."
+    PushDeviceRegistration:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 10
+          maxLength: 250
+          description: The Expo push token (`ExponentPushToken[...]` or `ExpoPushToken[...]`) from `getExpoPushTokenAsync`. Stored encrypted; never shown again.
+        platform:
+          type: string
+          enum:
+            - ios
+            - android
+      required:
+        - token
+        - platform
+      additionalProperties: false
+      description: "[0.8.5] The phone's push token."
 x-problem-codes:
   bad-request:
     status:

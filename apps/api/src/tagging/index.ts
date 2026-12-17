@@ -9,8 +9,10 @@ export {
   planLabel,
   qrMatrix,
   renderLabelPdf,
+  toWinAnsi,
   unprintableCode128Tags,
   type LabelItem,
+  type QrMatrix,
   type RenderInput,
   type RenderResult,
 } from './render.js';

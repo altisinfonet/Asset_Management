@@ -44,6 +44,7 @@ export const GUIDES: readonly GuideLink[] = [
     title: "Your organisation's country, week and financial year",
   },
   { slug: '28-language-and-regional-format', title: 'Language and regional format' },
+  { slug: '29-phone-notifications', title: 'Notifications on your phone' },
 ];
 
 /** Guide files that are not for customers (not on the website, not in this list). */

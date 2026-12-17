@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useI18n } from '@/i18n';
+import { usePushNotifications } from '@/lib/push-native';
 import { useSession } from '@/lib/session';
 import { WorkspaceInactiveScreen } from '@/screens/WorkspaceInactiveScreen';
 import { Text } from '@/ui/kit';
@@ -13,10 +14,13 @@ import { useTheme } from '@/ui/theme';
  * their quick flows (MOB-07), a person and their licences (0.5.1), the stocktakes (MOB-06) and the retry queue (MOB-10). Leaving the sign-in leaves this whole area.
  * While the phone switches organisation (M4-TOPS-02, ED-59) a wait screen replaces the whole stack, so
  * every screen of the previous organisation, and what it held in memory, is gone. While the organisation is
- * suspended (ED-58) "This workspace is not active" with Sign out replaces it too.
+ * suspended (ED-58) "This workspace is not active" with Sign out replaces it too. A tapped phone notification
+ * (M6-MOBL-03, ED-95) opens the asset card it is about, else Home.
  */
 export default function SignedInLayout() {
-  const { phase, workspaceInactive, signOut } = useSession();
+  const { phase, workspaceInactive, signOut, api } = useSession();
+  // M6-MOBL-03 (ED-95): phone notifications (only while the person turned them on): the token again, the taps
+  usePushNotifications(phase === 'signed-in' && !workspaceInactive ? api : null);
   const t = useTheme();
   const i18n = useI18n();
   if (phase === 'sign-in') return <Redirect href="/sign-in" />;

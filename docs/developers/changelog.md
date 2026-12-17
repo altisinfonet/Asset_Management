@@ -10,6 +10,24 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.5) - Phone notifications, the App Review demo organisation
+
+372 operations (3 added). All changes are additive.
+
+- **Added:** `GET`, `PUT` and `DELETE /v1/auth/push-device` (`getPushDevice`, `registerPushDevice`,
+  `unregisterPushDevice`; tag Auth): the phone app registers the Expo push token of its own sign-in (`{ token,
+  platform }`) and reads `PushDeviceStatus` (`available`, `registered`, `platform`, `registered_at`). A phone sign-in
+  only: a browser session, an API key or a support session gets `403 forbidden`; `409 conflict` when the server has no
+  phone notifications (`available: false`); `422` for a token that is not an Expo push token.
+- **Added:** `push` (boolean) on `NotificationPreference` (always sent) and `NotificationPreferenceUpdate`
+  (optional): the Phone column. `push_available` on `NotificationPreferenceList`: whether the server sends phone
+  notifications at all.
+- **Added:** the channel `push` in `NotificationDelivery.channel` and in the `channel` filter of
+  `GET /v1/notification-deliveries` (`queued`, `delivered`, `failed` with `reason` `DeviceNotRegistered`, `no-phone`,
+  `expo-refused` or `expo-unavailable`). Clients must accept enum values they do not know.
+- **Changed:** in the App Review demo organisation (ED-95) `POST /v1/auth/mfa/enrol` and the three
+  `/v1/auth/new-organisation` operations answer `403 forbidden` (documented on the operations).
+
 ## Unreleased (in 0.8.5) - Security hardening
 
 369 operations (none added). No contract change.

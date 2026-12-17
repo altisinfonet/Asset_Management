@@ -1,8 +1,15 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
-import { generateToken, hashToken, IdentityDb, type IdentityTx } from '../identity/index.js';
+import {
+  afterIdentityCommit,
+  generateToken,
+  hashToken,
+  IdentityDb,
+  type IdentityTx,
+} from '../identity/index.js';
+import { PushDevices } from '../push/push-devices.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { asBytes } from '../tenancy/index.js';
 
@@ -78,6 +85,8 @@ export class SessionService {
   constructor(
     private readonly identity: IdentityDb,
     @Inject(APP_CONFIG) config: AppConfig,
+    /** M6-MOBL-03 (ED-95): the push tokens of a revoked sign-in go once the revocation committed. */
+    @Optional() private readonly push?: PushDevices,
   ) {
     this.idleMs = config.SESSION_IDLE_MINUTES * 60_000;
     this.absoluteMs = config.SESSION_ABSOLUTE_HOURS * 3_600_000;
@@ -223,6 +232,7 @@ export class SessionService {
       where: { id: sessionId, tenant_id: tenantId, user_id: userId, revoked_at: null },
       data: { revoked_at: new Date() },
     });
+    if (result.count > 0) this.forgetPush(trx, tenantId, { sessionIds: [sessionId] });
     return result.count > 0;
   }
 
@@ -242,6 +252,7 @@ export class SessionService {
       },
       data: { revoked_at: new Date() },
     });
+    this.forgetPush(trx, tenantId, { userId, ...(exceptSessionId ? { exceptSessionId } : {}) });
     return result.count;
   }
 
@@ -267,16 +278,19 @@ export class SessionService {
     },
   ): Promise<{ id: string; idleExpiresAt: Date; absoluteExpiresAt: Date; replaced: number }> {
     const now = Date.now();
+    const previous = {
+      tenant_id: input.tenantId,
+      user_id: input.userId,
+      client_kind: 'mobile',
+      device_id: input.device.id,
+      revoked_at: null,
+    };
+    const ended = await trx.session.findMany({ where: previous, select: { id: true } });
     const replaced = await trx.session.updateMany({
-      where: {
-        tenant_id: input.tenantId,
-        user_id: input.userId,
-        client_kind: 'mobile',
-        device_id: input.device.id,
-        revoked_at: null,
-      },
+      where: { ...previous, id: { in: ended.map((s) => s.id) } },
       data: { revoked_at: new Date(now) },
     });
+    this.forgetPush(trx, input.tenantId, { sessionIds: ended.map((s) => s.id) });
     const absoluteExpiresAt = new Date(
       Math.min(now + input.absoluteMs, input.notAfter?.getTime() ?? Number.POSITIVE_INFINITY),
     );
@@ -302,6 +316,27 @@ export class SessionService {
       },
     });
     return { id, idleExpiresAt, absoluteExpiresAt, replaced: replaced.count };
+  }
+
+  /**
+   * M6-MOBL-03 (ED-95): once the identity transaction that ended these sign-ins commits, their push tokens are deleted
+   * (`app.push_device`, a tenant table: its own tenant transaction, joined when the caller is inside one).
+   */
+  forgetPush(
+    trx: IdentityTx,
+    tenantId: string,
+    which: { sessionIds: readonly string[] } | { userId: string; exceptSessionId?: string },
+  ): void {
+    const push = this.push;
+    if (!push) return;
+    if ('sessionIds' in which) {
+      if (which.sessionIds.length === 0) return;
+      afterIdentityCommit(trx, () => push.forgetSessions(tenantId, which.sessionIds));
+    } else {
+      afterIdentityCommit(trx, () =>
+        push.forgetUser(tenantId, which.userId, which.exceptSessionId),
+      );
+    }
   }
 
   /** Records activity of a mobile session (last seen, address); its idle window moves only on refresh. */

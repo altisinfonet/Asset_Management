@@ -4,8 +4,10 @@ import { APP_CONFIG } from '../config/config.module.js';
 import type { AppConfig } from '../config/env.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import {
+  JOB_QUEUE,
   MAIL_SENDER,
   type EmailNotificationRequest,
+  type JobQueue,
   type MailSender,
   type NotificationRequest,
   type Notifier,
@@ -30,7 +32,7 @@ type Delivery = {
   notification_id: string | null;
   user_id: string;
   type: string;
-  channel: 'in_app' | 'email';
+  channel: 'in_app' | 'email' | 'push';
   status: 'delivered' | 'queued' | 'deferred' | 'skipped' | 'failed';
   reason: string | null;
 };
@@ -60,6 +62,7 @@ export class NotificationService implements Notifier {
   constructor(
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(JOB_QUEUE) private readonly jobs: JobQueue,
   ) {}
 
   async notify(tx: Tx, request: NotificationRequest): Promise<NotifyResult> {
@@ -88,15 +91,32 @@ export class NotificationService implements Notifier {
       ).map((p) => [p.user_id, p]),
     );
     const tenantId = await tenantOf(tx);
+    // M6-MOBL-03 (ED-95): who has a phone that takes push notifications (a live sign-in with a registered token)
+    const phones = this.config.PUSH_ENABLED
+      ? new Set(
+          (
+            await tx.push_device.findMany({
+              where: {
+                user_id: { in: users.map((u) => u.id) },
+                session_expires_at: { gt: new Date() },
+              },
+              select: { user_id: true },
+              distinct: ['user_id'],
+            })
+          ).map((d) => d.user_id),
+        )
+      : new Set<string>();
     const deliveries: Delivery[] = [];
     let created = 0;
+    let pushed = 0;
     let skipped = recipients.length - users.length;
 
     for (const user of users) {
       const pref = prefs.get(user.id);
       const inApp = pref ? pref.in_app : def.defaults.inApp;
       let email: EmailMode = pref ? (pref.email as EmailMode) : def.defaults.email;
-      if (!inApp && email === 'off') {
+      const push = phones.has(user.id) && (pref?.push ?? def.defaults.push);
+      if (!inApp && email === 'off' && !push) {
         skipped += 1;
         deliveries.push(log(null, user.id, request.type, 'in_app', 'skipped', 'preference-off'));
         continue;
@@ -122,6 +142,16 @@ export class NotificationService implements Notifier {
           ? log(row.id, user.id, request.type, 'in_app', 'delivered', null)
           : log(row.id, user.id, request.type, 'in_app', 'skipped', 'preference-off'),
       );
+
+      if (push) {
+        // the worker sends it (`push.send`); ids only in the row and the job
+        await tx.$executeRaw`
+          insert into app.push_message (id, tenant_id, notification_id, user_id)
+          values (${uuidv7()}::uuid, ${tenantId}::uuid, ${row.id}::uuid, ${user.id}::uuid)
+          on conflict (tenant_id, notification_id) do nothing`;
+        deliveries.push(log(row.id, user.id, request.type, 'push', 'queued', null));
+        pushed += 1;
+      }
 
       let reason: string | null = null;
       if (
@@ -162,6 +192,11 @@ export class NotificationService implements Notifier {
       }
     }
     await this.writeDeliveries(tx, tenantId, deliveries);
+    if (pushed > 0) {
+      // a sender run claims every waiting push of the organisation (batches of up to 100, SKIP LOCKED), so a run
+      // that finds this one already taken by another simply ends
+      await this.jobs.enqueue('push.send', { tenantId }, { tx });
+    }
     return { created, skipped };
   }
 

@@ -254,6 +254,10 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
   app again. On an iPhone a photo upload continues for a while in the background; if the app is closed it is sent again
   on the next start.
 - Stocktake arrived in 0.3.5: see [guide 11](11-stocktake.md).
+- **Notifications on this phone** (Me, 0.8.5) cannot be tried in Expo Go: on Android, Expo Go cannot receive remote
+  notifications since Expo SDK 53, and the app needs an EAS project id that only an Expo account gives. In Expo Go the
+  setting says so and stays off. It works in a development or store build: see
+  [guide 29](29-phone-notifications.md).
 - The theme and accent colour are kept on the phone only (not in your account): another phone, or the app after it is
   deleted and installed again, starts with System and Violet-pink.
 - Not in 0.3.4: extending a loan (web only), a forced check-in to open a repair (web only too), a beep on a scan (the phone vibrates instead), unlocking with Face ID or a fingerprint (later,

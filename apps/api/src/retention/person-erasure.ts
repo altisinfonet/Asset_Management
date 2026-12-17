@@ -1,3 +1,4 @@
+import { erasePushRows } from '../push/push-rows.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import type { StorageAdapter } from '../ports/index.js';
 import type { TenancyService, Tx } from '../tenancy/index.js';
@@ -233,6 +234,8 @@ async function eraseTarget(
       }
       const userId = target.userId;
       if (userId) {
+        // M6-MOBL-03 (ED-95): the person's phones (push tokens) and their waiting pushes, before the notifications
+        for (const [table, n] of Object.entries(await erasePushRows(trx, userId))) count(table, n);
         count(
           'app.notification_delivery',
           await trx.$executeRaw`delete from app.notification_delivery where user_id = ${userId}::uuid`,

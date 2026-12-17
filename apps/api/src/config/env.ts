@@ -523,6 +523,34 @@ const envSchema = z
     /** Contact support messages one person may send in an hour (`429 too-many-requests` after that). */
     SUPPORT_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).max(100).default(5),
     /**
+     * Push notifications on the phone (M6-MOBL-03, ED-95; Cloud only). Off unless `true`: the phone app hides the
+     * setting (`GET /v1/auth/push-device` says `available: false`), a registration is refused, nothing is queued or
+     * sent. On: the worker sends through Expo's push service.
+     */
+    PUSH_ENABLED: z.stringbool().default(false),
+    /**
+     * Expo's push API (`<base>/send`, `<base>/getReceipts`). Tests and the fake Expo server only; unset in every real
+     * use (https://exp.host/--/api/v2/push).
+     */
+    EXPO_PUSH_API_URL: z.url().default('https://exp.host/--/api/v2/push'),
+    /**
+     * Optional (ED-95): an Expo access token with "enhanced push security" switched on for the project, so only our
+     * worker can send to the app's push tokens. Sent as `Authorization: Bearer`. `EXPO_ACCESS_TOKEN_FILE` reads it from
+     * a file (a secret mounted by the platform).
+     */
+    EXPO_ACCESS_TOKEN: z.string().min(8).max(500).optional(),
+    EXPO_ACCESS_TOKEN_FILE: z.string().min(1).optional(),
+    /**
+     * The App Review demo organisation (M6-MOBL-01, ED-95): its slug, for `cli demo:review-tenant` and the scheduler's
+     * nightly reset. Unset: no nightly reset (the CLI then takes `--slug`, default `app-review`).
+     */
+    APP_REVIEW_TENANT_SLUG: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/)
+      .optional(),
+    /** The scheduler resets the App Review demo organisation every night (03:00 UTC) when `true`. */
+    APP_REVIEW_NIGHTLY_RESET: z.stringbool().default(false),
+    /**
      * The soft asset limit of paid card plans (ED-77 founder question 3, ED-79): over the plan's active-asset limit, a
      * Starter or Pro organisation paid by card may keep adding for this many days (0 = a hard limit), up to
      * `PLAN_SOFT_LIMIT_PERCENT` % above the limit. Free and invoiced plans keep the hard limit.

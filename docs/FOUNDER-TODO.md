@@ -121,8 +121,23 @@ The lawyer and the pictures take the longest.
   - Google **Data safety**;
   - the **age rating** questionnaires on both (expected 4+ and "Everyone");
   - at the first Apple upload, confirm the **encryption** answer ("no non-exempt encryption"; already set in the app).
-- [ ] **Reviewer notes**: I build a demo account on the Cloud service at M6 (M6-MOBL-01); you put its sign-in details
-      into App Store Connect and Play Console.
+- [ ] **Reviewer notes** (M6-MOBL-01, built in 0.8.5): on the Cloud server run
+      `node dist/cli/main.js demo:review-tenant --sheet /tmp/app-review-sheet.pdf` (in the api container) once. It prints the reviewer's
+      email and password **once**; paste them, with the notes in
+      [store-readiness.md section 6](engineering/store-readiness.md#6-app-review-the-demo-organisation-and-the-reviewer-notes-m6-mobl-01-ed-95), into App Store
+      Connect (App Review Information) and Play Console (App access). Print the sheet if you want physical labels. To
+      reset the data every night, set `APP_REVIEW_TENANT_SLUG=app-review` and `APP_REVIEW_NIGHTLY_RESET=true` on the
+      scheduler. A new password: add `--new-password` (it signs the reviewer out everywhere).
+- [ ] **Phone notifications** (M6-MOBL-03, built in 0.8.5; free on Expo's plans). They cannot be tried in Expo Go on
+      Android (Expo removed remote push from Expo Go in SDK 53), so they need a development or store build:
+  1. create a free **Expo account** and an EAS project (`eas init` in `apps/mobile`); this writes the project id into
+     `app.json` (`extra.eas.projectId`), which the app needs to get a push token;
+  2. Android: a Firebase project and its FCM V1 service account key, uploaded with `eas credentials`; iPhone: the APNs
+     key, created by `eas credentials` from your Apple developer account (F-04);
+  3. optional: an Expo **access token** with "enhanced push security" on, put in `EXPO_ACCESS_TOKEN` (or
+     `EXPO_ACCESS_TOKEN_FILE`) on the API and worker;
+  4. set `PUSH_ENABLED=true` on the API and the worker; then turn on **Notifications on this phone** in Me and send
+     yourself a checkout to confirm a real notification arrives and opens the asset.
 - [ ] **Over-the-air updates** (F-08), a decision at M6. Pick one:
   1. unsigned updates on Expo's free or Starter plan ($19/month);
   2. signed updates on Expo's Production plan (about **$199/month**);

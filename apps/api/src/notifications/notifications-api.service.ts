@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AuthContext } from '../auth/index.js';
+import { APP_CONFIG } from '../config/config.module.js';
+import type { AppConfig } from '../config/env.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { type ListSpec, type Page, listPage, problem } from '../platform/index.js';
 import {
@@ -67,6 +69,7 @@ export class NotificationsApiService extends RegistryBase {
     tenancy: TenancyService,
     @Inject(AUDIT_WRITER) audit: AuditWriter,
     @Inject(OUTBOX_PUBLISHER) outbox: OutboxPublisher,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
     super(tenancy, audit, outbox);
   }
@@ -141,7 +144,11 @@ export class NotificationsApiService extends RegistryBase {
     return this.tx(auth, async (trx) => {
       const rows = await trx.notification_preference.findMany({ where: { user_id: auth.userId } });
       const byType = new Map(rows.map((r) => [r.type, r]));
-      return { data: NOTIFICATION_TYPE_KEYS.map((type) => preferenceDto(type, byType.get(type))) };
+      return {
+        data: NOTIFICATION_TYPE_KEYS.map((type) => preferenceDto(type, byType.get(type))),
+        // M6-MOBL-03 (ED-95): the web shows the Phone column only when phone notifications exist on this server
+        push_available: this.config.PUSH_ENABLED,
+      };
     });
   }
 
@@ -154,10 +161,12 @@ export class NotificationsApiService extends RegistryBase {
       const def = typeDef(type)!;
       const inApp = body.in_app ?? existing?.in_app ?? def.defaults.inApp;
       const email = (body.email ?? existing?.email ?? def.defaults.email) as EmailMode;
+      // M6-MOBL-03 (ED-95): the phone; null (never chosen) keeps following the type's default
+      const push = body.push ?? existing?.push ?? null;
       const row = existing
         ? await trx.notification_preference.update({
             where: { id: existing.id },
-            data: { in_app: inApp, email, updated_by: auth.userId },
+            data: { in_app: inApp, email, push, updated_by: auth.userId },
           })
         : await trx.notification_preference.create({
             data: {
@@ -167,6 +176,7 @@ export class NotificationsApiService extends RegistryBase {
               type,
               in_app: inApp,
               email,
+              push,
               created_by: auth.userId,
             },
           });
@@ -309,6 +319,7 @@ function preferenceDto(type: NotificationType, row: PreferenceRow | undefined) {
     description: def.description,
     in_app: row ? row.in_app : def.defaults.inApp,
     email: (row ? row.email : def.defaults.email) as EmailMode,
+    push: row?.push ?? def.defaults.push,
     is_default: !row,
   };
 }

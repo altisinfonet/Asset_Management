@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { ModulesContainer } from '@nestjs/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client, dbEnabled, ownerSql } from '../auth/support.js';
@@ -1458,6 +1458,10 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
     'post /v1/auth/logout': "principal-scoped: ends the caller's own session",
     'get /v1/auth/sessions': "principal-scoped: lists the caller's own sessions",
     'delete /v1/auth/sessions': "principal-scoped: revokes the caller's other sessions",
+    // M6-MOBL-03 (ED-95): the phone's push token belongs to the caller's own sign-in (test/push)
+    'get /v1/auth/push-device': "principal-scoped: the caller's own sign-in",
+    'put /v1/auth/push-device': "principal-scoped: the caller's own sign-in",
+    'delete /v1/auth/push-device': "principal-scoped: the caller's own sign-in",
     'delete /v1/auth/mfa': "principal-scoped: the caller's own factor",
     'post /v1/auth/mfa/enrol': "principal-scoped: the caller's own factor",
     'post /v1/auth/mfa/enrol/confirm': "principal-scoped: the caller's own factor",
@@ -2011,6 +2015,24 @@ describe.skipIf(!dbEnabled)(`route replay: tenant B against tenant A's ids (${mo
       `insert into app.notification_delivery (id, tenant_id, user_id, type, channel, status)
        values ($1, $2, $3, 'export.completed', 'in_app', 'delivered')`,
       [randomUUID(), A.tenantId, adminId],
+    );
+    // [M6-MOBL-03] a phone of A registered for push, a push of the notification and an Expo ticket (ED-95)
+    const pushDeviceId = randomUUID();
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.push_device (id, tenant_id, user_id, session_id, platform, token_hash, token_enc, session_expires_at)
+       values ($1, $2, $3, $4, 'android', $5, $6, now() + interval '1 day')`,
+      [pushDeviceId, A.tenantId, adminId, randomUUID(), randomBytes(32), randomBytes(48)],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.push_message (id, tenant_id, notification_id, user_id) values ($1, $2, $3, $4)`,
+      [randomUUID(), A.tenantId, notificationId, adminId],
+    );
+    await ownerTenantSql(
+      A.tenantId,
+      `insert into app.push_ticket (id, tenant_id, device_id, ticket_id) values ($1, $2, $3, $4)`,
+      [randomUUID(), A.tenantId, pushDeviceId, randomUUID()],
     );
     // identity (non-tenant schema, foreign keys into app): the login and recovery flows' rows
     for (const [sql, params] of [

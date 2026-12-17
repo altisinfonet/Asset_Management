@@ -6953,6 +6953,67 @@ S_.Me.required.push('mfa_policy');
 }
 // [AUTH-REVIEW] END
 
+// [M6-MOBL-03] BEGIN push notifications on the phone and the App Review demo organisation (ED-95). Additive only: three
+// self-service operations of the phone app, a `push` member of the notification preferences (the Phone column), the
+// `push` channel of the delivery log, and notes on the two refusals of the App Review demo account.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`no operation ${id}`);
+  };
+  S_.PushDeviceStatus = obj({
+    available: bool({ description: 'Phone notifications are switched on on this server (`PUSH_ENABLED`; Cloud). When false the app does not offer the setting.' }),
+    registered: bool({ description: 'This phone sign-in has a push token registered.' }),
+    platform: { type: ['string', 'null'], enum: ['ios', 'android', null], description: 'The platform registered with the token.' },
+    registered_at: ndt({ description: 'When the token was registered or last refreshed.' }),
+  }, ['available', 'registered', 'platform', 'registered_at'], { description: '[0.8.5] Push notifications of THIS phone sign-in.' });
+  S_.PushDeviceRegistration = obj({
+    token: str({ minLength: 10, maxLength: 250, description: 'The Expo push token (`ExponentPushToken[...]` or `ExpoPushToken[...]`) from `getExpoPushTokenAsync`. Stored encrypted; never shown again.' }),
+    platform: en(['ios', 'android']),
+  }, ['token', 'platform'], { additionalProperties: false, description: '[0.8.5] The phone\'s push token.' });
+  const PHONE_ONLY = { codes: ['forbidden'], text: 'Not a phone sign-in (a browser session, an API key or a support session).' };
+  const PUSH_NOTE = ' Push notifications on the phone (M6-MOBL-03, ED-95; Cloud): the token belongs to THIS phone sign-in and is deleted with it (sign-out, revocation, a new sign-in on the same phone, an ended account, an erased person) and when Expo reports the app uninstalled (`DeviceNotRegistered`). What is sent follows the Phone column of the notification preferences; the text is generic ("An asset was checked out to you") and the data carries ids only (`notification_id`, `type`, `entity_type`, `entity_id`).';
+  addOp('/v1/auth/push-device', 'get', {
+    tag: 'Auth', id: 'getPushDevice', summary: 'Push notifications of this phone', selfService: true, hasId: false,
+    description: 'Whether phone notifications are available on this server and registered for this phone sign-in.' + PUSH_NOTE,
+    problems: { 403: PHONE_ONLY },
+    success: { 200: okResp(200, 'The status.', S('PushDeviceStatus'), { replay: false }) },
+  });
+  addOp('/v1/auth/push-device', 'put', {
+    tag: 'Auth', id: 'registerPushDevice', summary: 'Register this phone for push notifications', selfService: true, hasId: false, idem: 'none', conflict: false,
+    description: 'Registers (or refreshes) the Expo push token of this phone sign-in; the phone calls it when the person turns phone notifications on and on each start while they are on. The same token held by another sign-in moves here. Idempotent.' + PUSH_NOTE,
+    body: jsonBody(S('PushDeviceRegistration'), true, { token: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]', platform: 'android' }),
+    problems: { 403: PHONE_ONLY, 409: { codes: ['conflict'], text: 'Phone notifications are not available on this server (`PUSH_ENABLED` is off).' }, 422: { codes: ['validation'], text: 'Not an Expo push token, or an unknown platform.' } },
+    success: { 200: okResp(200, 'Registered.', S('PushDeviceStatus')) },
+  });
+  addOp('/v1/auth/push-device', 'delete', {
+    tag: 'Auth', id: 'unregisterPushDevice', summary: 'Stop push notifications on this phone', selfService: true, hasId: false, idem: 'none', conflict: false,
+    description: 'Deletes the push token of this phone sign-in (the person turned phone notifications off). Idempotent: `204` also when none was registered.' + PUSH_NOTE,
+    problems: { 403: PHONE_ONLY },
+    success: { 204: okResp(204, 'Deleted.') },
+  });
+
+  const PUSH_PREF = bool({ description: '[0.8.5] Send to the person\'s phone (push notification; ED-95). Only when phone notifications are available on the server and the person turned them on in the app. Defaults per type: on for what needs attention soon (a checkout to you, a loan due or overdue, a blocked upload, a paused webhook, the plan, an account deletion, a support session), off for reports and digests (exports, labels, imports, low stock, expiring licences and warranties).' });
+  S_.NotificationPreference.properties.push = PUSH_PREF;
+  S_.NotificationPreference.required.push('push');
+  S_.NotificationPreferenceUpdate.properties.push = bool();
+  S_.NotificationPreferenceList.properties.push_available = bool({ description: '[0.8.5] Phone notifications exist on this server (`PUSH_ENABLED`; Cloud): show the Phone column (`push`). When false `push` has no effect.' });
+  S_.NotificationPreferenceList.required.push('push_available');
+  opById('updateNotificationPreference').description = 'Chooses in-app, email (`immediate`, `digest`, `off`) and phone (`push`, 0.8.5) delivery for one notification type. Omitted fields keep their current value (or the default).';
+  S_.NotificationDelivery.properties.channel = en(['in_app', 'email', 'push']);
+  S_.NotificationDelivery.description += ' `push` (0.8.5): `queued` = waiting for the worker, `delivered` = Expo accepted it for at least one phone, `failed` = no phone took it (`reason`: `DeviceNotRegistered`, `no-phone`, `expo-refused`, `expo-unavailable` after five attempts).';
+  const deliveries = opById('listNotificationDeliveries');
+  const channel = deliveries.parameters.find((p) => p.name === 'channel');
+  channel.schema = en(['in_app', 'email', 'push']);
+
+  const REVIEW = ' **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple\'s and Google\'s reviewers sign in to): its account is refused here with `403 forbidden`.';
+  doc.paths['/v1/auth/mfa/enrol'].post.description += REVIEW + ' Two-step verification there would lock the next reviewer out; the organisation\'s MFA policy never applies to it either.';
+  for (const method of ['get', 'post']) doc.paths['/v1/auth/new-organisation'][method].description += REVIEW + ' The account works only inside the demo organisation.';
+  doc.paths['/v1/auth/new-organisation/join'].post.description += REVIEW;
+  doc.info.description += '\n\n## Push notifications on the phone (0.8.5)\nOn Cloud the phone app can register an Expo push token for its own sign-in (`PUT /v1/auth/push-device`); the person chooses per type in the Phone column of the notification preferences (`push`). The worker sends through Expo\'s push service with generic text and ids only. Not available when `PUSH_ENABLED` is off (`available: false`).';
+}
+// [M6-MOBL-03] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:

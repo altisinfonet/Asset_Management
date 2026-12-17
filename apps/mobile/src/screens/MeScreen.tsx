@@ -26,6 +26,7 @@ import { Segmented } from '@/ui/controls';
 import { Avatar, Badge, Banner, Button, Card, Icon, ListItem, Screen, Text } from '@/ui/kit';
 import { useTheme, useThemePreference } from '@/ui/theme';
 import { DeleteAccountSheet } from './DeleteAccountSheet';
+import { type PushSetting, PushSettingCard } from './PushSettingCard';
 import { SwitchOrganisationSheet } from './SwitchOrganisationSheet';
 import { TimeZoneSheet, timeZoneSummary } from './TimeZoneSheet';
 
@@ -38,7 +39,8 @@ import { TimeZoneSheet, timeZoneSummary } from './TimeZoneSheet';
  * with sign-ins in several organisations; it opens a bottom sheet over Me (2026-12-04). Delete my account
  * (M6-MOBL-02, ED-80; App Store 5.1.1(v)) is its own row above Sign out, a bottom sheet too; About links the
  * public page on account deletion. Time zone (ED-84) on the Organisation card: how times are shown to this person
- * ("Same as the organisation" or a zone of their own), saved on the server.
+ * ("Same as the organisation" or a zone of their own), saved on the server. Notifications on this phone (M6-MOBL-03,
+ * ED-95) below the Organisation card: off by default, the permission asked only when turned on.
  */
 export function MeScreen({
   me,
@@ -56,7 +58,10 @@ export function MeScreen({
   deleteInfoUrl = null,
   onOpenHelp,
   onSetTimeZone,
+  push = null,
 }: {
+  /** M6-MOBL-03 (ED-95): Notifications on this phone; without it (or on a server without push) not shown. */
+  push?: PushSetting | null;
   /** ED-84: saves the person's own time zone (null = the organisation's); without it the row only shows it. */
   onSetTimeZone?: (zone: string | null) => Promise<void>;
   /** M6-TOPS-06 (ED-83): opens Help and support (the in-app screen); without it the row links `links.support`. */
@@ -189,6 +194,8 @@ export function MeScreen({
           testID="scan-timings"
         />
       </Card>
+
+      {push ? <PushSettingCard setting={push} /> : null}
 
       {onSetTimeZone && me ? (
         <TimeZoneSheet

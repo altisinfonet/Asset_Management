@@ -98,6 +98,11 @@ x-api-env: &api-env
   # how many a person may send an hour.
   SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
   SUPPORT_REQUESTS_PER_HOUR: ${SUPPORT_REQUESTS_PER_HOUR:-5}
+  # ED-95: push notifications on the phone (Cloud only; off unless true) and the App Review demo organisation
+  PUSH_ENABLED: ${PUSH_ENABLED:-false}
+  EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
+  APP_REVIEW_TENANT_SLUG: ${APP_REVIEW_TENANT_SLUG:-}
+  APP_REVIEW_NIGHTLY_RESET: ${APP_REVIEW_NIGHTLY_RESET:-false}
   PLAN_SOFT_LIMIT_DAYS: ${PLAN_SOFT_LIMIT_DAYS:-30}
   PLAN_SOFT_LIMIT_PERCENT: ${PLAN_SOFT_LIMIT_PERCENT:-20}
   # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until

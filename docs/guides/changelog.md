@@ -12,6 +12,14 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.5 (not released yet)
+
+- **Notifications on your phone.** In the phone app, Me > **Notifications on this phone** sends a notification to the
+  phone when something needs you soon, such as an asset checked out to you or a loan that is overdue. It is off until
+  you turn it on, and the phone asks for its permission only then. Choose the kinds in the new **On the phone** column
+  of Notification settings on the web. A notification never shows the asset or a name, only what kind of thing
+  happened; tap it to open the asset. Cloud only. Guide [29](29-phone-notifications.md).
+
 ## 0.8.4 (16 December 2026)
 
 - **Paying from outside India through Paddle.** When the service goes live with Paddle, a customer outside India pays

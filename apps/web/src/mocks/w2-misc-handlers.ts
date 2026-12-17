@@ -620,6 +620,24 @@ const publicNotification = ({ user_id: _user, ...rest }: ReturnType<typeof inbox
   rest;
 
 /** The preference of one user and type: what they chose, else the type's defaults. */
+/**
+ * M6-MOBL-03 (ED-95): the types sent to the phone by default (`apps/api/src/notifications/types.ts`, `push: true`):
+ * what needs attention soon. Reports and digests are off.
+ */
+const PUSH_BY_DEFAULT = new Set([
+  'attachment.infected',
+  'asset.checked_out',
+  'loan.overdue',
+  'loan.due_soon',
+  'webhook_endpoint.paused',
+  'plan.payment_failed',
+  'plan.audit_retention_reduced',
+  'plan.storage_over_limit',
+  'user.account_deleted',
+  'user.account_deletion_cancelled',
+  'support.session_started',
+]);
+
 function preferenceOf(userId: string, type: (typeof NOTIFICATION_TYPES)[number]) {
   const chosen = w2().preferences[userId]?.[type.type];
   return {
@@ -628,6 +646,7 @@ function preferenceOf(userId: string, type: (typeof NOTIFICATION_TYPES)[number])
     description: type.description,
     in_app: chosen?.in_app ?? type.defaults.in_app,
     email: chosen?.email ?? type.defaults.email,
+    push: chosen?.push ?? PUSH_BY_DEFAULT.has(type.type),
     is_default: chosen === undefined,
   };
 }
@@ -703,6 +722,8 @@ const notificationHandlers: HttpHandler[] = [
     if (!guard.ok) return guard.response;
     return HttpResponse.json({
       data: NOTIFICATION_TYPES.map((type) => preferenceOf(guard.user.id, type)),
+      // the mock is the Cloud demo: phone notifications exist
+      push_available: true,
     });
   }),
 
@@ -715,7 +736,14 @@ const notificationHandlers: HttpHandler[] = [
     if (!def) return notFound('Notification type');
     const body = await readBody(request);
     if (!body) return fail('bad-request', { detail: 'Malformed JSON body' });
-    const errors = rejectUnknown(body, ['in_app', 'email']);
+    const errors = rejectUnknown(body, ['in_app', 'email', 'push']);
+    if (body.push !== undefined && typeof body.push !== 'boolean') {
+      errors.push({
+        pointer: '/push',
+        message: 'Invalid input: expected boolean',
+        code: 'invalid_type',
+      });
+    }
     if (body.in_app !== undefined && typeof body.in_app !== 'boolean') {
       errors.push({
         pointer: '/in_app',
@@ -726,7 +754,12 @@ const notificationHandlers: HttpHandler[] = [
     if (body.email !== undefined && !['immediate', 'digest', 'off'].includes(String(body.email))) {
       errors.push({ pointer: '/email', message: 'Invalid option', code: 'invalid_value' });
     }
-    if (body.in_app === undefined && body.email === undefined && errors.length === 0) {
+    if (
+      body.in_app === undefined &&
+      body.email === undefined &&
+      body.push === undefined &&
+      errors.length === 0
+    ) {
       errors.push({ pointer: '/', message: 'Send at least one field.', code: 'too_small' });
     }
     if (errors.length > 0) return validation(errors);
@@ -736,6 +769,7 @@ const notificationHandlers: HttpHandler[] = [
         ...own[type],
         ...(typeof body.in_app === 'boolean' ? { in_app: body.in_app } : {}),
         ...(body.email ? { email: body.email as 'immediate' | 'digest' | 'off' } : {}),
+        ...(typeof body.push === 'boolean' ? { push: body.push } : {}),
       };
     });
     return HttpResponse.json(preferenceOf(guard.user.id, def));

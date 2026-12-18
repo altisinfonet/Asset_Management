@@ -1,9 +1,17 @@
 # Deploy the Cloud on Coolify
 
-ED-97; plan decisions 32 and 35; AUDIT B.126. The set-up of the Cloud beta: **one server in India running Coolify**,
-a **managed PostgreSQL** next to it, the files in **Cloudflare R2**, e-mail through an SMTP provider. Everything the
-server runs is in [`deploy/coolify/docker-compose.yml`](../../../deploy/coolify/docker-compose.yml); every setting is
-listed with a one-line explanation in [`deploy/coolify/.env.example`](../../../deploy/coolify/.env.example).
+ED-97 (amended 2026-12-18); plan decisions 32 and 35; AUDIT B.126 and B.128. The set-up of the Cloud beta: **one
+server in India running Coolify**, with **PostgreSQL on the same server** (founder 2026-12-18: "on the server itself
+for now; we will think later about a managed database"), its backups in a **Cloudflare R2** bucket of their own, the
+files in another R2 bucket, e-mail through an SMTP provider. The server runs two Coolify resources from this
+repository:
+
+- **the database**: [`deploy/coolify/database.yml`](../../../deploy/coolify/database.yml) (PostgreSQL 18 with
+  pgBackRest), settings in [`deploy/coolify/database.env.example`](../../../deploy/coolify/database.env.example);
+- **the app**: [`deploy/coolify/docker-compose.yml`](../../../deploy/coolify/docker-compose.yml), settings in
+  [`deploy/coolify/.env.example`](../../../deploy/coolify/.env.example).
+
+A managed PostgreSQL stays possible later without changing the app: section 16.
 
 **What Coolify is, in plain words.** Coolify is a free, open-source control panel you install on your own server. It
 does what Heroku or Vercel do for you: it takes our code from GitHub, builds the Docker images, starts the containers,
@@ -15,47 +23,57 @@ gets the HTTPS certificates (Let's Encrypt) and sends each address to the right 
 ```text
             browsers, phones, payment providers
                          |  HTTPS (Let's Encrypt)
-        +----------------v----------------------------------- the server (4 vCPU / 8 GB, India) --+
+        +----------------v---------------------------------- the server (8 vCPU / 16 GB, India) --+
         |  Coolify's proxy (Traefik)                                                              |
         |    app.<domain>/v1, /healthz, /readyz --> api (port 3000)                               |
         |    app.<domain>  (everything else)    --> web  (static app + headers + CSP)             |
         |    <domain>                           --> site (public website)                         |
         |    docs.<domain>                      --> docs (documentation site)                     |
-        |  worker, scheduler, clamav (virus scan), pgbouncer (connection pool), migrate (one-shot)|
-        +---------|---------------------------------|---------------------------|-----------------+
-                  | private network, TLS            | HTTPS                     | SMTPS
-          managed PostgreSQL 18              Cloudflare R2 (files)       e-mail provider
-          (backups, restore to a minute)     + its own backup bucket
+        |  app resource: worker, scheduler, clamav, pgbouncer (connection pool), migrate (one-shot)|
+        |       | Coolify's predefined Docker network (never leaves the server)                  |
+        |  database resource: postgres (PostgreSQL 18 + pgBackRest, its own volume)              |
+        +-------|--------------------------------|---------------------------|------------------+
+                | HTTPS: WAL every minute,       | HTTPS                     | SMTPS
+                | nightly backup, logical dump   |                           |
+        Cloudflare R2: db-backups bucket   Cloudflare R2: files bucket   e-mail provider
+        (encrypted before upload)
 ```
 
 No container publishes a port: only the proxy listens on 80 and 443. The ops port (9464: `/metrics`, `/status`) and
-the database never face the internet.
+the database never face the internet; the database accepts only the five application roles, from the Docker networks
+of the server, and its superuser only through `docker exec`.
 
 **Choices made in this file (ED-97):**
 
 - **The web edge is our own image** (`apps/web/Dockerfile` target `runtime`, ED-92 founder decision 2, recommended in
   FOUNDER-TODO): one tested place for the security headers and each page's Content Security Policy. Caddy is not used.
   `/v1` goes from the proxy straight to the api (one hop less per request); the image's own `/v1` proxy is the fallback.
-- **Our own PgBouncer**, even when the provider offers a pooler: the app needs transaction pooling with
+- **The database is its own Coolify resource**, not a service of the app's file (ED-97, 2026-12-18): deploying or
+  rolling back the app never restarts or rebuilds the database; its backups are its own scheduled tasks; and moving to
+  a managed database later is one variable of the app (`POSTGRES_HOST`). Not Coolify's one-click PostgreSQL: its
+  backups are nightly `pg_dump`s only (no WAL archiving, so up to a day lost instead of a minute) and its image has no
+  pgBackRest. Ours is the image the restore drill tested (AUDIT B.117).
+- **Our own PgBouncer** (also in front of a managed database later): the app needs transaction pooling with
   `max_prepared_statements = 100` and no reset query (what the isolation suite proved, ADR 0001); managed poolers
-  differ on both. It is small (128 MB) and writes its settings from the environment at each start.
+  differ on both. It is small (64 MB) and writes its settings from the environment at each start.
 - **Images are built by Coolify from the Git commit.** The web app, the website and the docs read their addresses at
   build time, so they are built for our domain anyway. The first build takes 10-20 minutes; later builds reuse the
   layers.
 
 ## 2. Before you start: accounts and names
 
-You need (FOUNDER-TODO, "Cloud set-up"): the **final domain** (decision 32, printed on every label), a **server
-provider** with a data centre in India (DigitalOcean Bangalore, or Hostinger, Linode, Vultr, AWS Lightsail Mumbai), a
-**managed PostgreSQL** at the same provider and region, a **Cloudflare account** (DNS and R2), an **SMTP provider**
-(Amazon SES, Postmark, Brevo, ...), and a **password manager** for the secrets below.
+You need (FOUNDER-TODO, "Set up the Cloud server"): the **final domain** (decision 32, printed on every label), a
+**server provider** with a data centre in India (DigitalOcean Bangalore, or Hostinger, Linode, Vultr, AWS Lightsail
+Mumbai), a **Cloudflare account** (DNS and R2: two buckets, sections 5 and 6), an **SMTP provider** (Amazon SES,
+Postmark, Brevo, ...), and a **password manager** for the secrets below. No managed database to buy.
 
 Generate the secrets on your laptop (Git Bash or any Linux/macOS terminal), store each in the password manager, and
 paste them into Coolify later:
 
 ```bash
-for r in APP_OWNER APP_USER APP_OPERATOR APP_IDENTITY APP_RETENTION; do echo "${r}_PASSWORD=$(openssl rand -hex 24)"; done
+for r in APP_OWNER APP_USER APP_OPERATOR APP_IDENTITY APP_RETENTION POSTGRES_SUPERUSER; do echo "${r}_PASSWORD=$(openssl rand -hex 24)"; done
 openssl rand -base64 32   # the MASTER KEY: without it the encrypted data cannot be read. Keep two copies
+openssl rand -base64 48   # BACKUP_CIPHER_PASS: without it no backup can be read. Keep two copies
 ```
 
 The master key is the one secret that never goes into Coolify: it is a **file on the server** (plan decision 35),
@@ -72,14 +90,60 @@ sudo chown 1000:1000 /data/assettracker/master_key && sudo chmod 0400 /data/asse
 
 ## 3. Create the server
 
-1. At the provider: a VPS in India, **4 vCPU / 8 GB / 160 GB SSD** (capacity.md: the pilot size; 8 vCPU / 16 GB for
-   the launch), **Ubuntu 24.04 LTS**, your SSH key (no password login), and the provider's **private network / VPC**
-   switched on (the database will sit on it).
-2. Turn on the provider's weekly server backups or snapshots (they cover Coolify's own settings).
+### Server size
+
+**Recommended: 8 vCPU / 16 GB RAM / 320 GB SSD** (DigitalOcean Bangalore: about $96 a month), because the database
+now shares the server. The memory each container may use (its limit; the defaults of the two `.env.example` files fit
+the smaller server, the larger values are listed there):
+
+| On the server | 4 vCPU / 8 GB | 8 vCPU / 16 GB |
+| --- | ---: | ---: |
+| PostgreSQL (of which `shared_buffers`) | 1.75 GB (512 MB) | 5 GB (1.5 GB) |
+| ClamAV (virus signatures in memory) | 1.5 GB | 2 GB |
+| api | 1 GB | 2 GB |
+| worker | 512 MB | 1 GB |
+| scheduler | 512 MB | 768 MB |
+| PgBouncer, web, site, docs | 384 MB | 384 MB |
+| **Our containers together** | **5.6 GB** | **11.1 GB** |
+| Coolify itself (panel, its database, Redis, Traefik) | about 0.75 GB | about 0.75 GB |
+| GlitchTip (error tracking, section 14) | about 1 GB | about 1 GB |
+| Grafana Alloy, the operating system | about 0.65 GB | about 0.65 GB |
+| **Total** | **about 8 GB of 8** | **about 13.5 GB of 16** |
+| Left for building images (Coolify builds on the server: 2-3 GB for 10-20 minutes per deploy) | none | about 2.5 GB |
+
+Measured locally at rest with the database on the server (AUDIT B.128): PostgreSQL about 115 MB before it caches
+data, ClamAV about 1 GB, api about 280 MB, scheduler about 300 MB, worker about 210 MB, each static site about 18 MB,
+PgBouncer 8 MB. Under the load test (capacity.md) PostgreSQL filled its whole limit with cache, the api used 370-480 MB
+and the worker 260-340 MB.
+
+On 8 GB the limits add up to the whole machine and a deploy's build has no room: it works only with GlitchTip
+elsewhere (glitchtip.com) and a 4 GB swap file, and gives PostgreSQL a cache of about 1 GB (fine up to about 500,000
+assets). 8 vCPU / 16 GB also gives the CPU headroom capacity.md asks for (about 100 requests a second, the backups'
+compression at night, builds during the day) and costs less than the previous plan of a 4 vCPU / 8 GB server ($48)
+plus a managed database ($60).
+
+**Disk:** 320 GB with the 16 GB plan (160 GB with the 8 GB plan) is plenty for the beta: about 2.5 GB of database per
+million assets with a year of history, up to 2 GB of WAL (`max_wal_size`), the logical dump's temporary file (the
+compressed database), and Docker's images and build cache (the largest part; Coolify's "Docker cleanup" in the
+server's settings keeps it in check). Files and photos are in R2, not on the disk.
+
+### Create it
+
+1. At the provider: a VPS in India of the size above, **Ubuntu 24.04 LTS**, your SSH key (no password login). No
+   private network is needed: nothing leaves the server except HTTPS to R2 and the mail provider.
+2. Turn on the provider's weekly server backups or snapshots (they cover Coolify's own settings and are one more copy
+   of the database volume; the real database backups are section 5's).
 3. Firewall (the provider's cloud firewall): allow **22** from your own address only, **80** and **443** from anywhere,
    and **8000** from your own address only while you install Coolify (closed again in step 4.4).
 4. Log in once and update: `sudo apt update && sudo apt -y upgrade && sudo apt -y install unattended-upgrades`, then
    reboot.
+5. Only on the 4 vCPU / 8 GB plan, a 4 GB swap file (a safety net for builds, not for normal running):
+
+   ```bash
+   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf && sudo sysctl --system
+   ```
 
 ## 4. Install Coolify
 
@@ -93,38 +157,66 @@ sudo chown 1000:1000 /data/assettracker/master_key && sudo chmod 0400 /data/asse
 5. Servers > localhost: check that the proxy (Traefik) is running. Coolify's default resolver for certificates is
    called `letsencrypt` (our labels use that name: `TRAEFIK_CERT_RESOLVER`).
 
-## 5. The managed PostgreSQL and the roles
+## 5. The database on the server
 
-1. Create a **PostgreSQL 18** cluster (16 works too) in the **same region and private network** as the server. Size:
-   at least **2 vCPU / 4 GB** (about 100 connections). Allow connections from the server only ("trusted sources").
-2. Create a database named `app` (the provider's panel), owned by the admin user it gives you (e.g. `doadmin`).
-3. Create the five roles with our script, from the server (it has Docker), as the provider's admin user. Use the
-   **private** host name and the port the panel shows:
+PostgreSQL 18 with pgBackRest, as its own Coolify resource. What it does by itself: creates the database `app` and the
+five application roles on its first start (`at-roles`, the same `01-roles.sql` as development and CI), archives every
+WAL file to the backup bucket (at least once a minute: at most about a minute of work is lost if the server dies), and
+accepts only those five roles over the network. What you add: the bucket, the resource, three scheduled tasks.
+
+1. **The backup bucket** (Cloudflare R2, backup-and-restore.md section 2): R2 > Create bucket
+   `assettracker-db-backups` (location hint: Asia-Pacific; **not public**). Its own API token: Manage API tokens >
+   Create > **Object Read & Write**, this bucket only (pgBackRest deletes expired backups itself). A lifecycle rule:
+   delete objects under `logical/` after 35 days. No bucket lock shorter than 35 days.
+2. **The resource:** Projects > `assettracker` > Production > **+ New resource** > the same GitHub App and repository >
+   Branch `main`, **Build pack: Docker Compose**, Base directory `/`, Docker Compose location
+   `/deploy/coolify/database.yml`. Leave the domain field **empty** (no web traffic).
+3. **Environment Variables** > Developer view: paste
+   [`deploy/coolify/database.env.example`](../../../deploy/coolify/database.env.example) and fill it in: the
+   superuser password and the five role passwords (section 2), the bucket's endpoint
+   (`<account id>.r2.cloudflarestorage.com`, without `https://`), key and secret, `BACKUP_CIPHER_PASS`, and the size
+   values of your server (the file lists both sizes). Mark every password, `BACKUP_S3_KEY_SECRET` and
+   `BACKUP_CIPHER_PASS` as **Locked**. The five role passwords are needed by both resources: put them once in the
+   environment's **Shared Variables** (Production > Shared variables) and write `{{environment.APP_OWNER_PASSWORD}}`
+   and so on in both.
+4. **Connect to predefined network: on** (the resource's General page). The app reaches the database through it.
+5. **Deploy.** The first build takes 2-3 minutes (PostgreSQL's image plus pgBackRest). The log ends with
+   `at-roles: the application roles are in place` and `database system is ready to accept connections`; the container
+   turns healthy.
+6. **Its host name for the app:** `postgres-<this resource's id>` (the id is in the resource's URL and in its
+   container's name: `docker ps --format '{{.Names}}' | grep '^postgres-'`). This is the app's `POSTGRES_HOST`
+   (section 8).
+7. **Start the backups**, on the server (`DB` is the database container from now on):
 
    ```bash
-   git clone --depth 1 https://github.com/<owner>/<repo>.git at && cd at
-   docker run --rm -it -v "$PWD/docker/postgres/init:/init:ro" postgres:18 \
-     psql "postgres://<admin user>@<private host>:<port>/app?sslmode=require" -v ON_ERROR_STOP=1 \
-       -v app_owner_password=<APP_OWNER_PASSWORD> -v app_user_password=<APP_USER_PASSWORD> \
-       -v app_operator_password=<APP_OPERATOR_PASSWORD> -v app_identity_password=<APP_IDENTITY_PASSWORD> \
-       -v app_retention_password=<APP_RETENTION_PASSWORD> -f /init/01-roles.sql
+   DB=$(docker ps --format '{{.Names}}' | grep '^postgres-')
+   docker exec "$DB" at-stanza-init     # the repository in the bucket; then `check` archives one WAL file
+   docker exec "$DB" at-backup          # the first full backup and the logical dump
+   docker exec "$DB" pgbackrest info    # one full backup listed, "status: ok"
    ```
 
-   It asks for the admin password. It is safe to run again (it only sets what is missing and resets the passwords).
-   **If a line fails with "permission denied" or "must be owner"**: managed services do not give a full superuser.
-   Run `grant app_owner to <admin user>;` in the same `psql` and run the script again; if it still fails, send me the
-   message. Nothing in the app needs more than what the script grants.
-4. **TLS to the database.** Connections are encrypted (`PGBOUNCER_SERVER_TLS_SSLMODE=require`,
-   `POSTGRES_SSLMODE=no-verify`). Checking the server's certificate as well (`verify-full`) needs the provider's CA
-   file in the containers; on the provider's private network encryption alone is the beta setting (ED-97).
+8. **Scheduled tasks** (the database resource > Scheduled Tasks > + Add; Container: `postgres`). Coolify runs them in
+   the instance's time zone (Settings: set Asia/Kolkata, or convert to UTC: 02:30 IST is 21:00 UTC):
 
-**If PostgreSQL runs on the server instead** (plan decision 35 as amended 2026-12-10): create it as its own Coolify
-resource from [`docker/backup/compose.backup.yml`](../../../docker/backup/compose.backup.yml) (the image with
-pgBackRest, its settings and `init: true`; not the `backup-*` stand-ins), put it on the same Docker network ("Connect
-to predefined network"), run step 3 against it, and set `POSTGRES_HOST` to its container name,
-`POSTGRES_SSLMODE=disable`, `PGBOUNCER_SERVER_TLS_SSLMODE=disable`. Backups are then ours:
-[backup-and-restore.md](backup-and-restore.md) section 2, all of it. Leave 3 GB of the server's memory for it
-(capacity.md) and lower `API_MEMORY`/`WORKER_*` if needed.
+   | Name | Command | Frequency | What it does |
+   | --- | --- | --- | --- |
+   | nightly-backup | `at-backup` | `30 2 * * *` | full backup, expiry past 35 days, the encrypted logical dump, metrics, the heartbeat ping |
+   | midday-backup | `env LOGICAL_DUMP=off at-backup diff` | `30 14 * * *` | a differential backup: a restore replays at most half a day of WAL |
+   | backup-metrics | `at-backup-metrics` | `*/5 * * * *` | backup age and WAL archiving for Grafana's alerts (section 14) |
+
+9. **Checks:** `docker exec "$DB" psql -d app -Atc "select rolname from pg_roles where rolname like 'app%' order by 1"`
+   lists the five roles; `docker port "$DB"` prints nothing (no published port).
+
+**Changing a role password later:** change it in the shared variables, Redeploy the database resource (it restarts in
+seconds), run `docker exec "$DB" at-roles`, then Redeploy the app.
+
+**If the first start was interrupted** (a missing variable, a full disk), the data directory may exist without the
+roles: `docker exec "$DB" at-roles` creates them.
+
+**TLS between the app and the database:** none (`POSTGRES_SSLMODE=disable`, `PGBOUNCER_SERVER_TLS_SSLMODE=disable`).
+The connection runs over a Docker network inside the server's kernel and never crosses a wire; whoever could read it
+is already root on the server, where the database files and the master key are too. Passwords are still checked
+(SCRAM) and the superuser cannot sign in over the network at all.
 
 ## 6. The files bucket (Cloudflare R2)
 
@@ -153,7 +245,7 @@ to predefined network"), run step 3 against it, and set `POSTGRES_HOST` to its c
    `r2.cloudflarestorage.com` address, not on a custom domain, so `S3_PUBLIC_ENDPOINT` stays empty (the same address as
    `S3_ENDPOINT`). It is still cookie-less and apart from the app, which is what `files.` was for. A CDN in front of
    the files can take that name later without changing the app.
-6. A second bucket for the database backups only when PostgreSQL runs on the server (section 5).
+6. The database backups have their own bucket and token (section 5 step 1); never share the files bucket's token.
 
 ## 7. DNS
 
@@ -180,10 +272,12 @@ records, and a `www` redirect to the domain if you want one (a Cloudflare redire
 3. **Domains**: leave every service's domain field **empty**. The routing is in the file's labels (`traefik.*`), built
    from `APP_DOMAIN`, `SITE_DOMAIN` and `DOCS_DOMAIN`; a domain typed here would add a second router.
 4. **Environment Variables** > Developer view: paste `deploy/coolify/.env.example`, then fill in the real values (the
-   secrets from section 2, the database host, R2, SMTP). Mark the passwords, `S3_SECRET_ACCESS_KEY`,
+   role passwords as `{{environment.APP_OWNER_PASSWORD}}` and so on, `POSTGRES_HOST=postgres-<database resource id>`
+   from section 5 step 6, R2, SMTP, the size values of your server). Mark the passwords, `S3_SECRET_ACCESS_KEY`,
    `SMTP_URL` and `EXPO_ACCESS_TOKEN` as **Locked** (hidden in the panel). Turn on "Include Source Commit in Build"
    (it sets `SOURCE_COMMIT`, the version the api reports).
-5. Do not turn on "Connect to predefined network" (only needed for section 5's database on the server).
+5. **Connect to predefined network: on**, like the database resource (the app's pgbouncer, migrate and scheduler reach
+   the database through it).
 
 The master key is not a variable: the containers read the server's file (section 2) as `/run/secrets/master_key`.
 (Compose can also make a secret from a variable, but it copies it into the container, which a read-only container
@@ -191,7 +285,7 @@ refuses: found in the local test.)
 
 ## 9. The first deploy
 
-1. **Deploy.** Coolify builds the four images (api once for migrate, api, worker and scheduler; web; site; docs), then
+1. **Deploy** (the database resource is already running, section 5). Coolify builds the four images (api once for migrate, api, worker and scheduler; web; site; docs), then
    starts them in order: pgbouncer and clamav, **migrate** (creates every table as `app_owner`, then exits 0), then api,
    worker and scheduler, then web. ClamAV downloads its virus signatures first (2-3 minutes).
 2. Watch the deployment log; then each container's log in the resource's page. `migrate` shows as "exited": that is
@@ -233,23 +327,53 @@ refuses: found in the local test.)
    schema (expand-only migrations).
 2. **Sign-up or payments misbehave after launch**: turn public sign-up off in the environment (`SIGNUP_ENABLED=false`,
    Redeploy) or disable the provider in the operator console; existing customers keep working.
-3. **Data damaged** (a bad migration, a mass delete): restore the database to the minute before (section 12), point
-   `POSTGRES_HOST` at the restored database, Redeploy.
+3. **Data damaged** (a bad migration, a mass delete): restore the database to the minute before (section 12:
+   `db-restore.sh <database> --time '<moment>'`), then Deploy the app. Everything after that moment is lost for every
+   organisation: when only one organisation is affected, use backup-and-restore.md section 5 instead.
 
-## 12. Backups
+## 12. Backups and the restore drill
 
-- **Managed PostgreSQL**: the provider backs up and restores. Check in its panel that **point-in-time restore** is on
-  and how far back it goes (DigitalOcean: 7 days; AWS RDS: up to 35 days; we want 35 days, decision 35); restoring
-  creates a **new** database cluster at a chosen minute, so a restore is: restore, then section 11 step 3. RPO is the
-  provider's (a few minutes), RTO under an hour. What the provider does **not** cover: the files (R2, section 6 step
-  4), the master key (its file on the server and the password manager), and a copy outside the provider (a nightly logical dump to R2 is the second line;
-  it needs a role that can read past row-level security, which managed services may not give: to check with the
-  chosen provider, open question in ED-97).
-- **PostgreSQL on the server** (section 5's alternative): everything in
-  [backup-and-restore.md](backup-and-restore.md) applies: pgBackRest to R2, nightly full backup and logical dump, the
-  timed drill.
-- Either way: **run a restore drill before the first pilot customer** and every quarter (launch checklist O3), and
-  write the times down in backup-and-restore.md section 7.
+Everything in [backup-and-restore.md](backup-and-restore.md) applies: pgBackRest to the backup bucket (WAL every
+minute, the nightly full backup, the midday differential, 35 days kept), the nightly encrypted logical dump as the
+second line, RPO 15 minutes and RTO 4 hours. Not in the database backups: the files (R2, section 6 step 4), the master
+key and the backup passphrase (the password manager).
+
+**Restore the database on this server** (the local test runs the same script):
+
+```bash
+# 1. the app must not write: Coolify > the app resource > Stop
+# 2. restore, as root, in a clone of the repository on the server: the latest state, or --time '<UTC moment>'
+DB=$(docker ps -a --format '{{.Names}}' | grep '^postgres-')
+deploy/coolify/db-restore.sh "$DB"
+# 3. Coolify > the app resource > Deploy; then section 13's checks
+docker exec "$DB" pgbackrest check   # archiving continues on the new timeline
+docker exec "$DB" at-backup          # a fresh full backup of the new timeline
+```
+
+`db-restore.sh` stops the database, moves the current data directory aside on the same volume (nothing is deleted:
+remove `/var/lib/postgresql/18.before-restore-*` once the restored database is checked, it takes as much disk again),
+restores from the bucket with the container's own image and settings, starts the database (it replays the WAL), waits
+until it accepts writes and prints how long each step took. On a **new** server after a disaster: sections 3-5 first
+(the database resource starts empty), then the script above, then the app (sections 6-9, with the same master key
+file).
+
+**The restore drill on the real server, before the first pilot customer** (launch checklist O3): while there is no
+customer data yet, run the restore above on production itself, time it from Stop to the app answering `/readyz`,
+check that the operator account and a test organisation are still there, and write the times in backup-and-restore.md
+section 7. Then every quarter: backup-and-restore.md section 8 (production restored to a side container, without
+touching production).
+
+**What to watch** (Grafana Cloud alerts from [alert-rules.yml](../monitoring/alert-rules.yml), section 14; the
+commands are for a look by hand):
+
+| What | Alert | By hand |
+| --- | --- | --- |
+| Disk space (the database volume, WAL, Docker's images) | `DiskFillingUp`, `DiskAlmostFull` | `df -h /`; `docker system df`; `docker exec "$DB" psql -d app -Atc "select pg_size_pretty(pg_database_size('app'))"` |
+| WAL archive lag (the RPO): no WAL in the bucket for 15 minutes, or failing pushes (WAL then piles up on the disk) | `WalArchivingStalled`, `WalArchiveFailing` | `docker exec "$DB" psql -d app -Atc "select last_archived_wal, last_archived_time, failed_count from pg_stat_archiver"` |
+| Backup age: no full backup for 26 hours, a failed run or dump | `BackupTooOld`, `BackupRunFailed`, `BackupMetricsMissing`; the Better Stack heartbeat | `docker exec "$DB" pgbackrest info` |
+| Memory: a container stopped at its limit | Coolify's notification (stopped container) | `docker stats --no-stream` |
+
+When one fires: [backup-failed.md](backup-failed.md) or [database-full-or-slow.md](database-full-or-slow.md).
 
 ## 13. Checks after every deploy
 
@@ -286,25 +410,96 @@ shows every dependency (database, sign-in database, jobs and the worker's last j
    each for api, web and mobile; `SENTRY_DSN` (api), `WEB_SENTRY_DSN` and `WEB_ERROR_ORIGIN` (web), then Redeploy.
 3. **Grafana Cloud**: Grafana Alloy as one more Coolify resource on the same Docker network ("Connect to predefined
    network"), scraping `<api container>:9464`, `<worker container>:9464`, `<scheduler container>:9464` (job names
-   `assettracker-api`, `-worker`, `-scheduler`) and the host's node exporter; import
-   [alert-rules.yml](../monitoring/alert-rules.yml). The ops port is reachable only inside the server.
-4. Coolify's own notifications (Settings > Notifications: e-mail or Telegram) for failed deploys and stopped
-   containers.
+   `assettracker-api`, `-worker`, `-scheduler`) and the host's node exporter, whose textfile collector reads the backup
+   metrics: mount the database resource's volume whose name ends in `_backup-metrics` (`docker volume ls`) read-only
+   into Alloy (an external volume). Import [alert-rules.yml](../monitoring/alert-rules.yml). The ops port is reachable
+   only inside the server.
+4. **Better Stack** also gets a heartbeat for the nightly backup (period 24 hours, grace 2 hours); its URL is the
+   database resource's `BACKUP_HEARTBEAT_URL` (Redeploy the database resource after setting it).
+5. Coolify's own notifications (Settings > Notifications: e-mail or Telegram) for failed deploys, stopped
+   containers and failed scheduled tasks (the backups).
 
 ## 15. When something goes wrong
 
 The [runbooks](README.md) apply as written; find the containers with `docker ps --format '{{.Names}}'` (Coolify names
 them `<service>-<resource id>`). The usual first steps: the resource's Logs tab, `ops /status` (section 13), the
 deployment log. A container that keeps restarting: its log's last lines; the most common causes on a first deploy are a
-wrong database password (pgbouncer: "SASL authentication failed"; fix the variable, Redeploy), the database not
-reachable (trusted sources, private network) and a missing variable (the deploy stops with "required variable ...
-is missing a value").
+wrong database password (pgbouncer: "SASL authentication failed"; the same shared variable in both resources, then
+`docker exec "$DB" at-roles`, Redeploy), the database not reachable (both resources need "Connect to predefined
+network"; `POSTGRES_HOST` is the database container's full name) and a missing variable (the deploy stops with
+"required variable ... is missing a value"). The database says why it refused a connection in its log
+(`docker logs "$DB"`): "no pg_hba.conf entry" means a role or database other than the five roles on `app`.
+
+## 16. Later: moving to a managed database
+
+Kept as the later option (founder 2026-12-18: "we will think later about a managed database"; capacity.md section 8
+says when: PostgreSQL alone needs more than half the CPUs, the server needs more than 8 vCPU / 16 GB, or a real
+standby is wanted). The app does not change, only its `POSTGRES_*` variables. A short downtime: at the beta's size the
+dump and the restore take about a minute each per GB. Rehearse it once on a copy first.
+
+1. **Create** a PostgreSQL 18 cluster at the server's provider, same region, with point-in-time restore of 35 days if
+   offered; at least 2 vCPU / 4 GB; connections from the server only ("trusted sources"); a database `app`.
+2. **Roles** (the same passwords as today), from the server, as the provider's admin user, on its **private** host:
+
+   ```bash
+   docker run --rm -it -v "$PWD/docker/postgres/init:/init:ro" postgres:18 \
+     psql "postgres://<admin user>@<private host>:<port>/app?sslmode=require" -v ON_ERROR_STOP=1 \
+       -v app_owner_password=<APP_OWNER_PASSWORD> -v app_user_password=<APP_USER_PASSWORD> \
+       -v app_operator_password=<APP_OPERATOR_PASSWORD> -v app_identity_password=<APP_IDENTITY_PASSWORD> \
+       -v app_retention_password=<APP_RETENTION_PASSWORD> -f /init/01-roles.sql
+   ```
+
+   Then in the same `psql`: `grant app_owner, app_retention to <admin user>;` (the restore hands objects to them). A
+   "permission denied" or "must be owner": send me the message.
+3. **Downtime starts:** Coolify > the app resource > Stop. The dump (the on-server superuser reads every row):
+   `docker exec "$DB" pg_dump -Fc -d app -f /var/lib/pgbackrest/move.dump`, then
+   `docker cp "$DB":/var/lib/pgbackrest/move.dump .`.
+4. **Restore** in three steps. Row-level security is FORCED on the tenant tables, so the rows are loaded by their
+   owner, with the force switched off for the load only:
+
+   ```bash
+   M="postgres://<admin user>:<admin password>@<private host>:<port>/app?sslmode=require"
+   O="postgres://app_owner:<APP_OWNER_PASSWORD>@<private host>:<port>/app?sslmode=require"
+   run() { docker run --rm -i -v "$PWD:/w" postgres:18 "$@"; }
+   run pg_restore --section=pre-data -d "$M" /w/move.dump
+   run psql "$O" -v ON_ERROR_STOP=1 <<'SQL'
+   create table public.move_forced as select c.oid::regclass::text as t from pg_class c where c.relforcerowsecurity;
+   select format('alter table %s no force row level security', t) from public.move_forced \gexec
+   SQL
+   run pg_restore --section=data -d "$O" /w/move.dump
+   run psql "$O" -v ON_ERROR_STOP=1 <<'SQL'
+   select format('alter table %s force row level security', t) from public.move_forced \gexec
+   drop table public.move_forced;
+   SQL
+   run pg_restore --section=post-data -d "$M" /w/move.dump
+   ```
+
+   Compare a few counts with the old database (`select count(*) from app.asset`, from
+   `identity.tenant_directory`). Logical replication would shorten the downtime to seconds, but its apply process is
+   bound by the forced row-level security too and needs a role with `BYPASSRLS`, which managed services rarely give:
+   not worth it at the beta's size.
+5. **Switch the app:** `POSTGRES_HOST=<private host>`, `POSTGRES_PORT`, `POSTGRES_SSLMODE=no-verify` (or
+   `verify-full` with the provider's CA), `PGBOUNCER_SERVER_TLS_SSLMODE=require`; Deploy; section 13's checks.
+   **Downtime ends.** "Connect to predefined network" can stay on (Alloy uses it).
+6. **Backups** are then the provider's (check its point-in-time restore). Keep the on-server database resource
+   **stopped, not deleted**, for two weeks, then delete it with its volumes; keep the backup bucket until its newest
+   backup is 35 days old. The second line (a nightly logical dump to R2) then needs a role that can read past
+   row-level security on the managed database: to check with the chosen provider.
 
 ## Tested locally
 
-`deploy/coolify/local-test.sh` runs this exact file on a development machine with stand-ins (PostgreSQL for the
-managed database with the roles made by `01-roles.sql`, MinIO for R2, Mailpit for SMTP, Traefik with Coolify's entry
-point names for Coolify's proxy), fake domains reached with `curl --resolve`, the container checks (non-root, read-only,
-no capabilities, healthy) and `smoke.sh` including a full self-service sign-up. What only the real server can show:
-Coolify's handling of the labels, the master key's file mount and the one-shot `migrate`; Let's Encrypt; the
-managed database's permissions for `01-roles.sql`; R2's CORS and signed links (AUDIT B.126).
+`deploy/coolify/local-test.sh` runs these exact files on a development machine: the app's file, the database's file
+itself (not a stand-in: the same image, settings, read-only container, `pg_hba.conf` and roles made on the first
+start), and stand-ins for what is outside the server (MinIO over HTTPS for the backup bucket, MinIO for the files
+bucket, Mailpit for SMTP, Traefik with Coolify's entry point names for Coolify's proxy), fake domains reached with
+`curl --resolve`. It checks the containers (non-root, read-only, no capabilities, healthy, no published port; the
+superuser refused over the network), runs `smoke.sh` including a full self-service sign-up, then the backups: the
+stanza, a full backup with the logical dump, a second sign-up that only the archived WAL holds, the database's volume
+**deleted**, `db-restore.sh` into a new volume, timed until the app answers again, the second organisation still
+there, archiving going on, and `smoke.sh` once more on the restored database (AUDIT B.128 has the numbers).
+
+What only the real server can show: Coolify's handling of the labels, of the predefined network between the two
+resources (the `postgres-<id>` host name), of the master key's file mount and the one-shot `migrate`; its scheduled
+tasks running the backups as the container's user; Let's Encrypt; R2 as pgBackRest's repository (HTTPS to
+`<account>.r2.cloudflarestorage.com`, path style, region `auto`) and the restore's speed from it; R2's CORS and signed
+links for the files; the memory and disk numbers of section 3 on the real machine (AUDIT B.126, B.128).

@@ -6684,6 +6684,37 @@ section 6b (DIO-01..07).
   resolver" logged and routing unaffected); the managed database's permissions for `01-roles.sql` and TLS to it; R2's
   CORS rule and signed links; resource limits under real load.
 
+### B.128 The database on the Coolify server: its own resource, pgBackRest to R2, a timed restore into a new volume - 2026-12-18 (unreleased, in 0.8.6)
+
+- **Asked** (founder 2026-12-18: "Database: on the server itself for now; we will think later about a managed
+  database"): make PostgreSQL on the Coolify server the main path, with backups to R2 and a tested restore, the server
+  size rebalanced, the managed database kept as the later option. Decisions in ED-97's amendment.
+- **Built:** `deploy/coolify/database.yml` (its own Coolify resource: PostgreSQL 18 with pgBackRest from
+  `docker/backup/Dockerfile`, as `postgres`, read-only, no capabilities, `init: true`, persistent named volumes, tuned
+  settings from variables, WAL archiving every minute, no published port, health check) and
+  `deploy/coolify/database.env.example`; `docker/backup/pg_hba.conf` (superuser by socket only, the five roles to `app`
+  from `samenet` with SCRAM, everything else refused), `docker/backup/bin/at-roles` and the init script that runs it
+  on the first start; the image now built from the repository root (`compose.backup.yml` and `restore-drill.sh`
+  follow); `deploy/coolify/db-restore.sh` (the server's restore: from the container's own image, settings and
+  volumes; the old data directory moved aside, never deleted; timed); the app's file defaults to `sslmode=disable` for
+  the on-server database, every memory limit is a variable, ClamAV reloads its signatures in place
+  (`ConcurrentDatabaseReload no`, about 1 GB less at the daily update); `compose.local.yml` uses the production
+  database file (the stand-in PostgreSQL is gone) with a MinIO over HTTPS for the backup bucket; `local-test.sh` adds
+  the database checks and the backup and restore. Runbooks: deploy-coolify.md (server size with the memory budget,
+  section 5 the database on the server with its scheduled backups, section 12 the restore and what to watch, section
+  16 the later move to a managed database), backup-and-restore.md (the Coolify commands), the runbooks' README.
+- **Found while testing:** `COPY --chmod=0644` of two files into a new directory gave the directory the same mode, so
+  PostgreSQL could not read its `pg_hba.conf` and the first start failed half-way; the entrypoint then skipped the
+  set-up on the next start (the data directory existed) and the roles were missing. Fixed (the directory made 0755
+  first); the runbook says `at-roles` repairs an interrupted first start. The scheduler used about 300 MB at rest, so
+  its limit stays 512 MB (384 MB was planned).
+- **Verification (local, Docker Desktop 28.5, compose 2.40, project `atcfdb`, ports 474xx):** `local-test.sh` passed with **135 checks and no failure**: `docker compose config` of both production files valid, no port published by either, five Traefik routers; the five images built (api once, web, site, docs, the database); the database container `postgres`, read-only, `CapDrop [ALL]`, `no-new-privileges`, healthy, no published port; the superuser refused over the network even with its right password ("pg_hba.conf rejects connection"); the five roles made on the first start; the settings in force (`shared_buffers` 512MB, `effective_cache_size` 1536MB, `max_connections` 120, `work_mem` 8MB, `archive_mode` on, `wal_level` replica, `ssl` off); the app's 8 containers non-root, read-only, no capabilities, healthy, migrate exit 0 (the app reached the database by its container name `atcfdb-postgres-1`, as `postgres-<id>` on the server); `smoke.sh` all passed (health, readiness, headers and CSP of the three sites, CORS, a full self-service sign-up). Backups: stanza and `check` 0.6 s; full backup with expiry and the encrypted logical dump 3.4 s (database 22 MB); the dump listed in the bucket; the metrics file has the full backup. A second sign-up after the backup (organisations 1 to 2), its WAL archived 0.7 s after the switch. Disaster: the app stopped, the database container removed and its **volume deleted**, a new empty volume, `db-restore.sh`: files from the bucket 10.1 s, WAL replay until open for writes 6.3 s, database restore 19.2 s in all, the app healthy and `/readyz` 200 through the proxy 25.8 s later: **50.2 s from the volume's deletion to the app ready**; both organisations there (the second only in the WAL), on timeline 2, `pgbackrest check` passes (archiving continues), `smoke.sh` passed again with a third sign-up written to the restored database. Memory at rest: PostgreSQL 115 MB, ClamAV 1.0 GB, api 279 MB, scheduler 299 MB, worker 209 MB, web, site and docs 17-19 MB each, PgBouncer 8 MB. Then `down -v` and the images removed.
+- **Not verifiable without the real server:** Coolify's predefined network between the two resources and the
+  `postgres-<id>` host name (locally the three files share one project network; the app used the database's container
+  name), Coolify's scheduled tasks running as the container's user, R2 as pgBackRest's repository (HTTPS, path style,
+  region `auto`) and a restore's speed from it, the timed restore on the real server (launch checklist O3), the memory
+  budget on the real machine with Coolify and GlitchTip next to it.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -6698,7 +6729,7 @@ section 6b (DIO-01..07).
 | Security review deferrals SR-12, SR-13 and founder items SR-14, SR-15, SR-17 (B.62; SR-16 done in B.119) | Low; listed with reasons in security-review-2026-12.md (section 4 "Re-walk 2026-12-17" lists every ASVS L2 gap with its owner) | Founder 👤 / M6-SEC |
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
-| The Coolify set-up (B.126) tested only on one machine with stand-ins: Coolify itself, Let's Encrypt, the managed database's permissions and R2 not yet exercised | The first deploy may need small fixes | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy and smoke.sh against the real addresses |
+| The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |
 | The payment providers' real checkouts not yet opened under the enforcing CSP (stand-ins from their hosts only, B.119) | A provider host missing from the policy would block a payment | Founder 👤 (FOUNDER-TODO), then Claude adds the host |

@@ -5582,7 +5582,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   `test/operator/usage` turns it on.
 - **Milestone.** M6-TOPS-03 (released in 0.8.5).
 
-## ED-97. The server set-up for Coolify: one compose file, our own web image and PgBouncer, a managed PostgreSQL
+## ED-97. The server set-up for Coolify: one compose file, our own web image and PgBouncer, a managed PostgreSQL (amended 2026-12-18: PostgreSQL on the server)
 
 - **Context** (F-16, plan decisions 32 and 35, M4-CLD-01, M6-INF-03 in its Coolify form; unreleased, in 0.8.6, AUDIT
   B.126). The beta runs on one server in India under Coolify with a managed PostgreSQL, the files in Cloudflare R2 and
@@ -5631,8 +5631,68 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   1. Decision 35 as amended (2026-12-10) puts PostgreSQL **on the server**; FOUNDER-TODO and this task assume a
      **managed** PostgreSQL. The file supports both (the runbook's section 5 has the on-server variant with
      pgBackRest). Recommendation: managed (backups and point-in-time restore are the provider's; less to run alone).
+     **Answered 2026-12-18: on the server** (amendment below).
   2. With a managed database, the nightly logical dump to R2 (the second line of backups) needs a role that can read
      past row-level security; whether the provider's admin user may is to check with the chosen provider.
+     **Moot with the database on the server** (the superuser dumps; amendment below).
   3. `POSTGRES_SSLMODE=no-verify` on the provider's private network for the beta, `verify-full` with the CA file
-     before the launch. Recommendation: accept for the beta.
+     before the launch. Recommendation: accept for the beta. **2026-12-18:** `disable` with the database on the server
+     (amendment below); the question returns with a managed database.
 - **Milestone.** M4 Cloud beta (F-16); unreleased, in 0.8.6.
+- **Amended 2026-12-18 (founder: "Database: on the server itself for now; we will think later about a managed
+  database"; AUDIT B.128; unreleased, in 0.8.6).** Open question 1 is answered: PostgreSQL runs on the Coolify
+  server, as plan decision 35 amended on 2026-12-10 already said.
+  - **Its own Coolify resource**, `deploy/coolify/database.yml`, not a service of the app's file. Considered: a
+    `postgres` service in the app's compose file (one resource, no network setting). Chosen against it because Coolify
+    redeploys a compose resource as a whole (each deploy rebuilds its images and recreates changed containers, and
+    "Include Source Commit" changes every container's environment), so every app deploy or rollback would also restart
+    the database; a separate resource has its own deploys, its own scheduled tasks (the backups) and its own volumes,
+    and the move to a managed database stays one variable (`POSTGRES_HOST`) with no edit to the app's file. The cost:
+    both resources turn on Coolify's "Connect to predefined network", and the app names the database by its container
+    name `postgres-<resource id>`. Coolify's one-click PostgreSQL was not used: its backups are `pg_dump`s (no WAL
+    archiving, RPO a day instead of a minute) and its image has no pgBackRest.
+  - **The image is the restore drill's** (`docker/backup/Dockerfile`, B.117: the pinned `postgres:18` digest of the
+    whole repository, built 2026-11-12, PostgreSQL 18.7, with pgBackRest 2.60.1 of 2026-11-17), now built from the
+    repository root so that it also carries `docker/postgres/init/01-roles.sql`, a `pg_hba.conf` and `at-roles`; the
+    drill and `compose.backup.yml` build it the same way.
+  - **Locked down as far as PostgreSQL allows:** runs as `postgres` from the start (no root step, no capability; the
+    named volumes take the image's ownership), read-only root filesystem, RAM disks for the socket directory and
+    `/tmp`, `no-new-privileges`, `init: true` (pgBackRest's asynchronous archiver), no published port. Its own
+    `pg_hba.conf` (`hba_file`): the superuser only through the Unix socket as the OS user `postgres` (peer, so
+    `docker exec`), the five application roles only to the database `app` from the server's Docker networks
+    (`samenet`) with SCRAM, everything else (replication included) refused. The superuser's password is set at the first
+    start but cannot be used over the network (tested).
+  - **The roles** are made on the first start of an empty data directory (`docker-entrypoint-initdb.d` runs `at-roles`:
+    `01-roles.sql` with the passwords from the environment through psql's `\getenv`, never on a command line); after a
+    password change, `docker exec <database> at-roles`.
+  - **No TLS between the app and the database** (`POSTGRES_SSLMODE=disable`, `PGBOUNCER_SERVER_TLS_SSLMODE=disable`, the
+    new defaults; `ssl=off`): the traffic stays on a Docker network inside one kernel; anyone who could read it is root
+    on the server, where the data files and the master key are anyway. A managed database later sets `require` /
+    `no-verify` or `verify-full` again.
+  - **Backups as B.117 designed them:** WAL archived to an R2 bucket of its own at least every minute
+    (`archive_timeout=60`), encrypted before upload; Coolify Scheduled Tasks of the database resource: the nightly
+    `at-backup` (full, expiry past 35 days, the encrypted logical dump, the metrics, the heartbeat), a midday
+    `at-backup diff` (half a day of WAL at most to replay) and `at-backup-metrics` every 5 minutes into a
+    `backup-metrics` volume Grafana Alloy reads. Open question 2 disappears: the on-server superuser dumps past
+    row-level security.
+  - **Restore on the server: `deploy/coolify/db-restore.sh`** (new): from the database container's own image, settings
+    and volumes, it stops the database, moves the data directory aside (never deletes it), runs `at-restore`, starts the
+    database and waits until it accepts writes, with the time of each step. The local test runs it after deleting the
+    database's volume.
+  - **Sizes.** PostgreSQL's settings and every container's memory limit come from variables. The defaults fit
+    4 vCPU / 8 GB (PostgreSQL 1.75 GB with `shared_buffers` 512 MB, `effective_cache_size` 1.5 GB, `max_connections`
+    120, `work_mem` 8 MB, `max_parallel_workers_per_gather` 1, `random_page_cost` 1.1, `wal_compression` zstd,
+    `max_wal_size` 2 GB; ClamAV 1.5 GB with its signatures reloaded in place; api 1 GB; worker 512 MB; scheduler
+    512 MB; PgBouncer 64 MB; web 128 MB; site and docs 96 MB each: 5.6 GB), the values for 8 vCPU / 16 GB are in the
+    two `.env.example` files (PostgreSQL 5 GB with 1.5 GB of shared buffers; 11.1 GB in all). With Coolify, GlitchTip
+    and Alloy the 8 GB server is full before Coolify builds an image (2-3 GB per deploy), so the **recommended server
+    becomes 8 vCPU / 16 GB / 320 GB** (about $96 a month, less than the earlier 8 GB server plus a managed database);
+    4 vCPU / 8 GB stays possible with GlitchTip outside and a swap file (deploy-coolify.md section 3, capacity.md
+    section 7).
+  - **The managed database stays the later path** (deploy-coolify.md section 16): a dump and restore in three sections
+    with the forced row-level security switched off for the data load only, then `POSTGRES_HOST` and the TLS variables;
+    minutes of downtime at the beta's size.
+  - **Tested locally** (B.128): `local-test.sh` with the production database file itself: the roles made on the first start, the superuser refused over the network, a full backup and the logical dump in 3.4 s, a change only the WAL held, the database's volume deleted and restored into a new one by `db-restore.sh` (19.2 s for the database, 50.2 s until the app answered `/readyz` through the proxy), the change there, `smoke.sh` passing before and after; 135 checks, none failed.
+  - **Only the real server can show:** Coolify's predefined network between the two resources and the
+    `postgres-<id>` name, its scheduled tasks as the container's user, R2 as pgBackRest's repository and the restore's
+    speed from it, the memory numbers on the real machine.

@@ -34,9 +34,9 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 
 | # | Item | Status | Where |
 | - | --- | --- | --- |
-| O1 | Servers set up (Coolify, India region) with the production configuration | 🟡 the configuration, runbook and smoke check are written and tested locally (ED-97, B.126); the server and accounts 👤 | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) |
-| O2 | Backups switched on to R2 (continuous WAL + nightly), encryption passphrase kept off the server | 🟡 built and drilled locally (B.117) | [runbooks/backup-and-restore.md](runbooks/backup-and-restore.md) |
-| O3 | **Timed restore drill on the real servers**, recorded against RPO 15 min / RTO 4 h (never cut) | ⬜ needs the server | same |
+| O1 | Servers set up (Coolify, India region) with the production configuration | 🟡 the configuration, runbook and smoke check are written and tested locally (ED-97, B.126); the database on the server as its own Coolify resource (founder 2026-12-18, B.128); the server (8 vCPU / 16 GB recommended) and accounts 👤 | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) |
+| O2 | Backups switched on to R2 (continuous WAL + nightly), encryption passphrase kept off the server | 🟡 built and drilled locally (B.117); in the Coolify database file with its scheduled tasks, backup and restore into a new volume tested locally (B.128) | [runbooks/backup-and-restore.md](runbooks/backup-and-restore.md) |
+| O3 | **Timed restore drill on the real servers**, recorded against RPO 15 min / RTO 4 h (never cut) | ⬜ needs the server: `deploy/coolify/db-restore.sh` on production before the first pilot customer (deploy-coolify.md section 12) | same |
 | O4 | Error tracking, uptime checks, status page and alerts live; on-call phone set | 🟡 built, off until the accounts exist (B.117) | [monitoring.md](monitoring.md) |
 | O5 | Runbooks reviewed: service down, database, queue, backup, restore, data leak, payments, mail | ✅ written (B.117) | [runbooks/](runbooks/) |
 | O6 | Capacity: the server size chosen from the load test; PgBouncer pool 24, API pool 20 | 🟡 measured locally (B.118) | [capacity.md](capacity.md) |

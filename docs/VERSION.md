@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.6) - The server set-up for Coolify, invited people agree to the Terms of Service and the Privacy policy
+## Unreleased (in 0.8.6) - The server set-up for Coolify with the database on the server, invited people agree to the Terms of Service and the Privacy policy
 
 ### Added
 
@@ -56,15 +56,30 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   any file; the master key is a file on the server mounted read-only; no port published; containers
   non-root, read-only and without capabilities; resource limits for 4 vCPU / 8 GB. New images `apps/site/Dockerfile`
   and `apps/docs/Dockerfile`; the web image takes its `NEXT_PUBLIC_*` settings as build arguments.
-- **Runbook** [deploy-coolify.md](engineering/runbooks/deploy-coolify.md): the server, Coolify, the managed
-  PostgreSQL and its roles, the R2 bucket and its CORS rule, DNS, the first deploy, migrations, deploys and their
-  downtime, rollback, backups, monitoring, the checks after a deploy.
-- `deploy/coolify/local-test.sh` (the production file on one machine with stand-ins for the managed services and
-  Coolify's proxy) and `deploy/coolify/smoke.sh` (the after-deploy check through the proxy, also against the real
+- **The database on the server** (founder 2026-12-18, ED-97 amended, AUDIT B.128): `deploy/coolify/database.yml`, its
+  own Coolify resource (deploying the app never restarts it): PostgreSQL 18 with pgBackRest, running as `postgres` with
+  a read-only filesystem and no published port, only the five application roles allowed over the network (the
+  superuser through `docker exec` only), the roles made on the first start, settings for sharing the server; WAL to
+  an R2 bucket of its own every minute, nightly full backup and logical dump, a midday differential, as Coolify
+  scheduled tasks. `deploy/coolify/db-restore.sh` restores it on the server (latest or a point in time), timed. The
+  managed database stays possible later with one variable (`POSTGRES_HOST`).
+- **Runbook** [deploy-coolify.md](engineering/runbooks/deploy-coolify.md): the server and its size, Coolify, the
+  database on the server with its backups, the R2 buckets and the files bucket's CORS rule, DNS, the first deploy,
+  migrations, deploys and their downtime, rollback, restoring the database and the drill on the real server, what to
+  watch, monitoring, the checks after a deploy, and moving to a managed database later.
+- `deploy/coolify/local-test.sh` (both production files on one machine with stand-ins for R2, the mail provider and
+  Coolify's proxy; a full backup, the database's volume deleted, a restore into a new volume timed until the app
+  answers again) and `deploy/coolify/smoke.sh` (the after-deploy check through the proxy, also against the real
   server).
 
 ### Changed
 
+- **Recommended server: 8 vCPU / 16 GB / 320 GB** (was 4 vCPU / 8 GB for the pilot): the database, GlitchTip and
+  Coolify's image builds share it (the memory budget in deploy-coolify.md section 3, capacity.md section 7).
+- The app's file connects to the database without TLS by default (the database is on the same server); every memory
+  limit is a variable; ClamAV reloads its signatures in place (about 1 GB less at the daily update).
+- `docker/backup/Dockerfile` is built from the repository root (it also carries the roles script and the database's
+  `pg_hba.conf`).
 - **Invitations ask for the Terms of Service and the Privacy policy** (lawyer brief F-6, the part left open in 0.8.5;
   AUDIT B.125). The invitation email (an Administrator's invitation and the first Administrator's invitation from the
   operator console or `tenant:bootstrap`) says that accepting means agreeing to the two texts and links them on the

@@ -18,7 +18,7 @@ cost, and when a second server or a separate database is needed.
 | Sign-ins (argon2id) | one check costs **18-29 ms of CPU**; **30 sign-ins a second** leave the others served normally (their p95 44 ms); **60 a second** take more than 2 of the 4 CPUs and everyone waits (p95 2.6 s); wrong passwords from one address are cut off after 30 at no cost, from thousands of addresses they cost about 50 ms of CPU each |
 | Data | 1.8 million assets with history, audit log and licences take **4.5 GB** of database |
 | Safe load for the pilot server | **up to about 250 organisations or 1 million assets**, at the backlog's planning ratio of 0.2 requests a second per organisation at the busy hour |
-| Recommended server | **pilot: 4 vCPU / 8 GB** (about $40-50 a month); **launch: 8 vCPU / 16 GB** (about $90-100) plus the standby server |
+| Recommended server | **8 vCPU / 16 GB / 320 GB from the start** (about $90-100 a month; changed 2026-12-18, section 7: the database, GlitchTip and Coolify's image builds share the server); 4 vCPU / 8 GB carries the measured load but leaves no memory for a deploy's build; the standby server before the paid launch |
 | Cost | about **$0.06 per 1,000 assets** and **$0.20-0.25 per organisation** a month for the server, before the standby (section 7) |
 
 The backlog's target (500 active organisations, 2 million assets, 100 requests a second sustained) is **not met by
@@ -238,6 +238,15 @@ Prices are the Cloud set-up's hosting band ($40-100 a month for the server; Digi
 | **Pilot** (5-50 organisations) | 4 vCPU / 8 GB, 160 GB SSD | about $48 | about $60 | up to 250 | up to 1 million | **$0.06** at 1 million (more while the server is empty) | **$0.24** at 250 |
 | **Launch** | 8 vCPU / 16 GB, 320 GB SSD | about $96 | about $115 | up to 500 (estimated) | up to 2 million | **$0.06** at 2 million | **$0.23** at 500 |
 | Launch with the standby server (decision 35: before the paid launch) | two 8 vCPU / 16 GB | about $192 | about $210 | same | same | **$0.11** | **$0.42** |
+
+**Changed 2026-12-18 (ED-97, AUDIT B.128): rent the launch size for the pilot.** With PostgreSQL on the server (the
+founder's decision of 2026-12-18), the memory limits of every container on 4 vCPU / 8 GB add up to the whole machine
+(PostgreSQL 1.75 GB, ClamAV 1.5 GB, api 1 GB, worker and scheduler 1 GB, the small ones 0.4 GB, Coolify 0.75 GB,
+GlitchTip 1 GB, Alloy and the system 0.65 GB) and Coolify's image builds (2-3 GB for 10-20 minutes per deploy) have no
+room; on 8 vCPU / 16 GB the same list with larger limits (PostgreSQL 5 GB) totals about 13.5 GB and leaves about
+2.5 GB for builds. The table is [deploy-coolify.md](runbooks/deploy-coolify.md) section 3. The 16 GB server (about
+$96) costs less than the earlier plan of the 8 GB server plus a managed database (about $48 + $60). The 4 vCPU / 8 GB
+row stays possible with GlitchTip hosted elsewhere and a swap file.
 
 At these sizes hosting is far below the plan prices (Starter and Pro are tens of dollars a month): the gross margin is
 decided by payment fees and support, not by the server, as long as the large organisations' reports are watched.

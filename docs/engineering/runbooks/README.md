@@ -10,7 +10,7 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 | [database-full-or-slow.md](database-full-or-slow.md) | `ApiLatencyP95*`, `DbConnectionsSaturated`, `DbPoolWaiting`, `DiskFillingUp`, `DiskAlmostFull` |
 | [queue-backed-up.md](queue-backed-up.md) | `WorkerDown`, `SchedulerDown`, `WorkerNotProcessing`, `QueueBackedUp*`, `JobsFailing`, `OutboxDeadLettered` |
 | [backup-failed.md](backup-failed.md) | `WalArchivingStalled`, `WalArchiveFailing`, `BackupTooOld`, `BackupRunFailed`, `LogicalDumpFailed`, `BackupMetricsMissing`, a missed Better Stack backup heartbeat |
-| [deploy-coolify.md](deploy-coolify.md) | Setting up the server (Coolify, the managed database and its roles, R2, DNS), deploys, rollback, the checks after a deploy (ED-97) |
+| [deploy-coolify.md](deploy-coolify.md) | Setting up the server (its size, Coolify, the database on the server with its backups, R2, DNS), deploys, rollback, restoring the database, the checks after a deploy, moving to a managed database later (ED-97) |
 | [backup-and-restore.md](backup-and-restore.md) | Restoring the database (latest, a point in time, one organisation), the quarterly drill |
 | [tenant-data-leak.md](tenant-data-leak.md) | A report or a sign that one organisation saw another's data (escalation) |
 | [payment-webhooks-failing.md](payment-webhooks-failing.md) | `PaymentWebhooksFailing`, a customer paid but the plan did not change |
@@ -20,12 +20,12 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 
 ## Conventions used in the commands
 
-The Cloud runs on one server (plan decision 35: Coolify, PostgreSQL on the server, backups and files in Cloudflare R2).
-Until the Coolify set-up exists, the commands name containers by role; find the real names with
+The Cloud runs on one server (plan decision 35: Coolify, PostgreSQL on the server, backups and files in Cloudflare R2;
+ED-97). Coolify names the containers `<service>-<resource id>`; find the real names with
 `docker ps --format '{{.Names}}'` and set them once per shell:
 
 ```bash
-DB=<postgres container>        # PostgreSQL 18 with pgBackRest (docker/backup/Dockerfile)
+DB=$(docker ps --format '{{.Names}}' | grep '^postgres-')   # PostgreSQL 18 with pgBackRest (deploy/coolify/database.yml)
 API=<api container>            # the api role; WORKER=<worker container>; SCHED=<scheduler container>
 psql_() { docker exec -i -u postgres "$DB" psql -d app -X "$@"; }    # superuser, on the server only
 ops() { docker exec "$API" node -e "fetch('http://127.0.0.1:9464$1').then(r=>r.text()).then(console.log)"; }

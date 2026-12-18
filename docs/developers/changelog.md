@@ -22,7 +22,8 @@ release on; earlier entries are listed for completeness.
   web app's invitation page is the usual caller; a script or test that accepts invitations must send the field.
 - **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
 - **Hosting:** the Cloud's server set-up (ED-97) serves the API on `https://app.<domain>/v1`; `/healthz` and
-  `/readyz` answer on the same address for uptime checks.
+  `/readyz` answer on the same address for uptime checks. The database runs on the same server (decided 2026-12-18);
+  nothing changes for API clients.
 
 ## 0.8.5 - 2026-12-17 - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage per organisation
 

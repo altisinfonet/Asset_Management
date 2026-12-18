@@ -1258,7 +1258,7 @@ export interface paths {
         put?: never;
         /**
          * Create an organisation and switch to it
-         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation.
+         * @description Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan (`plan` starter / pro; the fake provider in development and tests creates it at once). **Razorpay** (ED-79): the first call answers `202` with the `checkout` (a subscription created for this person); after the payment the page repeats the call with `razorpay_payment_id`, `razorpay_subscription_id` and `razorpay_signature`, which are verified on the server (this sign-up's subscription, Razorpay's signature, paid on the configured plan) before the organisation is created on the plan that was paid. A payment whose organisation was never created (the browser closed) is used by the next call instead of charging again. `interval`: monthly (default) or yearly. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log). The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.6 (lawyer brief F-6) the new login is recorded with the person's acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force (`LEGAL_TERMS_VERSION`) on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`). **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Mobile number** (0.7.2): where the step says `phone_required`, send `phone` with any plan; it is kept for the organisation's renewals and shown in its Billing details until they hold their own. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`. The account works only inside the demo organisation.
          */
         post: operations["createNewOrganisation"];
         delete?: never;
@@ -1278,7 +1278,7 @@ export interface paths {
         put?: never;
         /**
          * Join an organisation that invited you, and switch to it
-         * @description Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`.
+         * @description Accepts one of the step's open invitations for the signed-in person's email. The new login of the same email gets the password of the current one (copied on the server: nothing is typed again; the live sign-in proves the mailbox owner, as for Switch organisation, ED-59); then the browser session switches there exactly like `POST /v1/auth/switch` (a new cookie and `csrf_token`, the absolute end of the current sign-in kept, the current session ended, audited in both organisations). Browser sessions only (the web's user menu), not on an organisation's own hostname (`403`); `SIGNUP_ENABLED` governs it like the public sign-up (`403 signup-disabled`). The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted. Since 0.8.6 (lawyer brief F-6) the new login is recorded with the person's acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force (`LEGAL_TERMS_VERSION`) on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`). **The App Review demo organisation** (0.8.5, ED-95; the organisation Apple's and Google's reviewers sign in to): its account is refused here with `403 forbidden`.
          */
         post: operations["joinNewOrganisationInvitation"];
         delete?: never;
@@ -12930,6 +12930,11 @@ export interface components {
             /** @description Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out. */
             invitations: components["schemas"]["OpenInvitation"][];
             /**
+             * @description [0.8.6, lawyer brief F-6] Creating or joining here needs `accept_terms: true`: none of the signed-in person's logins accepted the Terms of Service and the Privacy policy in force (`LEGAL_TERMS_VERSION`; never, or only an older version). False: their acceptance is copied to the new login. Always false in a sign-up's own step (the sign-up's acceptance is used).
+             * @example false
+             */
+            terms_acceptance_required: boolean;
+            /**
              * @description The methods the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`) (0.7.1): send one as `method`. Two: ask "Pay by card" or "UPI AutoPay" before opening the checkout; one: the provider is restricted to it (no choice to show); none: no online checkout, or the provider's own checkout offers the methods. 0.8.2: UPI AutoPay (`upi`) only for a payment in INR: in any other currency the list holds `card` alone (nothing to choose).
              * @example [
              *       "card",
@@ -12955,6 +12960,11 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person's acceptance of the texts in force is carried over.
+             * @constant
+             */
+            accept_terms?: true;
             /**
              * @description How often the plan is paid. Default `monthly`.
              * @enum {string}
@@ -13027,6 +13037,11 @@ export interface components {
              * @description `id` of one of the step's `invitations`.
              */
             invitation_id: string;
+            /**
+             * @description [0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person's acceptance of the texts in force is carried over.
+             * @constant
+             */
+            accept_terms?: true;
         };
         /** @description A price as the payment provider holds it (the Razorpay plan of the card plan and interval). ED-88 (0.8.0): from the operator's price list, before tax (GST is added in India). */
         PlanPrice: {
@@ -20742,6 +20757,7 @@ export interface operations {
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           ],
+                     *           "terms_acceptance_required": false,
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
@@ -20956,6 +20972,7 @@ export interface operations {
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           ],
+                     *           "terms_acceptance_required": false,
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
@@ -22196,6 +22213,7 @@ export interface operations {
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           ],
+                     *           "terms_acceptance_required": false,
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
@@ -22980,6 +22998,7 @@ export interface operations {
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
+                     *       "terms_acceptance_required": false,
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
@@ -23208,7 +23227,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`. */
+            /** @description No organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.6). Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -23402,7 +23421,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No invitation. Codes: `validation`. */
+            /** @description No invitation; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.6). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -47809,6 +47828,7 @@ export interface operations {
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           ],
+                     *           "terms_acceptance_required": false,
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
@@ -48133,6 +48153,7 @@ export interface operations {
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           ],
+                     *           "terms_acceptance_required": false,
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
@@ -48366,6 +48387,7 @@ export interface operations {
                      *               "expires_at": "2026-12-08T09:30:00Z"
                      *             }
                      *           ],
+                     *           "terms_acceptance_required": false,
                      *           "payment_methods": [
                      *             "card",
                      *             "upi"
@@ -48557,6 +48579,7 @@ export interface operations {
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
+                     *       "terms_acceptance_required": false,
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
@@ -48746,6 +48769,7 @@ export interface operations {
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
+                     *       "terms_acceptance_required": false,
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"
@@ -49054,6 +49078,7 @@ export interface operations {
                      *           "expires_at": "2026-12-08T09:30:00Z"
                      *         }
                      *       ],
+                     *       "terms_acceptance_required": false,
                      *       "payment_methods": [
                      *         "card",
                      *         "upi"

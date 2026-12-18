@@ -6860,7 +6860,9 @@
       "organisationHint": "Votre école, votre entreprise ou votre équipe. Vous pourrez le modifier plus tard.",
       "plan": "Elle démarre avec la formule gratuite : jusqu'à 250 équipements actifs et des utilisateurs illimités.",
       "submit": "Créer l'organisation",
-      "joinGone": "Cette invitation n'est plus ouverte."
+      "joinGone": "Cette invitation n'est plus ouverte.",
+      "termsAgain": "Avant de créer une autre organisation ou de la rejoindre, acceptez nos Conditions d'utilisation et notre Politique de confidentialité en vigueur.",
+      "acceptTermsRequired": "Acceptez les Conditions d'utilisation et la Politique de confidentialité pour créer une organisation ou la rejoindre."
     },
     "second": {
       "title": "Vous avez déjà une organisation gratuite",

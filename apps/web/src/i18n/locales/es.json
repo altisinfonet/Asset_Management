@@ -6860,7 +6860,9 @@
       "organisationHint": "Su centro educativo, empresa o equipo de trabajo. Puede cambiarlo más adelante.",
       "plan": "Empieza con el plan Free: hasta 250 activos en uso y usuarios ilimitados.",
       "submit": "Crear organización",
-      "joinGone": "Esa invitación ya no está abierta."
+      "joinGone": "Esa invitación ya no está abierta.",
+      "termsAgain": "Antes de crear otra organización o de unirse a ella, acepte nuestros Términos del servicio y Política de privacidad vigentes.",
+      "acceptTermsRequired": "Acepte los Términos del servicio y la Política de privacidad para crear una organización o unirse a ella."
     },
     "second": {
       "title": "Ya tiene una organización Free",

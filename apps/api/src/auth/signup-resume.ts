@@ -29,6 +29,11 @@ export interface CreateOrganisationStepDto {
   finish_by: string | null;
   /** The holder of the link confirmed (or set) the sign-up's password; always true in the app and after signing in. */
   password_confirmed: boolean;
+  /**
+   * 0.8.6 (AUDIT B.129): creating or joining needs `accept_terms: true` (no login of the person accepted the Terms
+   * of Service and the Privacy policy in force); always false in a sign-up's own step.
+   */
+  terms_acceptance_required: boolean;
   invitations: Array<{
     id: string;
     organisation_name: string;

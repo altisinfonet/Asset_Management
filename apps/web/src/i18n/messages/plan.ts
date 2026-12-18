@@ -484,6 +484,11 @@ export const planMessages = {
       plan: 'It starts on the Free plan: up to 250 active assets and unlimited users.',
       submit: 'Create organisation',
       joinGone: 'That invitation is not open any more.',
+      // 0.8.6 (AUDIT B.129): signed in, the person's acceptance is of older Terms (or none): asked again
+      termsAgain:
+        'Before you create or join another organisation, agree to our current Terms of Service and Privacy policy.',
+      acceptTermsRequired:
+        'Agree to the Terms of Service and the Privacy policy to create or join an organisation.',
     },
     second: {
       title: 'You already have a Free organisation',

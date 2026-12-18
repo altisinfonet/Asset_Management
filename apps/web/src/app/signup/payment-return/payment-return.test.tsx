@@ -70,6 +70,32 @@ describe('Paid creation: back from PayU', () => {
     });
   });
 
+  it('paid: the Terms box ticked before the payment page is sent again (0.8.6, AUDIT B.129)', async () => {
+    const create = vi
+      .spyOn(newOrganisationApi, 'create')
+      .mockResolvedValue({} as Awaited<ReturnType<typeof newOrganisationApi.create>>);
+    saveHostedStash({
+      checkout_id: ID,
+      purpose: 'creation',
+      resume: {
+        kind: 'new-organisation',
+        plan: 'pro',
+        name: 'Hillside Primary',
+        acceptTerms: true,
+      },
+    });
+    at(`?checkout=${ID}&result=paid`);
+    renderApp(<PaymentReturnScreen />);
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith('/'));
+    expect(create).toHaveBeenCalledWith(
+      'Hillside Primary',
+      'pro',
+      { checkout_id: ID, provider_response: {} },
+      undefined,
+      true,
+    );
+  });
+
   it('failed: nothing was created, try again from the sign-up link', async () => {
     saveHostedStash({
       checkout_id: ID,

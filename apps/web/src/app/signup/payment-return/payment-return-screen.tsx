@@ -47,7 +47,10 @@ export function PaymentReturnScreen() {
       const call =
         resume.kind === 'signup'
           ? signupApi.checkout(resume.token, resume.plan, resume.name, payment)
-          : newOrganisationApi.create(resume.name, resume.plan, payment);
+          : resume.acceptTerms
+            ? // 0.8.6 (AUDIT B.129): the Terms box the step asked for was ticked before PayU's page
+              newOrganisationApi.create(resume.name, resume.plan, payment, undefined, true)
+            : newOrganisationApi.create(resume.name, resume.plan, payment);
       return call
         .then((answer) => {
           if (isPaymentRequired(answer)) throw new Error('The payment was not accepted.');

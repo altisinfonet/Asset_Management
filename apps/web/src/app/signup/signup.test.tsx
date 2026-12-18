@@ -332,4 +332,96 @@ describe('Create an organisation in the user menu (ED-78, 2026-12-09)', () => {
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(findUser(MOCK_ACCOUNTS.owner)?.tenantName).toBe('Oak Valley School');
   });
+
+  describe('0.8.6 (AUDIT B.129, F-6): the Terms box only when the person must agree again', () => {
+    const TERMS_BOX = { name: /^I agree to the Terms of Service/ };
+    const REQUIRED =
+      'Agree to the Terms of Service and the Privacy policy to create or join an organisation.';
+    const mockPlan = (state: Record<string, unknown>) =>
+      window.localStorage.setItem('at-mock-plan', JSON.stringify(state));
+
+    it('an acceptance carried over: no box', async () => {
+      seedSession(MOCK_ACCOUNTS.owner);
+      renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={vi.fn()} />);
+      const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+      await within(dialog).findByLabelText(/^Organisation name/);
+      expect(within(dialog).queryByRole('checkbox', TERMS_BOX)).toBeNull();
+    });
+
+    it('creating: the box is required, then the organisation is created', async () => {
+      mockPlan({ termsRequired: true });
+      seedSession(MOCK_ACCOUNTS.owner);
+      const reload = vi.fn();
+      const user = userEvent.setup();
+      renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={reload} />);
+      const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+      const box = await within(dialog).findByRole('checkbox', TERMS_BOX);
+      expect(box).not.toBeChecked();
+      expect(
+        within(dialog).getByText(/agree to our current Terms of Service and Privacy policy/),
+      ).toBeVisible();
+      await expectNoA11yViolations(dialog);
+      await user.type(within(dialog).getByLabelText(/^Organisation name/), 'Second Site');
+      await user.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+      expect(await within(dialog).findByText(REQUIRED)).toBeVisible();
+      expect(box).toHaveFocus();
+      expect(reload).not.toHaveBeenCalled();
+      await user.click(box);
+      expect(within(dialog).queryByText(REQUIRED)).toBeNull();
+      await user.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(findUser(MOCK_ACCOUNTS.owner)?.tenantName).toBe('Second Site');
+    });
+
+    it('joining: the box is required, then the invitation is joined', async () => {
+      mockPlan({ termsRequired: true });
+      seedSession(MOCK_ACCOUNTS.owner);
+      const reload = vi.fn();
+      const user = userEvent.setup();
+      renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={reload} />);
+      const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+      const join = await within(dialog).findByRole('button', { name: 'Join Oak Valley School' });
+      await user.click(join);
+      expect(await within(dialog).findByText(REQUIRED)).toBeVisible();
+      expect(reload).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole('checkbox', TERMS_BOX));
+      await user.click(join);
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(findUser(MOCK_ACCOUNTS.owner)?.tenantName).toBe('Oak Valley School');
+    });
+
+    it('a 422 at /accept_terms (the Terms changed meanwhile) shows the box; a paid plan asks for it too', async () => {
+      mockPlan({ inAppFreeUsed: true });
+      seedSession(MOCK_ACCOUNTS.owner);
+      const reload = vi.fn();
+      const user = userEvent.setup();
+      renderApp(<CreateOrganisationDialog open onOpenChange={() => undefined} reload={reload} />);
+      const dialog = await screen.findByRole('dialog', { name: 'Create an organisation' });
+      await user.type(await within(dialog).findByLabelText(/^Organisation name/), 'Paid Site');
+      expect(within(dialog).queryByRole('checkbox', TERMS_BOX)).toBeNull();
+      // the Terms change after the step was loaded
+      mockPlan({ inAppFreeUsed: true, termsRequired: true });
+      await user.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+      expect(await within(dialog).findByText(REQUIRED)).toBeVisible();
+      const box = within(dialog).getByRole('checkbox', TERMS_BOX);
+      await user.click(box);
+      await user.click(within(dialog).getByRole('button', { name: 'Create organisation' }));
+      // the second Free organisation: a paid plan, the box still there and ticked
+      expect(
+        await within(dialog).findByRole('heading', {
+          name: 'You already have a Free organisation',
+        }),
+      ).toBeVisible();
+      const paidBox = within(dialog).getByRole('checkbox', TERMS_BOX);
+      expect(paidBox).toBeChecked();
+      await user.click(paidBox);
+      await user.click(within(dialog).getByRole('button', { name: 'Create on Starter' }));
+      expect(await within(dialog).findByText(REQUIRED)).toBeVisible();
+      expect(reload).not.toHaveBeenCalled();
+      await user.click(paidBox);
+      await user.click(within(dialog).getByRole('button', { name: 'Create on Starter' }));
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+      expect(findUser(MOCK_ACCOUNTS.owner)?.tenantName).toBe('Paid Site');
+    });
+  });
 });

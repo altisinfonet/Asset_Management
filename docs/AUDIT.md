@@ -6765,6 +6765,49 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   region `auto`) and a restore's speed from it, the timed restore on the real server (launch checklist O3), the memory
   budget on the real machine with Coolify and GlitchTip next to it.
 
+### B.129 A signed-in person's new organisation carries their Terms acceptance, or asks again (lawyer brief F-6) - 2026-12-18 (unreleased, in 0.8.6)
+
+- **Asked:** B.125's open question. The founder's decision (2026-12-18): a person already signed in who creates another
+  organisation (`POST /v1/auth/new-organisation`) or joins one that invited them from the user menu
+  (`POST /v1/auth/new-organisation/join`) gets the acceptance on the new login: their earlier acceptance is copied if it
+  was for the current Terms version; otherwise they are asked again.
+- **How a person's logins relate:** one login per organisation (`app.user_account`, a tenant table under RLS), tied by
+  the email (`identity.login_identity.email_lower`, the sign-in pool's table that Switch organisation already reads with
+  `IdentityLookupService.findLoginCandidates`). The acceptance is on each login (`terms_accepted_at`, `terms_version`).
+- **Built:** `OrganisationSwitchService.termsAcceptances` reads the acceptance of the current login and of every login of
+  the same email (any organisation status), each in its own organisation's transaction as the app role (the way the
+  switch list reads names): no privilege widened, no migration, no grant list or role audit change.
+  `SignupService.termsForNewLogin` picks the newest acceptance of `LEGAL_TERMS_VERSION`: copied with its **original
+  time** (`terms_source: carried`); none: `accept_terms: true` is required and the acceptance is recorded **now**
+  (`accepted`); without it `422 validation` at `/accept_terms`, checked before the paid checkout starts, before the
+  organisation is bootstrapped and before the invitation is used up. A tick sent while a copy was possible counts as a
+  fresh acceptance (the newer evidence). The value is written by `AuthService.completeInvitation` in the same tenant
+  transaction that activates the new login (`terms_accepted_at`, `terms_version`), and the `invitation.accepted` audit
+  entry's meta has `terms_version` and `terms_source`. Sign-up's own steps are unchanged (the sign-up's acceptance).
+- **Contract** (`gen.mjs` only, regenerated; 377 operations, none added): `CreateOrganisationStep.terms_acceptance_required`
+  (always `false` in a sign-up's own step), optional `accept_terms` (`true` only) in `NewOrganisationCreate` and
+  `NewOrganisationJoin`, the two operations' descriptions and `422` texts.
+- **Web:** the Create an organisation dialog (the shared step) shows the shared `AcceptTerms` box with one line of
+  explanation above Join and Create, and above a paid plan's choice, only when the step asks (or when a `422` at
+  `/accept_terms` arrives because the Terms changed meanwhile); not ticked: the error on the box, focused, nothing sent.
+  The tick travels through the Razorpay repeat and PayU's hosted return (`HostedResume.acceptTerms`). Two messages in
+  six languages; the mock API asks when `termsRequired` is set.
+- **Verification:** two new api e2e tests in `test/signup/signup.e2e.test.ts` (creating: an acceptance of the version in
+  force is copied with its own time and no field, the audit meta says `carried`; both logins on an older version: the
+  step asks, a Free and a paid creation without the field are `422` at `/accept_terms` and record nothing, with it the
+  acceptance is now and `accepted`, the earlier logins unchanged; joining: no acceptance at all is asked, no field and
+  `false` are `422` and leave the invitation open and the session where it was, with it `accepted`; then the acceptance
+  in force of ANOTHER login of the person is carried with its time); web unit tests in `signup.test.tsx` (no box when
+  carried; the box required for Create, for Join and for a paid plan, focus and error, axe; a `422` at `/accept_terms`
+  after the step loaded shows the box) and `payment-return.test.tsx` (the tick sent again after PayU's page). The full
+  api e2e suite on a fresh PostgreSQL 16 (own stack `atterms`, `E2E_MAX_WORKERS=3`, no S3/ClamAV variants): direct
+  1399 of 1400, the one a 30 s timeout in `conformance` (ETag walk) on a shared machine, the file 14 of 14 on a rerun;
+  through PgBouncer (pooled mode, `POOLED_ONE_URL`) 1400 of 1400, isolation suites included; api unit 1291, web unit
+  1689; typecheck (api, web), lint (api, web), Prettier, contract regenerated with no difference, `gen-api-md --check`,
+  `gen-dev-docs --check`, UI-API parity, i18n and RTL checks. No migration (no migrate/schema:lint/role audit needed).
+  Not run: mock and real-stack Playwright (the dialog's default, no box, is unchanged), the phone (it has no in-app
+  create or join).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

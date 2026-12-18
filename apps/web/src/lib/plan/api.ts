@@ -298,17 +298,22 @@ export const newOrganisationApi = {
     const { data } = await http().GET('/v1/auth/new-organisation', { signal });
     return data as CreateOrganisationStep;
   },
-  /** `201` switched; on a paid plan with Razorpay first `202` `payment_required`: pay, then call again with `payment`. */
+  /**
+   * `201` switched; on a paid plan with Razorpay first `202` `payment_required`: pay, then call again with `payment`.
+   * `acceptTerms` (0.8.6, AUDIT B.129): the person ticked the Terms box the step asked for (`terms_acceptance_required`).
+   */
   async create(
     organisationName: string,
     plan?: CardPlan,
     payment?: CheckoutPayment,
     choice?: PaymentChoice,
+    acceptTerms?: boolean,
   ): Promise<SwitchedResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/auth/new-organisation', {
       body: {
         organisation_name: organisationName,
         ...(plan ? { plan } : {}),
+        ...(acceptTerms ? { accept_terms: true as const } : {}),
         ...creatorZone(),
         ...choiceBody(choice),
         ...payment,
@@ -317,9 +322,12 @@ export const newOrganisationApi = {
     if (isPaymentRequired(data)) return data;
     return switched(data as SwitchedResponse);
   },
-  async join(invitationId: string): Promise<SwitchedResponse> {
+  async join(invitationId: string, acceptTerms?: boolean): Promise<SwitchedResponse> {
     const { data } = await http().POST('/v1/auth/new-organisation/join', {
-      body: { invitation_id: invitationId },
+      body: {
+        invitation_id: invitationId,
+        ...(acceptTerms ? { accept_terms: true as const } : {}),
+      },
     });
     return switched(data as SwitchedResponse);
   },

@@ -221,6 +221,11 @@ interface MockPlanState {
   inAppFreeUsed?: boolean;
   /** Signed in: the invitation was joined. */
   inAppJoined?: boolean;
+  /**
+   * 0.8.6 (AUDIT B.129): the signed-in person's acceptance of the Terms is of an older version (or none): creating or
+   * joining asks for `accept_terms` (`422` at `/accept_terms` without it).
+   */
+  termsRequired?: boolean;
   /** The password of the `signup-password` link was confirmed or set. */
   linkPasswordConfirmed?: boolean;
   /** The invoices answer no rows, or an error. */
@@ -293,9 +298,24 @@ export function pendingSignupLogin(email: string, password: string): Response | 
         payment_providers: providersOf(currentPlan()),
         finish_by: new Date(Date.now() + 6 * 86_400_000).toISOString(),
         password_confirmed: true,
+        terms_acceptance_required: false,
         invitations: [],
       },
     },
+  });
+}
+
+/** 0.8.6 (AUDIT B.129): `422` at `/accept_terms` when the person must agree again and did not. */
+function termsProblem(body: Body | null) {
+  if (load().termsRequired !== true || body?.accept_terms === true) return null;
+  return problem(422, 'validation', 'Validation failed', {
+    errors: [
+      {
+        pointer: '/accept_terms',
+        message: 'Agree to the Terms of Service and the Privacy policy.',
+        code: 'invalid_value',
+      },
+    ],
   });
 }
 
@@ -312,6 +332,7 @@ function linkStep() {
     payment_providers: providersOf(currentPlan()),
     finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     password_confirmed: true,
+    terms_acceptance_required: false,
     invitations: [],
   };
 }
@@ -2085,6 +2106,7 @@ export const planHandlers: HttpHandler[] = [
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       password_confirmed:
         body?.token !== MOCK_SIGNUP_TOKENS.password || (state.linkPasswordConfirmed ?? false),
+      terms_acceptance_required: false,
       invitations: body?.token === MOCK_SIGNUP_TOKENS.invited ? [OAK_INVITATION] : [],
     });
   }),
@@ -2204,6 +2226,7 @@ export const planHandlers: HttpHandler[] = [
       payment_providers: providersOf(currentPlan()),
       finish_by: null,
       password_confirmed: true,
+      terms_acceptance_required: state.termsRequired === true,
       invitations: state.inAppJoined ? [] : [OAK_INVITATION],
     });
   }),
@@ -2216,6 +2239,8 @@ export const planHandlers: HttpHandler[] = [
     const body = await readBody(request);
     const name = nameOf(body);
     if (typeof name !== 'string') return name;
+    const termsMissing = termsProblem(body);
+    if (termsMissing) return termsMissing;
     const plan = body?.plan ?? 'free';
     if (
       plan !== 'free' &&
@@ -2252,6 +2277,8 @@ export const planHandlers: HttpHandler[] = [
         detail: 'That invitation is not open any more.',
       });
     }
+    const termsMissing = termsProblem(body);
+    if (termsMissing) return termsMissing;
     save({ ...load(), inAppJoined: true });
     return switchTo(loadState().session!.email, OAK_INVITATION.organisation_name);
   }),

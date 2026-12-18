@@ -5056,19 +5056,28 @@ S_.Me.required.push('mfa_policy');
     tag: 'Auth', id: 'createNewOrganisation', summary: 'Create an organisation and switch to it', selfService: true, idem: 'none', conflict: false, hasId: false,
     description: 'Creates an organisation (the tenant bootstrap; the person its active Administrator; the set-up guide open) on Free, or on a paid plan through the placeholder checkout. One Free organisation per person (decision 30): `403 second-free-organisation`, then a paid plan. The daily limits of organisations created per email and per address apply (`429`, in the security log).' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
     body: jsonBody(S('NewOrganisationCreate'), true, { organisation_name: 'Pine Ridge School' }),
-    problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled', 'second-free-organisation', 'checkout-unavailable'], text: 'Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan.' }, 422: { codes: ['validation'], text: 'No organisation name.' }, 429: SIGNUP_429 },
+    problems: { 403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'signup-disabled', 'second-free-organisation', 'checkout-unavailable'], text: 'Not allowed here (see above), the email already created a Free organisation, or no payment provider for a paid plan.' }, 422: { codes: ['validation'], text: 'No organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.6).' }, 429: SIGNUP_429 },
     success: SWITCHED(201),
   });
   addOp('/v1/auth/new-organisation/join', 'post', {
     tag: 'Auth', id: 'joinNewOrganisationInvitation', summary: 'Join an organisation that invited you, and switch to it', selfService: true, idem: 'none', conflict: false, hasId: false,
     description: 'Accepts one of the step\'s open invitations for the signed-in person\'s email.' + SWITCHES + ' ' + IN_APP + SECRET_NOTE,
     body: jsonBody(S('NewOrganisationJoin'), true, { invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }),
-    problems: { 403: IN_APP_403, 404: { codes: ['not-found', 'invitation-not-found'], text: 'The invitation is not open any more.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired.' }, 422: { codes: ['validation'], text: 'No invitation.' } },
+    problems: { 403: IN_APP_403, 404: { codes: ['not-found', 'invitation-not-found'], text: 'The invitation is not open any more.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired.' }, 422: { codes: ['validation'], text: 'No invitation; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.6).' } },
     success: SWITCHED(200),
   });
   for (const code of ['token-invalid', 'token-expired']) {
     doc['x-problem-codes'][code].description += ' Also: a sign-up verification link (`/v1/signup/*`, ED-78).';
   }
+  // 0.8.6 (AUDIT B.129, lawyer brief F-6, founder decision 2026-12-18): a signed-in person's new login carries their
+  // acceptance of the Terms of Service and the Privacy policy in force, or the person is asked again
+  const TERMS_CARRY = ' Since 0.8.6 (lawyer brief F-6) the new login is recorded with the person\'s acceptance of the Terms of Service and the Privacy policy: an earlier acceptance of the version in force (`LEGAL_TERMS_VERSION`) on any of their logins is copied with its own time; when there is none (never accepted, or only an older version) `accept_terms: true` is required, else `422` at `/accept_terms` and nothing is created, paid for or used up (`terms_acceptance_required` of `GET /v1/auth/new-organisation` says which). A tick sent anyway is recorded as accepted now. The `invitation.accepted` audit entry of the new organisation has `terms_version` and `terms_source` (`carried` or `accepted`).';
+  const ACCEPT_TERMS_IN_APP = bool({ const: true, description: '[0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the person\'s acceptance of the texts in force is carried over.' });
+  S_.NewOrganisationCreate.properties.accept_terms = ACCEPT_TERMS_IN_APP;
+  S_.NewOrganisationJoin.properties.accept_terms = ACCEPT_TERMS_IN_APP;
+  S_.CreateOrganisationStep.properties.terms_acceptance_required = bool({ example: false, description: '[0.8.6, lawyer brief F-6] Creating or joining here needs `accept_terms: true`: none of the signed-in person\'s logins accepted the Terms of Service and the Privacy policy in force (`LEGAL_TERMS_VERSION`; never, or only an older version). False: their acceptance is copied to the new login. Always false in a sign-up\'s own step (the sign-up\'s acceptance is used).' });
+  S_.CreateOrganisationStep.required.push('terms_acceptance_required');
+  for (const id of ['createNewOrganisation', 'joinNewOrganisationInvitation']) opById(id).description += TERMS_CARRY;
   doc.tags.push({ name: 'Sign-up', description: 'Public self-service sign-up in two steps (M6-TOPS-01, ED-78): your own details, then after the email is verified create an organisation on the Free plan or join one that invited you; one Free organisation per person.' });
 }
 // [M6-PLANS] END

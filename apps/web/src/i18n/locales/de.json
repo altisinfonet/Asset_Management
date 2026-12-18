@@ -6704,7 +6704,9 @@
       "organisationHint": "Ihre Schule, Ihr Unternehmen oder Ihr Team. Sie können ihn später ändern.",
       "plan": "Sie beginnt mit dem Tarif Free: bis zu 250 aktive Assets und unbegrenzt Benutzer.",
       "submit": "Organisation anlegen",
-      "joinGone": "Diese Einladung ist nicht mehr offen."
+      "joinGone": "Diese Einladung ist nicht mehr offen.",
+      "termsAgain": "Bevor Sie eine weitere Organisation erstellen oder ihr beitreten, stimmen Sie unseren aktuellen Nutzungsbedingungen und unserer Datenschutzerklärung zu.",
+      "acceptTermsRequired": "Stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu, um eine Organisation zu erstellen oder ihr beizutreten."
     },
     "second": {
       "title": "Sie haben bereits eine Free-Organisation",

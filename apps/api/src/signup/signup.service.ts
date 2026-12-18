@@ -11,6 +11,7 @@ import {
   SignupResumeHook,
   type SignupResumer,
   type SignupResumeStep,
+  type TermsRecord,
   bucketKey,
   ThrottleService,
 } from '../auth/index.js';
@@ -654,6 +655,8 @@ export class SignupService implements SignupResumer {
       ...(await this.engine.newCheckoutOptions()),
       finish_by: row.expires_at.toISOString(),
       password_confirmed: row.password_confirmed_at !== null,
+      // the sign-up's own acceptance (0.8.5) goes to the login it creates or joins: never asked again here
+      terms_acceptance_required: false,
       invitations: (await this.openInvitations(row.email)).map(invitationDto),
     };
   }
@@ -998,8 +1001,50 @@ export class SignupService implements SignupResumer {
       finish_by: null,
       // the live sign-in's own password is used: nothing to confirm
       password_confirmed: true,
+      // 0.8.6 (AUDIT B.129): ask again when no login of the person accepted the Terms in force
+      terms_acceptance_required: (await this.carriedTerms(auth)) === null,
       invitations: (await this.openInvitations(email, auth.tenantId)).map(invitationDto),
     };
+  }
+
+  /**
+   * 0.8.6 (AUDIT B.129, lawyer brief F-6, founder decision 2026-12-18): the newest acceptance of the Terms of Service
+   * and the Privacy policy IN FORCE (`LEGAL_TERMS_VERSION`) among the signed-in person's logins, or null (none, or
+   * only of an older version: the person is asked again).
+   */
+  private async carriedTerms(auth: AuthContext): Promise<TermsRecord | null> {
+    const current = this.config.LEGAL_TERMS_VERSION;
+    const latest = (await this.switcher.termsAcceptances(auth))
+      .filter((a) => a.version === current)
+      .sort((a, b) => b.acceptedAt.getTime() - a.acceptedAt.getTime())[0];
+    return latest
+      ? { acceptedAt: latest.acceptedAt, version: latest.version, source: 'carried' }
+      : null;
+  }
+
+  /**
+   * The acceptance a signed-in person's NEW login gets (creating or joining another organisation in the app; 0.8.6,
+   * AUDIT B.129): ticked now (`accept_terms: true`, the time is now) or, without the box, an earlier acceptance of
+   * the version in force copied with its own time. Neither: `422` at `/accept_terms`, before anything is created,
+   * paid for or used up. A fresh tick wins over a copy: it is the newer evidence.
+   */
+  private async termsForNewLogin(auth: AuthContext, acceptTerms?: boolean): Promise<TermsRecord> {
+    if (acceptTerms === true) {
+      return {
+        acceptedAt: new Date(),
+        version: this.config.LEGAL_TERMS_VERSION,
+        source: 'accepted',
+      };
+    }
+    const carried = await this.carriedTerms(auth);
+    if (carried) return carried;
+    throw problem.validation([
+      {
+        pointer: '/accept_terms',
+        message:
+          'The Terms of Service or the Privacy policy changed since you last agreed (or you never did): agree to them to create or join another organisation.',
+      },
+    ]);
   }
 
   /**
@@ -1030,12 +1075,18 @@ export class SignupService implements SignupResumer {
       phone?: string;
       method?: MandateMethod;
       provider_id?: string;
+      /** 0.8.6 (AUDIT B.129): "I agree to the Terms of Service and the Privacy policy", when asked. */
+      accept_terms?: true;
     },
     client: ClientInfo,
   ) {
     this.assertEnabled();
     this.switcher.assertBrowserSwitchPossible(auth, client);
-    return this.oneAtATime(lower(auth.user.email), () => this.createInAppNow(auth, input, client));
+    // before anything is created or paid for: the Terms the new login is recorded with, or 422
+    const terms = await this.termsForNewLogin(auth, input.accept_terms);
+    return this.oneAtATime(lower(auth.user.email), () =>
+      this.createInAppNow(auth, input, client, terms),
+    );
   }
 
   /** {@link createInApp}, for one email at a time. */
@@ -1043,6 +1094,7 @@ export class SignupService implements SignupResumer {
     auth: AuthContext,
     input: Parameters<SignupService['createInApp']>[1],
     client: ClientInfo,
+    terms: TermsRecord,
   ) {
     const email = lower(auth.user.email);
     const name = input.organisation_name.trim();
@@ -1157,6 +1209,7 @@ export class SignupService implements SignupResumer {
         },
         client,
         false,
+        terms,
       );
     } catch (err) {
       if (!holder.tenantId) {
@@ -1172,7 +1225,13 @@ export class SignupService implements SignupResumer {
   }
 
   /** A signed-in person joins an organisation that invited their email; the session switches there. */
-  async joinInApp(auth: AuthContext, invitationId: string, client: ClientInfo) {
+  async joinInApp(
+    auth: AuthContext,
+    invitationId: string,
+    client: ClientInfo,
+    /** 0.8.6 (AUDIT B.129): "I agree to the Terms of Service and the Privacy policy", when asked. */
+    acceptTerms?: true,
+  ) {
     this.assertEnabled();
     this.switcher.assertBrowserSwitchPossible(auth, client);
     const email = lower(auth.user.email);
@@ -1180,6 +1239,8 @@ export class SignupService implements SignupResumer {
       (i) => i.id === invitationId,
     );
     if (!invitation) throw problem.notFound('That invitation is not open any more.');
+    // before the invitation is used up: the Terms the new login is recorded with, or 422
+    const terms = await this.termsForNewLogin(auth, acceptTerms);
     await this.auth.acceptProvenInvitation(
       {
         tenantId: invitation.tenantId,
@@ -1189,6 +1250,7 @@ export class SignupService implements SignupResumer {
       },
       client,
       false,
+      terms,
     );
     return this.switcher.switchBrowser(auth, { tenant_slug: invitation.slug }, client);
   }

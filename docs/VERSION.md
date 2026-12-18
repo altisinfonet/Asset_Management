@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.6) - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks
+## Unreleased (in 0.8.6) - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
 
 ### Added
 
@@ -109,12 +109,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   `accept_terms: true` (`422` at `/accept_terms` otherwise, the link is not spent) and keeps the time and
   `LEGAL_TERMS_VERSION` on the login, exactly as a sign-up does (`terms_accepted_at`, `terms_version`, in the data
   export); the `invitation.accepted` audit entry carries `terms_version` (sign-ups' too). Not asked: a person with a
-  login who joins or creates another organisation inside the app, and the App Review demo account (see AUDIT B.125).
+  login who joins or creates another organisation inside the app (since AUDIT B.129, below), and the App Review demo
+  account (see AUDIT B.125).
 - **Website wording** (apps/site, all six languages): the home page's features headline is now "Everything you need to
   track your assets, nothing you don't" (was "Everything a small IT team needs, nothing it does not"); the tagline (also
   the pages' meta description), the home eyebrow, the "Who is it for?" answer and the help page lead say "schools,
   nonprofits and businesses" instead of "small teams" / "small organisations". Plan and price facts are unchanged (the
   Free plan's summary still says "a small school or team getting started", which describes the Free plan).
+- **A signed-in person's new organisation carries their Terms acceptance, or asks again** (lawyer brief F-6, founder
+  decision 2026-12-18; AUDIT B.129). Creating an organisation or joining one that invited you from the user menu
+  (`POST /v1/auth/new-organisation`, `POST /v1/auth/new-organisation/join`) records the Terms acceptance on the new
+  login, in the same transaction that makes it: the newest acceptance of the version in force
+  (`LEGAL_TERMS_VERSION`) on any of the person's logins is copied with its own time; when there is none (never, or
+  only an older version) the request needs `accept_terms: true` (`422` at `/accept_terms` otherwise; nothing is created,
+  paid for or used up) and the acceptance is recorded now. `GET /v1/auth/new-organisation` says which
+  (`terms_acceptance_required`); the web's Create an organisation dialog shows the shared Terms box above Join and
+  Create (and above a paid plan's choice) only then. The `invitation.accepted` audit entry's meta adds `terms_source`
+  (`carried` or `accepted`). No migration, no new privilege: each login's acceptance is read in its own
+  organisation's transaction.
 
 ---
 

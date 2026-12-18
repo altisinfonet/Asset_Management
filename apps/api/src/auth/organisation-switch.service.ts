@@ -241,6 +241,32 @@ export class OrganisationSwitchService {
     }
   }
 
+  /**
+   * 0.8.6 (AUDIT B.129, lawyer brief F-6): the acceptances of the Terms of Service and the Privacy policy kept on the
+   * caller's logins: the current one and every login of the same email in another organisation (`login_identity`,
+   * whatever the organisation's status: an acceptance is the person's, wherever it was recorded). Each is read in its
+   * own organisation's transaction (the app role under RLS, as {@link list} reads the names): nothing is widened.
+   */
+  async termsAcceptances(auth: AuthContext): Promise<Array<{ acceptedAt: Date; version: string }>> {
+    const logins = new Map<string, string>([[auth.tenantId, auth.userId]]);
+    for (const c of await this.identity.findLoginCandidates(lowerEmail(auth.user.email))) {
+      if (!logins.has(c.tenantId)) logins.set(c.tenantId, c.userId);
+    }
+    const out: Array<{ acceptedAt: Date; version: string }> = [];
+    for (const [tenantId, userId] of logins) {
+      const row = await this.tenancy.withTenantTx({ tenantId, locationScope: null }, (trx) =>
+        trx.user_account.findUnique({
+          where: { id: userId },
+          select: { terms_accepted_at: true, terms_version: true },
+        }),
+      );
+      if (row?.terms_accepted_at && row.terms_version) {
+        out.push({ acceptedAt: row.terms_accepted_at, version: row.terms_version });
+      }
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------------------------- internals
 
   /**

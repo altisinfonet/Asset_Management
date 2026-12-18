@@ -10,9 +10,9 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.6) - Invited people agree to the Terms; the main site of an organisation; the Cloud server set-up
+## Unreleased (in 0.8.6) - Invited people agree to the Terms; the Terms carried to a new organisation; the main site of an organisation; the Cloud server set-up
 
-377 operations (none added). One request body changed (breaking for scripts that accept invitations); the rest is additive.
+377 operations (none added). One request body changed (breaking for scripts that accept invitations); the rest is additive (two request bodies and one response gained a field, `Location` gained `is_main_site`).
 
 - **Changed (breaking for scripts that accept invitations):** `POST /v1/auth/invitations/accept` requires
   `accept_terms: true` in `AcceptInvitationRequest` (the invitee agreed to the Terms of Service and the Privacy
@@ -21,6 +21,14 @@ release on; earlier entries are listed for completeness.
   `terms_accepted_at`, `terms_version`) and the `invitation.accepted` audit entry's `meta` has `terms_version`. The
   web app's invitation page is the usual caller; a script or test that accepts invitations must send the field.
 - **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
+- **Added (Create an organisation, signed in; lawyer brief F-6, AUDIT B.129):** `CreateOrganisationStep` gains
+  `terms_acceptance_required` (boolean; always `false` in a sign-up's own step), and `NewOrganisationCreate` and
+  `NewOrganisationJoin` gain an optional `accept_terms` (`true` only). When none of the signed-in person's logins
+  accepted the Terms of Service and the Privacy policy in force, `POST /v1/auth/new-organisation` and
+  `POST /v1/auth/new-organisation/join` answer `422 validation` with the pointer `/accept_terms` without it, before
+  anything is created, paid for or used up; otherwise the earlier acceptance is copied to the new login with its own
+  time. The `invitation.accepted` audit entry's `meta` adds `terms_source` (`carried` or `accepted`). These routes
+  take browser sessions only; existing callers keep working while the person's acceptance is current.
 - **Hosting:** the Cloud's server set-up (ED-97) serves the API on `https://app.<domain>/v1`; `/healthz` and
   `/readyz` answer on the same address for uptime checks. The database runs on the same server (decided 2026-12-18);
   nothing changes for API clients.

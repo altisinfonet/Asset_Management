@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 (unreleased, in 0.8.6: AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-18 (unreleased, in 0.8.6: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -1127,7 +1127,15 @@ external pen test wait on the founder.
   (in the email's language), the accept-invitation page has the sign-up's required checkbox, and
   `POST /v1/auth/invitations/accept` refuses without `accept_terms: true` and keeps the time and `LEGAL_TERMS_VERSION`
   on the login like a sign-up. Not asked: a person with a login joining or creating another organisation inside the
-  app, and the App Review demo account (question for the founder in B.125).
+  app (answered below, B.129), and the App Review demo account (question for the founder in B.125).
+
+### Unreleased (in 0.8.6) — the Terms carried to a signed-in person's new organisation ✅ (2026-12-18)
+
+- **Answers** B.125's open question (founder decision 2026-12-18; AUDIT B.129): creating an organisation or joining
+  one from the user menu copies the person's acceptance of the Terms of Service and the Privacy policy in force (from
+  any of their logins, with its own time) to the new login; when they have none of the current version the dialog
+  shows the Terms box and the API refuses without `accept_terms: true` (`422`, nothing created, paid for or used up).
+  The audit entry says `carried` or `accepted`. Branch `terms-carry`.
 
 ### Unreleased (in 0.8.6) — the server set-up for Coolify 🟡 (2026-12-17)
 

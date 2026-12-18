@@ -21,7 +21,8 @@ Lessons so far:
 13. [Push notifications on the phone](#13-push-notifications-on-the-phone)
 14. [The App Review demo organisation](#14-the-app-review-demo-organisation)
 15. [Usage views: counting cheaply, then rolling up](#15-usage-views-counting-cheaply-then-rolling-up)
-16. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#16-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
+16. [Stripe next to Paddle: seller or Merchant of Record, and webhook signatures](#16-stripe-next-to-paddle-seller-or-merchant-of-record-and-webhook-signatures)
+17. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#17-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
 
 ---
 
@@ -433,7 +434,42 @@ tables instead.
 **Where to look.** [engineering/monitoring.md](engineering/monitoring.md) section 3a,
 [engineering/operator-console.md](engineering/operator-console.md) section 7b, decision ED-96.
 
-## 16. Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens
+## 16. Stripe next to Paddle: seller or Merchant of Record, and webhook signatures
+
+**What it is.** Stripe is a payment company: it takes a customer's card payment and, with **Stripe Billing**, charges
+the card again every month or year. Since 0.8.7 customers outside India can pay through Stripe, next to Paddle.
+
+**Seller or Merchant of Record: who sells?** When you buy something, one company is legally **the seller**: it issues
+the invoice and owes the sales tax (VAT, GST). With **Paddle** (lesson 7) Paddle is the seller, a *Merchant of
+Record*: it buys the plan from us and resells it, so it charges, files and pays the customer's local tax, and its
+invoice is the one that counts. With **Stripe** we stay the seller: Stripe only moves the money. So **we** issue the
+invoice for every Stripe payment, and any foreign tax is ours to register for and file. That is why our invoice system
+makes an invoice for each Stripe payment (for a customer abroad, an "export of services" without Indian GST), and why
+Stripe's own invoice emails are switched off: a customer must never get two different invoices.
+
+**Stripe Tax.** Stripe can work out the right tax for the customer's country and add it at checkout. It only does that
+where we have told it we are registered. It does not file the tax for us. Our invoice then shows that tax on its own
+line. Think of it as a calculator, not an accountant.
+
+**Example.** A school in Germany pays our Starter plan, USD 100 a month. Through Paddle: Paddle charges USD 119 (19%
+German VAT), sends Paddle's invoice and pays the VAT to Germany. Through Stripe with Stripe Tax off: Stripe charges USD
+100, we issue invoice AT/2627/00042 for USD 100 (export, no GST). Through Stripe with Stripe Tax on (and a German
+registration): Stripe charges USD 119, our invoice shows USD 100 plus "VAT 19% (DE): USD 19", and we file that VAT.
+
+**Webhook signatures.** When something happens at Stripe (a renewal was paid, a card failed), Stripe sends our server a
+message: a *webhook*. Anyone could send a fake message to that address, so Stripe **signs** each one. It takes the
+message and the time, mixes them with a secret only Stripe and we know (the *signing secret*), and sends the result in
+a `Stripe-Signature` header: `t=1766052000,v1=5257a8...`. We do the same calculation (HMAC-SHA256) and compare. A
+different result means a fake or a changed message: refused. A time more than 5 minutes old means a replayed old
+message: refused. While a secret is being changed Stripe sends two signatures (`v1=...,v1=...`), and either may match.
+Even a genuine message is never trusted for amounts: we ask Stripe's API for the current state, so messages that arrive
+twice or in the wrong order change nothing.
+
+**Where to look.** [engineering/payments.md](engineering/payments.md) section 12, decision ED-99 in
+[engineering/decisions.md](engineering/decisions.md), `apps/api/src/billing/adapters/stripe.ts`,
+`apps/api/src/billing/stripe/signatures.ts`, [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md) section 2.4.
+
+## 17. Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens
 
 **What it is.** People can press **Sign in with Google** or **Sign in with Microsoft** instead of typing a password.
 Google or Microsoft checks who they are and tells us. We never see their Google or Microsoft password.

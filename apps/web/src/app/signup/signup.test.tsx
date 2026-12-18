@@ -145,6 +145,32 @@ describe('VerifyScreen: Create your organisation (ED-78, 2026-12-09)', () => {
     expect(findUser('new.owner@example.org')?.tenantName).toBe('Pine Ridge Academy');
   });
 
+  it('0.8.7 (AUDIT B.131, F-6): a sign-up without an acceptance of the Terms in force asks for the box before creating', async () => {
+    window.localStorage.setItem('at-mock-plan', JSON.stringify({ signupTermsRequired: true }));
+    window.history.pushState({}, '', `/signup/verify/?token=${MOCK_SIGNUP_TOKENS.valid}`);
+    const user = userEvent.setup();
+    const { container } = renderApp(<VerifyScreen />);
+    const box = await screen.findByRole('checkbox', { name: /^I agree to the Terms of Service/ });
+    expect(box).not.toBeChecked();
+    expect(
+      screen.getByText(
+        'Before you create your organisation or join one, agree to our current Terms of Service and Privacy policy.',
+      ),
+    ).toBeVisible();
+    await expectNoA11yViolations(container);
+    await user.type(screen.getByLabelText(/^Organisation name/), 'Pine Ridge Academy');
+    await user.click(screen.getByRole('button', { name: 'Create organisation' }));
+    const required =
+      'Agree to the Terms of Service and the Privacy policy to create or join an organisation.';
+    expect(await screen.findByText(required)).toBeVisible();
+    expect(box).toHaveFocus();
+    expect(loadState().session).toBeFalsy();
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Create organisation' }));
+    await waitFor(() => expect(loadState().session?.email).toBe('new.owner@example.org'));
+    expect(findUser('new.owner@example.org')?.tenantName).toBe('Pine Ridge Academy');
+  });
+
   it('asks for the password chosen at sign-up before the step; a wrong one says so (2026-12-09)', async () => {
     window.history.pushState({}, '', `/signup/verify/?token=${MOCK_SIGNUP_TOKENS.password}`);
     const { container } = renderApp(<VerifyScreen />);

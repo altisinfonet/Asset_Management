@@ -20,10 +20,13 @@
   "sgst": "SGST @ {rate}%",
   "igst": "IGST @ {rate}%",
   "igst.export": "IGST @ 0% (exportación de servicios bajo LUT, sin pago de IGST)",
+  "igst.export-paid": "IGST @ {rate}% (exportación de servicios con pago de IGST)",
   "total.invoice": "Total",
   "total.credit": "Total acreditado",
   "note.invoice": "Pagado en línea. Esta es una factura generada electrónicamente.",
   "note.credit": "Emitida por el reembolso del pago de la factura original.",
   "for": "Por {supplier}",
-  "signatory": "Firmante autorizado"
+  "signatory": "Firmante autorizado",
+  "foreign-tax": "Impuesto del país del cliente, calculado y cobrado mediante Stripe Tax: {label}",
+  "total.charged": "Total cobrado"
 }

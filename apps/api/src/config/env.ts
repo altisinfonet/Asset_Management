@@ -479,6 +479,11 @@ const envSchema = z
      */
     PADDLE_API_BASE_URL: z.url().optional(),
     /**
+     * Stripe's API (ED-99; tests and the fake Stripe server only). Unset in every real use: test and live mode both
+     * call https://api.stripe.com (the key says which).
+     */
+    STRIPE_API_BASE_URL: z.url().optional(),
+    /**
      * Renewals (ED-85): a renewal charge on a saved payment method is requested this many hours before the renewal
      * date. India's e-mandate rules need a pre-debit notification at least 24 hours before the debit, and Razorpay
      * debits a card mandate about 36 hours after the request: 48 leaves a margin.
@@ -539,6 +544,13 @@ const envSchema = z
       .default('998314'),
     /** GST rate in basis points (1800 = 18 %). */
     BILLING_GST_RATE_BP: z.coerce.number().int().min(0).max(10000).default(GST_RATE_BP),
+    /**
+     * An export of services (a customer outside India paying from abroad: Razorpay international cards, Stripe) is
+     * invoiced zero-rated under a Letter of Undertaking (true, the default: "without payment of IGST"), or, without a
+     * LUT filed for the financial year, with IGST paid on it (false: the IGST is taken out of the price the customer
+     * paid, which does not change, and is claimed back as a refund). The founder's accountant confirms which (ED-99).
+     */
+    BILLING_EXPORT_UNDER_LUT: z.stringbool().default(true),
     /** Invoice and credit-note number prefixes (`AT/2627/00001`; GST allows 16 characters). */
     BILLING_INVOICE_PREFIX: z
       .string()

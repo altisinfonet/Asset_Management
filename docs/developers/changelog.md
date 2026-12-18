@@ -10,10 +10,29 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.7) - Sign in with Google and Sign in with Microsoft
+## Unreleased (in 0.8.7)
 
-386 operations (9 added). Additive: new operations, a new `LoginResponse` status and property, six problem codes.
+386 operations (9 added: Sign in with Google and Microsoft). Additive: new operations, a new `LoginResponse` status and
+property, six problem codes; request bodies and responses gained optional fields (the sign-up's `accept_terms`,
+Stripe's fields); one field's meaning widened.
 
+- **Changed (sign-up second step; lawyer brief F-6, AUDIT B.131):** `SignupOrganisationCreate`, `SignupJoin` and
+  `SignupCheckout` gain the optional `accept_terms` (`true` only). `CreateOrganisationStep.terms_acceptance_required`
+  can now be `true` in a sign-up's own step (`POST /v1/signup/verify`, `/password`, `/password/new`, and the
+  sign-in's `signup.step`): the sign-up holds no acceptance of the Terms of Service and the Privacy policy in force (a
+  sign-up from before 0.8.5, or the texts changed since). Then `POST /v1/signup/organisation`, `/join` and
+  `/checkout` need `accept_terms: true`; without it `422 validation` at `/accept_terms` and nothing is created, paid
+  for or used up. A sign-up of the texts in force is unchanged (no field needed).
+- **Stripe** (ED-99): the payment provider kind `stripe` can be added (`POST /v1/operator/payment-providers`: `key_id`
+  the publishable key, `secrets.secret_key`, `secrets.webhook_secret`, `settings.stripe_tax`); its `settings` answer
+  `stripe_tax`, `product_ids`, `account_country`, `account_currency`. Its currencies (`kinds[].currencies`) never
+  include INR.
+- `ProviderCheckout.redirect_url` (new, optional): for Stripe, go to this address (Stripe Checkout); the browser comes
+  back to Settings > Plan and billing (or `/signup/payment-return/`) with `checkout`, `provider=stripe` and `result`.
+- `CardSubscription.renewed_by` (new): `paddle`, `stripe` or null: who renews the subscription (our scheduler when
+  null). `merchant_of_record` stays `paddle` or null.
+- `PlanInvoice.foreign_tax` (new): `{ amount, label }` of the tax Stripe Tax added on top of our invoice, or null.
+- `409 payment-location-mismatch` also for Stripe (a customer the evidence places in India).
 - **Added (ED-98):** `GET /v1/auth/federated/providers` (public: the providers switched on),
   `POST /v1/auth/federated/{provider}/start` (sets the flow cookie, answers the provider's `authorization_url`),
   `POST /v1/auth/federated/callback` (`provider`, `code`, `state` from the provider's redirect; answers a

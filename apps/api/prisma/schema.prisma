@@ -2380,6 +2380,8 @@ model billing_invoice {
   emailed_at            DateTime?         @db.Timestamptz(6)
   created_at            DateTime          @default(now()) @db.Timestamptz(6)
   location_evidence     Json?
+  foreign_tax_amount    BigInt?
+  foreign_tax_label     String?
   billing_invoice       billing_invoice?  @relation("billing_invoiceTobilling_invoice", fields: [original_invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_billing_invoice billing_invoice[] @relation("billing_invoiceTobilling_invoice")
 

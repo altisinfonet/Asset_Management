@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 (unreleased, in 0.8.7: **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-18 (unreleased, in 0.8.7: **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -1133,6 +1133,16 @@ external pen test wait on the founder.
   section 4); then a check with real accounts on staging.
 - **Not built:** the phone's buttons (needs `expo-auth-session`), an organisation's "only Google / Microsoft" rule,
   the operator-console form for the keys.
+
+### Unreleased (in 0.8.7) — leftovers of 0.8.6: the Terms for an old sign-up, the browser tests ✅ (2026-12-18)
+
+- **Closes** the last way to get a login without a Terms acceptance (AUDIT B.131, lawyer brief F-6): a sign-up started
+  before 0.8.5 (or before the texts changed) now asks for the box on **Create your organisation** before it creates or
+  joins (`422` at `/accept_terms` without it, nothing created). Existing logins without an acceptance are not asked
+  at sign-in: a question for the lawyer (lawyer brief section 7). Branch `leftovers`.
+- **Checked:** the guide screenshots (none shows a screen that 0.8.5/0.8.6 changed), the web app's mock Playwright
+  suite, the website's and docs site's Playwright suites, and the API e2e with the S3 (MinIO) and ClamAV variants
+  (AUDIT B.131).
 
 ### 0.8.6 — invited people agree to the Terms of Service and the Privacy policy ✅ (2026-12-17)
 

@@ -20,6 +20,13 @@ add an entry for every release a customer can see; the engineering history stays
   agree to the Terms. Your two-step verification is still asked. Link or unlink your accounts in **Account** >
   **Security**, section **Google and Microsoft**. The phone app still signs in with your email and password.
   Guides [7](07-people-and-logins.md) and [22](22-sign-up.md).
+- **Finishing a sign-up started before the Terms box.** If you signed up before the Terms of Service box existed (or
+  the texts changed since you signed up), the page **Create your organisation** asks you to tick that you agree before
+  you create or join an organisation. Guide [22](22-sign-up.md).
+- **Pay with Stripe from outside India.** Where we offer it for your country, you can pay for Starter or Pro on
+  Stripe's secure payment page; Stripe renews the plan with the same card. Your invoice for every payment is ours, in
+  Settings > Plan and billing > Invoices, in your language and currency. If your country's tax is added at checkout,
+  the invoice shows it. Stripe is not offered in India: there you pay in rupees with GST, as before.
 
 ## 0.8.6 (18 December 2026)
 

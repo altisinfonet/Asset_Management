@@ -72,6 +72,17 @@ export const signupSchema = z.strictObject({
   }),
 });
 /**
+ * 0.8.6 (AUDIT B.129, lawyer brief F-6): a signed-in person's new login carries their acceptance of the Terms of
+ * Service and the Privacy policy in force; when they have none, `true` is required (`422` at `/accept_terms`).
+ * 0.8.7 (AUDIT B.131): the same for a sign-up's second step when its request holds no acceptance of the texts in
+ * force (a request from before 0.8.5, or the texts changed since).
+ */
+const acceptTermsWhenAsked = z
+  .literal(true, {
+    error: 'Only true: tick "I agree to the Terms of Service and the Privacy policy".',
+  })
+  .optional();
+/**
  * ED-98: the sign-up form after "Sign up with Google / Microsoft": the provider verified the email (the ticket holds
  * it), so no link is mailed; the person still chooses a password and agrees to the Terms.
  */
@@ -88,6 +99,7 @@ export const signupTokenSchema = z.strictObject({ token });
 export const signupOrganisationSchema = z.strictObject({
   token,
   organisation_name: organisationName,
+  accept_terms: acceptTermsWhenAsked,
   time_zone: browserTimeZone,
   country: browserCountry,
   ...regional,
@@ -96,7 +108,11 @@ export const signupPasswordSchema = z.strictObject({
   token,
   password: z.string().min(1).max(1024),
 });
-export const signupJoinSchema = z.strictObject({ token, invitation_id: invitationId });
+export const signupJoinSchema = z.strictObject({
+  token,
+  invitation_id: invitationId,
+  accept_terms: acceptTermsWhenAsked,
+});
 /**
  * The provider's answer after a successful payment (ED-79, ED-85): Razorpay Checkout's `razorpay_payment_id`,
  * `razorpay_order_id` and `razorpay_signature` (`razorpay_subscription_id` of 0.6.x is deprecated and ignored), or
@@ -168,22 +184,13 @@ export const signupCheckoutSchema = z
     token,
     plan: z.enum(['starter', 'pro']),
     organisation_name: organisationName.optional(),
+    accept_terms: acceptTermsWhenAsked,
     time_zone: browserTimeZone,
     country: browserCountry,
     ...regional,
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
-/**
- * 0.8.6 (AUDIT B.129, lawyer brief F-6): a signed-in person's new login carries their acceptance of the Terms of
- * Service and the Privacy policy in force; when they have none, `true` is required (`422` at `/accept_terms`).
- */
-const acceptTermsWhenAsked = z
-  .literal(true, {
-    error: 'Only true: tick "I agree to the Terms of Service and the Privacy policy".',
-  })
-  .optional();
-
 export const newOrganisationSchema = z
   .strictObject({
     organisation_name: organisationName,
@@ -315,6 +322,7 @@ export class SignupController {
       body.time_zone,
       countryHint(body, acceptLanguage),
       regionalChoice(body, acceptLanguage),
+      body.accept_terms,
     );
     withCookie(reply, result.cookie);
     return result.body;
@@ -329,7 +337,12 @@ export class SignupController {
     @Client() client: ClientInfo,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const result = await this.signups.join(body.token, body.invitation_id, client);
+    const result = await this.signups.join(
+      body.token,
+      body.invitation_id,
+      client,
+      body.accept_terms,
+    );
     withCookie(reply, result.cookie);
     return result.body;
   }
@@ -359,6 +372,7 @@ export class SignupController {
         ...(country ? { country } : {}),
         regional: regionalChoice(body, acceptLanguage),
         ...(answerOf(body) ? { payment: answerOf(body)! } : {}),
+        ...(body.accept_terms ? { acceptTerms: true as const } : {}),
       },
     );
     if ('paymentRequired' in result) return paymentRequired(reply, result.paymentRequired);

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setFormSubmitter } from '@/lib/plan/hosted-checkout';
+import { setFormSubmitter, setNavigator } from '@/lib/plan/hosted-checkout';
 import { MOCK_CHOICE_PROVIDERS, mockHostedResult } from '@/mocks/plan-handlers';
 import { MOCK_RAZORPAY_KEY } from '@/mocks/razorpay';
 import { expectNoA11yViolations } from '@/test/axe';
@@ -1100,5 +1100,107 @@ describe('Settings > Plan and billing through Paddle, the Merchant of Record (ED
     );
     await waitFor(() => expect(screen.getByTestId('plan-current')).toHaveTextContent('Pro'));
     expect(screen.getByTestId('plan-merchant-of-record')).toBeVisible();
+  });
+});
+
+describe('Settings > Plan and billing through Stripe, for customers outside India (ED-99)', () => {
+  const STRIPE = {
+    provider: 'stripe',
+    assetsInUse: 10,
+    currency: 'USD',
+    payingCountry: 'DE',
+    razorpayPrices: {
+      starter: { monthly: 10000, yearly: 100000 },
+      pro: { monthly: 30000, yearly: 300000 },
+    },
+  };
+  beforeEach(() => {
+    resetRouter();
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/settings/plan/');
+  });
+  afterEach(() => {
+    setNavigator(null);
+  });
+
+  it('Upgrade goes to Stripe Checkout; the way back confirms through the API and the plan changes, renewed by Stripe', async () => {
+    setMockPlan({ key: 'free', ...STRIPE });
+    seedSession();
+    const went = vi.fn();
+    setNavigator(went);
+    const first = renderApp(<PlanScreen />);
+    await screen.findByTestId('plan-offers');
+    expect(screen.getByTestId('plan-gst-note')).toHaveTextContent(
+      'our invoice for it is in Invoices',
+    );
+    // Stripe Checkout offers its methods: nothing to choose here
+    expect(screen.queryByTestId('payment-method-choice')).not.toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByTestId('plan-offer-starter')).getByRole('button', { name: /Upgrade/ }),
+    );
+    await vi.waitFor(() => expect(went).toHaveBeenCalledOnce());
+    expect(went.mock.calls[0]![0]).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+    const checkoutId = (
+      JSON.parse(window.sessionStorage.getItem('at.hosted-checkout')!) as { checkout_id: string }
+    ).checkout_id;
+    first.unmount();
+    // Stripe -> back here; the API fetches the session from Stripe
+    mockHostedResult(checkoutId, 'paid');
+    window.history.replaceState(
+      null,
+      '',
+      `/settings/plan/?checkout=${checkoutId}&provider=stripe&result=paid`,
+    );
+    const { container } = renderApp(<PlanScreen />);
+    expect(await screen.findByText('You are now on the Starter plan.')).toBeVisible();
+    expect(await screen.findByTestId('plan-renewed-by')).toHaveTextContent(
+      'Renewed through Stripe with the card you paid with. Our invoice for each payment is in Invoices.',
+    );
+    expect(screen.queryByTestId('plan-merchant-of-record')).not.toBeInTheDocument();
+    expect(window.location.search).toBe('');
+    await expectNoA11yViolations(container);
+  });
+
+  it('cancelled on Stripe Checkout: back here, nothing changed', async () => {
+    setMockPlan({ key: 'free', ...STRIPE });
+    seedSession();
+    window.history.replaceState(
+      null,
+      '',
+      '/settings/plan/?checkout=0193c1a0-0000-7000-8000-000000000044&provider=stripe&result=failed',
+    );
+    renderApp(<PlanScreen />);
+    expect(await screen.findByTestId('plan-hosted-return')).toHaveTextContent(
+      'The payment did not go through, so your plan has not changed.',
+    );
+    expect(screen.getByRole('heading', { name: 'Free plan' })).toBeVisible();
+  });
+
+  it("the invoice list shows OUR invoices (never Stripe's), with the tax Stripe Tax added shown apart", async () => {
+    setMockPlan({ key: 'starter', ...STRIPE });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const summary = await screen.findByTestId('plan-current');
+    await userEvent.click(await within(summary).findByRole('button', { name: 'Show invoices' }));
+    const rows = await within(await screen.findByTestId('plan-invoices')).findAllByTestId(
+      'plan-invoice',
+    );
+    expect(rows[0]).toHaveTextContent('AT/2627/00002');
+    expect(within(rows[0]!).queryByTestId('plan-invoice-issuer')).not.toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent('No GST (export)');
+    expect(rows[0]).toHaveTextContent('VAT 19% (DE): $19 (added by Stripe Tax)');
+  });
+
+  it('a failed renewal: Stripe retries; no Pay now, the link to pay on Stripe', async () => {
+    setMockPlan({ key: 'starter', subscription: 'payment_failed', ...STRIPE });
+    seedSession();
+    renderApp(<PlanScreen />);
+    const failed = await screen.findByTestId('plan-payment-failed');
+    expect(within(failed).queryByRole('button', { name: 'Pay now' })).not.toBeInTheDocument();
+    expect(within(failed).getByRole('link', { name: 'Update payment method' })).toHaveAttribute(
+      'href',
+      'https://invoice.stripe.com/i/EXAMPLEonly',
+    );
   });
 });

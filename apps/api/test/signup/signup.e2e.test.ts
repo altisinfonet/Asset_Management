@@ -278,6 +278,162 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect(login.rows[0]).toEqual(request.rows[0]);
   });
 
+  it('0.8.7 (AUDIT B.131, F-6): a request without an acceptance of the Terms in force (from before 0.8.5, or the texts changed) asks again before it creates or joins', async () => {
+    const current = (signups as unknown as { config: { LEGAL_TERMS_VERSION: string } }).config
+      .LEGAL_TERMS_VERSION;
+    /** The request as one from before 0.8.5 (no acceptance) or of older texts. */
+    const setRequestTerms = (email: string, version: string | null) =>
+      ownerSql(
+        `update identity.signup_request
+            set terms_version = $2::text,
+                terms_accepted_at = case when $2::text is null then null else '2000-01-01T00:00:00Z'::timestamptz end
+          where email = $1`,
+        [email, version],
+      );
+    const requestOf = async (email: string) =>
+      (
+        await ownerSql(
+          `select status, tenant_id, terms_accepted_at, terms_version from identity.signup_request where email = $1`,
+          [email],
+        )
+      ).rows[0] as {
+        status: string;
+        tenant_id: string | null;
+        terms_accepted_at: Date | null;
+        terms_version: string | null;
+      };
+    const loginTerms = async (tenantId: string, email: string) =>
+      (
+        await ownerTenantSql(
+          tenantId,
+          `select id::text as id, terms_accepted_at, terms_version from app.user_account where lower(email) = $1`,
+          [email],
+        )
+      ).rows[0] as { id: string; terms_accepted_at: Date | null; terms_version: string | null };
+    const acceptedMeta = (tenantId: string, userId: string) =>
+      testPorts.audit.entries.find(
+        (e) =>
+          e.tenantId === tenantId && e.action === 'invitation.accepted' && e.entityId === userId,
+      )?.meta;
+
+    // creating (Free and paid): no acceptance on the request
+    const email = newEmail('preterms');
+    await signUp(email);
+    const token = lastLink(email);
+    await setRequestTerms(email, null);
+    const step = await new Client(app).post('/v1/signup/verify', { token });
+    expect([step.status, step.body.terms_acceptance_required]).toEqual([200, true]);
+    await confirm(token);
+    for (const accept of [undefined, false]) {
+      const refused = await new Client(app).post('/v1/signup/organisation', {
+        token,
+        organisation_name: 'No Terms School',
+        ...(accept === undefined ? {} : { accept_terms: accept }),
+      });
+      expect([refused.status, refused.body.errors?.[0]?.pointer]).toEqual([422, '/accept_terms']);
+    }
+    const unpaid = await new Client(app).post('/v1/signup/checkout', {
+      token,
+      plan: 'starter',
+      organisation_name: 'No Terms School',
+    });
+    expect([unpaid.status, unpaid.body.errors?.[0]?.pointer]).toEqual([422, '/accept_terms']);
+    // nothing created, paid for or used up: the request still waits, without an acceptance
+    expect(await requestOf(email)).toMatchObject({
+      status: 'pending',
+      tenant_id: null,
+      terms_version: null,
+    });
+    const plans = await ownerSql(
+      `select count(*)::int as n from identity.tenant_plan where signup_email = $1`,
+      [email],
+    );
+    expect(plans.rows[0].n).toBe(0);
+    const started = Date.now();
+    const browser = new Client(app);
+    const created = await browser.post('/v1/signup/organisation', {
+      token,
+      organisation_name: 'Terms Now School',
+      accept_terms: true,
+    });
+    expect(created.status, created.raw).toBe(201);
+    const tenantId = (await browser.get('/v1/auth/me')).body.tenant.id as string;
+    const login = await loginTerms(tenantId, email);
+    expect(login.terms_version).toBe(current);
+    expect(login.terms_accepted_at!.getTime()).toBeGreaterThanOrEqual(started - 1000);
+    expect(acceptedMeta(tenantId, login.id)).toMatchObject({
+      terms_version: current,
+      terms_source: 'accepted',
+    });
+    // the request keeps the acceptance too (the sign-up's record)
+    expect((await requestOf(email)).terms_version).toBe(current);
+
+    // a paid plan: an acceptance of older texts is asked again; ticked, the organisation is created on the plan
+    const payer = newEmail('oldterms');
+    await signUp(payer);
+    const payerToken = lastLink(payer);
+    await setRequestTerms(payer, '2000-01-01');
+    expect(
+      (await new Client(app).post('/v1/signup/verify', { token: payerToken })).body
+        .terms_acceptance_required,
+    ).toBe(true);
+    await confirm(payerToken);
+    const paidBrowser = new Client(app);
+    const paid = await paidBrowser.post('/v1/signup/checkout', {
+      token: payerToken,
+      plan: 'starter',
+      organisation_name: 'Old Terms School',
+      accept_terms: true,
+    });
+    expect(paid.status, paid.raw).toBe(201);
+    const paidTenant = (await paidBrowser.get('/v1/auth/me')).body.tenant.id as string;
+    expect((await loginTerms(paidTenant, payer)).terms_version).toBe(current);
+
+    // joining: refused without the tick (the invitation stays open), then joined with it
+    const school = await createTenant(app, tenancy, 'PreTermsJoin');
+    const joiner = newEmail('prejoin');
+    await invite(school, joiner);
+    await signUp(joiner);
+    const joinToken = lastLink(joiner);
+    await setRequestTerms(joiner, null);
+    const joinStep = await new Client(app).post('/v1/signup/verify', { token: joinToken });
+    expect(joinStep.body.terms_acceptance_required).toBe(true);
+    const invitationId = joinStep.body.invitations[0].id as string;
+    await confirm(joinToken);
+    const noTick = await new Client(app).post('/v1/signup/join', {
+      token: joinToken,
+      invitation_id: invitationId,
+    });
+    expect([noTick.status, noTick.body.errors?.[0]?.pointer]).toEqual([422, '/accept_terms']);
+    const pending = await ownerTenantSql(
+      school.tenantId,
+      `select u.status as user_status, i.status as invitation_status
+         from app.user_account u join app.invitation i on i.user_id = u.id where lower(u.email) = $1`,
+      [joiner],
+    );
+    expect(pending.rows).toEqual([{ user_status: 'invited', invitation_status: 'pending' }]);
+    const joined = await new Client(app).post('/v1/signup/join', {
+      token: joinToken,
+      invitation_id: invitationId,
+      accept_terms: true,
+    });
+    expect(joined.status, joined.raw).toBe(201);
+    const member = await loginTerms(school.tenantId, joiner);
+    expect(member.terms_version).toBe(current);
+    expect(acceptedMeta(school.tenantId, member.id)).toMatchObject({
+      terms_version: current,
+      terms_source: 'accepted',
+    });
+
+    // a request of the texts in force is never asked (the sign-up's own acceptance, as since 0.8.5)
+    const fresh = newEmail('currentterms');
+    await signUp(fresh);
+    expect(
+      (await new Client(app).post('/v1/signup/verify', { token: lastLink(fresh) })).body
+        .terms_acceptance_required,
+    ).toBe(false);
+  });
+
   it('robots: a filled honeypot or a form sent back at once is answered the same and nothing is sent', async () => {
     const honey = newEmail('honey');
     const res = await signUp(honey, { website: 'https://spam.example' });

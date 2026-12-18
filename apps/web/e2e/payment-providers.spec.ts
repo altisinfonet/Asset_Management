@@ -67,8 +67,9 @@ test('Add provider: the kind, the keys, the authenticator code; then the webhook
   await openPage(page);
   await page.getByRole('button', { name: 'Add provider' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a payment provider' });
-  await expect(dialog.getByRole('radio', { name: /Stripe/ })).toBeDisabled();
-  await expect(dialog.getByText('Coming soon')).toHaveCount(1);
+  // ED-99 (0.8.7): Stripe can be added now; no kind is "Coming soon" any more
+  await expect(dialog.getByRole('radio', { name: /Stripe/ })).toBeEnabled();
+  await expect(dialog.getByText('Coming soon')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Next' }).click();
   await dialog.getByLabel(/^Name in the console/).fill('Razorpay Bank B');
   await dialog.getByLabel(/^Key id/).fill('rzp_test_EXAMPLEonlyNew1');

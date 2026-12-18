@@ -5145,7 +5145,20 @@
       "paddleNotificationSecretHint": "من Paddle، ثم Developer tools، ثم Notifications: المفتاح السري لوجهة الإشعارات (pdl_ntfset_...). يوقّع عمليات Webhook. يُخزَّن مشفّرًا.",
       "paddleTaxCategory": "الفئة الضريبية للمنتجات",
       "paddleTaxCategoryHint": "الفئة الضريبية لمنتجَي Starter وPro لدى Paddle. تناسبها فئة SaaS، ويجب تفعيلها في حساب Paddle.",
-      "paddleDoneDescription": "يبقى معطّلًا حتى تفعّله. في Paddle، ضمن Developer tools ثم Notifications، اجعل هذا الرابط رابط وجهة الإشعارات (مع أحداث transaction وsubscription وadjustment)، ثم شغّل اختبار الاتصال: فهو يجهّز أيضًا منتجَي Starter وPro لدى Paddle. ثم فعّله."
+      "paddleDoneDescription": "يبقى معطّلًا حتى تفعّله. في Paddle، ضمن Developer tools ثم Notifications، اجعل هذا الرابط رابط وجهة الإشعارات (مع أحداث transaction وsubscription وadjustment)، ثم شغّل اختبار الاتصال: فهو يجهّز أيضًا منتجَي Starter وPro لدى Paddle. ثم فعّله.",
+      "stripeHint": "للعملاء خارج الهند: يجدّد Stripe Checkout وStripe Billing الخطة؛ ونبقى نحن البائع ونصدر كل فاتورة (يمكن لـ Stripe Tax إضافة الضريبة المحلية).",
+      "stripePublishableKey": "المفتاح القابل للنشر",
+      "stripePublishableKeyHint": "من لوحة تحكم Stripe، المطورون، مفاتيح API: المفتاح القابل للنشر (عام). pk_test_... وضع الاختبار، وpk_live_... الوضع المباشر.",
+      "stripePublishableKeyInvalid": "يبدأ مفتاح Stripe القابل للنشر بـ pk_test_ أو pk_live_.",
+      "stripeTest": "الوضع: اختبار (لا تنتقل أي أموال).",
+      "stripeLive": "الوضع: مباشر (مدفوعات حقيقية).",
+      "stripeSecretKey": "المفتاح السري",
+      "stripeSecretKeyHint": "من لوحة تحكم Stripe، المطورون، مفاتيح API: المفتاح السري (sk_...) للوضع نفسه، أو مفتاح مقيّد (rk_...) بصلاحية الكتابة على Checkout Sessions وProducts وSubscriptions وRefunds والقراءة على Invoices وCharges. يُحفظ مشفّرًا؛ ولا تُعرض منه إلا آخر 4 أحرف.",
+      "stripeSigningSecret": "سرّ التوقيع",
+      "stripeSigningSecretHint": "من لوحة تحكم Stripe، المطورون، Webhooks: سرّ التوقيع لنقطة النهاية (whsec_...). يوقّع الـ webhooks. يُحفظ مشفّرًا.",
+      "stripeTax": "Stripe Tax: إضافة ضريبة بلد العميل",
+      "stripeTaxHint": "معطّل: سعرنا هو كل ما يدفعه العميل. مفعّل: يضيف Stripe ضريبة القيمة المضافة أو ضريبة المبيعات المحلية حيث يكون حساب Stripe مسجّلًا لها، وتعرضها فاتورتنا. مع Stripe نحن البائع: يبقى التسجيل الضريبي والإقرارات في الخارج من مسؤوليتنا (اسأل المحاسب أولًا).",
+      "stripeDoneDescription": "يبقى معطّلًا حتى تفعّله. في لوحة تحكم Stripe، المطورون، Webhooks، أضف هذا الرابط كنقطة نهاية (الأحداث: checkout.session.* وinvoice.* وcustomer.subscription.* وrefund.* وcharge.refunded)، ثم شغّل اختبار الاتصال: فهو يُعدّ أيضًا منتجي Starter وPro في Stripe. أوقف رسائل الفواتير والإيصالات الخاصة بـ Stripe (الإعدادات، رسائل العملاء؛ Billing، الاشتراكات والرسائل): فاتورتنا هي الوحيدة. ثم فعّله."
     },
     "keysDialog": {
       "title": "تغيير مفاتيح {name}",
@@ -5224,7 +5237,8 @@
       "add": "إضافة",
       "required": "اختر عملة واحدة على الأقل.",
       "hintPaddle": "تبيع Paddle للعملاء خارج الهند بعملات كثيرة، وليس بالروبية الهندية INR أبدًا (العميل في الهند يدفع فاتورتنا مع GST). لا يُعرض هذا المزوّد في عمليات الدفع الجديدة بعملات أخرى.",
-      "notTaken": "لا يقبل {provider} العملة {currency}."
+      "notTaken": "لا يقبل {provider} العملة {currency}.",
+      "hintStripe": "يقبل Stripe مدفوعات العملاء خارج الهند بهذه العملات، ولا يقبل الروبية الهندية أبدًا (يدفع العميل في الهند بالروبية مع ضريبة GST عبر Razorpay أو Cashfree أو PayU). لا يُعرض هذا المزوّد على عمليات الدفع الجديدة بعملات أخرى."
     },
     "taxCategories": {
       "saas": "SaaS",
@@ -5233,7 +5247,12 @@
       "software-programming-services": "خدمات برمجة البرمجيات"
     },
     "paddleProductsReady": "المنتجات جاهزة لدى Paddle",
-    "paddleProductsMissing": "المنتجات غير جاهزة بعد: شغّل اختبار الاتصال"
+    "paddleProductsMissing": "المنتجات غير جاهزة بعد: شغّل اختبار الاتصال",
+    "stripeProductsReady": "المنتجات مُعدّة في Stripe",
+    "stripeProductsMissing": "المنتجات لم تُعدّ بعد: شغّل اختبار الاتصال",
+    "stripeAccount": "حساب في {country}",
+    "stripeTaxOn": "Stripe Tax مفعّل",
+    "stripeTaxOff": "Stripe Tax معطّل"
   },
   "operatorPrices": {
     "nav": "الأسعار",
@@ -7026,7 +7045,8 @@
       "auditRetention_two": "الاحتفاظ بسجل التدقيق لمدة شهرين",
       "auditRetention_few": "الاحتفاظ بسجل التدقيق لمدة {count} أشهر",
       "auditRetention_many": "الاحتفاظ بسجل التدقيق لمدة {count} شهرًا",
-      "taxNotePaddle": "تضيف Paddle، الموزّع الذي نعتمده للعملاء خارج الهند، ضريبة القيمة المضافة أو ضريبة المبيعات المحلية عند الدفع وتُصدر الفاتورة."
+      "taxNotePaddle": "تضيف Paddle، الموزّع الذي نعتمده للعملاء خارج الهند، ضريبة القيمة المضافة أو ضريبة المبيعات المحلية عند الدفع وتُصدر الفاتورة.",
+      "taxNoteStripe": "يتم الدفع بعملة {currency} ببطاقة صادرة خارج الهند، دون GST؛ وفاتورتنا له في الفواتير. حيث يفرض بلدك ضريبة عليه، تُضاف الضريبة عند الدفع وتظهر في الفاتورة."
     },
     "interval": {
       "label": "فترة الفوترة",
@@ -7109,7 +7129,8 @@
       "cancelConfirm": "إلغاء الاشتراك",
       "cancelled": "تم إلغاء الاشتراك. تبقى خطتك حتى نهاية الفترة المدفوعة.",
       "paddle": "تتولى Paddle، الموزّع الذي نعتمده خارج الهند، الفوترة: تجدّد Paddle الخطة وتُصدر الفواتير مع ضريبتك المحلية.",
-      "updatePayment": "تحديث طريقة الدفع"
+      "updatePayment": "تحديث طريقة الدفع",
+      "stripe": "يُجدَّد عبر Stripe بالبطاقة التي دفعت بها. فاتورتنا لكل دفعة في الفواتير."
     },
     "invoices": {
       "title": "الفواتير",
@@ -7137,7 +7158,8 @@
       "pdfLabel": "تنزيل {number} بصيغة PDF",
       "downloadFailed": "تعذّر تنزيل ملف PDF. حاول مرة أخرى.",
       "byPaddle": "صادرة عن Paddle",
-      "paddleTax": "الضريبة المحلية {amount}"
+      "paddleTax": "الضريبة المحلية {amount}",
+      "foreignTax": "{label}: {amount} (أضافها Stripe Tax)"
     },
     "billing": {
       "title": "بيانات الفوترة",
@@ -7236,7 +7258,8 @@
       "refusedLocated": "تشير بيانات الفوترة أو اتصالك إلى أنك في الهند، لذا تُفوتر هذه الخطة في الهند بالروبية مع GST. لقد رددنا المبلغ بالكامل. اختر الهند بلدًا للفوترة في بيانات الفوترة ثم ادفع مرة أخرى.",
       "renewalCard": "بطاقتك المحفوظة صادرة في الهند، لذا لا تتجدد هذه الخطة بعملة {currency}: ففي الهند تُفوتر بالروبية مع GST. اختر الهند بلدًا للفوترة في بيانات الفوترة ثم اختر خطتك مرة أخرى، أو وافق على التجديد ببطاقة صادرة خارج الهند."
     },
-    "changeNotePaddle": "يؤدي تغيير الخطة إلى تغيير اشتراكك في Paddle فورًا؛ وتحصّل Paddle الفرق أو تردّه مع التجديد التالي."
+    "changeNotePaddle": "يؤدي تغيير الخطة إلى تغيير اشتراكك في Paddle فورًا؛ وتحصّل Paddle الفرق أو تردّه مع التجديد التالي.",
+    "changeNoteStripe": "تغيير الخطة ضمن فترة الفوترة نفسها يغيّر اشتراكك فورًا؛ ويظهر الفرق في الدفعة التالية. أما التبديل بين الشهري والسنوي فيبدأ اشتراكًا جديدًا."
   },
   "signup": {
     "title": "إنشاء حساب",
@@ -7330,6 +7353,7 @@
       "submit": "إنشاء المؤسسة",
       "joinGone": "لم تعد هذه الدعوة مفتوحة.",
       "termsAgain": "قبل إنشاء مؤسسة أخرى أو الانضمام إليها، وافق على شروط الخدمة وسياسة الخصوصية الحالية لدينا.",
+      "termsSignup": "قبل إنشاء مؤسستك أو الانضمام إلى مؤسسة، وافق على شروط الخدمة وسياسة الخصوصية الحالية لدينا.",
       "acceptTermsRequired": "وافق على شروط الخدمة وسياسة الخصوصية لإنشاء مؤسسة أو الانضمام إليها."
     },
     "second": {

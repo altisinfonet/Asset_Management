@@ -119,3 +119,35 @@ export function goToHostedCheckout(
   submitter(checkout.form);
   return new Promise<never>(() => {});
 }
+
+/** Sends the browser to a provider's page (Stripe Checkout). Tests replace it. */
+export type Navigator = (url: string) => void;
+
+let navigate: Navigator = (url) => window.location.assign(url);
+
+/** Tests: a stand-in for leaving the page (null: the real one again). */
+export function setNavigator(next: Navigator | null): void {
+  navigate = next ?? ((url) => window.location.assign(url));
+}
+
+/**
+ * ED-99: Stripe Checkout, a page of Stripe's the browser is SENT to (`redirect_url`, on checkout.stripe.com): the same
+ * way back as PayU's (Stripe returns the browser to Settings > Plan and billing, or for a paid creation to
+ * `/signup/payment-return/`, with `checkout` and `result`), and the same confirmation through the API with the session.
+ */
+export function goToRedirectCheckout(
+  checkout: ProviderCheckout,
+  purpose: HostedCheckoutStash['purpose'],
+  resume?: HostedResume,
+): Promise<never> {
+  const url = checkout.redirect_url;
+  if (!url || !/^https:\/\//.test(url))
+    return Promise.reject(new Error('Not a redirect checkout.'));
+  saveHostedStash({
+    checkout_id: checkout.checkout_id,
+    purpose,
+    ...(resume ? { resume } : {}),
+  });
+  navigate(url);
+  return new Promise<never>(() => {});
+}

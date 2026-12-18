@@ -18,8 +18,8 @@ our subscription follows it ([section 11](#11-paddle-the-merchant-of-record-outs
 | `cashfree` | built in 0.7.1 (Subscriptions, ON_DEMAND plan; [section 9](#9-cashfree-071)) | app id (public), `secret_key` (also signs the webhooks); the mode chosen (test = sandbox) |
 | `payu` | built in 0.7.1 (standing instructions, hosted checkout; [section 10](#10-payu-india-071-ed-85-phase-2)) | merchant key (public), `salt`; the mode chosen (test = test.payu.in) |
 | `paddle` | built in 0.8.4, a **Merchant of Record** outside India ([section 11](#11-paddle-the-merchant-of-record-outside-india-084-ed-89)) | client-side token (public), `api_key`, `webhook_secret` (the notification secret); the mode from the token (`test_` sandbox, `live_` production) |
+| `stripe` | built in 0.8.7 for customers **outside India** only, we are the seller ([section 12](#12-stripe-for-customers-outside-india-087-ed-99)) | publishable key (public; `pk_test_` / `pk_live_` sets the mode), `secret_key` (`sk_...` or a restricted `rk_...`), `webhook_secret` (the endpoint's signing secret, `whsec_...`) |
 | `fake` | development and tests only (refused in production) | `webhook_secret` |
-| `stripe` | phase 2 (`adapters/phase2.ts`: TODOs, credential fields) | listed as "Coming soon" |
 
 The operator adds a provider in **Payment providers** (DISABLED), tests the connection, enables it. Adding or changing
 keys asks for the operator's authenticator code again. Secrets: EnvelopeSecretBox ciphertext in
@@ -846,3 +846,160 @@ its subscription renews at that price; that an API-created transaction's `custom
 `subscription_id`; the exact `payments[].method_details` (the card label); whether a partial adjustment's amount
 includes the tax; Paddle's answer to cancelling an already cancelled subscription (we fetch first); Paddle.js's hosts
 for a script policy; the overlay's behaviour inside our page (the mock build stands in for it).
+
+## 12. Stripe, for customers outside India (0.8.7, ED-99)
+
+Code: `apps/api/src/billing/adapters/stripe.ts` (the adapter), `billing/stripe/stripe-api.ts` (Stripe's REST API over
+the outbound client, form-encoded, `Stripe-Version: 2024-06-20`, an `Idempotency-Key` on every POST),
+`billing/stripe/signatures.ts` (the webhook signature); the engine's externally billed paths shared with Paddle; web
+`apps/web/src/lib/plan/hosted-checkout.ts` (`goToRedirectCheckout`). Tests: `test/billing/stripe.e2e.test.ts` against
+`test/support/fake-stripe.ts`, `src/billing/stripe/stripe.test.ts`. Sources: Stripe's API reference and guides at
+[docs.stripe.com](https://docs.stripe.com/api), read 2026-12-18 (each link below). Decision: ED-99.
+
+**Who it is for (founder decision 2026-12-18).** Stripe is a provider for customers **outside India** only, next to
+Paddle. A customer the evidence places in India (billing country, the client address's country, the card of the last
+payment, INR) is never offered Stripe and is refused before anything is recorded; a payment Stripe reports made with
+a card issued in India is refunded in full and its subscription cancelled (section 6b). INR is not a Stripe currency
+(`STRIPE_CURRENCIES`), so the RBI e-mandate rules for Indian cards (section 5) never apply to Stripe: later, if ever.
+
+**The model: externally billed, but we are the seller.** Stripe Billing runs the subscription (Stripe Checkout takes the
+first payment and saves the card; Stripe charges each renewal and retries a failed one), like Paddle. Unlike Paddle,
+Stripe is **not** a Merchant of Record: we sell, so every payment gets **our** invoice and every refund our credit note.
+
+| | Our Indian providers | Paddle (outside India) | Stripe (outside India) |
+| --- | --- | --- | --- |
+| Who sells | We do | Paddle | We do |
+| Renewals | our hourly job charges the mandate | Paddle; we follow its webhooks | Stripe; we record its `invoice.paid` (our job never charges; `next_charge_at` null) |
+| Failed renewal | our retries, then the grace | Paddle retries; `past_due` starts our grace | Stripe retries (Smart Retries); `customer.subscription.updated` with `past_due` starts our grace; the customer pays on Stripe's hosted invoice page |
+| Invoice | our GST tax invoice | Paddle's (with the local tax) | **ours**: an export of services (section 6), our series, with Stripe Tax's amount shown apart when it is on |
+| Refund | through the provider, our credit note | a Paddle adjustment, Paddle's credit note | a Stripe refund of the charge, **our** credit note |
+| Cancel, change plan | ours | through Paddle | through Stripe's subscription API, then ours |
+
+In code: `EXTERNALLY_BILLED_KINDS = ['paddle', 'stripe']` (the provider runs the subscription),
+`MERCHANT_OF_RECORD_KINDS = ['paddle']` (the provider invoices), `ABROAD_ONLY_KINDS = ['paddle', 'stripe']` (never in
+India: refused before the checkout, filtered out of the availability list for India by `preferMerchantOfRecord`).
+
+**Credentials** (Payment providers > Add provider > Stripe): the **publishable key** (public, `pk_test_...` /
+`pk_live_...`: it sets the mode; Stripe Checkout needs no Stripe.js, so the page only follows `redirect_url`), the
+**secret key** (`sk_...`, or better a **restricted key** `rk_...` with write access to Checkout Sessions, Products,
+Subscriptions and Refunds and read access to Invoices, Charges and the account; [API keys](https://docs.stripe.com/keys))
+and the webhook endpoint's **signing secret** (`whsec_...`). A secret key of the other mode than the publishable key
+fails Test connection. The setting **Stripe Tax** (`settings.stripe_tax`, off by default) and **Currencies accepted**
+(USD, EUR, GBP when nothing is ticked; any of `STRIPE_CURRENCIES`, never INR).
+
+**Test connection.** `GET /v1/account` (its `country` and `default_currency` are kept in the settings and shown in the
+console; a restricted key without that permission is tolerated), then the two products of our plans found by
+`metadata.asset_tracker_plan` (`GET /v1/products?active=true&limit=100`: the Search API is not available to Stripe India
+accounts) or created once (`POST /v1/products`, `tax_code: txcd_10103001`, "Software as a service (SaaS) - business
+use", [tax codes](https://docs.stripe.com/tax/tax-codes)), kept as `settings.product_ids`.
+
+**Prices: inline price data on each checkout.** Like Paddle's non-catalog prices: each Checkout Session carries our price
+list's amount in its currency (`line_items[0][price_data]`: `currency`, `product`, `unit_amount`,
+`recurring[interval]` month or year, `tax_behavior: exclusive`) for the plan's product
+([price_data](https://docs.stripe.com/api/checkout/sessions/create#create_checkout_session-line_items-price_data)).
+Nothing to synchronise when a price changes.
+
+**Checkout.** `POST /v1/checkout/sessions` with `mode: subscription`, `client_reference_id` (our payment id),
+`customer_email`, `billing_address_collection: required` (the customer's country for the location evidence and Stripe
+Tax), `automatic_tax[enabled]=true` only when Stripe Tax is on, OUR references in `metadata` and
+`subscription_data[metadata]` (`at_subscription`, `at_payment`; the subscription carries them, so its first invoice
+finds our payment even when it arrives first), `subscription_data[description]` saying Stripe's invoice is a payment
+record only, and `success_url` / `cancel_url` back to Settings > Plan and billing (or `/signup/payment-return/` for a
+paid creation) with `?checkout=<id>&provider=stripe&result=paid|failed`. The API answers `redirect_url` (the session's
+`url`); the browser goes there and comes back; the page confirms with our checkout id and the server FETCHES the
+session (`expand[]=invoice.charge`): `complete` and `paid`, our currency, the invoice's `subtotal` = our amount before
+tax. A paid creation uses the same way back as PayU (the call is sent again with `checkout_id`).
+
+**Webhooks** (Stripe Dashboard > Developers > Webhooks > Add endpoint, our URL `/v1/billing/webhooks/<id>`; events
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+`checkout.session.expired`, `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`,
+`invoice.payment_action_required`, `customer.subscription.created`, `customer.subscription.updated`,
+`customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`, `refund.created`,
+`refund.updated`, `refund.failed`, `charge.refunded`). The signature: `Stripe-Signature: t=<unix>,v1=<hex>[,v1=...]`,
+HMAC-SHA256 of `<t>.<raw body>` under the whole signing secret; any `v1` may match (two while a secret is rolled), `v0`
+is ignored, a timestamp more than 5 minutes away is refused
+([signatures](https://docs.stripe.com/webhooks#verify-manually)). Each event once per provider (its `evt_` id), the
+state always FETCHED again (out of order or replayed events change nothing). What each does:
+
+- `checkout.session.completed`: the first payment (as the page's confirmation would).
+- `invoice.paid` / `invoice.payment_succeeded`: a `subscription_create` invoice pays our first payment (by its
+  subscription's `at_payment`); a `subscription_cycle` (or `subscription_update`) invoice is recorded as the renewal
+  payment of the period it bills, with **our invoice** (the payment is `invoice.id`).
+- `invoice.payment_failed` / `invoice.payment_action_required`: nothing recorded (Stripe retries); the customer sees
+  Stripe's hosted invoice page as **Update payment method**.
+- `customer.subscription.updated`: `past_due` starts our grace; `cancel_at_period_end` schedules or undoes our
+  cancellation; `canceled` / `unpaid` / `paused` end it at the period end (or the grace).
+- `refund.*` and `charge.refunded`: the refund's state (`succeeded` -> processed, `failed` / `canceled` -> failed).
+
+**Amounts and tax.** Our payment's `amount_total` is our price (Stripe's `subtotal`); `provider_amount_total` is what
+Stripe charged (`amount_paid`, with Stripe Tax's tax). Our invoice is an **export of services** (a customer outside
+India paying in foreign exchange): zero-rated under a Letter of Undertaking ("IGST @ 0% (export of services under LUT,
+without payment of IGST)"), place of supply "Outside India", SAC `BILLING_SAC_CODE` (998314), in the payment's
+currency and the organisation's language. Without a LUT for the year the accountant sets
+`BILLING_EXPORT_UNDER_LUT=false`: the IGST is then taken out of the price paid (which does not change) and printed as
+"IGST @ 18% (export of services with payment of IGST)", for a refund claim. **Stripe Tax** on: Stripe adds the
+customer's local VAT or sales tax where the Stripe account is registered for it (`automatic_tax`); our invoice shows
+it apart ("Tax of the customer's country, calculated and collected through Stripe Tax: VAT 19% (DE)" and "Total
+charged"), stored as `billing_invoice.foreign_tax_amount` / `foreign_tax_label` (migration 0990), and a credit note
+takes its share. We never claim to file a foreign tax: registering and filing abroad stays the company's, with its
+accountant (ED-99). No INR value is stored: if the GST return needs the rupee value of an export invoice, the
+accountant converts with the CBIC rate of the day (a later improvement).
+
+**Stripe's own invoices and emails.** A subscription in Stripe makes Stripe Invoice objects; we use them as payment
+records only. So customers never receive two different invoices, the founder turns off in the Stripe Dashboard:
+Settings > Customer emails (successful payments, refunds) and Billing > Subscriptions and emails (finalized invoices,
+upcoming renewals; keep "failed payment" emails off as well, our mails say it). The only Stripe page a customer may see
+with an invoice on it is the hosted page of a failed renewal; its description says our invoice is the tax invoice.
+
+**Refunds** (operator console, Payments... > Refund...): `POST /v1/refunds` on the invoice's charge with
+`metadata[at_refund]` and the idempotency key `at-refund-<our refund id>`; a full refund of our price refunds the whole
+charge, a partial one its share of what Stripe charged (our part and Stripe Tax's in proportion); our credit note at
+once, the refund `pending` until Stripe says `succeeded` (or `failed`).
+
+**Cancel and change plan.** Cancel: `POST /v1/subscriptions/<id>` with `cancel_at_period_end=true` (Stripe unreachable:
+`502`, nothing changes). Change plan within the same billing period: the subscription's item gets the new
+`price_data` with `proration_behavior: create_prorations` (the difference on the next invoice). Monthly <-> yearly is a
+new checkout that replaces the subscription once paid (Stripe would otherwise start a new period and bill at once).
+A lapse after the grace cancels Stripe's subscription at once (`DELETE /v1/subscriptions/<id>`).
+
+**Set-up (the founder; FOUNDER-TODO section 4, "Stripe").**
+
+1. The account: Stripe India by invitation with international (export) payments, or an entity abroad (ED-99). Ask
+   Stripe for international card payments, the currencies wanted (USD, EUR, GBP, ...), and how payouts in foreign
+   currencies reach the bank (INR conversion, the purpose code and FIRC for exports).
+2. Test mode first: Developers > API keys: the publishable key and a restricted key (permissions above).
+3. Developers > Webhooks > Add endpoint: our URL from the console's done step, the events above; copy the signing
+   secret.
+4. Settings > Customer emails and Billing > Subscriptions and emails: Stripe's invoice and receipt emails off.
+5. Stripe Tax: off at first. Turn it on only after the accountant decided where to register (Stripe Dashboard > Tax >
+   Registrations), then tick **Stripe Tax** on the provider.
+6. Operator console: Add provider > Stripe, Test connection (it prepares the products), Currencies accepted, a rule in
+   the availability list (Paddle and Stripe can both be offered for a country; the customer chooses in "Pay with"),
+   Enable.
+7. Try it: a Starter checkout from an organisation abroad, Stripe's test card `4242 4242 4242 4242`, our invoice under
+   Invoices; a refund from the console. With the API running locally, forward the events with the Stripe CLI:
+
+```bash
+stripe login
+stripe listen --forward-to http://localhost:3000/v1/billing/webhooks/<provider id>
+# use the whsec_... it prints as the provider's signing secret while testing locally
+stripe trigger invoice.payment_failed   # optional: Stripe's own test events (not our subscriptions: ignored)
+```
+
+**The opt-in live check**: `apps/api/scripts/stripe-live-test.mjs` runs the api's own adapter against Stripe's test
+mode (the account and the products, a Checkout Session fetched back with our references, an unpaid session refused by
+our verification and expired, the webhook signature, a stale timestamp). Keys from environment variables only, live
+keys refused, nothing printed; never part of CI:
+
+```bash
+pnpm --filter @assettracker/api build
+STRIPE_LIVE_TEST=1 STRIPE_SECRET_KEY=sk_test_... STRIPE_PUBLISHABLE_KEY=pk_test_... \
+  STRIPE_WEBHOOK_SECRET=whsec_... node apps/api/scripts/stripe-live-test.mjs
+```
+
+**Not verified until a Stripe account exists** (built from the API reference; the fake answers its documented shapes):
+that inline `price_data` with `recurring` in subscription mode renews at that price; the exact shapes of API version
+2024-06-20 as Stripe sends them to an account pinned to another version (the parser also reads the newer `parent`
+shape); the order of the first events in real life; Stripe Tax's `total_tax_amounts` labels; a restricted key's exact
+permissions; the customer emails' switches; whether a Stripe India account may take these currencies and how its
+payouts arrive; Smart Retries' timing against our 7-day grace.

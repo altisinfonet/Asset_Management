@@ -217,15 +217,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       secrets: { webhook_secret: webhookSecret },
     });
     expect(missing.status).toBe(422);
-    // a kind not built yet
-    const stripe = await op.post('/v1/operator/payment-providers', {
-      kind: 'stripe',
-      label: 'Stripe',
-      key_id: 'pk_test_abcdefghij',
-      secrets: { secret_key: randomBytes(12).toString('hex'), webhook_secret: webhookSecret },
-      code: operatorCode(creds, 0),
-    });
-    expect([stripe.status, stripe.body.code]).toEqual([422, 'provider-not-available']);
+    // every kind is built since 0.8.7 (Stripe, ED-99): `provider-not-available` stays for a kind not built yet
 
     const added = await op.post('/v1/operator/payment-providers', {
       kind: 'fake',
@@ -259,9 +251,8 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
       available: true,
       secrets: ['key_secret', 'webhook_secret'],
     });
-    expect(list.body.kinds.find((k: { kind: string }) => k.kind === 'stripe').available).toBe(
-      false,
-    );
+    // Stripe is built (ED-99, 0.8.7): the secret or restricted key and the webhook signing secret
+    expect(list.body.kinds.find((k: { kind: string }) => k.kind === 'stripe').available).toBe(true);
     // PayU is built (ED-85 phase 2): the merchant key and the salt
     expect(list.body.kinds.find((k: { kind: string }) => k.kind === 'payu')).toMatchObject({
       available: true,

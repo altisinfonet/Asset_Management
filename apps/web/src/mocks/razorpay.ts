@@ -1,4 +1,4 @@
-import { goToHostedCheckout } from '@/lib/plan/hosted-checkout';
+import { goToHostedCheckout, goToRedirectCheckout } from '@/lib/plan/hosted-checkout';
 import { paddlePaymentOf } from '@/lib/plan/paddle-checkout';
 import {
   CheckoutLoadError,
@@ -42,6 +42,10 @@ export const mockRazorpayOpener: CheckoutOpener = async (
   // PayU (a hosted checkout): the real way out, with the mock's stand-in for the form POST (src/mocks/payu.ts)
   if (checkout.form) {
     return goToHostedCheckout(checkout, context?.purpose ?? 'plan', context?.resume);
+  }
+  // ED-99: Stripe Checkout, the real way out too (tests replace the navigation, `setNavigator`)
+  if (checkout.provider === 'stripe' && checkout.redirect_url) {
+    return goToRedirectCheckout(checkout, context?.purpose ?? 'plan', context?.resume);
   }
   const how = mode();
   if (how === 'load-error') throw new CheckoutLoadError();

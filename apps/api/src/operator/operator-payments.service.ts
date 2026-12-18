@@ -149,6 +149,20 @@ export class OperatorPaymentsService {
         ...(r.kind === 'paddle'
           ? { tax_category: taxCategoryOf(r.settings), product_ids: productIdsOf(r.settings) }
           : {}),
+        // ED-99 (Stripe only): Stripe Tax on or off, the products the connection test prepared, the account's country
+        // and default currency as Stripe answered them
+        ...(r.kind === 'stripe'
+          ? {
+              stripe_tax: r.settings.stripe_tax === true,
+              product_ids: productIdsOf(r.settings),
+              account_country:
+                typeof r.settings.account_country === 'string' ? r.settings.account_country : null,
+              account_currency:
+                typeof r.settings.account_currency === 'string'
+                  ? r.settings.account_currency
+                  : null,
+            }
+          : {}),
       },
       webhook_url: this.webhookUrl(r.id),
       last_test: r.last_tested_at
@@ -321,7 +335,7 @@ export class OperatorPaymentsService {
     if (!this.addable(body.kind)) {
       throw new ApiProblem({
         code: 'provider-not-available',
-        detail: `${body.kind} is not available yet (phase 2). Razorpay, Cashfree, PayU and Paddle can be added now.`,
+        detail: `${body.kind} is not available. Razorpay, Cashfree, PayU, Paddle and Stripe can be added.`,
       });
     }
     this.validateCurrencies(body.kind, body.settings?.currencies);
@@ -447,6 +461,9 @@ export class OperatorPaymentsService {
               secrets_last4: current.secret_hints,
               method: methodOf(current.settings),
               currencies: acceptedCurrencies(current.kind, current.settings),
+              ...(current.kind === 'stripe'
+                ? { stripe_tax: current.settings.stripe_tax === true }
+                : {}),
             },
             after: {
               label: body.label ?? current.label,
@@ -456,6 +473,7 @@ export class OperatorPaymentsService {
               secrets_last4: hints,
               method: methodOf(settings),
               currencies: acceptedCurrencies(current.kind, settings),
+              ...(current.kind === 'stripe' ? { stripe_tax: settings.stripe_tax === true } : {}),
             },
           },
         },

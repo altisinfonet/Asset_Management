@@ -46,9 +46,14 @@ export {
   BUILT_KINDS,
   DEFAULT_ACCEPTED_CURRENCIES,
   DEFAULT_MOR_CURRENCIES,
+  ABROAD_ONLY_KINDS,
+  EXTERNALLY_BILLED_KINDS,
+  isAbroadOnly,
+  isExternallyBilled,
   isMerchantOfRecord,
   MERCHANT_OF_RECORD_KINDS,
   PADDLE_CURRENCIES,
+  STRIPE_CURRENCIES,
   lastFour,
   MANDATE_METHODS,
   type MandateMethod,
@@ -82,6 +87,9 @@ export {
   PaddleError,
 } from './paddle/paddle-api.js';
 export { signatureHeader as paddleSignatureHeader } from './paddle/signatures.js';
+export { StripeAdapter } from './adapters/stripe.js';
+export { StripeApi, StripeError, STRIPE_API_VERSION } from './stripe/stripe-api.js';
+export { stripeSignatureHeader, verifyStripeSignature } from './stripe/signatures.js';
 export { CREDENTIAL_FIELDS, modeOfKeyId } from './adapters/phase2.js';
 export {
   buildAdapter,

@@ -20,10 +20,13 @@
   "sgst": "SGST بنسبة {rate}٪",
   "igst": "IGST بنسبة {rate}٪",
   "igst.export": "IGST بنسبة 0٪ (تصدير خدمات بموجب LUT، دون دفع IGST)",
+  "igst.export-paid": "IGST بنسبة {rate}٪ (تصدير خدمات مع دفع IGST)",
   "total.invoice": "الإجمالي",
   "total.credit": "إجمالي المبلغ الدائن",
   "note.invoice": "تم الدفع عبر الإنترنت. هذه فاتورة صادرة إلكترونيًا بواسطة الحاسوب.",
   "note.credit": "صدر لاسترداد مبلغ الدفع الخاص بالفاتورة الأصلية.",
   "for": "عن {supplier}",
-  "signatory": "المفوَّض بالتوقيع"
+  "signatory": "المفوَّض بالتوقيع",
+  "foreign-tax": "ضريبة بلد العميل، محسوبة ومحصّلة عبر Stripe Tax: {label}",
+  "total.charged": "إجمالي المبلغ المحصّل"
 }

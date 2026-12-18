@@ -225,18 +225,34 @@ export const signupApi = {
     });
     return data as CreateOrganisationStep;
   },
-  /** The second step: the organisation on Free; the answer signs the person in. */
-  async createOrganisation(token: string, organisationName: string): Promise<LoginResponse> {
+  /**
+   * The second step: the organisation on Free; the answer signs the person in. `acceptTerms` (0.8.7, AUDIT B.131):
+   * the person ticked the Terms box the step asked for (`terms_acceptance_required`: a sign-up from before 0.8.5).
+   */
+  async createOrganisation(
+    token: string,
+    organisationName: string,
+    acceptTerms?: boolean,
+  ): Promise<LoginResponse> {
     const { data } = await http().POST('/v1/signup/organisation', {
-      body: { token, organisation_name: organisationName, ...creatorZone() },
+      body: {
+        token,
+        organisation_name: organisationName,
+        ...(acceptTerms ? { accept_terms: true as const } : {}),
+        ...creatorZone(),
+      },
       middleware: [withoutIdempotencyKey],
     });
     return signedIn(data as LoginResponse);
   },
   /** The second step: join an organisation that invited the email; the answer signs the person in. */
-  async join(token: string, invitationId: string): Promise<LoginResponse> {
+  async join(token: string, invitationId: string, acceptTerms?: boolean): Promise<LoginResponse> {
     const { data } = await http().POST('/v1/signup/join', {
-      body: { token, invitation_id: invitationId },
+      body: {
+        token,
+        invitation_id: invitationId,
+        ...(acceptTerms ? { accept_terms: true as const } : {}),
+      },
       middleware: [withoutIdempotencyKey],
     });
     return signedIn(data as LoginResponse);
@@ -251,12 +267,15 @@ export const signupApi = {
     organisationName?: string,
     payment?: CheckoutPayment,
     choice?: PaymentChoice,
+    acceptTerms?: boolean,
   ): Promise<LoginResponse | PaymentRequired> {
     const { data } = await http().POST('/v1/signup/checkout', {
       body: {
         token,
         plan,
         ...(organisationName ? { organisation_name: organisationName } : {}),
+        // kept on the sign-up by the first call (0.8.7): a hosted provider's return needs no tick again
+        ...(acceptTerms ? { accept_terms: true as const } : {}),
         ...creatorZone(),
         ...choiceBody(choice),
         ...payment,

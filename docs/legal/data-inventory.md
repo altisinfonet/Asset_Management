@@ -42,7 +42,7 @@ Related: [subprocessors.md](subprocessors.md) (who else receives data), [securit
 | I | Data exports and list exports | Everything the export contains | Processor | Cloudflare R2 | **Yes** |
 | J | Webhook deliveries and API keys | Whatever the organisation sends | Processor | Database; the organisation's own endpoints | To wherever the organisation points them |
 | K | Sign-up | The person who signs up | Controller | Database (India) | Backups, emails |
-| L | Billing and payments | Payer, billing contact | Controller | Database; payment provider | Paddle (outside India); Indian providers in India |
+| L | Billing and payments | Payer, billing contact | Controller | Database; payment provider | Paddle or Stripe (outside India); Indian providers in India |
 | M | Security logs and request logs | Anyone who calls the service, incl. failed sign-ins | Controller | Database; server logs; log service (planned) | Depends on log service |
 | N | Our staff (operator console) | Our own people | Controller (employer) | Database (India) | Backups |
 | O | Website and docs visitors | Anyone | Controller | Visitor's own browser only | No (nothing collected) |
@@ -165,10 +165,10 @@ of an asset), loaner pools and loans, `stocktake` / `stocktake_item` (who counte
 | Billing details (`identity.billing_profile`) | Legal name, address, city, postal code, region or state, country, GSTIN or other tax id, invoice email, mobile number. Typed by an Administrator |
 | Subscription (`plan_subscription`) | Payer name, email, mobile number (needed by the Indian providers for card and UPI mandates), plan, period, status |
 | Saved payment method (`payment_mandate`) | The provider's customer and token ids, the method (card, UPI, e-mandate), a label such as "Visa ending 1234" (**card network and last 4 digits**) or "UPI AutoPay", whether the card was issued outside India. **No full card number, expiry or CVV** ever reaches us: the provider's checkout collects them |
-| Payments (`billing_payment`) | Amounts, currency, provider ids, status, refunds. **Location evidence** (0.8.3, ED-88 amendment): the billing country, the **country** of the client IP address (looked up offline in DB-IP's file; the IP address itself is not stored with the payment), the card's issuing country as the provider reports it, the decision (India / abroad), whether the evidence disagreed. For Paddle payments: Paddle's invoice number, total with tax and the country Paddle collected |
+| Payments (`billing_payment`) | Amounts, currency, provider ids, status, refunds. **Location evidence** (0.8.3, ED-88 amendment): the billing country, the **country** of the client IP address (looked up offline in DB-IP's file; the IP address itself is not stored with the payment), the card's issuing country as the provider reports it, the decision (India / abroad), whether the evidence disagreed. For Paddle payments: Paddle's invoice number, total with tax and the country Paddle collected. For Stripe payments (0.8.7): Stripe's ids (session, invoice, subscription), the total Stripe charged, the country of the billing address Stripe Checkout collected, and on our invoice the tax Stripe Tax added (its amount and label) |
 | Invoices (`billing_invoice`) | Our GST tax invoices and credit notes with a copy of the customer details and the location evidence |
 | Webhook records | Event ids and outcome only, **no payload stored** |
-| Sent to providers | India (Razorpay, Cashfree, PayU): payer name, email, mobile number, amount, our references. Paddle (outside India): email (pre-filled), amount, our references; Paddle's own checkout collects name, country, postcode and card data directly |
+| Sent to providers | India (Razorpay, Cashfree, PayU): payer name, email, mobile number, amount, our references. Paddle (outside India): email (pre-filled), amount, our references; Paddle's own checkout collects name, country, postcode and card data directly. Stripe (outside India, 0.8.7): email (pre-filled), amount, currency, our references; Stripe Checkout collects the billing address and card data directly |
 | Retention | **Invoices and credit notes are never deleted by the product** (kept for the statutory period: the period is a question for the lawyer). Payments, subscriptions, mandates, billing details and refunds are deleted with the organisation purge; the evidence of a **refused** payment also stays in the operator audit. No other expiry |
 | Who can see | The organisation's Administrators (Plan and billing, invoices); our operators (operator console: Payments, refunds, location mismatches) |
 
@@ -345,6 +345,7 @@ is to be confirmed with each provider (cookie-notice question in [lawyer-brief.m
 | Database backups (planned) | Cloudflare R2, encrypted before upload with our key | Disaster recovery |
 | Emails | The email provider's region (not chosen: SES has a Mumbai region; Postmark and Brevo do not, to confirm) | Delivery |
 | Payments outside India | Paddle (Merchant of Record) | Sale and tax abroad |
+| Payments outside India (0.8.7) | Stripe (payment processor; we remain the seller) | Payment and recurring billing abroad |
 | Phone notifications (Cloud, when switched on) | Expo's push service (US), then Apple (APNs) or Google (FCM): push token, generic text, ids | Delivery to phones |
 | Logs and metrics (planned) | Grafana Cloud (region to choose) | Operations |
 | Uptime checks (planned) | Better Stack (checks our public URLs; no customer data) | Monitoring |

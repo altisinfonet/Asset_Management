@@ -211,18 +211,75 @@ describe('Operator console: Payment providers (ED-85)', () => {
     expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonly_x1y2');
   });
 
+  it('adds a Stripe account (ED-99): publishable key (its mode), secret key, signing secret, Stripe Tax; USD, EUR and GBP, never INR', async () => {
+    const { container } = renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Stripe/ }));
+    expect(within(dialog).getByText(/we stay the seller and issue every invoice/)).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(within(dialog).getByLabelText(/^Name in the console/), 'Stripe (abroad)');
+    await userEvent.type(within(dialog).getByLabelText(/^Publishable key/), 'live_not_a_key');
+    await userEvent.type(within(dialog).getByLabelText(/^Secret key/), 'EXAMPLEonly-secret-s3k4');
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Signing secret/),
+      'EXAMPLEonly-signing-w9x8',
+    );
+    // no card / UPI restriction (Stripe Checkout offers its methods); Stripe Tax instead, off by default
+    expect(within(dialog).queryByText('First payment by')).not.toBeInTheDocument();
+    const tax = within(dialog).getByRole('checkbox', { name: /Stripe Tax/ });
+    expect(tax).not.toBeChecked();
+    await userEvent.click(tax);
+    const currencies = within(dialog).getByTestId('provider-currencies-field');
+    expect(within(currencies).getByRole('checkbox', { name: 'USD' })).toBeChecked();
+    expect(within(currencies).getByRole('checkbox', { name: 'EUR' })).toBeChecked();
+    expect(within(currencies).queryByRole('checkbox', { name: 'INR' })).not.toBeInTheDocument();
+    await userEvent.type(within(currencies).getByLabelText('Another currency'), 'INR');
+    await userEvent.click(within(currencies).getByRole('button', { name: 'Add' }));
+    expect(within(currencies).getByText('Stripe does not take INR.')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(
+      within(dialog).getByText('A Stripe publishable key starts with pk_test_ or pk_live_.'),
+    ).toBeVisible();
+    await userEvent.clear(within(dialog).getByLabelText(/^Publishable key/));
+    await userEvent.type(within(dialog).getByLabelText(/^Publishable key/), 'pk_test_EXAMPLEonly');
+    expect(within(dialog).getByTestId('stripe-mode')).toHaveTextContent(
+      'Mode: test (no money moves).',
+    );
+    expect(within(dialog).getByLabelText(/^Secret key/)).toHaveAttribute('type', 'password');
+    await expectNoA11yViolations(container);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await userEvent.type(
+      await within(dialog).findByLabelText(/^Authenticator code/),
+      MOCK_OPERATOR.code,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add provider' }));
+    const done = await screen.findByRole('dialog', { name: 'Stripe (abroad) was added' });
+    expect(within(done).getByText(/Developers, Webhooks/)).toBeVisible();
+    expect(within(done).getByText(/our invoice is the only one/)).toBeVisible();
+    const added = row('Stripe (abroad)');
+    expect(within(added).getByTestId('provider-currencies')).toHaveTextContent(
+      'Currencies: USD, EUR, GBP',
+    );
+    expect(within(added).getByTestId('provider-stripe-details')).toHaveTextContent(
+      'Products not prepared yet: run Test connection · Stripe Tax on',
+    );
+    expect(JSON.stringify(lastAudit().detail)).not.toContain('EXAMPLEonly-secret');
+  });
+
   it('adds a Razorpay provider in three steps, the authenticator code last; then shows the webhook URL', async () => {
     renderScreen();
     await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
     await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
-    // step 1: the kinds; the ones not built yet are coming soon
+    // step 1: the kinds; every one is built now (Stripe since 0.8.7, ED-99)
     expect(within(dialog).getByRole('radio', { name: /Razorpay/ })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: /Stripe/ })).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: /Stripe/ })).toBeEnabled();
     expect(within(dialog).getByRole('radio', { name: /Cashfree/ })).toBeEnabled();
     // PayU is built (ED-85 phase 2)
     expect(within(dialog).getByRole('radio', { name: /PayU/ })).toBeEnabled();
-    expect(within(dialog).getAllByText('Coming soon')).toHaveLength(1);
+    expect(within(dialog).queryAllByText('Coming soon')).toHaveLength(0);
     await expectNoA11yViolations(dialog);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
 

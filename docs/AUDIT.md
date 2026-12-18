@@ -6845,15 +6845,119 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   with and without `xms_edov` and its issuer, link and unlink with the password, already linked, the email change; the
   second factor and the organisation's MFA policy; the New sign-in email; sign-up with the Terms; isolation between two
   organisations and the tenant choice; a suspended organisation); `oidc.test.ts` 11 unit tests (the RFC 7636 example,
-  the checks, the JWKS cache). Full API e2e 1432 of 1432 direct and 1432 of 1432 through PgBouncer (no skips; three
-  files that timed out while two runs overlapped passed on their own), API unit 1302; web unit 1715 (new: the callback
-  page 8, the buttons 4, Account > Security 2); Playwright mock suite 1271 of 1272 (new `federated-signin.spec.ts` 3;
-  the `Sign in` button locators are exact now, the provider buttons also start with "Sign in"; `prices.spec.ts` "an
-  exception; audited" fails on "The exceptions were saved.", an operator price screen this change does not touch); migrations twice, schema
-  lint and role audit OK (the retention role clears `federated_provider`/`federated_subject` of an expired sign-up).
+  the checks, the JWKS cache). After merging main (B.131, B.132): full API e2e 1445 of 1445 directly and 1445 of 1445
+  through PgBouncer (no skips), API unit 1315, web unit 1721 (new: the callback page 8, the buttons 4, Account >
+  Security 2); the mock Playwright suite 1272 of 1272 (new `federated-signin.spec.ts` 3; the `Sign in` button locators
+  are exact now, the provider buttons also start with "Sign in"; `payment-providers.spec.ts` no longer expects Stripe
+  "Coming soon", which B.132 made addable); migrations 0980 and 0990 twice, schema lint and role audit OK (the
+  retention role clears `federated_provider`/`federated_subject` of an expired sign-up); the federated sign-up records
+  an acceptance of the Terms in force, so its second step carries it by B.131's rule.
 - **Only the real providers can show:** Google's and Microsoft's consent screens, the exact claims of real Workspace,
   Entra and personal Microsoft accounts (`xms_edov` present once the optional claim is added), the redirect URIs as
   registered, and the keys' rotation in practice (launch checklist P6).
+
+### B.131 Leftovers of 0.8.6: the Terms for a sign-up from before 0.8.5, the guide screenshots, the browser tests not run - 2026-12-18 (unreleased, in 0.8.7)
+
+- **Asked:** three leftovers. (1) B.129's note "a sign-up from before 0.8.5 that has no acceptance still creates or joins
+  without one": find every path that still makes a login without a Terms acceptance and close it by B.129's rule. (2)
+  Retake the guide screenshots that 0.8.5/0.8.6 changed. (3) Run the browser suites and the S3/ClamAV e2e variants the
+  0.8.5/0.8.6 agents skipped; fix what those changes broke.
+- **Found (1):** the paths that activate a login are `AuthService.completeInvitation`'s callers. The invitation page
+  (`acceptInvitation`, B.125) and the signed-in create/join (B.129) always record one. The sign-up's second step
+  (`SignupService.createOrganisation`, `checkout`, `join` through `createFromRequest`/`acceptProvenInvitation`) passed
+  `termsOf(row)`, which is `null` for a `signup_request` from before 0.8.5 (a request lives up to 7 days after its link
+  is opened, longer while it waits for a paid plan), so such a request created or joined with a login without an
+  acceptance; a request accepted under texts since replaced was copied as is. `AuthService.acceptSignupInvitation`
+  (no caller) would also make a login without one. Not a sign-up path, so not changed: an Administrator's user created
+  with `send_invite: false` can set a password through Forgot password and sign in without ever accepting (put to the
+  lawyer, with the existing logins).
+- **Built (1):** `SignupService.termsForRequest`: the request's acceptance only when it is of `LEGAL_TERMS_VERSION`
+  (copied as before, no `terms_source`); otherwise `accept_terms: true` is required, else `422 validation` at
+  `/accept_terms`, checked after the password check and before the Free rule, the daily limits, the checkout, the
+  claim of the request and the bootstrap (nothing created, paid for or used up). A tick is written on the request
+  (`terms_accepted_at`, `terms_version`, so PayU's hosted return and Razorpay's repeat need no second tick) and on the
+  login with `terms_source: accepted` in the `invitation.accepted` entry. The step's `terms_acceptance_required` is
+  `true` for such a request (verify, password, new password, the sign-in's resume). `acceptSignupInvitation` removed;
+  `acceptProvenInvitation`'s `terms` is now required (the compiler refuses a caller without one). Contract (`gen.mjs`
+  only, regenerated; 377 operations, none added): optional `accept_terms` in `SignupOrganisationCreate`, `SignupJoin`,
+  `SignupCheckout`, the three operations' descriptions and `422` texts, `terms_acceptance_required`'s description.
+  Web: the sign-up link's page and the sign-in's resume pass the tick from the shared step (`signupApi.createOrganisation`,
+  `join`, `checkout` gained `acceptTerms`); the line above the box in a sign-up's step is a new message
+  `signup.step.termsSignup` (six languages; the in-app dialog keeps `termsAgain`); the mock API asks when
+  `signupTermsRequired` is set. No forced re-acceptance at sign-in (a lawyer decision): lawyer brief F-6 and section 7
+  question 14 now list the logins still without an acceptance and ask (a) prompt at next sign-in, (b) prompt everyone
+  when the version changes, (c) whether an Administrator creating a user accepts for them.
+- **Found (2):** no guide picture shows a screen 0.8.5/0.8.6 changed: guides 12 and 22 have no screenshots, the
+  `shoot.mjs` stages accept the invitation through the API (never the accept-invitation page), and no stage opens the
+  Create an organisation dialog, Locations or the New asset form (the demo seed has no main site). Nothing retaken.
+  Guide 22's text gained the sign-up step's box; the customer changelog has a 0.8.7 line.
+- **Found (3):** the mock Playwright suite had one failure from B.127: `e2e/prices.spec.ts` typed into the exception's
+  country as a text field; it is now the `CountrySelect` picker (fill `ch`, choose "Switzerland (CH)"). Nothing else
+  failed; no S3/ClamAV failure.
+- **Verification:** api e2e on a fresh PostgreSQL 18 (own stack `atleft`, ports 477xx, `E2E_MAX_WORKERS=3`) with
+  MinIO and ClamAV as CI sets them (`S3_ENDPOINT`, `CLAMD_HOST`, `CLAMD_PORT`): direct **1488 of 1488** in 137 files,
+  no skips (the variants: attachments local+ClamAV 31, S3 (MinIO)+ClamAV 31, pending pictures S3 7, purge S3 9,
+  storage S3 3, custody direct/s3/clamd 12, all passed); through PgBouncer (`ISOLATION_MODE=pooled`, `POOLED_ONE_URL`)
+  1484 of 1488 on the full run, the 4 a 30 s timeout in `custody` and `accessories` while the Playwright suite ran on
+  the same machine, both files 73 of 73 (with `signup`) on a rerun. The new e2e test in `test/signup/signup.e2e.test.ts`
+  (a request without an acceptance: the step asks, Free create and paid checkout without the field are `422` and
+  nothing is created or recorded, with it the login has the version in force, the time now, `accepted` in the audit
+  entry and on the request; a request of older texts asks and a paid plan with the tick is created; joining refuses
+  without the tick and leaves the invitation pending, then joins; a request of the texts in force is not asked).
+  Web mock Playwright **1269 of 1269** (1268 on the full run plus `prices.spec.ts` after the fix); website Playwright
+  66 of 66; docs site Playwright 38 of 38 (both rebuilt). api unit 1291, web unit 1702 (169 files, one new test:
+  the sign-up step's box required, focus, axe, then created); typecheck (api, web), lint (api, web), i18n and RTL
+  checks, Prettier, contract regenerated with no further difference, `gen-api-md --check`, `gen-dev-docs --check`,
+  UI-API parity. No migration.
+
+### B.132 Stripe for customers outside India, built against a fake Stripe server - 2026-12-18 (unreleased, in 0.8.7)
+
+- **Asked:** add Stripe as a payment provider without a Stripe account, the way Paddle was built (B.116). The founder's
+  decisions (2026-12-18): Stripe only for customers outside India (never offered in India, enforced in routing like
+  Paddle); next to Paddle, the operator chooses per country or currency, or offers both and the customer picks; USD, EUR,
+  GBP and other non-INR currencies, never INR (no RBI e-mandate); the account is Stripe India (by invitation, export
+  payments) or an entity abroad; **our invoice is the legal one for every Stripe payment**, our credit note for every
+  refund. ED-99, INTERNATIONAL-PLAN 2.4, payments.md section 12.
+- **Built:** the provider kind `stripe` (`billing/adapters/stripe.ts`, `billing/stripe/stripe-api.ts`: form-encoded,
+  API version pinned to 2024-06-20, an `Idempotency-Key` on every POST, no `stripe` npm package;
+  `billing/stripe/signatures.ts`: `Stripe-Signature` t/v1 HMAC-SHA256, several v1 accepted, 300 s tolerance). The
+  credentials (publishable key, secret or restricted key, webhook signing secret) are stored encrypted like every
+  provider's; a test key with a live key (or the other way) is refused. Test connection reads the account (country,
+  default currency) and creates or finds the Starter and Pro products (tax code for SaaS). The checkout is a Stripe
+  Checkout Session in subscription mode at our price (`price_data`), the browser goes to Stripe and comes back to Plan
+  and billing; Stripe Billing renews and retries; our subscription follows its signed webhooks (`checkout.session.completed`,
+  `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated/deleted`, `charge.refunded`,
+  `refund.updated`): renewal, past due -> grace -> Free, cancellation (at the period end, and resumed), plan change (same
+  interval: Stripe prorates; monthly <-> yearly: a new checkout), refunds from the operator console. Events are
+  idempotent (the event id) and order-safe (state read back from Stripe). Routing: `ABROAD_ONLY_KINDS` (Paddle, Stripe)
+  are never chosen for India and `startCheckout` refuses an Indian country, IP, card or INR; a payment with an Indian
+  card is refunded. **Invoices:** our invoice for the first payment and every renewal (our series, the customer's
+  language and currency, an export of services, place of supply outside India, SAC 998314), under LUT by default;
+  `BILLING_EXPORT_UNDER_LUT=false` issues it with IGST included in the price instead (the accountant confirms which);
+  Stripe Tax (optional, per provider) is shown apart on our invoice as the foreign tax Stripe collected, and our
+  credit notes carry the share refunded. Stripe's own invoices stay internal (described as "payment record only").
+  Migration **0990** (`foreign_tax` on invoices and credit notes). Contract through `gen.mjs` (the `stripe` kind, its
+  settings, `renewed_by`, `foreign_tax`). Web: the console's add, edit and details for Stripe (mode line, Stripe Tax),
+  Plan and billing (Stripe's checkout by redirect, the renewal and tax notes, the foreign tax on an invoice), six
+  languages, the mock API. `scripts/stripe-live-test.mjs` checks a real test-mode account (test keys only).
+- **Verification:** a new api e2e file `test/billing/stripe.e2e.test.ts` (12 tests against
+  `test/support/fake-stripe.ts`: the console and Test connection, the checkout to active with our invoice, the page's
+  confirmation and another organisation's refusal, out-of-order and replayed events, a renewal with our second invoice
+  and our scheduler not charging it, failed -> grace -> Free, cancel and resume, plan change, partial and full refunds
+  with credit notes, Stripe Tax on our invoice and credit note, signature failures, the India refusals) and a unit file
+  `src/billing/stripe/stripe.test.ts` (13); web unit tests for the console (`payment-providers-screen.test.tsx`) and
+  Plan and billing (`plan-screen.test.tsx`, 4 new). The full api e2e suite on a fresh PostgreSQL 16 (own stack
+  `atstripe`, `E2E_MAX_WORKERS=3`): direct 1418 of 1418 and through PgBouncer (pooled mode, `POOLED_ONE_URL`) 1418 of
+  1418, no skips; the first full run caught a Paddle regression (Paddle keeps our first payment's reference in every
+  renewal's custom data, which the new first-invoice path read) and two payments tests that expected Stripe not to be
+  built: fixed, then both runs above. api unit 1304, web unit 1706 (a first run under the e2e load had two timeouts,
+  the rerun all passing); typecheck (api, web), lint (api, web), Prettier, migrate twice (0990 then nothing),
+  `schema:lint` 0 violations and the role audit, the contract regenerated with no difference, `gen-api-md --check`,
+  `gen-dev-docs --check`, UI-API parity, i18n and RTL checks. Not run: Playwright, a real Stripe account.
+- **Not verifiable without a Stripe account:** the real API's answers against our fake (checked by the live script once
+  the founder has test keys), Stripe India's acceptance of the account for export payments, Stripe Tax's registrations
+  and amounts, Stripe's emails and hosted invoice page settings (FOUNDER-TODO lists what to turn off), the payout and
+  e-BRC side. Stripe's Managed Payments (Stripe as the seller) was researched, not built (ED-99).
 
 ## C. Open items
 

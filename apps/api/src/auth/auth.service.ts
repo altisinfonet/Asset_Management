@@ -1185,26 +1185,6 @@ export class AuthService {
   }
 
   /**
-   * Self-service sign-up (M6-TOPS-01, ED-78): the new organisation's owner was bootstrapped as an invited
-   * administrator; this accepts that invitation at once with the password chosen (and already checked and hashed)
-   * when signing up, and signs the person in. The same path as an accepted invitation.
-   */
-  async acceptSignupInvitation(
-    input: { token: string; passwordHash: string; displayName: string },
-    client: ClientInfo,
-  ): Promise<AuthResult<LoginResponseDto>> {
-    const d = await this.resolveInvitation(input.token, client);
-    return (await this.completeInvitation(
-      d,
-      input.passwordHash,
-      input.displayName,
-      client,
-      'signup',
-      true,
-    ))!;
-  }
-
-  /**
    * ED-78 (2026-12-09): an invitation accepted for a person whose email is already proven, without its link: a
    * verified sign-up joining an organisation that invited them, a signed-in person's new organisation (its owner
    * invitation) or an invitation they join from the app. By the owner invitation's token of a bootstrap, or by
@@ -1222,8 +1202,9 @@ export class AuthService {
      * 0.8.5 (lawyer brief F-6): the Terms of Service and Privacy policy the sign-up accepted (copied to the login).
      * 0.8.6 (AUDIT B.129): a signed-in person's new login gets theirs with `source` (`carried`: an earlier acceptance
      * of the current version copied with its own time; `accepted`: ticked now), kept in the audit entry.
+     * 0.8.7 (AUDIT B.131): required, so no proven acceptance makes a login without one.
      */
-    terms?: TermsRecord | null,
+    terms: TermsRecord,
     /** ED-98: a sign-up made with Google or Microsoft: the new login is linked to that identity. */
     federated?: FederatedLink | null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
@@ -1252,7 +1233,7 @@ export class AuthService {
       client,
       'signup',
       signIn,
-      terms ?? null,
+      terms,
       federated ?? null,
     );
   }

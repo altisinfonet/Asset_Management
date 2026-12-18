@@ -44,10 +44,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.7) - Sign in with Google and Sign in with Microsoft
+## Unreleased (in 0.8.7)
 
 ### Added
 
+- **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132,
+  INTERNATIONAL-PLAN 2.4; built without a Stripe account against a fake Stripe server): the provider kind `stripe` in
+  the operator console (publishable key, secret or restricted key, webhook signing secret, encrypted; Stripe Tax on or
+  off; USD, EUR, GBP and the other non-INR currencies, never INR). Test connection reads the account (country, default
+  currency) and prepares the Starter and Pro products. The checkout is a Stripe Checkout Session (subscription mode)
+  at our price list's price the browser goes to and comes back from; Stripe Billing renews and retries; our
+  subscription follows Stripe's signed webhooks (renewals, past due -> grace -> Free, cancellation, plan changes).
+  **We are the seller: every Stripe payment gets our own invoice** (our series, an export of services, the customer's
+  language and currency) and every refund our credit note; with Stripe Tax on, the tax Stripe added is shown apart on
+  our invoice. Never offered to, and refused for, a customer the evidence places in India; an Indian card is refunded.
+  Paddle and Stripe can be offered side by side (the customer chooses in Pay with). The opt-in test-mode check
+  `apps/api/scripts/stripe-live-test.mjs`. Migration **0990** (`billing_invoice.foreign_tax_amount`,
+  `foreign_tax_label`; numbered 0990 so a parallel branch can add one after 0960).
+- **`BILLING_EXPORT_UNDER_LUT`** (default true): an export of services without a Letter of Undertaking (false) is
+  invoiced with IGST taken out of the price paid, for the refund claim; the accountant confirms which (ED-99).
 - **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; M4-SHA-01, launch checklist P6): OpenID
   Connect's authorization code flow with PKCE (`S256`), `state` and `nonce` in a sealed, one-use, 10-minute cookie
   (`__Host-at_oidc`); the ID token checked on the server (RS256 only, the provider's JWKS cached an hour and fetched
@@ -77,10 +92,29 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 - **Tests:** a stand-in OpenID provider (`apps/api/test/support/fake-oidc.ts`: keys made at run time, its own JWKS,
   Google-style and Microsoft-style issuers) and the e2e suite `test/auth/federated-signin.e2e.test.ts`.
 
+### Changed
+
+- The adapter interface's `merchantOfRecord` is now `externalBilling` (Paddle and Stripe); the subscription answers
+  `renewed_by` (`paddle`, `stripe` or null) next to `merchant_of_record` (Paddle only).
+
+### Fixed
+
+- **A sign-up started before 0.8.5 no longer creates or joins an organisation without the Terms** (lawyer brief F-6,
+  AUDIT B.131): a sign-up's second step (`POST /v1/signup/organisation`, `/join`, `/checkout`) uses the request's
+  acceptance only when it is of the texts in force (`LEGAL_TERMS_VERSION`); a request without one (from before 0.8.5)
+  or of older texts asks for the box (`terms_acceptance_required` in the step) and needs `accept_terms: true`, else
+  `422` at `/accept_terms` before anything is created, paid for or used up. The tick is recorded on the request and on
+  the login (`terms_source: accepted` in the audit entry). The web's **Create your organisation** page (the email's
+  link and the sign-in's resume) shows the shared box with its own line (six languages). The unused
+  `AuthService.acceptSignupInvitation` (it made a login without an acceptance) is removed, and
+  `acceptProvenInvitation` now requires the acceptance.
+
 ### Not included
 
 - The phone app keeps email and password (Google and Microsoft there need `expo-auth-session`, not a dependency yet).
 - An organisation's "only sign in with Google / Microsoft" rule; the operator-console form for the provider keys.
+
+---
 
 ## 0.8.6 - 2026-12-18 - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
 

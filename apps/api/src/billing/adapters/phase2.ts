@@ -1,18 +1,11 @@
 import type { ProviderKind } from './adapter.js';
 
 /**
- * Phase 2 (ED-85): Stripe, Cashfree and PayU (PayU built: `payu.ts`). Each becomes a class implementing `PaymentProviderAdapter`
- * (adapter.ts) next to `razorpay.ts`, registered in `ProviderRegistry.build` (providers.service.ts), with its
- * credential fields in `CREDENTIAL_FIELDS` below, its webhook signature in `parseWebhook`, and its fixtures-based unit
- * tests (no network in CI). Until then the operator console lists them as "Coming soon" and adding one answers
- * `422 provider-not-available`.
- *
- * Built: Cashfree (`cashfree.ts`, 0.7.1).
- *
- * TODO(phase 2, Stripe): SetupIntent / PaymentIntent with `setup_future_usage: off_session` for the mandate (India:
- *   Stripe's e-mandate support for Indian cards), charges as off-session PaymentIntents, webhook `Stripe-Signature`
- *   (timestamped HMAC-SHA256), refunds; keys `pk_...` (public) and `sk_...` / `whsec_...` (secret).
- * Cashfree and PayU: built (`cashfree.ts`, `payu.ts`).
+ * Phase 2 of ED-85 is complete: Cashfree and PayU (0.7.1), Paddle (0.8.4, ED-89) and Stripe (0.8.7, ED-99:
+ * `stripe.ts`, Stripe Billing with Stripe Checkout; Stripe runs the subscription, we invoice). Each kind is a class
+ * implementing `PaymentProviderAdapter` (adapter.ts), registered in `buildAdapter` (providers.service.ts), with its
+ * credential fields in `CREDENTIAL_FIELDS` below, its webhook signature in `parseWebhook`, and its unit tests (no
+ * network in CI). A kind not built would be listed as "Coming soon" (adding one answers `422 provider-not-available`).
  */
 
 /** The credential fields an operator enters per kind: the public key id's label and the secret fields. */
@@ -27,12 +20,14 @@ export const CREDENTIAL_FIELDS: Record<
     built: true,
   },
   fake: { keyId: null, keyIdPattern: null, secrets: ['webhook_secret'], built: true },
-  // TODO(phase 2): the real fields of each
+  // Stripe (ED-99, `stripe.ts`): the PUBLISHABLE key is public (`pk_test_...` / `pk_live_...`: it says the mode); the
+  // secret key (`sk_...`, or a restricted key `rk_...` with only the permissions we use) and the webhook endpoint's
+  // signing secret (`whsec_...`) are secrets (https://docs.stripe.com/keys, /webhooks#verify-events).
   stripe: {
     keyId: 'Publishable key',
-    keyIdPattern: /^pk_(test|live)_[A-Za-z0-9]{8,120}$/,
+    keyIdPattern: /^pk_(test|live)_[A-Za-z0-9]{8,200}$/,
     secrets: ['secret_key', 'webhook_secret'],
-    built: false,
+    built: true,
   },
   // Cashfree signs its webhooks with the secret key (no separate webhook secret); the mode is the operator's choice
   // (a sandbox app id starts with TEST)
@@ -73,6 +68,8 @@ export function modeOfKeyId(kind: ProviderKind, keyId: string | null): 'test' | 
   if (kind === 'cashfree' && keyId?.startsWith('TEST')) return 'test';
   // ED-89: Paddle's client-side token says its environment (`test_` sandbox, `live_` production)
   if (kind === 'paddle' && keyId) return keyId.startsWith('live_') ? 'live' : 'test';
+  // ED-99: Stripe's publishable key says its mode (`pk_live_` / `pk_test_`)
+  if (kind === 'stripe' && keyId) return keyId.startsWith('pk_live_') ? 'live' : 'test';
   if (kind === 'fake') return 'test';
   return null;
 }

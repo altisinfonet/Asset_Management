@@ -306,6 +306,25 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   **Refund...** of a Paddle payment creates a Paddle **adjustment**: it shows `pending` until Paddle approves it
   (usually within minutes; the sandbox every ten minutes), then `processed` (or `failed` if Paddle rejected it), and
   Paddle issues the credit note (no CN/... of ours). The dashboard set-up step by step is in payments.md section 11.
+- **Stripe** (since 0.8.7, ED-99; [payments.md section 12](payments.md#12-stripe-for-customers-outside-india-087-ed-99)):
+  for customers **outside India** only. Stripe Billing renews and retries the subscription (nothing is charged by our
+  renewals), but **we stay the seller**: every Stripe payment gets our invoice (an export of services) and every refund
+  our credit note. **Add provider > Stripe**: the **Publishable key** (public; `pk_test_...` test mode, `pk_live_...`
+  live: the mode follows from it), the **Secret key** (`sk_...`, or better a restricted key `rk_...` with the
+  permissions the field's hint lists) and the **Signing secret** of the webhook endpoint you add in the Stripe
+  Dashboard (Developers > Webhooks) with the webhook URL shown here. **Stripe Tax** (off by default): on, Stripe adds the
+  customer's local VAT or sales tax where the Stripe account is registered for it, and our invoice shows it apart; turn
+  it on only after the accountant has decided where the company registers (we file those taxes, not Stripe).
+  **Test connection** reads the account (its country and default currency appear on the row) and prepares the two
+  products (Starter, Pro) once. **Currencies accepted**: USD, EUR and GBP when you tick nothing, the other non-INR
+  currencies of the Prices page, never INR. **Paddle or Stripe?** Offer **Paddle** where you do not want to handle the
+  customer's tax (Paddle sells and files it); **Stripe** where we are happy to be the seller (our invoice, Stripe Tax
+  optional); a rule may offer both for a country and currency, and the customer then chooses in **Pay with** (Paddle
+  first). Stripe is never offered in India, whatever the rules say: a customer whose billing country, connection or
+  last card says India is refused before paying, and a payment with a card issued in India is refunded. **Refund...**
+  of a Stripe payment refunds the card through Stripe (`pending` until Stripe confirms, then `processed` or `failed`)
+  and issues our credit note at once. Turn off Stripe's own invoice and receipt emails in its Dashboard (payments.md
+  section 12): our invoice is the only one.
 
 ## 6d. Prices (0.8.0, ED-88)
 

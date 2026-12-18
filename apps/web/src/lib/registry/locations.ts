@@ -141,6 +141,14 @@ export function ancestorNames(locations: readonly Location[], location: Location
     .join(' > ');
 }
 
+/**
+ * 0.8.6 (B.127): the organisation's main site (head office) among the locations the reader can see, or undefined:
+ * a new asset starts there. Never an archived one (the API clears the mark when it archives).
+ */
+export function mainSiteOf(locations: readonly Location[] | undefined): Location | undefined {
+  return locations?.find((l) => l.is_main_site === true && !l.archived_at);
+}
+
 /** Where a location of this kind is allowed to be put (any kind may sit under any other: no rule). */
 export function canBeParentOf(
   locations: readonly Location[],

@@ -118,6 +118,7 @@ export class LocationsService extends RegistryBase {
             : {},
           query.kind?.length ? { kind: { in: query.kind } } : {},
           query.company_id ? { company_id: query.company_id } : {},
+          query.main_site !== undefined ? { is_main_site: query.main_site } : {},
         ],
       };
       const page = await listPage({
@@ -131,6 +132,7 @@ export class LocationsService extends RegistryBase {
           descendants_of: query.descendants_of,
           kind: query.kind,
           company_id: query.company_id,
+          main_site: query.main_site,
         },
         fetch: ({ take, orderBy, where }) =>
           trx.location.findMany({
@@ -215,10 +217,12 @@ export class LocationsService extends RegistryBase {
           : await trx.company.findFirst({ where: { is_default: true } });
         if (!company) errors.push(invalidRef('/company_id', 'No such company.'));
         if (errors.length > 0) throw problem.validation(errors);
+        const newId = uuidv7();
+        if (body.is_main_site) await this.takeMainSite(trx, auth, newId);
 
         const row = await trx.location.create({
           data: {
-            id: uuidv7(),
+            id: newId,
             tenant_id: auth.tenantId,
             company_id: company!.id,
             parent_id: body.parent_id ?? null,
@@ -229,6 +233,7 @@ export class LocationsService extends RegistryBase {
             latitude: body.latitude ?? null,
             longitude: body.longitude ?? null,
             notes: body.notes ?? null,
+            is_main_site: body.is_main_site ?? false,
             created_by: auth.userId,
           },
         });
@@ -318,6 +323,7 @@ export class LocationsService extends RegistryBase {
         if (body.latitude !== undefined) set('latitude', body.latitude);
         if (body.longitude !== undefined) set('longitude', body.longitude);
         if (body.notes !== undefined) set('notes', body.notes);
+        if (body.is_main_site !== undefined) set('is_main_site', body.is_main_site);
         if ('address' in changes) changes.address = dbJson(changes.address);
         const unchanged = Object.keys(changes).length === 0;
         if (unchanged) {
@@ -325,6 +331,9 @@ export class LocationsService extends RegistryBase {
           return { data: locationDto(row, counts(id)), version: row.version };
         }
 
+        // 0.8.6 (B.127): one main site per organisation; the previous one loses the mark first
+        if (changes.is_main_site === true) await this.takeMainSite(trx, auth, id);
+        else if ('is_main_site' in changes && isLocationScoped()) throw mainSiteForbidden();
         const result = await trx.location.updateMany({
           where: { id, version: row.version },
           data: { ...changes, updated_by: auth.userId },
@@ -383,7 +392,8 @@ export class LocationsService extends RegistryBase {
       }
       const result = await trx.location.updateMany({
         where: { id, version: row.version },
-        data: { archived_at: new Date(), updated_by: auth.userId },
+        // 0.8.6 (B.127): an archived location is never the main site (the organisation then has none)
+        data: { archived_at: new Date(), is_main_site: false, updated_by: auth.userId },
       });
       if (result.count === 0) {
         return stalePrecondition(() => trx.location.findUnique({ where: { id } }), 'Location');
@@ -408,6 +418,36 @@ export class LocationsService extends RegistryBase {
     return (await locationInScope(trx, id)) ? trx.location.findUnique({ where: { id } }) : null;
   }
 
+  /**
+   * 0.8.6 (B.127): makes room for a new main site: the organisation-wide mark is refused to a location-scoped
+   * principal (it changes every member's default), the setters of one tenant run one after the other (advisory lock),
+   * and the current main site (other than `id`) loses the mark, audited as an update of that location. The partial
+   * unique index `location_one_main_site_uq` (migration 0960) holds the rule in the database.
+   */
+  private async takeMainSite(trx: Tx, auth: AuthContext, id: string): Promise<void> {
+    if (isLocationScoped()) throw mainSiteForbidden();
+    await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`location-main-site:${auth.tenantId}`}, 0))`;
+    const current = await trx.location.findFirst({
+      where: { is_main_site: true, NOT: { id } },
+    });
+    if (!current) return;
+    await trx.location.update({
+      where: { id: current.id },
+      data: { is_main_site: false, updated_by: auth.userId },
+    });
+    const after = (await trx.location.findUnique({ where: { id: current.id } }))!;
+    await this.record(trx, {
+      entity: 'location',
+      verb: 'updated',
+      id: current.id,
+      version: after.version,
+      before: auditView(locationDto(current)),
+      after: auditView(locationDto(after)),
+      meta: { main_site_moved_to: id },
+      refs: { parentId: after.parent_id },
+    });
+  }
+
   private async lockTree(trx: Tx, tenantId: string): Promise<void> {
     await trx.$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`location-tree:${tenantId}`}, 0))`;
   }
@@ -425,6 +465,10 @@ const depthError = (max: number) => ({
   message: `locations can be nested at most ${max + 1} levels deep`,
   code: 'too-deep',
 });
+
+/** 0.8.6 (B.127): the main site is organisation-wide; a location-scoped principal cannot move it. */
+const mainSiteForbidden = () =>
+  problem.forbidden('Only a user who is not limited to some locations can change the main site.');
 
 /** M2-LOC-03 (ED-26): a scoped principal works below its scope roots, never at the top level. */
 const scopedParentRequired: FieldError = {

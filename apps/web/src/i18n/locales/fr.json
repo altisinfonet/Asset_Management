@@ -756,6 +756,7 @@
   "assetForm": {
     "newTitle": "Nouvel équipement",
     "editTitle": "Modifier l'équipement",
+    "mainSiteHint": "Le site principal, {name}, est proposé par défaut. Changez-le si l’équipement se trouve ailleurs.",
     "cloneTitle": "Cloner l'équipement",
     "basics": "Informations de base",
     "purchase": "Achat",
@@ -1281,6 +1282,7 @@
     "updated": "Emplacement « {name} » enregistré.",
     "moved": "« {name} » déplacé.",
     "archived": "Emplacement archivé.",
+    "mainSite": "Site principal",
     "kinds": {
       "site": "Site",
       "building": "Bâtiment",
@@ -1326,7 +1328,8 @@
       "postalCode": "Code postal",
       "country": "Pays",
       "countryHint": "Deux lettres, par exemple US.",
-      "countryInvalid": "Utilisez le code pays à deux lettres, par exemple US ou NO."
+      "countryInvalid": "Utilisez le code pays à deux lettres, par exemple US ou NO.",
+      "mainSite": "Site principal (siège) : les nouveaux équipements y sont placés par défaut"
     },
     "moveForm": {
       "title": "Déplacer {name}",

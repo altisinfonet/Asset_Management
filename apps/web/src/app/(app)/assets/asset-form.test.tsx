@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetsApi } from '@/lib/registry/api';
 import { MOCK_ACCOUNTS } from '@/mocks/fixtures';
 import { uid } from '@/mocks/registry-fixtures';
+import { mutateRegistry } from '@/mocks/registry-state';
 import { expectNoA11yViolations } from '@/test/axe';
 import { resetRouter, router } from '@/test/navigation';
 import { renderApp, seedSession } from '@/test/render';
@@ -92,6 +93,24 @@ describe('AssetFormScreen (create)', () => {
     const created = (await assetsApi.get(id)).value;
     expect(created.department_id).toBe(uid('department', 3));
     expect(created.location_id).toBeNull();
+  });
+
+  it('a new asset starts at the main site (0.8.6); the field can still be cleared', async () => {
+    mutateRegistry((d) => {
+      d.locations.find((l) => l.id === uid('location', 2))!.is_main_site = true;
+    });
+    const user = userEvent.setup();
+    renderApp(<AssetFormScreen kind="new" />);
+    await pick(/^Category/, 'Projector');
+    expect(
+      await screen.findByText(
+        'Starts at the main site, Main building. Change it if the asset is somewhere else.',
+      ),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    const id = new URL(String(router.push.mock.calls[0]![0]), 'http://x').searchParams.get('id')!;
+    expect((await assetsApi.get(id)).value.location_id).toBe(uid('location', 2));
   });
 
   it('saves a depreciation period and a residual value, refusing one above the cost (M5-RPT-04)', async () => {

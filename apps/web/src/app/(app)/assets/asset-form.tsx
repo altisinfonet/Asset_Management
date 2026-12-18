@@ -42,7 +42,8 @@ import {
   type PhotoChoice,
 } from '@/lib/registry/asset-form';
 import { describeProblem, emptyRaw, type RawValue } from '@/lib/registry/custom-fields';
-import type { Lookups } from '@/lib/registry/queries';
+import { mainSiteOf } from '@/lib/registry/locations';
+import { type Lookups, useLocations } from '@/lib/registry/queries';
 import type { Asset, Versioned } from '@/lib/registry/types';
 import { routes } from '@/lib/routes';
 import { uiErrorText } from '@/lib/error-text';
@@ -117,6 +118,18 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
       setState((s) => ({ ...s, status_id: defaultStatus }));
     }
   }, [mode, defaultStatus, state.status_id]);
+
+  // 0.8.6 (B.127): a new asset starts at the organisation's main site (head office), once, when there is one the
+  // user can see; a cleared or changed field is left alone (the API itself never fills a location in)
+  const locationList = useLocations();
+  const mainSite = mode === 'create' ? mainSiteOf(locationList.data) : undefined;
+  const [mainSiteOffered, setMainSiteOffered] = useState(false);
+  useEffect(() => {
+    if (!mainSite || mainSiteOffered) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- adopt the default once known
+    setMainSiteOffered(true);
+    setState((s) => (s.location_id ? s : { ...s, location_id: mainSite.id }));
+  }, [mainSite, mainSiteOffered]);
 
   const fields = lookups.fieldsFor(state.category_id);
   /** The currency of the cost and the residual value (an asset keeps the one it was bought in). */
@@ -609,7 +622,13 @@ export function AssetForm({ mode, lookups, source }: AssetFormProps) {
           <Field
             label={t('assetForm.location')}
             required={!!locationScope}
-            hint={locationScope ? t('locationScope.requiredHint') : undefined}
+            hint={
+              mainSite && state.location_id === mainSite.id
+                ? t('assetForm.mainSiteHint', { name: mainSite.name })
+                : locationScope
+                  ? t('locationScope.requiredHint')
+                  : undefined
+            }
             error={errors.location_id || undefined}
           >
             {(c) => (

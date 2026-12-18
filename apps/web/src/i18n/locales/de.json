@@ -728,6 +728,7 @@
   "assetForm": {
     "newTitle": "Neues Asset",
     "editTitle": "Asset bearbeiten",
+    "mainSiteHint": "Vorbelegt mit dem Hauptstandort {name}. Ändern Sie ihn, wenn das Asset woanders ist.",
     "cloneTitle": "Asset duplizieren",
     "basics": "Grunddaten",
     "purchase": "Kauf",
@@ -1242,6 +1243,7 @@
     "updated": "Standort „{name}“ gespeichert.",
     "moved": "„{name}“ verschoben.",
     "archived": "Standort archiviert.",
+    "mainSite": "Hauptstandort",
     "kinds": {
       "site": "Standort",
       "building": "Gebäude",
@@ -1286,7 +1288,8 @@
       "postalCode": "Postleitzahl",
       "country": "Land",
       "countryHint": "Zwei Buchstaben, z. B. DE.",
-      "countryInvalid": "Verwenden Sie den zweistelligen Ländercode, z. B. DE oder AT."
+      "countryInvalid": "Verwenden Sie den zweistelligen Ländercode, z. B. DE oder AT.",
+      "mainSite": "Hauptstandort (Zentrale): neue Assets beginnen hier"
     },
     "moveForm": {
       "title": "{name} verschieben",

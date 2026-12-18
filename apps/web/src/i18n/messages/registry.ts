@@ -183,6 +183,8 @@ export const registryMessages = {
   assetForm: {
     newTitle: 'New asset',
     editTitle: 'Edit asset',
+    /** 0.8.6 (B.127): the location field of a new asset starts at the main site. */
+    mainSiteHint: 'Starts at the main site, {name}. Change it if the asset is somewhere else.',
     cloneTitle: 'Clone asset',
     basics: 'Basics',
     purchase: 'Purchase',

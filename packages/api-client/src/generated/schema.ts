@@ -3327,7 +3327,7 @@ export interface paths {
         put?: never;
         /**
          * Create location
-         * @description Creates a location under `parent_id` (a root when null). The name must be unique among the live children of the same parent (409 `conflict`, pointer `/name`); the hierarchy is at most ten levels deep (422, pointer `/parent_id`). Requires permission `location:manage`.
+         * @description Creates a location under `parent_id` (a root when null). The name must be unique among the live children of the same parent (409 `conflict`, pointer `/name`); the hierarchy is at most ten levels deep (422, pointer `/parent_id`). `is_main_site: true` makes it the organisation's main site (0.8.6). Requires permission `location:manage`.
          */
         post: operations["createLocation"];
         delete?: never;
@@ -3352,14 +3352,14 @@ export interface paths {
         post?: never;
         /**
          * Archive location
-         * @description Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Requires permission `location:manage`.
+         * @description Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Archiving the main site clears the mark (0.8.6): the organisation has no main site until one is chosen. Requires permission `location:manage`.
          */
         delete: operations["archiveLocation"];
         options?: never;
         head?: never;
         /**
          * Update location
-         * @description Merge semantics. Changing `parent_id` **moves the whole subtree** (every descendant's `ancestor_ids` and `depth` are rewritten in the same transaction). Moving a location under itself or one of its descendants is 422 (pointer `/parent_id`, code `cycle`), as is exceeding the depth limit or an archived parent. Requires permission `location:manage`.
+         * @description Merge semantics. Changing `parent_id` **moves the whole subtree** (every descendant's `ancestor_ids` and `depth` are rewritten in the same transaction). Moving a location under itself or one of its descendants is 422 (pointer `/parent_id`, code `cycle`), as is exceeding the depth limit or an archived parent. `is_main_site` sets or clears the organisation's main site (0.8.6; one per organisation: the previous one loses the mark). Requires permission `location:manage`.
          */
         patch: operations["updateLocation"];
         trace?: never;
@@ -7036,6 +7036,11 @@ export interface components {
             latitude?: number | null;
             longitude?: number | null;
             notes?: string | null;
+            /**
+             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.
+             * @default false
+             */
+            is_main_site?: boolean;
             /** @description Distance from the root (a root has depth 0). The hierarchy is limited to depth 9, i.e. ten levels. */
             readonly depth?: number;
             /** @description Root..self. */
@@ -7069,6 +7074,11 @@ export interface components {
             latitude?: number | null;
             longitude?: number | null;
             notes?: string | null;
+            /**
+             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.
+             * @default false
+             */
+            is_main_site?: boolean;
         };
         /** @description Partial update (RFC 7396 merge semantics): omitted fields are unchanged, `null` clears a nullable field. */
         LocationUpdate: {
@@ -7093,6 +7103,11 @@ export interface components {
             latitude?: number | null;
             longitude?: number | null;
             notes?: string | null;
+            /**
+             * @description 0.8.6: the organisation's **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.
+             * @default false
+             */
+            is_main_site?: boolean;
         };
         LocationList: {
             data: components["schemas"]["Location"][];
@@ -34720,6 +34735,8 @@ export interface operations {
                 kind?: ("site" | "building" | "floor" | "room" | "storage" | "vehicle" | "other")[];
                 /** @description Filter by company. */
                 company_id?: string;
+                /** @description 0.8.6: `true` answers only the main site (at most one location; none when the organisation has not chosen one or it is outside the caller's location scope), `false` every other location. */
+                main_site?: boolean;
                 /** @description Comma-separated sort keys, `-` prefix = descending. Allowed: name, depth, created_at. A unique tiebreaker (`id`) is always appended. */
                 sort?: ("name" | "-name" | "depth" | "-depth" | "created_at" | "-created_at")[];
             };
@@ -34763,6 +34780,7 @@ export interface operations {
                      *           "latitude": 52.0907,
                      *           "longitude": 5.1214,
                      *           "notes": "Bought with the 2026 laptop refresh.",
+                     *           "is_main_site": false,
                      *           "depth": 1,
                      *           "ancestor_ids": [
                      *             "0193c1a0-e7c9-7c16-8966-45e555e44283"
@@ -34849,6 +34867,7 @@ export interface operations {
                      *       "latitude": 52.0907,
                      *       "longitude": 5.1214,
                      *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "is_main_site": false,
                      *       "depth": 1,
                      *       "ancestor_ids": [
                      *         "0193c1a0-e7c9-7c16-8966-45e555e44283"
@@ -34915,6 +34934,7 @@ export interface operations {
                      *       "latitude": 52.0907,
                      *       "longitude": 5.1214,
                      *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "is_main_site": false,
                      *       "depth": 1,
                      *       "ancestor_ids": [
                      *         "0193c1a0-e7c9-7c16-8966-45e555e44283"
@@ -35038,6 +35058,7 @@ export interface operations {
                      *       "latitude": 52.0907,
                      *       "longitude": 5.1214,
                      *       "notes": "Bought with the 2026 laptop refresh.",
+                     *       "is_main_site": false,
                      *       "depth": 1,
                      *       "ancestor_ids": [
                      *         "0193c1a0-e7c9-7c16-8966-45e555e44283"

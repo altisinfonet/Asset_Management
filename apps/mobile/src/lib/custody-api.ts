@@ -165,6 +165,22 @@ export async function searchLocations(api: TypedClient, q: string): Promise<Choi
   return (data?.data ?? []).map((l) => ({ id: l.id, label: l.name, detail: l.code ?? null }));
 }
 
+/**
+ * 0.8.6 (B.127): the organisation's main site (head office), where a new asset starts; null when there is none,
+ * it is outside the user's locations, or the request fails (the field then simply starts empty).
+ */
+export async function mainSite(api: TypedClient): Promise<Choice | null> {
+  try {
+    const { data } = await api.GET('/v1/locations', {
+      params: { query: { main_site: true, limit: 1 } as never },
+    });
+    const l = data?.data?.[0];
+    return l ? { id: l.id, label: l.name, detail: l.code ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Assets matching `q` (tag, name, serial), for a check-out to another asset. */
 export async function searchAssets(
   api: TypedClient,

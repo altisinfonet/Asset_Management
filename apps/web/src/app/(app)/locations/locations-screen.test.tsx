@@ -119,6 +119,50 @@ describe('LocationsScreen', () => {
     expect(saved.data[0].address).toMatchObject({ city: 'Oslo', line2: 'Wing B', country: 'NO' });
   });
 
+  it('the main site (0.8.6): set in the edit form, a badge in the tree and the details; one per organisation', async () => {
+    const user = userEvent.setup();
+    const { container } = renderApp(<LocationsScreen />);
+    await user.click(within(await tree()).getByRole('treeitem', { name: /^Riverside Elementary/ }));
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Edit Riverside Elementary' });
+    const box = within(dialog).getByRole('checkbox', { name: /^Main site \(head office\)/ });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Location "Riverside Elementary" saved.')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('treeitem', { name: /^Riverside Elementary/ })).getByTestId(
+          'main-site-badge',
+        ),
+      ).toHaveTextContent('Main site'),
+    );
+    await expectNoA11yViolations(container);
+
+    // choosing another location moves the mark (the details list the sublocations as buttons)
+    await user.click(await screen.findByRole('button', { name: 'Main building' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('location-name')).toHaveTextContent('Main building'),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    dialog = await screen.findByRole('dialog', { name: 'Edit Main building' });
+    await user.click(within(dialog).getByRole('checkbox', { name: /^Main site/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Location "Main building" saved.')).toBeVisible();
+    await waitFor(async () => {
+      const main = await (await fetch('/v1/locations?main_site=true')).json();
+      expect(main.data.map((l: { name: string }) => l.name)).toEqual(['Main building']);
+    });
+    // the site lost it (Main building sits collapsed below it in the tree)
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('treeitem', { name: /^Riverside Elementary/ })).queryByTestId(
+          'main-site-badge',
+        ),
+      ).toBeNull(),
+    );
+  });
+
   it('changing a site to another type keeps its address; changing it back shows it again', async () => {
     const user = userEvent.setup();
     renderApp(<LocationsScreen />);

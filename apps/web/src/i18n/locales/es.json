@@ -756,6 +756,7 @@
   "assetForm": {
     "newTitle": "Nuevo activo",
     "editTitle": "Editar activo",
+    "mainSiteHint": "Empieza en la sede principal, {name}. Cámbiela si el activo está en otro lugar.",
     "cloneTitle": "Clonar activo",
     "basics": "Datos básicos",
     "purchase": "Compra",
@@ -1281,6 +1282,7 @@
     "updated": "Se guardó la ubicación \"{name}\".",
     "moved": "Se movió \"{name}\".",
     "archived": "Ubicación archivada.",
+    "mainSite": "Sede principal",
     "kinds": {
       "site": "Sede",
       "building": "Edificio",
@@ -1326,7 +1328,8 @@
       "postalCode": "Código postal",
       "country": "País",
       "countryHint": "Dos letras, por ejemplo US.",
-      "countryInvalid": "Use el código de país de dos letras, por ejemplo US o NO."
+      "countryInvalid": "Use el código de país de dos letras, por ejemplo US o NO.",
+      "mainSite": "Sede principal (oficina central): los activos nuevos empiezan aquí"
     },
     "moveForm": {
       "title": "Mover {name}",

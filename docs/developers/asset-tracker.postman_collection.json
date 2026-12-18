@@ -5311,6 +5311,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "main_site",
+                  "value": "",
+                  "description": "0.8.6: `true` answers only the main site (at most one location; none when the organisation has not chosen one or it is outside the caller's location scope), `false` every other location.",
+                  "disabled": true
+                },
+                {
                   "key": "sort",
                   "value": "name",
                   "description": "Comma-separated sort keys, `-` prefix = descending. Allowed: name, depth, created_at. A unique tiebreaker (`id`) is always appended.",
@@ -5349,7 +5355,7 @@
                 "locations"
               ]
             },
-            "description": "Creates a location under `parent_id` (a root when null). The name must be unique among the live children of the same parent (409 `conflict`, pointer `/name`); the hierarchy is at most ten levels deep (422, pointer `/parent_id`). Requires permission `location:manage`.",
+            "description": "Creates a location under `parent_id` (a root when null). The name must be unique among the live children of the same parent (409 `conflict`, pointer `/name`); the hierarchy is at most ten levels deep (422, pointer `/parent_id`). `is_main_site: true` makes it the organisation's main site (0.8.6). Requires permission `location:manage`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Room 12\",\n  \"kind\": \"room\",\n  \"parent_id\": \"0193c1a0-c4d0-71f0-879c-61c5db8f10c9\"\n}",
@@ -5430,7 +5436,7 @@
                 }
               ]
             },
-            "description": "Merge semantics. Changing `parent_id` **moves the whole subtree** (every descendant's `ancestor_ids` and `depth` are rewritten in the same transaction). Moving a location under itself or one of its descendants is 422 (pointer `/parent_id`, code `cycle`), as is exceeding the depth limit or an archived parent. Requires permission `location:manage`.",
+            "description": "Merge semantics. Changing `parent_id` **moves the whole subtree** (every descendant's `ancestor_ids` and `depth` are rewritten in the same transaction). Moving a location under itself or one of its descendants is 422 (pointer `/parent_id`, code `cycle`), as is exceeding the depth limit or an archived parent. `is_main_site` sets or clears the organisation's main site (0.8.6; one per organisation: the previous one loses the mark). Requires permission `location:manage`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Room 12\",\n  \"kind\": \"site\"\n}",
@@ -5479,7 +5485,7 @@
                 }
               ]
             },
-            "description": "Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Requires permission `location:manage`."
+            "description": "Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Archiving the main site clears the mark (0.8.6): the organisation has no main site until one is chosen. Requires permission `location:manage`."
           },
           "response": []
         }

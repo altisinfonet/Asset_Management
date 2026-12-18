@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { visibleRows, type LocationNode, type VisibleRow } from '@/lib/registry/locations';
@@ -180,6 +181,11 @@ export function LocationTree({
             )}
             <Icon aria-hidden className="size-4 shrink-0 text-muted" />
             <span className="min-w-0 flex-1 truncate">{location.name}</span>
+            {location.is_main_site ? (
+              <Badge tone="primary" data-testid="main-site-badge">
+                {t('locations.mainSite')}
+              </Badge>
+            ) : null}
             {count === undefined ? null : (
               <>
                 <span aria-hidden className="shrink-0 text-sm tabular-nums text-muted">

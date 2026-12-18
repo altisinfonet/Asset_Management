@@ -432,7 +432,9 @@ describe('import: upload the file', () => {
 
 describe('import: match the columns', () => {
   it('shows that the file is being read, then the columns with a suggestion for each', async () => {
-    setMockImportTiming({ analyze: 300 });
+    // Long enough that a slow CI runner still renders the reading state before the analysis ends
+    // (300 ms raced the first render under load); the columns are awaited with a 5 s timeout below.
+    setMockImportTiming({ analyze: 2_000 });
     const { job, attachmentId } = await uploaded(CSV);
     await importsApi.analyze(job.id, { file_attachment_id: attachmentId });
     open(job.id);

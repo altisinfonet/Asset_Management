@@ -86,8 +86,7 @@ export const webhooksMessages = {
       rotatedTitle: 'New signing secret',
       label: 'Signing secret',
       warning: 'Copy this secret now. You will not see it again.',
-      explain:
-        'Your system uses this secret to check that each request really comes from Trackora.',
+      explain: 'Your system uses this secret to check that each request really comes from Axemtra.',
       guide:
         'How to check a request is explained in the "Webhooks" user guide (section "Check the signature").',
       copy: 'Copy secret',

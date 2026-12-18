@@ -1,6 +1,6 @@
 # Schools (K-12): students, homerooms and carts
 
-Trackora has no special "school" fields. It does not need them: the things a school already has (student
+Axemtra has no special "school" fields. It does not need them: the things a school already has (student
 numbers, homerooms, device and cart numbers) fit into fields that every organisation uses. This guide shows what goes
 where, how to set it up, and how it looks at the loaner desk.
 
@@ -9,7 +9,7 @@ where, how to set it up, and how it looks at the loaner desk.
 
 ## What goes where
 
-| In the school                            | In Trackora                                                                                                                                                                                               |
+| In the school                            | In Axemtra                                                                                                                                                                                               |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Student ID** (the number on the badge) | The person's **Employee or student number** (the **Number** column in People). The loaner desk finds the student when you scan or type it. The email address works too. Set the person's **Kind** to **Student**. |
 | **Homeroom or class**                    | The person's **Department** (one department per homeroom, or per grade), or the person's **Home location** (the room).                                                                                             |

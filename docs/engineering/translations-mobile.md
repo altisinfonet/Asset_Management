@@ -113,23 +113,23 @@ Since 0.8.1 each translated language has `apps/mobile/locales/<code>.json`, list
 (Expo's own localisation of the native project, no package needed; `ios.infoPlist.CFBundleAllowMixedLocalizations`
 is on). The file holds `{ "ios": { "NSCameraUsageDescription": "...", "NSPhotoLibraryUsageDescription": "..." } }`;
 the camera text is the one of the `expo-camera` plugin (scanning and photos). Android's permission dialogs are the
-system's own texts, and the app's name stays "Trackora" in every language (ED-100; "Asset Tracker" until 0.8.6). The English texts:
+system's own texts, and the app's name stays "Axemtra" in every language (ED-100; "Asset Tracker" until 0.8.6). The English texts:
 
 The texts iOS and Android show in their own permission dialogs are not in the app's JavaScript; they are written in
 `apps/mobile/app.json` at build time (English) and in the language files above:
 
 | Where in `app.json`                          | Text                                                                 |
 | -------------------------------------------- | -------------------------------------------------------------------- |
-| `expo-camera` plugin, `cameraPermission`     | "Trackora uses the camera to scan asset labels and to take photos ..." |
-| `expo-image-picker` plugin, `photosPermission` | "Trackora lets you choose photos from your library ..."            |
-| `expo-image-picker` plugin, `cameraPermission` | "Trackora uses the camera to take photos of assets ..."            |
-| `expo.name` (the name under the icon)        | "Trackora"                                                           |
+| `expo-camera` plugin, `cameraPermission`     | "Axemtra uses the camera to scan asset labels and to take photos ..." |
+| `expo-image-picker` plugin, `photosPermission` | "Axemtra lets you choose photos from your library ..."            |
+| `expo-image-picker` plugin, `cameraPermission` | "Axemtra uses the camera to take photos of assets ..."            |
+| `expo.name` (the name under the icon)        | "Axemtra"                                                           |
 
 Step 2 of the plan translates them per language with the store configuration of `expo-localization`
 (`expo.locales` in `app.json` pointing at one JSON file per language, for example `locales/de.json` with
 `{ "ios": { "NSCameraUsageDescription": "..." }, "android": { ... } }`, and `CFBundleAllowMixedLocalizations`),
 which also tells iOS the app's languages so the per-app language setting appears. Hindi, Spanish, French and German are the first (0.8.1):
-`expo.locales.<code>` points at `locales/<code>.json` (camera and photo library texts, the name kept "Trackora") and
+`expo.locales.<code>` points at `locales/<code>.json` (camera and photo library texts, the name kept "Axemtra") and
 `ios.infoPlist.CFBundleAllowMixedLocalizations` is true; the core `locales` field needs no extra package. Android
 shows its own system texts for permissions; only `app_name` is in the file. `expo-localization` is not a
 dependency in 0.8.0; it is added then. The in-app texts around the permissions (the "Allow camera" screens and their

@@ -17,6 +17,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | P5 | Plans and features per plan decided | ⬜ 👤 | [PLAN-FEATURES-PROPOSAL.md](../PLAN-FEATURES-PROPOSAL.md) |
 | P6 | Sign in with Google / Microsoft (M4-SHA-01): the Google and Microsoft apps registered (Google published and brand-verified, Microsoft with the `xms_edov` claim), the keys in Coolify (Locked), a check with real accounts; a calendar reminder before the Microsoft client secret expires (24 months at most) | 🟡 built and tested against a stand-in provider (ED-98, B.130); registration 👤 | [FOUNDER-TODO](../FOUNDER-TODO.md) section 4 |
 | P7 | SAML single sign-on (M6-SSO-01..03), or moved to v1.1 in writing | ⬜ 👤 SSO provider | backlog |
+| P8 | Product name **Axemtra** and domain **axemtra.com** (ED-100, decided 2026-12-18): domain bought or confirmed in the company's name, DNS at Cloudflare, trademark search by the lawyer; store id `com.axemtra.app` (decided, permanent after the first upload) | 🟡 decided and built in 0.8.7; ⬜ 👤 domain ownership, DNS, trademark | [decisions.md](decisions.md) ED-100, FOUNDER-TODO section 2 |
 
 ## 2. Security
 
@@ -28,7 +29,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | S4 | Isolation suite run against the real servers through the production PgBouncer (M6-SEC-01) | ⬜ needs the server | backlog |
 | S5 | External penetration test: booked, run on staging, every critical/high finding fixed and retested, **zero open cross-tenant finding** (M6-SEC-02) | ⬜ 👤 vendor | FOUNDER-TODO F-21 |
 | S6 | Secrets only in the server's secret store; no development defaults (M4-CLD-01) | 🟡 the production file has no secret and no development default (`NODE_ENV=production`, secure cookies, no demo seed, `TRUST_PROXY=1`); secrets in Coolify's locked variables (B.126); needs the server | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) |
-| S7 | HTTPS everywhere with HSTS on the final domain | 🟡 HTTP redirected to HTTPS, HSTS on the app, the API, the website and the docs (tested locally, B.126); needs the domain | ADR 0002, [deploy-coolify.md](runbooks/deploy-coolify.md) |
+| S7 | HTTPS everywhere with HSTS on the final domain (axemtra.com) | 🟡 HTTP redirected to HTTPS, HSTS on the app, the API, the website and the docs (tested locally, B.126); needs the domain's DNS | ADR 0002, [deploy-coolify.md](runbooks/deploy-coolify.md) |
 
 ## 3. Operations
 
@@ -42,7 +43,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | O6 | Capacity: the server size chosen from the load test; PgBouncer pool 24, API pool 20 | 🟡 measured locally (B.118) | [capacity.md](capacity.md) |
 | O7 | Organisation lifecycle: suspend, cancel, purge after the window | 🟡 suspend built; cancel and purge being built | backlog M6-TOPS-02 |
 | O8 | The monthly IP-to-country download on the server | ⬜ needs the server | FOUNDER-TODO |
-| O9 | Real e-mail sending with the domain's SPF, DKIM and DMARC records | ⬜ 👤 domain | CLIENT-REQUIREMENTS item 2 |
+| O9 | Real e-mail sending with the domain's SPF, DKIM and DMARC records (`noreply@axemtra.com`) | ⬜ 👤 domain DNS | CLIENT-REQUIREMENTS item 2 |
 
 ## 4. Legal and privacy
 
@@ -82,9 +83,9 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 
 | # | Item | Status | Where |
 | - | --- | --- | --- |
-| G1 | Support mailbox or help desk, response times per plan, who answers | ⬜ 👤 | [legal/support-process.md](../legal/support-process.md) |
-| G2 | Documentation site on `docs.<domain>`; website on the domain with real company details | 🟡 built, waiting on the domain | apps/docs, apps/site |
-| G3 | Status page public | ⬜ 👤 Better Stack | monitoring.md |
+| G1 | Support mailbox (`support@axemtra.com`) or help desk, response times per plan, who answers | ⬜ 👤 | [legal/support-process.md](../legal/support-process.md) |
+| G2 | Documentation site on `docs.axemtra.com`; website on `axemtra.com` with real company details | 🟡 built (both default to axemtra.com), waiting on the DNS and the company details | apps/docs, apps/site |
+| G3 | Status page public (`status.axemtra.com`) | ⬜ 👤 Better Stack | monitoring.md |
 | G4 | npm organisation for the developer library | ⬜ 👤 | CLIENT-REQUIREMENTS item 8 |
 
 ## 8. Launch day

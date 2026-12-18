@@ -1,10 +1,10 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Trackora",
-    "NSCameraUsageDescription": "يستخدم Trackora الكاميرا لمسح ملصقات الأصول ولالتقاط صور للأصول ترفقها بعملية تسليم أو إرجاع أو إصلاح أو بأصل جديد.",
-    "NSPhotoLibraryUsageDescription": "يتيح لك Trackora اختيار صور من مكتبة الصور لإرفاقها بعملية تسليم أو إرجاع أو إصلاح أو بأصل جديد. لا تُرسَل إلا الصور التي تختارها."
+    "CFBundleDisplayName": "Axemtra",
+    "NSCameraUsageDescription": "يستخدم Axemtra الكاميرا لمسح ملصقات الأصول ولالتقاط صور للأصول ترفقها بعملية تسليم أو إرجاع أو إصلاح أو بأصل جديد.",
+    "NSPhotoLibraryUsageDescription": "يتيح لك Axemtra اختيار صور من مكتبة الصور لإرفاقها بعملية تسليم أو إرجاع أو إصلاح أو بأصل جديد. لا تُرسَل إلا الصور التي تختارها."
   },
   "android": {
-    "app_name": "Trackora"
+    "app_name": "Axemtra"
   }
 }

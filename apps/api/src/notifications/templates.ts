@@ -135,7 +135,7 @@ export const en: Catalogue = {
 
   'notification.support.session_started.title': 'Support session started by {operator}',
   'notification.support.session_started.body':
-    '{operator} from the Trackora team started a support session ({level}) with the support access your organisation granted. Reason: {reason}. It ends at {ends_at} at the latest. Everything they look at or do is in the audit log; you can revoke support access at any time in Settings > Support access.',
+    '{operator} from the Axemtra team started a support session ({level}) with the support access your organisation granted. Reason: {reason}. It ends at {ends_at} at the latest. Everything they look at or do is in the audit log; you can revoke support access at any time in Settings > Support access.',
   // {level} of the support session: what the operator may do
   'notification.support.session_started.level.read_only': 'read-only',
   'notification.support.session_started.level.allow_changes': 'changes allowed',
@@ -145,7 +145,7 @@ export const en: Catalogue = {
     'The import of {filename} finished: {created} created, {updated} updated, {failed} rows with errors.',
 
   // M6-MOBL-03 (ED-95): the phone's push text: generic on purpose (no names, tags, places or amounts), one per type
-  'push.body': 'Open Trackora to see it.',
+  'push.body': 'Open Axemtra to see it.',
   'push.attachment.infected': 'A file you uploaded was blocked',
   'push.asset.checked_out': 'An asset was checked out to you',
   'push.export.completed': 'Your export is ready',
@@ -605,7 +605,7 @@ export function renderPush(
   const catalogue = catalogueFor(language);
   const key = `push.${type}`;
   return {
-    title: catalogue[key] ?? en[key] ?? 'Trackora',
+    title: catalogue[key] ?? en[key] ?? 'Axemtra',
     body: catalogue['push.body'] ?? en['push.body']!,
   };
 }

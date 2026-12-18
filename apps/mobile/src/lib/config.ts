@@ -7,8 +7,8 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
  */
 export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.3.4';
 
-/** The product name (app.json `expo.name`): Trackora, founder decision 2026-12-18 (ED-100). */
-export const APP_NAME: string = Constants.expoConfig?.name ?? 'Trackora';
+/** The product name (app.json `expo.name`): Axemtra, founder decision 2026-12-18 (ED-100). */
+export const APP_NAME: string = Constants.expoConfig?.name ?? 'Axemtra';
 
 /**
  * A development run (Expo Go, development builds): `__DEV__` true. Plain `http://` server addresses are
@@ -22,11 +22,10 @@ export const DEFAULT_CLIENT_ID = 'assettracker-mobile';
 export const DEFAULT_REDIRECT_URI = 'assettracker://auth/callback';
 
 /**
- * THE address of Trackora Cloud (plan decision 32: one shared `app.<domain>` for every customer).
- * The app has it built in; there is no server to choose and no setup QR. A placeholder until the
- * founder registers the domain: change it here, in this one place, before a store build.
+ * THE address of Axemtra Cloud (plan decision 32: one shared `app.<domain>` for every customer;
+ * the domain is axemtra.com, ED-100). The app has it built in; there is no server to choose and no setup QR.
  */
-export const CLOUD_API_URL = 'https://app.assettracker.example';
+export const CLOUD_API_URL = 'https://app.axemtra.com';
 
 /**
  * The server this build talks to: `EXPO_PUBLIC_API_URL` when set (development: `apps/mobile/.env`
@@ -48,9 +47,9 @@ export function configuredServerUrl(
 
 /**
  * The address of the public website (apps/site), beside the Cloud address: Help and support opens its guides
- * (`/help/`, ED-83). A placeholder until the founder registers the domain: change it here, with CLOUD_API_URL.
+ * (`/help/`, ED-83). The domain is axemtra.com (ED-100); change it here, with CLOUD_API_URL.
  */
-export const CLOUD_SITE_URL = 'https://assettracker.example';
+export const CLOUD_SITE_URL = 'https://axemtra.com';
 
 /**
  * The website this build links to: `EXPO_PUBLIC_SITE_URL` when set (development: the PC's network address of the
@@ -93,7 +92,7 @@ export function configuredDocsUrl(
 
 /** The server of the app: the configured address and the app's OAuth client. */
 export interface AppServer {
-  /** Base URL (`https://app.assettracker.example`; `http://192.168.1.101:3001` in development). */
+  /** Base URL (`https://app.axemtra.com`; `http://192.168.1.101:3001` in development). */
   url: string;
   clientId: string;
   redirectUri: string;

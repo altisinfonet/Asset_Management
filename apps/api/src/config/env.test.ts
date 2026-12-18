@@ -9,12 +9,12 @@ const idUrl = 'postgres://app_identity:dev@localhost:6432/app';
 const api = { DATABASE_URL: dbUrl, IDENTITY_DATABASE_URL: idUrl };
 
 describe('the product name (ED-100)', () => {
-  it('is Trackora by default: authenticator issuer, mail sender, mail texts and checkout', () => {
+  it('is Axemtra by default: authenticator issuer, mail sender, mail texts and checkout', () => {
     const config = loadConfig({ ...api });
-    expect(config.TOTP_ISSUER).toBe('Trackora');
-    expect(config.MAIL_FROM).toMatch(/^Trackora </);
-    expect(PRODUCT_NAME).toBe('Trackora');
-    expect(CHECKOUT_NAME).toBe('Trackora');
+    expect(config.TOTP_ISSUER).toBe('Axemtra');
+    expect(config.MAIL_FROM).toMatch(/^Axemtra </);
+    expect(PRODUCT_NAME).toBe('Axemtra');
+    expect(CHECKOUT_NAME).toBe('Axemtra');
   });
 
   it('the issuer and the sender stay configurable', () => {

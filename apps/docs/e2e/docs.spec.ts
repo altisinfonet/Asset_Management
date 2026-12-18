@@ -184,7 +184,7 @@ test.describe('pages', () => {
   });
 
   test('the Postman collection and the contract download', async ({ request }) => {
-    const postman = await request.get('/downloads/asset-tracker.postman_collection.json');
+    const postman = await request.get('/downloads/axemtra.postman_collection.json');
     expect(postman.status()).toBe(200);
     expect(JSON.stringify(await postman.json())).not.toContain('/v1/operator/');
     const spec = await request.get('/downloads/openapi.json');

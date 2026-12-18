@@ -64,10 +64,10 @@ describe('TOTP (RFC 6238 / RFC 4226)', () => {
     const uri = otpauthUri({
       secret: RFC_SECRET,
       account: 'a+b@x.example',
-      issuer: 'Trackora',
+      issuer: 'Axemtra',
     });
     expect(uri).toBe(
-      'otpauth://totp/Trackora:a%2Bb%40x.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Trackora&algorithm=SHA1&digits=6&period=30',
+      'otpauth://totp/Axemtra:a%2Bb%40x.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Axemtra&algorithm=SHA1&digits=6&period=30',
     );
   });
 });

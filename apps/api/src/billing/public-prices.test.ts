@@ -79,11 +79,10 @@ describe('the public price list (0.8.1)', () => {
       siteOrigins(
         loadConfig({
           ...base,
-          SITE_URL:
-            'https://assettrack.com/, https://www.assettrack.com/pricing,https://assettrack.com',
+          SITE_URL: 'https://axemtra.com/, https://www.axemtra.com/pricing,https://axemtra.com',
         }),
       ),
-    ).toEqual(['https://assettrack.com', 'https://www.assettrack.com']);
-    expect(() => loadConfig({ ...base, SITE_URL: 'assettrack.com' })).toThrow(/SITE_URL/);
+    ).toEqual(['https://axemtra.com', 'https://www.axemtra.com']);
+    expect(() => loadConfig({ ...base, SITE_URL: 'axemtra.com' })).toThrow(/SITE_URL/);
   });
 });

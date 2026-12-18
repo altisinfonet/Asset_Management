@@ -144,7 +144,7 @@ describe('link rewriting', () => {
     expect(rewriteHref('../developers/', guide)).toBe('/developers/');
     expect(rewriteHref('errors.md', dev)).toBe('/developers/errors/');
     expect(rewriteHref('../guides/18-webhooks.md', dev)).toBe('/guides/18-webhooks/');
-    expect(rewriteHref('asset-tracker.postman_collection.json', dev, '/fr')).toBe(PATHS.postman);
+    expect(rewriteHref('axemtra.postman_collection.json', dev, '/fr')).toBe(PATHS.postman);
     expect(rewriteHref('../engineering/openapi.yaml', dev)).toBe('/api/');
     expect(rewriteHref('../API.md', dev)).toBe('/api/operations/');
     expect(rewriteHref('img/x.png', guide, '/ar')).toBe('/guides/img/x.png');

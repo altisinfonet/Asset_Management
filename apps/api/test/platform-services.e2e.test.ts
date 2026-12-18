@@ -132,7 +132,7 @@ describe.skipIf(!dbEnabled)(`platform services (${mode})`, () => {
     registerMailJob(registry, {
       secrets,
       transport: smtp ?? { deliver: async () => ({ messageId: 'noop' }), close() {} },
-      from: 'Trackora <no-reply@assettracker.test>',
+      from: 'Axemtra <no-reply@assettracker.test>',
     });
 
     worker = new JobWorker(
@@ -660,7 +660,7 @@ describe.skipIf(!dbEnabled)(`platform services (${mode})`, () => {
     it('the SMTP adapter delivers a message that shows up in the Mailpit API', async () => {
       const to = `adapter-${run}@example.test`;
       await smtp!.deliver({
-        from: 'Trackora <no-reply@assettracker.test>',
+        from: 'Axemtra <no-reply@assettracker.test>',
         to,
         subject: 'Adapter probe',
         text: 'plain part',
@@ -701,7 +701,7 @@ describe.skipIf(!dbEnabled)(`platform services (${mode})`, () => {
       }
 
       const mail = await mailpitFind(to);
-      expect(mail.Subject).toBe('You are invited to join Isolation JA on Trackora');
+      expect(mail.Subject).toBe('You are invited to join Isolation JA on Axemtra');
       expect(mail.Text).toContain(`https://app.example.test/accept?token=SECRET-TOKEN-${run}`);
       expect(mail.HTML).toContain('Accept invitation');
 

@@ -59,12 +59,27 @@ describe('configuredDocsUrl (the documentation site, ADR 0013)', () => {
 describe('the product name (ED-100)', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const appJson = require('../../app.json') as {
-    expo: { name: string; locales: Record<string, string> };
+    expo: {
+      name: string;
+      locales: Record<string, string>;
+      ios: { bundleIdentifier: string };
+      android: { package: string };
+    };
   };
 
-  it('is Trackora: the name under the icon, the in-app name, and every language', () => {
-    expect(appJson.expo.name).toBe('Trackora');
-    expect(APP_NAME).toBe('Trackora');
+  it('the store id is com.axemtra.app on both platforms (founder 2026-12-18; permanent after the first upload)', () => {
+    expect(appJson.expo.ios.bundleIdentifier).toBe('com.axemtra.app');
+    expect(appJson.expo.android.package).toBe('com.axemtra.app');
+  });
+
+  it('the built-in Cloud addresses are on axemtra.com', () => {
+    expect(CLOUD_API_URL).toBe('https://app.axemtra.com');
+    expect(CLOUD_SITE_URL).toBe('https://axemtra.com');
+  });
+
+  it('is Axemtra: the name under the icon, the in-app name, and every language', () => {
+    expect(appJson.expo.name).toBe('Axemtra');
+    expect(APP_NAME).toBe('Axemtra');
     for (const lang of ['ar', 'de', 'es', 'fr', 'hi']) {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const file = require(`../../locales/${lang}.json`) as {
@@ -73,8 +88,8 @@ describe('the product name (ED-100)', () => {
       };
       const text = JSON.stringify(file);
       expect(text).not.toMatch(/Asset Tracker/);
-      if (file.ios.CFBundleDisplayName) expect(file.ios.CFBundleDisplayName).toBe('Trackora');
-      if (file.android?.app_name) expect(file.android.app_name).toBe('Trackora');
+      if (file.ios.CFBundleDisplayName) expect(file.ios.CFBundleDisplayName).toBe('Axemtra');
+      if (file.android?.app_name) expect(file.android.app_name).toBe('Axemtra');
     }
   });
 });

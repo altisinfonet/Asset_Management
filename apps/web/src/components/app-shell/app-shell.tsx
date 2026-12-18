@@ -135,7 +135,7 @@ function AppShellFrame({ children, navItems = NAV_ITEMS }: AppShellProps) {
   const pathname = normalizePathname(usePathname());
   const { setTheme } = useTheme();
   const auth = useAuth();
-  // M6-TOPS-04 (ED-82): a support session of the Trackora team; the banner, and nothing personal
+  // M6-TOPS-04 (ED-82): a support session of the Axemtra team; the banner, and nothing personal
   const support = useSupportSession();
   // Desktop: the full sidebar unless the user collapsed it. Tablet (1024-1279 px): the 56px rail
   // unless the user expanded it there, so the content column keeps its room (AT-041).

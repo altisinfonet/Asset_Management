@@ -2,7 +2,7 @@
 
 _ED-87 (0.8.0, plan decision 37). For translators, reviewers and developers._
 
-Trackora is written in English. Every other language is a **translation file** next to the English source, and a
+Axemtra is written in English. Every other language is a **translation file** next to the English source, and a
 language is offered to customers only after the operator **switches it on** in the operator console. Adding a language
 therefore needs no code change: add the files, let CI check them, deploy, switch it on.
 
@@ -229,7 +229,7 @@ English texts stay as they are. Rules for developers:
 
 _ED-87 (0.8.0, plan decision 37). For translators, reviewers and developers._
 
-Trackora is written in English. Every other language is a **translation file** next to the English source, and a
+Axemtra is written in English. Every other language is a **translation file** next to the English source, and a
 language is offered to customers only after the operator **switches it on** in the operator console. Adding a language
 therefore needs no code change: add the files, let CI check them, deploy, switch it on.
 

@@ -34,7 +34,7 @@ describe('Settings > Support access (M6-TOPS-04, ED-82)', () => {
     // the defaults: 24 hours, read-only
     expect(screen.getByRole('radio', { name: '24 hours' })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^Read-only/ })).toBeChecked();
-    expect(screen.getByText('Nobody from the Trackora team has looked in yet.')).toBeVisible();
+    expect(screen.getByText('Nobody from the Axemtra team has looked in yet.')).toBeVisible();
     expect(
       within(screen.getByRole('table', { name: 'Support access grants' })).getByText('Expired'),
     ).toBeVisible();

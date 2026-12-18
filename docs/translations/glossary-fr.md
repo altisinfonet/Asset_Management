@@ -21,9 +21,10 @@ three `apps/api/src/*/locales/fr.json` files._
   formatted in the reader's regional format and are never written in a text.
 - **Plurals** per CLDR: `_one` (covers 0 and 1: « 0 équipement »), `_many` (round millions: « 1 000 000
   d'équipements »), `_other`.
-- **Never translated**: Trackora, GST (Indian tax texts keep « GST » and « GSTIN »), UPI, Razorpay, Cashfree,
+- **Never translated**: Axemtra, GST (Indian tax texts keep « GST » and « GSTIN »), UPI, Razorpay, Cashfree,
   Stripe, Paddle, Snipe-IT, QR, CSV, XLSX, PDF, API, URL, webhook, SSO, SAML, plan names chosen by the operator.
-- The product name Trackora (ED-100) starts with a consonant: « de Trackora », « l'équipe Trackora », never « d'Trackora ».
+- The product name Axemtra (ED-100) starts with a vowel, so « de » elides: « d'Axemtra » (never « de Axemtra »),
+  « l'équipe Axemtra », « l'application Axemtra ».
 - Legal drafts keep their draft marker (translated: « Brouillon »), and warnings and legal texts are never shortened.
 
 ## Terms

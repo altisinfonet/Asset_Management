@@ -39,7 +39,7 @@ export const notificationsMessages = {
       phone: 'On the phone',
       phoneNamed: 'Send {event} to my phone',
       phoneHint:
-        '"On the phone" sends a notification to the phones where you turned on notifications in the Trackora app (Me > Notifications on this phone).',
+        '"On the phone" sends a notification to the phones where you turned on notifications in the Axemtra app (Me > Notifications on this phone).',
       isDefault: 'Default',
       save: 'Save changes',
       saved: 'Notification settings saved.',

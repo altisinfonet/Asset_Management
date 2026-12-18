@@ -6961,6 +6961,10 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 
 ### B.133 The product name Trackora - 2026-12-18 (unreleased, in 0.8.7)
 
+> **Superseded the same day by B.134** (Axemtra, domain axemtra.com, store id `com.axemtra.app`): the client changed
+> the name again before anything was pushed or released; no customer saw Trackora. Kept as the history of what was
+> done.
+
 - **Asked:** the founder's decision (2026-12-18, the client's final choice): the product is **Trackora**; show it
   everywhere a customer, reviewer or visitor sees the name, keep the settings that override it, replace the draft
   spelling "Trackrova", keep internal identifiers. ED-100.
@@ -6989,6 +6993,52 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   (Postgres 18, E2E_MAX_WORKERS=3) 1526 of 1526; web mock Playwright 1272 of 1272.
 - **Not verifiable here:** a trademark search, the domain, the store names (ED-100 lists the products that use the name).
 
+### B.134 The product name Axemtra, the domain axemtra.com and the store id com.axemtra.app - 2026-12-18 (unreleased, in 0.8.7)
+
+- **Asked:** the founder's decision (2026-12-18, the client's final choice, the same day as B.133): the product is
+  **Axemtra** and the domain **axemtra.com**; later the same day the store id **`com.axemtra.app`**. Replace Trackora
+  wherever B.133 put it (Trackora was never pushed or released), use the real addresses where a default or an example
+  named a placeholder, rename the Postman download, keep internal identifiers. ED-100 (rewritten).
+- **Changed:** every place B.133 changed now says Axemtra: the API (mail `PRODUCT_NAME`, `CHECKOUT_NAME`,
+  `TOTP_ISSUER` and `MAIL_FROM` defaults, PDF metadata, Paddle/Stripe/PayU product texts, notification and push texts
+  in six languages, data export README, App Review organisation "Axemtra Demo", `User-Agent: Axemtra-Webhooks/1` and
+  `Axemtra-SnipeIT-Importer/1`), the web app (every catalogue; French « d'Axemtra » with elision, German
+  Axemtra-Konto; `axemtra-recovery-codes.txt`), the phone app (name, labels, permission texts, catalogues; English
+  "an Axemtra label"), the site and docs (`productName`), the contract (`info.title` "Axemtra API") and everything
+  generated from it, the guides, developer docs, legal drafts, glossaries (the French elision rule rewritten).
+  **Addresses:** the website and docs defaults (`domain: 'axemtra.com'`, `docsUrl: 'https://docs.axemtra.com'`,
+  `siteUrl: 'https://axemtra.com'`, `supportEmail: 'support@axemtra.com'`), the shared `SUPPORT_EMAIL`
+  (`support@axemtra.com`), the phone app's built-in `CLOUD_API_URL` `https://app.axemtra.com` and `CLOUD_SITE_URL`
+  `https://axemtra.com`, the contract's server host and the Postman `baseUrl` (`app.axemtra.com`), the Coolify
+  examples (`APP_DOMAIN=app.axemtra.com`, `SITE_DOMAIN=axemtra.com`, `DOCS_DOMAIN=docs.axemtra.com`,
+  `MAIL_FROM=Axemtra <noreply@axemtra.com>`, `SUPPORT_EMAIL=support@axemtra.com`), the runbook (our addresses, the
+  R2 CORS origin `https://app.axemtra.com`, the `status` DNS record, monitors on the real addresses), the developer
+  docs and guides (`https://app.axemtra.com/v1/...`), the legal drafts (support, security and privacy addresses),
+  store-readiness, the launch checklist (new item P8) and FOUNDER-TODO (domain decided; still to do: ownership in the
+  company's name, DNS at Cloudflare, the mailboxes). The Postman file is now
+  `docs/developers/axemtra.postman_collection.json` (the docs site's download
+  `/downloads/axemtra.postman_collection.json`).
+- **Store id:** the iOS `bundleIdentifier` and the Android `package` in `apps/mobile/app.json` are now
+  **`com.axemtra.app`** (were `app.assettracker.mobile`, never in a store). Permanent after the first store upload. A
+  phone with an old development build sees the new build as a different app (uninstall the old one, install again);
+  Expo Go is not affected. No `eas.json`, native folders, universal links or asset links embed the id yet; push uses
+  the Expo project, not the id.
+- **Left as it was:** internal identifiers (as B.133, minus the Postman file name and the store id); the sites'
+  `appUrl` default (`http://localhost:3001`, the Coolify build sets the real one); `WEB_BASE_URL` and the local
+  `MAIL_FROM`; test fixtures with `example.com` / `.test` / `.example` addresses; `<domain>` where a document explains
+  the pattern; engineering history.
+- **Tests:** the default-name tests now expect Axemtra (API, web, mobile, site, docs); new tests that the website's
+  and the docs site's default addresses are on axemtra.com and that the phone app's built-in addresses and store id
+  are. Typecheck and lint (api, web, site, docs, mobile, with the phone's i18n and RTL checks) OK; unit tests api 1317,
+  web 1731, mobile 554, site 200, docs 17, all passed; prettier, contract regenerated with no difference,
+  `gen-api-md --check`, `gen-dev-docs --check`, UI-API parity, i18n and RTL checks OK; site and docs rebuilt (CSP
+  hashes); full API e2e directly (Postgres 18, MinIO, ClamAV, Mailpit, E2E_MAX_WORKERS=3) 1526 of 1526; web mock
+  Playwright 1271 of 1272: the one failure, `plans.spec.ts` "the Plan action sets an invoiced plan with a contract",
+  is an axe colour-contrast reading of a notification while it slides in (no product name in it; it fails about one
+  run in three when repeated alone), unrelated to this change.
+- **Not verifiable here:** a trademark search (a web search on 2026-12-18 found no other product named Axemtra), the
+  domain's registration and DNS, the mailboxes.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7004,7 +7054,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
-| The product name Trackora (B.133) not yet checked: trademark search, the domain, the store names; bundle id `app.assettracker.mobile` vs the proposal `com.trackora.app` | A conflict found late means a second rename; the bundle id is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |
+| The product name Axemtra and the domain axemtra.com (B.134) not yet secured: a trademark search, the domain bought or confirmed in the company's name, DNS at Cloudflare, the mailboxes | A conflict found late means another rename; the domain is printed on every label; the store id `com.axemtra.app` is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |
 | Sign in with Google / Microsoft (B.130) tested only against the stand-in provider: real accounts, consent screens and the `xms_edov` claim not yet exercised | A claim or redirect detail of the real providers could differ | Founder 👤 (the two registrations, FOUNDER-TODO section 4), then Claude: a check with real accounts on staging |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |

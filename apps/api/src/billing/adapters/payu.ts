@@ -209,7 +209,7 @@ export class PayuAdapter implements PaymentProviderAdapter {
       key: this.opts.merchantKey,
       txnid,
       amount: rupees(req.amount),
-      productinfo: clean(req.description, 100, 'Trackora plan'),
+      productinfo: clean(req.description, 100, 'Axemtra plan'),
       firstname: clean(req.payer.name ?? req.payer.email.split('@')[0], 60, 'Customer'),
       email: req.payer.email.slice(0, 50),
       udf1: req.paymentId,

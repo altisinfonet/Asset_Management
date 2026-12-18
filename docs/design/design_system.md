@@ -1,6 +1,6 @@
-# Trackora Design System (v0.1, draft for founder review)
+# Axemtra Design System (v0.1, draft for founder review)
 
-The product name is **Trackora** (decided 2026-12-18, ED-100; "Asset Tracker" was the placeholder). Nothing in this system (tokens, copy, icons) depends on it; a rename touches the login/onboarding copy, the app-shell logo slot and the mobile app name only.
+The product name is **Axemtra** (decided 2026-12-18, ED-100; "Asset Tracker" was the placeholder). Nothing in this system (tokens, copy, icons) depends on it; a rename touches the login/onboarding copy, the app-shell logo slot and the mobile app name only.
 
 Companion files in this folder:
 
@@ -328,7 +328,7 @@ React Native components, one `theme` object generated from `tokens.json`, fonts 
 - **Loaner pool:** a top-level sidebar item (W2, section 6).
 
 **Deferred (placeholders kept):**
-- **Product name:** Trackora (decided 2026-12-18, ED-100).
+- **Product name:** Axemtra (decided 2026-12-18, ED-100).
 - **Primary colour:** teal `#0F766E` (light) and `#2DD4BF` (dark), taken from the 2026-11-25 dashboard mockup (sections 2 and 4, Appendix A). Replaces the blue placeholder `#2A55D6` / `#7AA2FF`.
 - **Brand visuals:** logo (section 2 logo slot), empty-state illustrations (section 2) and tone of voice (section 2).
 - **Decide before M3 store testing.** All names come from one config, so a rename is a small change.

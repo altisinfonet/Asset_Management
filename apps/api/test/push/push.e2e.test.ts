@@ -230,7 +230,7 @@ describe.skipIf(!dbEnabled)(`push notifications (${mode})`, () => {
       expect(message).toMatchObject({
         to: token,
         title: 'An asset was checked out to you',
-        body: 'Open Trackora to see it.',
+        body: 'Open Axemtra to see it.',
         channelId: 'default',
       });
       expect(message!.data).toEqual({

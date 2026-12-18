@@ -1,21 +1,21 @@
 /**
  * THE settings of the documentation site (apps/docs, `docs.<domain>`, M6-GTM-01). Like the website's site.config.ts:
- * no page spells the product name or an address itself, so when the founder decides the name and the domain only
- * this file (or the matching `NEXT_PUBLIC_DOCS_*` variables at build time) changes.
+ * no page spells the product name or an address itself, so when the name or the domain (axemtra.com, ED-100)
+ * changes, only this file (or the matching `NEXT_PUBLIC_DOCS_*` variables at build time) changes.
  *
  * Build-time overrides (each optional; an empty value keeps the default):
  *
- *   NEXT_PUBLIC_DOCS_URL           docsUrl        this site's own address, e.g. "https://docs.trackora.com" (canonical
+ *   NEXT_PUBLIC_DOCS_URL           docsUrl        this site's own address, e.g. "https://docs.axemtra.com" (canonical
  *                                                 URLs, sitemap.xml, robots.txt, Open Graph); no trailing slash
- *   NEXT_PUBLIC_DOCS_PRODUCT_NAME  productName    default "Trackora" (decided 2026-12-18, ED-100); another name replaces "Trackora"
+ *   NEXT_PUBLIC_DOCS_PRODUCT_NAME  productName    default "Axemtra" (decided 2026-12-18, ED-100); another name replaces "Axemtra"
  *                                                 in the guides and the API reference too
- *   NEXT_PUBLIC_DOCS_SITE_URL      siteUrl        the public website, e.g. "https://trackora.com" (header and footer)
- *   NEXT_PUBLIC_DOCS_APP_URL       appUrl         the web app, e.g. "https://app.trackora.com" (Sign in)
+ *   NEXT_PUBLIC_DOCS_SITE_URL      siteUrl        the public website, e.g. "https://axemtra.com" (header and footer)
+ *   NEXT_PUBLIC_DOCS_APP_URL       appUrl         the web app, e.g. "https://app.axemtra.com" (Sign in)
  *   NEXT_PUBLIC_DOCS_API_URL       apiUrl         the API's base URL the API reference shows as its server, e.g.
- *                                                 "https://app.trackora.com" (empty: the contract's own server)
+ *                                                 "https://app.axemtra.com" (empty: the contract's own server)
  *   NEXT_PUBLIC_DOCS_SUPPORT_EMAIL supportEmail   the support mailbox
  *
- * Example: `NEXT_PUBLIC_DOCS_URL=https://docs.trackora.com pnpm --filter @assettracker/docs build`.
+ * Example: `NEXT_PUBLIC_DOCS_URL=https://docs.axemtra.com pnpm --filter @assettracker/docs build`.
  */
 
 export interface DocsConfig {
@@ -34,14 +34,14 @@ export interface DocsConfig {
   ogImage: string;
 }
 
-/** The defaults: the product name Trackora (ED-100); the addresses are placeholders until the domain is decided (F-25). */
+/** The defaults: the product name Axemtra and the domain axemtra.com (ED-100); the app's address is the local one. */
 export const DEFAULT_DOCS_CONFIG: DocsConfig = {
-  productName: 'Trackora',
-  docsUrl: 'https://docs.assettrack.com',
-  siteUrl: 'https://assettrack.com',
+  productName: 'Axemtra',
+  docsUrl: 'https://docs.axemtra.com',
+  siteUrl: 'https://axemtra.com',
   appUrl: 'http://localhost:3001',
   apiUrl: '',
-  supportEmail: 'support@assettrack.com',
+  supportEmail: 'support@axemtra.com',
   ogImage: '/og.png',
 };
 

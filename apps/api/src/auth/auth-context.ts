@@ -7,7 +7,7 @@ import type { GrantedRole } from './policy.service.js';
 export interface AuthContext {
   /**
    * `session`: browser cookie; `mobile`: the Expo app's bearer access token (M3-AUTH-01, ED-44); `api_key`;
-   * `support`: a support session of the Trackora team (M6-TOPS-04, ED-82), see {@link SupportPrincipal}.
+   * `support`: a support session of the Axemtra team (M6-TOPS-04, ED-82), see {@link SupportPrincipal}.
    */
   method: 'session' | 'mobile' | 'api_key' | 'support';
   tenantId: string;

@@ -216,7 +216,7 @@ export type Translator = (
  */
 export function mailText(language: string | null | undefined): Translator {
   const t = translator(resolveLocale(language ?? undefined));
-  return (key, vars = {}) => t(key, { product: 'Trackora', ...vars });
+  return (key, vars = {}) => t(key, { product: 'Axemtra', ...vars });
 }
 
 /** A translator bound to `locale`; a missing key falls back to English, then to the key itself. */

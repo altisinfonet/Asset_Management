@@ -11,7 +11,7 @@ import { routes } from '@/lib/routes';
 const GRACE_DAYS = 7;
 
 /**
- * The public page "Delete your Trackora account" (M6-MOBL-02, ED-80): how (in the app, on the web, by email),
+ * The public page "Delete your Axemtra account" (M6-MOBL-02, ED-80): how (in the app, on the web, by email),
  * what is deleted, what is kept, how long it takes. No sign-in, no API call: Google Play needs a web link that works
  * without the app. DRAFT FOR THE LAWYER: the texts (`deleteAccountInfo` in i18n/messages/account-deletion.ts) are
  * plain, factual drafts the founder's lawyer finalises (F-11, F-31); the page says so.

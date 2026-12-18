@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: Trackora API
+  title: Axemtra API
   version: 1.0.0-m3
-  summary: "REST API of Trackora: everything the web app and the mobile app do."
+  summary: "REST API of Axemtra: everything the web app and the mobile app do."
   description: |-
-    The Trackora REST API. Everything the web app does goes through this API (a CI check, the UI-API parity gate, fails when a screen calls something not documented here), so a script can do what a person can do on screen.
+    The Axemtra REST API. Everything the web app does goes through this API (a CI check, the UI-API parity gate, fails when a screen calls something not documented here), so a script can do what a person can do on screen.
 
     ## Authentication
     - **Browser / web app:** server-side session in the `__Host-at_session` cookie (HttpOnly, Secure, SameSite=Lax). Mutating requests made with the cookie must send the `X-CSRF-Token` header (value returned by login and `GET /v1/auth/me`).
@@ -55,7 +55,7 @@ info:
     Besides active assets, each plan includes storage for files (Free 1 GB, Starter 10 GB, Pro 50 GB, Enterprise by agreement: `403 storage-limit-reached` on a new upload at the limit; downloads, deletes and exports always work), the longest audit log retention (Free 1 month, Starter 12, Pro 36; the organisation may choose less; a smaller plan shortens it only after a 30-day notice), and fair-use job quotas per organisation: imports at a time (`429 import-quota-exceeded`), list exports at a time (`429 export-quota-exceeded`) and rows per import file. `GET /v1/plan` lists them (`quotas`).
 
     ## Support sessions (ED-82)
-    With an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Trackora team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (`auth.method: support` in `GET /v1/auth/me`, cookie `__Host-at_support`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself (`403 support-not-allowed`); a read-only session is refused every change (`403 support-read-only`). Every request it makes is in the organisation's audit log as the operator, marked as support (`actor_type: support`, action `support.request`), and in the operator audit log; the Administrators are notified when a session starts.
+    With an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Axemtra team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (`auth.method: support` in `GET /v1/auth/me`, cookie `__Host-at_support`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches personal and sign-in settings (password, two-factor, sessions, notifications, saved views, switching or creating organisations, deleting an account), API keys, webhooks and connections to other systems, plan and billing, the data export and list exports, the audit log, licence keys, users and roles, the organisation's settings and support access itself (`403 support-not-allowed`); a read-only session is refused every change (`403 support-read-only`). Every request it makes is in the organisation's audit log as the operator, marked as support (`actor_type: support`, action `support.request`), and in the operator audit log; the Administrators are notified when a session starts.
 
     ## Payments (ED-85)
     The payment providers only receive payments; plans, prices (INR, GST added in India), subscriptions, renewals, the grace and the invoices are ours. A checkout goes through the provider the operator's routing chooses and also sets up a saved payment method (card e-mandate or UPI AutoPay); each renewal is asked of it 2 days before the renewal date (the bank or UPI app notifies the payer at least 24 hours before the debit, RBI). A renewal above INR 15,000 (yearly plans) waits for the customer's approval (`POST /v1/plan/subscription/approve-renewal`). Every payment gets a GST tax invoice (`GET /v1/plan/invoices`); a refund a credit note.
@@ -85,7 +85,7 @@ info:
     On Cloud the phone app can register an Expo push token for its own sign-in (`PUT /v1/auth/push-device`); the person chooses per type in the Phone column of the notification preferences (`push`). The worker sends through Expo's push service with generic text and ids only. Not available when `PUSH_ENABLED` is off (`available: false`).
 
     ## Developer documentation
-    Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.
+    Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/axemtra.postman_collection.json`.
 
     ## Examples
     Every operation has an example request body (when it takes one), an example answer and a curl sample (`x-codeSamples`) that reads the base URL and the key from `$AT_BASE_URL` and `$AT_API_KEY`. Ids and values in examples are made up.
@@ -96,14 +96,14 @@ info:
     name: Proprietary
     identifier: LicenseRef-Proprietary
   contact:
-    name: Trackora engineering
+    name: Axemtra engineering
 servers:
   - url: https://{host}
     description: Cloud edition or a self-hosted install
     variables:
       host:
-        default: api.assettracker.test
-        description: API host. Paths already include the /v1 prefix.
+        default: app.axemtra.com
+        description: "API host: app.axemtra.com on Axemtra Cloud, your own address when self-hosted. Paths already include the /v1 prefix."
 security:
   - sessionCookie: []
   - bearerApiKey: []
@@ -181,7 +181,7 @@ tags:
   - name: Billing
     description: "The payment providers' webhooks (ED-85): one URL per provider account. Called by the providers, never by clients."
   - name: Support
-    description: "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Trackora team look into your data is Settings > Support access (tag Organisation, ED-82)."
+    description: "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Axemtra team look into your data is Settings > Support access (tag Organisation, ED-82)."
 paths:
   /v1/accessories:
     get:
@@ -4265,7 +4265,7 @@ paths:
                         currency: EUR
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -4413,7 +4413,7 @@ paths:
                         currency: EUR
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -4560,7 +4560,7 @@ paths:
                         currency: EUR
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -4729,7 +4729,7 @@ paths:
                         currency: EUR
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -7613,7 +7613,7 @@ paths:
                 support:
                   session_id: 0193c1a0-4dbd-7914-8fc8-61d9deca6d4d
                   operator_name: Example operator name
-                  operator_email: ops@assettracker.example
+                  operator_email: ops@axemtra.com
                   organisation_name: Oak Valley School
                   level: read_only
                   reason: Screen cracked.
@@ -7772,7 +7772,7 @@ paths:
                 support:
                   session_id: 0193c1a0-4dbd-7914-8fc8-61d9deca6d4d
                   operator_name: Example operator name
-                  operator_email: ops@assettracker.example
+                  operator_email: ops@axemtra.com
                   organisation_name: Oak Valley School
                   level: read_only
                   reason: Screen cracked.
@@ -8187,7 +8187,7 @@ paths:
                 $ref: "#/components/schemas/MfaEnrolment"
               example:
                 secret: shown-once-example-only
-                provisioning_uri: otpauth://totp/Trackora:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Trackora
+                provisioning_uri: otpauth://totp/Axemtra:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Axemtra
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -9535,7 +9535,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -11143,7 +11143,7 @@ paths:
       operationId: getCapabilities
       summary: Server capabilities for the mobile app
       security: []
-      description: "What the mobile app checks before it stores a server URL (M3-MOB-03): that this is a Trackora API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data."
+      description: "What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Axemtra API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data."
       responses:
         "200":
           description: The capabilities.
@@ -20988,7 +20988,7 @@ paths:
                           currency: EUR
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -21139,7 +21139,7 @@ paths:
                           currency: EUR
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -21325,7 +21325,7 @@ paths:
                         target_name: Maria Lopez
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -21986,7 +21986,7 @@ paths:
                         target_name: Maria Lopez
                     error:
                       type: asset
-                      title: Trackora
+                      title: Axemtra
                       status: 400
                       detail: Validation failed.
                       instance: /v1/assets/0193c1a0-0000-7000-8000-000000000000
@@ -23818,7 +23818,7 @@ paths:
                 data:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     type: asset
-                    title: Trackora
+                    title: Axemtra
                     body: Overdue loans body
                     link: Overdue loans link
                     entity_type: asset
@@ -23893,7 +23893,7 @@ paths:
               example:
                 id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                 type: asset
-                title: Trackora
+                title: Axemtra
                 body: Overdue loans body
                 link: Overdue loans link
                 entity_type: asset
@@ -24482,7 +24482,7 @@ paths:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     at: "2026-12-08T09:30:00Z"
                     operator_id: 0193c1a0-9edb-76d3-8361-79fe7550af7b
-                    operator_email: ops@assettracker.example
+                    operator_email: ops@axemtra.com
                     action: operator.organisation.suspend
                     outcome: succeeded
                     organisation_id: 0193c1a0-76b5-77a6-8d0d-5e3b17b836f7
@@ -25065,7 +25065,7 @@ paths:
                     existing_from: "2026-12-08T09:30:00Z"
                     notice_sent_at: "2026-12-08T09:30:00Z"
                     updated_at: "2026-12-08T09:30:00Z"
-                    updated_by: ops@assettracker.example
+                    updated_by: ops@axemtra.com
                 currencies:
                   - INR
                 country_currencies:
@@ -26459,7 +26459,7 @@ paths:
                   currency: INR
                   status: requested
                   reason: Charged twice by mistake.
-                  requested_by: ops@assettracker.example
+                  requested_by: ops@axemtra.com
                   created_at: "2026-12-08T09:30:00Z"
                   processed_at: "2026-12-08T09:30:00Z"
                   failure_reason: Oak Valley School failure reason
@@ -26484,7 +26484,7 @@ paths:
                       currency: INR
                       status: requested
                       reason: Charged twice by mistake.
-                      requested_by: ops@assettracker.example
+                      requested_by: ops@axemtra.com
                       created_at: "2026-12-08T09:30:00Z"
                       processed_at: "2026-12-08T09:30:00Z"
                       failure_reason: Oak Valley School failure reason
@@ -26750,7 +26750,7 @@ paths:
                         currency: INR
                         status: requested
                         reason: Charged twice by mistake.
-                        requested_by: ops@assettracker.example
+                        requested_by: ops@axemtra.com
                         created_at: "2026-12-08T09:30:00Z"
                         processed_at: "2026-12-08T09:30:00Z"
                         failure_reason: Oak Valley School failure reason
@@ -26933,7 +26933,7 @@ paths:
                         currency: INR
                         status: requested
                         reason: Charged twice by mistake.
-                        requested_by: ops@assettracker.example
+                        requested_by: ops@axemtra.com
                         created_at: "2026-12-08T09:30:00Z"
                         processed_at: "2026-12-08T09:30:00Z"
                         failure_reason: Oak Valley School failure reason
@@ -27362,7 +27362,7 @@ paths:
                 id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                 organisation_id: 0193c1a0-76b5-77a6-8d0d-5e3b17b836f7
                 organisation_name: Oak Valley School
-                operator_email: ops@assettracker.example
+                operator_email: ops@axemtra.com
                 operator_name: Oak Valley School operator name
                 level: read_only
                 reason: Screen cracked.
@@ -29334,7 +29334,7 @@ paths:
                     existing_from: "2026-12-08T09:30:00Z"
                     notice_sent_at: "2026-12-08T09:30:00Z"
                     updated_at: "2026-12-08T09:30:00Z"
-                    updated_by: ops@assettracker.example
+                    updated_by: ops@axemtra.com
                 currencies:
                   - INR
                 country_currencies:
@@ -29445,7 +29445,7 @@ paths:
                     existing_from: "2026-12-08T09:30:00Z"
                     notice_sent_at: "2026-12-08T09:30:00Z"
                     updated_at: "2026-12-08T09:30:00Z"
-                    updated_by: ops@assettracker.example
+                    updated_by: ops@axemtra.com
                 currencies:
                   - INR
                 country_currencies:
@@ -29826,7 +29826,7 @@ paths:
                   - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
                     organisation_id: 0193c1a0-76b5-77a6-8d0d-5e3b17b836f7
                     organisation_name: Oak Valley School
-                    operator_email: ops@assettracker.example
+                    operator_email: ops@axemtra.com
                     operator_name: Oak Valley School operator name
                     level: read_only
                     reason: Screen cracked.
@@ -31370,7 +31370,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -31750,7 +31750,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -32044,7 +32044,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -32243,7 +32243,7 @@ paths:
                     tax_rate_percent: 18
                     place_of_supply: West Bengal (19)
                     supply_type: intra_state
-                    description: Trackora Starter plan, monthly (2026-12-14 to 2027-01-13)
+                    description: Axemtra Starter plan, monthly (2026-12-14 to 2027-01-13)
                     issued_on: "2026-12-08"
                     original_invoice_id: 0193c1a0-aaf0-73fc-8017-79f5f323c31b
                     issuer: asset_tracker
@@ -32488,7 +32488,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -32792,7 +32792,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -32992,7 +32992,7 @@ paths:
               schema:
                 type: string
                 examples:
-                  - https://assettrack.com
+                  - https://axemtra.com
           content:
             application/json:
               schema:
@@ -33149,7 +33149,7 @@ paths:
                     archived_at: null
                     asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
                     kind: repair
-                    title: Trackora
+                    title: Axemtra
                     description: Laptops for the science department.
                     reported_at: "2026-12-08T09:30:00Z"
                     started_at: "2026-12-08T09:30:00Z"
@@ -33262,7 +33262,7 @@ paths:
                 archived_at: null
                 asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
                 kind: repair
-                title: Trackora
+                title: Axemtra
                 description: Laptops for the science department.
                 reported_at: "2026-12-08T09:30:00Z"
                 started_at: "2026-12-08T09:30:00Z"
@@ -33374,7 +33374,7 @@ paths:
                 archived_at: null
                 asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
                 kind: repair
-                title: Trackora
+                title: Axemtra
                 description: Laptops for the science department.
                 reported_at: "2026-12-08T09:30:00Z"
                 started_at: "2026-12-08T09:30:00Z"
@@ -33448,7 +33448,7 @@ paths:
               $ref: "#/components/schemas/RepairUpdate"
             example:
               kind: repair
-              title: Trackora
+              title: Axemtra
       responses:
         "200":
           description: Updated repair record.
@@ -33476,7 +33476,7 @@ paths:
                 archived_at: null
                 asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
                 kind: repair
-                title: Trackora
+                title: Axemtra
                 description: Laptops for the science department.
                 reported_at: "2026-12-08T09:30:00Z"
                 started_at: "2026-12-08T09:30:00Z"
@@ -33542,7 +33542,7 @@ paths:
               -H "Authorization: Bearer $AT_API_KEY" \
               -H 'If-Match: W/"7"' \
               -H "Content-Type: application/json" \
-              -d '{"kind":"repair","title":"Trackora"}'
+              -d '{"kind":"repair","title":"Axemtra"}'
     delete:
       tags:
         - Repairs
@@ -33667,7 +33667,7 @@ paths:
                 archived_at: null
                 asset_id: 0193c1a0-15d2-7448-8e63-dd074c0c03c1
                 kind: repair
-                title: Trackora
+                title: Axemtra
                 description: Laptops for the science department.
                 reported_at: "2026-12-08T09:30:00Z"
                 started_at: "2026-12-08T09:30:00Z"
@@ -35666,7 +35666,7 @@ paths:
       operationId: getSupportAccess
       summary: "Support access: the grant, past grants and support sessions"
       description: |-
-        Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Trackora team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
+        Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Axemtra team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
 
         Requires permission `organisation:manage`.
       x-permission: organisation:manage
@@ -35751,7 +35751,7 @@ paths:
       operationId: grantSupportAccess
       summary: Grant support access
       description: |-
-        Lets the Trackora team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
+        Lets the Axemtra team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
 
         Requires permission `organisation:manage`.
       x-permission: organisation:manage
@@ -36272,7 +36272,7 @@ paths:
                   subscription_id: sub_EXAMPLEonly0001
                   plan: starter
                   interval: monthly
-                  name: Trackora
+                  name: Axemtra
                   description: Starter plan, monthly
                   prefill:
                     name: Maria Lopez
@@ -39451,7 +39451,7 @@ paths:
         - Support
       operationId: createSupportRequest
       summary: Contact support
-      description: 'Sends a message to the Trackora support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).'
+      description: 'Sends a message to the Axemtra support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).'
       x-self-service: true
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
@@ -48216,7 +48216,7 @@ components:
             - integration
             - system
             - support
-          description: '`support`: a support session of the Trackora team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".'
+          description: '`support`: a support session of the Axemtra team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".'
         actor_user_id:
           type:
             - string
@@ -48559,7 +48559,7 @@ components:
                 - mobile
                 - api_key
                 - support
-              description: "`session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Trackora team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list."
+              description: "`session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Axemtra team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list."
             mfa_verified:
               type: boolean
             api_key_id:
@@ -57887,7 +57887,7 @@ components:
         name:
           type: string
           examples:
-            - Trackora
+            - Axemtra
           description: What Razorpay Checkout shows as the merchant.
         description:
           type: string
@@ -58413,7 +58413,7 @@ components:
         description:
           type: string
           examples:
-            - Trackora Starter plan, monthly (2026-12-14 to 2027-01-13)
+            - Axemtra Starter plan, monthly (2026-12-14 to 2027-01-13)
         issued_on:
           type: string
           format: date
@@ -59210,7 +59210,7 @@ components:
           format: uuid
         operator_name:
           type: string
-          description: The member of the Trackora team who looked in.
+          description: The member of the Axemtra team who looked in.
         level:
           type: string
           enum:
@@ -59278,7 +59278,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SupportSessionSummary"
-          description: "The latest support sessions, newest first (at most 50): who from the Trackora team looked, when, why and until when."
+          description: "The latest support sessions, newest first (at most 50): who from the Axemtra team looked, when, why and until when."
         session_minutes:
           type: integer
           minimum: 1
@@ -59365,7 +59365,7 @@ components:
           type: string
           format: email
           deprecated: true
-          description: "[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Trackora team's support address (`SUPPORT_EMAIL`), never the operator's own email (security review 2026-12-16): the organisation sees the operator's name (`operator_name`); the operator's email is kept for the operator audit log only."
+          description: "[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team's support address (`SUPPORT_EMAIL`), never the operator's own email (security review 2026-12-16): the organisation sees the operator's name (`operator_name`); the operator's email is kept for the operator audit log only."
         organisation_name:
           type: string
         level:
@@ -60505,7 +60505,7 @@ components:
         requested_by:
           type: string
           examples:
-            - ops@assettracker.example
+            - ops@axemtra.com
           description: The operator who refunded.
         created_at:
           type: string
@@ -60794,7 +60794,7 @@ components:
         updated_by:
           type: string
           examples:
-            - ops@assettracker.example
+            - ops@axemtra.com
       required:
         - plan
         - interval

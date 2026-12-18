@@ -1,6 +1,6 @@
 # Language and regional format
 
-Trackora keeps two separate settings for how it speaks to you. The **language** is the language of the texts: the
+Axemtra keeps two separate settings for how it speaks to you. The **language** is the language of the texts: the
 buttons, the pages, the emails and the invoices. The **regional format** is how dates and numbers are written: 15/12/2026
 or 12/15/2026, 1,234.50 or 1.234,50. The organisation has a default for both, and everybody can choose their own. This
 guide explains both, with examples.

@@ -128,10 +128,10 @@ export const accountDeletionMessages = {
     },
   },
   deleteAccountInfo: {
-    title: 'Delete your Trackora account',
+    title: 'Delete your Axemtra account',
     draft: 'Draft: this text is being reviewed and may change.',
     intro:
-      'Your Trackora account belongs to an organisation (for example your school or company). You can delete it yourself at any time. This page explains how, what is deleted, what is kept and how long it takes.',
+      'Your Axemtra account belongs to an organisation (for example your school or company). You can delete it yourself at any time. This page explains how, what is deleted, what is kept and how long it takes.',
     howHeading: 'How to delete your account',
     howApp: 'In the mobile app: open Me, then Delete my account. Confirm with your password.',
     howWeb:

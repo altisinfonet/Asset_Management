@@ -1,7 +1,7 @@
 // Generates the developer-docs artifacts from docs/engineering/openapi.yaml (M5-API-04, ED-76):
 //
 //   docs/developers/errors.md                              the error catalogue (between the error-catalogue markers)
-//   docs/developers/asset-tracker.postman_collection.json  a Postman collection (format v2.1), one request per operation
+//   docs/developers/axemtra.postman_collection.json  a Postman collection (format v2.1), one request per operation
 //
 //   node docs/engineering/tools/gen-dev-docs.mjs           write both
 //   node docs/engineering/tools/gen-dev-docs.mjs --check   exit 1 when one of them is stale (CI; nothing is written)
@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '../../..');
 const SPEC = path.join(ROOT, 'docs/engineering/openapi.yaml');
 const ERRORS_MD = path.join(ROOT, 'docs/developers/errors.md');
-const POSTMAN = path.join(ROOT, 'docs/developers/asset-tracker.postman_collection.json');
+const POSTMAN = path.join(ROOT, 'docs/developers/axemtra.postman_collection.json');
 const CHECK = process.argv.includes('--check');
 
 const doc = YAML.parse(fs.readFileSync(SPEC, 'utf8'));
@@ -119,11 +119,11 @@ const tagText = Object.fromEntries((doc.tags ?? []).map((t) => [t.name, t.descri
 const collection = {
   info: {
     _postman_id: idFor('asset-tracker-collection'),
-    name: 'Trackora API',
+    name: 'Axemtra API',
     description: [
       `Generated from docs/engineering/openapi.yaml (contract ${doc.info.version}) by docs/engineering/tools/gen-dev-docs.mjs. Do not edit: regenerate.`,
       '',
-      'Set the collection variables `baseUrl` (for example https://your-organisation.example.com, no trailing slash) and `apiKey` (an API key, `<prefix>.<secret>`). Requests marked "Browser sessions only" need the session cookie and `csrfToken` instead; the rest use the key.',
+      'Set the collection variables `baseUrl` (for example https://app.axemtra.com, no trailing slash) and `apiKey` (an API key, `<prefix>.<secret>`). Requests marked "Browser sessions only" need the session cookie and `csrfToken` instead; the rest use the key.',
       '',
       'Each change request gets a fresh `Idempotency-Key` (`{{$guid}}`). Updates and deletes need `If-Match`: copy the `ETag` header of the GET into the `etag` variable. Example bodies are made up: replace the ids with ids of your own records.',
     ].join('\n'),
@@ -131,7 +131,7 @@ const collection = {
   },
   auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{apiKey}}', type: 'string' }] },
   variable: [
-    { key: 'baseUrl', value: 'https://api.assettracker.test', type: 'string' },
+    { key: 'baseUrl', value: 'https://app.axemtra.com', type: 'string' },
     { key: 'apiKey', value: '', type: 'string' },
     { key: 'etag', value: 'W/"1"', type: 'string' },
     { key: 'csrfToken', value: '', type: 'string' },

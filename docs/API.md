@@ -1,6 +1,6 @@
-# Trackora API reference
+# Axemtra API reference
 
-The REST API of Trackora: how to call it, the conventions every endpoint follows, the permission model and a
+The REST API of Axemtra: how to call it, the conventions every endpoint follows, the permission model and a
 catalogue of every operation. The same API serves the web app and, later, the mobile app.
 
 - **Full schema (request and response bodies, every field):** `GET /v1/openapi.json` on any running API
@@ -1060,7 +1060,7 @@ The payment providers' webhooks (ED-85): one URL per provider account. Called by
 
 ### Support
 
-Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Trackora team look into your data is Settings > Support access (tag Organisation, ED-82).
+Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Axemtra team look into your data is Settings > Support access (tag Organisation, ED-82).
 
 | Method | Path                   | Permission                  | Requires | Purpose         |
 | ------ | ---------------------- | --------------------------- | -------- | --------------- |

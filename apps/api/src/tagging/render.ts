@@ -393,7 +393,7 @@ export async function renderLabelPdf(input: RenderInput): Promise<RenderResult> 
     size: [pageW, pageH],
     margin: 0,
     compress: true,
-    info: { Title: 'Asset labels', Producer: 'Trackora', Creator: 'Trackora' },
+    info: { Title: 'Asset labels', Producer: 'Axemtra', Creator: 'Axemtra' },
   });
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));

@@ -1,6 +1,6 @@
 # Export all your data
 
-You can download everything your organisation keeps in Trackora as one zip file: to keep your own copy, to
+You can download everything your organisation keeps in Axemtra as one zip file: to keep your own copy, to
 move to another system, or to answer a request from somebody who wants to see the personal data you hold about them.
 The file has a spreadsheet (CSV) for every kind of record, the same data as one JSON file, ready-made files for the
 **Import** wizard, and the original files and pictures.

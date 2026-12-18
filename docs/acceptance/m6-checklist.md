@@ -315,7 +315,7 @@ the way to Settings > Support access (M6-TOPS-06; ED-83; user guide [25](../guid
   organisations kept apart).
 - Bring the stack up to date: `git pull`, then `docker compose up -d --build` (migration 0660 runs by itself). Mails
   arrive in Mailpit (http://localhost:8025); in development the support team's copy goes to `SUPPORT_EMAIL`
-  (`support@assettrack.com` unless you set it in `.env`), which Mailpit also catches.
+  (`support@axemtra.com` unless you set it in `.env`), which Mailpit also catches.
 
 | Date | Tester | Browser / phone |
 | ---- | ------ | --------------- |
@@ -324,7 +324,7 @@ the way to Settings > Support access (M6-TOPS-06; ED-83; user guide [25](../guid
 | #   | Do this | Expected | OK / Not OK |
 | --- | ------- | -------- | ----------- |
 | H1  | Sign in as `owner@acme.example`, open the user menu (the person icon, top right) | **Help and support** between Notification settings and Keyboard shortcuts | |
-| H2  | Press **Help and support** | The page **Help and support**: Contact support, **Email us** with `support@assettrack.com` (a mail link), **If we need to look into your data** with **Open Settings > Support access**, **Guides** with the titles only (they are not online yet) | |
+| H2  | Press **Help and support** | The page **Help and support**: Contact support, **Email us** with `support@axemtra.com` (a mail link), **If we need to look into your data** with **Open Settings > Support access**, **Guides** with the titles only (they are not online yet) | |
 | H3  | Type `Help me` in **Message** and press **Send message** | "Write at least 10 characters." under the field; nothing sent | |
 | H4  | Choose **Something is not working**, write a real sentence, **Send message** | "We received your message SR-XXXXXXXX" and "We reply by email to owner@acme.example"; a toast with the reference | |
 | H5  | Mailpit | Two emails: to the support address "[SR-...] Something is not working from Acme ..." with the organisation (name, slug, id), you, your roles, the plan, app version "web", the browser, and your message as you wrote it; to you "We received your message SR-..." with a copy. No password, token or IP address in either | |

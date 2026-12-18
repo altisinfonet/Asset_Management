@@ -27,7 +27,7 @@ const CHECKOUT: ProviderCheckout = {
   subscription_id: 'sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e04',
   plan: 'starter',
   interval: 'monthly',
-  name: 'Trackora',
+  name: 'Axemtra',
   description: 'Starter plan, monthly',
   prefill: { name: 'Alice Admin', email: 'alice@example.org', contact: null },
   notes: {},

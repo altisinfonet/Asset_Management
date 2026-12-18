@@ -7,8 +7,8 @@ describe('Delete your account: the site copy follows the app texts', () => {
   const web: Record<string, string> = accountDeletionMessages.deleteAccountInfo;
 
   it.each(Object.entries(deleteAccountText))('%s', (key, text) => {
-    // the app names the product "Trackora" and the grace period "{days}"; the copy says {product}
-    expect(web[key]?.split('Trackora').join('{product}')).toBe(text);
+    // the app names the product "Axemtra" and the grace period "{days}"; the copy says {product}
+    expect(web[key]?.split('Axemtra').join('{product}')).toBe(text);
   });
 
   it('covers every text of the app page except its own mailbox and sign-in link', () => {

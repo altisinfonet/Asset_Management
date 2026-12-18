@@ -151,7 +151,7 @@ export const assetsMessages = {
       },
       labelNotCreatable: {
         title: 'This label cannot start a new asset',
-        body: 'It is a Trackora label, and its code is made by the server for one asset. Create the asset in the web app and print a new label, or scan the barcode of the device itself.',
+        body: 'It is an Axemtra label, and its code is made by the server for one asset. Create the asset in the web app and print a new label, or scan the barcode of the device itself.',
       },
       photo: {
         rejected: 'The photo was rejected by the file check.',

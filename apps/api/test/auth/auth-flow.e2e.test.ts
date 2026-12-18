@@ -295,7 +295,7 @@ describe.skipIf(!dbEnabled)('auth flows', () => {
       expect(enrol.status).toBe(200);
       expect(enrol.body.secret).toMatch(/^[A-Z2-7]{32}$/);
       expect(enrol.body.provisioning_uri).toMatch(
-        /^otpauth:\/\/totp\/Trackora:.+\?secret=[A-Z2-7]{32}&issuer=Trackora/,
+        /^otpauth:\/\/totp\/Axemtra:.+\?secret=[A-Z2-7]{32}&issuer=Axemtra/,
       );
       expect(enrol.headers['cache-control']).toBe('no-store');
 

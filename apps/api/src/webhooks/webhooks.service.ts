@@ -341,7 +341,7 @@ export class WebhooksService extends RegistryBase {
         id: eventId,
         type: PING_EVENT,
         created_at: new Date().toISOString(),
-        data: { message: 'This is a test event from Trackora.', endpoint_id: id },
+        data: { message: 'This is a test event from Axemtra.', endpoint_id: id },
         context: {},
       });
       const d = await this.dispatcher.createDelivery(trx, auth.tenantId, {

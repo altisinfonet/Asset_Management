@@ -19,23 +19,23 @@ describe('links to the documentation site (ADR 0013)', () => {
 
   it('with NEXT_PUBLIC_SITE_DOCS_URL every guide link leads to the docs site, in the page language', () => {
     const docsUrl = resolveSiteConfig({
-      NEXT_PUBLIC_SITE_DOCS_URL: 'https://docs.trackora.com/',
+      NEXT_PUBLIC_SITE_DOCS_URL: 'https://docs.axemtra.com/',
     }).docsUrl;
-    expect(docsUrl).toBe('https://docs.trackora.com');
-    expect(guidesHref('en', docsUrl)).toBe('https://docs.trackora.com/guides/');
-    expect(guidesHref('ar', docsUrl)).toBe('https://docs.trackora.com/ar/guides/');
-    expect(guideHref('19-api-keys', docsUrl)).toBe('https://docs.trackora.com/guides/19-api-keys/');
-    expect(docsPage('/api/', 'fr', docsUrl)).toBe('https://docs.trackora.com/fr/api/');
+    expect(docsUrl).toBe('https://docs.axemtra.com');
+    expect(guidesHref('en', docsUrl)).toBe('https://docs.axemtra.com/guides/');
+    expect(guidesHref('ar', docsUrl)).toBe('https://docs.axemtra.com/ar/guides/');
+    expect(guideHref('19-api-keys', docsUrl)).toBe('https://docs.axemtra.com/guides/19-api-keys/');
+    expect(docsPage('/api/', 'fr', docsUrl)).toBe('https://docs.axemtra.com/fr/api/');
   });
 
   it('a build with the docs URL: the header says Docs, /help/ forwards, the sitemap leaves /help/ out', async () => {
-    vi.stubEnv('NEXT_PUBLIC_SITE_DOCS_URL', 'https://docs.trackora.com');
+    vi.stubEnv('NEXT_PUBLIC_SITE_DOCS_URL', 'https://docs.axemtra.com');
     vi.resetModules();
     const { HelpView } = await import('@/views/help');
     const html = renderToStaticMarkup(HelpView({ lang: 'de' }));
     expect(html).toContain('http-equiv="refresh"');
-    expect(html).toContain('url=https://docs.trackora.com/de/guides/');
-    expect(html).toContain('href="https://docs.trackora.com/de/guides/"');
+    expect(html).toContain('url=https://docs.axemtra.com/de/guides/');
+    expect(html).toContain('href="https://docs.axemtra.com/de/guides/"');
     const { default: sitemap } = await import('@/app/sitemap');
     const urls = sitemap().map((entry) => entry.url);
     expect(urls.some((url) => url.includes('/help/'))).toBe(false);

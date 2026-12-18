@@ -17,8 +17,8 @@ Related: [incident-response.md](incident-response.md) (security incidents and br
 | **Website contact page** | Anyone | Shows the email address (no form) |
 | **Support access** | An organisation's Administrator | Grants our team time-limited access (1 h / 24 h / 7 days, read-only by default); see section 5 |
 
-The support address is a placeholder today (`support@assettrack.com` in `packages/schemas/src/support.ts`, server
-setting `SUPPORT_EMAIL`); the founder supplies the real one with the domain (FOUNDER-TODO).
+The support address is `support@axemtra.com` (the domain axemtra.com, decided 2026-12-18, ED-100;
+`packages/schemas/src/support.ts`, server setting `SUPPORT_EMAIL`); the founder creates the mailbox (FOUNDER-TODO).
 
 ## 2. Where messages land (proposal)
 
@@ -26,9 +26,10 @@ setting `SUPPORT_EMAIL`); the founder supplies the real one with the domain (FOU
    in-app message has `SR-...` in the subject, so it can be found and quoted.
 2. **Once several people answer: a help desk** that takes email in (Zoho Desk or Freshdesk were named). Add it to
    [subprocessors.md](subprocessors.md) before switching.
-3. Separate addresses (aliases into the same mailbox are fine): `support@` (customers), `security@` (vulnerability
-   reports, read daily), `privacy@` or the Grievance Officer's address (data requests). **Founder to decide** the
-   addresses; the website and legal pages must name them.
+3. Separate addresses (aliases into the same mailbox are fine): `support@axemtra.com` (customers),
+   `security@axemtra.com` (vulnerability reports, read daily), `privacy@axemtra.com` or the Grievance Officer's
+   address (data requests); the sender of our mails is `noreply@axemtra.com`. **Founder to create** the mailboxes;
+   the website and legal pages must name them.
 
 ## 3. The flow for each message
 

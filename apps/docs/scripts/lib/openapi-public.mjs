@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
-const SOURCE_NAME = 'Trackora';
+const SOURCE_NAME = 'Axemtra';
 
 /**
  * @typedef {{ id: string, method: string, path: string, summary: string, tag: string, deprecated: boolean }} Operation
@@ -50,7 +50,7 @@ export function publicSpec(file, options = {}) {
 }
 
 /**
- * A Postman collection (docs/developers/asset-tracker.postman_collection.json) without the operator console's
+ * A Postman collection (docs/developers/axemtra.postman_collection.json) without the operator console's
  * requests (`/v1/operator/...`) and without the folders that leaves empty.
  * @param {Record<string, any>} collection
  * @returns {Record<string, any>}

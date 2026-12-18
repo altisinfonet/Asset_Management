@@ -3,7 +3,7 @@ import { PERMISSIONS } from './permissions.js';
 
 /**
  * What a support session may do (M6-TOPS-04, ED-82). A support session is its own principal (`auth.method`
- * `support`), started by an operator of the Trackora team while the organisation's Administrator has granted
+ * `support`), started by an operator of the Axemtra team while the organisation's Administrator has granted
  * support access. It acts for that Administrator (like an API key acts for its owner, ED-75: the Administrator's role
  * grants are the ceiling), intersected with {@link SUPPORT_SCOPES}; on top of that the auth guard refuses, before the
  * handler runs:

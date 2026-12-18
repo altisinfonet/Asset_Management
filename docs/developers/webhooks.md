@@ -1,6 +1,6 @@
 # Webhooks: be told when something changes
 
-Instead of asking the API every few minutes "did anything change?", let Trackora send a request to your
+Instead of asking the API every few minutes "did anything change?", let Axemtra send a request to your
 system when it happens: an asset is created, checked out or checked in, its status changes, a licence is about to
 expire, a stocktake is completed, a loan is overdue.
 

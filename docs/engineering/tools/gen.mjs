@@ -35,11 +35,11 @@ const jsonBody = (schema, required = true, example) => ({
 const doc = {
   openapi: '3.1.0',
   info: {
-    title: 'Trackora API',
+    title: 'Axemtra API',
     version: '1.0.0-m2',
-    summary: 'REST API for Trackora (milestones M1 and M2).',
+    summary: 'REST API for Axemtra (milestones M1 and M2).',
     description: [
-      'Trackora REST API, milestones **M1** (tenancy, users, auth, asset registry, audit log, attachments) and **M2** (locations, people, check-out/in, transfers, accessories, consumables, loaner pools, repairs, labels, imports).',
+      'Axemtra REST API, milestones **M1** (tenancy, users, auth, asset registry, audit log, attachments) and **M2** (locations, people, check-out/in, transfers, accessories, consumables, loaner pools, repairs, labels, imports).',
       '',
       '## Authentication',
       '- **Browser / web app:** server-side session in the `__Host-at_session` cookie (HttpOnly, Secure, SameSite=Lax). Mutating requests made with the cookie must send the `X-CSRF-Token` header (value returned by login and `GET /v1/auth/me`).',
@@ -80,10 +80,10 @@ const doc = {
       'Money is `{ amount_minor, currency }` (integer minor units, ISO 4217). Timestamps are RFC 3339 UTC; dates are `YYYY-MM-DD`.',
     ].join('\n'),
     license: { name: 'Proprietary', identifier: 'LicenseRef-Proprietary' },
-    contact: { name: 'Trackora engineering' },
+    contact: { name: 'Axemtra engineering' },
   },
   servers: [
-    { url: 'https://{host}', description: 'Cloud edition or a self-hosted install', variables: { host: { default: 'api.assettracker.test', description: 'API host. Paths already include the /v1 prefix.' } } },
+    { url: 'https://{host}', description: 'Cloud edition or a self-hosted install', variables: { host: { default: 'app.axemtra.com', description: 'API host: app.axemtra.com on Axemtra Cloud, your own address when self-hosted. Paths already include the /v1 prefix.' } } },
   ],
   security: [{ sessionCookie: [] }, { bearerApiKey: [] }],
   tags: [],
@@ -3490,7 +3490,7 @@ S_.Me.required.push('mfa_policy');
 // the session list; the server capability document the app checks before it stores a server URL.
 {
   doc.info.version = '1.0.0-m3';
-  doc.info.summary = 'REST API for Trackora (milestones M1 and M2, and the M3 mobile sign-in).';
+  doc.info.summary = 'REST API for Axemtra (milestones M1 and M2, and the M3 mobile sign-in).';
   doc.info.description = doc.info.description.replace(
     '- **Integrations / scripts / mobile:** `Authorization: Bearer <api key>`. Keys are scoped (`resource:action`), can expire and are stored hashed. A key can never exceed the permissions of the role that created it.',
     [
@@ -3640,7 +3640,7 @@ S_.Me.required.push('mfa_policy');
   });
   doc.paths['/v1/capabilities'] = { get: {
     tags: ['System'], operationId: 'getCapabilities', summary: 'Server capabilities for the mobile app', security: [],
-    description: 'What the mobile app checks before it stores a server URL (M3-MOB-03): that this is a Trackora API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.',
+    description: 'What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Axemtra API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.',
     responses: { 200: probeOk('The capabilities.', 'CapabilitiesResponse'), 429: R('TooManyRequests') },
   } };
 }
@@ -5269,7 +5269,7 @@ S_.Me.required.push('mfa_policy');
     subscription_id: SUB_ID,
     plan: CARD_PLAN,
     interval: INTERVAL,
-    name: str({ examples: ['Trackora'], description: 'What Razorpay Checkout shows as the merchant.' }),
+    name: str({ examples: ['Axemtra'], description: 'What Razorpay Checkout shows as the merchant.' }),
     description: str({ examples: ['Starter plan, monthly'] }),
     prefill: obj({ name: nstr({ examples: ['Maria Lopez'] }), email: nstr({ examples: ['maria.lopez@example.org'] }) }, ['name', 'email']),
     notes: { type: 'object', additionalProperties: str({ maxLength: 256 }), description: 'Notes recorded on the subscription (our checkout id, the plan; the organisation or sign-up). The server never relies on them alone: it looks the subscription up in its own records.', examples: [{ checkout_id: '0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f', plan: 'starter', interval: 'monthly' }] },
@@ -5710,7 +5710,7 @@ S_.Me.required.push('mfa_policy');
   S_.SupportSessionSummary = obj({
     id: uuid(),
     grant_id: uuid(),
-    operator_name: str({ description: 'The member of the Trackora team who looked in.' }),
+    operator_name: str({ description: 'The member of the Axemtra team who looked in.' }),
     level: LEVEL,
     reason: str({ description: 'The reason or ticket the operator gave when starting the session.' }),
     started_at: dt(),
@@ -5722,7 +5722,7 @@ S_.Me.required.push('mfa_policy');
   S_.SupportAccess = obj({
     active: { oneOf: [S('SupportGrant'), { type: 'null' }], description: 'The grant in force, if any.' },
     grants: arr(S('SupportGrant'), { description: 'The latest grants, newest first (at most 20), the active one included.' }),
-    sessions: arr(S('SupportSessionSummary'), { description: 'The latest support sessions, newest first (at most 50): who from the Trackora team looked, when, why and until when.' }),
+    sessions: arr(S('SupportSessionSummary'), { description: 'The latest support sessions, newest first (at most 50): who from the Axemtra team looked, when, why and until when.' }),
     session_minutes: int({ minimum: 1, description: 'The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60).' }),
   }, ['active', 'grants', 'sessions', 'session_minutes']);
   S_.SupportActivity = obj({
@@ -5747,18 +5747,18 @@ S_.Me.required.push('mfa_policy');
     expires_at: dt({ description: 'When the session ends by itself.' }),
   }, ['session_id', 'operator_name', 'operator_email', 'organisation_name', 'level', 'reason', 'expires_at'], { description: 'Present only for a support session (`auth.method: support`, ED-82): the web shows the support banner from it.' });
 
-  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key', 'support'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`; `support`: a support session of the Trackora team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.' });
+  S_.Me.properties.auth.properties.method = en(['session', 'mobile', 'api_key', 'support'], { description: '`session`: browser cookie; `mobile`: the mobile app\'s access token (ED-44); `api_key`; `support`: a support session of the Axemtra team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.' });
   S_.Me.properties.support = { oneOf: [S('SupportPrincipal'), { type: 'null' }], description: '[ED-82] The support session, for `auth.method: support`; absent otherwise. For a support session `user` names the operator ("<name> (support)", the operator\'s email) and `permissions` leave out everything a support session may never do.' };
   S_.HistoryEvent.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support']);
   S_.HistoryEvent.properties.actor.description += ' A support session (`actor_type: support`, ED-82) is named "<operator> (support)".';
-  S_.AuditEntry.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support'], { description: '`support`: a support session of the Trackora team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".' });
+  S_.AuditEntry.properties.actor_type = en(['user', 'api_key', 'integration', 'system', 'support'], { description: '`support`: a support session of the Axemtra team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".' });
   for (const p of doc.paths['/v1/audit-log'].get.parameters) {
     if (p.name === 'actor_type') p.schema = en(['user', 'api_key', 'integration', 'system', 'support']);
   }
 
   C.securitySchemes.supportSession = { type: 'apiKey', in: 'cookie', name: '__Host-at_support', description: 'Support session cookie (ED-82), set by `POST /v1/operator/organisations/{id}/support-sessions` in the operator\'s browser (`at_support` when `SESSION_COOKIE_SECURE=false`). At most an hour, never past the organisation\'s grant. Accepted on the tenant routes with the limits of its level and the deny-list; mutations need the `X-CSRF-Token` of `GET /v1/auth/me`. It wins over a tenant session cookie in the same browser.' };
   doc.security.push({ supportSession: [] });
-  doc.info.description += `\n\n## Support sessions (ED-82)\nWith an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Trackora team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (\`auth.method: support\` in \`GET /v1/auth/me\`, cookie \`__Host-at_support\`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches ${DENY} (\`403 support-not-allowed\`); a read-only session is refused every change (\`403 support-read-only\`). Every request it makes is in the organisation's audit log as the operator, marked as support (\`actor_type: support\`, action \`support.request\`), and in the operator audit log; the Administrators are notified when a session starts.`;
+  doc.info.description += `\n\n## Support sessions (ED-82)\nWith an organisation's permission (an Administrator grants support access in Settings > Support access: 1 hour, 24 hours or 7 days; read-only by default, or "allow changes"), a member of the Axemtra team starts a **support session** from the operator console: the authenticator code again and a reason. The session is its own principal (\`auth.method: support\` in \`GET /v1/auth/me\`, cookie \`__Host-at_support\`), never the customer's login; it acts for the Administrator who granted access and ends after an hour at most, when the grant ends, is revoked or replaced, or when ended. It never reaches ${DENY} (\`403 support-not-allowed\`); a read-only session is refused every change (\`403 support-read-only\`). Every request it makes is in the organisation's audit log as the operator, marked as support (\`actor_type: support\`, action \`support.request\`), and in the operator audit log; the Administrators are notified when a session starts.`;
   const FORBIDDEN_CODES = [...C.responses.Forbidden['x-problem-codes'], 'support-read-only', 'support-not-allowed'];
   C.responses.Forbidden = problemResponse('Authenticated, but the principal lacks the required permission (or MFA enrolment is required), the credential\'s organisation is suspended (`tenant-inactive`), or a support session may not do this (`support-not-allowed`) or is read-only (`support-read-only`, ED-82).', undefined, FORBIDDEN_CODES);
   C.responses.Unauthorized = {
@@ -5771,12 +5771,12 @@ S_.Me.required.push('mfa_policy');
   const ADMIN = 'organisation:manage';
   addOp('/v1/settings/support-access', 'get', {
     tag: 'Organisation', id: 'getSupportAccess', summary: 'Support access: the grant, past grants and support sessions', perm: ADMIN, hasId: false,
-    description: 'Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Trackora team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.',
+    description: 'Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Axemtra team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.',
     success: { 200: okResp(200, 'Support access.', S('SupportAccess'), { replay: false }) },
   });
   addOp('/v1/settings/support-access', 'post', {
     tag: 'Organisation', id: 'grantSupportAccess', summary: 'Grant support access', perm: ADMIN, hasId: false, conflict: false,
-    description: 'Lets the Trackora team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`) signed in to the web app (a browser session); never an API key, the phone app\'s sign-in nor a support session (`403`, since 0.8.2).',
+    description: 'Lets the Axemtra team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`' + ADMIN + '`) signed in to the web app (a browser session); never an API key, the phone app\'s sign-in nor a support session (`403`, since 0.8.2).',
     body: jsonBody(S('SupportGrantCreate'), true, { duration: '24h', level: 'read_only', note: 'HD-2291: labels print blank' }),
     problems: { 403: { codes: ['forbidden', 'csrf-invalid'], text: 'Missing `' + ADMIN + '` (also a location-scoped administrator), or not a browser session: an API key or the phone app\'s sign-in never grants support access.' } },
     success: { 201: okResp(201, 'Granted.', S('SupportGrant')) },
@@ -5863,7 +5863,7 @@ S_.Me.required.push('mfa_policy');
 // outbox to the support team (`SUPPORT_EMAIL`) with a confirmation to the person. Session or phone only, never an API
 // key nor a support session; at most `SUPPORT_REQUESTS_PER_HOUR` (5) per person an hour.
 {
-  doc.tags.push({ name: 'Support', description: 'Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Trackora team look into your data is Settings > Support access (tag Organisation, ED-82).' });
+  doc.tags.push({ name: 'Support', description: 'Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Axemtra team look into your data is Settings > Support access (tag Organisation, ED-82).' });
   const CATEGORY = en(['question', 'problem', 'billing', 'other'], { description: 'What the message is about: `question`, `problem` ("Something is not working"), `billing` or `other`.' });
   S_.SupportRequestCreate = obj({
     category: CATEGORY,
@@ -5880,7 +5880,7 @@ S_.Me.required.push('mfa_policy');
 
   addOp('/v1/support/requests', 'post', {
     tag: 'Support', id: 'createSupportRequest', summary: 'Contact support', selfService: true, hasId: false, conflict: false,
-    description: 'Sends a message to the Trackora support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).',
+    description: 'Sends a message to the Axemtra support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).',
     body: jsonBody(S('SupportRequestCreate'), true, { category: 'problem', message: 'Labels print blank on our Brother QL-820 since this morning.', app_version: '0.6.7' }),
     problems: {
       403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required', 'tenant-inactive', 'support-not-allowed'], text: 'Not a signed-in person (an API key, or a support session: `support-not-allowed`), a bad CSRF token, a limited session or a suspended organisation.' },
@@ -6165,7 +6165,7 @@ S_.Me.required.push('mfa_policy');
     tax_rate_percent: { type: 'number', minimum: 0, examples: [18] },
     place_of_supply: str({ examples: ['West Bengal (19)'] }),
     supply_type: en(['intra_state', 'inter_state', 'export']),
-    description: str({ examples: ['Trackora Starter plan, monthly (2026-12-14 to 2027-01-13)'] }),
+    description: str({ examples: ['Axemtra Starter plan, monthly (2026-12-14 to 2027-01-13)'] }),
     issued_on: date(),
     original_invoice_id: nuuid('A credit note: the invoice it credits.'),
   });
@@ -6423,7 +6423,7 @@ S_.Me.required.push('mfa_policy');
     currency: str({ pattern: '^[A-Z]{3}$', examples: ['INR'] }),
     status: REFUND_STATUS,
     reason: str({ maxLength: 500, examples: ['Charged twice by mistake.'] }),
-    requested_by: str({ examples: ['ops@assettracker.example'], description: 'The operator who refunded.' }),
+    requested_by: str({ examples: ['ops@axemtra.com'], description: 'The operator who refunded.' }),
     created_at: dt(),
     processed_at: ndt(),
     failure_reason: nstr({ maxLength: 300 }),
@@ -6552,7 +6552,7 @@ S_.Me.required.push('mfa_policy');
     existing_from: ndt({ description: 'The end of the 30-day notice: renewals starting on or after it pay `amount`.' }),
     notice_sent_at: ndt({ description: 'When the notice e-mails went out.' }),
     updated_at: dt(),
-    updated_by: str({ examples: ['ops@assettracker.example'] }),
+    updated_by: str({ examples: ['ops@axemtra.com'] }),
   }, ['plan', 'interval', 'currency', 'amount', 'tax', 'existing_amount', 'existing_from', 'notice_sent_at', 'updated_at', 'updated_by'], { description: 'One price of the list (ED-88).' });
   S_.OperatorCountryCurrency = obj({ country: COUNTRY, currency: { ...CURRENCY, examples: ['EUR'] }, updated_at: dt(), updated_by: str() }, ['country', 'currency', 'updated_at', 'updated_by'], { description: 'The operator\'s exception: this paying country pays in this currency.' });
   S_.OperatorPriceList = obj({
@@ -6886,7 +6886,7 @@ S_.Me.required.push('mfa_policy');
   Object.assign(op.responses['200'].headers, {
     ETag: PRICES_ETAG,
     'Cache-Control': { description: 'Always `public, max-age=300`.', schema: str({ examples: ['public, max-age=300'] }) },
-    'Access-Control-Allow-Origin': { description: 'The request\'s `Origin` when it is one of the website\'s (`SITE_URL`); absent otherwise.', schema: str({ examples: ['https://assettrack.com'] }) },
+    'Access-Control-Allow-Origin': { description: 'The request\'s `Origin` when it is one of the website\'s (`SITE_URL`); absent otherwise.', schema: str({ examples: ['https://axemtra.com'] }) },
   });
   op.responses['200'].content['application/json'].example = {
     country: 'DE', currency: 'EUR', fallback_currency: 'INR',
@@ -7195,7 +7195,7 @@ S_.Me.required.push('mfa_policy');
   principal.properties.operator_email = {
     ...principal.properties.operator_email,
     deprecated: true,
-    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Trackora team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email (security review 2026-12-16): the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
+    description: '[Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Axemtra team\'s support address (`SUPPORT_EMAIL`), never the operator\'s own email (security review 2026-12-16): the organisation sees the operator\'s name (`operator_name`); the operator\'s email is kept for the operator audit log only.',
   };
   me.description += ' Since 0.8.2 `user.email` of a support session is the team\'s support address, not the operator\'s.';
   S_.Me.properties.mfa_policy.properties.scope.description = 'Who the organisation requires to use two-step verification: nobody, administrators (anyone holding a role with `*` or `user:manage`, organisation-wide OR at a location: a site Administrator counts too, since 0.8.2), or everybody.';
@@ -7467,12 +7467,12 @@ S_.Me.required.push('mfa_policy');
   const DAY = '2026-12-08';
   /** Realistic values by property name (strings unless the schema says otherwise). */
   const HINTS = {
-    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'ops@assettracker.example', support_email: 'support@oakvalley.example.org',
+    email: 'maria.lopez@example.org', person_email: 'maria.lopez@example.org', owner_email: 'it-admin@oakvalley.example.org', contact_email: 'it-admin@oakvalley.example.org', operator_email: 'ops@axemtra.com', support_email: 'support@oakvalley.example.org',
     display_name: 'Maria Lopez', first_name: 'Maria', last_name: 'Lopez', person_name: 'Maria Lopez', holder_name: 'Maria Lopez', owner_name: 'Ana Silva', manager_name: 'Ana Silva', contact_name: 'Ana Silva', actor_name: 'Ana Silva', requested_by_name: 'Ana Silva', started_by_name: 'Ana Silva', counted_by_name: 'Ana Silva', completed_by_name: 'Ana Silva', flagged_by_name: 'Ana Silva', target_name: 'Maria Lopez', entity_name: 'LAP-00042', licensed_to: 'Oak Valley School',
     asset_tag: 'LAP-00042', serial: '5CG2481XYZ', model_number: '7440', order_number: 'PO-2026-118', employee_ref: 'E-10442', external_id: '1042', external_source: 'snipeit', ticket_ref: 'HD-2291', person_ref: 'E-10442', actor_ref: 'Ana Silva', ref: 'PO-2026-118',
     notes: 'Bought with the 2026 laptop refresh.', note: 'Loan for the exam week.', description: 'Laptops for the science department.', reason: 'Screen cracked.', message: 'Delivered.', help_text: 'Gold, silver or bronze, as on the purchase order.', checkin_note: 'Returned with charger.', force_note: 'Found in room 12 during the stocktake.', resolution_notes: 'Replaced the screen.', issue: 'Screen cracked', unassign_note: 'Left the school.',
-    phone: '+31 20 123 4567', support_phone: '+31 20 123 4567', job_title: 'Science teacher', title: 'Trackora',
-    url: 'https://hooks.example.com/asset-tracker', base_url: 'https://snipeit.example.org', support_url: 'https://help.oakvalley.example.org', logo_url: 'https://files.example.org/logo.png', thumbnail_url: 'https://files.example.org/thumb.png', download_url: 'https://files.example.org/download/abc', redirect_uri: 'assettracker://auth/callback', provisioning_uri: 'otpauth://totp/Trackora:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Trackora', href_hint: '/assets/view?id=0193c1a0-0000-7000-8000-000000000000',
+    phone: '+31 20 123 4567', support_phone: '+31 20 123 4567', job_title: 'Science teacher', title: 'Axemtra',
+    url: 'https://hooks.example.com/asset-tracker', base_url: 'https://snipeit.example.org', support_url: 'https://help.oakvalley.example.org', logo_url: 'https://files.example.org/logo.png', thumbnail_url: 'https://files.example.org/thumb.png', download_url: 'https://files.example.org/download/abc', redirect_uri: 'assettracker://auth/callback', provisioning_uri: 'otpauth://totp/Axemtra:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Axemtra', href_hint: '/assets/view?id=0193c1a0-0000-7000-8000-000000000000',
     currency: 'EUR', base_currency: 'EUR', default_currency: 'EUR', currency_hint: 'EUR', country: 'NL', city: 'Utrecht', line1: 'Stationsplein 1', line2: 'Building B', postal_code: '3511 ED', region: 'Utrecht',
     slug: 'oak-valley', tenant_slug: 'oak-valley', tenant_name: 'Oak Valley School', organisation_name: 'Oak Valley School', key: 'warranty_tier', label: 'Warranty tier', q: 'latitude', prefix: 'LAP-', tag_prefix: 'LAP-', code: 'R12', label_code: 'R12',
     password: 'correct horse battery staple', totp_code: '123456', token: 'tok_from_the_email_link_example_only', secret: 'shown-once-example-only', csrf_token: 'csrf_example_only_9f2c4e', challenge_id: 'mfa_ch_example_only', key_prefix: 'Ab3dE5fG7hJ9', access_token: 'at_access_example_only', refresh_token: 'at_refresh_example_only', client_id: 'assettracker-mobile', code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
@@ -7767,13 +7767,13 @@ S_.Me.required.push('mfa_policy');
   S_.Problem.description = 'RFC 9457 problem details. `type` is `<base>/<code>` (the base is `https://api.assettracker.test/problems` unless the installation sets `PROBLEM_TYPE_BASE`). The catalogue of codes, with what each means and how to fix it, is the root `x-problem-codes` extension and the page docs/developers/errors.md.';
 
   // -- info: what is current, and where the developer docs are.
-  doc.info.summary = 'REST API of Trackora: everything the web app and the mobile app do.';
+  doc.info.summary = 'REST API of Axemtra: everything the web app and the mobile app do.';
   doc.info.description = doc.info.description.replace(
-    /^Trackora REST API, milestones[^\n]*/,
-    'The Trackora REST API. Everything the web app does goes through this API (a CI check, the UI-API parity gate, fails when a screen calls something not documented here), so a script can do what a person can do on screen.',
+    /^Axemtra REST API, milestones[^\n]*/,
+    'The Axemtra REST API. Everything the web app does goes through this API (a CI check, the UI-API parity gate, fails when a screen calls something not documented here), so a script can do what a person can do on screen.',
   ) + '\n\n' + [
     '## Developer documentation',
-    'Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/asset-tracker.postman_collection.json`.',
+    'Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/axemtra.postman_collection.json`.',
     '',
     '## Examples',
     'Every operation has an example request body (when it takes one), an example answer and a curl sample (`x-codeSamples`) that reads the base URL and the key from `$AT_BASE_URL` and `$AT_API_KEY`. Ids and values in examples are made up.',

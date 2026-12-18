@@ -374,7 +374,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
       let listed: Awaited<ReturnType<StripeApi['listProducts']>> | null = null;
       for (const plan of STRIPE_PLANS) {
         const want = {
-          name: `Trackora ${PLAN_NAMES[plan]}`,
+          name: `Axemtra ${PLAN_NAMES[plan]}`,
           tax_code: STRIPE_SAAS_TAX_CODE,
         };
         const known = this.opts.productIds?.[plan];
@@ -393,7 +393,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
           product = await this.api.createProduct(
             {
               ...want,
-              description: `The ${PLAN_NAMES[plan]} plan of Trackora (asset management, SaaS).`,
+              description: `The ${PLAN_NAMES[plan]} plan of Axemtra (asset management, SaaS).`,
               metadata: { asset_tracker_plan: plan },
             },
             `at-product-${plan}-${this.opts.mode}`,
@@ -487,7 +487,7 @@ export class StripeAdapter implements PaymentProviderAdapter {
           // in the customer's Settings > Plan and billing). Said on any Stripe page that shows one (the hosted page
           // of a failed renewal), with Stripe's invoice and receipt emails turned off in its Dashboard (FOUNDER-TODO)
           description:
-            `Trackora ${req.description}. Payment record only: the tax invoice is issued by Trackora in Settings > Plan and billing.`.slice(
+            `Axemtra ${req.description}. Payment record only: the tax invoice is issued by Axemtra in Settings > Plan and billing.`.slice(
               0,
               500,
             ),

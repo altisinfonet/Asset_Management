@@ -1,6 +1,6 @@
 # Database roles runbook
 
-Every process of Trackora connects to PostgreSQL as one of a few **login roles**, each allowed exactly what its
+Every process of Axemtra connects to PostgreSQL as one of a few **login roles**, each allowed exactly what its
 job needs and nothing more. The roles are created by `docker/postgres/init/01-roles.sql` (run as the database
 superuser; the migrations cannot create roles), and their grants are written by the migrations. The role audit
 (`schema:lint`, also run by every `migrate`) fails when a role holds more, or less, than its set.

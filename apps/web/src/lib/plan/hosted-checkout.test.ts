@@ -30,7 +30,7 @@ const checkout = {
   subscription_id: 'sub_0193c1a0000000000000000000000002',
   plan: 'starter',
   interval: 'monthly',
-  name: 'Trackora',
+  name: 'Axemtra',
   description: 'Starter plan, monthly',
   prefill: { name: null, email: 'maria@example.org' },
   notes: {},

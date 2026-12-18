@@ -202,7 +202,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
         currency: 'INR',
         plan: 'starter',
         interval: 'monthly',
-        name: 'Trackora',
+        name: 'Axemtra',
       });
       expect(checkout.order_id).toMatch(/^order_/);
       expect(checkout.customer_id).toMatch(/^cust_/);

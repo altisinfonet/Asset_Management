@@ -711,10 +711,10 @@ export const handlers: HttpHandler[] = [
     updateState((state) => {
       state.pendingEnrolment = true;
     });
-    const label = encodeURIComponent(`Trackora:${guard.user.email}`);
+    const label = encodeURIComponent(`Axemtra:${guard.user.email}`);
     return HttpResponse.json({
       secret: MOCK_SECRET,
-      provisioning_uri: `otpauth://totp/${label}?secret=${MOCK_SECRET}&issuer=Trackora`,
+      provisioning_uri: `otpauth://totp/${label}?secret=${MOCK_SECRET}&issuer=Axemtra`,
     });
   }),
 

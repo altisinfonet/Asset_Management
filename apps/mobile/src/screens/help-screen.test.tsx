@@ -124,7 +124,7 @@ describe('Me > Help and support', () => {
         onOpenHelp={onOpenHelp}
       />,
     );
-    expect(screen.getByText('Contact the Trackora team')).toBeTruthy();
+    expect(screen.getByText('Contact the Axemtra team')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('about-support'));
     expect(onOpenHelp).toHaveBeenCalledTimes(1);
     expect(open).not.toHaveBeenCalled();

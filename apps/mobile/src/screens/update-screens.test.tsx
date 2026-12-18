@@ -89,7 +89,7 @@ describe('Update required', () => {
       <UpdateRequiredScreen
         state={REQUIRED}
         waiting={0}
-        storeUrl="https://play.google.com/store/apps/details?id=app.assettracker.mobile"
+        storeUrl="https://play.google.com/store/apps/details?id=com.axemtra.app"
         inExpoGo={false}
         onOpenStore={open}
         onCheckAgain={jest.fn(async () => undefined)}
@@ -98,7 +98,7 @@ describe('Update required', () => {
     expect(screen.queryByTestId('update-queue')).toBeNull();
     await fireEvent.press(screen.getByTestId('update-open-store'));
     expect(open).toHaveBeenCalledWith(
-      'https://play.google.com/store/apps/details?id=app.assettracker.mobile',
+      'https://play.google.com/store/apps/details?id=com.axemtra.app',
     );
   });
 

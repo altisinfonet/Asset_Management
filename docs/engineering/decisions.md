@@ -5921,46 +5921,65 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   console and plan page tests.
 - **Only a real Stripe account can verify**: listed at the end of payments.md section 12.
 
-## ED-100. Product name Trackora: what customers see says Trackora, internal names stay `assettracker`
+## ED-100. Product name Axemtra, domain axemtra.com, store id com.axemtra.app: what customers see says Axemtra, internal names stay `assettracker`
 
-- **Context** (founder 2026-12-18: "TRACKORA: this is our product name", then "TRACKORA is the final name based on what
-  the client said"; unreleased, in 0.8.7, AUDIT B.133). Until 0.8.6 every screen, mail, invoice and guide said
-  "Asset Tracker", a placeholder since the first design draft (F-30); an earlier brand draft spelled the new name
-  "Trackrova" (only in examples of the site and docs settings). The domain is not decided.
+- **Context** (founder 2026-12-18; unreleased, in 0.8.7, AUDIT B.133 and B.134). Until 0.8.6 every screen, mail,
+  invoice and guide said "Asset Tracker", a placeholder since the first design draft (F-30); an earlier brand draft
+  spelled a new name "Trackrova" (only in examples of the site and docs settings). In the morning of 2026-12-18 the
+  client chose **Trackora** ("TRACKORA is the final name based on what the client said") and main was renamed to it
+  (B.133); **the same day, before anything was pushed or released, the client changed it again**: "the name is
+  axemtra and the domain is axemtra.com: it's final". This decision first said Trackora and was rewritten for Axemtra
+  the same day; no customer, reviewer or store ever saw Trackora.
 - **Decision.**
-  - **Trackora everywhere a customer, a reviewer or a visitor sees the product name**: the web app (title, logo text,
+  - **Axemtra everywhere a customer, a reviewer or a visitor sees the product name**: the web app (title, logo text,
     every text in the six languages), the phone app (`app.json` `name`, the iOS display name and the Android label of
     every language, permission texts, launch screen), mails (subjects, texts, footer, the default sender of
     `MAIL_FROM`), invoices, credit notes and label PDFs (`Producer`/`Creator`), the checkout's merchant name and the
     product names created at Paddle and Stripe, push notifications, the authenticator issuer (`TOTP_ISSUER` default),
-    the App Review demo organisation ("Trackora Demo") and its sheet, the webhook `User-Agent`
-    (`Trackora-Webhooks/1`) and the Snipe-IT importer's, the recovery codes file, the website's and the docs site's
-    default `productName`, the guides, the developer docs, the contract's `info.title` ("Trackora API") and the Postman
-    collection's name.
-  - **Written "Trackora"** in running text; a logo may use capitals (TRACKORA). Never translated: Latin letters in all
-    six languages, Arabic and Hindi included (no catalogue had transliterated the old name). The grammar around it is
-    each language's: French « de Trackora » (no elision, it starts with a consonant), German compounds with a hyphen
-    (Trackora-Konto, Trackora-App), English without an article ("Trackora keeps ...", not "the Trackora"); the
-    glossaries in docs/translations say so.
+    the App Review demo organisation ("Axemtra Demo") and its sheet, the webhook `User-Agent` (`Axemtra-Webhooks/1`)
+    and the Snipe-IT importer's (`Axemtra-SnipeIT-Importer/1`), the recovery codes file
+    (`axemtra-recovery-codes.txt`), the website's and the docs site's default `productName`, the guides, the developer
+    docs, the contract's `info.title` ("Axemtra API"), the Postman collection's name and its file
+    (`axemtra.postman_collection.json`; nothing was released under the old file name, so the download address changes
+    safely).
+  - **Written "Axemtra"** in running text; a logo may use capitals (AXEMTRA). Never translated: Latin letters in all
+    six languages, Arabic and Hindi included. The grammar around it is each language's: it starts with a vowel, so
+    French elides « d'Axemtra » (never « de Axemtra »; « l'équipe Axemtra »), English says "an Axemtra label" (not "a
+    ..."), German compounds take a hyphen (Axemtra-Konto, Axemtra-App), English uses no article before the name
+    ("Axemtra keeps ...", not "the Axemtra"); the glossaries in docs/translations say so.
+  - **The domain is axemtra.com** (decided with the name, final). The addresses: the website `https://axemtra.com`,
+    the app and the API `https://app.axemtra.com` (one shared address for every organisation, plan decision 32; it is
+    in every label's QR code and is built into the phone app as `CLOUD_API_URL`), the documentation
+    `https://docs.axemtra.com`, the status page `status.axemtra.com`, the mailboxes `support@axemtra.com` (the apps'
+    support address), `noreply@axemtra.com` (the sender, `MAIL_FROM` in the Coolify settings) and `privacy@axemtra.com`
+    (data requests). The defaults of the website (`domain`, `supportEmail`) and the docs site (`docsUrl`, `siteUrl`,
+    `supportEmail`), the contract's server host, the Postman `baseUrl`, the Coolify example settings, the runbook's
+    R2 CORS rule, the developer docs and the guides use them. Unchanged: the sites' `appUrl` default stays the local
+    `http://localhost:3001` (the Coolify build sets the real one), the website's `docsUrl` stays empty until the
+    docs are published, `WEB_BASE_URL` and the local `MAIL_FROM` keep their development values, test fixtures keep
+    their `example.com` / `.test` / `.example` addresses, and documents that explain the pattern keep `<domain>`.
   - **Still configurable where it was**: `NEXT_PUBLIC_SITE_PRODUCT_NAME`, `NEXT_PUBLIC_DOCS_PRODUCT_NAME` (the guides
-    and the contract are now written with "Trackora", the name the docs and the site replace), `TOTP_ISSUER`,
-    `MAIL_FROM`. The web app, the phone app and the API's texts carry the name in their catalogues (no new setting).
+    and the contract are written with "Axemtra", the name the docs and the site replace), `TOTP_ISSUER`,
+    `MAIL_FROM`, the `NEXT_PUBLIC_SITE_*` / `NEXT_PUBLIC_DOCS_*` addresses. The web app, the phone app and the API's
+    texts carry the name in their catalogues (no new setting).
   - **Internal names stay**: the npm scope `@assettracker/*`, folders, the Compose project, database names and roles,
-    `application_name`s, log `service`, environment variable names, Docker images, cookie names (`__Host-at_*`), Prisma
-    models, the problem `type` base URL, the data export's `format` (`asset-tracker-data-export`), the invoice issuer
-    value `asset_tracker`, the `asset_tracker_plan` metadata at Paddle and Stripe (it finds the products already
-    created), the Expo `slug` and URL `scheme` (`assettracker://`), the file name `asset-tracker.postman_collection.json`
-    and the migrations' comments. Engineering history (STATUS, AUDIT, VERSION, decisions) keeps the old name where it
-    was the name at the time.
-  - **The bundle identifier and Android package `app.assettracker.mobile` are not changed here.** They are not in a
-    store yet and become permanent with the first upload; the Android package is visible in the Play Store address. The
-    proposal is `com.trackora.app` (iOS bundle id and Android package), decided by the founder before the first store
-    build (store-readiness item 18).
-- **Risk: the name is not checked yet** (founder, FOUNDER-TODO section 2): no trademark search has been made. Other
-  products use the name: an App Store app "Trackora: Family GPS Tracker" (2026), a "Trackora" workforce tool on Product
-  Hunt and an Android "Trackora" habit app; none is asset tracking, but the store names may have to be longer (for
-  example "Trackora: Asset Tracking") and a trademark class conflict is possible. The domain is not decided: examples
-  use `trackora.com` only as an example (`app.trackora.com`, `docs.trackora.com`), the settings keep placeholders.
-- **Consequences.** A customer's authenticator app keeps the old name on an existing entry (the issuer is fixed at
-  enrolment); a webhook receiver that filters on the user agent must accept `Trackora-Webhooks/1` (developer
-  changelog). Tests assert the default name in each app's configuration (API, web, mobile, site, docs).
+    `application_name`s, log `service`, environment variable names and prefixes, Docker images, cookie names
+    (`__Host-at_*`), Prisma models, the problem `type` base URL, the data export's `format`
+    (`asset-tracker-data-export`), the invoice issuer value `asset_tracker`, the `asset_tracker_plan` metadata at
+    Paddle and Stripe (it finds the products already created), the Expo `slug` and URL `scheme` (`assettracker://`)
+    and the migrations' comments. Engineering history (STATUS, AUDIT, VERSION, decisions) keeps the old names where
+    they were the name at the time.
+  - **The store id is `com.axemtra.app`** (founder 2026-12-18: "okay for phone app's store ID: com.axemtra.app"):
+    the iOS bundle identifier and the Android package in `apps/mobile/app.json` (were `app.assettracker.mobile`, never
+    in a store). It becomes **permanent with the first store upload** (the Android package is visible in the Play
+    Store address). A phone with an old development build (`app.assettracker.mobile`) sees the new build as a
+    different app: uninstall the old one and install again; Expo Go is not affected. Store-readiness item 18.
+- **Risk: the trademark is not checked yet** (FOUNDER-TODO section 2): a web search on 2026-12-18 found no other
+  product named Axemtra; a trademark search (India and the main markets) is the lawyer's. The store name can be
+  "Axemtra" (30 characters). The earlier note about Trackora (an App Store app "Trackora: Family GPS Tracker" and
+  other products using that name, so longer store names) **no longer applies**. The domain must be bought or
+  confirmed in the company's name and its DNS moved to Cloudflare before the first deploy (FOUNDER-TODO).
+- **Consequences.** A customer's authenticator app keeps "Asset Tracker" on an existing entry (the issuer is fixed at
+  enrolment); a webhook receiver that filters on the user agent must accept `Axemtra-Webhooks/1` (developer
+  changelog). Tests assert the default name in each app's configuration (API, web, mobile, site, docs) and the
+  default domain of the website and the docs site.

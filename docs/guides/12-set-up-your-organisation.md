@@ -1,6 +1,6 @@
 # Set up your organisation
 
-When we create your organisation on the Trackora Cloud beta, you (the first owner) get an email invitation. The
+When we create your organisation on the Axemtra Cloud beta, you (the first owner) get an email invitation. The
 first time you sign in, the app opens a short **set-up guide**: five steps that take your organisation from empty to
 ready, in about fifteen minutes. Every step can be skipped, and the guide stays in **Settings** for later. The example
 is Riverside School, whose owner signs in for the first time.
@@ -14,7 +14,7 @@ This guide describes version **0.4.0**. It has no screenshots yet; the words in 
 
 ## Before you start
 
-- **The invitation mail.** It comes from Trackora and says "You have been invited to Riverside School". The
+- **The invitation mail.** It comes from Axemtra and says "You have been invited to Riverside School". The
   link works for 7 days and only once. If it expired, ask us to send a new one.
 - **Your equipment list**, if you keep one (a spreadsheet, or an export from Google Admin). You can also add assets one
   by one later.

@@ -7,7 +7,7 @@ import {
 } from './quick-create';
 
 describe('what an unknown scanned code can become (ED-50)', () => {
-  it('a Trackora label (QR URL or bare label code) is never adopted', () => {
+  it('an Axemtra label (QR URL or bare label code) is never adopted', () => {
     expect(
       classifyScannedCode('https://assets.acme.example/s/0f3c9a7b2e4d4c1a9b8e7d6c5b4a3f21'),
     ).toEqual({

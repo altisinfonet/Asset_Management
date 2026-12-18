@@ -115,7 +115,7 @@ export const fr = {
     },
     updateRequired: {
       title: 'Mise à jour requise',
-      body: 'Le serveur de votre organisation exige une version plus récente de Trackora.',
+      body: "Le serveur de votre organisation exige une version plus récente d'Axemtra.",
       needed:
         'Ce téléphone a la version {appVersion}. Le serveur exige la version {minVersion} ou plus récente.',
       neededNoMinimum: "Ce téléphone a la version {appVersion}, que le serveur n'accepte plus.",
@@ -155,10 +155,10 @@ export const fr = {
       title: 'Notifications sur ce téléphone',
       explain:
         "Recevez une notification sur ce téléphone pour ce qui vous attend bientôt : un bien qui vous est attribué, un prêt à rendre ou en retard, un fichier bloqué. Choisissez lesquelles dans Paramètres des notifications sur le web (la colonne Téléphone). Désactivé tant que vous ne l'activez pas ; le téléphone demande alors son autorisation.",
-      channel: 'Trackora',
+      channel: 'Axemtra',
       on: 'Activé. Vous pouvez le désactiver ici à tout moment.',
       denied:
-        'Les notifications de Trackora sont bloquées dans les réglages de ce téléphone. Autorisez-les, puis réactivez cette option.',
+        "Les notifications d'Axemtra sont bloquées dans les réglages de ce téléphone. Autorisez-les, puis réactivez cette option.",
       failed: "Impossible d'activer les notifications. Vérifiez la connexion et réessayez.",
       unsupported: {
         expoGo:
@@ -226,7 +226,7 @@ export const fr = {
       },
       help: {
         title: 'Aide et assistance',
-        contactTeam: "Contacter l'équipe Trackora",
+        contactTeam: "Contacter l'équipe Axemtra",
         askAdministrator: "Demander à l'administrateur de votre organisation",
         openHint: 'Ouvre Aide et assistance',
         openBrowserHint: "Ouvre la page d'assistance dans le navigateur",
@@ -429,7 +429,7 @@ export const fr = {
   help: {
     title: 'Aide et assistance',
     intro:
-      "Une question, un problème de fonctionnement ou la facturation : écrivez à l'équipe Trackora. Nous répondons par e-mail.",
+      "Une question, un problème de fonctionnement ou la facturation : écrivez à l'équipe Axemtra. Nous répondons par e-mail.",
     guides: {
       title: 'Guides',
       subtitle: 'Aide pas à pas sur notre site web',
@@ -785,7 +785,7 @@ export const fr = {
       },
       labelNotCreatable: {
         title: 'Cette étiquette ne permet pas de créer un équipement',
-        body: "Il s'agit d'une étiquette Trackora, dont le code est généré par le serveur pour un seul équipement. Créez l'équipement dans l'application web et imprimez une nouvelle étiquette, ou scannez le code-barres de l'appareil lui-même.",
+        body: "Il s'agit d'une étiquette Axemtra, dont le code est généré par le serveur pour un seul équipement. Créez l'équipement dans l'application web et imprimez une nouvelle étiquette, ou scannez le code-barres de l'appareil lui-même.",
       },
       photo: {
         rejected: 'La photo a été rejetée par le contrôle des fichiers.',
@@ -1212,7 +1212,7 @@ export const fr = {
     camera: {
       permissionTitle: "Accès à l'appareil photo requis",
       permissionBody:
-        "Pour photographier l'équipement, autorisez Trackora à utiliser l'appareil photo.",
+        "Pour photographier l'équipement, autorisez Axemtra à utiliser l'appareil photo.",
       allow: "Autoriser l'appareil photo",
       failed: "La photo n'a pas pu être prise. Réessayez.",
     },

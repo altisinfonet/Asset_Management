@@ -1,10 +1,10 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Trackora",
-    "NSCameraUsageDescription": "Trackora utilise l'appareil photo pour scanner les étiquettes des équipements et pour prendre des photos d'équipements que vous joignez à une attribution, une restitution, une réparation ou un nouvel équipement.",
-    "NSPhotoLibraryUsageDescription": "Trackora vous permet de choisir des photos de votre photothèque à joindre à une attribution, une restitution, une réparation ou un nouvel équipement. Seules les photos que vous choisissez sont envoyées."
+    "CFBundleDisplayName": "Axemtra",
+    "NSCameraUsageDescription": "Axemtra utilise l'appareil photo pour scanner les étiquettes des équipements et pour prendre des photos d'équipements que vous joignez à une attribution, une restitution, une réparation ou un nouvel équipement.",
+    "NSPhotoLibraryUsageDescription": "Axemtra vous permet de choisir des photos de votre photothèque à joindre à une attribution, une restitution, une réparation ou un nouvel équipement. Seules les photos que vous choisissez sont envoyées."
   },
   "android": {
-    "app_name": "Trackora"
+    "app_name": "Axemtra"
   }
 }

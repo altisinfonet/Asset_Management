@@ -113,7 +113,7 @@ export const de: Catalogue = {
     },
     updateRequired: {
       title: 'Update erforderlich',
-      body: 'Der Server Ihrer Organisation benötigt eine neuere Version von Trackora.',
+      body: 'Der Server Ihrer Organisation benötigt eine neuere Version von Axemtra.',
       needed:
         'Dieses Telefon hat Version {appVersion}. Der Server benötigt Version {minVersion} oder neuer.',
       neededNoMinimum:
@@ -152,10 +152,10 @@ export const de: Catalogue = {
       title: 'Benachrichtigungen auf diesem Telefon',
       explain:
         'Erhalten Sie auf diesem Telefon eine Benachrichtigung für das, was bald Ihre Aufmerksamkeit braucht: ein an Sie ausgegebenes Asset, eine fällige oder überfällige Ausleihe, ein blockierter Upload. Wählen Sie in den Benachrichtigungseinstellungen im Web aus, welche (Spalte Telefon). Aus, bis Sie es einschalten; dann fragt das Telefon nach der Berechtigung.',
-      channel: 'Trackora',
+      channel: 'Axemtra',
       on: 'Ein. Sie können es hier jederzeit ausschalten.',
       denied:
-        'Benachrichtigungen von Trackora sind in den Einstellungen dieses Telefons blockiert. Erlauben Sie sie dort und schalten Sie dies dann wieder ein.',
+        'Benachrichtigungen von Axemtra sind in den Einstellungen dieses Telefons blockiert. Erlauben Sie sie dort und schalten Sie dies dann wieder ein.',
       failed:
         'Die Benachrichtigungen konnten nicht eingeschaltet werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
       unsupported: {
@@ -225,7 +225,7 @@ export const de: Catalogue = {
       },
       help: {
         title: 'Hilfe und Support',
-        contactTeam: 'Trackora-Team kontaktieren',
+        contactTeam: 'Axemtra-Team kontaktieren',
         askAdministrator: 'Wenden Sie sich an den Administrator Ihrer Organisation',
         openHint: 'Öffnet Hilfe und Support',
         openBrowserHint: 'Öffnet die Supportseite im Browser',
@@ -424,7 +424,7 @@ export const de: Catalogue = {
   help: {
     title: 'Hilfe und Support',
     intro:
-      'Fragen, etwas funktioniert nicht oder Abrechnung: Schreiben Sie dem Trackora-Team. Wir antworten per E-Mail.',
+      'Fragen, etwas funktioniert nicht oder Abrechnung: Schreiben Sie dem Axemtra-Team. Wir antworten per E-Mail.',
     guides: {
       title: 'Anleitungen',
       subtitle: 'Schritt-für-Schritt-Hilfe auf unserer Website',
@@ -777,7 +777,7 @@ export const de: Catalogue = {
       },
       labelNotCreatable: {
         title: 'Mit diesem Etikett kann kein neues Asset angelegt werden',
-        body: 'Es ist ein Trackora-Etikett, dessen Code vom Server für ein bestimmtes Asset erzeugt wurde. Legen Sie das Asset in der Web-App an und drucken Sie ein neues Etikett, oder scannen Sie den Barcode des Geräts selbst.',
+        body: 'Es ist ein Axemtra-Etikett, dessen Code vom Server für ein bestimmtes Asset erzeugt wurde. Legen Sie das Asset in der Web-App an und drucken Sie ein neues Etikett, oder scannen Sie den Barcode des Geräts selbst.',
       },
       photo: {
         rejected: 'Das Foto wurde von der Dateiprüfung abgelehnt.',
@@ -1202,7 +1202,7 @@ export const de: Catalogue = {
     camera: {
       permissionTitle: 'Kamerazugriff erforderlich',
       permissionBody:
-        'Um das Asset zu fotografieren, erlauben Sie Trackora die Verwendung der Kamera.',
+        'Um das Asset zu fotografieren, erlauben Sie Axemtra die Verwendung der Kamera.',
       allow: 'Kamera erlauben',
       failed: 'Das Foto konnte nicht aufgenommen werden. Versuchen Sie es erneut.',
     },

@@ -274,7 +274,7 @@ describe.skipIf(!dbEnabled)(
       const fromPhone = await phone.client.post(
         '/v1/support/requests',
         { category: 'question', message: 'Where do I find the loaner desk?', app_version: '0.6.7' },
-        { headers: { 'user-agent': 'Trackora/0.6.7 (Android 15)' } },
+        { headers: { 'user-agent': 'Axemtra/0.6.7 (Android 15)' } },
       );
       expect(fromPhone.status, fromPhone.raw).toBe(201);
       expect(fromPhone.body.reply_to).toBe(u.email);

@@ -73,7 +73,7 @@ deploy/coolify/db-restore.sh "$DB"
 # 3. checks, then the app
 docker exec "$DB" psql -d app -Atc 'select pg_is_in_recovery()'   # f = open for writes
 # Coolify > the app resource > Deploy (migrate must say "no pending migrations" for the same release)
-curl -s https://app.<domain>/readyz                                # ready
+curl -s https://app.axemtra.com/readyz                               # ready
 docker exec "$DB" pgbackrest check    # archiving continues (a new timeline)
 docker exec "$DB" at-backup           # a fresh full backup of the new timeline
 ```

@@ -1,6 +1,6 @@
 # User guides (drafts)
 
-Step-by-step guides for the people who set up and run Trackora in a school or a small organisation: IT staff and
+Step-by-step guides for the people who set up and run Axemtra in a school or a small organisation: IT staff and
 office administrators. No technical knowledge is assumed. Each guide has the same parts: **Before you start**, numbered
 **Steps** with screenshots, **If something goes wrong**, and links to related guides.
 

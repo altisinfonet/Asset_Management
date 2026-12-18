@@ -9,7 +9,7 @@
 
 - **What it is.** A web and phone service (SaaS) in which organisations keep a register of their IT equipment (laptops,
   Chromebooks, projectors, software licences) and record who has which device, loans, repairs and stocktakes. Name:
-  "Trackora" (decided 2026-12-18; trademark not yet checked); the domain is not decided.
+  "Axemtra" (decided 2026-12-18; trademark not yet checked); the domain is axemtra.com (app.axemtra.com for the app).
 - **Who the customers are.** Organisations, not consumers: schools (K-12), nonprofits, small and mid-size companies.
   India first, then worldwide. The service is in six languages (English, Hindi, Spanish, French, German, Arabic).
 - **Who uses it.** The organisation's staff sign in (Administrators, Asset managers, Technicians, Auditors, Viewers).
@@ -257,8 +257,10 @@ F-1, F-2, F-3, F-6, F-7, F-8 and F-9 were fixed in 0.8.5 (ED-93, AUDIT B.121), t
 
 ## 8. Open questions for the founder
 
-1. Company name, registered address, GSTIN, the domain and the product name (F-03, F-04, F-25).
-2. The Grievance Officer and the support, security and privacy email addresses.
+1. Company name, registered address and GSTIN (F-03, F-04, F-25); the product name Axemtra and the domain axemtra.com
+   are decided (2026-12-18), the trademark search is still to do.
+2. The Grievance Officer; the email addresses are proposed as `support@axemtra.com`, `security@axemtra.com` and
+   `privacy@axemtra.com` (the founder creates the mailboxes).
 3. The server provider (VPS in India), the email provider and the support mailbox provider ([subprocessors.md](subprocessors.md)).
 4. The refund policy beyond what the product does (section 4.3).
 5. When to delete a cancelled organisation's data (D-6): built in 0.8.5 (ED-94) with a 30-day window and a 7-day last notice; confirm the window with the lawyer (question 10).

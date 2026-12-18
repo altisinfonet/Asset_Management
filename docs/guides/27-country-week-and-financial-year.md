@@ -1,6 +1,6 @@
 # Your organisation's country, week and financial year
 
-Trackora is used in many countries. Your organisation tells it **where it is based**, **which day its weeks start
+Axemtra is used in many countries. Your organisation tells it **where it is based**, **which day its weeks start
 on** and **in which month its financial year starts**. These three settings are in **Settings**, **Organisation** (and
 in the first step of the set-up guide, guide [12](12-set-up-your-organisation.md)). This guide explains each one, what
 it changes, and what it never changes. The example is Riverside School in Pune, India, and its sister school in Munich,
@@ -20,7 +20,7 @@ settings or your own preferences?", shows which settings each person can change.
 
 | Setting | What it is for | What a new organisation starts with |
 | --- | --- | --- |
-| **Country** | Where the organisation is based. It suggests the two settings below and the currency. It is also shown to us (the Trackora team) so we can help you in your country. | The country of the browser it was created in (from its language settings, for example English (India) gives India). Without one: India. |
+| **Country** | Where the organisation is based. It suggests the two settings below and the currency. It is also shown to us (the Axemtra team) so we can help you in your country. | The country of the browser it was created in (from its language settings, for example English (India) gives India). Without one: India. |
 | **First day of the week** | The weeks of **Reports**: when you look at activity by week, each week starts on this day. | Your country's usual first day: **Sunday** in India, the United States, Canada, Japan, Brazil, Israel, Saudi Arabia and some others; **Saturday** in much of the Middle East; **Monday** elsewhere (Unicode CLDR, the data computers use for calendars). |
 | **Financial year starts in** | The year of **Depreciated this financial year** on an asset and in the Depreciation report, and of the **This financial year** and **Last financial year** periods in **Reports**. | Your country's usual month: **April** in India, the United Kingdom, Japan, New Zealand, Hong Kong and Sri Lanka; **March** in South Africa; **July** in Australia, Pakistan and Bangladesh; **January** everywhere else. |
 

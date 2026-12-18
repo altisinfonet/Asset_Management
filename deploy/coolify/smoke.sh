@@ -4,7 +4,7 @@
 # the website's CORS to the price list, the ops port not reachable, and (local only) a full self-service sign-up.
 #
 # Against the real server, after a deploy (runbook "Checks after a deploy"):
-#   APP_DOMAIN=app.example.com SITE_DOMAIN=example.com DOCS_DOMAIN=docs.example.com deploy/coolify/smoke.sh
+#   APP_DOMAIN=app.axemtra.com SITE_DOMAIN=axemtra.com DOCS_DOMAIN=docs.axemtra.com deploy/coolify/smoke.sh
 # Against the local test (local-test.sh sets these): HTTPS_PORT / HTTP_PORT (the proxy's ports), RESOLVE_IP (curl
 # --resolve: no hosts file), INSECURE=1 (self-signed certificate), MAILPIT_URL (enables the sign-up check: it reads the
 # verification mail there; never set it against production).

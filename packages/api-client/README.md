@@ -1,6 +1,6 @@
 # @assettracker/api-client
 
-A typed TypeScript client for the Trackora REST API. Every path, parameter, request body and answer is checked
+A typed TypeScript client for the Axemtra REST API. Every path, parameter, request body and answer is checked
 by the compiler against the API contract (OpenAPI 3.1), because the types are generated from it. The web app and the
 mobile app use this same client.
 
@@ -21,7 +21,7 @@ Node.js 22.13 or newer (it uses the built-in `fetch`), or any browser.
 import { ApiError, createTypedClient } from '@assettracker/api-client';
 
 const api = createTypedClient({
-  baseUrl: process.env.AT_BASE_URL, // for example https://app.assettracker.example
+  baseUrl: process.env.AT_BASE_URL, // for example https://app.axemtra.com
   apiKey: process.env.AT_API_KEY, // <prefix>.<secret>, sent as Authorization: Bearer
 });
 

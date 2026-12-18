@@ -6862,6 +6862,7 @@
       "submit": "Crear organización",
       "joinGone": "Esa invitación ya no está abierta.",
       "termsAgain": "Antes de crear otra organización o de unirse a ella, acepte nuestros Términos del servicio y Política de privacidad vigentes.",
+      "termsSignup": "Antes de crear su organización o de unirse a una, acepte nuestros Términos del servicio y Política de privacidad vigentes.",
       "acceptTermsRequired": "Acepte los Términos del servicio y la Política de privacidad para crear una organización o unirse a ella."
     },
     "second": {

@@ -655,8 +655,9 @@ export class SignupService implements SignupResumer {
       ...(await this.engine.newCheckoutOptions()),
       finish_by: row.expires_at.toISOString(),
       password_confirmed: row.password_confirmed_at !== null,
-      // the sign-up's own acceptance (0.8.5) goes to the login it creates or joins: never asked again here
-      terms_acceptance_required: false,
+      // the sign-up's own acceptance (0.8.5) goes to the login it creates or joins; 0.8.7 (AUDIT B.131): asked again
+      // when the request holds none of the texts in force (a request from before 0.8.5, or the texts changed since)
+      terms_acceptance_required: this.requestTermsInForce(row) === null,
       invitations: (await this.openInvitations(row.email)).map(invitationDto),
     };
   }
@@ -675,6 +676,44 @@ export class SignupService implements SignupResumer {
           'Enter the password you chose when you signed up (or set a new one) before you continue.',
       });
     }
+  }
+
+  /** The request's acceptance when it is of the Terms of Service and the Privacy policy in force, else null. */
+  private requestTermsInForce(row: SignupRow): TermsRecord | null {
+    const terms = termsOf(row);
+    return terms?.version === this.config.LEGAL_TERMS_VERSION ? terms : null;
+  }
+
+  /**
+   * 0.8.7 (AUDIT B.131, lawyer brief F-6): the acceptance a sign-up's second step gives the login it creates or joins,
+   * by the rule of a signed-in person's new login (B.129). The request's own acceptance when it is of the texts in
+   * force (no source: the sign-up's, as since 0.8.5); otherwise `accept_terms: true` is required, recorded now on the
+   * request (so a paid plan's return from the provider carries it) and on the login (`accepted`). Neither: `422` at
+   * `/accept_terms`, checked before anything is created, paid for or used up. The `row` given is updated in place.
+   */
+  private async termsForRequest(row: SignupRow, acceptTerms?: boolean): Promise<TermsRecord> {
+    if (acceptTerms === true) {
+      const acceptedAt = new Date();
+      const version = this.config.LEGAL_TERMS_VERSION;
+      await this.identity.tx((itx) =>
+        itx.signup_request.updateMany({
+          where: { id: row.id, status: { in: [...WAITING] } },
+          data: { terms_accepted_at: acceptedAt, terms_version: version },
+        }),
+      );
+      row.terms_accepted_at = acceptedAt;
+      row.terms_version = version;
+      return { acceptedAt, version, source: 'accepted' };
+    }
+    const held = this.requestTermsInForce(row);
+    if (held) return held;
+    throw problem.validation([
+      {
+        pointer: '/accept_terms',
+        message:
+          'The Terms of Service or the Privacy policy changed since you signed up (or your sign-up has no acceptance): agree to them to continue.',
+      },
+    ]);
   }
 
   /** The two password routes take only the link of the mail: they are what proves the mailbox owner's password. */
@@ -840,11 +879,13 @@ export class SignupService implements SignupResumer {
     timeZone?: string,
     country?: string,
     regional?: RegionalChoice,
+    acceptTerms?: boolean,
   ) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
+    const terms = await this.termsForRequest(row, acceptTerms);
     return this.oneAtATime(row.email, async () => {
       if (!(await this.freeAllowed(row.email))) {
         // the name waits with the request for a paid plan (`/checkout`)
@@ -862,6 +903,7 @@ export class SignupService implements SignupResumer {
         name,
         client,
         { plan: 'free' },
+        terms,
         timeZone,
         country,
         regional,
@@ -891,6 +933,8 @@ export class SignupService implements SignupResumer {
       phone?: string;
       method?: MandateMethod;
       providerId?: string;
+      /** 0.8.7 (AUDIT B.131): ticked when the step asked (`terms_acceptance_required`). */
+      acceptTerms?: true;
     } = {},
   ) {
     this.assertEnabled();
@@ -898,6 +942,7 @@ export class SignupService implements SignupResumer {
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
     const name = this.nameOf(organisationName, row);
+    const terms = await this.termsForRequest(row, opts.acceptTerms);
     return this.oneAtATime(row.email, async () => {
       await this.assertCreateLimits(row.email, client);
       const owner = { kind: 'signup' as const, signupId: row.id };
@@ -940,6 +985,7 @@ export class SignupService implements SignupResumer {
           provider: paid.provider_kind,
           subscriptionRowId: paid.id,
         },
+        terms,
         opts.timeZone,
         opts.country,
         opts.regional,
@@ -950,10 +996,11 @@ export class SignupService implements SignupResumer {
     });
   }
   /** The second step: join an organisation that invited the verified email; signed in there. */
-  async join(token: string, invitationId: string, client: ClientInfo) {
+  async join(token: string, invitationId: string, client: ClientInfo, acceptTerms?: boolean) {
     this.assertEnabled();
     const row = await this.byToken(token, client);
     this.assertPasswordConfirmed(row);
+    const terms = await this.termsForRequest(row, acceptTerms);
     const invitation = (await this.openInvitations(row.email)).find((i) => i.id === invitationId);
     if (!invitation) throw problem.notFound('That invitation is not open any more.');
     const claimed = await this.claim(row.id, {
@@ -971,7 +1018,7 @@ export class SignupService implements SignupResumer {
         },
         client,
         true,
-        termsOf(row),
+        terms,
       );
       await this.forgetSecrets(row.id);
       return signedIn!;
@@ -1529,6 +1576,7 @@ export class SignupService implements SignupResumer {
     organisationName: string,
     client: ClientInfo,
     plan: PlanChoice,
+    terms: TermsRecord,
     timeZone?: string,
     country?: string,
     regional?: RegionalChoice,
@@ -1554,7 +1602,7 @@ export class SignupService implements SignupResumer {
         { invitationToken: created.invitationToken, passwordHash, displayName: row.display_name },
         client,
         true,
-        termsOf(row),
+        terms,
       );
       await this.forgetSecrets(row.id);
       return signedIn!;

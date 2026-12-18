@@ -226,6 +226,11 @@ interface MockPlanState {
    * joining asks for `accept_terms` (`422` at `/accept_terms` without it).
    */
   termsRequired?: boolean;
+  /**
+   * 0.8.7 (AUDIT B.131): the sign-up link's request holds no acceptance of the Terms in force (a sign-up from before
+   * 0.8.5): its step asks, and creating or joining needs `accept_terms` (`422` at `/accept_terms` without it).
+   */
+  signupTermsRequired?: boolean;
   /** The password of the `signup-password` link was confirmed or set. */
   linkPasswordConfirmed?: boolean;
   /** The invoices answer no rows, or an error. */
@@ -308,6 +313,20 @@ export function pendingSignupLogin(email: string, password: string): Response | 
 /** 0.8.6 (AUDIT B.129): `422` at `/accept_terms` when the person must agree again and did not. */
 function termsProblem(body: Body | null) {
   if (load().termsRequired !== true || body?.accept_terms === true) return null;
+  return problem(422, 'validation', 'Validation failed', {
+    errors: [
+      {
+        pointer: '/accept_terms',
+        message: 'Agree to the Terms of Service and the Privacy policy.',
+        code: 'invalid_value',
+      },
+    ],
+  });
+}
+
+/** 0.8.7 (AUDIT B.131): the same `422` for a sign-up link's step whose request holds no acceptance. */
+function signupTermsProblem(body: Body | null) {
+  if (load().signupTermsRequired !== true || body?.accept_terms === true) return null;
   return problem(422, 'validation', 'Validation failed', {
     errors: [
       {
@@ -2106,7 +2125,7 @@ export const planHandlers: HttpHandler[] = [
       finish_by: new Date(Date.now() + 7 * 86_400_000).toISOString(),
       password_confirmed:
         body?.token !== MOCK_SIGNUP_TOKENS.password || (state.linkPasswordConfirmed ?? false),
-      terms_acceptance_required: false,
+      terms_acceptance_required: state.signupTermsRequired === true,
       invitations: body?.token === MOCK_SIGNUP_TOKENS.invited ? [OAK_INVITATION] : [],
     });
   }),
@@ -2157,6 +2176,8 @@ export const planHandlers: HttpHandler[] = [
     if (bad) return bad;
     const name = nameOf(body);
     if (typeof name !== 'string') return name;
+    const terms = signupTermsProblem(body);
+    if (terms) return terms;
     if (body?.token === MOCK_SIGNUP_TOKENS.second) {
       save({ ...load(), secondName: name });
       return secondFree(name);
@@ -2175,6 +2196,8 @@ export const planHandlers: HttpHandler[] = [
         detail: 'That invitation is not open any more.',
       });
     }
+    const terms = signupTermsProblem(body);
+    if (terms) return terms;
     return createOrganisation(String(body.token), OAK_INVITATION.organisation_name, true);
   }),
 
@@ -2194,6 +2217,8 @@ export const planHandlers: HttpHandler[] = [
     }
     const name = nameOf(body, load().secondName ?? SECOND_ORGANISATION);
     if (typeof name !== 'string') return name;
+    const terms = signupTermsProblem(body);
+    if (terms) return terms;
     if (typeof body?.razorpay_payment_id !== 'string') {
       const badMethod = methodProblem(body, null);
       if (badMethod) return badMethod;

@@ -487,6 +487,9 @@ export const planMessages = {
       // 0.8.6 (AUDIT B.129): signed in, the person's acceptance is of older Terms (or none): asked again
       termsAgain:
         'Before you create or join another organisation, agree to our current Terms of Service and Privacy policy.',
+      // 0.8.7 (AUDIT B.131): a sign-up's own step whose sign-up holds no acceptance of the Terms in force
+      termsSignup:
+        'Before you create your organisation or join one, agree to our current Terms of Service and Privacy policy.',
       acceptTermsRequired:
         'Agree to the Terms of Service and the Privacy policy to create or join an organisation.',
     },

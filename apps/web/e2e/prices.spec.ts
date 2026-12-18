@@ -71,7 +71,9 @@ test('the price list: add a currency with the code, an increase with its notice,
   // Switzerland pays in EUR
   const countries = page.getByTestId('price-countries');
   await countries.getByRole('button', { name: 'Add exception' }).click();
-  await countries.getByLabel('Country of exception 1').fill('ch');
+  // 0.8.6 (AUDIT B.127): a country picker, searchable by the two-letter code
+  await countries.getByRole('combobox', { name: 'Country of exception 1' }).fill('ch');
+  await page.getByRole('option', { name: 'Switzerland (CH)' }).click();
   await countries.getByRole('combobox', { name: 'Currency of exception 1' }).click();
   await page.getByRole('option', { name: 'EUR' }).click();
   await countries.getByRole('button', { name: 'Save exceptions' }).click();

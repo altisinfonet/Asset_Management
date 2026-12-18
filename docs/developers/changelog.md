@@ -10,6 +10,18 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.7)
+
+377 operations (none added). Additive: three request bodies gained an optional field; one field's meaning widened.
+
+- **Changed (sign-up second step; lawyer brief F-6, AUDIT B.131):** `SignupOrganisationCreate`, `SignupJoin` and
+  `SignupCheckout` gain the optional `accept_terms` (`true` only). `CreateOrganisationStep.terms_acceptance_required`
+  can now be `true` in a sign-up's own step (`POST /v1/signup/verify`, `/password`, `/password/new`, and the
+  sign-in's `signup.step`): the sign-up holds no acceptance of the Terms of Service and the Privacy policy in force (a
+  sign-up from before 0.8.5, or the texts changed since). Then `POST /v1/signup/organisation`, `/join` and
+  `/checkout` need `accept_terms: true`; without it `422 validation` at `/accept_terms` and nothing is created, paid
+  for or used up. A sign-up of the texts in force is unchanged (no field needed).
+
 ## 0.8.6 - 2026-12-18 - Invited people agree to the Terms; the Terms carried to a new organisation; the main site of an organisation; the Cloud server set-up
 
 377 operations (none added). One request body changed (breaking for scripts that accept invitations); the rest is additive (two request bodies and one response gained a field, `Location` gained `is_main_site`).

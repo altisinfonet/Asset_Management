@@ -44,6 +44,20 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.7)
+
+### Fixed
+
+- **A sign-up started before 0.8.5 no longer creates or joins an organisation without the Terms** (lawyer brief F-6,
+  AUDIT B.131): a sign-up's second step (`POST /v1/signup/organisation`, `/join`, `/checkout`) uses the request's
+  acceptance only when it is of the texts in force (`LEGAL_TERMS_VERSION`); a request without one (from before 0.8.5)
+  or of older texts asks for the box (`terms_acceptance_required` in the step) and needs `accept_terms: true`, else
+  `422` at `/accept_terms` before anything is created, paid for or used up. The tick is recorded on the request and on
+  the login (`terms_source: accepted` in the audit entry). The web's **Create your organisation** page (the email's
+  link and the sign-in's resume) shows the shared box with its own line (six languages). The unused
+  `AuthService.acceptSignupInvitation` (it made a login without an acceptance) is removed, and
+  `acceptProvenInvitation` now requires the acceptance.
+
 ## 0.8.6 - 2026-12-18 - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
 
 ### Added

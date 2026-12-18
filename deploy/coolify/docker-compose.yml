@@ -6,11 +6,14 @@
 #   <domain>       site (public website)          docs.<domain>   docs (documentation site)
 #   files.<domain> NOT routed here: the files bucket is outside (Cloudflare R2); see the runbook, "Files"
 #
-# Outside services: PostgreSQL (managed, or its own Coolify resource), the files bucket (S3-compatible), SMTP.
-# On the server: pgbouncer, clamav, the one-shot migrate, api, worker, scheduler, web, site, docs. No port is published:
+# The database: PostgreSQL on the same server as its OWN Coolify resource, deploy/coolify/database.yml (founder
+# 2026-12-18), reached over Coolify's predefined network as POSTGRES_HOST=postgres-<its resource id>; a managed
+# PostgreSQL later is the same file with another POSTGRES_HOST (runbook, "Later: moving to a managed database").
+# Outside services: the files bucket (S3-compatible, Cloudflare R2), SMTP.
+# In this file: pgbouncer, clamav, the one-shot migrate, api, worker, scheduler, web, site, docs. No port is published:
 # Coolify's proxy (Traefik) reaches web, site, docs and the api over the stack's network, through the labels below.
 #
-# Local test without Coolify (a stand-in database, MinIO, Mailpit and Traefik): deploy/coolify/local-test.sh.
+# Local test without Coolify (database.yml itself, MinIO for R2, Mailpit, Traefik): deploy/coolify/local-test.sh.
 name: assettracker-cloud
 
 # ---------------------------------------------------------------------------------------------------- settings
@@ -18,7 +21,7 @@ name: assettracker-cloud
 # the owner (migrations, the scheduler's maintenance) connects DIRECT. Passwords: letters and digits only (they sit in
 # URLs and in PgBouncer's user list): `openssl rand -hex 24`.
 x-db-urls:
-  direct: &owner-url postgres://app_owner:${APP_OWNER_PASSWORD:?generate with openssl rand -hex 24}@${POSTGRES_HOST:?the database host}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-app}?sslmode=${POSTGRES_SSLMODE:-no-verify}
+  direct: &owner-url postgres://app_owner:${APP_OWNER_PASSWORD:?generate with openssl rand -hex 24}@${POSTGRES_HOST:?the database host}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-app}?sslmode=${POSTGRES_SSLMODE:-disable}
 
 x-app-env: &app-env
   NODE_ENV: production
@@ -178,7 +181,8 @@ services:
       # capacity.md: 24 server connections per role (at least DB_POOL_MAX), at most this many to the database in all
       PGB_POOL_SIZE: ${PGBOUNCER_POOL_SIZE:-24}
       PGB_MAX_DB_CONNECTIONS: ${PGBOUNCER_MAX_DB_CONNECTIONS:-80}
-      PGB_SERVER_TLS_SSLMODE: ${PGBOUNCER_SERVER_TLS_SSLMODE:-require}
+      # disable for the database on this server (the traffic never leaves it); require for a managed database
+      PGB_SERVER_TLS_SSLMODE: ${PGBOUNCER_SERVER_TLS_SSLMODE:-disable}
       APP_USER_PASSWORD: ${APP_USER_PASSWORD}
       APP_OPERATOR_PASSWORD: ${APP_OPERATOR_PASSWORD}
       APP_IDENTITY_PASSWORD: ${APP_IDENTITY_PASSWORD:?generate with openssl rand -hex 24}
@@ -190,7 +194,7 @@ services:
       retries: 10
     deploy:
       resources:
-        limits: { cpus: '1', memory: 128M }
+        limits: { cpus: '0.5', memory: 64M }
 
   # Virus scanning of uploads (M2-FILE-02). The image starts as root to update its signatures and then drops to its own
   # user, so it keeps its default capabilities and a writable filesystem (a third-party image, like Coolify's own).
@@ -205,6 +209,9 @@ services:
       CLAMD_CONF_MaxScanSize: 210M
       CLAMD_CONF_AlertExceedsMax: 'yes'
       CLAMD_CONF_AlertEncryptedArchive: 'yes'
+      # Reload new signatures in place instead of loading a second copy next to the first: about 1 GB less at the
+      # daily update (the server is shared with the database, ED-97); scans wait a minute during the reload.
+      CLAMD_CONF_ConcurrentDatabaseReload: 'no'
     volumes:
       - clamdata:/var/lib/clamav
     healthcheck:
@@ -215,7 +222,7 @@ services:
       start_period: 180s
     deploy:
       resources:
-        limits: { cpus: '1', memory: 2G }
+        limits: { cpus: '1', memory: '${CLAMAV_MEMORY:-1536M}' }
 
   # One-shot, before every deploy: applies new migrations as the owner, DIRECT to the database (session advisory lock
   # and DDL never go through the pooler). The api, worker and scheduler start only after it succeeds; migrations are
@@ -261,7 +268,7 @@ services:
     stop_grace_period: 30s
     deploy:
       resources:
-        limits: { cpus: '${API_CPUS:-3}', memory: '${API_MEMORY:-1536M}' }
+        limits: { cpus: '${API_CPUS:-3}', memory: '${API_MEMORY:-1G}' }
     labels:
       - traefik.enable=true
       # /v1 (the API), /healthz and /readyz (uptime checks) on the app's address go straight to the api
@@ -294,7 +301,7 @@ services:
     healthcheck: *ops-healthcheck
     deploy:
       resources:
-        limits: { cpus: '${WORKER_CPUS:-2}', memory: '${WORKER_MEMORY:-768M}' }
+        limits: { cpus: '${WORKER_CPUS:-2}', memory: '${WORKER_MEMORY:-512M}' }
 
   # scheduler: cron producers, pg-boss maintenance and the owner-only jobs (partitions); the only long-running role with
   # the owner's credentials (direct) and the retention role (through PgBouncer). The CLI runs in this container.
@@ -316,7 +323,7 @@ services:
     healthcheck: *ops-healthcheck
     deploy:
       resources:
-        limits: { cpus: '1', memory: 512M }
+        limits: { cpus: '1', memory: '${SCHEDULER_MEMORY:-512M}' }
 
   # The web app: the static export behind Node's static server with every security header and each page's CSP
   # (ED-92 decision 2: this image, not Caddy). /v1 normally reaches the api through the router above; the image's own
@@ -346,7 +353,7 @@ services:
     healthcheck: *static-healthcheck
     deploy:
       resources:
-        limits: { cpus: '1', memory: 256M }
+        limits: { cpus: '1', memory: 128M }
     labels:
       - traefik.enable=true
       - traefik.http.routers.at-app.rule=Host(`${APP_DOMAIN}`)
@@ -385,7 +392,7 @@ services:
     healthcheck: *static-healthcheck
     deploy:
       resources:
-        limits: { cpus: '0.5', memory: 128M }
+        limits: { cpus: '0.5', memory: 96M }
     labels:
       - traefik.enable=true
       - traefik.http.routers.at-site.rule=Host(`${SITE_DOMAIN}`)
@@ -414,7 +421,7 @@ services:
     healthcheck: *static-healthcheck
     deploy:
       resources:
-        limits: { cpus: '0.5', memory: 128M }
+        limits: { cpus: '0.5', memory: 96M }
     labels:
       - traefik.enable=true
       - traefik.http.routers.at-docs.rule=Host(`${DOCS_DOMAIN}`)

@@ -173,7 +173,7 @@ build() { # tag dockerfile-args...
     docker build -q -t "$@" >/dev/null
   fi
 }
-build "$BACKUP_PG_IMAGE" docker/backup
+build "$BACKUP_PG_IMAGE" -f docker/backup/Dockerfile .
 build "$API_IMAGE" -f apps/api/Dockerfile --target runtime --build-arg GIT_SHA=drill .
 log "pgBackRest $(docker run --rm --entrypoint pgbackrest "$BACKUP_PG_IMAGE" version), $(docker run --rm --entrypoint postgres "$BACKUP_PG_IMAGE" --version)"
 

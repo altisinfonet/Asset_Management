@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Create the five application roles, or set their passwords again (docker/postgres/init/01-roles.sql, the same script
+# as development and CI; idempotent). Run as `postgres` inside the database container while it runs; the passwords
+# come from the container's environment (APP_OWNER_PASSWORD, APP_USER_PASSWORD, APP_OPERATOR_PASSWORD,
+# APP_IDENTITY_PASSWORD, APP_RETENTION_PASSWORD) and never appear on a command line:
+#
+#   docker exec <database container> at-roles
+#
+# The first start of an empty data directory runs it by itself (docker-entrypoint-initdb.d).
+set -euo pipefail
+for v in APP_OWNER_PASSWORD APP_USER_PASSWORD APP_OPERATOR_PASSWORD APP_IDENTITY_PASSWORD APP_RETENTION_PASSWORD; do
+  [ -n "${!v:-}" ] || {
+    echo "at-roles: $v is not set" >&2
+    exit 1
+  }
+done
+psql -X -q -v ON_ERROR_STOP=1 -d "${POSTGRES_DB:-app}" <<'SQL'
+\getenv app_owner_password APP_OWNER_PASSWORD
+\getenv app_user_password APP_USER_PASSWORD
+\getenv app_operator_password APP_OPERATOR_PASSWORD
+\getenv app_identity_password APP_IDENTITY_PASSWORD
+\getenv app_retention_password APP_RETENTION_PASSWORD
+\i /usr/local/share/assettracker/01-roles.sql
+SQL
+echo "at-roles: the application roles are in place"

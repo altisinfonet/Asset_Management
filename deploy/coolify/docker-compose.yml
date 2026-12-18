@@ -49,7 +49,7 @@ x-app-env: &app-env
   CLAMD_PORT: '3310'
   SCAN_REQUIRED: 'true'
   SMTP_URL: ${SMTP_URL:?smtps://user:password@smtp.example.com:465}
-  MAIL_FROM: ${MAIL_FROM:?for example Asset Tracker <no-reply@your-domain>}
+  MAIL_FROM: ${MAIL_FROM:?for example Trackora <no-reply@your-domain>}
   # The public addresses (plan decision 32): links in mails, the providers' webhook URLs, the website's CORS origin.
   WEB_BASE_URL: https://${APP_DOMAIN:?app.<domain>}
   API_PUBLIC_URL: https://${APP_DOMAIN}

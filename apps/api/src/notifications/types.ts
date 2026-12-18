@@ -201,11 +201,11 @@ export const NOTIFICATION_TYPES = {
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate', push: true },
   },
-  // M6-TOPS-04 (ED-82): a member of the Asset Tracker team started a support session in the organisation
+  // M6-TOPS-04 (ED-82): a member of the Trackora team started a support session in the organisation
   'support.session_started': {
     label: 'Support session started',
     description:
-      'Someone from the Asset Tracker team started a support session with the support access your organisation granted.',
+      'Someone from the Trackora team started a support session with the support access your organisation granted.',
     recipients: 'Users who manage the organisation (Administrators).',
     roleConfigurable: false,
     defaults: { inApp: true, email: 'immediate', push: true },

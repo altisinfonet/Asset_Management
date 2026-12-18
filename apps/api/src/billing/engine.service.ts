@@ -264,7 +264,7 @@ const LIVE = ['active', 'pending_approval', 'past_due', 'grace'] as const;
 const n = (v: bigint | number) => Number(v);
 const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const DAY_MS = 86_400_000;
-export const CHECKOUT_NAME = 'Asset Tracker';
+export const CHECKOUT_NAME = 'Trackora';
 
 /** ED-89: what a Merchant of Record reports with a payment, as `markPaid` takes it (nothing for our other providers). */
 export function merchantOfRecordFields(

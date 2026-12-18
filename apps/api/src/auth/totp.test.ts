@@ -64,10 +64,10 @@ describe('TOTP (RFC 6238 / RFC 4226)', () => {
     const uri = otpauthUri({
       secret: RFC_SECRET,
       account: 'a+b@x.example',
-      issuer: 'Asset Tracker',
+      issuer: 'Trackora',
     });
     expect(uri).toBe(
-      'otpauth://totp/Asset%20Tracker:a%2Bb%40x.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Asset+Tracker&algorithm=SHA1&digits=6&period=30',
+      'otpauth://totp/Trackora:a%2Bb%40x.example?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Trackora&algorithm=SHA1&digits=6&period=30',
     );
   });
 });

@@ -1156,7 +1156,7 @@ function providerCheckout(
       subscription_id: `sub_0193c1a0${String(n).padStart(24, '0')}`,
       plan: key,
       interval,
-      name: 'Asset Tracker',
+      name: 'Trackora',
       description: `${DEFINITIONS[key].name} plan, ${interval}`,
       prefill: { name, email, contact: null },
       notes: { checkout_id: checkoutId, plan: key, interval },
@@ -1189,7 +1189,7 @@ function providerCheckout(
       subscription_id: `sub_0193c1a0${String(n).padStart(24, '0')}`,
       plan: key,
       interval,
-      name: 'Asset Tracker',
+      name: 'Trackora',
       description: `${DEFINITIONS[key].name} plan, ${interval}`,
       prefill: { name, email, contact: null },
       notes: { checkout_id: checkoutId, plan: key, interval },
@@ -1222,7 +1222,7 @@ function providerCheckout(
       subscription_id: `sub_0193c1a0${String(n).padStart(24, '0')}`,
       plan: key,
       interval,
-      name: 'Asset Tracker',
+      name: 'Trackora',
       description: `${DEFINITIONS[key].name} plan, ${interval}`,
       prefill: { name, email, contact: billingOf()?.phone ?? null },
       notes: { checkout_id: checkoutId, plan: key, interval },
@@ -1270,7 +1270,7 @@ function providerCheckout(
         : `sub_0193c1a0${String(n).padStart(24, '0')}`,
       plan: key,
       interval,
-      name: 'Asset Tracker',
+      name: 'Trackora',
       description: `${DEFINITIONS[key].name} plan, ${interval}${renewal ? ' (renewal)' : ''}`,
       prefill: { name, email, contact: billingOf()?.phone ?? null },
       notes: { checkout_id: checkoutId, plan: key, interval },
@@ -1290,7 +1290,7 @@ function providerCheckout(
     subscription_id: renewal ? CURRENT_SUBSCRIPTION : `sub_0193c1a0${String(n).padStart(24, '0')}`,
     plan: key,
     interval,
-    name: 'Asset Tracker',
+    name: 'Trackora',
     description: `${DEFINITIONS[key].name} plan, ${interval}${renewal ? ' (renewal)' : ''}`,
     prefill: { name, email, contact: billingOf()?.phone ?? null },
     notes: { checkout_id: checkoutId, plan: key, interval },
@@ -1415,7 +1415,7 @@ function mockInvoices(): Array<components['schemas']['PlanInvoice']> {
     pricesOf(plan, sub.plan)[sub.interval]?.amount ?? MOCK_PRICES[sub.plan][sub.interval];
   const half = Math.round(taxable * (GST_RATE / 2));
   const months = sub.interval === 'yearly' ? 12 : 1;
-  const name = `Asset Tracker ${DEFINITIONS[sub.plan].name} plan, ${sub.interval}`;
+  const name = `Trackora ${DEFINITIONS[sub.plan].name} plan, ${sub.interval}`;
   const row = (
     n: number,
     kind: 'invoice' | 'credit_note',

@@ -240,7 +240,7 @@ export class InvoiceService {
               ${input.tenantId}::uuid, ${input.signupId}::uuid, ${input.subscriptionId}::uuid, ${input.paymentId}::uuid,
               ${indianDay(input.issuedAt)}::date, ${JSON.stringify(supplier)}::jsonb, ${JSON.stringify(customer)}::jsonb,
               ${split.placeOfSupply}, ${split.supplyType}, ${this.config.BILLING_SAC_CODE},
-              ${`Asset Tracker ${plan} plan, ${input.interval}${period}`.slice(0, 300)},
+              ${`Trackora ${plan} plan, ${input.interval}${period}`.slice(0, 300)},
               ${input.periodStart ? indianDay(input.periodStart) : null}::date,
               ${input.periodEnd ? indianDay(new Date(input.periodEnd.getTime() - 1)) : null}::date,
               ${input.currency}, ${amountTaxable}, ${split.cgst}, ${split.sgst}, ${split.igst},
@@ -420,8 +420,8 @@ export async function renderInvoicePdf(
     lang: (regional.language ?? 'en').toLowerCase(),
     info: {
       Title: t(inv.kind === 'credit_note' ? 'meta.credit' : 'meta.invoice', { number: inv.number }),
-      Producer: 'Asset Tracker',
-      Creator: 'Asset Tracker',
+      Producer: 'Trackora',
+      Creator: 'Trackora',
     },
   });
   registerPdfFonts(doc);

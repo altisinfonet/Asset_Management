@@ -1,10 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import { CHECKOUT_NAME } from '../billing/engine.service.js';
+import { PRODUCT_NAME } from '../mail/templates.js';
 import { ConfigError, loadConfig } from './env.js';
 
 const dbUrl = 'postgres://app:dev@localhost:6432/app';
 const idUrl = 'postgres://app_identity:dev@localhost:6432/app';
 /** What the api role needs: the runtime pool and the sign-in pool (M4-DB-01, ED-61). */
 const api = { DATABASE_URL: dbUrl, IDENTITY_DATABASE_URL: idUrl };
+
+describe('the product name (ED-100)', () => {
+  it('is Trackora by default: authenticator issuer, mail sender, mail texts and checkout', () => {
+    const config = loadConfig({ ...api });
+    expect(config.TOTP_ISSUER).toBe('Trackora');
+    expect(config.MAIL_FROM).toMatch(/^Trackora </);
+    expect(PRODUCT_NAME).toBe('Trackora');
+    expect(CHECKOUT_NAME).toBe('Trackora');
+  });
+
+  it('the issuer and the sender stay configurable', () => {
+    const config = loadConfig({
+      ...api,
+      TOTP_ISSUER: 'Acme Assets',
+      MAIL_FROM: 'Acme <no-reply@acme.test>',
+    });
+    expect(config.TOTP_ISSUER).toBe('Acme Assets');
+    expect(config.MAIL_FROM).toBe('Acme <no-reply@acme.test>');
+  });
+});
 
 describe('loadConfig', () => {
   it('applies defaults', () => {

@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import YAML from 'yaml';
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
-const SOURCE_NAME = 'Asset Tracker';
+const SOURCE_NAME = 'Trackora';
 
 /**
  * @typedef {{ id: string, method: string, path: string, summary: string, tag: string, deprecated: boolean }} Operation

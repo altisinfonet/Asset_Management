@@ -1,4 +1,5 @@
 import {
+  APP_NAME,
   CLOUD_API_URL,
   CLOUD_DOCS_URL,
   CLOUD_SITE_URL,
@@ -52,5 +53,28 @@ describe('configuredDocsUrl (the documentation site, ADR 0013)', () => {
     expect(CLOUD_DOCS_URL).toBe('');
     expect(configuredDocsUrl(undefined, false)).toBe('');
     expect(configuredDocsUrl('http://192.168.1.101:3006/', true)).toBe('http://192.168.1.101:3006');
+  });
+});
+
+describe('the product name (ED-100)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const appJson = require('../../app.json') as {
+    expo: { name: string; locales: Record<string, string> };
+  };
+
+  it('is Trackora: the name under the icon, the in-app name, and every language', () => {
+    expect(appJson.expo.name).toBe('Trackora');
+    expect(APP_NAME).toBe('Trackora');
+    for (const lang of ['ar', 'de', 'es', 'fr', 'hi']) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const file = require(`../../locales/${lang}.json`) as {
+        ios: Record<string, string>;
+        android?: Record<string, string>;
+      };
+      const text = JSON.stringify(file);
+      expect(text).not.toMatch(/Asset Tracker/);
+      if (file.ios.CFBundleDisplayName) expect(file.ios.CFBundleDisplayName).toBe('Trackora');
+      if (file.android?.app_name) expect(file.android.app_name).toBe('Trackora');
+    }
   });
 });

@@ -235,7 +235,7 @@ const envSchema = z
     /** SMTP relay, e.g. `smtp://mailpit:1025` (dev) or `smtps://user:pass@smtp.example.com:465`. */
     SMTP_URL: z.string().min(1).optional(),
     /** RFC 5322 From header of every outgoing mail. */
-    MAIL_FROM: z.string().min(3).default('Asset Tracker <no-reply@assettracker.local>'),
+    MAIL_FROM: z.string().min(3).default('Trackora <no-reply@assettracker.local>'),
 
     /**
      * `scheduler` role only: owner role (app_owner), DIRECT to Postgres. Runs the single pg-boss
@@ -399,7 +399,7 @@ const envSchema = z
     NEW_LOGIN_KNOWN_DEVICE_DAYS: z.coerce.number().int().min(1).max(730).default(90),
     NEW_LOGIN_MAILS_PER_HOUR: z.coerce.number().int().min(0).max(20).default(3),
     /** Issuer shown in authenticator apps. */
-    TOTP_ISSUER: z.string().min(1).max(60).default('Asset Tracker'),
+    TOTP_ISSUER: z.string().min(1).max(60).default('Trackora'),
 
     // --- operator console (M4-TOPS-01, ED-58, src/operator) -----------------------------------
     /**

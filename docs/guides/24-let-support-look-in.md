@@ -1,6 +1,6 @@
 # Let support look in
 
-When you ask the Asset Tracker team for help, it is often quicker if they can see what you see. You decide whether
+When you ask the Trackora team for help, it is often quicker if they can see what you see. You decide whether
 they may, for how long and whether they may change anything. Nobody from our side can look into your organisation
 without it, everything they look at or do is recorded, and you can stop it at any time. This guide shows how.
 
@@ -26,7 +26,7 @@ Support access ends by itself at that time. To change the duration or the access
 
 ## What support can see and never do
 
-During a support session a member of the Asset Tracker team sees the web app as an Administrator of your organisation
+During a support session a member of the Trackora team sees the web app as an Administrator of your organisation
 sees it, with a banner at the top that says who they are and when the session ends. A session lasts at most **one
 hour** and never beyond your grant.
 
@@ -45,7 +45,7 @@ and the audit log names the member of our team, marked **Support**.
 
 ## The email when support looks in
 
-When a support session starts, every Administrator gets a notification and an email: who from the Asset Tracker team
+When a support session starts, every Administrator gets a notification and an email: who from the Trackora team
 started it (their name; their own email address is not shown, since 0.8.2), why (the reason they typed) and until when.
 
 ## See what support did

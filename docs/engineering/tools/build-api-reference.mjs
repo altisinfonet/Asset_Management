@@ -35,7 +35,7 @@ run(['lint', SPEC]);
 run([
   'build-docs', SPEC,
   '--output', OUT,
-  '--title', 'Asset Tracker API reference',
+  '--title', 'Trackora API reference',
   // Redoc's script inside the page, so it works offline and loads nothing from a CDN.
   '--inlineBundle',
 ]);

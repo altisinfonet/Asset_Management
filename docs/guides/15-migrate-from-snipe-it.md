@@ -1,6 +1,6 @@
 # 15. Move from Snipe-IT
 
-Bring everything from a running Snipe-IT into Asset Tracker with its address and an API token: assets with their
+Bring everything from a running Snipe-IT into Trackora with its address and an API token: assets with their
 custom fields, people, locations, models and categories, licences with their seats and keys, accessories,
 consumables, maintenances, and (if you want) the check-out history and the files attached to assets. You see a dry run
 of the whole move before anything is written, and you can run it again later: it updates what it imported, it never
@@ -13,13 +13,13 @@ an Administrator limited to one site (guide 6), do not see the Snipe-IT import.
 
 1. **Create an API token in Snipe-IT.** Sign in to Snipe-IT as a user who can see everything you want to move (a
    super user is simplest), open your name (top right) > **Manage API keys**, **Create new token**, give it a name
-   such as "Asset Tracker" and copy the token (Snipe-IT shows it once).
+   such as "Trackora" and copy the token (Snipe-IT shows it once).
 2. **Know the address** you open Snipe-IT at, for example `https://snipe.example.com` (with or without `/api/v1`).
 3. **Hosted Snipe-IT** allows 120 requests a minute; we keep to that. A **self-hosted** Snipe-IT may allow more (its
    `API_THROTTLE_PER_MINUTE` and `MAX_RESULTS` settings): you can raise the rate of a saved connection.
-4. Asset Tracker never connects to private or internal network addresses (`10.x`, `192.168.x`, `localhost`, cloud
+4. Trackora never connects to private or internal network addresses (`10.x`, `192.168.x`, `localhost`, cloud
    metadata...). A Snipe-IT that is only reachable inside your network cannot be reached from the Cloud. (A
-   self-hosted installation of Asset Tracker can allow its own network: `OUTBOUND_PRIVATE_ALLOWLIST`.)
+   self-hosted installation of Trackora can allow its own network: `OUTBOUND_PRIVATE_ALLOWLIST`.)
 
 ## 1. Connect
 
@@ -73,7 +73,7 @@ and files that were imported are not imported again. Something deleted in Snipe-
 
 ## What goes where
 
-| Snipe-IT                          | Asset Tracker                                                                                    |
+| Snipe-IT                          | Trackora                                                                                    |
 | --------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Fieldsets and custom fields       | Custom fields of assets (encrypted Snipe-IT fields are not imported)                             |
 | Status labels                     | Status labels (same name, else a new label of the same type)                                     |

@@ -50,7 +50,7 @@ import { usePhotos } from '@/ui/usePhotos';
  * MOB-09, quick-create from a scan (M3-FLOW-06; ED-50): a code that matched no asset becomes a new
  * asset. The scanned code is offered as the **Asset tag**, the **Serial number**, or neither (a tag is
  * then made from the category's prefix), with a default from the code's shape (`quick-create.ts`); an
- * Asset Tracker label (QR URL) cannot be adopted. **Category** (required), **Model** (of that category;
+ * Trackora label (QR URL) cannot be adopted. **Category** (required), **Model** (of that category;
  * choosing one sets its category), **Location**, **Name**, one optional **Photo**. **Create** sends
  * `POST /v1/assets` through the retry queue with the key made when the sheet opened; then the photo is
  * uploaded against the new asset, scanned and set as its picture (ED-46), and the new asset's card opens.

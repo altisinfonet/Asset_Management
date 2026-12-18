@@ -142,7 +142,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ status: 'verification_sent', email });
     expect(mailsTo(email)).toHaveLength(1);
-    expect(mailsTo(email)[0]!.subject).toBe('Confirm your email for Asset Tracker');
+    expect(mailsTo(email)[0]!.subject).toBe('Confirm your email for Trackora');
     expect(mailsTo(email)[0]!.text).toContain('http://web.test/signup/verify?token=');
     // only the request exists: hashed password, hashed link, no organisation name yet
     const rows = await ownerSql(

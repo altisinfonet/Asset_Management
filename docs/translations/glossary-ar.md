@@ -27,7 +27,7 @@ files._
   Arabic sentence (U+2068/U+2069), so an asset tag, an e-mail or an English name keeps its own order. Do not add
   quotation marks around a placeholder unless the English text has them.
 - **Plurals**: CLDR's six forms for every plural text (see below).
-- **Never translated** (written in Latin letters inside the Arabic sentence): Asset Tracker, the plan names (Free,
+- **Never translated** (written in Latin letters inside the Arabic sentence): Trackora, the plan names (Free,
   Starter, Pro, Enterprise), GST, CGST, SGST, IGST, GSTIN, UPI, QR, API, CSV, XLSX, PDF, URL, SSO, SAML, SCIM,
   Webhook, JSON, HTTPS, Razorpay, Cashfree, PayU, Stripe, Paddle, Snipe-IT, Google, Microsoft, Apple, Android, iOS,
   Excel, the names of keys (`Ctrl`, `Enter`, `Esc`), e-mail addresses, web addresses, asset tags and other codes.

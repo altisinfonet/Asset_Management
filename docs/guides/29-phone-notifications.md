@@ -1,6 +1,6 @@
 # Notifications on your phone
 
-The Asset Tracker phone app can show a notification on your phone when something needs you soon: an asset was checked
+The Trackora phone app can show a notification on your phone when something needs you soon: an asset was checked
 out to you, a loan is due or overdue, a file you uploaded was blocked. You choose whether this phone gets them, and
 which kinds you want.
 
@@ -11,7 +11,7 @@ which kinds you want.
 
 ## Before you start
 
-- You need the Asset Tracker app from the App Store or Google Play, signed in. In **Expo Go** (the test app of guide
+- You need the Trackora app from the App Store or Google Play, signed in. In **Expo Go** (the test app of guide
   [10](10-mobile-app-testing.md)) phone notifications do not work on Android, and on an iPhone they need a test build;
   the setting then says it is not available.
 - The phone shows the notifications of the organisation you are signed in to on that phone.
@@ -21,13 +21,13 @@ which kinds you want.
 1. Open the **Me** tab.
 2. Under your name and organisation, find **Notifications on this phone**. It is **off** until you turn it on; the text
    below it says what you get.
-3. Turn the switch on. The phone now asks whether Asset Tracker may send notifications: choose **Allow**.
+3. Turn the switch on. The phone now asks whether Trackora may send notifications: choose **Allow**.
 4. The switch stays on and the text says **On**. Nothing else to do: the app registers the phone with the server.
 
 The phone asks for its permission only at step 3, never on its own.
 
 If you choose **Don't allow**, the switch stays off and the app says that notifications are blocked in the phone's
-settings. Tap **Open settings**, allow notifications for Asset Tracker there, come back and turn the switch on again.
+settings. Tap **Open settings**, allow notifications for Trackora there, come back and turn the switch on again.
 
 ## Choose which notifications reach the phone
 
@@ -71,9 +71,9 @@ your sign-in, as always.
 | **Notifications on this phone** is not in Me | The server has no phone notifications (it is not the Cloud service, or they are switched off). Use email or the bell |
 | "Not available in Expo Go on Android" | Use the app from the store |
 | "Not available in this test build of the app" | A test build without notifications; use the app from the store |
-| Notifications are blocked | Allow them for Asset Tracker in the phone's settings, then turn the switch on again |
+| Notifications are blocked | Allow them for Trackora in the phone's settings, then turn the switch on again |
 | "We could not turn on notifications" | Check the connection and try again |
-| Nothing arrives | Check that **On the phone** is ticked for that kind on the web, that the switch in Me is on, and that the phone's own Focus or Do Not Disturb mode lets Asset Tracker through |
+| Nothing arrives | Check that **On the phone** is ticked for that kind on the web, that the switch in Me is on, and that the phone's own Focus or Do Not Disturb mode lets Trackora through |
 
 ## Related guides
 

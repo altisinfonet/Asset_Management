@@ -61,12 +61,12 @@ describe('help guides from docs/guides', () => {
   });
 
   it('shows the configured product name in the guide text', async () => {
-    vi.stubEnv('NEXT_PUBLIC_SITE_PRODUCT_NAME', 'Trackrova');
+    vi.stubEnv('NEXT_PUBLIC_SITE_PRODUCT_NAME', 'Acme Assets');
     vi.resetModules();
     const fresh = await import('./guides');
     const all = fresh.listGuides().map((g) => fresh.getGuide(g.slug)!);
     const text = all.map((g) => `${g.title} ${g.description} ${g.html}`).join('\n');
-    expect(text).toContain('Trackrova');
-    expect(text).not.toContain('Asset Tracker');
+    expect(text).toContain('Acme Assets');
+    expect(text).not.toContain('Trackora');
   });
 });

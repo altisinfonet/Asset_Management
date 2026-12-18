@@ -87,7 +87,7 @@ export const webhooksMessages = {
       label: 'Signing secret',
       warning: 'Copy this secret now. You will not see it again.',
       explain:
-        'Your system uses this secret to check that each request really comes from Asset Tracker.',
+        'Your system uses this secret to check that each request really comes from Trackora.',
       guide:
         'How to check a request is explained in the "Webhooks" user guide (section "Check the signature").',
       copy: 'Copy secret',

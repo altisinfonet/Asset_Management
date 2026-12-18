@@ -1,4 +1,4 @@
-# API keys: let a script or another system use Asset Tracker
+# API keys: let a script or another system use Trackora
 
 Version 0.5.5 (M5-API-01, M5-API-02, decision ED-75). Who can do this: **Administrators** only (permission
 `apikey:manage`; a site-limited administrator does not have it).
@@ -38,14 +38,14 @@ A key never gets the permission to make other keys.
 Send it in the `Authorization` header of every request:
 
 ```bash
-curl -H "Authorization: Bearer <your key>" https://<your Asset Tracker address>/v1/assets?limit=5
+curl -H "Authorization: Bearer <your key>" https://<your Trackora address>/v1/assets?limit=5
 ```
 
 PowerShell:
 
 ```powershell
 $headers = @{ Authorization = "Bearer <your key>" }
-Invoke-RestMethod -Uri "https://<your Asset Tracker address>/v1/assets?limit=5" -Headers $headers
+Invoke-RestMethod -Uri "https://<your Trackora address>/v1/assets?limit=5" -Headers $headers
 ```
 
 Requests with a key need no sign-in and no `X-CSRF-Token`. What every request and answer looks like is in the API

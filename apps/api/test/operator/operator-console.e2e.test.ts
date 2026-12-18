@@ -149,7 +149,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       const deps = {
         passwords: app.get(PasswordService),
         secretBox: testPorts.secretBox,
-        totpIssuer: 'Asset Tracker',
+        totpIssuer: 'Trackora',
       };
       newOperator = (label = 'op') =>
         withOwnerClient(env.migratorUrl!, (c) =>
@@ -380,7 +380,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
             {
               passwords: app.get(PasswordService),
               secretBox: testPorts.secretBox,
-              totpIssuer: 'Asset Tracker',
+              totpIssuer: 'Trackora',
             },
             { email: op.email },
           ),

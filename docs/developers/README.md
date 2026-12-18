@@ -1,7 +1,7 @@
-# Asset Tracker API: developer documentation
+# Trackora API: developer documentation
 
 This is the home of the developer documentation. It is for people who write scripts and integrations against the
-Asset Tracker REST API: a helpdesk sync, a nightly report, a bulk change from a spreadsheet. The language is kept
+Trackora REST API: a helpdesk sync, a nightly report, a bulk change from a spreadsheet. The language is kept
 simple on purpose, and every page has examples you can copy.
 
 Everything the web app does goes through this same API, so a script can do everything a person can do on screen.

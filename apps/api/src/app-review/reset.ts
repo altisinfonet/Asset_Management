@@ -10,7 +10,7 @@ import { APP_REVIEW_SETTING, isAppReviewSettings } from './policy.js';
 
 /** The organisation's slug unless configured (`APP_REVIEW_TENANT_SLUG`) or given (`--slug`). */
 export const DEFAULT_REVIEW_SLUG = 'app-review';
-export const REVIEW_ORGANISATION_NAME = 'Asset Tracker Demo';
+export const REVIEW_ORGANISATION_NAME = 'Trackora Demo';
 export const REVIEWER_NAME = 'App Reviewer';
 /** The assets whose labels are on the reviewer sheet: their label codes are the same after every reset. */
 export const SHEET_LABELS = 6;

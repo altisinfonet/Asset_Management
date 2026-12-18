@@ -128,10 +128,10 @@ export const accountDeletionMessages = {
     },
   },
   deleteAccountInfo: {
-    title: 'Delete your Asset Tracker account',
+    title: 'Delete your Trackora account',
     draft: 'Draft: this text is being reviewed and may change.',
     intro:
-      'Your Asset Tracker account belongs to an organisation (for example your school or company). You can delete it yourself at any time. This page explains how, what is deleted, what is kept and how long it takes.',
+      'Your Trackora account belongs to an organisation (for example your school or company). You can delete it yourself at any time. This page explains how, what is deleted, what is kept and how long it takes.',
     howHeading: 'How to delete your account',
     howApp: 'In the mobile app: open Me, then Delete my account. Confirm with your password.',
     howWeb:

@@ -1,25 +1,25 @@
 /**
  * THE settings of the public website (M6-GTM-01, F-25). The product name, the domain and every other brand fact the
- * pages show come from here, so when the founder decides the name (possibly "Trackrova"), the domain and the company
- * details, only this file (or the matching `NEXT_PUBLIC_SITE_*` variables at build time) changes. No page spells the
+ * pages show come from here, so when the founder decides the domain and the company details (the name is Trackora,
+ * ED-100), only this file (or the matching `NEXT_PUBLIC_SITE_*` variables at build time) changes. No page spells the
  * product name or the domain itself (a unit test checks the sources).
  *
  * Build-time overrides (each optional; an empty value keeps the default):
  *
- *   NEXT_PUBLIC_SITE_PRODUCT_NAME    productName      e.g. "Trackrova"
- *   NEXT_PUBLIC_SITE_DOMAIN          domain           e.g. "trackrova.com" (no scheme)
- *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.trackrova.com" (no trailing slash)
+ *   NEXT_PUBLIC_SITE_PRODUCT_NAME    productName      default "Trackora" (ED-100)
+ *   NEXT_PUBLIC_SITE_DOMAIN          domain           e.g. "trackora.com" (no scheme)
+ *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.trackora.com" (no trailing slash)
  *   NEXT_PUBLIC_SITE_SUPPORT_EMAIL   supportEmail
  *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal drafts
  *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
- *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.trackrova.com" (no trailing slash; default:
+ *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.trackora.com" (no trailing slash; default:
  *                                                     the app's URL, where the edge serves the API under /v1)
- *   NEXT_PUBLIC_SITE_DOCS_URL        docsUrl          the documentation site (apps/docs), e.g. "https://docs.trackrova.com"
+ *   NEXT_PUBLIC_SITE_DOCS_URL        docsUrl          the documentation site (apps/docs), e.g. "https://docs.trackora.com"
  *                                                     (no trailing slash). Set: the header's "Docs" and every guide link
  *                                                     lead there, and /help/... forwards to it. Empty (the default): the
  *                                                     guides stay on this site's /help/ pages.
  *
- * Example: `NEXT_PUBLIC_SITE_PRODUCT_NAME=Trackrova pnpm --filter @assettracker/site build`.
+ * Example: `NEXT_PUBLIC_SITE_DOMAIN=trackora.com pnpm --filter @assettracker/site build`.
  */
 
 export interface SiteConfig {
@@ -56,9 +56,9 @@ export interface SiteConfig {
   docsUrl: string;
 }
 
-/** The defaults: placeholders until the founder decides the name, domain and company (F-25, F-15). */
+/** The defaults: the product name Trackora (ED-100); domain and company are placeholders until decided (F-25, F-15). */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  productName: 'Asset Tracker',
+  productName: 'Trackora',
   domain: 'assettrack.com',
   appUrl: 'http://localhost:3001',
   apiUrl: '',

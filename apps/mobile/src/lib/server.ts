@@ -68,7 +68,7 @@ async function getJson(
 
 /**
  * Checks a server address (M3-MOB-03): normalised (HTTPS required unless `allowHttp`), `/v1/health`
- * must answer healthy, and `/v1/capabilities` must describe an Asset Tracker API v1 that still serves
+ * must answer healthy, and `/v1/capabilities` must describe a Trackora API v1 that still serves
  * this app version. Since 0.6.1 the app has its address built in and no connect screen; the live tests
  * use this to check the stack they point the app at.
  */

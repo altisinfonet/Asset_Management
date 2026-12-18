@@ -13,8 +13,8 @@ export function readme(input: {
   lines.push(
     `# Data export of ${input.organisation || 'your organisation'}`,
     '',
-    `Created ${at} UTC by Asset Tracker ${input.appVersion}. This archive holds everything your organisation keeps in`,
-    'Asset Tracker, as spreadsheets (CSV), as one JSON document, and the original files and pictures.',
+    `Created ${at} UTC by Trackora ${input.appVersion}. This archive holds everything your organisation keeps in`,
+    'Trackora, as spreadsheets (CSV), as one JSON document, and the original files and pictures.',
     '',
     '## What is in it',
     '',

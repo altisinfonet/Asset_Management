@@ -6959,6 +6959,36 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   and amounts, Stripe's emails and hosted invoice page settings (FOUNDER-TODO lists what to turn off), the payout and
   e-BRC side. Stripe's Managed Payments (Stripe as the seller) was researched, not built (ED-99).
 
+### B.133 The product name Trackora - 2026-12-18 (unreleased, in 0.8.7)
+
+- **Asked:** the founder's decision (2026-12-18, the client's final choice): the product is **Trackora**; show it
+  everywhere a customer, reviewer or visitor sees the name, keep the settings that override it, replace the draft
+  spelling "Trackrova", keep internal identifiers. ED-100.
+- **Changed:** the API (mail `PRODUCT_NAME`, `CHECKOUT_NAME`, `TOTP_ISSUER` and `MAIL_FROM` defaults, invoice, credit
+  note and label PDF metadata, Paddle/Stripe/PayU product texts, notification and push texts in six languages, data
+  export README, App Review organisation "Trackora Demo" and its sheet, webhook `User-Agent: Trackora-Webhooks/1`,
+  Snipe-IT importer user agent); the web app (every catalogue, German compounds hyphenated, French « de Trackora »;
+  the recovery codes file `trackora-recovery-codes.txt`); the phone app (`app.json` `name` and permission texts, iOS
+  display name and Android label of each language, every message catalogue); the site and docs defaults
+  (`productName: 'Trackora'`, the guides and the contract written with "Trackora", which the override replaces); the
+  contract (`info.title` "Trackora API", descriptions, the TOTP example), API.md, the developer docs and the Postman
+  collection; the guides, the legal drafts, the translation glossaries (grammar notes added); `.env.example`, the
+  Coolify examples and `docker-compose.yml`'s `MAIL_FROM` display name; README, FEATURES, FOUNDER-TODO (name decided,
+  trademark/domain/store names to check; the Google and Microsoft app names), store-readiness, translations docs,
+  design system note. "Trackrova" is gone from tracked files (examples now `trackora.com`, an example only).
+- **Left internal:** `@assettracker/*`, folders, databases, roles and `application_name`s, variable names, images,
+  cookies, Prisma models, the problem type URLs, the export `format`, the invoice issuer value `asset_tracker`, the
+  `asset_tracker_plan` metadata at Paddle/Stripe, the Expo slug and scheme, the Postman file name, migrations,
+  engineering history. **Bundle id / Android package `app.assettracker.mobile` not changed:** proposal
+  `com.trackora.app`, founder decides before the first store upload (ED-100).
+- **Tests:** a default-name test in each app's configuration (API `env.test.ts`, web `product-name.test.ts`, mobile
+  `config.test.ts`, site `config.test.ts`, docs `config.test.ts`); the site override tests now use another name.
+  Typecheck (api, web, site, docs, mobile) OK; unit tests api 1317, web 1723, mobile 552, site 200, docs 15, all
+  passed; lint, prettier, contract regenerated with no difference, `gen-api-md --check`, `gen-dev-docs --check`, UI-API
+  parity, i18n and RTL checks (and the phone's) OK; site and docs rebuilt (CSP hashes); full API e2e directly
+  (Postgres 18, E2E_MAX_WORKERS=3) 1526 of 1526; web mock Playwright 1272 of 1272.
+- **Not verifiable here:** a trademark search, the domain, the store names (ED-100 lists the products that use the name).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -6974,6 +7004,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| The product name Trackora (B.133) not yet checked: trademark search, the domain, the store names; bundle id `app.assettracker.mobile` vs the proposal `com.trackora.app` | A conflict found late means a second rename; the bundle id is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |
 | Sign in with Google / Microsoft (B.130) tested only against the stand-in provider: real accounts, consent screens and the `xms_edov` claim not yet exercised | A claim or redirect detail of the real providers could differ | Founder 👤 (the two registrations, FOUNDER-TODO section 4), then Claude: a check with real accounts on staging |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |

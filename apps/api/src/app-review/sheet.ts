@@ -63,7 +63,7 @@ export async function renderReviewSheet(input: {
   const doc = new PDFDocument({
     size: 'A4',
     margin: 20 * MM,
-    info: { Title: 'App Review demo sheet', Producer: 'Asset Tracker', Creator: 'Asset Tracker' },
+    info: { Title: 'App Review demo sheet', Producer: 'Trackora', Creator: 'Trackora' },
   });
   const chunks: Buffer[] = [];
   doc.on('data', (c: Buffer) => chunks.push(c));
@@ -76,10 +76,10 @@ export async function renderReviewSheet(input: {
   doc
     .font('Helvetica-Bold')
     .fontSize(18)
-    .text('Asset Tracker: App Review demo organisation', left, 20 * MM);
+    .text('Trackora: App Review demo organisation', left, 20 * MM);
   doc.moveDown(0.5).font('Helvetica').fontSize(10.5);
   const steps = [
-    '1. Open the Asset Tracker app and tap Sign in.',
+    '1. Open the Trackora app and tap Sign in.',
     `2. Email: ${input.reviewerEmail}`,
     '3. Password: the one given in the App Review notes (it is not printed here).',
     '4. No second sign-in step is asked for. The account works only in this demo organisation.',

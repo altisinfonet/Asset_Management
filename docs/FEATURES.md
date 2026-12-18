@@ -1,7 +1,7 @@
 # Features
 
-Every user-visible feature of the Asset Tracker, by area, with its state today, the milestone it belongs to and the backlog
-stories behind it. Planned work from M2 wave 3 to M6 is included so this page shows the whole path.
+Every user-visible feature of Trackora (the product name since 0.8.7, ED-100; "Asset Tracker" before), by area,
+with its state today, the milestone it belongs to and the backlog stories behind it. Planned work from M2 wave 3 to M6 is included so this page shows the whole path.
 
 **Status legend:** ✅ available (built, tested, merged) · 🟡 partial or in progress (the gap is stated) · ⏳ planned (not started).
 **Milestones:** M1 tenancy, sign-in and asset registry (done) · M2 custody, labels and import (every feature built and

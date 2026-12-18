@@ -103,7 +103,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       const deps = {
         passwords: app.get(PasswordService),
         secretBox: testPorts.secretBox,
-        totpIssuer: 'Asset Tracker',
+        totpIssuer: 'Trackora',
       };
       op = await withOwnerClient(env.migratorUrl!, (c) =>
         createOperatorAccount(c, deps, {

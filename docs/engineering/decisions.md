@@ -5920,3 +5920,47 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   tampered, missing, two `v1`), the India refusals, another organisation; unit tests of the pure parts; the web's
   console and plan page tests.
 - **Only a real Stripe account can verify**: listed at the end of payments.md section 12.
+
+## ED-100. Product name Trackora: what customers see says Trackora, internal names stay `assettracker`
+
+- **Context** (founder 2026-12-18: "TRACKORA: this is our product name", then "TRACKORA is the final name based on what
+  the client said"; unreleased, in 0.8.7, AUDIT B.133). Until 0.8.6 every screen, mail, invoice and guide said
+  "Asset Tracker", a placeholder since the first design draft (F-30); an earlier brand draft spelled the new name
+  "Trackrova" (only in examples of the site and docs settings). The domain is not decided.
+- **Decision.**
+  - **Trackora everywhere a customer, a reviewer or a visitor sees the product name**: the web app (title, logo text,
+    every text in the six languages), the phone app (`app.json` `name`, the iOS display name and the Android label of
+    every language, permission texts, launch screen), mails (subjects, texts, footer, the default sender of
+    `MAIL_FROM`), invoices, credit notes and label PDFs (`Producer`/`Creator`), the checkout's merchant name and the
+    product names created at Paddle and Stripe, push notifications, the authenticator issuer (`TOTP_ISSUER` default),
+    the App Review demo organisation ("Trackora Demo") and its sheet, the webhook `User-Agent`
+    (`Trackora-Webhooks/1`) and the Snipe-IT importer's, the recovery codes file, the website's and the docs site's
+    default `productName`, the guides, the developer docs, the contract's `info.title` ("Trackora API") and the Postman
+    collection's name.
+  - **Written "Trackora"** in running text; a logo may use capitals (TRACKORA). Never translated: Latin letters in all
+    six languages, Arabic and Hindi included (no catalogue had transliterated the old name). The grammar around it is
+    each language's: French « de Trackora » (no elision, it starts with a consonant), German compounds with a hyphen
+    (Trackora-Konto, Trackora-App), English without an article ("Trackora keeps ...", not "the Trackora"); the
+    glossaries in docs/translations say so.
+  - **Still configurable where it was**: `NEXT_PUBLIC_SITE_PRODUCT_NAME`, `NEXT_PUBLIC_DOCS_PRODUCT_NAME` (the guides
+    and the contract are now written with "Trackora", the name the docs and the site replace), `TOTP_ISSUER`,
+    `MAIL_FROM`. The web app, the phone app and the API's texts carry the name in their catalogues (no new setting).
+  - **Internal names stay**: the npm scope `@assettracker/*`, folders, the Compose project, database names and roles,
+    `application_name`s, log `service`, environment variable names, Docker images, cookie names (`__Host-at_*`), Prisma
+    models, the problem `type` base URL, the data export's `format` (`asset-tracker-data-export`), the invoice issuer
+    value `asset_tracker`, the `asset_tracker_plan` metadata at Paddle and Stripe (it finds the products already
+    created), the Expo `slug` and URL `scheme` (`assettracker://`), the file name `asset-tracker.postman_collection.json`
+    and the migrations' comments. Engineering history (STATUS, AUDIT, VERSION, decisions) keeps the old name where it
+    was the name at the time.
+  - **The bundle identifier and Android package `app.assettracker.mobile` are not changed here.** They are not in a
+    store yet and become permanent with the first upload; the Android package is visible in the Play Store address. The
+    proposal is `com.trackora.app` (iOS bundle id and Android package), decided by the founder before the first store
+    build (store-readiness item 18).
+- **Risk: the name is not checked yet** (founder, FOUNDER-TODO section 2): no trademark search has been made. Other
+  products use the name: an App Store app "Trackora: Family GPS Tracker" (2026), a "Trackora" workforce tool on Product
+  Hunt and an Android "Trackora" habit app; none is asset tracking, but the store names may have to be longer (for
+  example "Trackora: Asset Tracking") and a trademark class conflict is possible. The domain is not decided: examples
+  use `trackora.com` only as an example (`app.trackora.com`, `docs.trackora.com`), the settings keep placeholders.
+- **Consequences.** A customer's authenticator app keeps the old name on an existing entry (the issuer is fixed at
+  enrolment); a webhook receiver that filters on the user agent must accept `Trackora-Webhooks/1` (developer
+  changelog). Tests assert the default name in each app's configuration (API, web, mobile, site, docs).

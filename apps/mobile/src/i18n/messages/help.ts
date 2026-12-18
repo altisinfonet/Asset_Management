@@ -3,7 +3,7 @@ export const helpMessages = {
   help: {
     title: 'Help and support',
     intro:
-      'Questions, something that does not work, or billing: write to the Asset Tracker team. We reply by email.',
+      'Questions, something that does not work, or billing: write to the Trackora team. We reply by email.',
     guides: {
       title: 'Guides',
       subtitle: 'Step-by-step help on our website',

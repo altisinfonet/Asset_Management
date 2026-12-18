@@ -1,10 +1,10 @@
 {
   "ios": {
-    "CFBundleDisplayName": "Asset Tracker",
-    "NSCameraUsageDescription": "Asset Tracker usa la cámara para escanear las etiquetas de los activos y tomar fotos de los activos que usted adjunta a una asignación, una devolución, una reparación o un activo nuevo.",
-    "NSPhotoLibraryUsageDescription": "Asset Tracker le permite elegir fotos de su fototeca para adjuntarlas a una asignación, una devolución, una reparación o un activo nuevo. Solo se suben las fotos que usted elige."
+    "CFBundleDisplayName": "Trackora",
+    "NSCameraUsageDescription": "Trackora usa la cámara para escanear las etiquetas de los activos y tomar fotos de los activos que usted adjunta a una asignación, una devolución, una reparación o un activo nuevo.",
+    "NSPhotoLibraryUsageDescription": "Trackora le permite elegir fotos de su fototeca para adjuntarlas a una asignación, una devolución, una reparación o un activo nuevo. Solo se suben las fotos que usted elige."
   },
   "android": {
-    "app_name": "Asset Tracker"
+    "app_name": "Trackora"
   }
 }

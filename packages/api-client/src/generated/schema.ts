@@ -1673,7 +1673,7 @@ export interface paths {
         };
         /**
          * Server capabilities for the mobile app
-         * @description What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Asset Tracker API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.
+         * @description What the mobile app checks before it stores a server URL (M3-MOB-03): that this is a Trackora API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.
          */
         get: operations["getCapabilities"];
         put?: never;
@@ -5515,7 +5515,7 @@ export interface paths {
         };
         /**
          * Support access: the grant, past grants and support sessions
-         * @description Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Asset Tracker team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
+         * @description Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Trackora team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.
          *
          *     Requires permission `organisation:manage`.
          */
@@ -5523,7 +5523,7 @@ export interface paths {
         put?: never;
         /**
          * Grant support access
-         * @description Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
+         * @description Lets the Trackora team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).
          *
          *     Requires permission `organisation:manage`.
          */
@@ -6023,7 +6023,7 @@ export interface paths {
         put?: never;
         /**
          * Contact support
-         * @description Sends a message to the Asset Tracker support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).
+         * @description Sends a message to the Trackora support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation ("We received your message SR-...; we reply by email"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).
          */
         post: operations["createSupportRequest"];
         delete?: never;
@@ -9035,7 +9035,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /**
-             * @description `support`: a support session of the Asset Tracker team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".
+             * @description `support`: a support session of the Trackora team (ED-82); `actor_ref` is the session, `actor_name` "<operator> (support)".
              * @enum {string}
              */
             actor_type: "user" | "api_key" | "integration" | "system" | "support";
@@ -9200,7 +9200,7 @@ export interface components {
             role_assignments?: components["schemas"]["RoleAssignment"][];
             auth: {
                 /**
-                 * @description `session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Asset Tracker team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.
+                 * @description `session`: browser cookie; `mobile`: the mobile app's access token (ED-44); `api_key`; `support`: a support session of the Trackora team (ED-82), acting for the Administrator who granted support access, limited by its level and a deny-list.
                  * @enum {string}
                  */
                 method: "session" | "mobile" | "api_key" | "support";
@@ -13362,7 +13362,7 @@ export interface components {
             interval: "monthly" | "yearly";
             /**
              * @description What Razorpay Checkout shows as the merchant.
-             * @example Asset Tracker
+             * @example Trackora
              */
             name: string;
             /** @example Starter plan, monthly */
@@ -13682,7 +13682,7 @@ export interface components {
             place_of_supply: string;
             /** @enum {string} */
             supply_type: "intra_state" | "inter_state" | "export";
-            /** @example Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13) */
+            /** @example Trackora Starter plan, monthly (2026-12-14 to 2027-01-13) */
             description: string;
             /** Format: date */
             issued_on: string;
@@ -14100,7 +14100,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             grant_id: string;
-            /** @description The member of the Asset Tracker team who looked in. */
+            /** @description The member of the Trackora team who looked in. */
             operator_name: string;
             /**
              * @description `read_only` (the default): support can look at everything an Administrator sees except the deny-list, and change nothing. `allow_changes`: support may also change records (assets, people, locations, custody, stock, repairs, stocktakes, imports...) as the Administrator who granted access would; the deny-list still applies.
@@ -14131,7 +14131,7 @@ export interface components {
             active: components["schemas"]["SupportGrant"] | null;
             /** @description The latest grants, newest first (at most 20), the active one included. */
             grants: components["schemas"]["SupportGrant"][];
-            /** @description The latest support sessions, newest first (at most 50): who from the Asset Tracker team looked, when, why and until when. */
+            /** @description The latest support sessions, newest first (at most 50): who from the Trackora team looked, when, why and until when. */
             sessions: components["schemas"]["SupportSessionSummary"][];
             /** @description The longest a single support session lasts (`SUPPORT_SESSION_MINUTES`, 60). */
             session_minutes: number;
@@ -14174,7 +14174,7 @@ export interface components {
             /**
              * Format: email
              * @deprecated
-             * @description [Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Asset Tracker team's support address (`SUPPORT_EMAIL`), never the operator's own email (security review 2026-12-16): the organisation sees the operator's name (`operator_name`); the operator's email is kept for the operator audit log only.
+             * @description [Deprecated in 0.8.2, removed after the 6-month deprecation period] Always the Trackora team's support address (`SUPPORT_EMAIL`), never the operator's own email (security review 2026-12-16): the organisation sees the operator's name (`operator_name`); the operator's email is kept for the operator audit log only.
              */
             operator_email: string;
             organisation_name: string;
@@ -19366,7 +19366,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -19514,7 +19514,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -19661,7 +19661,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -19830,7 +19830,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -23263,7 +23263,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "secret": "shown-once-example-only",
-                     *       "provisioning_uri": "otpauth://totp/Asset%20Tracker:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Asset%20Tracker"
+                     *       "provisioning_uri": "otpauth://totp/Trackora:maria.lopez%40example.org?secret=EXAMPLEONLY&issuer=Trackora"
                      *     }
                      */
                     "application/json": components["schemas"]["MfaEnrolment"];
@@ -24619,7 +24619,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",
@@ -35212,7 +35212,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -35369,7 +35369,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -35565,7 +35565,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -36139,7 +36139,7 @@ export interface operations {
                      *           },
                      *           "error": {
                      *             "type": "asset",
-                     *             "title": "Asset Tracker",
+                     *             "title": "Trackora",
                      *             "status": 400,
                      *             "detail": "Validation failed.",
                      *             "instance": "/v1/assets/0193c1a0-0000-7000-8000-000000000000",
@@ -37676,7 +37676,7 @@ export interface operations {
                      *         {
                      *           "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *           "type": "asset",
-                     *           "title": "Asset Tracker",
+                     *           "title": "Trackora",
                      *           "body": "Overdue loans body",
                      *           "link": "Overdue loans link",
                      *           "entity_type": "asset",
@@ -37752,7 +37752,7 @@ export interface operations {
                      * @example {
                      *       "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
                      *       "type": "asset",
-                     *       "title": "Asset Tracker",
+                     *       "title": "Trackora",
                      *       "body": "Overdue loans body",
                      *       "link": "Overdue loans link",
                      *       "entity_type": "asset",
@@ -44776,7 +44776,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",
@@ -45174,7 +45174,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",
@@ -45502,7 +45502,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",
@@ -45710,7 +45710,7 @@ export interface operations {
                      *           "tax_rate_percent": 18,
                      *           "place_of_supply": "West Bengal (19)",
                      *           "supply_type": "intra_state",
-                     *           "description": "Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13)",
+                     *           "description": "Trackora Starter plan, monthly (2026-12-14 to 2027-01-13)",
                      *           "issued_on": "2026-12-08",
                      *           "original_invoice_id": "0193c1a0-aaf0-73fc-8017-79f5f323c31b",
                      *           "issuer": "asset_tracker",
@@ -45977,7 +45977,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",
@@ -46310,7 +46310,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",
@@ -46612,7 +46612,7 @@ export interface operations {
                      *           "archived_at": null,
                      *           "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
                      *           "kind": "repair",
-                     *           "title": "Asset Tracker",
+                     *           "title": "Trackora",
                      *           "description": "Laptops for the science department.",
                      *           "reported_at": "2026-12-08T09:30:00Z",
                      *           "started_at": "2026-12-08T09:30:00Z",
@@ -46713,7 +46713,7 @@ export interface operations {
                      *       "archived_at": null,
                      *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
                      *       "kind": "repair",
-                     *       "title": "Asset Tracker",
+                     *       "title": "Trackora",
                      *       "description": "Laptops for the science department.",
                      *       "reported_at": "2026-12-08T09:30:00Z",
                      *       "started_at": "2026-12-08T09:30:00Z",
@@ -46813,7 +46813,7 @@ export interface operations {
                      *       "archived_at": null,
                      *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
                      *       "kind": "repair",
-                     *       "title": "Asset Tracker",
+                     *       "title": "Trackora",
                      *       "description": "Laptops for the science department.",
                      *       "reported_at": "2026-12-08T09:30:00Z",
                      *       "started_at": "2026-12-08T09:30:00Z",
@@ -46943,7 +46943,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "kind": "repair",
-                 *       "title": "Asset Tracker"
+                 *       "title": "Trackora"
                  *     }
                  */
                 "application/json": components["schemas"]["RepairUpdate"];
@@ -46970,7 +46970,7 @@ export interface operations {
                      *       "archived_at": null,
                      *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
                      *       "kind": "repair",
-                     *       "title": "Asset Tracker",
+                     *       "title": "Trackora",
                      *       "description": "Laptops for the science department.",
                      *       "reported_at": "2026-12-08T09:30:00Z",
                      *       "started_at": "2026-12-08T09:30:00Z",
@@ -47073,7 +47073,7 @@ export interface operations {
                      *       "archived_at": null,
                      *       "asset_id": "0193c1a0-15d2-7448-8e63-dd074c0c03c1",
                      *       "kind": "repair",
-                     *       "title": "Asset Tracker",
+                     *       "title": "Trackora",
                      *       "description": "Laptops for the science department.",
                      *       "reported_at": "2026-12-08T09:30:00Z",
                      *       "started_at": "2026-12-08T09:30:00Z",
@@ -49399,7 +49399,7 @@ export interface operations {
                      *         "subscription_id": "sub_EXAMPLEonly0001",
                      *         "plan": "starter",
                      *         "interval": "monthly",
-                     *         "name": "Asset Tracker",
+                     *         "name": "Trackora",
                      *         "description": "Starter plan, monthly",
                      *         "prefill": {
                      *           "name": "Maria Lopez",

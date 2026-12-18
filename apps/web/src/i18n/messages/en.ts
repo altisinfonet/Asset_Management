@@ -53,8 +53,8 @@ import { numberInputMessages } from './number-input';
  */
 export const en = {
   app: {
-    name: 'Asset Tracker',
-    logoAlt: 'Asset Tracker logo',
+    name: 'Trackora',
+    logoAlt: 'Trackora logo',
   },
   common: {
     close: 'Close',

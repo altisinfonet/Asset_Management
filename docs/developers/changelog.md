@@ -16,6 +16,14 @@ release on; earlier entries are listed for completeness.
 property, six problem codes; request bodies and responses gained optional fields (the sign-up's `accept_terms`,
 Stripe's fields); one field's meaning widened.
 
+- **Changed: the product name is Trackora** (was Asset Tracker; ED-100, AUDIT B.133). The contract's `info.title` is
+  "Trackora API" and the Postman collection's name "Trackora API"; descriptions and examples say Trackora. Webhook
+  requests now send `User-Agent: Trackora-Webhooks/1` (was `AssetTracker-Webhooks/1`): a receiver that checks the
+  user agent must accept the new value (the signature check is unchanged); the Snipe-IT importer sends
+  `Trackora-SnipeIT-Importer/1`. The authenticator issuer of new enrolments (`provisioning_uri`) is `Trackora`. No
+  operation, field or value changed: the problem `type` URLs, the data export's `format`
+  (`asset-tracker-data-export`), an invoice's `issuer` (`asset_tracker`), the package `@assettracker/api-client` and the
+  file name `asset-tracker.postman_collection.json` stay as they are.
 - **Changed (sign-up second step; lawyer brief F-6, AUDIT B.131):** `SignupOrganisationCreate`, `SignupJoin` and
   `SignupCheckout` gain the optional `accept_terms` (`true` only). `CreateOrganisationStep.terms_acceptance_required`
   can now be `true` in a sign-up's own step (`POST /v1/signup/verify`, `/password`, `/password/new`, and the

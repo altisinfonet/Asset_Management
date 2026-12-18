@@ -1,6 +1,6 @@
 # Time zones
 
-Asset Tracker uses two time zone settings. The **organisation's time zone** decides when a day starts and ends for
+Trackora uses two time zone settings. The **organisation's time zone** decides when a day starts and ends for
 everybody: what is "today", when a loan is **Due today** or **Overdue**, and when the reminder emails go out. Your
 **own time zone** only decides how clock times are shown to you. This guide explains both, with examples.
 

@@ -144,7 +144,7 @@ emulator is needed.
      with that label" tap **Create asset**: choose whether the code is the **Asset tag**, the **Serial number** or
      neither, the **Category** (required), a **Model**, a **Location**, a name and a photo, then **Create**. The photo
      is set as the asset's picture once it is checked for viruses, and the new asset's card opens. A QR code of an
-     Asset Tracker label is never used for a new asset (its code belongs to the server): the app says why.
+     Trackora label is never used for a new asset (its code belongs to the server): the app says why.
    - The card also shows the photos of the asset's **last check-out** and **last check-in**.
    - **No connection** works as in step 8 for loans, returns, repairs and new assets: each is saved and sent once when
      the connection is back.
@@ -233,7 +233,7 @@ Tick the steps in [the phone checklist](../acceptance/m3-checklist.md): the 0.3.
 - **"Nobody matches" for a badge** (0.3.4): the badge number is the person's **Employee ref** in the web app (People,
   the person, Edit); the person must be active and inside your locations. Search by name instead.
 - **No "Create asset" under "No asset with that label"**: only an Asset manager or Administrator may create assets; a
-  scanned Asset Tracker QR label is never used for a new asset.
+  scanned Trackora QR label is never used for a new asset.
 - **"Loaner pool" is missing on Home, and there is no Loaners tab**: your role cannot lend (a Viewer or Auditor); sign
   in as the technician or the asset manager.
 - **Home shows dashes instead of counts, or "Last known counts"** (0.3.6): the server could not be reached; pull Home

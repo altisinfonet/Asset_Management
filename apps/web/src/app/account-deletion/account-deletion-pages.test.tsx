@@ -20,7 +20,7 @@ describe('the public pages of account deletion (M6-MOBL-02, ED-80)', () => {
   it('/delete-account explains how, what is deleted and kept, and the timing; marked as a draft', async () => {
     const { container } = renderApp(<DeleteAccountInfoScreen />);
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Delete your Asset Tracker account' }),
+      screen.getByRole('heading', { level: 1, name: 'Delete your Trackora account' }),
     ).toBeVisible();
     for (const heading of [
       'How to delete your account',

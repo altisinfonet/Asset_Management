@@ -19,7 +19,9 @@ what happens when you already have a Free organisation, and how a signed-in pers
 2. Fill in **Your name**, **Work email** and **Password** (at least 12 characters; a long phrase is best).
 3. Tick **I agree to the Terms of Service and the Privacy policy** (since 0.8.5). Both names are links: each opens the
    text on our website in a new tab. You cannot sign up without ticking it; we keep the date you agreed and the version
-   of the texts with your account.
+   of the texts with your account. People who join by an invitation link tick the same box when they accept it (since
+   0.8.6; [guide 7](07-people-and-logins.md)); joining from **You have been invited** here needs no second tick, as you
+   agreed when signing up.
 4. Press **Sign up**. The page says **Check your email**. Nothing is created yet.
 
 ## Step 2: create your organisation

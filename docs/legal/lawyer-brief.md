@@ -189,8 +189,8 @@ The site's drafts were **not changed** (they are for you to rewrite). Proposed c
 | D-17 | Privacy: "This website sets no advertising or analytics cookies" | The website sets no cookies at all (two preferences in browser storage); payment scripts at checkout in the web app may set cookies | Reword in the cookie notice |
 
 **Product gaps found while checking (for the founder and engineering; they affect what the texts can promise).**
-F-1, F-2, F-3, F-6, F-7, F-8 and F-9 were fixed in 0.8.5 (ED-93, AUDIT B.121); the periods chosen are PROPOSALS for you
-to confirm (section 7 question 6):
+F-1, F-2, F-3, F-6, F-7, F-8 and F-9 were fixed in 0.8.5 (ED-93, AUDIT B.121), the invitation part of F-6 in 0.8.6
+(AUDIT B.125); the periods chosen are PROPOSALS for you to confirm (section 7 question 6):
 
 | # | Gap |
 | - | --- |
@@ -199,7 +199,7 @@ to confirm (section 7 question 6):
 | F-3 | **Fixed in 0.8.5.** Erasure now also clears `tenant_plan.signup_email`, the operator console's owner address, the organisation's sign-ups of that address and, when no login still uses it, the sign-ups and security events naming it. A test searches every text and JSON column of the database for the address after an erasure. Kept on purpose: the audit log's old values (F-5) and the billing records (invoices, the payer, the invoice address; section 7 question 6). Clearing the sign-up email means that address's organisation no longer counts for the one-Free-organisation rule |
 | F-4 | ~~No automatic organisation deletion and no timing (D-6)~~ Built in 0.8.5 (ED-94): cancel, 30 days (configurable), last notice 7 days before, automatic purge, legal hold, tombstone. The window is to confirm (question 10) |
 | F-5 | Erasure keeps the audit log's old values, IPs and user agents, free-text notes in other records and custody photos (open question already in STATUS: "scrub them instead?") |
-| F-6 | **Fixed in 0.8.5 (except the invitation emails).** Sign-up now has a required "I agree to the Terms of Service and the Privacy policy" checkbox linking to the website's /terms and /privacy; the API refuses a sign-up without it and records the time and the version of the texts (`LEGAL_TERMS_VERSION`, a date) on the sign-up and on the login; it is in the organisation's data export. The sign-in page, the Help page and the account menu link both texts. Existing accounts are not asked again (section 7 question 14). Still open: the invitation emails do not link the texts, and people who join by invitation do not tick a box |
+| F-6 | **Fixed (sign-up in 0.8.5, invitations in 0.8.6).** Sign-up has a required "I agree to the Terms of Service and the Privacy policy" checkbox linking to the website's /terms and /privacy; the API refuses a sign-up without it and records the time and the version of the texts (`LEGAL_TERMS_VERSION`, a date) on the sign-up and on the login; it is in the organisation's data export. Since 0.8.6 the same applies to people who join by invitation (including an organisation's first Administrator invited by us): the invitation email links both texts (in the reader's language) and says that accepting means agreeing to them, the accept-invitation page has the same required checkbox, and the API refuses an acceptance without it and records the time and version on the login (and the version in the organisation's audit log). The sign-in page, the Help page and the account menu link both texts. Existing accounts are not asked again (section 7 question 14). Not asked: a person who already has a login and joins or creates another organisation from inside the app, and our App Review demo account |
 | F-7 | **Fixed in 0.8.5.** The "New sign-in" email is sent after a sign-in (web or phone, after any second factor) from a device not seen for that login in the last 90 days: the time, the device (the phone's name, or the browser and system) and a "This wasn't me: secure my account" link; no IP address and no place (we do no location lookup). Never for the first sign-in of an account, nor for support sessions; at most 3 an hour per person. The device is recognised by a random cookie (`__Host-at_device`, 400 days, HttpOnly) or by the phone app's own random id, stored only as a hash ([data-inventory.md](data-inventory.md)) |
 | F-8 | **Fixed in 0.8.5.** An Administrator erases a person without a login from the person page (Erase, with a confirmation that says what goes and what stays as "Erased person"). The same erasure as our `person:erase`, run by the scheduler within minutes, recorded in the organisation's audit log and our operator audit. A person with a login is erased by deleting the account (unchanged) |
 | F-9 | **Documented in 0.8.5.** The application stores no request log; the Cloud set-up must keep the reverse proxy's and the platform's request logs (IP, user agent) at most 30 days (a proposal; CERT-In may require 180 days, section 7 question 4) ([data-inventory.md](data-inventory.md)) |
@@ -241,9 +241,9 @@ to confirm (section 7 question 6):
     section 3) and whether the account-deletion rule applies to accounts an organisation creates.
 13. **AI assistance.** Engineering uses an AI assistant on the code only. If production data were ever shared with it,
     what contract and disclosure would be needed?
-14. **Terms acceptance (0.8.5).** Sign-up records the acceptance of the Terms and the Privacy policy with a version
-    date. Accounts from before 0.8.5, and people who join an organisation by invitation, accepted nothing in the
-    product. Must they accept on their next sign-in, or when the texts change? (Nothing forces a re-acceptance today.)
+14. **Terms acceptance (0.8.5; invitations 0.8.6).** Sign-up, and since 0.8.6 accepting an invitation, records the
+    acceptance of the Terms and the Privacy policy with a version date. Accounts from before (0.8.5 for sign-ups, 0.8.6
+    for invited people) accepted nothing in the product. Must they accept on their next sign-in, or when the texts change? (Nothing forces a re-acceptance today.)
 15. **New sign-in email and device cookie (0.8.5).** Is the device cookie `__Host-at_device` (a random value, kept 400
     days, used only to recognise a known device for the security email) strictly necessary, or does it need consent?
 

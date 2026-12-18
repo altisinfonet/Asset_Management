@@ -12,6 +12,12 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.6 (not released yet)
+
+- **Agreeing to the Terms when you accept an invitation.** The invitation email now links the Terms of Service and the
+  Privacy policy, and accepting the invitation asks you to tick that you agree to them, as signing up does.
+  Guides [7](07-people-and-logins.md) and [12](12-set-up-your-organisation.md).
+
 ## 0.8.5 (17 December 2026)
 
 - **Notifications on your phone.** In the phone app, Me > **Notifications on this phone** sends a notification to the

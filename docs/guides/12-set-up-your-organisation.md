@@ -25,8 +25,9 @@ This guide describes version **0.4.0**. It has no screenshots yet; the words in 
 
 ### 1. Accept the invitation
 
-Open the link in the mail. On **Accept your invitation** check your name, choose a password (at least 12 characters)
-and choose **Create account**. You are signed in, and the app opens **Settings**, **Set-up guide**, with
+Open the link in the mail. On **Accept your invitation** check your name, choose a password (at least 12 characters),
+tick **I agree to the Terms of Service and the Privacy policy** (required since 0.8.6; both names are links to the texts
+on our website, which the invitation email links too) and choose **Create account**. You are signed in, and the app opens **Settings**, **Set-up guide**, with
 "0 of 5 steps finished".
 
 The guide opens by itself this one time. Afterwards the dashboard shows a card **Finish setting up ...** with

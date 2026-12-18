@@ -10,6 +10,18 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.6) - Invited people agree to the Terms of Service and the Privacy policy
+
+377 operations (none added). One request body changed.
+
+- **Changed (breaking for scripts that accept invitations):** `POST /v1/auth/invitations/accept` requires
+  `accept_terms: true` in `AcceptInvitationRequest` (the invitee agreed to the Terms of Service and the Privacy
+  policy, as at `POST /v1/signup`); without it the answer is `422 validation` with the pointer `/accept_terms` and the
+  invitation stays open. The acceptance time and version are kept on the login (the data export's `users` file,
+  `terms_accepted_at`, `terms_version`) and the `invitation.accepted` audit entry's `meta` has `terms_version`. The
+  web app's invitation page is the usual caller; a script or test that accepts invitations must send the field.
+- **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
+
 ## 0.8.5 - 2026-12-17 - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage per organisation
 
 377 operations (8 added: one for erasing a person, 4 in the operator console, 3 for the phone's push token). Additive only.

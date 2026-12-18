@@ -44,6 +44,22 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.6) - Invited people agree to the Terms of Service and the Privacy policy
+
+### Changed
+
+- **Invitations ask for the Terms of Service and the Privacy policy** (lawyer brief F-6, the part left open in 0.8.5;
+  AUDIT B.125). The invitation email (an Administrator's invitation and the first Administrator's invitation from the
+  operator console or `tenant:bootstrap`) says that accepting means agreeing to the two texts and links them on the
+  website (`SITE_URL`, its first entry) in the email's language, like the sign-up page. The accept-invitation page has
+  the same required checkbox as the sign-up (one shared component now). `POST /v1/auth/invitations/accept` requires
+  `accept_terms: true` (`422` at `/accept_terms` otherwise, the link is not spent) and keeps the time and
+  `LEGAL_TERMS_VERSION` on the login, exactly as a sign-up does (`terms_accepted_at`, `terms_version`, in the data
+  export); the `invitation.accepted` audit entry carries `terms_version` (sign-ups' too). Not asked: a person with a
+  login who joins or creates another organisation inside the app, and the App Review demo account (see AUDIT B.125).
+
+---
+
 ## 0.8.5 - 2026-12-17 - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added

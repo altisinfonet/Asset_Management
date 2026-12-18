@@ -6706,6 +6706,7 @@
       "submit": "Organisation anlegen",
       "joinGone": "Diese Einladung ist nicht mehr offen.",
       "termsAgain": "Bevor Sie eine weitere Organisation erstellen oder ihr beitreten, stimmen Sie unseren aktuellen Nutzungsbedingungen und unserer Datenschutzerklärung zu.",
+      "termsSignup": "Bevor Sie Ihre Organisation erstellen oder einer Organisation beitreten, stimmen Sie unseren aktuellen Nutzungsbedingungen und unserer Datenschutzerklärung zu.",
       "acceptTermsRequired": "Stimmen Sie den Nutzungsbedingungen und der Datenschutzerklärung zu, um eine Organisation zu erstellen oder ihr beizutreten."
     },
     "second": {

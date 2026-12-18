@@ -246,7 +246,10 @@ export function CreateOrganisationStepView({
 
   const terms = termsAsked ? (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted">{t('signup.step.termsAgain')}</p>
+      <p className="text-sm text-muted">
+        {/* a sign-up's own step has a time to finish; the signed-in person's has none */}
+        {t(step.finish_by ? 'signup.step.termsSignup' : 'signup.step.termsAgain')}
+      </p>
       <AcceptTerms
         id={TERMS_ID}
         checked={acceptTerms}

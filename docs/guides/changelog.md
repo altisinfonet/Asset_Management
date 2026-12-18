@@ -12,6 +12,12 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.7 (not released yet)
+
+- **Finishing a sign-up started before the Terms box.** If you signed up before the Terms of Service box existed (or
+  the texts changed since you signed up), the page **Create your organisation** asks you to tick that you agree before
+  you create or join an organisation. Guide [22](22-sign-up.md).
+
 ## 0.8.6 (18 December 2026)
 
 - **Agreeing to the Terms when you accept an invitation.** The invitation email now links the Terms of Service and the

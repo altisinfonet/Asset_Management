@@ -37,6 +37,10 @@ what happens when you already have a Free organisation, and how a signed-in pers
    created. This is what most teachers and staff whose school already uses Asset Tracker should do.
 4. **To create your own**, type the **Organisation name** (your school, company or team; you can change it later) and
    press **Create organisation**.
+
+   If you signed up before the box existed, or the Terms of Service or the Privacy policy changed since you signed up,
+   the page shows **I agree to the Terms of Service and the Privacy policy** above **Join** and **Create
+   organisation** (since 0.8.7): read the two texts and tick it first.
 5. Your organisation is ready in seconds and you are signed in as its **Administrator**. The **set-up guide** opens
    (organisation details, currency, invite your team, import a spreadsheet, print the first labels; see
    [guide 12](12-set-up-your-organisation.md)).
@@ -109,7 +113,7 @@ new organisations. The menu item is there only while sign-up is open.
 | "Too many organisations were created today ..." | There is a daily limit of new organisations: try again tomorrow. |
 | The password is refused | Use at least 12 characters and avoid common passwords and repeated patterns. |
 | "Agree to the Terms of Service and the Privacy policy to sign up." | Read the two texts (the links open them) and tick the box. |
-| "Agree to the Terms of Service and the Privacy policy to create or join an organisation." | In **Create an organisation**, read the two texts and tick the box at the top of the dialog. |
+| "Agree to the Terms of Service and the Privacy policy to create or join an organisation." | In **Create an organisation** (or on the page **Create your organisation** after the email's link), read the two texts and tick the box. |
 | "This link is not valid" | The link was already used (your organisation exists: sign in) or a newer link replaced it. |
 | **Confirm your email** after signing in | Your sign-up is waiting for the link in the email: open it, or press **Send again**. |
 | "That is not the password you chose." | Type the password you chose at sign-up, or press **Forgot the password you chose? Set a new one**. |

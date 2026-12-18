@@ -5473,7 +5473,7 @@ export interface paths {
         put?: never;
         /**
          * Join an organisation that invited you
-         * @description Public. Accepts one of the step's open invitations with the password chosen at sign-up (the verified link proves the mailbox the invitation went to) and signs the person in to that organisation. The sign-up is finished (the link stops working); other invitations stay open (their own mails, or Create an organisation in the app). Joining is never limited by the Free rule.
+         * @description Public. Accepts one of the step's open invitations with the password chosen at sign-up (the verified link proves the mailbox the invitation went to) and signs the person in to that organisation. The sign-up is finished (the link stops working); other invitations stay open (their own mails, or Create an organisation in the app). Joining is never limited by the Free rule. Since 0.8.7 (lawyer brief F-6) the login gets the sign-up's acceptance of the Terms of Service and the Privacy policy when it is of the version in force (`LEGAL_TERMS_VERSION`); when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).
          */
         post: operations["joinSignupInvitation"];
         delete?: never;
@@ -5493,7 +5493,7 @@ export interface paths {
         put?: never;
         /**
          * Create your organisation (Free)
-         * @description Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`), and since 0.6.7 no operator approval either (founder decision 2026-12-11): for an exception an operator creates the organisation in the operator console and invites the person as its owner. Limits per day of organisations created per email and per address (`429`, recorded in the security log).
+         * @description Public. Creates the organisation in seconds (the tenant bootstrap of the CLI and the operator console) on the **Free** plan, with the person as its active Administrator and the password chosen at sign-up, and signs them in (cookie + `csrf_token`, like the sign-in); the first-run set-up guide opens on the dashboard. The link then stops working. One Free organisation per person (decision 30): when the email already created a Free organisation the answer is `403 second-free-organisation` (the name is kept with the request) and it needs a paid plan (`POST /v1/signup/checkout`). There is no customer request for approval (founder decision 2026-12-10; `POST /v1/signup/approval-request` and `POST /v1/auth/new-organisation/approval-request` were removed in 0.6.2 and answer `404`), and since 0.6.7 no operator approval either (founder decision 2026-12-11): for an exception an operator creates the organisation in the operator console and invites the person as its owner. Limits per day of organisations created per email and per address (`429`, recorded in the security log). Since 0.8.7 (lawyer brief F-6) the login gets the sign-up's acceptance of the Terms of Service and the Privacy policy when it is of the version in force (`LEGAL_TERMS_VERSION`); when the sign-up holds none (a sign-up from before 0.8.5) or only an older version, `accept_terms: true` is required (`terms_acceptance_required` of the step says so), else `422` at `/accept_terms` and nothing is created, paid for or used up. The tick is recorded at that time on the sign-up and on the login (`terms_source: accepted` in the `invitation.accepted` audit entry).
          */
         post: operations["createSignupOrganisation"];
         delete?: never;
@@ -12788,6 +12788,11 @@ export interface components {
              */
             time_zone?: string;
             /**
+             * @description [0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
+             * @constant
+             */
+            accept_terms?: true;
+            /**
              * @description [ED-86, 0.8.0] The creating browser's country (the region of `navigator.languages`), sent by the web app. Never refused: an ISO 3166-1 alpha-2 code is used, anything else is ignored; without one the request's `Accept-Language` (its first language with or implying a country), else `IN`. The new organisation's currency, first day of the week and financial year start follow from it; the administrator changes them in Settings > Organisation.
              * @example IN
              */
@@ -12811,6 +12816,11 @@ export interface components {
              * @description `id` of one of the step's `invitations`.
              */
             invitation_id: string;
+            /**
+             * @description [0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
+             * @constant
+             */
+            accept_terms?: true;
         };
         SignupCheckout: {
             /** @description From the link in the mail, or `signup.token` of a sign-in that resumed the sign-up (`POST /v1/auth/login`, ED-78 2026-12-09). */
@@ -12824,6 +12834,11 @@ export interface components {
              * @example Asia/Kolkata
              */
             time_zone?: string;
+            /**
+             * @description [0.8.7, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy": required (`true`) when `terms_acceptance_required` of the step is true (`422` at `/accept_terms` otherwise); not needed when the sign-up accepted the texts in force.
+             * @constant
+             */
+            accept_terms?: true;
             /**
              * @description How often the plan is paid. Default `monthly`.
              * @enum {string}
@@ -12930,7 +12945,7 @@ export interface components {
             /** @description Organisations that invited this email (open invitations, by name): shown first, so an invited person joins instead of creating a duplicate. In the app, the current organisation is left out. */
             invitations: components["schemas"]["OpenInvitation"][];
             /**
-             * @description [0.8.6, lawyer brief F-6] Creating or joining here needs `accept_terms: true`: none of the signed-in person's logins accepted the Terms of Service and the Privacy policy in force (`LEGAL_TERMS_VERSION`; never, or only an older version). False: their acceptance is copied to the new login. Always false in a sign-up's own step (the sign-up's acceptance is used).
+             * @description [0.8.6, lawyer brief F-6] Creating or joining here needs `accept_terms: true`: none of the signed-in person's logins accepted the Terms of Service and the Privacy policy in force (`LEGAL_TERMS_VERSION`; never, or only an older version). False: their acceptance is copied to the new login. In a sign-up's own step (0.8.7): true only when the sign-up holds no acceptance of the texts in force (a sign-up from before 0.8.5, or the texts changed since); false: the sign-up's acceptance is used.
              * @example false
              */
             terms_acceptance_required: boolean;
@@ -48001,7 +48016,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No token or plan, or no organisation name. Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`. */
+            /** @description No token or plan, or no organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.7). Or a `method` the provider does not offer (`/method`), or `card` without `phone` (`/phone`). Or a `provider_id` not offered for this checkout (`/provider_id`, `provider-unavailable`). Or `method: upi` for a payment that is not in INR (`/method`, `method-unavailable`: UPI AutoPay takes INR only; choose `card` or leave `method` out). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -48254,7 +48269,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No token or invitation. Codes: `validation`. */
+            /** @description No token or invitation; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.7). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -48488,7 +48503,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description No token, or no organisation name. Codes: `validation`. */
+            /** @description No token, or no organisation name; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.7). Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

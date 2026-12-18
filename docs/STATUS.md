@@ -1121,6 +1121,16 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.7) — leftovers of 0.8.6: the Terms for an old sign-up, the browser tests ✅ (2026-12-18)
+
+- **Closes** the last way to get a login without a Terms acceptance (AUDIT B.131, lawyer brief F-6): a sign-up started
+  before 0.8.5 (or before the texts changed) now asks for the box on **Create your organisation** before it creates or
+  joins (`422` at `/accept_terms` without it, nothing created). Existing logins without an acceptance are not asked
+  at sign-in: a question for the lawyer (lawyer brief section 7). Branch `leftovers`.
+- **Checked:** the guide screenshots (none shows a screen that 0.8.5/0.8.6 changed), the web app's mock Playwright
+  suite, the website's and docs site's Playwright suites, and the API e2e with the S3 (MinIO) and ClamAV variants
+  (AUDIT B.131).
+
 ### 0.8.6 — invited people agree to the Terms of Service and the Privacy policy ✅ (2026-12-17)
 
 - **Finishes** lawyer brief F-6 (AUDIT B.125): the invitation email links the Terms of Service and the Privacy policy

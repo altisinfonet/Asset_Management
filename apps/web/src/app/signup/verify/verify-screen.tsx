@@ -84,22 +84,22 @@ export function VerifyScreen() {
 
   const actions: CreateOrganisationActions | null = token
     ? {
-        create: async (name) => {
-          await signupApi.createOrganisation(token, name);
+        create: async (name, acceptTerms) => {
+          await signupApi.createOrganisation(token, name, acceptTerms);
           openDashboard();
         },
-        checkout: async (name, plan, choice) => {
+        checkout: async (name, plan, choice, acceptTerms) => {
           // Razorpay (ED-79): pay first, then the same call creates it; a closed payment page changes nothing
           const done = await payAndRepeat(
-            (payment) => signupApi.checkout(token, plan, name, payment, choice),
+            (payment) => signupApi.checkout(token, plan, name, payment, choice, acceptTerms),
             { kind: 'signup', token, plan, ...(name ? { name } : {}) },
           );
           if (done === 'dismissed') return done;
           openDashboard();
           return undefined;
         },
-        join: async (invitation) => {
-          await signupApi.join(token, invitation.id);
+        join: async (invitation, acceptTerms) => {
+          await signupApi.join(token, invitation.id, acceptTerms);
           openDashboard();
         },
       }

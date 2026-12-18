@@ -20,6 +20,13 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter "@assettracker/web..."
 
 FROM deps AS build
+# Build-time settings of the export (empty = the code's default): the website and the docs site the Help page links
+# to, the error tracker of the browser (GlitchTip) and the version it reports (deploy/coolify, ED-97).
+ARG NEXT_PUBLIC_SITE_URL=
+ARG NEXT_PUBLIC_DOCS_URL=
+ARG NEXT_PUBLIC_SENTRY_DSN=
+ARG NEXT_PUBLIC_SENTRY_ENVIRONMENT=
+ARG NEXT_PUBLIC_WEB_VERSION=
 COPY tsconfig.base.json ./
 # ui-tokens generates its CSS and TS from the design tokens at build time
 COPY docs/design/tokens.json docs/design/tokens.json

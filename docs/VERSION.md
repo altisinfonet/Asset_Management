@@ -44,6 +44,25 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.6)
+
+### Added
+
+- **The server set-up for Coolify** (ED-97, AUDIT B.126; F-16): `deploy/coolify/docker-compose.yml`, the Cloud on one
+  server (pgbouncer, clamav, the one-shot `migrate`, api, worker, scheduler, and the web app, website and docs sites
+  as our own static images with their security headers and CSP) behind Coolify's proxy, routed by labels:
+  `app.<domain>` (the app; `/v1`, `/healthz` and `/readyz` straight to the api), `<domain>` (website),
+  `docs.<domain>` (docs). Every setting from the environment, explained in `deploy/coolify/.env.example`; no secret in
+  any file; the master key is a file on the server mounted read-only; no port published; containers
+  non-root, read-only and without capabilities; resource limits for 4 vCPU / 8 GB. New images `apps/site/Dockerfile`
+  and `apps/docs/Dockerfile`; the web image takes its `NEXT_PUBLIC_*` settings as build arguments.
+- **Runbook** [deploy-coolify.md](engineering/runbooks/deploy-coolify.md): the server, Coolify, the managed
+  PostgreSQL and its roles, the R2 bucket and its CORS rule, DNS, the first deploy, migrations, deploys and their
+  downtime, rollback, backups, monitoring, the checks after a deploy.
+- `deploy/coolify/local-test.sh` (the production file on one machine with stand-ins for the managed services and
+  Coolify's proxy) and `deploy/coolify/smoke.sh` (the after-deploy check through the proxy, also against the real
+  server).
+
 ## 0.8.5 - 2026-12-17 - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added

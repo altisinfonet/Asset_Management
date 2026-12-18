@@ -1117,6 +1117,23 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.6) — the server set-up for Coolify 🟡 (2026-12-17)
+
+- **Story:** F-16 / M6-INF-03 in its Coolify form (plan decision 35), M4-CLD-01's production configuration (ED-97,
+  AUDIT B.126). Branch `coolify`.
+- **Built:** `deploy/coolify/docker-compose.yml` (pgbouncer, clamav, migrate, api, worker, scheduler, web, site,
+  docs; routing by Traefik labels for `app.<domain>`, `<domain>`, `docs.<domain>`; every setting from the
+  environment; no secret in a file, no port published; locked-down containers; limits for 4 vCPU / 8 GB),
+  `deploy/coolify/.env.example`, the website and docs images, the runbook
+  [deploy-coolify.md](engineering/runbooks/deploy-coolify.md), `deploy/coolify/local-test.sh` and `smoke.sh`.
+- **Decided:** the web edge is our own image (ED-92 decision 2, as recommended); our own PgBouncer in front of the
+  managed database; `files.<domain>` waits (R2's signed links need its own address).
+- **Tested:** locally, the whole file with stand-ins (PostgreSQL, MinIO, Mailpit, Traefik) and fake domains: health,
+  readiness, the three sites' headers and CSP, a full sign-up through the app's address, the containers non-root and
+  read-only (AUDIT B.126).
+- **Founder:** the server, the managed database, R2, the SMTP provider and the domain (FOUNDER-TODO "Set up the Cloud
+  server"); then the first deploy together.
+
 ### 0.8.5 — privacy fixes: retention periods, Terms acceptance, erasure from the web app, the New sign-in email 🟡 (2026-12-17)
 
 - **Fixes** the lawyer brief's product gaps F-1, F-2, F-3, F-6, F-7, F-8 and F-9 (ED-93, migration 0880, verification
@@ -1227,7 +1244,7 @@ external pen test wait on the founder.
   Snipe-IT Test connection and Billing details answered 500 for a token with a line break and a NUL character.
 - **ASVS L2:** re-walked; the remaining gaps with owners in security-review-2026-12.md section 4.
 - **Founder:** open each real payment checkout once under the new policy and send any console message (FOUNDER-TODO);
-  choose the Cloud web edge (ED-92).
+  choose the Cloud web edge (ED-92). **Done 2026-12-17:** the production web image, as recommended (ED-97).
 - **Next:** DAST against staging, the WAF and bot control at the Cloud edge (M6-SEC-03).
 
 ### 0.8.5 — cancelling an organisation, the storage clean-up (off) ✅ (2026-12-17)
@@ -1411,6 +1428,9 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       database backups (encrypted, write-only key, 35-day expiry) and the files in Cloudflare R2; GlitchTip for errors
       instead of Sentry. Still needed: the server in India, the R2 account and buckets, the domain. The web export's
       build sets `NEXT_PUBLIC_SITE_URL` (the public website, for the Help page's guide links; since 0.6.8).
+      **2026-12-17 (ED-97):** the server's configuration, runbook and smoke check are ready
+      ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md)); the file works with a managed PostgreSQL (the
+      FOUNDER-TODO choice) or one on the server (decision 35 as amended): which one is the founder's call.
 - [ ] Store builds: a free Expo account for the builds (recommended), or builds without Expo (Android on any machine,
       iPhone on a Mac or GitHub's macOS runners, signing keys kept by us).
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared

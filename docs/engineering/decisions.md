@@ -5581,3 +5581,58 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   e2e apps start with `USAGE_RECORDING=false` (a pool per test app exhausted a 100-connection test server); only
   `test/operator/usage` turns it on.
 - **Milestone.** M6-TOPS-03 (released in 0.8.5).
+
+## ED-97. The server set-up for Coolify: one compose file, our own web image and PgBouncer, a managed PostgreSQL
+
+- **Context** (F-16, plan decisions 32 and 35, M4-CLD-01, M6-INF-03 in its Coolify form; unreleased, in 0.8.6, AUDIT
+  B.126). The beta runs on one server in India under Coolify with a managed PostgreSQL, the files in Cloudflare R2 and
+  an SMTP provider (FOUNDER-TODO "Choose the cloud set-up"). Until now only the development stack existed
+  (`docker-compose.yml`, dummy credentials, published ports, MinIO and Mailpit). ED-92 left the web edge open (the
+  production web image, or Caddy).
+- **Decision.**
+  - **One production compose file**, `deploy/coolify/docker-compose.yml`, deployed by Coolify's Docker Compose build
+    pack from the Git commit: pgbouncer, clamav, the one-shot `migrate`, api, worker, scheduler, web, site, docs. Every
+    setting from the environment (`${VAR}`; required ones `${VAR:?...}`, so a missing value stops the deploy with its
+    name); the explained list is `deploy/coolify/.env.example`; no secret in any file. The master key is a
+    file on the server (`MASTER_KEY_FILE_PATH`, uid 1000, mode 0400; plan decision 35), mounted read-only as a compose
+    secret; it never goes into Coolify's variables. Compose secrets made from a variable were tried first: compose
+    copies them into the container, which a read-only container refuses (found by the local test).
+  - **The web edge is the production web image** (ED-92 founder decision 2, as recommended): web, site and docs are
+    Node static servers with their headers and each page's CSP; `apps/site/Dockerfile` and `apps/docs/Dockerfile` are
+    new, the web image takes its `NEXT_PUBLIC_*` build settings as build arguments. Coolify's Traefik routes by labels
+    in the file: `app.<domain>` `/v1`, `/healthz`, `/readyz` straight to the api (HSTS added by a Traefik middleware,
+    since the API leaves HSTS to the edge), everything else of `app.<domain>` to web, `<domain>` to site,
+    `docs.<domain>` to docs, port 80 redirected to HTTPS. No container publishes a port.
+  - **Our own PgBouncer** in front of the managed database (not the provider's pooler): transaction pooling with
+    `max_prepared_statements = 100`, an empty reset query and `ignore_startup_parameters`, as the isolation suite
+    validated; pool 24 per role (capacity.md) and `max_db_connections` 80 in all. Its config and user list are written
+    to a RAM disk from the environment at each start (read-only container, nothing mounted). TLS to the database:
+    `require` (encrypted), `verify-full` once the provider's CA file is mounted.
+  - **Migrations are a one-shot service** every deploy waits for (`service_completed_successfully`), DIRECT to the
+    database as `app_owner`; expand-only migrations keep the running release working meanwhile. The roles are created
+    once by the founder with `docker/postgres/init/01-roles.sql` and generated passwords (runbook section 5).
+  - **Locked down as in development** (AUDIT B.119): our containers non-root, read-only, no capabilities,
+    no-new-privileges, `/tmp` a RAM disk (the worker's on a volume); ClamAV keeps its own user switching (third-party
+    image) with no-new-privileges. **Resource limits** for 4 vCPU / 8 GB with the database elsewhere: api 3 CPUs /
+    1.5 GB, worker 2 / 768 MB, scheduler 1 / 512 MB, ClamAV 1 / 2 GB, PgBouncer 128 MB, each static site 128-256 MB
+    (about 5.4 GB, leaving Coolify and the page cache the rest); limits, not reservations.
+  - **`TRUST_PROXY=1`**: Coolify's Traefik is the one hop (it replaces any `X-Forwarded-For` from an untrusted client);
+    DNS records stay "DNS only" at Cloudflare.
+  - **`files.<domain>` is not used yet**: R2's signed links work only on its `r2.cloudflarestorage.com` address, which
+    is already cookie-less and apart from the app; the name is kept for a CDN later.
+  - **Tested on one machine** (`deploy/coolify/local-test.sh`): the same file with stand-ins (PostgreSQL, MinIO,
+    Mailpit, Traefik v3.5.3 with Coolify's entry point names), fake domains through `curl --resolve`, the container
+    checks and `deploy/coolify/smoke.sh` (also the after-deploy check against the real server).
+- **Consequences.** A deploy recreates changed containers: the api is away 10-30 seconds per deploy (about 12 seconds measured locally) (Coolify does not
+  roll compose services); zero downtime waits for the launch server (two api containers, or the api as its own
+  Coolify application). Images are built on the server (CPU for some minutes per deploy; a Coolify build server or
+  CI-built images later). The web, site and docs images carry the domain, so a domain change is a rebuild.
+- **Open questions for the founder.**
+  1. Decision 35 as amended (2026-12-10) puts PostgreSQL **on the server**; FOUNDER-TODO and this task assume a
+     **managed** PostgreSQL. The file supports both (the runbook's section 5 has the on-server variant with
+     pgBackRest). Recommendation: managed (backups and point-in-time restore are the provider's; less to run alone).
+  2. With a managed database, the nightly logical dump to R2 (the second line of backups) needs a role that can read
+     past row-level security; whether the provider's admin user may is to check with the chosen provider.
+  3. `POSTGRES_SSLMODE=no-verify` on the provider's private network for the beta, `verify-full` with the CA file
+     before the launch. Recommendation: accept for the beta.
+- **Milestone.** M4 Cloud beta (F-16); unreleased, in 0.8.6.

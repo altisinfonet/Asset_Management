@@ -2203,6 +2203,8 @@ CREATE TABLE identity.external_identity (
   tenant_id  uuid NOT NULL,
   user_id    uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
+  email      text CHECK (email IS NULL OR length(email) <= 320),  -- [0980, ED-98] the provider's email when linked
+  linked_via text CHECK (linked_via IS NULL OR linked_via IN ('account','verified_email','signup')),  -- [0980, ED-98]
   PRIMARY KEY (provider, subject, tenant_id),
   FOREIGN KEY (tenant_id, user_id) REFERENCES app.user_account (tenant_id, id)
 );

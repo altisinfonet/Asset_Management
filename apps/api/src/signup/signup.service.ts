@@ -5,6 +5,8 @@ import {
   AuthService,
   type ClientInfo,
   type CreateOrganisationStepDto,
+  FederatedService,
+  type FederatedLink,
   OrganisationSwitchService,
   PasswordService,
   SecurityLogService,
@@ -93,6 +95,8 @@ interface SignupRow {
   source: string;
   terms_accepted_at: Date | null;
   terms_version: string | null;
+  federated_provider: string | null;
+  federated_subject: string | null;
 }
 
 const ROW_SELECT = {
@@ -109,7 +113,18 @@ const ROW_SELECT = {
   source: true,
   terms_accepted_at: true,
   terms_version: true,
+  federated_provider: true,
+  federated_subject: true,
 } as const;
+
+/** ED-98: the provider identity of a sign-up made with Google or Microsoft, for the login it creates or joins. */
+const federatedOf = (
+  row: Pick<SignupRow, 'federated_provider' | 'federated_subject' | 'email'>,
+): FederatedLink | null =>
+  (row.federated_provider === 'google' || row.federated_provider === 'microsoft') &&
+  row.federated_subject
+    ? { provider: row.federated_provider, subject: row.federated_subject, email: row.email }
+    : null;
 
 /** The acceptance a request holds (null for a request from before 0.8.5). */
 const termsOf = (row: Pick<SignupRow, 'terms_accepted_at' | 'terms_version'>) =>
@@ -209,6 +224,7 @@ export class SignupService implements SignupResumer {
     private readonly mailer: ControlPlaneMailer,
     @Inject(ENTITLEMENT_SOURCE) private readonly entitlements: EntitlementSource,
     private readonly engine: BillingEngine,
+    private readonly federated: FederatedService,
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     resumeHook: SignupResumeHook,
@@ -477,6 +493,60 @@ export class SignupService implements SignupResumer {
     });
     if (row) await this.mailVerification(email, row.display_name, token, client.acceptLanguage);
     return accepted(email);
+  }
+
+  /**
+   * ED-98: "Sign up with Google / Microsoft". The provider verified the email (the ticket of the callback holds it), so
+   * no link is mailed: the request is recorded as verified, with the password chosen here (confirmed: the person typed
+   * it now and proved the mailbox through the provider), the Terms accepted and the provider identity; the answer is
+   * the second step with a 30-minute token, exactly like a sign-in that resumed a verified sign-up. The login the step
+   * creates or joins is linked to the provider identity. Every login keeps a password (ED-98): it is what proves the
+   * person again for sensitive actions and what still works if the provider account is lost.
+   */
+  async signUpFederated(
+    input: { ticket: string; display_name: string; password: string; accept_terms: true },
+    client: ClientInfo,
+  ) {
+    this.assertEnabled();
+    const identity = await this.federated.signupIdentity(input.ticket);
+    const email = lower(identity.email);
+    const violation = await this.passwords.validate(input.password);
+    if (violation) throw problem.validation([PasswordService.fieldError(violation)]);
+    await this.assertSendLimits(email, client);
+    const passwordHash = await this.passwords.hash(input.password);
+    const now = new Date();
+    const id = uuidv7();
+    await this.identity.tx(async (itx) => {
+      await itx.signup_request.create({
+        data: {
+          id,
+          email,
+          display_name: input.display_name.trim(),
+          password_hash: passwordHash,
+          ip: client.ip,
+          user_agent: client.userAgent?.slice(0, 500) ?? null,
+          send_count: 1,
+          last_sent_at: now,
+          expires_at: new Date(Date.now() + this.config.SIGNUP_FINISH_DAYS * DAY_MS),
+          verified_at: now,
+          link_opened_at: now,
+          password_confirmed_at: now,
+          terms_accepted_at: now,
+          terms_version: this.config.LEGAL_TERMS_VERSION,
+          federated_provider: identity.provider,
+          federated_subject: identity.subject,
+        },
+        select: { id: true },
+      });
+      await recordFunnel(itx, 'signup_started', { signupId: id });
+      await recordFunnel(itx, 'email_verified', { signupId: id });
+    });
+    const resumed = await this.stepForSignIn(id);
+    if (!resumed) throw this.alreadyUsed();
+    return {
+      status: 'signup_organisation_required' as const,
+      signup: { email, email_verified: true as const, ...resumed },
+    };
   }
 
   // ---------------------------------------------------------------------------- the link's steps
@@ -972,6 +1042,7 @@ export class SignupService implements SignupResumer {
         client,
         true,
         termsOf(row),
+        federatedOf(row),
       );
       await this.forgetSecrets(row.id);
       return signedIn!;
@@ -1437,7 +1508,12 @@ export class SignupService implements SignupResumer {
     await this.identity.tx((itx) =>
       itx.signup_request.update({
         where: { id },
-        data: { password_hash: null, token_hash: null },
+        data: {
+          password_hash: null,
+          token_hash: null,
+          federated_provider: null,
+          federated_subject: null,
+        },
         select: { id: true },
       }),
     );
@@ -1555,6 +1631,7 @@ export class SignupService implements SignupResumer {
         client,
         true,
         termsOf(row),
+        federatedOf(row),
       );
       await this.forgetSecrets(row.id);
       return signedIn!;

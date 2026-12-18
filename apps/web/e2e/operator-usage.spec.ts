@@ -19,7 +19,7 @@ async function signIn(page: Page) {
   await page.getByLabel(/^Email/).fill(MOCK_OPERATOR.email);
   await page.getByLabel(/^Password/).fill(MOCK_OPERATOR.password);
   await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
 }
 

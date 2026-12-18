@@ -10,6 +10,30 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.7) - Sign in with Google and Sign in with Microsoft
+
+386 operations (9 added). Additive: new operations, a new `LoginResponse` status and property, six problem codes.
+
+- **Added (ED-98):** `GET /v1/auth/federated/providers` (public: the providers switched on),
+  `POST /v1/auth/federated/{provider}/start` (sets the flow cookie, answers the provider's `authorization_url`),
+  `POST /v1/auth/federated/callback` (`provider`, `code`, `state` from the provider's redirect; answers a
+  `LoginResponse` and sets the session cookie like `POST /v1/auth/login`), `POST /v1/auth/federated/continue` (the
+  ticket and the chosen organisation), `GET /v1/auth/federated-identities`,
+  `POST /v1/auth/federated-identities/{provider}/start` (with `password`), `POST /v1/auth/federated-identities/{provider}`
+  (the link's callback, same browser session) and `DELETE /v1/auth/federated-identities/{provider}`; and
+  `POST /v1/signup/federated` (the ticket, `display_name`, `password`, `accept_terms: true`; answers
+  `signup_organisation_required`). `{provider}` is `google` or `microsoft`. Browser flows: they use cookies and are
+  not meant for API keys or scripts.
+- **Added:** `LoginResponse.status` gains `signup_details_required` (only from the callback) and `LoginResponse` the
+  optional `federated` (`FederatedTicket`: `provider`, `ticket`, `ticket_expires_at`, `email`, `display_name`), also
+  on `tenant_selection_required` from the callback. A client that switches on `status` should treat an unknown value
+  as an error, as before.
+- **Added problem codes:** `federated-state-invalid` (400), `federated-token-invalid` (401), `federated-not-linked`
+  (401), `federated-email-unverified` (403), `federated-already-linked` (409), `federated-provider-error` (502)
+  ([errors.md](errors.md)).
+- **Audit actions:** `auth.federated_signin`, `auth.federated_identity.linked`, `auth.federated_identity.unlinked`
+  (Settings > Audit log).
+
 ## 0.8.6 - 2026-12-18 - Invited people agree to the Terms; the Terms carried to a new organisation; the main site of an organisation; the Cloud server set-up
 
 377 operations (none added). One request body changed (breaking for scripts that accept invitations); the rest is additive (two request bodies and one response gained a field, `Location` gained `is_main_site`).

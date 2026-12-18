@@ -44,6 +44,44 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.7) - Sign in with Google and Sign in with Microsoft
+
+### Added
+
+- **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; M4-SHA-01, launch checklist P6): OpenID
+  Connect's authorization code flow with PKCE (`S256`), `state` and `nonce` in a sealed, one-use, 10-minute cookie
+  (`__Host-at_oidc`); the ID token checked on the server (RS256 only, the provider's JWKS cached an hour and fetched
+  again for an unknown key at most once a minute, issuer, audience, expiry with 120 s of skew, nonce); no provider token
+  kept. Google: the identity is `sub`, the email trusted only with `email_verified`. Microsoft: one multi-tenant
+  registration (`MICROSOFT_OIDC_TENANT`, default `common`), the issuer matched to the token's own tenant, the identity
+  `tid:oid`, the email trusted only with the optional claim `xms_edov`. A verified email links the login of that email
+  at the first sign-in; Account > Security links (with the password) and unlinks; an Administrator's email change
+  drops the links. The second factor is still asked (and an organisation's MFA policy still applies). Sign-up with a
+  verified email needs no confirmation mail (name, password and the Terms still asked), then the usual Create your
+  organisation step. Several organisations: the usual choice. Throttled with the password sign-in's per-address
+  budget; audited (`auth.federated_signin`, `auth.federated_identity.linked`, `auth.federated_identity.unlinked`); the
+  "New sign-in" email and the device cookie as for a password.
+- **Web:** the buttons on the sign-in and sign-up pages (only for the providers switched on), the callback pages
+  `/auth/callback/google/` and `/auth/callback/microsoft/`, the sign-up form after the provider, and the **Google and
+  Microsoft** section of Account > Security (Link, Unlink); six languages.
+- **API:** 9 operations (`GET /v1/auth/federated/providers`, `POST /v1/auth/federated/{provider}/start`,
+  `POST /v1/auth/federated/callback`, `POST /v1/auth/federated/continue`, `GET /v1/auth/federated-identities`,
+  `POST /v1/auth/federated-identities/{provider}/start`, `POST /v1/auth/federated-identities/{provider}`,
+  `DELETE /v1/auth/federated-identities/{provider}`, `POST /v1/signup/federated`), six problem codes, the login answer's
+  `signup_details_required` status and `federated` ticket ([developers/changelog.md](developers/changelog.md)).
+- **Settings:** `GOOGLE_OIDC_CLIENT_ID`, `GOOGLE_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_CLIENT_ID`,
+  `MICROSOFT_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_TENANT`; each provider off until its id and secret are
+  set (the founder registers the two apps: FOUNDER-TODO).
+- **Database:** migration `0980_federated_signin.sql` (expand only): `external_identity.email` and `linked_via`,
+  `mfa_challenge.first_factor`, `signup_request.federated_provider` and `federated_subject`.
+- **Tests:** a stand-in OpenID provider (`apps/api/test/support/fake-oidc.ts`: keys made at run time, its own JWKS,
+  Google-style and Microsoft-style issuers) and the e2e suite `test/auth/federated-signin.e2e.test.ts`.
+
+### Not included
+
+- The phone app keeps email and password (Google and Microsoft there need `expo-auth-session`, not a dependency yet).
+- An organisation's "only sign in with Google / Microsoft" rule; the operator-console form for the provider keys.
+
 ## 0.8.6 - 2026-12-18 - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
 
 ### Added

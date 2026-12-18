@@ -274,6 +274,33 @@ language** and the **Default date and number format** for everybody. Guide [28](
   Since 0.8.2 every try is counted before it is checked, so trying many passwords at the same moment gets no more
   tries.
 
+### Sign in with Google or Microsoft (since 0.8.7, unreleased)
+
+When the service has them switched on, the sign-in page shows **Sign in with Google** and **Sign in with Microsoft**
+below the form, after **or**. They replace typing the password; nothing else changes:
+
+- **The first time**, if Google (or Microsoft) says your email address is **verified** and it is the email of your
+  login, the two are linked and you are signed in. From then on that Google or Microsoft account signs you in even if
+  its email changes later.
+- **Your two-step verification is still asked.** If your login has it, the code screen comes after Google or Microsoft,
+  as after the password. If your organisation requires two-step verification, you set it up as described below.
+- **Several organisations** with your email: choose one, as after the password (**Switch organisation** works too).
+- **Not linked?** For a Microsoft account, Microsoft must say that the email's domain is verified by its owner;
+  without that, or with a different email, the page says the account is not linked. Sign in with your email and
+  password once, then link it yourself (below).
+- **No account with that email yet?** When sign-ups are open, a verified email opens **Finish signing up** instead
+  (see [Sign up with Google or Microsoft](22-sign-up.md#sign-up-with-google-or-microsoft)).
+- The phone app still signs in with the email and password.
+
+**Link or unlink in Account > Security.** The section **Google and Microsoft** lists the accounts linked to your login.
+Press **Link** next to Google or Microsoft: the app asks for your **password** first, then opens Google's (or
+Microsoft's) page; choose the account to link. It can have a different email from your login. **Unlink** (after a
+confirmation) removes the link: you keep signing in with your email and password (every login keeps its password). One Google and one
+Microsoft account per login; an account already linked to another person in the organisation cannot be linked.
+
+When an Administrator changes the email of your login, its links are removed (the new address was not checked by
+Google or Microsoft): sign in with the password and link again.
+
 ## Two-step verification
 
 Each person turns it on under **Account** > **Security** with an authenticator app. When the organisation requires it

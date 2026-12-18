@@ -7611,5 +7611,53 @@
     "submit": "Effacer la personne",
     "scheduled": "{name} est en cours d’effacement",
     "scheduledDetail": "Ses données personnelles sont supprimées dans quelques minutes."
+  },
+  "federated": {
+    "or": "ou",
+    "signInWith": "Se connecter avec {provider}",
+    "signUpWith": "S'inscrire avec {provider}",
+    "working": "Connexion avec {provider}...",
+    "failedTitle": "Impossible de se connecter avec {provider}",
+    "accountOf": "Votre compte {provider}",
+    "backToLogin": "Retour à la connexion",
+    "backToSignup": "Retour à l'inscription",
+    "backToSecurity": "Retour à la sécurité du compte",
+    "errors": {
+      "tooMany": "Trop de tentatives. Attendez quelques minutes, puis réessayez.",
+      "notLinked": "Aucun compte ici n'utilise ce compte {provider}. Connectez-vous avec votre e-mail et votre mot de passe, puis liez {provider} dans Compte > Sécurité.",
+      "emailUnverified": "{provider} n'a pas confirmé l'adresse e-mail de ce compte : il ne peut pas servir à s'inscrire. Inscrivez-vous plutôt avec votre adresse e-mail.",
+      "stateInvalid": "Cette connexion a expiré ou a été lancée dans un autre navigateur ou onglet. Recommencez depuis la page de connexion.",
+      "tokenInvalid": "{provider} a envoyé une réponse qui n'a pas pu être vérifiée. Réessayez.",
+      "providerError": "{provider} n'a pas pu être joint ou a refusé la connexion. Réessayez dans un instant.",
+      "cancelled": "La connexion avec {provider} a été annulée.",
+      "alreadyLinked": "Ce compte {provider} est déjà lié à un autre compte ici, ou le vôtre a déjà un autre compte {provider}. Supprimez d'abord ce lien."
+    },
+    "details": {
+      "title": "Terminer l'inscription",
+      "description": "{provider} a confirmé votre adresse e-mail {email}. Ajoutez votre nom et un mot de passe, puis créez votre organisation.",
+      "passwordHint": "Au moins {min} caractères. Vous gardez un mot de passe : il confirme les changements sensibles et vous connecte encore si vous perdez le compte {provider}.",
+      "submit": "Continuer"
+    },
+    "security": {
+      "heading": "Google et Microsoft",
+      "description": "Connectez-vous avec un compte Google ou Microsoft au lieu de saisir votre mot de passe. La validation en deux étapes est toujours demandée si elle est activée.",
+      "linked": "Lié",
+      "notLinked": "Non lié",
+      "linkedAs": "{email}, lié le {date}",
+      "linkedOn": "Lié le {date}",
+      "link": "Lier",
+      "linkLabel": "Lier {provider}",
+      "unlink": "Délier",
+      "unlinkLabel": "Délier {provider}",
+      "linkTitle": "Lier {provider}",
+      "linkDescription": "Confirmez que c'est bien vous, puis connectez-vous au compte {provider} que vous voulez utiliser. Il vous connectera ensuite à ce compte.",
+      "linkConfirm": "Continuer vers {provider}",
+      "linkedNow": "{provider} est lié. Vous pouvez maintenant vous connecter avec.",
+      "unlinkTitle": "Délier {provider} ?",
+      "unlinkDescription": "Vous ne pourrez plus vous connecter avec {provider}. Votre e-mail et votre mot de passe fonctionnent toujours.",
+      "unlinkConfirm": "Délier",
+      "unlinked": "{provider} a été délié.",
+      "loadFailed": "Les comptes liés n'ont pas pu être chargés."
+    }
   }
 }

@@ -10,6 +10,8 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { AuthenticationService } from './authentication.service.js';
+import { FederatedController } from './federated.controller.js';
+import { FederatedService } from './federated.service.js';
 import { LoginThrottle } from './login-throttle.service.js';
 import { MfaService } from './mfa.service.js';
 import { MobileAuthController } from './mobile-auth.controller.js';
@@ -36,7 +38,13 @@ import { LanguagesController } from './languages.controller.js';
  * TenancyService, IdentityLookupService, ControlPlaneService.
  */
 @Module({
-  controllers: [AuthController, AccessController, MobileAuthController, LanguagesController],
+  controllers: [
+    AuthController,
+    AccessController,
+    MobileAuthController,
+    LanguagesController,
+    FederatedController,
+  ],
   providers: [
     PolicyService,
     PasswordService,
@@ -58,6 +66,7 @@ import { LanguagesController } from './languages.controller.js';
     OrganisationSwitchService,
     SignupResumeHook,
     SupportSessionService,
+    FederatedService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [
@@ -75,6 +84,8 @@ import { LanguagesController } from './languages.controller.js';
     SignupResumeHook,
     // ED-82: the support console (settings, operator console, the request audit hook) ends and audits sessions
     SupportSessionService,
+    // ED-98: a sign-up made with Google or Microsoft opens its ticket here
+    FederatedService,
   ],
 })
 export class AuthModule {}

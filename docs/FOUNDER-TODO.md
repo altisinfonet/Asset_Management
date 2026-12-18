@@ -252,6 +252,63 @@ The lawyer and the pictures take the longest.
       month or ₹1,09,990 a year (before GST). The test-mode plans exist; I create the live ones when the live keys
       arrive.
 
+### Sign in with Google and Sign in with Microsoft (ED-98, unreleased 0.8.7)
+
+Built and tested against a stand-in provider; each button stays hidden until its keys are set. Below, `<app host>` is
+the app's address (`app.<domain>`). The keys go only into Coolify (variables marked **Locked**), never a chat or an
+email. Do Google and Microsoft separately; each takes about 30 minutes (plus Google's brand check, a few days).
+
+- [ ] **Google** (Google Cloud Console, https://console.cloud.google.com, with the company's Google account):
+  1. Top bar > project picker > **New project**: name it `Asset Tracker` (no organisation needed) > **Create**, and
+     select it.
+  2. Menu > **Google Auth Platform** (older screens: APIs & Services > **OAuth consent screen**) > **Get started**:
+     App name `Asset Tracker`, User support email (a support address of the company) > Audience **External** >
+     Contact email (yours) > agree > **Create**.
+  3. **Branding**: the app logo (optional; a logo needs Google's brand verification), **Application home page**
+     `https://<domain>`, **Privacy policy** `https://<domain>/privacy/`, **Terms of service** `https://<domain>/terms/`,
+     **Authorised domains**: `<domain>` (the main domain, without `app.`). Save.
+  4. **Data access** > **Add or remove scopes**: tick only `openid`, `.../auth/userinfo.email` and
+     `.../auth/userinfo.profile` (all three are "non-sensitive", so **no Google security assessment** is needed) >
+     Update > Save.
+  5. **Clients** (older: Credentials > Create credentials > **OAuth client ID**): Application type **Web application**,
+     name `Asset Tracker web`; **Authorised JavaScript origins**: leave empty; **Authorised redirect URIs**:
+     `https://<app host>/auth/callback/google/` (exactly, with the final `/`; add the staging address the same way
+     if there is a staging server) > **Create**.
+  6. Copy the **Client ID** and **Client secret** into Coolify, the app resource > Environment Variables:
+     `GOOGLE_OIDC_CLIENT_ID` and `GOOGLE_OIDC_CLIENT_SECRET`, both **Locked** > redeploy. The **Sign in with Google**
+     button appears.
+  7. **Audience** > **Publishing status**: press **Publish app** (to **In production**); in "Testing" only the test
+     users you list can sign in, and their sign-in expires after 7 days. With only these three scopes Google does not
+     need a full app verification; it checks the **brand** (name, logo, domains) when you publish, which takes a few
+     days. Until then people see the app's domain instead of its name on Google's screen.
+- [ ] **Microsoft** (Microsoft Entra admin center, https://entra.microsoft.com, with a work account of the company's
+      Microsoft 365, or create a free Microsoft Entra tenant):
+  1. **Identity** > **Applications** > **App registrations** > **New registration**: Name `Asset Tracker`; Supported
+     account types **Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and
+     personal Microsoft accounts (e.g. Skype, Xbox)**; Redirect URI: platform **Web**,
+     `https://<app host>/auth/callback/microsoft/` (exactly, with the final `/`) > **Register**.
+  2. From **Overview** copy the **Application (client) ID**.
+  3. **Certificates & secrets** > **Client secrets** > **New client secret**: description `Coolify`, expiry **24
+     months** (the longest Microsoft allows) > **Add**; copy the **Value** at once (it is shown only once; not the
+     "Secret ID"). **Put a reminder in your calendar a month before it expires**: a new secret is made the same way,
+     put into Coolify, and the old one deleted. An expired secret stops Microsoft sign-in.
+  4. **Token configuration** > **Add optional claim** > Token type **ID** > tick **email** and **xms_edov** > **Add**;
+     when asked, tick **Turn on the Microsoft Graph email permission** > Add. Without `xms_edov` nobody's Microsoft email
+     counts as verified: they can still link from Account > Security, but not sign up or be linked at the first sign-in.
+  5. **API permissions**: keep **Microsoft Graph > User.Read** (delegated, already there) and check that `openid`,
+     `email` and `profile` are listed (add them under Microsoft Graph > Delegated permissions if not). No admin consent
+     is needed for these.
+  6. **Branding & properties**: Home page `https://<domain>`, Terms of service `https://<domain>/terms/`, Privacy
+     statement `https://<domain>/privacy/`, the logo. Optional but recommended: **Publisher verification** (needs a
+     Microsoft AI Cloud Partner Program (MPN) ID of the company); without it Microsoft shows "unverified" on the
+     consent screen, and some organisations block unverified apps.
+  7. Into Coolify (Locked): `MICROSOFT_OIDC_CLIENT_ID`, `MICROSOFT_OIDC_CLIENT_SECRET`, and `MICROSOFT_OIDC_TENANT=common`
+     (work, school and personal accounts) > redeploy. The **Sign in with Microsoft** button appears.
+- [ ] **Test with real accounts** on staging (or the server before the first customer), and tell me what you see:
+      a Gmail account and a Google Workspace account, a Microsoft work account and a personal Outlook.com account;
+      sign up with each, sign out, sign in again; link and unlink from Account > Security; with two-step verification
+      on, the code is still asked. On my machine everything is tested against a stand-in provider, without real keys.
+
 ### International product (plan decision 37, [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md))
 
 - [ ] **Switch Hindi, Spanish, French and German on as beta in the operator console after 0.8.1 is deployed:**

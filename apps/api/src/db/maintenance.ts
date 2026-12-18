@@ -588,7 +588,10 @@ export const RETENTION_COLUMNS: Readonly<
   // 0.8.5 (ED-93, migration 0880): the scheduled sign-up sweep clears an expired request's secrets (F-2); erasure clears
   // the organisation's sign-up email and the console's owner address (F-3); the retention periods of the operator audit
   // and of the operator sessions read only the columns of their rule (F-1)
-  'identity.signup_request': { UPDATE: ['status', 'password_hash', 'token_hash'] },
+  // ... and (0.8.7, ED-98, migration 0980) the provider identity of a sign-up made with Google or Microsoft
+  'identity.signup_request': {
+    UPDATE: ['status', 'password_hash', 'token_hash', 'federated_provider', 'federated_subject'],
+  },
   'identity.tenant_plan': { UPDATE: ['signup_email'] },
   'identity.tenant_overview': { UPDATE: ['owner_email'] },
   'identity.operator_audit': { SELECT: ['id', 'at', 'action'] },

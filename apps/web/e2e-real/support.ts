@@ -59,7 +59,7 @@ export async function signInAsOwner(page: Page): Promise<void> {
   await page.goto('/login');
   await page.getByLabel(/^Email/).fill(DEMO_OWNER);
   await page.getByLabel(/^Password/).fill(DEMO_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const code = page.getByLabel(/^Authentication code/);
   await expect(code).toBeVisible();
   // The API refuses a TOTP step it already accepted (replay protection), so a rerun inside the same
@@ -177,7 +177,7 @@ export async function signInWithPassword(browser: Browser, email: string): Promi
   await other.goto('/login');
   await other.getByLabel(/^Email/).fill(email);
   await other.getByLabel(/^Password/).fill(DEMO_PASSWORD);
-  await other.getByRole('button', { name: 'Sign in' }).click();
+  await other.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(other.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
   return other;
 }

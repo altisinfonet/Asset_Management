@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 (v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-18 (unreleased, in 0.8.7: **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -1120,6 +1120,19 @@ external pen test wait on the founder.
   PayU's test environment with its public test merchant (9 of 9), the founder's own test account and a payment by hand
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
+
+### Unreleased (in 0.8.7) — Sign in with Google and Sign in with Microsoft 🟡 (2026-12-18)
+
+- **Built** (M4-SHA-01 for the Cloud, ED-98, AUDIT B.130; migration 0980): OpenID Connect with PKCE, state and nonce,
+  the ID token checked on the server against the provider's keys; Google by `sub` (email trusted only when verified),
+  Microsoft multi-tenant by `tid:oid` (email trusted only with `xms_edov`). A verified email links at the first
+  sign-in; Account > Security links (with the password) and unlinks; our two-step verification is still asked; sign-up
+  with a verified email sends no mail but still asks a password and the Terms. Web buttons only for the providers
+  switched on. Tested against a stand-in provider; branch `social-signin`.
+- **Waiting for the founder:** the Google Cloud and Microsoft Entra registrations and their keys (FOUNDER-TODO
+  section 4); then a check with real accounts on staging.
+- **Not built:** the phone's buttons (needs `expo-auth-session`), an organisation's "only Google / Microsoft" rule,
+  the operator-console form for the keys.
 
 ### 0.8.6 — invited people agree to the Terms of Service and the Privacy policy ✅ (2026-12-17)
 

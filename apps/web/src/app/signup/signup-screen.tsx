@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { AcceptTerms } from '@/components/auth/accept-terms';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
+import { FederatedButtons } from '@/components/auth/federated-buttons';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
 import { Banner } from '@/components/ui/banner';
@@ -262,6 +263,8 @@ export function SignupScreen() {
               {t('signup.submit')}
             </Button>
           </form>
+          {/* ED-98: Sign up with Google / Microsoft (the provider verifies the email: no mail to open) */}
+          <FederatedButtons intent="sign_up" />
           <AuthCardFooter>
             <span className="text-sm text-muted">{t('signup.haveAccount')}</span>
             <Link href={routes.login} className={authLinkClass}>

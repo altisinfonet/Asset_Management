@@ -712,12 +712,12 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await page.getByLabel(/^Work email/).fill('ana.silva@example.org');
     await page.getByLabel(/^Password/).fill('a long enough passphrase');
     // 0.8.5 (F-6): the Terms of Service and the Privacy policy must be accepted
-    await page.getByRole('button', { name: 'Sign up' }).click();
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await expect(
       page.getByText('Agree to the Terms of Service and the Privacy policy to sign up.'),
     ).toBeVisible();
     await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
-    await page.getByRole('button', { name: 'Sign up' }).click();
+    await page.getByRole('button', { name: 'Sign up', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await expect(page.getByText(/We sent a link to ana\.silva@example\.org/)).toBeVisible();
     await page.getByRole('button', { name: 'Send again' }).click();
@@ -853,7 +853,7 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     );
     await page.getByLabel(/^Email/).fill(MOCK_PENDING_SIGNUP.unconfirmed);
     await page.getByLabel(/^Password/).fill(MOCK_PENDING_SIGNUP.password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Confirm your email' })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await page.getByRole('button', { name: 'Send again' }).click();
@@ -870,7 +870,7 @@ test.describe('self-service sign-up (two steps, ED-78 2026-12-09)', () => {
     await page.goto('/login');
     await page.getByLabel(/^Email/).fill(MOCK_PENDING_SIGNUP.confirmed);
     await page.getByLabel(/^Password/).fill(MOCK_PENDING_SIGNUP.password);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Create your organisation' }),
     ).toBeVisible();
@@ -934,7 +934,7 @@ test.describe('operator console', () => {
     await page.getByLabel(/^Email/).fill(MOCK_OPERATOR.email);
     await page.getByLabel(/^Password/).fill(MOCK_OPERATOR.password);
     await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
     await page.getByRole('button', { name: 'Actions for Initech Labs' }).click();
     await page.getByRole('menuitem', { name: 'Plan...' }).click();

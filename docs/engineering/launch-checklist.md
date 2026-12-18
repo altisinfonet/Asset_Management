@@ -15,7 +15,7 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | P3 | The final run as a new customer, end to end, with a real payment and a refund (M6-LAUNCH-02) | ⬜ 👤 | backlog M6-LAUNCH-02 |
 | P4 | Six languages: native-speaker reviews (Hindi, Spanish, French, German, Arabic); unreviewed ones stay "beta" | ⬜ 👤 | FOUNDER-TODO |
 | P5 | Plans and features per plan decided | ⬜ 👤 | [PLAN-FEATURES-PROPOSAL.md](../PLAN-FEATURES-PROPOSAL.md) |
-| P6 | Sign in with Google / Microsoft (M4-SHA-01) | ⬜ | backlog |
+| P6 | Sign in with Google / Microsoft (M4-SHA-01): the Google and Microsoft apps registered (Google published and brand-verified, Microsoft with the `xms_edov` claim), the keys in Coolify (Locked), a check with real accounts; a calendar reminder before the Microsoft client secret expires (24 months at most) | 🟡 built and tested against a stand-in provider (ED-98, B.130); registration 👤 | [FOUNDER-TODO](../FOUNDER-TODO.md) section 4 |
 | P7 | SAML single sign-on (M6-SSO-01..03), or moved to v1.1 in writing | ⬜ 👤 SSO provider | backlog |
 
 ## 2. Security

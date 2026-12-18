@@ -6808,6 +6808,53 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Not run: mock and real-stack Playwright (the dialog's default, no box, is unchanged), the phone (it has no in-app
   create or join).
 
+### B.130 Sign in with Google and Sign in with Microsoft (OpenID Connect, ED-98) - 2026-12-18 (unreleased, in 0.8.7)
+
+- **Asked:** M4-SHA-01 for the Cloud (launch checklist P6): "Sign in with Google" and "Sign in with Microsoft" with the
+  current best practice, tested against a local stand-in provider; the founder only registers the apps and sets the
+  keys.
+- **Built (API):** `apps/api/src/auth/federated/oidc.ts` (the protocol, `node:crypto` only, no new package: PKCE `S256`,
+  the authorization URL, the code exchange with `client_secret_post`, the JWKS cache with a forced refresh for an unknown
+  `kid` at most once a minute, the ID token checks: RS256 only, `kid`, signature, `aud`/`azp`, `exp`/`iat`/`nbf` with
+  120 s skew, `nonce`; Google `iss` and `sub`; Microsoft `tid` GUID, `iss` equal to the token's own tenant's issuer, the
+  configured tenant, `oid`, `xms_edov`), `federated.service.ts` and `federated.controller.ts` (the flow cookie
+  `__Host-at_oidc` sealed with the secret box, one use, 10 minutes; the sign-in through `AuthService.signInLogin`, the
+  same path as the password, so the MFA challenge, the organisation's MFA policy, the H1 rule, the device cookie and
+  the New sign-in email are unchanged; linking by verified email, from Account > Security with the password and the
+  same session, at sign-up; unlink; the tenant choice and sign-up tickets sealed, 10 and 30 minutes),
+  `POST /v1/signup/federated` in `SignupService` (a verified sign-up, the Terms required, then the usual organisation
+  step), `UsersService` (an Administrator's email change deletes the login's links), six problem codes, the settings
+  (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`; the endpoint overrides refused in production). Migration `0980_federated_signin.sql`
+  (expand only, comments on every column; no new grant).
+- **Security notes:** a Microsoft email never links or signs up without `xms_edov` (Microsoft's own warning about the
+  `email` claim of multi-tenant apps); an unverified Google email never links; a link from Account > Security is bound to
+  the browser session that started it (the flow cookie carries the session id) and needs the password; an account
+  already linked in the organisation (or a login that already has one of that provider) is refused, so a verified-email
+  link never replaces an existing one; the tickets carry the verified identity only, never a session; refused callbacks
+  count in the password sign-in's per-address budget and are in the security log with their reason; no provider token
+  is stored.
+- **Contract** (`gen.mjs` only, regenerated): 386 operations (9 added), `LoginResponse` gains `signup_details_required`
+  and `federated`, 87 problem codes. Route replay and scope replay list the nine routes as pre-tenant or
+  principal-scoped, with reasons.
+- **Verification:** the stand-in provider `apps/api/test/support/fake-oidc.ts` (RSA keys made at run time, its own
+  JWKS, Google-style and Microsoft-style issuers, codes used once, PKCE and the client secret checked, key rotation,
+  failures, tampering: a foreign key, `HS256`, `none`); `test/auth/federated-signin.e2e.test.ts` 26 of 26 direct and
+  26 of 26 through PgBouncer (the flow and its refusals: no cookie, another state, another provider, a forged or used
+  cookie, a wrong nonce, another audience, expired, a wrong signature, `HS256`, another issuer, a used code, the
+  provider down, key rotation, the throttle; the account rules: verified-email link, unverified Google email, Microsoft
+  with and without `xms_edov` and its issuer, link and unlink with the password, already linked, the email change; the
+  second factor and the organisation's MFA policy; the New sign-in email; sign-up with the Terms; isolation between two
+  organisations and the tenant choice; a suspended organisation); `oidc.test.ts` 11 unit tests (the RFC 7636 example,
+  the checks, the JWKS cache). Full API e2e 1432 of 1432 direct and 1432 of 1432 through PgBouncer (no skips; three
+  files that timed out while two runs overlapped passed on their own), API unit 1302; web unit 1715 (new: the callback
+  page 8, the buttons 4, Account > Security 2); Playwright mock suite 1271 of 1272 (new `federated-signin.spec.ts` 3;
+  the `Sign in` button locators are exact now, the provider buttons also start with "Sign in"; `prices.spec.ts` "an
+  exception; audited" fails on "The exceptions were saved.", an operator price screen this change does not touch); migrations twice, schema
+  lint and role audit OK (the retention role clears `federated_provider`/`federated_subject` of an expired sign-up).
+- **Only the real providers can show:** Google's and Microsoft's consent screens, the exact claims of real Workspace,
+  Entra and personal Microsoft accounts (`xms_edov` present once the optional claim is added), the redirect URIs as
+  registered, and the keys' rotation in practice (launch checklist P6).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -6823,6 +6870,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
+| Sign in with Google / Microsoft (B.130) tested only against the stand-in provider: real accounts, consent screens and the `xms_edov` claim not yet exercised | A claim or redirect detail of the real providers could differ | Founder 👤 (the two registrations, FOUNDER-TODO section 4), then Claude: a check with real accounts on staging |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |
 | The payment providers' real checkouts not yet opened under the enforcing CSP (stand-ins from their hosts only, B.119) | A provider host missing from the policy would block a payment | Founder 👤 (FOUNDER-TODO), then Claude adds the host |

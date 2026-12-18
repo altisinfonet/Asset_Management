@@ -297,6 +297,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/files/api.ts'],
   },
   {
+    operationId: 'completeFederatedSignIn',
+    method: 'POST',
+    path: '/v1/auth/federated/callback',
+    usedIn: ['lib/auth/federated.ts'],
+  },
+  {
     operationId: 'completeRepair',
     method: 'POST',
     path: '/v1/repairs/{id}/complete',
@@ -331,6 +337,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/signup/password',
     usedIn: ['lib/plan/api.ts'],
+  },
+  {
+    operationId: 'continueFederatedSignIn',
+    method: 'POST',
+    path: '/v1/auth/federated/continue',
+    usedIn: ['lib/auth/federated.ts'],
   },
   {
     operationId: 'createAccessory',
@@ -1065,6 +1077,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/plan/api.ts'],
   },
   {
+    operationId: 'linkFederatedIdentity',
+    method: 'POST',
+    path: '/v1/auth/federated-identities/{provider}',
+    usedIn: ['lib/auth/federated.ts'],
+  },
+  {
     operationId: 'linkPersonToUser',
     method: 'POST',
     path: '/v1/people/{id}/link-user',
@@ -1147,6 +1165,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/departments',
     usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'listFederatedProviders',
+    method: 'GET',
+    path: '/v1/auth/federated/providers',
+    usedIn: ['lib/auth/federated.ts'],
   },
   {
     operationId: 'listImportPresets',
@@ -1255,6 +1279,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/model-stock',
     usedIn: ['lib/stock/model-stock.ts'],
+  },
+  {
+    operationId: 'listMyFederatedIdentities',
+    method: 'GET',
+    path: '/v1/auth/federated-identities',
+    usedIn: ['lib/auth/federated.ts'],
   },
   {
     operationId: 'listMyOrganisations',
@@ -1821,6 +1851,24 @@ export const UI_ACTIONS = [
     usedIn: ['lib/plan/api.ts'],
   },
   {
+    operationId: 'signUpFederated',
+    method: 'POST',
+    path: '/v1/signup/federated',
+    usedIn: ['lib/auth/federated.ts'],
+  },
+  {
+    operationId: 'startFederatedLink',
+    method: 'POST',
+    path: '/v1/auth/federated-identities/{provider}/start',
+    usedIn: ['lib/auth/federated.ts'],
+  },
+  {
+    operationId: 'startFederatedSignIn',
+    method: 'POST',
+    path: '/v1/auth/federated/{provider}/start',
+    usedIn: ['lib/auth/federated.ts'],
+  },
+  {
     operationId: 'startImportDryRun',
     method: 'POST',
     path: '/v1/imports/{id}/dry-run',
@@ -1903,6 +1951,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/operator/organisations/{id}/undo-cancel',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'unlinkFederatedIdentity',
+    method: 'DELETE',
+    path: '/v1/auth/federated-identities/{provider}',
+    usedIn: ['lib/auth/federated.ts'],
   },
   {
     operationId: 'unlinkPersonFromUser',

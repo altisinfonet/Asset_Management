@@ -151,6 +151,8 @@ export class SessionService {
       /** ED-93: the browser's device key (SHA-256 of its device cookie), and whether this sign-in mailed "New sign-in". */
       deviceKey?: string | null;
       newLoginMailed?: boolean;
+      /** ED-98: `oidc` for a sign-in with Google or Microsoft (default `password`). */
+      authMethod?: 'password' | 'oidc';
     },
   ): Promise<CreatedSession> {
     const now = Date.now();
@@ -164,7 +166,7 @@ export class SessionService {
         token_hash: asBytes(hashToken(token)),
         tenant_id: input.tenantId,
         user_id: input.userId,
-        auth_method: 'password',
+        auth_method: input.authMethod ?? 'password',
         mfa_verified_at: input.mfaVerified ? new Date(now) : null,
         idle_expires_at: idleExpiresAt,
         expires_at: absoluteExpiresAt,

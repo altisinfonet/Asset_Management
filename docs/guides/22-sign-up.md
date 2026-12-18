@@ -7,6 +7,8 @@ what happens when you already have a Free organisation, and how a signed-in pers
 - Written for **version 0.6.2** (unreleased; ED-78 and its amendments of 2026-12-09). On the real service sign-up
   opens at the Cloud launch; on a test stack it is open.
 - There is no sign-up in the phone app: sign up on the web, then sign in on the phone.
+- Since 0.8.7 (unreleased) you can also sign up with your **Google** or **Microsoft** account, when the service has
+  them switched on: see [Sign up with Google or Microsoft](#sign-up-with-google-or-microsoft) below.
 
 ## Before you start
 
@@ -42,6 +44,27 @@ what happens when you already have a Free organisation, and how a signed-in pers
    [guide 12](12-set-up-your-organisation.md)).
 
 Next time, sign in on the sign-in page with your email and the password you chose.
+
+## Sign up with Google or Microsoft
+
+Since 0.8.7 (unreleased). The sign-up page shows **Sign up with Google** and **Sign up with Microsoft** under the form
+when the service has them switched on (a button that is not there is not switched on).
+
+1. Press **Sign up with Google** (or **Sign up with Microsoft**). Google's (or Microsoft's) own page opens: choose your
+   account and sign in there as usual. We never see your Google or Microsoft password.
+2. You come back to Asset Tracker, on **Finish signing up**. Your email is already confirmed by Google or Microsoft,
+   so **no email is sent**. Fill in **Your name** (filled in from your account; change it if you like) and a **Password**, and tick **I agree
+   to the Terms of Service and the Privacy policy**. You still choose a password: it is how you sign in on the phone
+   app, and the app asks for it again before important changes.
+3. Press **Continue**. **Create your organisation** opens straight away, as in [Step 2](#step-2-create-your-organisation):
+   join an organisation that invited you, or create your own.
+
+From then on **Sign in with Google** (or Microsoft) on the sign-in page signs you in; your email and password work too.
+
+This works only when Google or Microsoft says your email address is **verified**. Google does for Gmail and Google
+Workspace accounts. For Microsoft it depends on your organisation's Microsoft set-up; if the page says your email is not
+verified by the provider, sign up with your email and password instead (Step 1). If your email already has an account
+with us, the button signs you in instead of signing you up.
 
 ### Left before you finished? Just sign in
 
@@ -115,6 +138,9 @@ new organisations. The menu item is there only while sign-up is open.
 | "That is not the password you chose." | Type the password you chose at sign-up, or press **Forgot the password you chose? Set a new one**. |
 | **Confirm your email** after signing in, though you opened the link | Open the link again and enter (or set) your password there once. |
 | "Signing in to finish your sign-up timed out. Sign in again." | The page was open for more than 30 minutes: sign in again to continue. |
+| "Google (or Microsoft) did not confirm the email address of this account" | Sign up with your email and password instead (Step 1). |
+| "This sign-in timed out or was started in another browser or tab." | You took more than 10 minutes, used the Back button or another tab: start again from the button. |
+| "The sign-in with Google (or Microsoft) was cancelled." | You pressed Cancel on Google's or Microsoft's page: press the button again if you meant to. |
 | "That invitation is not open any more." | The organisation withdrew the invitation or it expired: ask its administrator to send it again. |
 
 Related: [Set up your organisation](12-set-up-your-organisation.md) · [Plans and billing](21-plans-and-billing.md).

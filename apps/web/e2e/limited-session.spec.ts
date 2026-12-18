@@ -14,7 +14,7 @@ async function signInLimited(page: Page) {
   await page.goto('/assets');
   await page.getByLabel(/^Email/).fill(MOCK_ACCOUNTS.mfaRequired);
   await page.getByLabel(/^Password/).fill(MOCK_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/mfa\/enroll\/?\?next=%2Fassets/);
 }
 

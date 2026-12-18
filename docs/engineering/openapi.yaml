@@ -5878,6 +5878,1130 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/auth/account-deletion/confirm" \
               -H "Content-Type: application/json" \
               -d '{"token":"tok_from_the_email_link_example_only"}'
+  /v1/auth/federated-identities:
+    get:
+      tags:
+        - Auth
+      operationId: listMyFederatedIdentities
+      summary: My linked Google and Microsoft accounts
+      description: "Account > Security (ED-98): the provider accounts linked to the caller's login in this organisation, and the providers this server offers."
+      x-self-service: true
+      responses:
+        "200":
+          description: The linked accounts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FederatedIdentityList"
+              example:
+                data:
+                  - provider: google
+                    email: maria.lopez@example.org
+                    linked_via: account
+                    linked_at: "2026-12-08T09:30:00Z"
+                providers:
+                  - id: google
+                    name: Google
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Needs a signed-in person (browser session or phone), not an API key, and a full session. Codes: `forbidden`, `mfa-enrolment-required`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - mfa-enrolment-required
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/auth/federated-identities" \
+              -b "__Host-at_session=$AT_SESSION"
+  /v1/auth/federated-identities/{provider}:
+    post:
+      tags:
+        - Auth
+      operationId: linkFederatedIdentity
+      summary: Link Google or Microsoft to my account
+      description: "Account > Security (ED-98): the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller's login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      x-self-service: true
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: "`google` or `microsoft`."
+          schema:
+            type: string
+            enum:
+              - google
+              - microsoft
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FederatedLinkRequest"
+            example:
+              code: code-from-the-provider
+              state: state-from-the-provider-0000000000000000000
+      responses:
+        "200":
+          description: "Linked: the linked accounts."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FederatedIdentityList"
+              example:
+                data:
+                  - provider: google
+                    email: maria.lopez@example.org
+                    linked_via: account
+                    linked_at: "2026-12-08T09:30:00Z"
+                providers:
+                  - id: google
+                    name: Google
+        "400":
+          description: "Not a link this browser session started, or it expired. Codes: `federated-state-invalid`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-state-invalid
+                title: federated state invalid
+                status: 400
+                code: federated-state-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-state-invalid
+            - bad-request
+        "401":
+          description: "The code or ID token did not verify. Codes: `federated-token-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-token-invalid
+                title: federated token invalid
+                status: 401
+                code: federated-token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-token-invalid
+        "403":
+          description: "Not a browser session with a valid CSRF token. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+        "404":
+          description: "The provider is not offered on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "This provider account is linked to another login of the organisation, or another account of the provider is linked to yours. Codes: `federated-already-linked`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-already-linked
+                title: federated already linked
+                status: 409
+                code: federated-already-linked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-already-linked
+        "422":
+          description: "A malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+        "502":
+          description: "The provider could not be reached. Codes: `federated-provider-error`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-provider-error
+                title: federated provider error
+                status: 502
+                code: federated-provider-error
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-provider-error
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/federated-identities/google" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"code":"code-from-the-provider","state":"state-from-the-provider-0000000000000000000"}'
+    delete:
+      tags:
+        - Auth
+      operationId: unlinkFederatedIdentity
+      summary: Unlink Google or Microsoft from my account
+      description: "Account > Security (ED-98): the provider account no longer signs in to the caller's login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`)."
+      x-self-service: true
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: "`google` or `microsoft`."
+          schema:
+            type: string
+            enum:
+              - google
+              - microsoft
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Unlinked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Idempotent-Replayed:
+              $ref: "#/components/headers/IdempotentReplayed"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "Needs a browser session (not an API key) with a valid `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "Not linked. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "It is the only way left to sign in: set a password first. Codes: `conflict`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/conflict
+                title: conflict
+                status: 409
+                code: conflict
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - conflict
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X DELETE "$AT_BASE_URL/v1/auth/federated-identities/google" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN"
+  /v1/auth/federated-identities/{provider}/start:
+    post:
+      tags:
+        - Auth
+      operationId: startFederatedLink
+      summary: Start linking Google or Microsoft to my account
+      description: "Account > Security (ED-98). The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted."
+      x-self-service: true
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: "`google` or `microsoft`."
+          schema:
+            type: string
+            enum:
+              - google
+              - microsoft
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReauthRequest"
+            example:
+              password: correct horse battery staple
+              totp_code: "123456"
+      responses:
+        "200":
+          description: Go to `authorization_url` (the flow cookie is set).
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FederatedStartResponse"
+              example:
+                provider: google
+                authorization_url: https://files.example.org/example
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "The password or code is wrong, or not a browser session with a valid CSRF token. Codes: `reauth-failed`, `forbidden`, `csrf-invalid`, `mfa-enrolment-required`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/reauth-failed
+                title: reauth failed
+                status: 403
+                code: reauth-failed
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - reauth-failed
+            - forbidden
+            - csrf-invalid
+            - mfa-enrolment-required
+        "404":
+          description: "The provider is not offered on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "Neither `password` nor `totp_code` was sent. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/federated-identities/google/start" \
+              -b "__Host-at_session=$AT_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d '{"password":"correct horse battery staple","totp_code":"123456"}'
+  /v1/auth/federated/{provider}/start:
+    post:
+      tags:
+        - Auth
+      operationId: startFederatedSignIn
+      summary: Start a sign-in with Google or Microsoft
+      description: "Public (ED-98). Sets the flow cookie and answers the provider's URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. The flow (ED-98): the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server's key) in the `__Host-at_oidc` cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider's code is exchanged on the server with the client secret; the ID token is checked on the server (the provider's published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept."
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: "`google` or `microsoft`."
+          schema:
+            type: string
+            enum:
+              - google
+              - microsoft
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FederatedStartRequest"
+            example:
+              intent: sign_in
+      responses:
+        "200":
+          description: Go to `authorization_url` (the flow cookie is set).
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FederatedStartResponse"
+              example:
+                provider: google
+                authorization_url: https://files.example.org/example
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: "The hostname names another organisation than `tenant_slug`. Codes: `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+        "404":
+          description: "The provider is not offered on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "A malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/federated/google/start" \
+              -H "Content-Type: application/json" \
+              -d '{"intent":"sign_in"}'
+  /v1/auth/federated/callback:
+    post:
+      tags:
+        - Auth
+      operationId: completeFederatedSignIn
+      summary: Finish a sign-in with Google or Microsoft
+      description: "Public (ED-98). The web app's callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. **Which account** (ED-98): the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft's `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in's**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider's own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the \"New sign-in\" email (ED-93) as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FederatedCallbackRequest"
+            example:
+              provider: google
+              code: code-from-the-provider
+              state: state-from-the-provider-0000000000000000000
+      responses:
+        "200":
+          description: Signed in (with the session cookie), or the next step (`mfa_required`, `tenant_selection_required`, `signup_details_required`).
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/London
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
+                    terms_acceptance_required: false
+                    payment_methods:
+                      - card
+                      - upi
+                    phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+        "400":
+          description: "Not a sign-in this browser started (no flow cookie, another state or provider), or it expired. Codes: `federated-state-invalid`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-state-invalid
+                title: federated state invalid
+                status: 400
+                code: federated-state-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-state-invalid
+            - bad-request
+        "401":
+          description: "The code or ID token did not verify, or no account is linked and the email cannot link one. Codes: `federated-token-invalid`, `federated-not-linked`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-token-invalid
+                title: federated token invalid
+                status: 401
+                code: federated-token-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-token-invalid
+            - federated-not-linked
+        "403":
+          description: "The organisation is suspended or being deleted, or (sign-up page) the provider did not verify the email. Codes: `tenant-inactive`, `federated-email-unverified`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
+            - federated-email-unverified
+        "404":
+          description: "The provider is not offered on this server. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "422":
+          description: "A malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+        "502":
+          description: "The provider could not be reached. Codes: `federated-provider-error`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-provider-error
+                title: federated provider error
+                status: 502
+                code: federated-provider-error
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-provider-error
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/federated/callback" \
+              -H "Content-Type: application/json" \
+              -d '{"provider":"google","code":"code-from-the-provider","state":"state-from-the-provider-0000000000000000000"}'
+  /v1/auth/federated/continue:
+    post:
+      tags:
+        - Auth
+      operationId: continueFederatedSignIn
+      summary: Choose the organisation of a sign-in with Google or Microsoft
+      description: "Public (ED-98). After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FederatedContinueRequest"
+            example:
+              ticket: fx.sealed-ticket-example-only
+              tenant_slug: acme
+      responses:
+        "200":
+          description: Signed in (with the session cookie), or the next step (`mfa_required`, `tenant_selection_required`, `signup_details_required`).
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/London
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
+                    terms_acceptance_required: false
+                    payment_methods:
+                      - card
+                      - upi
+                    phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+        "400":
+          description: "The ticket expired or is not ours. Codes: `federated-state-invalid`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-state-invalid
+                title: federated state invalid
+                status: 400
+                code: federated-state-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-state-invalid
+            - bad-request
+        "401":
+          description: "No account of this provider account in that organisation. Codes: `federated-not-linked`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-not-linked
+                title: federated not linked
+                status: 401
+                code: federated-not-linked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-not-linked
+        "403":
+          description: "The organisation is suspended, or another than the one the sign-in was started for. Codes: `tenant-inactive`, `forbidden`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/tenant-inactive
+                title: tenant inactive
+                status: 403
+                code: tenant-inactive
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - tenant-inactive
+            - forbidden
+        "422":
+          description: "A malformed body. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/auth/federated/continue" \
+              -H "Content-Type: application/json" \
+              -d '{"ticket":"fx.sealed-ticket-example-only","tenant_slug":"acme"}'
+  /v1/auth/federated/providers:
+    get:
+      tags:
+        - Auth
+      operationId: listFederatedProviders
+      summary: Sign-in providers offered (Google, Microsoft)
+      description: "Public (ED-98). The sign-in providers this server offers: a provider is offered once its client id and secret are configured (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`). The sign-in and sign-up pages show a button for each."
+      security: []
+      responses:
+        "200":
+          description: The providers.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FederatedProviderList"
+              example:
+                data:
+                  - id: google
+                    name: Google
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: curl -X GET "$AT_BASE_URL/v1/auth/federated/providers"
   /v1/auth/invitations/{token}:
     get:
       tags:
@@ -6076,6 +7200,12 @@ paths:
                           - card
                           - upi
                         phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           description: "Malformed request. Codes: `bad-request`."
           headers:
@@ -6269,6 +7399,12 @@ paths:
                           - card
                           - upi
                         phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -7501,6 +8637,12 @@ paths:
                           - card
                           - upi
                         phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -35069,6 +36211,12 @@ paths:
                           - card
                           - upi
                         phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "202":
           description: "Razorpay: pay first. Nothing was created; open Razorpay Checkout with `checkout`, then repeat the request with Razorpay's three values."
           headers:
@@ -35269,6 +36417,195 @@ paths:
             curl -X POST "$AT_BASE_URL/v1/signup/checkout" \
               -H "Content-Type: application/json" \
               -d '{"token":"tok_from_the_email_link_example_only","plan":"starter","organisation_name":"Pine Ridge School"}'
+  /v1/signup/federated:
+    post:
+      tags:
+        - Sign-up
+      operationId: signUpFederated
+      summary: Sign up with Google or Microsoft (the provider verified the email)
+      description: 'Public (ED-98). After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupFederatedRequest"
+            example:
+              ticket: fx.sealed-ticket-example-only
+              display_name: Ana Silva
+              password: correct horse battery staple
+              accept_terms: true
+      responses:
+        "200":
+          description: The second step (`signup_organisation_required`).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+              example:
+                status: authenticated
+                csrf_token: csrf_example_only_9f2c4e
+                mfa:
+                  challenge_id: mfa_ch_example_only
+                  methods:
+                    - totp
+                tenants:
+                  - slug: oak-valley
+                    name: Oak Valley School
+                user:
+                  id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                  created_at: "2026-12-08T09:30:00Z"
+                  updated_at: "2026-12-08T09:30:00Z"
+                  archived_at: null
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+                  status: invited
+                  locale: en-GB
+                  timezone: Europe/London
+                  role_assignments:
+                    - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                      role_id: 0193c1a0-f0b5-7067-8b4d-b542bf53522d
+                      scope_type: tenant
+                      company_id: 0193c1a0-caf6-7292-8996-c392e0b953e1
+                      location_id: 0193c1a0-2760-77f9-8d4a-c5da5e84c42c
+                  mfa_enabled: true
+                  last_login_at: "2026-12-08T09:30:00Z"
+                  person_id: 0193c1a0-d80c-7c71-8976-5f661b404435
+                  language: de
+                signup:
+                  email: maria.lopez@example.org
+                  email_verified: true
+                  token: tok_from_the_email_link_example_only
+                  token_expires_at: "2026-12-08T09:30:00Z"
+                  step:
+                    email: maria.lopez@example.org
+                    display_name: Maria Lopez
+                    organisation_name: Oak Valley School
+                    approval_requested: true
+                    checkout_available: true
+                    finish_by: "2026-12-08T09:30:00Z"
+                    password_confirmed: true
+                    invitations:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        organisation_name: Oak Valley School
+                        role_name: Asset manager
+                        expires_at: "2026-12-08T09:30:00Z"
+                    terms_acceptance_required: false
+                    payment_methods:
+                      - card
+                      - upi
+                    phone_required: true
+                    payment_providers:
+                      - id: 0193c1a0-8e9f-79dd-844d-b883b4f1efef
+                        kind: razorpay
+                        label: Razorpay
+                        methods:
+                          - card
+                          - upi
+                        phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
+        "400":
+          description: "The ticket expired or is not ours. Codes: `federated-state-invalid`, `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/federated-state-invalid
+                title: federated state invalid
+                status: 400
+                code: federated-state-invalid
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - federated-state-invalid
+            - bad-request
+        "403":
+          description: "Sign-up is off, or the ticket's email was not verified by the provider. Codes: `signup-disabled`, `federated-email-unverified`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/signup-disabled
+                title: signup disabled
+                status: 403
+                code: signup-disabled
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - signup-disabled
+            - federated-email-unverified
+        "422":
+          description: "A field is missing or wrong; the Terms not accepted at `/accept_terms`; a rejected password at `/password`. Codes: `validation`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          description: "Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/too-many-requests
+                title: too many requests
+                status: 429
+                code: too-many-requests
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/signup/federated" \
+              -H "Content-Type: application/json" \
+              -d '{"ticket":"fx.sealed-ticket-example-only","display_name":"Ana Silva","password":"correct horse battery staple","accept_terms":true}'
   /v1/signup/join:
     post:
       tags:
@@ -35359,6 +36696,12 @@ paths:
                           - card
                           - upi
                         phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -35572,6 +36915,12 @@ paths:
                           - card
                           - upi
                         phone_required: true
+                federated:
+                  provider: google
+                  ticket: fx.example-only-sealed-ticket-0000000000000000
+                  ticket_expires_at: "2026-12-08T09:30:00Z"
+                  email: maria.lopez@example.org
+                  display_name: Maria Lopez
         "400":
           description: "Malformed body. Codes: `bad-request`."
           headers:
@@ -41601,6 +42950,12 @@ components:
         - provider-in-use
         - provider-not-available
         - signup-disabled
+        - federated-state-invalid
+        - federated-token-invalid
+        - federated-not-linked
+        - federated-email-unverified
+        - federated-already-linked
+        - federated-provider-error
         - signup-password-required
         - signup-unfinished
         - second-free-organisation
@@ -46946,6 +48301,40 @@ components:
         - email
         - email_verified
       description: "For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them)."
+    FederatedTicket:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - google
+            - microsoft
+        ticket:
+          type: string
+          minLength: 16
+          maxLength: 4000
+          example: fx.example-only-sealed-ticket-0000000000000000
+          description: "The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session."
+        ticket_expires_at:
+          type: string
+          format: date-time
+        email:
+          type:
+            - string
+            - "null"
+          description: The email the provider gave (lower case); for the sign-up form.
+        display_name:
+          type:
+            - string
+            - "null"
+          description: The name the provider gave; a suggestion for the sign-up form.
+      required:
+        - provider
+        - ticket
+        - ticket_expires_at
+        - email
+        - display_name
+      description: "[ED-98] A sign-in with Google or Microsoft that needs one more step."
     LoginResponse:
       type: object
       properties:
@@ -46957,7 +48346,8 @@ components:
             - tenant_selection_required
             - signup_verification_required
             - signup_organisation_required
-          description: "`signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created."
+            - signup_details_required
+          description: "`signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (ED-98, only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`."
         csrf_token:
           type: string
           description: "For `authenticated`: send as `X-CSRF-Token` on cookie-authenticated mutations."
@@ -46987,6 +48377,8 @@ components:
           $ref: "#/components/schemas/User"
         signup:
           $ref: "#/components/schemas/LoginSignup"
+        federated:
+          $ref: "#/components/schemas/FederatedTicket"
       required:
         - status
     MfaVerifyRequest:
@@ -52428,6 +53820,158 @@ components:
           description: "For `mfa_required`: send the request again with `method` and `code`. Nothing changed yet."
       required:
         - status
+    FederatedProvider:
+      type: object
+      properties:
+        id:
+          type: string
+          enum:
+            - google
+            - microsoft
+        name:
+          type: string
+          examples:
+            - Google
+      required:
+        - id
+        - name
+    FederatedProviderList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/FederatedProvider"
+      required:
+        - data
+      description: The providers this server offers (configured with a client id and secret), in a fixed order; empty when none is.
+    FederatedStartRequest:
+      type: object
+      properties:
+        intent:
+          type: string
+          enum:
+            - sign_in
+            - sign_up
+          default: sign_in
+          description: The page the person is on. The same callback either way; `sign_up` only changes the answer for an email the provider did not verify (`403 federated-email-unverified` instead of `401 federated-not-linked`).
+        tenant_slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$
+          description: Sign in to this organisation only (like `tenant_slug` of `POST /v1/auth/login`; an organisation's own hostname does the same).
+      additionalProperties: false
+    FederatedStartResponse:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - google
+            - microsoft
+        authorization_url:
+          type: string
+          format: uri
+          description: Send the browser here (a full-page navigation). It carries the client id, `redirect_uri` (`<web>/auth/callback/<provider>/`), `scope=openid email profile`, `state`, `nonce` and the PKCE `code_challenge` (S256).
+      required:
+        - provider
+        - authorization_url
+    FederatedCallbackRequest:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - google
+            - microsoft
+        code:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: "`code` of the redirect from the provider."
+        state:
+          type: string
+          minLength: 16
+          maxLength: 200
+          description: "`state` of the redirect from the provider (checked against the flow cookie)."
+      required:
+        - provider
+        - code
+        - state
+      additionalProperties: false
+    FederatedContinueRequest:
+      type: object
+      properties:
+        ticket:
+          type: string
+          minLength: 16
+          maxLength: 4000
+          description: "`federated.ticket` of the `tenant_selection_required` answer."
+        tenant_slug:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$
+          description: One of the answer's `tenants`.
+      required:
+        - ticket
+        - tenant_slug
+      additionalProperties: false
+    FederatedLinkRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        state:
+          type: string
+          minLength: 16
+          maxLength: 200
+      required:
+        - code
+        - state
+      additionalProperties: false
+    FederatedIdentity:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+            - google
+            - microsoft
+        email:
+          type:
+            - string
+            - "null"
+          description: The email the provider gave when the link was made.
+        linked_via:
+          type: string
+          enum:
+            - account
+            - verified_email
+            - signup
+          description: "`account`: linked here; `verified_email`: the first sign-in with an email the provider verified; `signup`: the account was signed up with the provider."
+        linked_at:
+          type: string
+          format: date-time
+      required:
+        - provider
+        - email
+        - linked_via
+        - linked_at
+    FederatedIdentityList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/FederatedIdentity"
+        providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FederatedProvider"
+          description: The providers this server offers (the ones that can be linked).
+      required:
+        - data
+        - providers
     OrganisationSettings:
       type: object
       properties:
@@ -56073,6 +57617,35 @@ components:
         - phone_required
         - payment_providers
       description: "The second step: create an organisation, or join one that invited the email."
+    SignupFederatedRequest:
+      type: object
+      properties:
+        ticket:
+          type: string
+          minLength: 16
+          maxLength: 4000
+          description: "`federated.ticket` of the `signup_details_required` answer of `POST /v1/auth/federated/callback` (30 minutes)."
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Your name (the provider's is a suggestion).
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 1024
+          description: "Every account keeps a password (ED-98): it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies."
+        accept_terms:
+          type: boolean
+          const: true
+          description: '"I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise), recorded as for `POST /v1/signup`.'
+      required:
+        - ticket
+        - display_name
+        - password
+        - accept_terms
+      additionalProperties: false
     NewOrganisationCreate:
       type: object
       properties:
@@ -60384,6 +61957,36 @@ x-problem-codes:
       - 403
     description: Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).
     fix: Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.
+  federated-state-invalid:
+    status:
+      - 400
+    description: "Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. Start again."
+    fix: Start the sign-in again from the same browser (`POST /v1/auth/federated/{provider}/start`), and finish it within 10 minutes. Cookies must be allowed.
+  federated-token-invalid:
+    status:
+      - 401
+    description: "Sign in with Google or Microsoft (ED-98): the provider refused the code (used, expired, another browser) or its ID token did not verify (signature, issuer, audience, expiry or nonce). Nothing was signed in."
+    fix: Start the sign-in again; a code from the provider works once and only in the browser that started the sign-in.
+  federated-not-linked:
+    status:
+      - 401
+    description: "Sign in with Google or Microsoft (ED-98): no login here is linked to this provider account, and its email cannot link one (the provider did not verify it: Google `email_verified` false, Microsoft without `xms_edov`; or the organisation named has no such login). Extension member: `provider`."
+    fix: Sign in with your email and password, then link the provider in Account > Security. Or sign up with the email.
+  federated-email-unverified:
+    status:
+      - 403
+    description: "Sign up with Google or Microsoft (ED-98): the provider did not verify the account's email, so it cannot replace the email check. Extension member: `provider`."
+    fix: Sign up with your email and password instead (a link confirms the email); after that you can link the provider in Account > Security.
+  federated-already-linked:
+    status:
+      - 409
+    description: "Account > Security (ED-98): this provider account is already linked to another login of the organisation, or another account of the same provider is linked to yours."
+    fix: Unlink the other account first (Account > Security), or sign in with the account that is linked.
+  federated-provider-error:
+    status:
+      - 502
+    description: "Sign in with Google or Microsoft (ED-98): the provider could not be reached or answered an error (its token endpoint or its keys). Nothing was signed in."
+    fix: Try again in a minute. If it keeps failing, the provider may be down; sign in with your email and password meanwhile.
   signup-password-required:
     status:
       - 403

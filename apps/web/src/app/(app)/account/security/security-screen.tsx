@@ -19,6 +19,7 @@ import { sessionDeviceLabel } from '@/lib/auth/session-label';
 import { useAuth } from '@/lib/auth/auth-context';
 import type { ReauthRequest, SessionInfo } from '@/lib/auth/types';
 import { routes } from '@/lib/routes';
+import { FederatedSection } from './federated-section';
 import { NewRecoveryCodesDialog } from './new-recovery-codes-dialog';
 import { ReauthDialog } from './reauth-dialog';
 
@@ -270,6 +271,9 @@ export function SecurityScreen() {
             </div>
           ) : null}
         </section>
+
+        {/* ED-98: Google and Microsoft accounts that sign in to this account (only when the Cloud offers them) */}
+        <FederatedSection />
 
         {/* M6-MOBL-02 (ED-80): Delete my account (App Store 5.1.1(v), Google Play, DPDP Act) */}
         <section

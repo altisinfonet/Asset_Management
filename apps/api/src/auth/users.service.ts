@@ -754,6 +754,10 @@ export class UsersService {
           if (loginEmail !== undefined) {
             await itx.credential.deleteMany({ where: { tenant_id: auth.tenantId, user_id: id } });
             await itx.password_reset_token.deleteMany({ where: { user_id: id } });
+            // ED-98: a Google or Microsoft account linked to the old address no longer signs in to the login
+            await itx.external_identity.deleteMany({
+              where: { tenant_id: auth.tenantId, user_id: id },
+            });
             if (invitationIds.length > 0) {
               await itx.invitation_token.deleteMany({
                 where: { tenant_id: auth.tenantId, invitation_id: { in: invitationIds } },

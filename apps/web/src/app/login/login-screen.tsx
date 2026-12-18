@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AuthCard, AuthCardFooter, AuthLayout, authLinkClass } from '@/components/auth/auth-layout';
+import { FederatedButtons } from '@/components/auth/federated-buttons';
 import { LegalLinks } from '@/components/legal-links';
 import { FormError } from '@/components/auth/form-error';
 import { PasswordField } from '@/components/auth/password-field';
@@ -217,6 +218,8 @@ export function LoginScreen() {
               {t('login.submit')}
             </Button>
           </form>
+          {/* ED-98: Sign in with Google / Microsoft, only those the Cloud has switched on */}
+          <FederatedButtons intent="sign_in" next={next} />
           {signupOpen ? (
             <AuthCardFooter>
               {/* ED-78 (2026-12-09): a person signs up first; the organisation comes after the email */}

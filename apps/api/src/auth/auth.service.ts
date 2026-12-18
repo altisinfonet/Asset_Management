@@ -53,6 +53,16 @@ const FORGOT_MAX_PER_EMAIL = 3;
  */
 const RESET_LINK_TX_MAX_WAIT_MS = 30_000;
 
+/** ED-98: the provider identity a sign-up made with Google or Microsoft links to the login it creates or joins. */
+export interface FederatedLink {
+  provider: 'google' | 'microsoft';
+  subject: string;
+  email: string | null;
+}
+
+/** ED-98: what a sign-in's first step was: the password, or Google or Microsoft. */
+export type FirstFactor = 'password' | 'google' | 'microsoft';
+
 export interface AuthResult<T> {
   body: T;
   /** `Set-Cookie` header value to send. */
@@ -229,7 +239,30 @@ export class AuthService {
       return { body: { status: 'tenant_selection_required', tenants } };
     }
 
-    const chosen = usable[0]!;
+    const signedIn = await this.signInLogin(usable[0]!, client, 'password', mobile);
+    if (signedIn === 'inactive') {
+      await attempt.failed();
+      throw authProblem.invalidCredentials();
+    }
+    await attempt.succeeded();
+    return signedIn;
+  }
+
+  /**
+   * The sign-in of ONE chosen login once its first factor checked out: the password (`login`), or Google or Microsoft
+   * (ED-98, `FederatedService`). The same rules either way: an inactive person is refused (`'inactive'`; the caller
+   * answers as for a wrong password), a login with a second factor gets the MFA challenge (the provider's own
+   * multi-factor never replaces ours: independent security review 2026-12-16, H1), otherwise a browser session with
+   * the device cookie and the "New sign-in" email (ED-93), or the phone's authorization code. Audited as
+   * `auth.login.succeeded` (password) or `auth.federated_signin` (a provider).
+   */
+  async signInLogin(
+    chosen: { tenantId: string; userId: string },
+    client: ClientInfo,
+    firstFactor: FirstFactor,
+    mobile?: MobileAuthRequest,
+  ): Promise<AuthResult<LoginResponseDto> | 'inactive'> {
+    const federated = firstFactor !== 'password';
     const outcome = await this.tenancy.withTenantTx(
       { tenantId: chosen.tenantId, actorId: chosen.userId },
       async (trx) => {
@@ -253,6 +286,8 @@ export class AuthService {
                 expires_at: new Date(Date.now() + MFA_CHALLENGE_TTL_MS),
                 ip: client.ip,
                 user_agent: client.userAgent,
+                // ED-98: what the second step follows (its audit entry names it)
+                first_factor: firstFactor,
                 // M3-AUTH-01: the authorization request rides on the challenge, so the code issued
                 // after the second factor is bound to the same client, PKCE challenge and device.
                 ...(mobile ? { mobile_request: { ...mobile } } : {}),
@@ -268,10 +303,15 @@ export class AuthService {
         });
         if (mobile) {
           await this.audit.write(trx, {
-            action: 'auth.login.succeeded',
+            action: federated ? 'auth.federated_signin' : 'auth.login.succeeded',
             entityType: 'user',
             entityId: user.id,
-            meta: { method: 'password', client: 'mobile', device_platform: mobile.device.platform },
+            meta: {
+              method: firstFactor,
+              ...(federated ? { provider: firstFactor } : {}),
+              client: 'mobile',
+              device_platform: mobile.device.platform,
+            },
           });
           const issued = await this.mobileTokens.issueCode({
             tenantId: chosen.tenantId,
@@ -285,10 +325,14 @@ export class AuthService {
         const grants = await loadGrants(trx, user.id);
         const sessionId = this.sessions.newId();
         await this.audit.write(trx, {
-          action: 'auth.login.succeeded',
+          action: federated ? 'auth.federated_signin' : 'auth.login.succeeded',
           entityType: 'user',
           entityId: user.id,
-          meta: { method: 'password', session_id: sessionId },
+          meta: {
+            method: firstFactor,
+            ...(federated ? { provider: firstFactor } : {}),
+            session_id: sessionId,
+          },
         });
         // ED-93: a browser not seen for this login in 90 days mails "New sign-in"
         const device = this.newDevice.browser(client);
@@ -303,6 +347,7 @@ export class AuthService {
             userAgent: client.userAgent,
             deviceKey: device.key,
             newLoginMailed: mailNew,
+            authMethod: federated ? 'oidc' : 'password',
           }),
         );
         if (mailNew) {
@@ -317,11 +362,7 @@ export class AuthService {
       },
     );
 
-    if (outcome.kind === 'inactive') {
-      await attempt.failed();
-      throw authProblem.invalidCredentials();
-    }
-    await attempt.succeeded();
+    if (outcome.kind === 'inactive') return 'inactive';
     if (outcome.kind === 'mfa') {
       return {
         body: {
@@ -473,6 +514,9 @@ export class AuthService {
     }
 
     const user = { id: challenge.user_id, tenantId: challenge.tenant_id };
+    // ED-98: the first step was the password, or a sign-in with Google or Microsoft
+    const firstFactor = (challenge.first_factor ?? 'password') as FirstFactor;
+    const federated = firstFactor !== 'password';
     const outcome = await this.tenancy.withTenantTx(
       { tenantId: user.tenantId, actorId: user.id },
       async (trx) => {
@@ -518,11 +562,12 @@ export class AuthService {
         });
         if (mobile) {
           await this.audit.write(trx, {
-            action: 'auth.login.succeeded',
+            action: federated ? 'auth.federated_signin' : 'auth.login.succeeded',
             entityType: 'user',
             entityId: user.id,
             meta: {
-              method: 'password+mfa',
+              method: `${firstFactor}+mfa`,
+              ...(federated ? { provider: firstFactor } : {}),
               mfa_method: body.method,
               client: 'mobile',
               device_platform: mobile.device.platform,
@@ -540,10 +585,15 @@ export class AuthService {
         const grants = await loadGrants(trx, user.id);
         const sessionId = this.sessions.newId();
         await this.audit.write(trx, {
-          action: 'auth.login.succeeded',
+          action: federated ? 'auth.federated_signin' : 'auth.login.succeeded',
           entityType: 'user',
           entityId: user.id,
-          meta: { method: 'password+mfa', mfa_method: body.method, session_id: sessionId },
+          meta: {
+            method: `${firstFactor}+mfa`,
+            ...(federated ? { provider: firstFactor } : {}),
+            mfa_method: body.method,
+            session_id: sessionId,
+          },
         });
         // ED-93: after the second factor, a browser not seen for this login in 90 days mails "New sign-in"
         const device = this.newDevice.browser(client);
@@ -558,6 +608,7 @@ export class AuthService {
             userAgent: client.userAgent,
             deviceKey: device.key,
             newLoginMailed: mailNew,
+            authMethod: federated ? 'oidc' : 'password',
           }),
         );
         if (mailNew) {
@@ -1173,6 +1224,8 @@ export class AuthService {
      * of the current version copied with its own time; `accepted`: ticked now), kept in the audit entry.
      */
     terms?: TermsRecord | null,
+    /** ED-98: a sign-up made with Google or Microsoft: the new login is linked to that identity. */
+    federated?: FederatedLink | null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
     let d: Awaited<ReturnType<AuthService['resolveInvitation']>>;
     if ('invitationToken' in input) {
@@ -1200,6 +1253,7 @@ export class AuthService {
       'signup',
       signIn,
       terms ?? null,
+      federated ?? null,
     );
   }
 
@@ -1211,6 +1265,7 @@ export class AuthService {
     method: 'invitation' | 'signup',
     signIn = true,
     terms: TermsRecord | null = null,
+    federated: FederatedLink | null = null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
     const body = { display_name: displayName };
     const tenantId = d.found.tenantId;
@@ -1253,6 +1308,29 @@ export class AuthService {
             meta: { method, session_id: sessionId },
           });
         }
+        // ED-98: the sign-up's provider identity is linked unless it already belongs to another login of this
+        // organisation (that link stays; the person can link it in Account > Security)
+        const link =
+          federated &&
+          (await this.identityDb.tx((itx) =>
+            itx.external_identity.count({
+              where: {
+                tenant_id: tenantId,
+                provider: federated.provider,
+                OR: [{ subject: federated.subject }, { user_id: user.id }],
+              },
+            }),
+          )) === 0
+            ? federated
+            : null;
+        if (link) {
+          await this.audit.write(trx, {
+            action: 'auth.federated_identity.linked',
+            entityType: 'user',
+            entityId: user.id,
+            meta: { provider: link.provider, linked_via: 'signup' },
+          });
+        }
         // ED-61: the sign-in side last, in one transaction of the sign-in pool: the password, the email lookup,
         // the spent link and the first session commit together, after every tenant check and audit row.
         const session = await this.identityDb.tx(async (itx) => {
@@ -1271,6 +1349,18 @@ export class AuthService {
             update: { status: 'active' },
           });
           await itx.invitation_token.deleteMany({ where: { invitation_id: d.invitation.id } });
+          if (link) {
+            await itx.external_identity.create({
+              data: {
+                provider: link.provider,
+                subject: link.subject,
+                tenant_id: tenantId,
+                user_id: user.id,
+                email: link.email,
+                linked_via: 'signup',
+              },
+            });
+          }
           if (!signIn) return null;
           return this.sessions.create(itx, {
             id: sessionId,

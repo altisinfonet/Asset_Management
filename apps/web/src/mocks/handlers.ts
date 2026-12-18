@@ -37,6 +37,7 @@ import { m2Handlers } from './m2-handlers';
 import { modelStockHandlers } from './model-stock-handlers';
 import { orgSwitchHandlers, sessionOrganisation } from './org-switch-handlers';
 import { accountDeletionHandlers } from './account-deletion-handlers';
+import { federatedHandlers } from './federated-handlers';
 import { helpHandlers } from './help-handlers';
 import { operatorHandlers } from './operator-handlers';
 import { operatorSupportRequestHandlers } from './operator-support-requests';
@@ -374,6 +375,8 @@ export const handlers: HttpHandler[] = [
   ...supportHandlers,
   // first: the operations that refuse an Idempotency-Key answer 400 to one, like the API
   ...noIdempotencyKeyHandlers,
+  // ED-98: Sign in with Google / Microsoft (a stand-in provider that answers at once)
+  ...federatedHandlers,
   // ED-77, ED-78: the plan (its limit check falls through to the registry), and public sign-up
   ...planHandlers,
   // ---- not auth, but the dashboard and the API-status tile call them --------------------

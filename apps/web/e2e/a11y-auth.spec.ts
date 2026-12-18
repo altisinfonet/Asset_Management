@@ -23,7 +23,7 @@ async function signInUntil(page: Page, email: string) {
   await page.goto('/login');
   await page.getByLabel(/^Email/).fill(email);
   await page.getByLabel(/^Password/).fill(MOCK_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 const SCENARIOS: Scenario[] = [
@@ -38,7 +38,7 @@ const SCENARIOS: Scenario[] = [
     name: 'login: field errors',
     open: async (page) => {
       await page.goto('/login');
-      await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByText('Enter your email address.')).toBeVisible();
     },
   },

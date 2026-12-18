@@ -2,7 +2,12 @@ import type { components } from '@assettracker/api-client';
 import { tokens } from '@assettracker/ui-tokens';
 import { isPaymentRequired, type PaymentRequired } from './api';
 import { cashfreeOpener } from './cashfree-checkout';
-import { goToHostedCheckout, type HostedCheckoutStash, type HostedResume } from './hosted-checkout';
+import {
+  goToHostedCheckout,
+  goToRedirectCheckout,
+  type HostedCheckoutStash,
+  type HostedResume,
+} from './hosted-checkout';
 import { paddleOpener } from './paddle-checkout';
 
 /**
@@ -178,18 +183,21 @@ export function setCheckoutOpener(next: CheckoutOpener | null): void {
 }
 
 /**
- * The real opener: PayU's hosted page (a form POST, the page leaves), Cashfree's checkout (a new tab), or Razorpay
- * Checkout.
+ * The real opener: PayU's hosted page (a form POST, the page leaves), Stripe Checkout (the page goes there),
+ * Cashfree's checkout (a new tab), Paddle's overlay, or Razorpay Checkout.
  */
 export const providerOpener: CheckoutOpener = (checkout, context) =>
   checkout.form
     ? goToHostedCheckout(checkout, context?.purpose ?? 'plan', context?.resume)
-    : checkout.provider === 'cashfree'
-      ? cashfreeOpener(checkout)
-      : checkout.provider === 'paddle'
-        ? // ED-89: Paddle's overlay (Merchant of Record), in the page's language
-          paddleOpener(checkout, { language: document.documentElement.lang || 'en' })
-        : razorpayOpener(checkout);
+    : checkout.provider === 'stripe'
+      ? // ED-99: Stripe Checkout, Stripe's page the browser goes to (and comes back from)
+        goToRedirectCheckout(checkout, context?.purpose ?? 'plan', context?.resume)
+      : checkout.provider === 'cashfree'
+        ? cashfreeOpener(checkout)
+        : checkout.provider === 'paddle'
+          ? // ED-89: Paddle's overlay (Merchant of Record), in the page's language
+            paddleOpener(checkout, { language: document.documentElement.lang || 'en' })
+          : razorpayOpener(checkout);
 
 /** Opens the checkout of a `ProviderCheckout`: the provider's own, or the mock build's stand-in. */
 export function openCheckout(

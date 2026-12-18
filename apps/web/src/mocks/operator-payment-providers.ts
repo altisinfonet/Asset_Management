@@ -86,6 +86,39 @@ const PADDLE_CURRENCIES = [
   'XBA',
 ];
 const PADDLE_TOKEN = /^(test|live)_[A-Za-z0-9]{10,64}$/;
+/** ED-99: Stripe's publishable key (`pk_test_` or `pk_live_`). */
+const STRIPE_KEY = /^pk_(test|live)_[A-Za-z0-9]{8,200}$/;
+/** ED-99: the currencies of Stripe for customers outside India (the API's STRIPE_CURRENCIES: never INR). */
+const STRIPE_CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'AUD',
+  'CAD',
+  'CHF',
+  'SGD',
+  'AED',
+  'JPY',
+  'NZD',
+  'HKD',
+  'SEK',
+  'NOK',
+  'DKK',
+  'PLN',
+  'CZK',
+  'HUF',
+  'RON',
+  'ZAR',
+  'MXN',
+  'BRL',
+  'MYR',
+  'THB',
+  'SAR',
+  'QAR',
+  'ILS',
+  'TRY',
+  'XDR',
+];
 
 const SECRETS: Record<Kind, string[]> = {
   razorpay: ['key_secret', 'webhook_secret'],
@@ -103,12 +136,12 @@ const KEY_ID_LABEL: Record<Kind, string | null> = {
   paddle: 'Client-side token',
   fake: null,
 };
-const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'paddle', 'fake'];
+const AVAILABLE: Kind[] = ['razorpay', 'cashfree', 'payu', 'paddle', 'stripe', 'fake'];
 const KINDS: Kind[] = ['razorpay', 'stripe', 'cashfree', 'payu', 'paddle', 'fake'];
 /** 0.8.2: the currencies each kind takes for recurring payments (null: any), as the API's `kinds[].currencies`. */
 const SUPPORTED: Record<Kind, string[] | null> = {
   razorpay: null,
-  stripe: null,
+  stripe: STRIPE_CURRENCIES,
   cashfree: ['INR'],
   payu: ['INR'],
   paddle: PADDLE_CURRENCIES,
@@ -353,6 +386,7 @@ type FieldError = { pointer: string; code: string; message: string };
 function modeOf(kind: Kind, keyId: string | null, chosen: unknown): 'test' | 'live' {
   if (kind === 'razorpay' && keyId) return keyId.startsWith('rzp_live_') ? 'live' : 'test';
   if (kind === 'paddle' && keyId) return keyId.startsWith('live_') ? 'live' : 'test';
+  if (kind === 'stripe' && keyId) return keyId.startsWith('pk_live_') ? 'live' : 'test';
   if (kind === 'cashfree' && keyId?.startsWith('TEST')) return 'test';
   return chosen === 'live' ? 'live' : 'test';
 }
@@ -378,6 +412,14 @@ function credentialErrors(
         pointer: '/key_id',
         code: 'invalid',
         message: 'Not a paddle client-side token.',
+      });
+  }
+  if (kind === 'stripe' && keyId !== undefined && keyId !== null) {
+    if (typeof keyId !== 'string' || !STRIPE_KEY.test(keyId))
+      errors.push({
+        pointer: '/key_id',
+        code: 'invalid',
+        message: 'Not a stripe publishable key.',
       });
   }
   if (!partial && KEY_ID_LABEL[kind] && !keyId)
@@ -449,7 +491,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
     }
     if (!AVAILABLE.includes(kind)) {
       return problem(422, 'provider-not-available', 'Payment provider not available yet', {
-        detail: `${kind} is not available yet (phase 2). Razorpay, Cashfree, PayU and Paddle can be added now.`,
+        detail: `${kind} is not available yet (phase 2). Razorpay, Cashfree, PayU, Paddle and Stripe can be added now.`,
       });
     }
     const label = typeof body.label === 'string' ? body.label.trim() : '';
@@ -483,7 +525,7 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
         method: METHODS.has(method as string | null) ? (method as 'card' | 'upi' | null) : null,
         currencies:
           ((body.settings as Body | undefined)?.currencies as string[] | undefined) ??
-          (kind === 'paddle' ? ['USD', 'EUR', 'GBP'] : ['INR']),
+          (kind === 'paddle' || kind === 'stripe' ? ['USD', 'EUR', 'GBP'] : ['INR']),
         // ED-89: Paddle's tax category; its products are prepared by the first Test connection
         ...(kind === 'paddle'
           ? {
@@ -496,7 +538,15 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
                   | undefined) ?? 'saas',
               product_ids: null,
             }
-          : {}),
+          : kind === 'stripe'
+            ? // ED-99: Stripe Tax on or off; the products and the account are read by the first Test connection
+              {
+                stripe_tax: (body.settings as Body | undefined)?.stripe_tax === true,
+                product_ids: null,
+                account_country: null,
+                account_currency: null,
+              }
+            : {}),
       },
       webhook_url: webhookUrl(id),
       last_test: null,
@@ -554,6 +604,9 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
       const method = (body.settings as Body | undefined)?.method;
       if (method !== undefined && METHODS.has(method as string | null))
         current.settings = { ...current.settings, method: method as 'card' | 'upi' | null };
+      const stripeTax = (body.settings as Body | undefined)?.stripe_tax;
+      if (current.kind === 'stripe' && typeof stripeTax === 'boolean')
+        current.settings = { ...current.settings, stripe_tax: stripeTax };
       const currencies = (body.settings as Body | undefined)?.currencies;
       if (Array.isArray(currencies))
         current.settings = { ...current.settings, currencies: currencies as string[] };
@@ -629,6 +682,15 @@ export const operatorPaymentProviderHandlers: HttpHandler[] = [
             starter: 'pro_EXAMPLEonly0000000000000001',
             pro: 'pro_EXAMPLEonly0000000000000002',
           },
+        };
+      }
+      // ED-99: a passing test of Stripe reads the account and prepares the products once
+      if (ok && current.kind === 'stripe' && !current.settings.product_ids) {
+        current.settings = {
+          ...current.settings,
+          product_ids: { starter: 'prod_EXAMPLEonly0001', pro: 'prod_EXAMPLEonly0002' },
+          account_country: 'IN',
+          account_currency: 'INR',
         };
       }
       current.last_test = {

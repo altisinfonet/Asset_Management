@@ -199,6 +199,11 @@ export function invoiceDto(inv: InvoiceRow, subscriptionRef: string | null) {
     url: `/v1/plan/invoices/${inv.id}/pdf`,
     // ED-89: who issued it: us (a GST tax invoice) or the Merchant of Record
     issuer: 'asset_tracker' as ProviderKind | 'asset_tracker',
+    // ED-99: the tax Stripe Tax collected on top of it for a customer abroad (not GST), and its name
+    foreign_tax:
+      inv.foreign_tax_amount !== null && n(inv.foreign_tax_amount) > 0
+        ? { amount: n(inv.foreign_tax_amount), label: inv.foreign_tax_label ?? '' }
+        : null,
   };
 }
 
@@ -237,6 +242,7 @@ export function externalInvoiceDto(
     original_invoice_id: null,
     url: `/v1/plan/invoices/${p.id}/pdf`,
     issuer: p.provider_kind as ProviderKind | 'asset_tracker',
+    foreign_tax: null,
   };
 }
 
@@ -524,7 +530,14 @@ export class PlanService {
     // ED-89: a subscription billed by a Merchant of Record (Paddle) changes plan THERE, on the same subscription (the
     // provider prorates), as long as the customer stays with it and in its currency; otherwise a new checkout
     // replaces it as for every provider
-    if (live && card!.billed_externally && (!providerId || providerId === card!.provider_id)) {
+    // ED-99: Stripe changes the plan on the same subscription only within the same billing period (another period
+    // would make Stripe start and invoice a new one at once): another period is a new checkout
+    if (
+      live &&
+      card!.billed_externally &&
+      (!providerId || providerId === card!.provider_id) &&
+      (card!.provider_kind !== 'stripe' || card!.billing_interval === interval)
+    ) {
       const paying = await this.payingWith(auth.tenantId).catch(() => null);
       if (paying?.currency === card!.currency) {
         await this.engine.changeExternal(auth.tenantId, card!, plan, interval, auth.principalId);

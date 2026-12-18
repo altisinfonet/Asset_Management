@@ -6,6 +6,7 @@ import { FormError } from '@/components/auth/form-error';
 import { Badge } from '@/components/ui/badge';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogContent,
@@ -54,9 +55,11 @@ const PADDLE_TAX_CATEGORIES = [
 export type PaddleTaxCategory = (typeof PADDLE_TAX_CATEGORIES)[number];
 /** ED-89: "Currencies accepted" of a new Paddle account (never INR: a customer in India pays our GST invoice). */
 const PADDLE_DEFAULT_CURRENCIES = ['USD', 'EUR', 'GBP'];
-/** The currencies a new provider of this kind starts with. */
+/** ED-99: Stripe's publishable key (public; `pk_test_` = test mode, `pk_live_` = live mode). */
+const STRIPE_KEY = /^pk_(test|live)_[A-Za-z0-9]{8,200}$/;
+/** The currencies a new provider of this kind starts with (ED-99: Stripe, like Paddle, never INR). */
 const defaultCurrencies = (kind: PaymentProviderKind) =>
-  kind === 'paddle' ? [...PADDLE_DEFAULT_CURRENCIES] : ['INR'];
+  kind === 'paddle' || kind === 'stripe' ? [...PADDLE_DEFAULT_CURRENCIES] : ['INR'];
 const RAZORPAY_KEY_ID = /^rzp_(test|live)_[A-Za-z0-9]+$/;
 /** PayU's merchant key (ED-85 phase 2): a few letters and digits, as the PayU dashboard shows it. */
 const PAYU_KEY = /^[A-Za-z0-9]{4,20}$/;
@@ -176,7 +179,9 @@ function CurrenciesField({
       ? t('operatorPayments.currencies.hintRazorpay')
       : kind === 'paddle'
         ? t('operatorPayments.currencies.hintPaddle')
-        : t('operatorPayments.currencies.hint');
+        : kind === 'stripe'
+          ? t('operatorPayments.currencies.hintStripe')
+          : t('operatorPayments.currencies.hint');
   const toggle = (code: string, on: boolean) =>
     onChange(on ? [...value, code] : value.filter((c) => c !== code));
   const addOther = () => {
@@ -261,6 +266,32 @@ function currencyErrorOf(errors: KeyErrors): string | undefined {
 /** The currencies to send: the kind's own list when it is fixed (INR only), else what is ticked. */
 function currenciesToSend(supported: readonly string[] | null | undefined, value: string[]) {
   return supported && supported.length === 1 ? [...supported] : value;
+}
+
+/**
+ * ED-99: Stripe Tax. Off: our price is all the customer pays (an export of services, no foreign tax). On: Stripe adds
+ * the tax of the customer's country where the account is registered for it, and our invoice shows it apart. We are
+ * the seller with Stripe: registering and filing abroad stays ours (the accountant decides).
+ */
+function StripeTaxField({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-col gap-1">
+      <Checkbox
+        name="stripe_tax"
+        checked={value}
+        onCheckedChange={(v) => onChange(v === true)}
+        label={t('operatorPayments.addDialog.stripeTax')}
+      />
+      <p className="text-sm text-muted">{t('operatorPayments.addDialog.stripeTaxHint')}</p>
+    </div>
+  );
 }
 
 /** ED-89: the tax category of the two products Paddle sells (it must be enabled on the Paddle account). */
@@ -409,7 +440,9 @@ function KeyFields({
                 ? t('operatorPayments.addDialog.payuKeyId')
                 : kind === 'paddle'
                   ? t('operatorPayments.addDialog.paddleToken')
-                  : t('operatorPayments.addDialog.keyId')
+                  : kind === 'stripe'
+                    ? t('operatorPayments.addDialog.stripePublishableKey')
+                    : t('operatorPayments.addDialog.keyId')
           }
           hint={
             kind === 'razorpay'
@@ -420,7 +453,9 @@ function KeyFields({
                   ? t('operatorPayments.addDialog.payuKeyIdHint')
                   : kind === 'paddle'
                     ? t('operatorPayments.addDialog.paddleTokenHint')
-                    : undefined
+                    : kind === 'stripe'
+                      ? t('operatorPayments.addDialog.stripePublishableKeyHint')
+                      : undefined
           }
           required={!keepHints}
           error={errors.key_id}
@@ -446,6 +481,14 @@ function KeyFields({
             : t('operatorPayments.addDialog.paddleSandbox')}
         </p>
       ) : null}
+      {kind === 'stripe' && STRIPE_KEY.test(keyId) ? (
+        // ED-99: the publishable key says the mode; the secret key must be of the same mode (Test connection checks)
+        <p className="text-sm text-muted" data-testid="stripe-mode">
+          {keyId.startsWith('pk_live_')
+            ? t('operatorPayments.addDialog.stripeLive')
+            : t('operatorPayments.addDialog.stripeTest')}
+        </p>
+      ) : null}
       {names.map((name) => {
         const last4 = keepHints?.[name];
         const label = keepHints
@@ -458,7 +501,11 @@ function KeyFields({
                 : secretLabel(t, name)
           : kind === 'paddle' && name === 'webhook_secret'
             ? t('operatorPayments.addDialog.paddleNotificationSecret')
-            : secretLabel(t, name);
+            : kind === 'stripe' && name === 'webhook_secret'
+              ? t('operatorPayments.addDialog.stripeSigningSecret')
+              : kind === 'stripe' && name === 'secret_key'
+                ? t('operatorPayments.addDialog.stripeSecretKey')
+                : secretLabel(t, name);
         return (
           <Field
             key={name}
@@ -468,7 +515,11 @@ function KeyFields({
                 ? t('operatorPayments.addDialog.paddleNotificationSecretHint')
                 : kind === 'paddle' && name === 'api_key'
                   ? t('operatorPayments.addDialog.paddleApiKeyHint')
-                  : t('operatorPayments.addDialog.secretHint')
+                  : kind === 'stripe' && name === 'secret_key'
+                    ? t('operatorPayments.addDialog.stripeSecretKeyHint')
+                    : kind === 'stripe' && name === 'webhook_secret'
+                      ? t('operatorPayments.addDialog.stripeSigningSecretHint')
+                      : t('operatorPayments.addDialog.secretHint')
             }
             required={!keepHints}
             hideOptional={!!keepHints}
@@ -513,6 +564,8 @@ function checkKeys(
       found.key_id = t('operatorPayments.addDialog.payuKeyIdInvalid');
     else if (keyId && kind === 'paddle' && !PADDLE_TOKEN.test(keyId))
       found.key_id = t('operatorPayments.addDialog.paddleTokenInvalid');
+    else if (keyId && kind === 'stripe' && !STRIPE_KEY.test(keyId))
+      found.key_id = t('operatorPayments.addDialog.stripePublishableKeyInvalid');
   }
   for (const name of info?.secrets ?? []) {
     const value = secrets[name] ?? '';
@@ -525,8 +578,8 @@ function checkKeys(
 type AddStep = 'kind' | 'keys' | 'code' | 'done';
 
 /**
- * Add provider in three steps (ED-85): the kind (Razorpay, PayU; the test provider where it is available; Stripe and
- * Cashfree "Coming soon"), the name, the key id, the secrets (password fields), test or live for PayU (its key does
+ * Add provider in three steps (ED-85): the kind (Razorpay, Cashfree, PayU, Paddle, Stripe; the test provider where
+ * it is available), the name, the key id, the secrets (password fields), test or live for PayU (its key does
  * not say) and an optional payment method restriction, then the operator's authenticator code. Afterwards the webhook URL to set on the provider's
  * dashboard, and Test connection. 0.8.6: a kind that already has accounts says so under its name ("Already added:
  * RP (Test, Enabled)"), so a second account of it is deliberate.
@@ -558,6 +611,7 @@ export function AddProviderDialog({
   const [method, setMethod] = useState<PaymentMethodRestriction>(null);
   const [currencies, setCurrencies] = useState<string[]>(['INR']);
   const [taxCategory, setTaxCategory] = useState<PaddleTaxCategory>('saas');
+  const [stripeTax, setStripeTax] = useState(false);
   const [mode, setMode] = useState<'test' | 'live'>('test');
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<KeyErrors>({});
@@ -579,6 +633,7 @@ export function AddProviderDialog({
     setMethod(null);
     setCurrencies(['INR']);
     setTaxCategory('saas');
+    setStripeTax(false);
     setMode('test');
     setCode('');
     setErrors({});
@@ -628,7 +683,14 @@ export function AddProviderDialog({
                 currencies: currenciesToSend(info?.currencies, currencies),
                 tax_category: taxCategory,
               }
-            : { method, currencies: currenciesToSend(info?.currencies, currencies) },
+            : kind === 'stripe'
+              ? // ED-99: Stripe Checkout offers its methods; Stripe Tax on or off instead
+                {
+                  method: null,
+                  currencies: currenciesToSend(info?.currencies, currencies),
+                  stripe_tax: stripeTax,
+                }
+              : { method, currencies: currenciesToSend(info?.currencies, currencies) },
         code,
       });
       setAdded(provider);
@@ -668,7 +730,9 @@ export function AddProviderDialog({
               ? t('operatorPayments.addDialog.payuDoneDescription')
               : added?.kind === 'paddle'
                 ? t('operatorPayments.addDialog.paddleDoneDescription')
-                : t('operatorPayments.addDialog.doneDescription');
+                : added?.kind === 'stripe'
+                  ? t('operatorPayments.addDialog.stripeDoneDescription')
+                  : t('operatorPayments.addDialog.doneDescription');
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()}>
@@ -756,6 +820,8 @@ export function AddProviderDialog({
             ) : null}
             {kind === 'paddle' ? (
               <TaxCategorySelect value={taxCategory} onChange={setTaxCategory} />
+            ) : kind === 'stripe' ? (
+              <StripeTaxField value={stripeTax} onChange={setStripeTax} />
             ) : (
               <MethodSelect value={method} onChange={setMethod} />
             )}
@@ -843,9 +909,11 @@ function KindOption({
           ? t('operatorPayments.addDialog.payuHint')
           : kind === 'paddle' && available
             ? t('operatorPayments.addDialog.paddleHint')
-            : kind === 'fake'
-              ? t('operatorPayments.addDialog.fakeHint')
-              : null;
+            : kind === 'stripe' && available
+              ? t('operatorPayments.addDialog.stripeHint')
+              : kind === 'fake'
+                ? t('operatorPayments.addDialog.fakeHint')
+                : null;
   return (
     <label
       className={cn(
@@ -1063,6 +1131,7 @@ export function RenameProviderDialog({
   const [shown, setShown] = useState(provider);
   const [label, setLabel] = useState('');
   const [method, setMethod] = useState<PaymentMethodRestriction>(null);
+  const [stripeTax, setStripeTax] = useState(false);
   const [currencies, setCurrencies] = useState<string[]>(['INR']);
   const [currencyError, setCurrencyError] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
@@ -1072,6 +1141,7 @@ export function RenameProviderDialog({
     setShown(provider);
     setLabel(provider.label);
     setMethod(provider.settings.method);
+    setStripeTax(provider.settings.stripe_tax === true);
     setCurrencies([...(provider.settings.currencies ?? ['INR'])]);
     setCurrencyError(undefined);
     setError(undefined);
@@ -1098,7 +1168,10 @@ export function RenameProviderDialog({
       onRenamed(
         await paymentProvidersApi.update(shown.id, {
           label: label.trim(),
-          settings: { method, currencies: toSend },
+          settings:
+            shown.kind === 'stripe'
+              ? { method: null, currencies: toSend, stripe_tax: stripeTax }
+              : { method, currencies: toSend },
         }),
       );
     } catch (err) {
@@ -1134,7 +1207,11 @@ export function RenameProviderDialog({
               />
             )}
           </Field>
-          {shown?.kind === 'paddle' ? null : <MethodSelect value={method} onChange={setMethod} />}
+          {shown?.kind === 'paddle' ? null : shown?.kind === 'stripe' ? (
+            <StripeTaxField value={stripeTax} onChange={setStripeTax} />
+          ) : (
+            <MethodSelect value={method} onChange={setMethod} />
+          )}
           {shown ? (
             <CurrenciesField
               kind={shown.kind}

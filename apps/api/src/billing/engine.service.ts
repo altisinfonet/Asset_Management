@@ -22,6 +22,8 @@ import {
 import { Prisma, TenancyService } from '../tenancy/index.js';
 import {
   type CheckoutResponse,
+  isAbroadOnly,
+  isExternallyBilled,
   isMerchantOfRecord,
   type MandateMethod,
   type MandateResult,
@@ -90,7 +92,10 @@ export interface SubscriptionRow {
   created_at: Date;
   cancel_requested_at: Date | null;
   claimed_at: Date | null;
-  /** ED-89: billed by a Merchant of Record (Paddle): never charged by our renewal job, no invoice of ours. */
+  /**
+   * ED-89 / ED-99: the provider runs the subscription (Paddle, Stripe): never charged by our renewal job. Paddle (a
+   * Merchant of Record) also invoices; Stripe's payments get our invoice.
+   */
   billed_externally: boolean;
 }
 
@@ -151,6 +156,8 @@ export interface ProviderCheckoutDto {
   /** Cashfree only: the checkout session cashfree.js opens, and its `mode`. */
   session_id?: string;
   environment?: 'sandbox' | 'production';
+  /** ED-99 (Stripe Checkout): the provider's hosted page the browser goes to; it comes back to our page. */
+  redirect_url?: string;
   amount: number;
   currency: string;
   /** Our subscription's reference (`sub_...`); kept for 0.6.x clients (deprecated). */
@@ -167,10 +174,12 @@ export interface ProviderCheckoutDto {
 function sessionOf(checkout: {
   sessionId?: string | null;
   environment?: 'sandbox' | 'production' | null;
-}): Pick<ProviderCheckoutDto, 'session_id' | 'environment'> {
+  redirectUrl?: string | null;
+}): Pick<ProviderCheckoutDto, 'session_id' | 'environment' | 'redirect_url'> {
   return {
     ...(checkout.sessionId ? { session_id: checkout.sessionId } : {}),
     ...(checkout.environment ? { environment: checkout.environment } : {}),
+    ...(checkout.redirectUrl ? { redirect_url: checkout.redirectUrl } : {}),
   };
 }
 
@@ -228,6 +237,8 @@ export function locationMismatch(reason: LocationRefusal, currency: string): Api
  * billing country, the client address's country, or the card of the organisation's last payment), refused BEFORE
  * anything is recorded or charged (`409 payment-location-mismatch`, nothing to refund).
  */
+const sells = (provider: string) => (provider === 'Stripe' ? 'is offered' : 'sells');
+
 export function merchantOfRecordRefused(
   reason: LocationRefusal,
   currency: string,
@@ -237,8 +248,8 @@ export function merchantOfRecordRefused(
     code: 'payment-location-mismatch',
     detail:
       reason === 'card_issued_in_india'
-        ? `${provider} sells only to customers outside India, and your last payment was made with a card issued in India: this plan is billed in India in rupees with GST, not in ${currency}. Nothing was charged. Set India as the billing country in Billing details and pay again.`
-        : `${provider} sells only to customers outside India, and your billing details or your connection place you in India: this plan is billed in India in rupees with GST, not in ${currency}. Nothing was charged. Set India as the billing country in Billing details and pay again.`,
+        ? `${provider} ${sells(provider)} only to customers outside India, and your last payment was made with a card issued in India: this plan is billed in India in rupees with GST, not in ${currency}. Nothing was charged. Set India as the billing country in Billing details and pay again.`
+        : `${provider} ${sells(provider)} only to customers outside India, and your billing details or your connection place you in India: this plan is billed in India in rupees with GST, not in ${currency}. Nothing was charged. Set India as the billing country in Billing details and pay again.`,
     extensions: { reason, currency },
   });
 }
@@ -258,19 +269,24 @@ export const CHECKOUT_NAME = 'Asset Tracker';
 /** ED-89: what a Merchant of Record reports with a payment, as `markPaid` takes it (nothing for our other providers). */
 export function merchantOfRecordFields(
   p: Partial<
-    Pick<ProviderPayment, 'payerCountry' | 'invoiceNumber' | 'amountCharged' | 'external'>
+    Pick<
+      ProviderPayment,
+      'payerCountry' | 'invoiceNumber' | 'amountCharged' | 'external' | 'foreignTax'
+    >
   >,
 ): {
   payerCountry: string | null;
   invoiceNumber: string | null;
   amountCharged: number | null;
   period: { start: Date; end: Date } | null;
+  foreignTax: { amount: number; label: string } | null;
 } {
   return {
     payerCountry: p.payerCountry ?? null,
     invoiceNumber: p.invoiceNumber ?? null,
     amountCharged: p.amountCharged ?? null,
     period: p.external?.period ?? null,
+    foreignTax: p.foreignTax ?? null,
   };
 }
 
@@ -835,6 +851,30 @@ export class BillingEngine {
     return { taxable: price, tax, total: price + tax };
   }
 
+  /**
+   * ED-99: the GST inside an amount a provider charged on its own (a Stripe renewal: our price plus the GST of the
+   * place of supply, as given to Stripe): split back into the taxable value and the tax for our invoice. A payment
+   * outside INR, or one the provider reports made with a card from outside India, is an export (the GST part is then
+   * refunded by `markPaid`, as for a first payment).
+   */
+  private splitCharged(
+    total: number,
+    currency: string,
+    profile: { country: string | null; state_code: string | null } | null,
+    international: boolean | null,
+  ): { taxable: number; tax: number } {
+    const supply = supplyForPayment(
+      { country: profile?.country ?? null, stateCode: profile?.state_code ?? null },
+      this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
+      // charged as domestic: the GST is inside it whatever the card (a foreign card gets it back with a credit note)
+      { currency, international: currency === 'INR' ? null : international },
+    );
+    if (supply.supplyType === 'export') return { taxable: total, tax: 0 };
+    const rate = this.config.BILLING_GST_RATE_BP;
+    const taxable = Math.round((total * 10_000) / (10_000 + rate));
+    return { taxable, tax: total - taxable };
+  }
+
   // ------------------------------------------------------------------------------------------ checkout
 
   /**
@@ -888,9 +928,11 @@ export class BillingEngine {
     const tenantId = input.owner.kind === 'tenant' ? input.owner.tenantId : null;
     const signupId = input.owner.kind === 'tenant' ? null : input.owner.signupId;
     // ED-89: a Merchant of Record sells only to customers outside India: refused before anything is recorded when the
-    // evidence already says India (the billing country, the client address, or the card of the last payment)
-    const external = isMerchantOfRecord(provider.kind);
-    if (external) {
+    // evidence already says India (the billing country, the client address, or the card of the last payment). ED-99:
+    // Stripe also runs the subscription (`billed_externally`) but we sell: the evidence rule of 0.8.3 applies after
+    // the payment too, and (founder decision 2026-12-18) Stripe is for customers outside India only, like Paddle
+    const external = isExternallyBilled(provider.kind);
+    if (isAbroadOnly(provider.kind)) {
       const lastCard = tenantId ? await this.lastCardCountry(tenantId) : null;
       if (lastCard === 'IN') {
         throw merchantOfRecordRefused(
@@ -1166,14 +1208,18 @@ export class BillingEngine {
       invoiceNumber?: string | null;
       amountCharged?: number | null;
       period?: { start: Date; end: Date } | null;
+      /** ED-99 (Stripe Tax): the tax the provider added on top of our amount (shown on our invoice). */
+      foreignTax?: { amount: number; label: string } | null;
     },
     ctx: { cause: 'checkout' | 'webhook' | 'renewal' | 'poll'; actorId?: string; now?: Date },
   ): Promise<'paid' | 'refunded' | 'refund_failed' | 'location_refused' | null> {
     const now = ctx.now ?? new Date();
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
     const limit = provider?.adapter.autoDebitLimit(pay.currency) ?? null;
-    // ED-89: a Merchant of Record's payment: no invoice of ours (the provider invoices), never charged by us again
-    const external = isMerchantOfRecord(pay.provider_kind);
+    // ED-89: a Merchant of Record's payment: no invoice of ours (the provider invoices), never charged by us again.
+    // ED-99: Stripe runs the subscription too (never charged by us) but we sell: our invoice
+    const external = isExternallyBilled(pay.provider_kind);
+    const mor = isMerchantOfRecord(pay.provider_kind);
     const payerCountry = result.payerCountry ?? null;
     const out = await this.identity.tx(async (itx) => {
       const subs = await itx.$queryRaw<SubscriptionRow[]>`
@@ -1272,7 +1318,7 @@ export class BillingEngine {
             update identity.plan_subscription set status = 'abandoned', ended_at = coalesce(ended_at, ${now}),
                    updated_at = now()
              where id = ${sub.id}::uuid and status = 'incomplete'`;
-        } else if (!external) {
+        } else if (!mor) {
           // the money was taken: invoiced (the period it was asked for) so that the refund has its credit note
           invoiceId = await this.invoices.issueInTx(itx, {
             paymentId: pay.id,
@@ -1419,7 +1465,7 @@ export class BillingEngine {
         }
       }
       // ED-89: the Merchant of Record issues the customer's invoice (with the local tax); none of ours
-      const invoiceId = external
+      const invoiceId = mor
         ? null
         : await this.invoices.issueInTx(itx, {
             paymentId: pay.id,
@@ -1437,6 +1483,8 @@ export class BillingEngine {
             issuedAt: now,
             international,
             locationEvidence: storedEvidence(evidence, decision),
+            // ED-99: the tax Stripe Tax calculated on top of our price for a customer abroad (never GST)
+            foreignTax: result.foreignTax ?? null,
           });
       return {
         kind: 'paid' as const,
@@ -1456,12 +1504,12 @@ export class BillingEngine {
     }
     // ED-89: a Merchant of Record's subscription of a payment that does not count must not renew: ended at once
     const endExternal = async (sub: SubscriptionRow) => {
-      if (!external || !provider?.adapter.merchantOfRecord) return;
+      if (!external || !provider?.adapter.externalBilling) return;
       const token =
         result.mandate?.tokenId ?? (await this.mandate(sub.mandate_id))?.provider_token_id ?? null;
       if (!token) return;
       try {
-        await provider.adapter.merchantOfRecord.cancelSubscription(token, 'now');
+        await provider.adapter.externalBilling.cancelSubscription(token, 'now');
       } catch (err) {
         this.logger.error(
           `${pay.provider_kind} subscription ${token} of refused payment ${pay.id} could not be cancelled: cancel it on its dashboard (${String(err)})`,
@@ -2002,7 +2050,7 @@ export class BillingEngine {
         (fact.providerOrderId
           ? await this.byEarlierOrder(providerId, provider.kind, fact.providerOrderId)
           : null);
-      if (!pay && provider.adapter.merchantOfRecord) {
+      if (!pay && provider.adapter.externalBilling) {
         // ED-89: a payment the Merchant of Record made on its own subscription (a renewal): recorded here
         const r = await this.externalPayment(providerId, provider, fact);
         outcome = r.outcome;
@@ -2067,7 +2115,7 @@ export class BillingEngine {
     } else if (
       fact.kind === 'subscription' &&
       fact.subscriptionId &&
-      provider.adapter.merchantOfRecord
+      provider.adapter.externalBilling
     ) {
       // ED-89: the Merchant of Record's subscription changed: its state is fetched, ours follows it
       const r = await this.followExternalSubscription(providerId, provider, fact.subscriptionId);
@@ -2155,6 +2203,21 @@ export class BillingEngine {
     } catch (err) {
       throw providerProblem(err, this.logger);
     }
+    // ED-99: the FIRST invoice of a Stripe subscription (paid before the Checkout Session's event or the page's
+    // confirmation arrived): it pays our first payment, named by our reference in the subscription's metadata. Not
+    // Paddle's: its custom data keeps our first payment's reference on every renewal transaction
+    const firstRef = isMerchantOfRecord(provider.kind)
+      ? null
+      : state.external?.customData.at_payment;
+    if (firstRef && /^[0-9a-f-]{36}$/.test(firstRef)) {
+      const first = await this.payment(
+        Prisma.sql`id = ${firstRef}::uuid and provider_id = ${providerId}::uuid and kind = 'first'`,
+      );
+      if (first) {
+        const outcome = await this.applyState(first, state, 'webhook');
+        return { outcome, payId: first.id, tenantId: first.tenant_id };
+      }
+    }
     const externalId = state.external?.subscriptionId ?? fact.subscriptionId ?? null;
     if (!externalId) return { outcome: 'unknown_payment', payId: null, tenantId: null };
     const sub = await this.externalSubscriptionRow(
@@ -2174,6 +2237,12 @@ export class BillingEngine {
       return { outcome: 'external_charge_noted', payId: null, tenantId: sub.tenant_id };
     }
     const profile = sub.tenant_id ? await this.profile(sub.tenant_id) : null;
+    // ED-99: we sell through Stripe, so a renewal it charged is invoiced by us: in INR its amount holds our GST (the
+    // price we gave Stripe was the price plus the GST of the place of supply), split back out here; outside INR an
+    // export (Stripe Tax, if any, is on top of our amount and shown apart)
+    const split = isMerchantOfRecord(provider.kind)
+      ? { taxable: state.amount, tax: 0 }
+      : this.splitCharged(state.amount, sub.currency, profile, state.international ?? null);
     const id = uuidv7();
     await this.identity.tx(async (itx) => {
       const attempts = await itx.$queryRaw<Array<{ n: number }>>`
@@ -2185,7 +2254,7 @@ export class BillingEngine {
            amount_taxable, amount_tax, amount_total, status, provider_order_id, requested_at, billing_country)
         values (${id}::uuid, ${sub.id}::uuid, ${sub.tenant_id}::uuid, ${providerId}::uuid, ${provider.kind},
                 'renewal', ${(attempts[0]?.n ?? 0) + 1}, ${period.start}, ${period.end}, ${sub.currency},
-                ${state.amount}, 0, ${state.amount}, 'pending', ${fact.providerOrderId}, now(),
+                ${split.taxable}, ${split.tax}, ${state.amount}, 'pending', ${fact.providerOrderId}, now(),
                 ${profile?.country ?? null})
         on conflict do nothing`;
     });
@@ -2217,7 +2286,7 @@ export class BillingEngine {
   ): Promise<{ outcome: string; tenantId: string | null }> {
     let ext;
     try {
-      ext = await provider.adapter.merchantOfRecord!.fetchSubscription(externalId);
+      ext = await provider.adapter.externalBilling!.fetchSubscription(externalId);
     } catch (err) {
       throw providerProblem(err, this.logger);
     }
@@ -2325,14 +2394,25 @@ export class BillingEngine {
     if (!price) throw pricesNotSet();
     const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
     const mandate = await this.mandate(sub.mandate_id);
-    if (!provider?.adapter.merchantOfRecord || !mandate?.provider_token_id) {
+    if (!provider?.adapter.externalBilling || !mandate?.provider_token_id) {
       throw checkoutUnavailable('The plan cannot be changed online right now. Contact us.');
     }
+    // ED-99: a provider that is not the Merchant of Record (Stripe) charges our price with the GST of the place of
+    // supply in it (we invoice it); Paddle adds its own tax to the price
+    let charged = price.amount;
+    if (!isMerchantOfRecord(sub.provider_kind)) {
+      const profile = await this.profile(tenantId);
+      charged = this.amounts(
+        price.amount,
+        { country: profile?.country ?? null, stateCode: profile?.state_code ?? null },
+        { currency: sub.currency, international: mandate.international },
+      ).total;
+    }
     try {
-      await provider.adapter.merchantOfRecord.changeSubscription(mandate.provider_token_id, {
+      await provider.adapter.externalBilling.changeSubscription(mandate.provider_token_id, {
         plan,
         interval,
-        amount: price.amount,
+        amount: charged,
         currency: sub.currency,
         description: `${PLANS[plan].name} plan, ${interval}`,
       });
@@ -2406,6 +2486,8 @@ export class BillingEngine {
             from identity.billing_payment p
             join identity.plan_subscription s on s.id = p.subscription_id
            where p.tenant_id = ${tenantId}::uuid and p.status = 'paid' and s.billed_externally
+             -- ED-99: only a Merchant of Record's (Paddle); Stripe's payments have our own invoices
+             and p.provider_kind = 'paddle'
            order by p.paid_at desc limit 200`,
     );
   }
@@ -2420,7 +2502,7 @@ export class BillingEngine {
     );
     if (!pay || !isMerchantOfRecord(pay.provider_kind) || !pay.provider_order_id) return null;
     const provider = await this.registry.byId(pay.provider_id, pay.provider_kind);
-    if (!provider?.adapter.merchantOfRecord) {
+    if (!provider?.adapter.externalBilling?.invoicePdf) {
       throw problem.conflict(
         'The invoice is with the payment provider, which was removed: contact us.',
       );
@@ -2431,7 +2513,7 @@ export class BillingEngine {
           select provider_invoice_number from identity.billing_payment where id = ${paymentId}::uuid`,
     );
     try {
-      const body = await provider.adapter.merchantOfRecord.invoicePdf(pay.provider_order_id);
+      const body = await provider.adapter.externalBilling.invoicePdf!(pay.provider_order_id);
       return { number: rows[0]?.provider_invoice_number ?? pay.provider_order_id, body };
     } catch (err) {
       throw providerProblem(err, this.logger);
@@ -2914,9 +2996,9 @@ export class BillingEngine {
       // scheduled change), and only then here; a refusal or an outage changes nothing (502)
       const provider = await this.registry.byId(sub.provider_id, sub.provider_kind);
       const mandate = await this.mandate(sub.mandate_id);
-      if (provider?.adapter.merchantOfRecord && mandate?.provider_token_id) {
+      if (provider?.adapter.externalBilling && mandate?.provider_token_id) {
         try {
-          await provider.adapter.merchantOfRecord.cancelSubscription(
+          await provider.adapter.externalBilling.cancelSubscription(
             mandate.provider_token_id,
             'period_end',
           );
@@ -3212,9 +3294,9 @@ export class BillingEngine {
       external &&
       !ended &&
       (sub.status === 'past_due' || sub.status === 'grace') &&
-      provider?.adapter.merchantOfRecord &&
+      provider?.adapter.externalBilling &&
       mandate?.provider_token_id
-        ? await provider.adapter.merchantOfRecord
+        ? await provider.adapter.externalBilling
             .fetchSubscription(mandate.provider_token_id)
             .then((s) => s.updatePaymentUrl)
             .catch(() => null)
@@ -3232,7 +3314,9 @@ export class BillingEngine {
       cancel_at_period_end: sub.cancel_at_period_end,
       update_payment_url: updatePaymentUrl,
       // ED-89: who bills the subscription: `null` us (our GST invoice), else the Merchant of Record (its invoice)
-      merchant_of_record: external ? sub.provider_kind : null,
+      merchant_of_record: isMerchantOfRecord(sub.provider_kind) ? sub.provider_kind : null,
+      // ED-99: who renews and retries it: `null` our renewal job, else the provider (Paddle, Stripe)
+      renewed_by: external ? sub.provider_kind : null,
       approval_required:
         !external && (paymentState === 'approval_required' || paymentState === 'payment_failed'),
       renewal_in_progress: open?.status === 'pending',

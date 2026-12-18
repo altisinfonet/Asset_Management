@@ -490,7 +490,7 @@ describe('the Paddle adapter calls', () => {
       cancelSubscription: subscription(),
     });
     const a = adapter(api);
-    await a.merchantOfRecord.cancelSubscription(ID.sub, 'period_end');
+    await a.externalBilling.cancelSubscription(ID.sub, 'period_end');
     expect(calls.at(-1)).toEqual({
       name: 'cancelSubscription',
       args: [ID.sub, 'next_billing_period'],
@@ -498,26 +498,26 @@ describe('the Paddle adapter calls', () => {
     await a.cancelMandate({ tokenId: ID.sub });
     expect(calls.at(-1)!.args[1]).toBe('immediately');
     const done = stubApi({ fetchSubscription: subscription({ status: 'canceled' }) });
-    await adapter(done.api).merchantOfRecord.cancelSubscription('sub_x', 'now');
+    await adapter(done.api).externalBilling.cancelSubscription('sub_x', 'now');
     expect(done.calls.map((c) => c.name)).toEqual(['fetchSubscription']);
     const scheduled = stubApi({
       fetchSubscription: subscription({
         scheduled_change: { action: 'cancel', effective_at: 'x' },
       }),
     });
-    await adapter(scheduled.api).merchantOfRecord.cancelSubscription('sub_x', 'period_end');
+    await adapter(scheduled.api).externalBilling.cancelSubscription('sub_x', 'period_end');
     expect(scheduled.calls.map((c) => c.name)).toEqual(['fetchSubscription']);
     const paused = stubApi({
       fetchSubscription: subscription({ status: 'paused' }),
       cancelSubscription: subscription(),
     });
-    await adapter(paused.api).merchantOfRecord.cancelSubscription('sub_x', 'period_end');
+    await adapter(paused.api).externalBilling.cancelSubscription('sub_x', 'period_end');
     expect(paused.calls.at(-1)!.args[1]).toBe('immediately');
   });
 
   it("change of plan: the whole item list, the plan's product, prorated with the next renewal; refused without products", async () => {
     const { api, calls } = stubApi({ updateSubscription: subscription() });
-    await adapter(api).merchantOfRecord.changeSubscription(ID.sub, {
+    await adapter(api).externalBilling.changeSubscription(ID.sub, {
       plan: 'pro',
       interval: 'monthly',
       amount: 30_000,
@@ -538,7 +538,7 @@ describe('the Paddle adapter calls', () => {
       proration_billing_mode: 'prorated_next_billing_period',
     });
     await expect(
-      adapter(api, { productIds: null }).merchantOfRecord.changeSubscription('sub_x', {
+      adapter(api, { productIds: null }).externalBilling.changeSubscription('sub_x', {
         plan: 'pro',
         interval: 'monthly',
         amount: 1,

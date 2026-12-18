@@ -1511,7 +1511,7 @@ export interface paths {
         put?: never;
         /**
          * Payment provider webhook
-         * @description **Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted. Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`. Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU's refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`). **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once.
+         * @description **Public, called by the payment provider only** (ED-85): no session, API key, CSRF token or Idempotency-Key; the provider's signature over the raw body is the credential (a bad one is `400 payment-verification-failed`, security log). Event ids are recorded once per provider (`identity.payment_event`, no payload kept). For a payment this server asked for, its state is FETCHED from the provider and applied: captured = paid (the subscription's period advances, an invoice is issued), failed = the renewal is tried again or the grace starts; mandate events update the saved payment method. Unknown payments and other events are acknowledged and ignored. The provider could not be reached: `502`, nothing recorded, it delivers again. Unknown or removed provider: `404`. PayU (`application/x-www-form-urlencoded`): the reverse SHA-512 hash of its fields under the salt is the credential; its mandate events (JSON) carry their own hash; its refund events carry none and are only noted. Limited per address (0.8.1, AUDIT B.102): `BILLING_PUBLIC_MAX_PER_IP` requests (3,000 by default) in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES` (15), the webhooks and the checkout returns together; over it `429 too-many-requests` with `Retry-After`. Since 0.8.1 (AUDIT B.102): a notice without a signature (PayU's refund notices) is answered `200` and never stored, unless it names a refund we issued (then it is noted against it; it never changes a state); a payment of an earlier order of the same payment (another provider, or a checkout opened again) is still matched, and a second payment of a payment already paid is refunded (`outcome: refunded`); a payment of a checkout that expired (`BILLING_CHECKOUT_EXPIRY_HOURS`, 24) or was abandoned, or a renewal debited after Cancel subscription, is refunded and changes nothing else; a "paid" without the amount is `amount_mismatch`; a mandate event is checked against the provider where it can be and never makes a cancelled mandate active again (`mandate_stays_cancelled`). **Paddle** (0.8.3): `Paddle-Signature` (`ts=...;h1=...`, the hex HMAC-SHA256 of `ts:raw body` under the notification secret; any `h1` may match during a secret rotation), `ts` within 5 minutes; events `transaction.completed` / `.paid` / `.payment_failed` (the transaction fetched; a renewal of its subscription is recorded as our renewal payment), `subscription.*` (the subscription fetched: `past_due` starts the grace, `canceled` / `paused` / a scheduled cancellation end ours at the period end), `adjustment.created` / `.updated` of a refund (its status). Each `event_id` once. **Stripe** (0.8.7): `Stripe-Signature` (`t=...,v1=...`, the hex HMAC-SHA256 of `t.raw body` under the endpoint's signing secret; any `v1` may match while a secret is rolled), `t` within 5 minutes; events `checkout.session.*` and `invoice.paid` / `.payment_failed` / `.payment_action_required` (the session or invoice fetched; a renewal is recorded as our renewal payment with our invoice), `customer.subscription.*` (fetched: `past_due` starts the grace, a cancellation ends ours at the period end), `refund.*`, `charge.refund.updated`, `charge.refunded` (a refund's status). Each event `id` once.
          */
         post: operations["receivePaymentWebhook"];
         delete?: never;
@@ -4229,7 +4229,7 @@ export interface paths {
         put?: never;
         /**
          * Add a payment provider
-         * @description Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after. **Paddle** (0.8.3, ED-89): the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice).
+         * @description Adds a provider account, DISABLED (test it, then enable it). Asks for the operator's authenticator code again (`422 mfa-invalid-code`; wrong codes count like failed sign-ins: `429 account-locked`). The secrets are encrypted (EnvelopeSecretBox) and never answered again. Audited (`operator.billing.provider_added`, with the last 4 characters only). **Currencies accepted** (0.8.2): `settings.currencies`, INR when not set; a currency the kind cannot take is `422` at `/settings/currencies/{i}` (`currency-unsupported`). Audited with the method and the currencies before and after. **Paddle** (0.8.3, ED-89): the client-side token as `key_id`, `secrets.api_key` and `secrets.webhook_secret`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (a customer in India pays our GST invoice). **Stripe** (0.8.7, ED-99): the publishable key as `key_id`, `secrets.secret_key` and `secrets.webhook_secret`; `settings.stripe_tax`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (Stripe is for customers outside India).
          */
         post: operations["addOperatorPaymentProvider"];
         delete?: never;
@@ -4317,7 +4317,7 @@ export interface paths {
         put?: never;
         /**
          * Test the connection
-         * @description Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused). **Paddle** (0.8.3): the test also prepares the two products of our plans at Paddle once (`settings.product_ids`).
+         * @description Calls the provider with the saved keys (a harmless authenticated read) and records the result (`last_test`). Audited (`operator.billing.provider_tested`, failed when refused). **Paddle** (0.8.3): the test also prepares the two products of our plans at Paddle once (`settings.product_ids`). **Stripe** (0.8.7): the test reads the account (its country and default currency; the secret key's mode must be the publishable key's) and prepares the two products of our plans once (`settings.product_ids`).
          */
         post: operations["testOperatorPaymentProvider"];
         delete?: never;
@@ -4761,7 +4761,7 @@ export interface paths {
         put?: never;
         /**
          * Move to a paid plan by card
-         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India (the billing country, the client address's country, the card of the organisation's last payment) is refused before anything is recorded (`409 payment-location-mismatch`); Paddle's own country of the customer is checked again after the payment (refunded through Paddle and the subscription ended when it is India). Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once.
+         * @description Starts paying for Starter or Pro (`interval` monthly or yearly) at the price of OUR catalogue (plan decision 34: Starter INR 3,499 a month or 34,990 a year, Pro INR 10,999 a month or 1,09,990 a year, GST added for customers in India: CGST + SGST in the supplier's state, IGST in another). The provider is chosen by the operator's routing rules (currency, country); the customer sees one checkout. **A real provider** (Razorpay): our subscription and its first payment are recorded and the answer is the plan, unchanged, with `checkout`: open the provider's checkout (it also sets up the saved payment method our renewals charge: a card e-mandate or UPI AutoPay), then send its answer to `POST /v1/plan/checkout/confirm`. **The fake provider** (development and tests only) pays at once. **Change plan** (Starter <-> Pro, or the interval) is a new subscription that replaces the current one once paid, with no proration. Without a provider or a price: `403 checkout-unavailable`; an invoiced plan too. Moving to a plan whose asset limit is below the active assets in use is `409`. **Card or UPI AutoPay** (0.7.1): where the provider allows both (`payment_methods`), send the customer's choice as `method`; a recurring Razorpay order carries one method, so the choice is made before the checkout exists. `card` needs the payer's mobile number. **Choosing the provider** (ED-88, 0.8.0): several providers may be offered (`payment_providers`); send the customer's choice as `provider_id` (left out: the first). The card or UPI choice and the mobile number follow the chosen provider (its `methods`, `phone_required`). **Currency** (0.8.2): only the providers that take the payer's currency are offered, and UPI AutoPay only in INR (outside INR the first payment is by card, also when `method` is left out). **Location evidence** (0.8.3): the client address's country is recorded when the checkout starts, the card's country when it is paid; a payment not in INR from a customer the evidence places in India is refunded in full (`409 payment-location-mismatch`). **Merchant of Record** (0.8.3): for a paying country outside India, Paddle is offered first when the operator enabled it. A customer the evidence already places in India (the billing country, the client address's country, the card of the organisation's last payment) is refused before anything is recorded (`409 payment-location-mismatch`); Paddle's own country of the customer is checked again after the payment (refunded through Paddle and the subscription ended when it is India). Change plan on a Paddle subscription changes the same subscription at Paddle (prorated by Paddle with the next renewal) and answers the plan at once. **Stripe** (0.8.7, ED-99): offered only for a paying country outside India (never for INR); a customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`), and a payment Stripe reports made with a card issued in India is refunded in full afterwards. The checkout answers `redirect_url` (Stripe Checkout). Change plan within the same billing period changes the same Stripe subscription (the difference on the next invoice) and answers the plan at once; another billing period is a new checkout.
          */
         post: operations["checkoutOrganisationPlan"];
         delete?: never;
@@ -4799,7 +4799,7 @@ export interface paths {
         };
         /**
          * The GST invoices and credit notes
-         * @description OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`. Since 0.8.3 also the invoices of the Merchant of Record (Paddle) for the payments it took (`issuer`), newest first with ours.
+         * @description OUR GST tax invoices (one per successful payment: supplier, customer billing details, place of supply, SAC, CGST + SGST or IGST) and credit notes (refunds), newest first (ED-85). The PDF of each: `GET /v1/plan/invoices/{id}/pdf`. Since 0.8.3 also the invoices of the Merchant of Record (Paddle) for the payments it took (`issuer`), newest first with ours. Since 0.8.7 a Stripe payment has our own invoice (`issuer: asset_tracker`), with `foreign_tax` when Stripe Tax collected a tax of the customer's country.
          */
         get: operations["listOrganisationInvoices"];
         put?: never;
@@ -12492,7 +12492,7 @@ export interface components {
             /** @description The plans for the "Upgrade" choice (Free, Starter, Pro, Enterprise). */
             offers: components["schemas"]["PlanOffer"][];
             /**
-             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree`, `payu`, `paddle` (0.8.3, a Merchant of Record outside India) (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); phase 2 adds `stripe`.
+             * @description The provider a checkout of this organisation goes through today (the operator's routing), or the one of its subscription: `razorpay`, `cashfree`, `payu`, `paddle` (0.8.3, a Merchant of Record outside India) (0.7.1), `fake` (development and tests: no payment), `none` (no online checkout); `stripe` (0.8.7, customers outside India).
              * @enum {string}
              */
             payment_provider: "none" | "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
@@ -13061,12 +13061,12 @@ export interface components {
         /** @description What the page needs to open the payment provider's checkout (Razorpay Checkout, `checkout.js` from checkout.razorpay.com, with `order_id`, `customer_id` and `recurring`; or Cashfree's hosted subscription checkout, `cashfree.js` from sdk.cashfree.com, with `session_id` and `environment`). After a successful payment the page sends the provider's answer (Razorpay: `razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`; Cashfree: `provider_response` with `subscription_id`) with `checkout_id` to the confirming operation; the plan changes only once the server verified it (or the provider's signed webhook arrived). */
         ProviderCheckout: {
             /**
-             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`. Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), `Paddle.Environment.set('sandbox')` when `environment` is `sandbox`, `Paddle.Initialize({ token: key_id })` and `Paddle.Checkout.open({ transactionId: order_id })`; after its `checkout.completed` event confirm with `checkout_id` (the server fetches the transaction from Paddle). Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks.
+             * @description The provider the operator's routing chose for this checkout (the customer never chooses). Open its checkout: Razorpay Checkout with `key_id`, `order_id`, `customer_id` and `recurring`; PayU by posting `form`. Paddle: load Paddle.js (https://cdn.paddle.com/paddle/v2/paddle.js), `Paddle.Environment.set('sandbox')` when `environment` is `sandbox`, `Paddle.Initialize({ token: key_id })` and `Paddle.Checkout.open({ transactionId: order_id })`; after its `checkout.completed` event confirm with `checkout_id` (the server fetches the transaction from Paddle). Paddle (0.8.3, ED-89) is a **Merchant of Record**: it sells to the customer, renews and retries the subscription itself, charges and files the customer's local VAT or sales tax, and issues the invoice; our subscription follows its webhooks. Stripe: go to `redirect_url`. Stripe (0.8.7, ED-99) runs the subscription (Stripe Checkout, its renewals and retries) but is NOT a Merchant of Record: we are the seller, so every payment gets our own invoice (`issuer: asset_tracker`, an export of services) and a refund our credit note. Stripe is offered only to customers outside India and never takes INR.
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
             /**
-             * @description The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server. Paddle: the client-side token (public, `test_...` or `live_...`).
+             * @description The provider's PUBLIC key (Razorpay: the `key` option of Razorpay Checkout; Cashfree: the app id). The secrets never leave the server. Paddle: the client-side token (public, `test_...` or `live_...`). Stripe: the publishable key (public, `pk_test_...` or `pk_live_...`; not needed for the redirect).
              * @example rzp_test_EXAMPLEonlyKeyId
              */
             key_id: string;
@@ -13123,7 +13123,7 @@ export interface components {
              */
             checkout_id: string;
             /**
-             * @description The provider's order of this payment (Razorpay Checkout's `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits). Paddle: the transaction (`txn_...`) to open.
+             * @description The provider's order of this payment (Razorpay Checkout's `order_id`; Cashfree: our subscription id there, `at_` + 32 hex digits). Paddle: the transaction (`txn_...`) to open. Stripe: the Checkout Session (`cs_...`).
              * @example order_EXAMPLEonly0001
              */
             order_id: string | null;
@@ -13140,7 +13140,7 @@ export interface components {
              */
             session_id?: string;
             /**
-             * @description Cashfree (0.7.1) and Paddle (0.8.3): the environment of the provider account (`sandbox` for a test account): cashfree.js's `mode`, Paddle.js's `Paddle.Environment.set`. Absent for other providers.
+             * @description Cashfree (0.7.1) and Paddle (0.8.3): the environment of the provider account (`sandbox` for a test account): cashfree.js's `mode`, Paddle.js's `Paddle.Environment.set`. Absent for other providers. Stripe (0.8.7): `sandbox` for a test-mode key.
              * @enum {string}
              */
             environment?: "sandbox" | "production";
@@ -13174,6 +13174,12 @@ export interface components {
                     [key: string]: string;
                 };
             } | null;
+            /**
+             * Format: uri
+             * @description 0.8.7, Stripe only (absent for the others): Stripe Checkout's hosted page. Send the browser there (a plain navigation); Stripe brings it back to our page with `checkout` (our checkout id), `provider=stripe` and `result` (`paid` or `cancelled`) in the address; then confirm with `checkout_id` (the server fetches the session from Stripe; the address proves nothing).
+             * @example https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly
+             */
+            redirect_url?: string;
         };
         /** @description The card subscription behind a plan paid online (Administrators only; ED-85): OUR subscription, renewed by us on the saved payment method through the provider that took the first payment. */
         CardSubscription: {
@@ -13218,7 +13224,7 @@ export interface components {
             cancel_at_period_end: boolean;
             /**
              * @deprecated
-             * @description 0.8.3: for a subscription billed by a Merchant of Record (`merchant_of_record`) whose renewal failed (`past_due`, `grace`): the provider's page where the customer updates the payment method (a temporary link: fetch the plan again to get a fresh one). `null` otherwise.
+             * @description 0.8.3: for a subscription billed by a Merchant of Record (`merchant_of_record`) whose renewal failed (`past_due`, `grace`): the provider's page where the customer updates the payment method (a temporary link: fetch the plan again to get a fresh one). `null` otherwise. Since 0.8.7 also a Stripe subscription (`renewed_by: stripe`): Stripe's hosted page of the invoice that is due.
              * @example https://rzp.io/i/EXAMPLEonly
              */
             update_payment_url: string | null;
@@ -13281,6 +13287,12 @@ export interface components {
              * @enum {string|null}
              */
             merchant_of_record: "paddle" | null;
+            /**
+             * @description 0.8.7: who renews and retries the subscription. `null`: we do (our renewal job charges the saved payment method; "Approve your renewal" when needed). `paddle` or `stripe`: the provider renews and retries it itself, Cancel and Change plan go through it, "Approve your renewal" does not apply (`approval_required` stays `false`) and after a failed renewal the customer pays or updates the payment method at `update_payment_url` (Stripe: the hosted page of the unpaid invoice, also where a bank asks for authentication). Who invoices is `merchant_of_record` (`null` for Stripe: our invoice). Clients must accept values they do not know.
+             * @example null
+             * @enum {string|null}
+             */
+            renewed_by: "paddle" | "stripe" | null;
         };
         /** @description The soft asset limit of a paid card plan (Starter or Pro paid by card, ED-79) while the organisation is over its active-asset limit. */
         PlanSoftLimit: {
@@ -13407,6 +13419,19 @@ export interface components {
              * @enum {string}
              */
             issuer: "asset_tracker" | "paddle";
+            /** @description 0.8.7 (ED-99): on our invoice of a Stripe payment by a customer outside India when the operator switched on Stripe Tax: the tax of the customer's country that Stripe Tax calculated and collected ON TOP of `amount` (it is not GST; `amount` stays our export total). What the customer paid is `amount` + `foreign_tax.amount`. On a credit note: the share of it given back. `null` otherwise. */
+            foreign_tax: {
+                /**
+                 * @description Minor units of `currency`.
+                 * @example 1900
+                 */
+                amount: number;
+                /**
+                 * @description The tax as Stripe named it.
+                 * @example VAT 19% (DE)
+                 */
+                label: string;
+            } | null;
         };
         PlanInvoiceList: {
             data: components["schemas"]["PlanInvoice"][];
@@ -13420,7 +13445,7 @@ export interface components {
         /** @description Read-only: the organisation's subscription of the payments engine (ED-85) and the provider it uses. */
         OperatorPlanSubscription: {
             /**
-             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (0.8.7, customers outside India; we are the seller), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             provider: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
@@ -14168,7 +14193,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (0.8.7, customers outside India; we are the seller), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             kind: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
@@ -14210,13 +14235,28 @@ export interface components {
                  * @enum {string}
                  */
                 tax_category?: "saas" | "standard" | "digital-goods" | "software-programming-services";
-                /** @description 0.8.3, Paddle only (absent for the others): the Paddle products of our two plans, prepared once by **Test connection** (found by our `custom_data` or created); `null` until then. Prices are never synchronised: each checkout carries our price list's price (a non-catalog price) for the plan's product. */
+                /** @description 0.8.3, Paddle only (absent for the others): the Paddle products of our two plans, prepared once by **Test connection** (found by our `custom_data` or created); `null` until then. Prices are never synchronised: each checkout carries our price list's price (a non-catalog price) for the plan's product. Since 0.8.7 also Stripe's products (`prod_...`, found by our metadata `asset_tracker_plan` or created, with the SaaS tax code); each Stripe checkout carries our price list's price inline (`price_data`). */
                 product_ids?: {
                     /** @example pro_EXAMPLEonly0000000000000001 */
                     starter: string;
                     /** @example pro_EXAMPLEonly0000000000000002 */
                     pro: string;
                 } | null;
+                /**
+                 * @description 0.8.7, Stripe only (absent for the others): Stripe Tax calculates and collects the tax of the customer's country on top of our price (`automatic_tax`), shown on our invoice (`foreign_tax`). The company must be registered for that tax where it collects it (Stripe Tax registrations); off: our price is charged as it is (an export of services). Never GST.
+                 * @example false
+                 */
+                stripe_tax?: boolean;
+                /**
+                 * @description 0.8.7, Stripe only: the Stripe account's country as **Test connection** read it (`IN` for Stripe India); `null` until tested or when a restricted key may not read the account.
+                 * @example IN
+                 */
+                account_country?: string | null;
+                /**
+                 * @description 0.8.7, Stripe only: the account's default (settlement) currency as **Test connection** read it.
+                 * @example INR
+                 */
+                account_currency?: string | null;
             };
             /**
              * Format: uri
@@ -14248,7 +14288,7 @@ export interface components {
             data: components["schemas"]["PaymentProvider"][];
             kinds: {
                 /**
-                 * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
+                 * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (0.8.7, customers outside India; we are the seller), `fake` (development and tests only: takes no money).
                  * @enum {string}
                  */
                 kind: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
@@ -14267,7 +14307,7 @@ export interface components {
         };
         PaymentProviderCreate: {
             /**
-             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (phase 2), `fake` (development and tests only: takes no money).
+             * @description The provider: `razorpay`, `cashfree`, `payu` (built), `stripe` (0.8.7, customers outside India; we are the seller), `fake` (development and tests only: takes no money).
              * @enum {string}
              */
             kind: "razorpay" | "stripe" | "cashfree" | "payu" | "paddle" | "fake";
@@ -14276,7 +14316,7 @@ export interface components {
             mode?: "test" | "live";
             key_id?: string | null;
             /**
-             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again. Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination's secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`).
+             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again. Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination's secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`). Stripe (0.8.7): `secret_key` (`sk_test_...` / `sk_live_...`, or a restricted key `rk_...` with the permissions in docs/engineering/payments.md) and `webhook_secret` (the webhook endpoint's signing secret, `whsec_...`); its `key_id` is the publishable key (`pk_test_...` = test mode, `pk_live_...` = live, which also sets `mode`).
              * @example {
              *       "key_secret": "EXAMPLE-only-secret",
              *       "webhook_secret": "EXAMPLE-only-webhook"
@@ -14301,6 +14341,8 @@ export interface components {
                  * @enum {string|null}
                  */
                 tax_category?: "saas" | "standard" | "digital-goods" | "software-programming-services" | null;
+                /** @description 0.8.7, Stripe only: Stripe Tax on (`true`) or off (default). */
+                stripe_tax?: boolean;
             };
             /**
              * @description The operator's authenticator code, asked again for keys.
@@ -14314,7 +14356,7 @@ export interface components {
             mode?: "test" | "live";
             key_id?: string;
             /**
-             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again. Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination's secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`).
+             * @description The secret fields of the kind (Razorpay: `key_secret`, `webhook_secret`; Cashfree: `secret_key`, which also signs its webhooks). Encrypted at once; never answered again. Paddle (0.8.3): `api_key` (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`) and `webhook_secret` (the notification destination's secret key, `pdl_ntfset_...`); its `key_id` is the client-side token (public; `test_...` = sandbox, `live_...` = production, which also sets `mode`). Stripe (0.8.7): `secret_key` (`sk_test_...` / `sk_live_...`, or a restricted key `rk_...` with the permissions in docs/engineering/payments.md) and `webhook_secret` (the webhook endpoint's signing secret, `whsec_...`); its `key_id` is the publishable key (`pk_test_...` = test mode, `pk_live_...` = live, which also sets `mode`).
              * @example {
              *       "key_secret": "EXAMPLE-only-secret",
              *       "webhook_secret": "EXAMPLE-only-webhook"
@@ -14340,6 +14382,8 @@ export interface components {
                  * @enum {string|null}
                  */
                 tax_category?: "saas" | "standard" | "digital-goods" | "software-programming-services" | null;
+                /** @description 0.8.7, Stripe only: Stripe Tax on (`true`) or off (default). */
+                stripe_tax?: boolean;
             };
             /**
              * @description Required when `key_id` or `secrets` change.
@@ -23162,7 +23206,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       }
                      *     }
                      */
@@ -40113,7 +40158,10 @@ export interface operations {
                      *             "product_ids": {
                      *               "starter": "pro_EXAMPLEonly0000000000000001",
                      *               "pro": "pro_EXAMPLEonly0000000000000002"
-                     *             }
+                     *             },
+                     *             "stripe_tax": false,
+                     *             "account_country": "IN",
+                     *             "account_currency": "INR"
                      *           },
                      *           "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *           "last_test": {
@@ -40239,7 +40287,10 @@ export interface operations {
                      *         "product_ids": {
                      *           "starter": "pro_EXAMPLEonly0000000000000001",
                      *           "pro": "pro_EXAMPLEonly0000000000000002"
-                     *         }
+                     *         },
+                     *         "stripe_tax": false,
+                     *         "account_country": "IN",
+                     *         "account_currency": "INR"
                      *       },
                      *       "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *       "last_test": {
@@ -40394,7 +40445,10 @@ export interface operations {
                      *         "product_ids": {
                      *           "starter": "pro_EXAMPLEonly0000000000000001",
                      *           "pro": "pro_EXAMPLEonly0000000000000002"
-                     *         }
+                     *         },
+                     *         "stripe_tax": false,
+                     *         "account_country": "IN",
+                     *         "account_currency": "INR"
                      *       },
                      *       "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *       "last_test": {
@@ -40628,7 +40682,10 @@ export interface operations {
                      *         "product_ids": {
                      *           "starter": "pro_EXAMPLEonly0000000000000001",
                      *           "pro": "pro_EXAMPLEonly0000000000000002"
-                     *         }
+                     *         },
+                     *         "stripe_tax": false,
+                     *         "account_country": "IN",
+                     *         "account_currency": "INR"
                      *       },
                      *       "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *       "last_test": {
@@ -40805,7 +40862,10 @@ export interface operations {
                      *         "product_ids": {
                      *           "starter": "pro_EXAMPLEonly0000000000000001",
                      *           "pro": "pro_EXAMPLEonly0000000000000002"
-                     *         }
+                     *         },
+                     *         "stripe_tax": false,
+                     *         "account_country": "IN",
+                     *         "account_currency": "INR"
                      *       },
                      *       "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *       "last_test": {
@@ -40940,7 +41000,10 @@ export interface operations {
                      *         "product_ids": {
                      *           "starter": "pro_EXAMPLEonly0000000000000001",
                      *           "pro": "pro_EXAMPLEonly0000000000000002"
-                     *         }
+                     *         },
+                     *         "stripe_tax": false,
+                     *         "account_country": "IN",
+                     *         "account_currency": "INR"
                      *       },
                      *       "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *       "last_test": {
@@ -41094,7 +41157,10 @@ export interface operations {
                      *         "product_ids": {
                      *           "starter": "pro_EXAMPLEonly0000000000000001",
                      *           "pro": "pro_EXAMPLEonly0000000000000002"
-                     *         }
+                     *         },
+                     *         "stripe_tax": false,
+                     *         "account_country": "IN",
+                     *         "account_currency": "INR"
                      *       },
                      *       "webhook_url": "https://app.example.org/v1/billing/webhooks/0193c1a0-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
                      *       "last_test": {
@@ -43253,7 +43319,8 @@ export interface operations {
                      *         ],
                      *         "renewal_debit": "refund_when_debited",
                      *         "location_action": null,
-                     *         "merchant_of_record": null
+                     *         "merchant_of_record": null,
+                     *         "renewed_by": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -43296,7 +43363,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -43649,7 +43717,8 @@ export interface operations {
                      *         ],
                      *         "renewal_debit": "refund_when_debited",
                      *         "location_action": null,
-                     *         "merchant_of_record": null
+                     *         "merchant_of_record": null,
+                     *         "renewed_by": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -43692,7 +43761,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -43975,7 +44045,8 @@ export interface operations {
                      *         ],
                      *         "renewal_debit": "refund_when_debited",
                      *         "location_action": null,
-                     *         "merchant_of_record": null
+                     *         "merchant_of_record": null,
+                     *         "renewed_by": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -44018,7 +44089,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -44198,7 +44270,11 @@ export interface operations {
                      *           "description": "Asset Tracker Starter plan, monthly (2026-12-14 to 2027-01-13)",
                      *           "issued_on": "2026-12-08",
                      *           "original_invoice_id": "0193c1a0-aaf0-73fc-8017-79f5f323c31b",
-                     *           "issuer": "asset_tracker"
+                     *           "issuer": "asset_tracker",
+                     *           "foreign_tax": {
+                     *             "amount": 1900,
+                     *             "label": "VAT 19% (DE)"
+                     *           }
                      *         }
                      *       ]
                      *     }
@@ -44444,7 +44520,8 @@ export interface operations {
                      *         ],
                      *         "renewal_debit": "refund_when_debited",
                      *         "location_action": null,
-                     *         "merchant_of_record": null
+                     *         "merchant_of_record": null,
+                     *         "renewed_by": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -44487,7 +44564,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -44775,7 +44853,8 @@ export interface operations {
                      *         ],
                      *         "renewal_debit": "refund_when_debited",
                      *         "location_action": null,
-                     *         "merchant_of_record": null
+                     *         "merchant_of_record": null,
+                     *         "renewed_by": null
                      *       },
                      *       "soft_limit": {
                      *         "assets_ceiling": 600,
@@ -44818,7 +44897,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       },
                      *       "quotas": {
                      *         "storage_bytes": 1073741824,
@@ -47899,7 +47979,8 @@ export interface operations {
                      *             "amount": "4128.82",
                      *             "hash": "..."
                      *           }
-                     *         }
+                     *         },
+                     *         "redirect_url": "https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly"
                      *       }
                      *     }
                      */

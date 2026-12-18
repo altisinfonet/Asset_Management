@@ -4697,7 +4697,20 @@
       "paddleNotificationSecretHint": "Paddle में Developer tools, Notifications से: नोटिफिकेशन डेस्टिनेशन की सीक्रेट कुंजी (pdl_ntfset_...)। यह वेबहुक पर हस्ताक्षर करती है। एन्क्रिप्ट करके रखी जाती है।",
       "paddleTaxCategory": "उत्पादों की टैक्स श्रेणी",
       "paddleTaxCategoryHint": "Paddle पर हमारे Starter और Pro उत्पादों की टैक्स श्रेणी। SaaS उपयुक्त है; इसे Paddle खाते पर सक्षम होना चाहिए।",
-      "paddleDoneDescription": "जब तक आप इसे सक्षम नहीं करते, यह अक्षम रहता है। Paddle में Developer tools, Notifications में इस URL को नोटिफिकेशन डेस्टिनेशन का URL बनाएँ (transaction, subscription और adjustment इवेंट के साथ), फिर Test connection चलाएँ: यह Paddle पर Starter और Pro उत्पाद भी तैयार करता है। फिर सक्षम करें।"
+      "paddleDoneDescription": "जब तक आप इसे सक्षम नहीं करते, यह अक्षम रहता है। Paddle में Developer tools, Notifications में इस URL को नोटिफिकेशन डेस्टिनेशन का URL बनाएँ (transaction, subscription और adjustment इवेंट के साथ), फिर Test connection चलाएँ: यह Paddle पर Starter और Pro उत्पाद भी तैयार करता है। फिर सक्षम करें।",
+      "stripeHint": "भारत के बाहर के ग्राहकों के लिए: Stripe Checkout और Stripe Billing प्लान का नवीनीकरण करते हैं; विक्रेता हम ही रहते हैं और हर इनवॉइस हम जारी करते हैं (Stripe Tax स्थानीय कर जोड़ सकता है)।",
+      "stripePublishableKey": "पब्लिशेबल कुंजी",
+      "stripePublishableKeyHint": "Stripe डैशबोर्ड, Developers, API keys से: पब्लिशेबल कुंजी (सार्वजनिक)। pk_test_... टेस्ट मोड है, pk_live_... लाइव मोड।",
+      "stripePublishableKeyInvalid": "Stripe की पब्लिशेबल कुंजी pk_test_ या pk_live_ से शुरू होती है।",
+      "stripeTest": "मोड: टेस्ट (कोई पैसा नहीं कटता)।",
+      "stripeLive": "मोड: लाइव (असली भुगतान)।",
+      "stripeSecretKey": "सीक्रेट कुंजी",
+      "stripeSecretKeyHint": "Stripe डैशबोर्ड, Developers, API keys से: उसी मोड की सीक्रेट कुंजी (sk_...), या एक प्रतिबंधित कुंजी (rk_...) जिसमें Checkout Sessions, Products, Subscriptions और Refunds पर लिखने और Invoices व Charges पढ़ने की अनुमति हो। एन्क्रिप्ट करके सहेजी जाती है; केवल इसके अंतिम 4 अक्षर ही फिर दिखाए जाते हैं।",
+      "stripeSigningSecret": "साइनिंग सीक्रेट",
+      "stripeSigningSecretHint": "Stripe डैशबोर्ड, Developers, Webhooks से: एंडपॉइंट का साइनिंग सीक्रेट (whsec_...)। यह वेबहुक पर हस्ताक्षर करता है। एन्क्रिप्ट करके सहेजा जाता है।",
+      "stripeTax": "Stripe Tax: ग्राहक के देश का कर जोड़ें",
+      "stripeTaxHint": "बंद: ग्राहक केवल हमारी कीमत चुकाता है। चालू: जहाँ Stripe खाता पंजीकृत है वहाँ Stripe स्थानीय VAT या बिक्री कर जोड़ता है, और हमारा इनवॉइस उसे दिखाता है। Stripe के साथ विक्रेता हम हैं: विदेश में पंजीकरण और कर भरना हमारी ज़िम्मेदारी रहती है (पहले अकाउंटेंट से पूछें)।",
+      "stripeDoneDescription": "जब तक आप इसे सक्षम नहीं करते, यह अक्षम रहता है। Stripe डैशबोर्ड, Developers, Webhooks में यह URL एंडपॉइंट के रूप में जोड़ें (इवेंट: checkout.session.*, invoice.*, customer.subscription.*, refund.*, charge.refunded), फिर कनेक्शन जाँचें चलाएँ: यह Stripe पर Starter और Pro उत्पाद भी तैयार करता है। Stripe के अपने इनवॉइस और रसीद ईमेल बंद करें (Settings, Customer emails; Billing, Subscriptions and emails): केवल हमारा इनवॉइस ही मान्य है। फिर सक्षम करें।"
     },
     "keysDialog": {
       "title": "{name} की कुंजियाँ बदलें",
@@ -4776,7 +4789,8 @@
       "add": "जोड़ें",
       "required": "कम से कम एक मुद्रा चुनें।",
       "hintPaddle": "Paddle भारत के बाहर के ग्राहकों को कई मुद्राओं में बेचता है, INR में कभी नहीं (भारत का ग्राहक हमारा GST इनवॉइस चुकाता है)। अन्य मुद्राओं के नए चेकआउट में यह प्रदाता नहीं दिखाया जाता।",
-      "notTaken": "{provider} {currency} स्वीकार नहीं करता।"
+      "notTaken": "{provider} {currency} स्वीकार नहीं करता।",
+      "hintStripe": "Stripe भारत के बाहर के ग्राहकों से इन मुद्राओं में भुगतान लेता है, कभी INR नहीं (भारत में ग्राहक Razorpay, Cashfree या PayU से GST के साथ INR में भुगतान करता है)। अन्य मुद्राओं में नए चेकआउट को यह प्रदाता नहीं दिखाया जाता।"
     },
     "taxCategories": {
       "saas": "SaaS",
@@ -4785,7 +4799,12 @@
       "software-programming-services": "सॉफ़्टवेयर प्रोग्रामिंग सेवाएँ"
     },
     "paddleProductsReady": "Paddle पर उत्पाद तैयार",
-    "paddleProductsMissing": "उत्पाद अभी तैयार नहीं: Test connection चलाएँ"
+    "paddleProductsMissing": "उत्पाद अभी तैयार नहीं: Test connection चलाएँ",
+    "stripeProductsReady": "Stripe पर उत्पाद तैयार",
+    "stripeProductsMissing": "उत्पाद अभी तैयार नहीं: कनेक्शन जाँचें चलाएँ",
+    "stripeAccount": "{country} में खाता",
+    "stripeTaxOn": "Stripe Tax चालू",
+    "stripeTaxOff": "Stripe Tax बंद"
   },
   "operatorPrices": {
     "nav": "मूल्य",
@@ -6406,7 +6425,8 @@
       "auditRetention_one": "ऑडिट लॉग {count} महीने तक रखा जाता है",
       "auditRetention_other": "ऑडिट लॉग {count} महीने तक रखा जाता है",
       "switchInterval": "इसके बजाय {interval} भुगतान करें",
-      "taxNotePaddle": "भारत के बाहर के ग्राहकों के लिए हमारा पुनर्विक्रेता Paddle चेकआउट पर आपका स्थानीय VAT या सेल्स टैक्स जोड़ता है और इनवॉइस जारी करता है।"
+      "taxNotePaddle": "भारत के बाहर के ग्राहकों के लिए हमारा पुनर्विक्रेता Paddle चेकआउट पर आपका स्थानीय VAT या सेल्स टैक्स जोड़ता है और इनवॉइस जारी करता है।",
+      "taxNoteStripe": "{currency} में भुगतान भारत के बाहर जारी कार्ड से, बिना GST के होता है; इसका हमारा इनवॉइस इनवॉइस में है। जहाँ आपका देश कर लगाता है, वहाँ कर चेकआउट पर जुड़ता है और इनवॉइस पर दिखता है।"
     },
     "interval": {
       "label": "बिलिंग अवधि",
@@ -6489,7 +6509,8 @@
       "cancelConfirm": "सब्सक्रिप्शन रद्द करें",
       "cancelled": "सब्सक्रिप्शन रद्द कर दिया गया है। आपका प्लान भुगतान की गई अवधि के अंत तक बना रहेगा।",
       "paddle": "भारत के बाहर हमारे पुनर्विक्रेता Paddle द्वारा बिल किया जाता है: Paddle प्लान का नवीनीकरण करता है और आपके स्थानीय टैक्स सहित इनवॉइस जारी करता है।",
-      "updatePayment": "भुगतान विधि अपडेट करें"
+      "updatePayment": "भुगतान विधि अपडेट करें",
+      "stripe": "जिस कार्ड से आपने भुगतान किया, उसी से Stripe के ज़रिए नवीनीकरण। हर भुगतान का हमारा इनवॉइस इनवॉइस में है।"
     },
     "invoices": {
       "title": "इनवॉइस",
@@ -6517,7 +6538,8 @@
       "pdfLabel": "{number} को PDF के रूप में डाउनलोड करें",
       "downloadFailed": "PDF डाउनलोड नहीं हो सका। फिर से कोशिश करें।",
       "byPaddle": "Paddle द्वारा जारी",
-      "paddleTax": "स्थानीय टैक्स {amount}"
+      "paddleTax": "स्थानीय टैक्स {amount}",
+      "foreignTax": "{label}: {amount} (Stripe Tax द्वारा जोड़ा गया)"
     },
     "billing": {
       "title": "बिलिंग विवरण",
@@ -6612,7 +6634,8 @@
       "refusedLocated": "आपके बिलिंग विवरण या आपका कनेक्शन बताते हैं कि आप भारत में हैं, इसलिए इस प्लान का बिल भारत में रुपये में GST के साथ बनता है। हमने पूरा भुगतान वापस कर दिया है। बिलिंग विवरण में बिलिंग देश के रूप में भारत चुनें और फिर से भुगतान करें।",
       "renewalCard": "आपका सहेजा गया कार्ड भारत में जारी हुआ है, इसलिए यह प्लान {currency} में नवीनीकृत नहीं होता: भारत में इसका बिल रुपये में GST के साथ बनता है। बिलिंग विवरण में बिलिंग देश के रूप में भारत चुनें और अपना प्लान फिर से चुनें, या भारत के बाहर जारी कार्ड से नवीनीकरण को मंज़ूरी दें।"
     },
-    "changeNotePaddle": "प्लान बदलने से आपका Paddle सब्सक्रिप्शन तुरंत बदल जाता है; Paddle अंतर की राशि अगले नवीनीकरण के साथ लेता है या लौटाता है।"
+    "changeNotePaddle": "प्लान बदलने से आपका Paddle सब्सक्रिप्शन तुरंत बदल जाता है; Paddle अंतर की राशि अगले नवीनीकरण के साथ लेता है या लौटाता है।",
+    "changeNoteStripe": "उसी बिलिंग अवधि में प्लान बदलने से आपकी सदस्यता तुरंत बदल जाती है; अंतर अगले भुगतान में आता है। मासिक और वार्षिक के बीच बदलने से नई सदस्यता शुरू होती है।"
   },
   "signup": {
     "title": "साइन अप",

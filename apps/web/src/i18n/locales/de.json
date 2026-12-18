@@ -4697,7 +4697,20 @@
       "paddleNotificationSecretHint": "In Paddle unter Developer tools, Notifications: der geheime Schlüssel des Benachrichtigungsziels (pdl_ntfset_...). Er signiert die Webhooks. Wird verschlüsselt gespeichert.",
       "paddleTaxCategory": "Steuerkategorie der Produkte",
       "paddleTaxCategoryHint": "Die Steuerkategorie unserer Produkte Starter und Pro bei Paddle. SaaS passt; sie muss im Paddle-Konto aktiviert sein.",
-      "paddleDoneDescription": "Er bleibt deaktiviert, bis Sie ihn aktivieren. Tragen Sie in Paddle unter Developer tools, Notifications diese URL als URL des Benachrichtigungsziels ein (mit den Ereignissen transaction, subscription und adjustment) und führen Sie dann den Verbindungstest aus: Er legt bei Paddle auch die Produkte Starter und Pro an. Danach aktivieren."
+      "paddleDoneDescription": "Er bleibt deaktiviert, bis Sie ihn aktivieren. Tragen Sie in Paddle unter Developer tools, Notifications diese URL als URL des Benachrichtigungsziels ein (mit den Ereignissen transaction, subscription und adjustment) und führen Sie dann den Verbindungstest aus: Er legt bei Paddle auch die Produkte Starter und Pro an. Danach aktivieren.",
+      "stripeHint": "Für Kunden außerhalb Indiens: Stripe Checkout und Stripe Billing verlängern den Plan; wir bleiben der Verkäufer und stellen jede Rechnung aus (Stripe Tax kann die örtliche Steuer hinzufügen).",
+      "stripePublishableKey": "Veröffentlichbarer Schlüssel",
+      "stripePublishableKeyHint": "Aus dem Stripe-Dashboard, Entwickler, API-Schlüssel: der veröffentlichbare Schlüssel (öffentlich). pk_test_... ist der Testmodus, pk_live_... der Live-Modus.",
+      "stripePublishableKeyInvalid": "Ein veröffentlichbarer Stripe-Schlüssel beginnt mit pk_test_ oder pk_live_.",
+      "stripeTest": "Modus: Test (es fließt kein Geld).",
+      "stripeLive": "Modus: live (echte Zahlungen).",
+      "stripeSecretKey": "Geheimer Schlüssel",
+      "stripeSecretKeyHint": "Aus dem Stripe-Dashboard, Entwickler, API-Schlüssel: der geheime Schlüssel (sk_...) desselben Modus oder ein eingeschränkter Schlüssel (rk_...) mit Schreibzugriff auf Checkout Sessions, Products, Subscriptions und Refunds und Lesezugriff auf Invoices und Charges. Verschlüsselt gespeichert; nur die letzten 4 Zeichen werden je wieder angezeigt.",
+      "stripeSigningSecret": "Signaturgeheimnis",
+      "stripeSigningSecretHint": "Aus dem Stripe-Dashboard, Entwickler, Webhooks: das Signaturgeheimnis des Endpunkts (whsec_...). Es signiert die Webhooks. Verschlüsselt gespeichert.",
+      "stripeTax": "Stripe Tax: die Steuer des Landes des Kunden hinzufügen",
+      "stripeTaxHint": "Aus: unser Preis ist alles, was der Kunde zahlt. An: Stripe fügt die örtliche Umsatzsteuer hinzu, wo das Stripe-Konto dafür registriert ist, und unsere Rechnung weist sie aus. Mit Stripe sind wir der Verkäufer: Registrierung und Steuererklärungen im Ausland bleiben unsere Sache (zuerst den Steuerberater fragen).",
+      "stripeDoneDescription": "Er ist deaktiviert, bis Sie ihn aktivieren. Fügen Sie im Stripe-Dashboard unter Entwickler, Webhooks diese URL als Endpunkt hinzu (Ereignisse: checkout.session.*, invoice.*, customer.subscription.*, refund.*, charge.refunded) und führen Sie dann den Verbindungstest aus: Er legt bei Stripe auch die Produkte Starter und Pro an. Schalten Sie die eigenen Rechnungs- und Beleg-E-Mails von Stripe aus (Einstellungen, Kunden-E-Mails; Billing, Abonnements und E-Mails): unsere Rechnung ist die einzige. Dann aktivieren."
     },
     "keysDialog": {
       "title": "Schlüssel von {name} ändern",
@@ -4776,7 +4789,8 @@
       "add": "Hinzufügen",
       "required": "Wählen Sie mindestens eine Währung.",
       "hintPaddle": "Paddle verkauft an Kunden außerhalb Indiens in vielen Währungen, nie in INR (ein Kunde in Indien zahlt unsere Rechnung mit GST). Neue Zahlungen in anderen Währungen bieten diesen Anbieter nicht an.",
-      "notTaken": "{provider} akzeptiert {currency} nicht."
+      "notTaken": "{provider} akzeptiert {currency} nicht.",
+      "hintStripe": "Stripe nimmt Zahlungen von Kunden außerhalb Indiens in diesen Währungen an, nie INR (ein Kunde in Indien zahlt INR mit GST über Razorpay, Cashfree oder PayU). Neuen Bezahlvorgängen in anderen Währungen wird dieser Anbieter nicht angeboten."
     },
     "taxCategories": {
       "saas": "SaaS",
@@ -4785,7 +4799,12 @@
       "software-programming-services": "Softwareentwicklungsleistungen"
     },
     "paddleProductsReady": "Produkte bei Paddle angelegt",
-    "paddleProductsMissing": "Produkte noch nicht angelegt: Verbindungstest ausführen"
+    "paddleProductsMissing": "Produkte noch nicht angelegt: Verbindungstest ausführen",
+    "stripeProductsReady": "Produkte bei Stripe angelegt",
+    "stripeProductsMissing": "Produkte noch nicht angelegt: Verbindungstest ausführen",
+    "stripeAccount": "Konto in {country}",
+    "stripeTaxOn": "Stripe Tax an",
+    "stripeTaxOff": "Stripe Tax aus"
   },
   "operatorPrices": {
     "nav": "Preise",
@@ -6406,7 +6425,8 @@
       "auditRetention_one": "Audit-Protokoll {count} Monat lang aufbewahrt",
       "auditRetention_other": "Audit-Protokoll {count} Monate lang aufbewahrt",
       "switchInterval": "Stattdessen {interval} zahlen",
-      "taxNotePaddle": "Paddle, unser Wiederverkäufer für Kunden außerhalb Indiens, berechnet beim Bezahlen Ihre örtliche Umsatzsteuer und stellt die Rechnung aus."
+      "taxNotePaddle": "Paddle, unser Wiederverkäufer für Kunden außerhalb Indiens, berechnet beim Bezahlen Ihre örtliche Umsatzsteuer und stellt die Rechnung aus.",
+      "taxNoteStripe": "Eine Zahlung in {currency} erfolgt mit einer außerhalb Indiens ausgegebenen Karte, ohne GST; unsere Rechnung dafür finden Sie unter Rechnungen. Wo Ihr Land sie besteuert, wird die Steuer beim Bezahlen hinzugefügt und auf der Rechnung ausgewiesen."
     },
     "interval": {
       "label": "Abrechnungszeitraum",
@@ -6489,7 +6509,8 @@
       "cancelConfirm": "Abonnement kündigen",
       "cancelled": "Das Abonnement ist gekündigt. Ihr Tarif bleibt bis zum Ende des bezahlten Zeitraums bestehen.",
       "paddle": "Abgerechnet von Paddle, unserem Wiederverkäufer außerhalb Indiens: Paddle verlängert den Tarif und stellt die Rechnungen mit Ihrer örtlichen Steuer aus.",
-      "updatePayment": "Zahlungsmethode aktualisieren"
+      "updatePayment": "Zahlungsmethode aktualisieren",
+      "stripe": "Über Stripe mit der Karte verlängert, mit der Sie bezahlt haben. Unsere Rechnung für jede Zahlung finden Sie unter Rechnungen."
     },
     "invoices": {
       "title": "Rechnungen",
@@ -6517,7 +6538,8 @@
       "pdfLabel": "{number} als PDF herunterladen",
       "downloadFailed": "Das PDF konnte nicht heruntergeladen werden. Versuchen Sie es erneut.",
       "byPaddle": "Ausgestellt von Paddle",
-      "paddleTax": "Örtliche Steuer {amount}"
+      "paddleTax": "Örtliche Steuer {amount}",
+      "foreignTax": "{label}: {amount} (von Stripe Tax hinzugefügt)"
     },
     "billing": {
       "title": "Rechnungsdaten",
@@ -6612,7 +6634,8 @@
       "refusedLocated": "Ihre Rechnungsdaten oder Ihre Verbindung verorten Sie in Indien, daher wird dieser Tarif in Indien in Rupien mit GST abgerechnet. Wir haben die Zahlung vollständig erstattet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und zahlen Sie erneut.",
       "renewalCard": "Ihre gespeicherte Karte wurde in Indien ausgestellt, daher verlängert sich dieser Tarif nicht in {currency}: In Indien wird er in Rupien mit GST abgerechnet. Wählen Sie Indien als Rechnungsland in den Rechnungsdaten und wählen Sie Ihren Tarif erneut, oder genehmigen Sie die Verlängerung mit einer außerhalb Indiens ausgestellten Karte."
     },
-    "changeNotePaddle": "Ein Tarifwechsel ändert Ihr Paddle-Abonnement sofort; Paddle berechnet oder erstattet die Differenz mit der nächsten Verlängerung."
+    "changeNotePaddle": "Ein Tarifwechsel ändert Ihr Paddle-Abonnement sofort; Paddle berechnet oder erstattet die Differenz mit der nächsten Verlängerung.",
+    "changeNoteStripe": "Ein Planwechsel im selben Abrechnungszeitraum ändert Ihr Abonnement sofort; die Differenz steht auf der nächsten Zahlung. Ein Wechsel zwischen monatlich und jährlich startet ein neues Abonnement."
   },
   "signup": {
     "title": "Registrieren",

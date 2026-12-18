@@ -52,7 +52,7 @@ import { routes } from '@/lib/routes';
 
 const CARD_PLANS: readonly string[] = ['starter', 'pro'];
 /** The real providers (our prices, intervals, the provider's checkout, invoices); not the fake one or none. */
-const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu', 'paddle'];
+const ONLINE: readonly string[] = ['razorpay', 'cashfree', 'payu', 'paddle', 'stripe'];
 
 /**
  * The payment provider before the payment page (0.8.0, ED-88): the choice where several are offered (the first
@@ -488,6 +488,11 @@ function SummaryCard({ plan }: { plan: OrganisationPlan }) {
                 <p className="text-sm text-muted" data-testid="plan-merchant-of-record">
                   {t('plan.subscription.paddle')}
                 </p>
+              ) : sub.renewed_by === 'stripe' ? (
+                // ED-99: Stripe renews the plan; we are the seller, so every payment has OUR invoice below
+                <p className="text-sm text-muted" data-testid="plan-renewed-by">
+                  {t('plan.subscription.stripe')}
+                </p>
               ) : null}
             </div>
           ) : invoiced ? (
@@ -853,6 +858,15 @@ function InvoiceList() {
                         }),
                       ]
                     : [t('plan.invoices.noTax')];
+            // ED-99: the tax of the customer's country Stripe Tax added, on top of our invoice's total
+            if (invoice.foreign_tax) {
+              tax.push(
+                t('plan.invoices.foreignTax', {
+                  label: invoice.foreign_tax.label,
+                  amount: formatPrice(invoice.foreign_tax.amount, invoice.currency, locale),
+                }),
+              );
+            }
             return (
               <tr
                 key={invoice.id}
@@ -1026,7 +1040,13 @@ function Offers({ plan }: { plan: OrganisationPlan }) {
       {razorpay && plan.checkout_available ? <TaxNote plan={plan} /> : null}
       {razorpay && sub && sub.payment_state !== 'cancelled' && plan.checkout_available ? (
         <p className="text-sm text-muted" data-testid="plan-change-note">
-          {t(sub?.merchant_of_record === 'paddle' ? 'plan.changeNotePaddle' : 'plan.changeNote')}
+          {t(
+            sub?.merchant_of_record === 'paddle'
+              ? 'plan.changeNotePaddle'
+              : sub?.renewed_by === 'stripe'
+                ? 'plan.changeNoteStripe'
+                : 'plan.changeNote',
+          )}
         </p>
       ) : null}
       {bothIntervals && plan.checkout_available ? (
@@ -1284,6 +1304,9 @@ function TaxNote({ plan }: { plan: OrganisationPlan }) {
   const abroad = !!plan.paying_country && plan.paying_country !== 'IN';
   // ED-89: Paddle (the Merchant of Record, preselected outside India) adds the local tax and invoices
   const paddle = plan.payment_providers[0]?.kind === 'paddle';
+  // ED-99: Stripe alone (we sell): a payment from abroad, our invoice, any local tax Stripe adds shown on it
+  const stripe =
+    plan.payment_providers.length > 0 && plan.payment_providers.every((p) => p.kind === 'stripe');
   return (
     <p
       className="text-sm text-muted"
@@ -1299,6 +1322,8 @@ function TaxNote({ plan }: { plan: OrganisationPlan }) {
       {!gst && plan.currency ? (
         paddle ? (
           <> {t('plan.offer.taxNotePaddle')}</>
+        ) : stripe ? (
+          <> {t('plan.offer.taxNoteStripe', { currency: plan.currency })}</>
         ) : (
           <> {t('plan.offer.taxNoteAbroad', { currency: plan.currency })}</>
         )

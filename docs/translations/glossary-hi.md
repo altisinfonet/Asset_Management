@@ -12,7 +12,7 @@ speaker reviews it. How the files work: [translations.md](../engineering/transla
 - Plain, clear business Hindi as Indian software uses it, not literary Hindi. Where Indian users know the English word
   better, it is **transliterated** (डैशबोर्ड, सेटिंग्स, लॉग, रिपोर्ट) or kept in Latin letters (QR, API, CSV, PDF,
   GST, GSTIN, UPI, SAC, URL, ID, 2FA, e-mail addresses).
-- **Asset Tracker** is a name and stays in Latin letters, as do the names of payment providers (Razorpay, Cashfree,
+- **Trackora** is a name and stays in Latin letters, as do the names of payment providers (Razorpay, Cashfree,
   Stripe, Paddle), Snipe-IT and other products.
 - Digits stay Western (0-9); dates and amounts come formatted by the regional format, never by the translation.
 - Every `{placeholder}` stays exactly as in English; Hindi word order (verb last) may move it.

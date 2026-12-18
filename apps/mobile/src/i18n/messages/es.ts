@@ -114,7 +114,7 @@ export const es: Catalogue = {
     },
     updateRequired: {
       title: 'Actualización necesaria',
-      body: 'El servidor de su organización necesita una versión más reciente de Asset Tracker.',
+      body: 'El servidor de su organización necesita una versión más reciente de Trackora.',
       needed:
         'Este teléfono tiene la versión {appVersion}. El servidor necesita la versión {minVersion} o posterior.',
       neededNoMinimum: 'Este teléfono tiene la versión {appVersion}, que el servidor ya no acepta.',
@@ -151,10 +151,10 @@ export const es: Catalogue = {
       title: 'Notificaciones en este teléfono',
       explain:
         'Reciba una notificación en este teléfono de lo que requiere su atención pronto: un activo prestado a usted, un préstamo que vence o está vencido, un archivo bloqueado. Elija cuáles en Configuración de notificaciones en la web (la columna Teléfono). Desactivado hasta que lo active; entonces el teléfono pide su permiso.',
-      channel: 'Asset Tracker',
+      channel: 'Trackora',
       on: 'Activado. Puede desactivarlo aquí en cualquier momento.',
       denied:
-        'Las notificaciones de Asset Tracker están bloqueadas en la configuración de este teléfono. Permítalas allí y vuelva a activar esta opción.',
+        'Las notificaciones de Trackora están bloqueadas en la configuración de este teléfono. Permítalas allí y vuelva a activar esta opción.',
       failed: 'No pudimos activar las notificaciones. Compruebe la conexión e inténtelo de nuevo.',
       unsupported: {
         expoGo:
@@ -223,7 +223,7 @@ export const es: Catalogue = {
       },
       help: {
         title: 'Ayuda y soporte',
-        contactTeam: 'Contactar con el equipo de Asset Tracker',
+        contactTeam: 'Contactar con el equipo de Trackora',
         askAdministrator: 'Consulte al administrador de su organización',
         openHint: 'Abre Ayuda y soporte',
         openBrowserHint: 'Abre la página de soporte en el navegador',
@@ -421,7 +421,7 @@ export const es: Catalogue = {
   help: {
     title: 'Ayuda y soporte',
     intro:
-      'Preguntas, algo que no funciona o facturación: escriba al equipo de Asset Tracker. Respondemos por correo electrónico.',
+      'Preguntas, algo que no funciona o facturación: escriba al equipo de Trackora. Respondemos por correo electrónico.',
     guides: {
       title: 'Guías',
       subtitle: 'Ayuda paso a paso en nuestro sitio web',
@@ -769,7 +769,7 @@ export const es: Catalogue = {
       },
       labelNotCreatable: {
         title: 'Esta etiqueta no puede crear un activo nuevo',
-        body: 'Es una etiqueta de Asset Tracker y su código lo genera el servidor para un único activo. Cree el activo en la aplicación web e imprima una etiqueta nueva, o escanee el código de barras del propio equipo.',
+        body: 'Es una etiqueta de Trackora y su código lo genera el servidor para un único activo. Cree el activo en la aplicación web e imprima una etiqueta nueva, o escanee el código de barras del propio equipo.',
       },
       photo: {
         rejected: 'La comprobación de archivos rechazó la foto.',
@@ -1191,7 +1191,7 @@ export const es: Catalogue = {
     },
     camera: {
       permissionTitle: 'Se necesita acceso a la cámara',
-      permissionBody: 'Para fotografiar el activo, permita que Asset Tracker use la cámara.',
+      permissionBody: 'Para fotografiar el activo, permita que Trackora use la cámara.',
       allow: 'Permitir cámara',
       failed: 'No se pudo tomar la foto. Vuelva a intentarlo.',
     },

@@ -18,7 +18,7 @@ export const operatorMessages = {
     sessionEnded: 'Your operator session ended. Sign in again to continue.',
     login: {
       title: 'Operator console',
-      description: 'For Asset Tracker staff. Sign in with your operator account and authenticator.',
+      description: 'For Trackora staff. Sign in with your operator account and authenticator.',
       email: 'Email',
       password: 'Password',
       code: 'Authenticator code',

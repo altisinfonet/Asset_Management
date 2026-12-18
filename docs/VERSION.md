@@ -94,6 +94,17 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Changed
 
+- **The product name is Trackora** (founder decision 2026-12-18, the client's final choice; ED-100, AUDIT B.133): the
+  web app (titles, logo text, every text in six languages), the phone app (`app.json` `name`, iOS and Android display
+  names, permission texts, launch screen), mails (subject, text, footer, the default sender `MAIL_FROM`), invoices,
+  credit notes and label PDFs, the App Review demo organisation and its sheet, the checkout's merchant name, the
+  authenticator issuer (`TOTP_ISSUER` default), push notifications, the webhook `User-Agent` (`Trackora-Webhooks/1`)
+  and the Snipe-IT importer's, the recovery codes file (`trackora-recovery-codes.txt`), the website and docs site
+  defaults (`productName`; the guides and the contract are now written with Trackora), the contract's `info.title` and
+  the Postman collection's name. Still configurable where it was: `NEXT_PUBLIC_SITE_PRODUCT_NAME`,
+  `NEXT_PUBLIC_DOCS_PRODUCT_NAME`, `TOTP_ISSUER`, `MAIL_FROM`. Internal names unchanged (`@assettracker/*`, folders,
+  databases and roles, variables, images, cookies, the bundle identifier `app.assettracker.mobile`). The earlier
+  draft spelling "Trackrova" is gone.
 - The adapter interface's `merchantOfRecord` is now `externalBilling` (Paddle and Stripe); the subscription answers
   `renewed_by` (`paddle`, `stripe` or null) next to `merchant_of_record` (Paddle only).
 

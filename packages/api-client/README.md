@@ -1,6 +1,6 @@
 # @assettracker/api-client
 
-A typed TypeScript client for the Asset Tracker REST API. Every path, parameter, request body and answer is checked
+A typed TypeScript client for the Trackora REST API. Every path, parameter, request body and answer is checked
 by the compiler against the API contract (OpenAPI 3.1), because the types are generated from it. The web app and the
 mobile app use this same client.
 

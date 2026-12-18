@@ -11,7 +11,7 @@ import { type Translator, resolveLocale, translator } from './i18n.js';
  * All text comes from the locale catalogue (`i18n.ts`). Every interpolated value is HTML-escaped in
  * the HTML part; links are only accepted as http(s) URLs.
  */
-export const PRODUCT_NAME = 'Asset Tracker';
+export const PRODUCT_NAME = 'Trackora';
 
 const httpUrl = z
   .url()

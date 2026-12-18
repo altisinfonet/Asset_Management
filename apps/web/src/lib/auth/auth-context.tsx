@@ -37,7 +37,7 @@ export type AuthState =
    */
   | { status: 'tenant_inactive' }
   /**
-   * A support session of the Asset Tracker team ended (`401 support-session-ended`, ED-82): its time ran
+   * A support session of the Trackora team ended (`401 support-session-ended`, ED-82): its time ran
    * out, it was ended, or the organisation revoked support access. A full page that leads back to the
    * operator console, never the tenant sign-in (the operator has no login in the organisation).
    */

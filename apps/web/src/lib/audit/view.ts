@@ -34,7 +34,7 @@ const ACTOR_TYPES: readonly AuditActorType[] = [
   'api_key',
   'integration',
   'system',
-  // ED-82: the support sessions of the Asset Tracker team
+  // ED-82: the support sessions of the Trackora team
   'support',
 ];
 

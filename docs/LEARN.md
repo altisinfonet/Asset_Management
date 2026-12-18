@@ -1,4 +1,4 @@
-# Learn: the ideas and technologies behind Asset Tracker
+# Learn: the ideas and technologies behind Trackora
 
 This guide explains, in plain words, the new ideas and tools we bring into the product. Each lesson says **what it is**,
 **why we need it**, **how it works in our product**, gives **a simple example**, and says **where to look** in the
@@ -497,7 +497,7 @@ attack), and we refuse. The cookie works once and for 10 minutes.
 old ID token cannot be replayed.
 
 **The ID token.** A small signed document (a *JWT*) from Google that says: "this is user number 1234 (`sub`), their
-email is ana@school.org, the email is verified, this was issued for Asset Tracker (`aud`), at this time, valid until
+email is ana@school.org, the email is verified, this was issued for Trackora (`aud`), at this time, valid until
 then (`exp`)". We check every line: who issued it (`iss`), that it is for us, that it is not expired, that the nonce is
 ours, and above all **the signature**.
 
@@ -517,7 +517,7 @@ change.
 
 **Why our two-step verification is still asked.** Google or Microsoft replaces only the *password* step. If your login
 has two-step verification turned on with us, we still ask for its code. We cannot see whether Google asked for a second
-factor, and an attacker who got into the Google account should not get into Asset Tracker too.
+factor, and an attacker who got into the Google account should not get into Trackora too.
 
 **What we keep.** Only "this login is linked to Google account number 1234", the email at that time and how the link
 was made. We never keep Google's or Microsoft's tokens.

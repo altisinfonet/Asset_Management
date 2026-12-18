@@ -1,7 +1,7 @@
 {
   "info": {
     "_postman_id": "751a7c2e-ca6b-4400-a2d2-e5de6c35802b",
-    "name": "Asset Tracker API",
+    "name": "Trackora API",
     "description": "Generated from docs/engineering/openapi.yaml (contract 1.0.0-m3) by docs/engineering/tools/gen-dev-docs.mjs. Do not edit: regenerate.\n\nSet the collection variables `baseUrl` (for example https://your-organisation.example.com, no trailing slash) and `apiKey` (an API key, `<prefix>.<secret>`). Requests marked \"Browser sessions only\" need the session cookie and `csrfToken` instead; the rest use the key.\n\nEach change request gets a fresh `Idempotency-Key` (`{{$guid}}`). Updates and deletes need `If-Match`: copy the `ETag` header of the GET into the `etag` variable. Example bodies are made up: replace the ids with ids of your own records.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -1653,7 +1653,7 @@
                 "capabilities"
               ]
             },
-            "description": "What the mobile app checks before it stores a server URL (M3-MOB-03): that this is an Asset Tracker API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.",
+            "description": "What the mobile app checks before it stores a server URL (M3-MOB-03): that this is a Trackora API v1, the oldest app version it serves, and how the mobile sign-in works. No credential needed; no tenant data.",
             "auth": {
               "type": "noauth"
             }
@@ -9067,7 +9067,7 @@
             "description": "Edit a record (RFC 7396 merge). `status` may move to `in_progress` or `cancelled`; cancelling restores the asset status. The asset cannot change. Closed records stay editable except for their status. Requires permission `repair:manage`.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"kind\": \"repair\",\n  \"title\": \"Asset Tracker\"\n}",
+              "raw": "{\n  \"kind\": \"repair\",\n  \"title\": \"Trackora\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -12285,7 +12285,7 @@
                 "support-access"
               ]
             },
-            "description": "Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Asset Tracker team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.\n\nRequires permission `organisation:manage`."
+            "description": "Settings > Support access (ED-82): the grant in force, the latest grants and the latest support sessions (who from the Trackora team looked in, when, why, until when). What each session did is `GET /v1/settings/support-access/sessions/{id}/activity`. A support session itself never reaches this.\n\nRequires permission `organisation:manage`."
           },
           "response": []
         },
@@ -12317,7 +12317,7 @@
                 "support-access"
               ]
             },
-            "description": "Lets the Asset Tracker team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).\n\nRequires permission `organisation:manage`.",
+            "description": "Lets the Trackora team start support sessions in this organisation for `duration` (1 hour, 24 hours by default, or 7 days) at `level` (`read_only` by default; `allow_changes` only when chosen), with an optional note or ticket reference. A grant already in force is replaced (its sessions end). Without a grant no operator can look in. Audited (`support.access.granted`). Only an organisation-wide Administrator (`organisation:manage`) signed in to the web app (a browser session); never an API key, the phone app's sign-in nor a support session (`403`, since 0.8.2).\n\nRequires permission `organisation:manage`.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"duration\": \"24h\",\n  \"level\": \"read_only\",\n  \"note\": \"HD-2291: labels print blank\"\n}",
@@ -16302,7 +16302,7 @@
     },
     {
       "name": "Support",
-      "description": "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Asset Tracker team look into your data is Settings > Support access (tag Organisation, ED-82).",
+      "description": "Help and support (M6-TOPS-06, ED-83): Contact support from the app. Letting the Trackora team look into your data is Settings > Support access (tag Organisation, ED-82).",
       "item": [
         {
           "id": "8759e4df-cb8d-453f-a30d-f0c20aab6270",
@@ -16337,7 +16337,7 @@
                 "requests"
               ]
             },
-            "description": "Sends a message to the Asset Tracker support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation (\"We received your message SR-...; we reply by email\"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).",
+            "description": "Sends a message to the Trackora support team (Help and support, ED-83). Stored in the organisation and audited (`support.request.created`: the reference, the category and the length of the message), then mailed through the outbox to the support address with the reference, the organisation (name, slug, id), the person (name, email, roles), the plan, the app version, the user agent, the category and the message; the person gets a confirmation (\"We received your message SR-...; we reply by email\"). Never secrets: no session, token, key or IP address. A signed-in person only (browser session or the phone app), never an API key nor a support session. At most `SUPPORT_REQUESTS_PER_HOUR` (5) messages per person an hour (`429 too-many-requests` with `Retry-After`). If support needs to look into your data they ask an Administrator to grant support access (`POST /v1/settings/support-access`).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"category\": \"problem\",\n  \"message\": \"Labels print blank on our Brother QL-820 since this morning.\",\n  \"app_version\": \"0.6.7\"\n}",

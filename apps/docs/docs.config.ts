@@ -5,16 +5,17 @@
  *
  * Build-time overrides (each optional; an empty value keeps the default):
  *
- *   NEXT_PUBLIC_DOCS_URL           docsUrl        this site's own address, e.g. "https://docs.trackrova.com" (canonical
+ *   NEXT_PUBLIC_DOCS_URL           docsUrl        this site's own address, e.g. "https://docs.trackora.com" (canonical
  *                                                 URLs, sitemap.xml, robots.txt, Open Graph); no trailing slash
- *   NEXT_PUBLIC_DOCS_PRODUCT_NAME  productName    e.g. "Trackrova" (replaces "Asset Tracker" in the guides too)
- *   NEXT_PUBLIC_DOCS_SITE_URL      siteUrl        the public website, e.g. "https://trackrova.com" (header and footer)
- *   NEXT_PUBLIC_DOCS_APP_URL       appUrl         the web app, e.g. "https://app.trackrova.com" (Sign in)
+ *   NEXT_PUBLIC_DOCS_PRODUCT_NAME  productName    default "Trackora" (decided 2026-12-18, ED-100); another name replaces "Trackora"
+ *                                                 in the guides and the API reference too
+ *   NEXT_PUBLIC_DOCS_SITE_URL      siteUrl        the public website, e.g. "https://trackora.com" (header and footer)
+ *   NEXT_PUBLIC_DOCS_APP_URL       appUrl         the web app, e.g. "https://app.trackora.com" (Sign in)
  *   NEXT_PUBLIC_DOCS_API_URL       apiUrl         the API's base URL the API reference shows as its server, e.g.
- *                                                 "https://app.trackrova.com" (empty: the contract's own server)
+ *                                                 "https://app.trackora.com" (empty: the contract's own server)
  *   NEXT_PUBLIC_DOCS_SUPPORT_EMAIL supportEmail   the support mailbox
  *
- * Example: `NEXT_PUBLIC_DOCS_URL=https://docs.trackrova.com pnpm --filter @assettracker/docs build`.
+ * Example: `NEXT_PUBLIC_DOCS_URL=https://docs.trackora.com pnpm --filter @assettracker/docs build`.
  */
 
 export interface DocsConfig {
@@ -33,9 +34,9 @@ export interface DocsConfig {
   ogImage: string;
 }
 
-/** The defaults: placeholders until the founder decides the name and the domain (F-25). */
+/** The defaults: the product name Trackora (ED-100); the addresses are placeholders until the domain is decided (F-25). */
 export const DEFAULT_DOCS_CONFIG: DocsConfig = {
-  productName: 'Asset Tracker',
+  productName: 'Trackora',
   docsUrl: 'https://docs.assettrack.com',
   siteUrl: 'https://assettrack.com',
   appUrl: 'http://localhost:3001',

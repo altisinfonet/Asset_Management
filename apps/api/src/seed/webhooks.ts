@@ -211,7 +211,7 @@ export async function ensureDemoWebhooks(
         const assetId = assets[pick++ % assets.length]!.id;
         const data =
           d.event === 'ping'
-            ? { message: 'This is a test event from Asset Tracker.' }
+            ? { message: 'This is a test event from Trackora.' }
             : await representationOf(
                 trx,
                 d.event === 'license.expiring' && license

@@ -102,7 +102,7 @@ export async function newOperatorBrowser(
       {
         passwords: app.get(PasswordService),
         secretBox: testPorts.secretBox,
-        totpIssuer: 'Asset Tracker',
+        totpIssuer: 'Trackora',
       },
       { email: `${label}-${uniq()}@operators.example`, displayName: `Operator ${label} ${uniq()}` },
     ),

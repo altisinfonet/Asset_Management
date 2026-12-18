@@ -1,4 +1,4 @@
-# Getting started: run, rebuild and test Asset Tracker
+# Getting started: run, rebuild and test Trackora
 
 A practical guide to starting the whole stack on your machine, rebuilding after changes, and
 running the checks. For deeper reference (environment variables, recipes, every e2e mode) see

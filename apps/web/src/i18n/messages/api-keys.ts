@@ -6,7 +6,7 @@ export const apiKeysMessages = {
   apiKeys: {
     title: 'API keys',
     description:
-      'An API key lets a script or another system use Asset Tracker for you. It can only do what you allow, and never more than its owner can do.',
+      'An API key lets a script or another system use Trackora for you. It can only do what you allow, and never more than its owner can do.',
     create: 'Create API key',
     tableLabel: 'API keys',
     cardsLabel: 'API keys',

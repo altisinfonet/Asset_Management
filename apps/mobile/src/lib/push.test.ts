@@ -101,9 +101,9 @@ describe('turning phone notifications on', () => {
     expect(await pushState(native, api)).toEqual({ status: 'off' });
     expect(native.requestPermission).not.toHaveBeenCalled();
 
-    expect(await enablePush(native, api, store, 'Asset Tracker')).toEqual({ status: 'on' });
+    expect(await enablePush(native, api, store, 'Trackora')).toEqual({ status: 'on' });
     expect(calls).toEqual(['getPermission', 'requestPermission', 'ensureChannel', 'getToken']);
-    expect(native.ensureChannel).toHaveBeenCalledWith('Asset Tracker');
+    expect(native.ensureChannel).toHaveBeenCalledWith('Trackora');
     expect(native.getToken).toHaveBeenCalledWith(native.projectId);
     expect(api.registered()).toEqual({ token, platform: 'android' });
     expect(await pushWanted(store)).toBe(true);

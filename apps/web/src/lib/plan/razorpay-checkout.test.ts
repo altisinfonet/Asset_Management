@@ -23,7 +23,7 @@ const CHECKOUT: ProviderCheckout = {
   subscription_id: 'sub_0193c1a01a2b7c3d8e4f5a6b7c8d9e02',
   plan: 'starter',
   interval: 'monthly',
-  name: 'Asset Tracker',
+  name: 'Trackora',
   description: 'Starter plan, monthly',
   prefill: { name: 'Alice Admin', email: null, contact: '+919000090000' },
   notes: {
@@ -109,7 +109,7 @@ describe('razorpayOpener', () => {
       recurring: '1',
       amount: 412882,
       currency: 'INR',
-      name: 'Asset Tracker',
+      name: 'Trackora',
       description: 'Starter plan, monthly',
       // a null prefill is left out
       prefill: { name: 'Alice Admin', contact: '+919000090000' },

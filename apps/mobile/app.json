@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Asset Tracker",
+    "name": "Trackora",
     "slug": "assettracker",
     "version": "0.8.6",
     "orientation": "portrait",
@@ -44,7 +44,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Asset Tracker uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
+          "cameraPermission": "Trackora uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -52,8 +52,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Asset Tracker lets you choose photos from your library to attach to a check-out, check-in, repair or new asset. Only the photos you choose are uploaded.",
-          "cameraPermission": "Asset Tracker uses the camera to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
+          "photosPermission": "Trackora lets you choose photos from your library to attach to a check-out, check-in, repair or new asset. Only the photos you choose are uploaded.",
+          "cameraPermission": "Trackora uses the camera to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false
         }
       ],

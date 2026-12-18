@@ -1,6 +1,6 @@
 # What's new
 
-What changed in Asset Tracker, release by release, in plain words. Newest first. Changes for developers (the API) are
+What changed in Trackora (called Asset Tracker until 0.8.6), release by release, in plain words. Newest first. Changes for developers (the API) are
 in the [API changelog](../developers/changelog.md).
 
 <!-- docs-site:hide:start -->
@@ -14,6 +14,10 @@ add an entry for every release a customer can see; the engineering history stays
 
 ## 0.8.7 (not released yet)
 
+- **Asset Tracker is now Trackora.** The product has its final name. The web app, the phone app (the name under its
+  icon), emails, invoices and credit notes, labels, the website and these guides say Trackora, in every language.
+  Nothing else changes: your sign-in, your data, your addresses and your API keys stay the same. An authenticator app
+  keeps the old name on the entry you already added (you can rename it there); a new entry says Trackora.
 - **Sign in with Google or Microsoft.** When the service has them switched on, the sign-in page has **Sign in with
   Google** and **Sign in with Microsoft**, and the sign-up page **Sign up with Google** and **Sign up with Microsoft**.
   Your email is then confirmed by Google or Microsoft, so signing up sends no email; you still choose a password and

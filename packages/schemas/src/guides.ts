@@ -31,7 +31,7 @@ export const GUIDES: readonly GuideLink[] = [
   { slug: '16-reports', title: 'Reports, the dashboard and book value' },
   { slug: '17-audit-log', title: 'The audit log' },
   { slug: '18-webhooks', title: 'Webhooks: tell another system when something changes' },
-  { slug: '19-api-keys', title: 'API keys: let a script or another system use Asset Tracker' },
+  { slug: '19-api-keys', title: 'API keys: let a script or another system use Trackora' },
   { slug: '20-use-the-api', title: 'Connect a script or another system (the API)' },
   { slug: '21-plans-and-billing', title: 'Plans and billing' },
   { slug: '22-sign-up', title: 'Sign up and create your organisation' },

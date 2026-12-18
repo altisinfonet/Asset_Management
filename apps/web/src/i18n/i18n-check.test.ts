@@ -21,7 +21,7 @@ function run(args: string[]): { code: number; out: string } {
 }
 
 const english = {
-  app: { name: 'Asset Tracker', greeting: 'Hello {name}' },
+  app: { name: 'Trackora', greeting: 'Hello {name}' },
   table: { selected_one: '1 row selected', selected_other: '{count} rows selected' },
 };
 
@@ -34,12 +34,12 @@ describe('the translation check (ED-87)', () => {
 
   it('accepts a complete translation, nested or flat', () => {
     const nested = {
-      app: { name: 'Asset Tracker', greeting: 'Hallo {name}' },
+      app: { name: 'Trackora', greeting: 'Hallo {name}' },
       table: { selected_one: '1 Zeile', selected_other: '{count} Zeilen' },
     };
     expect(checkCatalogue(english, nested, 'de')).toEqual([]);
     const flat = {
-      'app.name': 'Asset Tracker',
+      'app.name': 'Trackora',
       'app.greeting': 'Hallo {name}',
       'table.selected_one': '1 Zeile',
       'table.selected_other': '{count} Zeilen',

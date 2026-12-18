@@ -1,6 +1,6 @@
 # People and logins
 
-The Asset Tracker keeps two lists that look alike: **People** and **Users**. This guide explains the difference in plain
+Trackora keeps two lists that look alike: **People** and **Users**. This guide explains the difference in plain
 words, and shows when and how to **link** a person to a login, or **unlink** them.
 
 **Who can do this:** Administrators (the people who manage users).
@@ -12,7 +12,7 @@ words, and shows when and how to **link** a person to a login, or **unlink** the
 | -------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
 | What it is     | **Who holds things.** A record of a human being.                                           | **Who signs in.** An account with an email address and a password. |
 | Where          | **People** in the menu                                                                     | **Settings**, **Users and roles**                                   |
-| Who is in it   | Staff, students, contractors, visitors: anybody who can be handed a device                 | Only the people who use the Asset Tracker itself                    |
+| Who is in it   | Staff, students, contractors, visitors: anybody who can be handed a device                 | Only the people who use Trackora itself                    |
 | What it holds  | Name, email, number, department, home location, the devices in their hands, their history | A role (what they may do), two-step verification, sign-in history   |
 | Needs a login? | No. Most students are only ever in People.                                                 | Yes, by definition                                                  |
 

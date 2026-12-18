@@ -12,7 +12,7 @@ here is a change in every file (`apps/web/src/i18n/locales/es.json`, `apps/mobil
 - **Usted** throughout ("Elija", "Puede", "su organización"); buttons and menu items in the **infinitive**
   ("Guardar", "Cancelar", "Prestar"), as in Microsoft's and Google's Spanish products.
 - Sentence case for titles ("Plan y facturación", not "Plan Y Facturación").
-- "Asset Tracker" is never translated; product names (Snipe-IT, Razorpay, Stripe, Paddle, PayPal, Google, Microsoft),
+- "Trackora" is never translated; product names (Snipe-IT, Razorpay, Stripe, Paddle, PayPal, Google, Microsoft),
   standard codes (GST, GSTIN, CGST, SGST, IGST, SAC, LUT, CSV, XLSX, PDF, QR, API, URL, SSO, SAML, OIDC, SCIM, TOTP,
   IP) stay as they are.
 - Inclusive by structure, not by "@" or "x": "la persona", "quien lo tiene", "las personas usuarias" only where
@@ -84,7 +84,7 @@ here is a change in every file (`apps/web/src/i18n/locales/es.json`, `apps/mobil
 | administrator | administrador | |
 | role / permission | rol / permiso | |
 | scope (location scope) | ámbito | "ámbito de ubicaciones" |
-| operator (platform operator) | operador | the Asset Tracker team's console: "consola del operador" |
+| operator (platform operator) | operador | the Trackora team's console: "consola del operador" |
 | support access | acceso de soporte | |
 | support session | sesión de soporte | |
 | plan | plan | |

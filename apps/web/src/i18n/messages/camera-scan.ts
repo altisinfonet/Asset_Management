@@ -21,7 +21,7 @@ export const cameraScanMessages = {
     problems: {
       insecure: {
         title: 'The camera needs a secure address',
-        body: 'Browsers only offer the camera on https:// addresses and on http://localhost. This page is open at {origin}, so the browser will not allow it. On a phone, use the Asset Tracker app (or open the web app over https). On this computer, open the web app at http://localhost instead.',
+        body: 'Browsers only offer the camera on https:// addresses and on http://localhost. This page is open at {origin}, so the browser will not allow it. On a phone, use the Trackora app (or open the web app over https). On this computer, open the web app at http://localhost instead.',
       },
       denied: {
         title: 'Camera access is blocked',
@@ -37,7 +37,7 @@ export const cameraScanMessages = {
       },
       unsupported: {
         title: 'This browser cannot scan with the camera',
-        body: 'Use a current version of Chrome, Edge, Safari or Firefox, or the Asset Tracker app on a phone. You can still type the tag or use a USB scanner.',
+        body: 'Use a current version of Chrome, Edge, Safari or Firefox, or the Trackora app on a phone. You can still type the tag or use a USB scanner.',
       },
       failed: {
         title: 'The camera could not start',

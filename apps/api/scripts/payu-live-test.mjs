@@ -89,7 +89,7 @@ try {
     subscriptionRef: 'sub_livecheck',
     amount: 100,
     currency: 'INR',
-    description: 'TEST ONLY Asset Tracker live check',
+    description: 'TEST ONLY Trackora live check',
     payer: { name: 'Live Check', email: 'live-check@example.org', contact: '9000090000' },
     mandate: {
       maxAmount: 100,

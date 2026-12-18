@@ -7,8 +7,8 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
  */
 export const APP_VERSION: string = Constants.expoConfig?.version ?? '0.3.4';
 
-/** The product name (app.json `expo.name`; a placeholder until founder decision F-30). */
-export const APP_NAME: string = Constants.expoConfig?.name ?? 'Asset Tracker';
+/** The product name (app.json `expo.name`): Trackora, founder decision 2026-12-18 (ED-100). */
+export const APP_NAME: string = Constants.expoConfig?.name ?? 'Trackora';
 
 /**
  * A development run (Expo Go, development builds): `__DEV__` true. Plain `http://` server addresses are
@@ -22,7 +22,7 @@ export const DEFAULT_CLIENT_ID = 'assettracker-mobile';
 export const DEFAULT_REDIRECT_URI = 'assettracker://auth/callback';
 
 /**
- * THE address of Asset Tracker Cloud (plan decision 32: one shared `app.<domain>` for every customer).
+ * THE address of Trackora Cloud (plan decision 32: one shared `app.<domain>` for every customer).
  * The app has it built in; there is no server to choose and no setup QR. A placeholder until the
  * founder registers the domain: change it here, in this one place, before a store build.
  */

@@ -199,7 +199,7 @@ explained in [Billing details for any country](#billing-details-for-any-country)
    card, so the page does not ask, and it needs the mobile number in **Billing details**. Some payment companies (Cashfree and PayU) need your mobile number for **every** payment, card or UPI:
    then the page asks you to add it in **Billing details** first (since 0.7.2).
 3. Press **Upgrade to Starter** (or **Upgrade to Pro**, or **Change plan**) with the period you want.
-4. The checkout opens over the page with **Asset Tracker**, the plan and the amount including GST, for the way you
+4. The checkout opens over the page with **Trackora**, the plan and the amount including GST, for the way you
    chose (a card, debit or credit, or your UPI app); with **PayU** your browser goes to PayU's payment page instead and
    comes back afterwards. Besides paying, you **allow the renewals** to be charged the same way: your bank or UPI app
    asks you to approve this once. To pay the other way, close the window (or go back from PayU's page), choose again

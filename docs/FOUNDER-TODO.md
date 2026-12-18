@@ -70,8 +70,10 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 
 Until these exist, the app runs only in Expo Go. They are the only thing blocking the real app builds.
 
-- [ ] **Product name and main colour** (F-30). Today: "Asset Tracker" with a placeholder colour. Check the name is free
-      (trademark search, the app stores, a domain).
+- [ ] **Product name and main colour** (F-30). **Product name decided 2026-12-18: Trackora** (ED-100; the apps, mails,
+      invoices, website and docs say Trackora since 0.8.7). Still to check: **trademark** (a search in India and the
+      main markets), the **domain**, and the **store names** (an App Store app "Trackora: Family GPS Tracker" exists;
+      the store name can be "Trackora: Asset Tracking" or similar). Main colour: still the placeholder teal.
 - [ ] **Domain and business email** on it (F-03). Apple asks for a website and a domain email.
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
 - [x] **D-U-N-S number** for the company (F-05): done (the Apple organisation account exists, founder 2026-12-16).
@@ -259,10 +261,10 @@ the app's address (`app.<domain>`). The keys go only into Coolify (variables mar
 email. Do Google and Microsoft separately; each takes about 30 minutes (plus Google's brand check, a few days).
 
 - [ ] **Google** (Google Cloud Console, https://console.cloud.google.com, with the company's Google account):
-  1. Top bar > project picker > **New project**: name it `Asset Tracker` (no organisation needed) > **Create**, and
+  1. Top bar > project picker > **New project**: name it `Trackora` (no organisation needed) > **Create**, and
      select it.
   2. Menu > **Google Auth Platform** (older screens: APIs & Services > **OAuth consent screen**) > **Get started**:
-     App name `Asset Tracker`, User support email (a support address of the company) > Audience **External** >
+     App name `Trackora`, User support email (a support address of the company) > Audience **External** >
      Contact email (yours) > agree > **Create**.
   3. **Branding**: the app logo (optional; a logo needs Google's brand verification), **Application home page**
      `https://<domain>`, **Privacy policy** `https://<domain>/privacy/`, **Terms of service** `https://<domain>/terms/`,
@@ -271,7 +273,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
      `.../auth/userinfo.profile` (all three are "non-sensitive", so **no Google security assessment** is needed) >
      Update > Save.
   5. **Clients** (older: Credentials > Create credentials > **OAuth client ID**): Application type **Web application**,
-     name `Asset Tracker web`; **Authorised JavaScript origins**: leave empty; **Authorised redirect URIs**:
+     name `Trackora web`; **Authorised JavaScript origins**: leave empty; **Authorised redirect URIs**:
      `https://<app host>/auth/callback/google/` (exactly, with the final `/`; add the staging address the same way
      if there is a staging server) > **Create**.
   6. Copy the **Client ID** and **Client secret** into Coolify, the app resource > Environment Variables:
@@ -283,7 +285,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
      days. Until then people see the app's domain instead of its name on Google's screen.
 - [ ] **Microsoft** (Microsoft Entra admin center, https://entra.microsoft.com, with a work account of the company's
       Microsoft 365, or create a free Microsoft Entra tenant):
-  1. **Identity** > **Applications** > **App registrations** > **New registration**: Name `Asset Tracker`; Supported
+  1. **Identity** > **Applications** > **App registrations** > **New registration**: Name `Trackora`; Supported
      account types **Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and
      personal Microsoft accounts (e.g. Skype, Xbox)**; Redirect URI: platform **Web**,
      `https://<app host>/auth/callback/microsoft/` (exactly, with the final `/`) > **Register**.

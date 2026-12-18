@@ -203,7 +203,7 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
     file: 'support_requests',
     table: 'support_request',
     description:
-      'Messages sent to the Asset Tracker team from Help and support (ED-83): who, when, the reference, the category and the message (an erased person\'s message reads "[Message erased]").',
+      'Messages sent to the Trackora team from Help and support (ED-83): who, when, the reference, the category and the message (an erased person\'s message reads "[Message erased]").',
   },
   {
     file: 'audit_log',
@@ -244,9 +244,9 @@ export const NOT_EXPORTED: Readonly<Record<string, string>> = {
   plan_usage:
     'Usage counters of the plan (bytes of stored files, the audit retention in force), counted again from the data (ED-81).',
   support_grant:
-    'Support access granted to the Asset Tracker team (ED-82); every grant, revocation and expiry is also in the audit log.',
+    'Support access granted to the Trackora team (ED-82); every grant, revocation and expiry is also in the audit log.',
   support_session:
-    'Support sessions of the Asset Tracker team (ED-82); who looked, when and what they did is also in the audit log.',
+    'Support sessions of the Trackora team (ED-82); who looked, when and what they did is also in the audit log.',
   push_device:
     'Phones registered for notifications: an ENCRYPTED push token bound to one sign-in, never exported (ED-95). Turn notifications on again in the new system.',
   push_message:

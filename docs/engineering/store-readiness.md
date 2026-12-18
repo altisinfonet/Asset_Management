@@ -40,7 +40,7 @@ Guidelines checked on **2026-12-03** (sources at the end). Guideline numbers cha
 | 15 | Minimum OS versions | **OK** (recorded) | Expo SDK 58: iOS 16.4 or newer, Android 7 (API 24) or newer; build with Xcode 26.4+ (Apple requires Xcode 26 / iOS 26 SDK for uploads since 2026-04-28) | State "iOS 16.4 or later, Android 7 or later" in the listing and the guides; F-02 test phones must be within this |
 | 16 | App icon and splash | **Founder** (assets) | Since 2026-12-03 **placeholder** art is wired in: `app.json` `icon` (`assets/icon.png`, 1024 x 1024, no transparency), `android.adaptiveIcon` (foreground `assets/adaptive-icon.png`, background `#1F2440`) and the `expo-splash-screen` plugin (`assets/splash-icon.png` on `#F4F5FB` light and `#1F2440` dark), rendered from `apps/mobile/assets/brand/mark.svg` by `apps/mobile/scripts/generate-brand-assets.mjs`; to be replaced by F-15 | Founder: brand assets (F-15): a 1024 x 1024 PNG without transparency (iOS), an adaptive-icon foreground and background (Android), a 512 x 512 Play icon, a 1024 x 500 Play feature graphic, a splash image. Claude wires them into `app.json` (one change) |
 | 17 | Screenshots per device size | **Founder** (assets) | Apple: iPhone 6.9" (1320 x 2868, 1290 x 2796 or 1260 x 2736 portrait) and, because `ios.supportsTablet` is `true`, iPad 13" (2064 x 2752 or 2048 x 2732); 1 to 10 each. Play: 2 to 8 phone screenshots (each side 320 to 3840 px), tablets 4 or more only if tablets are targeted | Founder decides whether the iPad is supported (keeping `supportsTablet: true` means iPad screenshots and an iPad layout review; `false` runs the app in iPhone mode on iPads); screenshots from the founder's phones or the demo tenant (F-24, F-15). Suggested set: Home, Scan with a card, Check out sheet, Loan desk, Stocktake counting, Queue |
-| 18 | App name, subtitle, keywords, description | **Founder** | Placeholder "Asset Tracker" (`app.json` `name`), bundle id `app.assettracker.mobile` | Founder: product name and colour (F-30), then listing texts (F-24): name (30 characters), subtitle (30), keywords (100, Apple), short description (80, Play), full description |
+| 18 | App name, subtitle, keywords, description | **Founder** | Name **Trackora** (`app.json` `name`, decided 2026-12-18, ED-100), bundle id `app.assettracker.mobile` (not yet in a store; proposal `com.trackora.app`, founder decides before the first store upload: permanent) | Founder: store name (30 characters; "Trackora" alone may be taken, see ED-100), colour (F-30), then listing texts (F-24): name (30 characters), subtitle (30), keywords (100, Apple), short description (80, Play), full description |
 | 19 | Minimum functionality (Apple 4.2) | **OK** | Native camera scanning, a retry queue that keeps work without a connection, custody, loans, repairs, stocktakes, photos | None |
 | 20 | Apple privacy manifest (`PrivacyInfo.xcprivacy`, required-reason APIs) | **M6** (check) | Expo SDK packages ship their own manifests; the app adds no tracking and no own required-reason API use | Claude checks the generated manifest of the first EAS build (M3-MOB-02) and adds `ios.privacyManifests` entries only if App Store Connect asks |
 | 21 | Distribution: public or unlisted, not Apple Custom Apps | **Founder** (decision) | One store app serves every organisation and the self-hosted edition (decision 28) | Founder decides public or unlisted at M6-MOBL-02 |
@@ -149,7 +149,7 @@ Run on the Cloud server (the api container, with the api's environment: `DATABAS
 node dist/cli/main.js demo:review-tenant --slug app-review --sheet /tmp/app-review-sheet.pdf
 ```
 
-- **Creates** (or, when it exists, checks and completes) the organisation `app-review` ("Asset Tracker Demo", Pro,
+- **Creates** (or, when it exists, checks and completes) the organisation `app-review` ("Trackora Demo", Pro,
   country US, time zone UTC, English) and the login `app-review@app-review.example` (`--email` to choose another
   address; use a mailbox you own if Apple should be able to receive the reset mail, it never needs to).
 - **The password** is generated (`Review-` and 20 random characters) and **printed once**; only its hash is stored. It
@@ -193,7 +193,7 @@ in again). A locked login (too many wrong passwords) is unlocked by the nightly 
 
 **App Store Connect** (App Review Information > Sign-in required: user name and password; Notes):
 
-> Asset Tracker is a business app for an organisation's IT staff; accounts are created by the organisation's
+> Trackora is a business app for an organisation's IT staff; accounts are created by the organisation's
 > administrator, so the app has no sign-up. Please use the demo organisation:
 > 1. Open the app and tap Sign in. Email: `app-review@app-review.example`. Password: (the one in the password field).
 >    No second step is asked.

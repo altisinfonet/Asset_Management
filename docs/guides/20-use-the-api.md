@@ -3,7 +3,7 @@
 Version 0.5.5 (M5-API-03..05, decision ED-76). Who can do this: **Administrators** make API keys (permission
 `apikey:manage`); anyone who writes the script needs only the key.
 
-Everything you can do in the Asset Tracker on screen, a script can do too, through the **API** (the same one the web
+Everything you can do in Trackora on screen, a script can do too, through the **API** (the same one the web
 app and the phone app use). Use it to bring devices in from another system every night, to send a daily list to a
 spreadsheet, or to check out a cart of Chromebooks from your own tool.
 
@@ -13,7 +13,7 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 ## Before you start
 
 - Somebody who can write a small script (PowerShell, Python, Node.js) or use a tool such as Postman.
-- The address you open the Asset Tracker at, for example `https://app.assettracker.example`. The API is at the
+- The address you open Trackora at, for example `https://app.assettracker.example`. The API is at the
   same address, under `/v1`.
 
 ## Steps

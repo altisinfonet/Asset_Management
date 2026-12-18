@@ -1,6 +1,6 @@
 # Import from Google Admin (ChromeOS)
 
-Bring every Chromebook your school manages in Google Admin into the Asset Tracker. The tracker already knows what the
+Bring every Chromebook your school manages in Google Admin into Trackora. The tracker already knows what the
 Google device export looks like, so the columns are matched for you. This guide uses ten example Chromebooks.
 
 **Who can do this:** an Administrator or an Asset manager. Both can run the first import, which creates the "Chromebook"

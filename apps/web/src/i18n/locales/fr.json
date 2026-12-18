@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Asset Tracker",
-    "logoAlt": "Logo d'Asset Tracker"
+    "name": "Trackora",
+    "logoAlt": "Logo de Trackora"
   },
   "common": {
     "close": "Fermer",
@@ -2547,7 +2547,7 @@
       "emailNamed": "E-mail pour {event}",
       "phone": "Sur le téléphone",
       "phoneNamed": "Envoyer {event} sur mon téléphone",
-      "phoneHint": "« Sur le téléphone » envoie une notification aux téléphones sur lesquels vous avez activé les notifications dans l'application Asset Tracker (Moi > Notifications sur ce téléphone).",
+      "phoneHint": "« Sur le téléphone » envoie une notification aux téléphones sur lesquels vous avez activé les notifications dans l'application Trackora (Moi > Notifications sur ce téléphone).",
       "isDefault": "Par défaut",
       "save": "Enregistrer les modifications",
       "saved": "Paramètres de notification enregistrés.",
@@ -4032,7 +4032,7 @@
     "problems": {
       "insecure": {
         "title": "L'appareil photo exige une adresse sécurisée",
-        "body": "Les navigateurs ne proposent l'appareil photo que sur les adresses https:// et sur http://localhost. Cette page est ouverte à l'adresse {origin}, le navigateur ne l'autorise donc pas. Sur un téléphone, utilisez l'application Asset Tracker (ou ouvrez l'application web en https). Sur cet ordinateur, ouvrez plutôt l'application web à l'adresse http://localhost."
+        "body": "Les navigateurs ne proposent l'appareil photo que sur les adresses https:// et sur http://localhost. Cette page est ouverte à l'adresse {origin}, le navigateur ne l'autorise donc pas. Sur un téléphone, utilisez l'application Trackora (ou ouvrez l'application web en https). Sur cet ordinateur, ouvrez plutôt l'application web à l'adresse http://localhost."
       },
       "denied": {
         "title": "L'accès à l'appareil photo est bloqué",
@@ -4048,7 +4048,7 @@
       },
       "unsupported": {
         "title": "Ce navigateur ne peut pas scanner avec l'appareil photo",
-        "body": "Utilisez une version récente de Chrome, Edge, Safari ou Firefox, ou l'application Asset Tracker sur un téléphone. Vous pouvez toujours saisir le numéro d'inventaire ou utiliser un scanner USB."
+        "body": "Utilisez une version récente de Chrome, Edge, Safari ou Firefox, ou l'application Trackora sur un téléphone. Vous pouvez toujours saisir le numéro d'inventaire ou utiliser un scanner USB."
       },
       "failed": {
         "title": "L'appareil photo n'a pas pu démarrer",
@@ -4106,7 +4106,7 @@
     "sessionEnded": "Votre session d'opérateur est terminée. Reconnectez-vous pour continuer.",
     "login": {
       "title": "Console de l'opérateur",
-      "description": "Réservée à l'équipe d'Asset Tracker. Connectez-vous avec votre compte d'opérateur et votre application d'authentification.",
+      "description": "Réservée à l'équipe de Trackora. Connectez-vous avec votre compte d'opérateur et votre application d'authentification.",
       "email": "E-mail",
       "password": "Mot de passe",
       "code": "Code d'authentification",
@@ -5967,7 +5967,7 @@
       "api_key": "Clés API",
       "integration": "Intégrations",
       "system": "Système",
-      "support": "Assistance (équipe Asset Tracker)"
+      "support": "Assistance (équipe Trackora)"
     },
     "gone": "N'existe plus",
     "filters": {
@@ -6141,7 +6141,7 @@
       "rotatedTitle": "Nouveau secret de signature",
       "label": "Secret de signature",
       "warning": "Copiez ce secret maintenant. Vous ne le reverrez plus.",
-      "explain": "Votre système utilise ce secret pour vérifier que chaque requête provient bien d'Asset Tracker.",
+      "explain": "Votre système utilise ce secret pour vérifier que chaque requête provient bien de Trackora.",
       "guide": "La façon de vérifier une requête est expliquée dans le guide d'utilisation « Webhooks » (section « Vérifier la signature »).",
       "copy": "Copier le secret",
       "copied": "Copié",
@@ -6275,7 +6275,7 @@
   },
   "apiKeys": {
     "title": "Clés API",
-    "description": "Une clé API permet à un script ou à un autre système d'utiliser Asset Tracker à votre place. Elle ne peut faire que ce que vous autorisez, et jamais plus que son propriétaire.",
+    "description": "Une clé API permet à un script ou à un autre système d'utiliser Trackora à votre place. Elle ne peut faire que ce que vous autorisez, et jamais plus que son propriétaire.",
     "create": "Créer une clé API",
     "tableLabel": "Clés API",
     "cardsLabel": "Clés API",
@@ -7193,9 +7193,9 @@
     }
   },
   "deleteAccountInfo": {
-    "title": "Supprimer votre compte Asset Tracker",
+    "title": "Supprimer votre compte Trackora",
     "draft": "Brouillon : ce texte est en cours de relecture et peut changer.",
-    "intro": "Votre compte Asset Tracker appartient à une organisation (par exemple votre école ou votre entreprise). Vous pouvez le supprimer vous-même à tout moment. Cette page explique comment, ce qui est supprimé, ce qui est conservé et combien de temps cela prend.",
+    "intro": "Votre compte Trackora appartient à une organisation (par exemple votre école ou votre entreprise). Vous pouvez le supprimer vous-même à tout moment. Cette page explique comment, ce qui est supprimé, ce qui est conservé et combien de temps cela prend.",
     "howHeading": "Comment supprimer votre compte",
     "howApp": "Dans l'application mobile : ouvrez Moi, puis Supprimer mon compte. Confirmez avec votre mot de passe.",
     "howWeb": "Sur le web : connectez-vous, ouvrez le menu de votre compte, puis Sécurité > Supprimer mon compte. Confirmez avec votre mot de passe.",
@@ -7217,7 +7217,7 @@
   "support": {
     "access": {
       "title": "Accès de l'assistance",
-      "description": "Permettez à l'équipe Asset Tracker de consulter votre organisation pour vous aider, pour une durée limitée. Personne de notre côté ne peut la consulter sans cette autorisation.",
+      "description": "Permettez à l'équipe Trackora de consulter votre organisation pour vous aider, pour une durée limitée. Personne de notre côté ne peut la consulter sans cette autorisation.",
       "canTitle": "Ce que l'assistance peut et ne peut pas faire",
       "can": "L'assistance voit ce que voit un administrateur dans l'application web, pendant la durée que vous choisissez. En lecture seule, rien ne peut être modifié ; avec « Autoriser les modifications », l'assistance peut aussi modifier des enregistrements (équipements, personnes, emplacements, attributions, stock, réparations, inventaires, importations) comme vous le feriez.",
       "never": "Jamais, quel que soit votre choix : les paramètres personnels et de connexion (mots de passe, vérification en deux étapes, sessions, notifications, vues enregistrées, changement ou création d'organisations, suppression d'un compte), les clés API, les webhooks et les connexions à d'autres systèmes, la formule et la facturation, l'exportation des données et les exports de listes, le journal d'audit, les clés de licence, les utilisateurs et les rôles, les paramètres de l'organisation et l'accès de l'assistance lui-même.",
@@ -7233,7 +7233,7 @@
       "revokeTitle": "Révoquer l'accès de l'assistance ?",
       "revokeDescription": "L'accès de l'assistance prend fin maintenant, et toute session d'assistance en cours se termine avec lui.",
       "revoked": "Accès de l'assistance révoqué.",
-      "off": "L'accès de l'assistance est désactivé. Personne de l'équipe Asset Tracker ne peut consulter votre organisation.",
+      "off": "L'accès de l'assistance est désactivé. Personne de l'équipe Trackora ne peut consulter votre organisation.",
       "grantTitle": "Accorder l'accès de l'assistance",
       "replaceTitle": "Remplacer l'autorisation",
       "replaceHint": "Une nouvelle autorisation remplace celle en vigueur ; les sessions d'assistance de l'ancienne autorisation prennent fin.",
@@ -7264,7 +7264,7 @@
       "grantsEmpty": "Aucun accès de l'assistance n'a encore été accordé.",
       "grantsTable": "Autorisations d'accès de l'assistance",
       "sessionsTitle": "Sessions d'assistance",
-      "sessionsEmpty": "Personne de l'équipe Asset Tracker n'a encore consulté votre organisation.",
+      "sessionsEmpty": "Personne de l'équipe Trackora n'a encore consulté votre organisation.",
       "sessionsTable": "Sessions d'assistance",
       "columns": {
         "status": "Statut",
@@ -7370,12 +7370,12 @@
   },
   "help": {
     "title": "Aide et assistance",
-    "intro": "Retrouvez-vous dans les guides, ou écrivez à l'équipe Asset Tracker. Nous répondons par e-mail.",
+    "intro": "Retrouvez-vous dans les guides, ou écrivez à l'équipe Trackora. Nous répondons par e-mail.",
     "menuItem": "Aide et assistance",
     "palette": "Aide et assistance",
     "guides": {
       "title": "Guides",
-      "intro": "Des guides pas à pas, sur notre site web, pour les personnes qui configurent et exploitent Asset Tracker. Chacun s'ouvre dans un nouvel onglet.",
+      "intro": "Des guides pas à pas, sur notre site web, pour les personnes qui configurent et exploitent Trackora. Chacun s'ouvre dans un nouvel onglet.",
       "all": "Tous les guides sur le site web",
       "newTab": "(s'ouvre dans un nouvel onglet)"
     },

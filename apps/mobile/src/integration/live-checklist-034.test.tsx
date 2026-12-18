@@ -685,7 +685,7 @@ async function walk(variant: string, proxy: ChaosProxy, seen: Record<string, unk
   seen.step13 = { photoSteps: [...new Set(photoSteps)], asset: made };
   await tap('card-back');
 
-  // ---- 14. A serial number barcode: Serial number selected; an Asset Tracker QR that matches nothing.
+  // ---- 14. A serial number barcode: Serial number selected; a Trackora QR that matches nothing.
   const serial = `5CD${run.toUpperCase()}X`;
   await screen.findByTestId('scan-screen', {}, { timeout: 5000 });
   // back from the new asset's card: the camera, not the step-12 answer for its code (B.51)

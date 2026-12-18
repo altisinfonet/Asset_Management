@@ -64,7 +64,7 @@ describe('camera dialog: problems in plain words', () => {
     const banner = await within(dialog()).findByText('The camera needs a secure address');
     expect(banner).toBeVisible();
     expect(dialog()).toHaveTextContent('http://localhost');
-    expect(dialog()).toHaveTextContent('Asset Tracker app');
+    expect(dialog()).toHaveTextContent('Trackora app');
     expect(dialog()).toHaveTextContent(window.location.origin);
     expect(camera.getUserMedia).not.toHaveBeenCalled();
     expect(within(dialog()).queryByRole('button', { name: 'Try again' })).toBeNull();

@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 (unreleased, in 0.8.7: **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-18 (unreleased, in 0.8.7: **the product name is Trackora** (founder decision 2026-12-18, ED-100, AUDIT B.133; trademark, domain and store names still to check); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -1121,6 +1121,16 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.7) — the product name Trackora ✅ (2026-12-18)
+
+- **Done** (ED-100, AUDIT B.133): every place a customer, reviewer or visitor sees the name says **Trackora** instead
+  of "Asset Tracker": web app and phone app in six languages, mails, invoices, credit notes, labels, checkout, the
+  authenticator issuer, push, webhooks' user agent, the website and docs site defaults, guides, developer docs, the
+  contract's title and the Postman collection. "Trackrova" (an earlier draft) is gone. Internal names stay
+  `assettracker`. Branch `trackora`.
+- **Waiting for the founder:** trademark search, the domain, the store names, and the bundle id / Android package
+  (proposal `com.trackora.app`, permanent once in a store).
+
 ### Unreleased (in 0.8.7) — Sign in with Google and Sign in with Microsoft 🟡 (2026-12-18)
 
 - **Built** (M4-SHA-01 for the Cloud, ED-98, AUDIT B.130; migration 0980): OpenID Connect with PKCE, state and nonce,
@@ -1497,7 +1507,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared
       `app.<domain>` for every organisation (decision 32, 2026-12-09); no Beta exemption, every organisation starts on
       Free (2026-12-09); docs site, npm package and the deprecation promise (ED-76, 2026-12-09; 6 months since 2026-12-10); a second Free organisation must be paid, no customer request for approval (decision 30, 2026-12-10), and no operator approval either (2026-12-11, in 0.6.7: the operator's Create organisation handles a special case).
-- [ ] Product name and primary colour (placeholders "Asset Tracker", teal since v0.2.7) — before M3 store testing (F-30).
+- [ ] Product name and primary colour — before M3 store testing (F-30). **Name decided 2026-12-18: Trackora** (ED-100, in 0.8.7); still to check: trademark, domain, store names. Colour: placeholder teal since v0.2.7.
 
 **Hardware / data for M2 acceptance**
 

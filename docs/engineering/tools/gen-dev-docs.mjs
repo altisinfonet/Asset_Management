@@ -119,7 +119,7 @@ const tagText = Object.fromEntries((doc.tags ?? []).map((t) => [t.name, t.descri
 const collection = {
   info: {
     _postman_id: idFor('asset-tracker-collection'),
-    name: 'Asset Tracker API',
+    name: 'Trackora API',
     description: [
       `Generated from docs/engineering/openapi.yaml (contract ${doc.info.version}) by docs/engineering/tools/gen-dev-docs.mjs. Do not edit: regenerate.`,
       '',

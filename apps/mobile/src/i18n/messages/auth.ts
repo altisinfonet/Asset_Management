@@ -66,7 +66,7 @@ export const authMessages = {
     /** Shown over everything when the server no longer serves this app version. */
     updateRequired: {
       title: 'Update required',
-      body: "Your organisation's server needs a newer version of Asset Tracker.",
+      body: "Your organisation's server needs a newer version of Trackora.",
       /** `{appVersion}` is the version on this phone, `{minVersion}` the oldest the server serves. */
       needed:
         'This phone has version {appVersion}. The server needs version {minVersion} or newer.',

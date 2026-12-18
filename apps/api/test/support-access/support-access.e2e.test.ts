@@ -582,7 +582,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       const deps = {
         passwords: app.get(PasswordService),
         secretBox: testPorts.secretBox,
-        totpIssuer: 'Asset Tracker',
+        totpIssuer: 'Trackora',
       };
       const startedBy = async (label: string) => {
         const op = await newOperatorBrowser(app, label);

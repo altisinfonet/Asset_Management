@@ -6,13 +6,13 @@
 export const helpMessages = {
   help: {
     title: 'Help and support',
-    intro: 'Find your way in the guides, or write to the Asset Tracker team. We answer by email.',
+    intro: 'Find your way in the guides, or write to the Trackora team. We answer by email.',
     menuItem: 'Help and support',
     palette: 'Help and support',
     guides: {
       title: 'Guides',
       intro:
-        'Step-by-step guides for the people who set up and run Asset Tracker, on our website. Each opens in a new tab.',
+        'Step-by-step guides for the people who set up and run Trackora, on our website. Each opens in a new tab.',
       all: 'All guides on the website',
       newTab: '(opens in a new tab)',
     },

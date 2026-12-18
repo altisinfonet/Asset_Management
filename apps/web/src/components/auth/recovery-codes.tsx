@@ -13,7 +13,7 @@ function downloadCodes(codes: string[]) {
   );
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'asset-tracker-recovery-codes.txt';
+  link.download = 'trackora-recovery-codes.txt';
   link.click();
   URL.revokeObjectURL(url);
 }

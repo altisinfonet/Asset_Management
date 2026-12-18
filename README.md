@@ -1,6 +1,7 @@
-# Asset Tracker
+# Trackora
 
-Asset management platform. Monorepo managed with **pnpm workspaces + Turborepo**. Product and
+Trackora is an asset management platform (the product name since 2026-12-18, ED-100; the repository, the
+packages `@assettracker/*`, the databases and the variables keep their internal name `assettracker`). Monorepo managed with **pnpm workspaces + Turborepo**. Product and
 architecture docs live in [`docs/`](docs/) (start with `02_product_plan.md` and
 `03_system_architecture.md`; this layout is section 8.6).
 

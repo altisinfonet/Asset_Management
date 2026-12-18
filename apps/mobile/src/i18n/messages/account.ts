@@ -18,10 +18,10 @@ export const accountMessages = {
       title: 'Notifications on this phone',
       explain:
         'Get a notification on this phone for what needs you soon: an asset checked out to you, a loan that is due or overdue, a blocked upload. Choose which ones in Notification settings on the web (the Phone column). Off until you turn it on; the phone then asks for its permission.',
-      channel: 'Asset Tracker',
+      channel: 'Trackora',
       on: 'On. You can turn it off here at any time.',
       denied:
-        "Notifications are blocked for Asset Tracker in this phone's settings. Allow them there, then turn this on again.",
+        "Notifications are blocked for Trackora in this phone's settings. Allow them there, then turn this on again.",
       failed: 'We could not turn on notifications. Check the connection and try again.',
       unsupported: {
         expoGo:
@@ -94,7 +94,7 @@ export const accountMessages = {
       },
       help: {
         title: 'Help and support',
-        contactTeam: 'Contact the Asset Tracker team',
+        contactTeam: 'Contact the Trackora team',
         askAdministrator: "Ask your organisation's administrator",
         openHint: 'Opens Help and support',
         openBrowserHint: 'Opens the support page in the browser',

@@ -9,7 +9,7 @@
 
 - **What it is.** A web and phone service (SaaS) in which organisations keep a register of their IT equipment (laptops,
   Chromebooks, projectors, software licences) and record who has which device, loans, repairs and stocktakes. Name:
-  "Asset Tracker" for now (possibly "Trackrova"); the domain is not decided.
+  "Trackora" (decided 2026-12-18; trademark not yet checked); the domain is not decided.
 - **Who the customers are.** Organisations, not consumers: schools (K-12), nonprofits, small and mid-size companies.
   India first, then worldwide. The service is in six languages (English, Hindi, Spanish, French, German, Arabic).
 - **Who uses it.** The organisation's staff sign in (Administrators, Asset managers, Technicians, Auditors, Viewers).

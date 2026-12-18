@@ -38,13 +38,13 @@ test.describe('signing in', () => {
     await suspend(page);
     await page.getByLabel(/^Email/).fill(MOCK_ACCOUNTS.owner);
     await page.getByLabel(/^Password/).fill(MOCK_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(alerts(page)).toHaveText(INACTIVE);
     await expect(page.getByText(/Request ID/)).toHaveCount(0);
     await expect(page).toHaveURL(/\/login\/?$/);
     // a wrong password still says only that
     await page.getByLabel(/^Password/).fill('not the password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(alerts(page)).toHaveText('Email or password is incorrect.');
   });
 
@@ -67,7 +67,7 @@ test.describe('signing in', () => {
     await expect(page).toHaveURL(/\/login\/?\?reason=signed_out/);
     await page.getByLabel(/^Email/).fill('new.user@example.org');
     await page.getByLabel(/^Password/).fill('a-long-new-password-1');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(alerts(page)).toHaveText(INACTIVE);
 
     // Sign out really ended the session: after a reactivation the app asks to sign in

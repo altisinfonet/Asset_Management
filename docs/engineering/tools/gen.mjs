@@ -199,6 +199,13 @@ const PROBLEM_CODES = {
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
   'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe comes in phase 2, ED-85), or the fake provider in production.'],
   'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
+  // [ED-98] Sign in with Google / Microsoft
+  'federated-state-invalid': [[400], 'Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. Start again.'],
+  'federated-token-invalid': [[401], 'Sign in with Google or Microsoft (ED-98): the provider refused the code (used, expired, another browser) or its ID token did not verify (signature, issuer, audience, expiry or nonce). Nothing was signed in.'],
+  'federated-not-linked': [[401], 'Sign in with Google or Microsoft (ED-98): no login here is linked to this provider account, and its email cannot link one (the provider did not verify it: Google `email_verified` false, Microsoft without `xms_edov`; or the organisation named has no such login). Extension member: `provider`.'],
+  'federated-email-unverified': [[403], 'Sign up with Google or Microsoft (ED-98): the provider did not verify the account\'s email, so it cannot replace the email check. Extension member: `provider`.'],
+  'federated-already-linked': [[409], 'Account > Security (ED-98): this provider account is already linked to another login of the organisation, or another account of the same provider is linked to yours.'],
+  'federated-provider-error': [[502], 'Sign in with Google or Microsoft (ED-98): the provider could not be reached or answered an error (its token endpoint or its keys). Nothing was signed in.'],
   'signup-password-required': [[403], 'The password a sign-up holds is used only once the holder of the link in the mail confirmed it (`POST /v1/signup/password`) or set a new one (`POST /v1/signup/password/new`): anybody can sign up with any email (ED-78, 2026-12-09).'],
   'signup-unfinished': [[403], 'The mobile sign-in got the email and password of a sign-up that is not finished yet (no login matched them; ED-78, 2026-12-09): the email is not confirmed or no organisation was created or joined. The phone cannot finish a sign-up.'],
   'second-free-organisation': [[403], 'This verified email already created a Free organisation (one Free organisation per person, plan decision 30), by sign-up or by Create an organisation in the app: the new one needs a paid plan. Extension members: `email`, `organisation_name`, `checkout_available`, and `approval_requested` (deprecated, always `false` since 0.6.7).'],
@@ -1218,13 +1225,21 @@ S_.LoginSignup = obj({
   token_expires_at: dt({ description: 'For `signup_organisation_required`: when `token` stops working; sign in again for a new one.' }),
   step: S('CreateOrganisationStep'),
 }, ['email', 'email_verified'], { description: 'For `signup_verification_required` and `signup_organisation_required` (ED-78, 2026-12-09): the email and password of a sign-up that is not finished (no login matched them).' });
+S_.FederatedTicket = obj({
+  provider: en(['google', 'microsoft']),
+  ticket: str({ minLength: 16, maxLength: 4000, example: 'fx.example-only-sealed-ticket-0000000000000000', description: 'The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.' }),
+  ticket_expires_at: dt(),
+  email: nstr({ description: 'The email the provider gave (lower case); for the sign-up form.' }),
+  display_name: nstr({ description: 'The name the provider gave; a suggestion for the sign-up form.' }),
+}, ['provider', 'ticket', 'ticket_expires_at', 'email', 'display_name'], { description: '[ED-98] A sign-in with Google or Microsoft that needs one more step.' });
 S_.LoginResponse = obj({
-  status: en(['authenticated', 'mfa_required', 'tenant_selection_required', 'signup_verification_required', 'signup_organisation_required'], { description: '`signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created.' }),
+  status: en(['authenticated', 'mfa_required', 'tenant_selection_required', 'signup_verification_required', 'signup_organisation_required', 'signup_details_required'], { description: '`signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (ED-98, only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`.' }),
   csrf_token: str({ description: 'For `authenticated`: send as `X-CSRF-Token` on cookie-authenticated mutations.' }),
   mfa: obj({ challenge_id: str(), methods: arr(en(['totp', 'webauthn', 'recovery_code'])) }, ['challenge_id', 'methods'], { description: 'For `mfa_required`.' }),
   tenants: arr(S('TenantChoice'), { description: 'For `tenant_selection_required`.' }),
   user: S('User'),
   signup: S('LoginSignup'),
+  federated: S('FederatedTicket'),
 }, ['status']);
 S_.MfaVerifyRequest = obj({
   challenge_id: str(),
@@ -3903,6 +3918,126 @@ S_.Me.required.push('mfa_policy');
 }
 // [M4-TOPS-02] END
 
+// [ED-98] BEGIN - Sign in with Google / Microsoft (OpenID Connect, authorization code flow with PKCE)
+{
+  const PROVIDER = en(['google', 'microsoft']);
+  const PROVIDER_PARAM = { name: 'provider', in: 'path', required: true, description: '`google` or `microsoft`.', schema: PROVIDER };
+  S_.FederatedProvider = obj({ id: PROVIDER, name: str({ examples: ['Google'] }) }, ['id', 'name']);
+  S_.FederatedProviderList = obj({ data: arr(S('FederatedProvider')) }, ['data'], { description: 'The providers this server offers (configured with a client id and secret), in a fixed order; empty when none is.' });
+  S_.FederatedStartRequest = obj({
+    intent: en(['sign_in', 'sign_up'], { default: 'sign_in', description: 'The page the person is on. The same callback either way; `sign_up` only changes the answer for an email the provider did not verify (`403 federated-email-unverified` instead of `401 federated-not-linked`).' }),
+    tenant_slug: str({ pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', description: 'Sign in to this organisation only (like `tenant_slug` of `POST /v1/auth/login`; an organisation\'s own hostname does the same).' }),
+  }, [], { additionalProperties: false });
+  S_.FederatedStartResponse = obj({
+    provider: PROVIDER,
+    authorization_url: str({ format: 'uri', description: 'Send the browser here (a full-page navigation). It carries the client id, `redirect_uri` (`<web>/auth/callback/<provider>/`), `scope=openid email profile`, `state`, `nonce` and the PKCE `code_challenge` (S256).' }),
+  }, ['provider', 'authorization_url']);
+  S_.FederatedCallbackRequest = obj({
+    provider: PROVIDER,
+    code: str({ minLength: 1, maxLength: 4096, description: '`code` of the redirect from the provider.' }),
+    state: str({ minLength: 16, maxLength: 200, description: '`state` of the redirect from the provider (checked against the flow cookie).' }),
+  }, ['provider', 'code', 'state'], { additionalProperties: false });
+  S_.FederatedContinueRequest = obj({
+    ticket: str({ minLength: 16, maxLength: 4000, description: '`federated.ticket` of the `tenant_selection_required` answer.' }),
+    tenant_slug: str({ pattern: '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$', description: 'One of the answer\'s `tenants`.' }),
+  }, ['ticket', 'tenant_slug'], { additionalProperties: false });
+  S_.FederatedLinkRequest = obj({
+    code: str({ minLength: 1, maxLength: 4096 }),
+    state: str({ minLength: 16, maxLength: 200 }),
+  }, ['code', 'state'], { additionalProperties: false });
+  S_.FederatedIdentity = obj({
+    provider: PROVIDER,
+    email: nstr({ description: 'The email the provider gave when the link was made.' }),
+    linked_via: en(['account', 'verified_email', 'signup'], { description: '`account`: linked here; `verified_email`: the first sign-in with an email the provider verified; `signup`: the account was signed up with the provider.' }),
+    linked_at: dt(),
+  }, ['provider', 'email', 'linked_via', 'linked_at']);
+  S_.FederatedIdentityList = obj({
+    data: arr(S('FederatedIdentity')),
+    providers: arr(S('FederatedProvider'), { description: 'The providers this server offers (the ones that can be linked).' }),
+  }, ['data', 'providers']);
+  const FLOW = 'The flow (ED-98): the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server\'s key) in the `__Host-at_oidc` cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider\'s code is exchanged on the server with the client secret; the ID token is checked on the server (the provider\'s published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.';
+  const RULES = '**Which account** (ED-98): the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft\'s `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in\'s**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider\'s own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the "New sign-in" email (ED-93) as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.';
+  const FED_429 = { codes: ['too-many-requests'], text: 'Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`.' };
+  const SIGNED_IN_OR_NEXT = { 200: { description: 'Signed in (with the session cookie), or the next step (`mfa_required`, `tenant_selection_required`, `signup_details_required`).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } };
+
+  addOp('/v1/auth/federated/providers', 'get', {
+    tag: 'Auth', id: 'listFederatedProviders', summary: 'Sign-in providers offered (Google, Microsoft)', anon: true, noAuthError: true, hasId: false,
+    description: 'Public (ED-98). The sign-in providers this server offers: a provider is offered once its client id and secret are configured (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`). The sign-in and sign-up pages show a button for each.',
+    success: { 200: okResp(200, 'The providers.', S('FederatedProviderList'), { replay: false }) },
+  });
+  addOp('/v1/auth/federated/{provider}/start', 'post', {
+    tag: 'Auth', id: 'startFederatedSignIn', summary: 'Start a sign-in with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, params: [PROVIDER_PARAM],
+    description: 'Public (ED-98). Sets the flow cookie and answers the provider\'s URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. ' + FLOW,
+    body: jsonBody(S('FederatedStartRequest'), false, { intent: 'sign_in' }),
+    problems: { 403: { codes: ['forbidden'], text: 'The hostname names another organisation than `tenant_slug`.' }, 404: { codes: ['not-found'], text: 'The provider is not offered on this server.' }, 422: { codes: ['validation'], text: 'A malformed body.' }, 429: FED_429 },
+    success: { 200: { description: 'Go to `authorization_url` (the flow cookie is set).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('FederatedStartResponse') } } } },
+  });
+  addOp('/v1/auth/federated/callback', 'post', {
+    tag: 'Auth', id: 'completeFederatedSignIn', summary: 'Finish a sign-in with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public (ED-98). The web app\'s callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. ' + RULES,
+    body: jsonBody(S('FederatedCallbackRequest'), true, { provider: 'google', code: 'code-from-the-provider', state: 'state-from-the-provider-0000000000000000000' }),
+    problems: {
+      400: { codes: ['federated-state-invalid', 'bad-request'], text: 'Not a sign-in this browser started (no flow cookie, another state or provider), or it expired.' },
+      401: { codes: ['federated-token-invalid', 'federated-not-linked'], text: 'The code or ID token did not verify, or no account is linked and the email cannot link one.' },
+      403: { codes: ['tenant-inactive', 'federated-email-unverified'], text: 'The organisation is suspended or being deleted, or (sign-up page) the provider did not verify the email.' },
+      404: { codes: ['not-found'], text: 'The provider is not offered on this server.' },
+      422: { codes: ['validation'], text: 'A malformed body.' },
+      429: FED_429,
+      502: { codes: ['federated-provider-error'], text: 'The provider could not be reached.' },
+    },
+    success: SIGNED_IN_OR_NEXT,
+  });
+  addOp('/v1/auth/federated/continue', 'post', {
+    tag: 'Auth', id: 'continueFederatedSignIn', summary: 'Choose the organisation of a sign-in with Google or Microsoft', anon: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public (ED-98). After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.',
+    body: jsonBody(S('FederatedContinueRequest'), true, { ticket: 'fx.sealed-ticket-example-only', tenant_slug: 'acme' }),
+    problems: {
+      400: { codes: ['federated-state-invalid', 'bad-request'], text: 'The ticket expired or is not ours.' },
+      401: { codes: ['federated-not-linked'], text: 'No account of this provider account in that organisation.' },
+      403: { codes: ['tenant-inactive', 'forbidden'], text: 'The organisation is suspended, or another than the one the sign-in was started for.' },
+      422: { codes: ['validation'], text: 'A malformed body.' },
+      429: FED_429,
+    },
+    success: SIGNED_IN_OR_NEXT,
+  });
+  addOp('/v1/auth/federated-identities', 'get', {
+    tag: 'Auth', id: 'listMyFederatedIdentities', summary: 'My linked Google and Microsoft accounts', selfService: true, hasId: false,
+    description: 'Account > Security (ED-98): the provider accounts linked to the caller\'s login in this organisation, and the providers this server offers.',
+    problems: { 403: { codes: ['forbidden', 'mfa-enrolment-required'], text: 'Needs a signed-in person (browser session or phone), not an API key, and a full session.' } },
+    success: { 200: okResp(200, 'The linked accounts.', S('FederatedIdentityList'), { replay: false }) },
+  });
+  addOp('/v1/auth/federated-identities/{provider}/start', 'post', {
+    tag: 'Auth', id: 'startFederatedLink', summary: 'Start linking Google or Microsoft to my account', selfService: true, idem: 'none', conflict: false, params: [PROVIDER_PARAM],
+    description: 'Account > Security (ED-98). The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only.' + SECRET_NOTE,
+    body: jsonBody(S('ReauthRequest')),
+    problems: { 403: { codes: ['reauth-failed', 'forbidden', 'csrf-invalid', 'mfa-enrolment-required'], text: 'The password or code is wrong, or not a browser session with a valid CSRF token.' }, 404: { codes: ['not-found'], text: 'The provider is not offered on this server.' }, 422: { codes: ['validation'], text: 'Neither `password` nor `totp_code` was sent.' }, 429: THROTTLED },
+    success: { 200: { description: 'Go to `authorization_url` (the flow cookie is set).', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('FederatedStartResponse') } } } },
+  });
+  addOp('/v1/auth/federated-identities/{provider}', 'post', {
+    tag: 'Auth', id: 'linkFederatedIdentity', summary: 'Link Google or Microsoft to my account', selfService: true, idem: 'none', params: [PROVIDER_PARAM],
+    description: 'Account > Security (ED-98): the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller\'s login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing.' + SECRET_NOTE,
+    body: jsonBody(S('FederatedLinkRequest'), true, { code: 'code-from-the-provider', state: 'state-from-the-provider-0000000000000000000' }),
+    problems: {
+      400: { codes: ['federated-state-invalid', 'bad-request'], text: 'Not a link this browser session started, or it expired.' },
+      401: { codes: ['federated-token-invalid'], text: 'The code or ID token did not verify.' },
+      403: { codes: ['forbidden', 'csrf-invalid', 'mfa-enrolment-required'], text: 'Not a browser session with a valid CSRF token.' },
+      404: { codes: ['not-found'], text: 'The provider is not offered on this server.' },
+      409: { codes: ['federated-already-linked'], text: 'This provider account is linked to another login of the organisation, or another account of the provider is linked to yours.' },
+      422: { codes: ['validation'], text: 'A malformed body.' },
+      429: FED_429,
+      502: { codes: ['federated-provider-error'], text: 'The provider could not be reached.' },
+    },
+    success: { 200: okResp(200, 'Linked: the linked accounts.', S('FederatedIdentityList'), { replay: false }) },
+  });
+  addOp('/v1/auth/federated-identities/{provider}', 'delete', {
+    tag: 'Auth', id: 'unlinkFederatedIdentity', summary: 'Unlink Google or Microsoft from my account', selfService: true, params: [PROVIDER_PARAM],
+    description: 'Account > Security (ED-98): the provider account no longer signs in to the caller\'s login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).',
+    problems: { 403: SELF_403, 404: { codes: ['not-found'], text: 'Not linked.' }, 409: { codes: ['conflict'], text: 'It is the only way left to sign in: set a password first.' } },
+    success: { 204: okResp(204, 'Unlinked.') },
+  });
+}
+// [ED-98] END
+
 // [M4-TOPS-03] BEGIN - first-run onboarding of an organisation (ED-60)
 {
   const STEP_KEYS = ['details', 'currency', 'team', 'import', 'labels'];
@@ -5026,6 +5161,19 @@ S_.Me.required.push('mfa_policy');
     body: jsonBody(S('SignupJoin'), true, { token: 'tok_from_the_email_link_example_only', invitation_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' }),
     problems: { 400: { codes: ['bad-request'], text: 'Malformed body.' }, 403: { codes: ['signup-disabled', 'signup-password-required'], text: 'Sign-up is off, or the password was not confirmed from the link yet.' }, 404: { codes: ['token-invalid', 'not-found', 'invitation-not-found'], text: 'Unknown or finished link, or the invitation is not open any more.' }, 410: { codes: ['token-expired', 'invitation-expired'], text: 'The link or the invitation expired.' }, 422: { codes: ['validation'], text: 'No token or invitation; or the Terms of Service and Privacy policy not accepted while asked (pointer `/accept_terms`, 0.8.7).' }, 429: SIGNUP_429 },
     success: SIGNED_IN,
+  });
+  S_.SignupFederatedRequest = obj({
+    ticket: str({ minLength: 16, maxLength: 4000, description: '`federated.ticket` of the `signup_details_required` answer of `POST /v1/auth/federated/callback` (30 minutes).' }),
+    display_name: str({ minLength: 1, maxLength: 200, description: 'Your name (the provider\'s is a suggestion).' }),
+    password: str({ format: 'password', minLength: 1, maxLength: 1024, description: 'Every account keeps a password (ED-98): it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies.' }),
+    accept_terms: bool({ const: true, description: '"I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise), recorded as for `POST /v1/signup`.' }),
+  }, ['ticket', 'display_name', 'password', 'accept_terms'], { additionalProperties: false });
+  addOp('/v1/signup/federated', 'post', {
+    tag: 'Sign-up', id: 'signUpFederated', summary: 'Sign up with Google or Microsoft (the provider verified the email)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
+    description: 'Public (ED-98). After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.',
+    body: jsonBody(S('SignupFederatedRequest'), true, { ticket: 'fx.sealed-ticket-example-only', display_name: 'Ana Silva', password: 'correct horse battery staple', accept_terms: true }),
+    problems: { 400: { codes: ['federated-state-invalid', 'bad-request'], text: 'The ticket expired or is not ours.' }, 403: { codes: ['signup-disabled', 'federated-email-unverified'], text: 'Sign-up is off, or the ticket\'s email was not verified by the provider.' }, 422: { codes: ['validation'], text: 'A field is missing or wrong; the Terms not accepted at `/accept_terms`; a rejected password at `/password`.' }, 429: SIGNUP_429 },
+    success: { 200: okResp(200, 'The second step (`signup_organisation_required`).', S('LoginResponse'), { replay: false }) },
   });
   addOp('/v1/signup/checkout', 'post', {
     tag: 'Sign-up', id: 'checkoutSignup', summary: 'Create your organisation on a paid plan (placeholder checkout)', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
@@ -7557,6 +7705,13 @@ S_.Me.required.push('mfa_policy');
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
     'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider; Stripe follows in phase 2.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
+    // [ED-98]
+    'federated-state-invalid': 'Start the sign-in again from the same browser (`POST /v1/auth/federated/{provider}/start`), and finish it within 10 minutes. Cookies must be allowed.',
+    'federated-token-invalid': 'Start the sign-in again; a code from the provider works once and only in the browser that started the sign-in.',
+    'federated-not-linked': 'Sign in with your email and password, then link the provider in Account > Security. Or sign up with the email.',
+    'federated-email-unverified': 'Sign up with your email and password instead (a link confirms the email); after that you can link the provider in Account > Security.',
+    'federated-already-linked': 'Unlink the other account first (Account > Security), or sign in with the account that is linked.',
+    'federated-provider-error': 'Try again in a minute. If it keeps failing, the provider may be down; sign in with your email and password meanwhile.',
     'signup-password-required': 'Enter the password you chose at sign-up (`POST /v1/signup/password`), or set a new one from the link (`POST /v1/signup/password/new`), then try again.',
     'signup-unfinished': 'Sign in on the web with the same email and password: confirm the email, then create your organisation or join one that invited you. Then sign in on the phone.',
     'second-free-organisation': 'Choose a paid plan for the new organisation (`POST /v1/signup/checkout`, or a `plan` in `POST /v1/auth/new-organisation`). Joining organisations that invited you is never limited.',

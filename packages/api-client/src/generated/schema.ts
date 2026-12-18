@@ -915,6 +915,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/federated-identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My linked Google and Microsoft accounts
+         * @description Account > Security (ED-98): the provider accounts linked to the caller's login in this organisation, and the providers this server offers.
+         */
+        get: operations["listMyFederatedIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/federated-identities/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Google or Microsoft to my account
+         * @description Account > Security (ED-98): the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller's login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         */
+        post: operations["linkFederatedIdentity"];
+        /**
+         * Unlink Google or Microsoft from my account
+         * @description Account > Security (ED-98): the provider account no longer signs in to the caller's login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).
+         */
+        delete: operations["unlinkFederatedIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/federated-identities/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking Google or Microsoft to my account
+         * @description Account > Security (ED-98). The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.
+         */
+        post: operations["startFederatedLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/federated/{provider}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a sign-in with Google or Microsoft
+         * @description Public (ED-98). Sets the flow cookie and answers the provider's URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. The flow (ED-98): the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server's key) in the `__Host-at_oidc` cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider's code is exchanged on the server with the client secret; the ID token is checked on the server (the provider's published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.
+         */
+        post: operations["startFederatedSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/federated/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a sign-in with Google or Microsoft
+         * @description Public (ED-98). The web app's callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. **Which account** (ED-98): the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft's `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in's**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider's own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the "New sign-in" email (ED-93) as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.
+         */
+        post: operations["completeFederatedSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/federated/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose the organisation of a sign-in with Google or Microsoft
+         * @description Public (ED-98). After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.
+         */
+        post: operations["continueFederatedSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/federated/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sign-in providers offered (Google, Microsoft)
+         * @description Public (ED-98). The sign-in providers this server offers: a provider is offered once its client id and secret are configured (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`). The sign-in and sign-up pages show a button for each.
+         */
+        get: operations["listFederatedProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/invitations/{token}": {
         parameters: {
             query?: never;
@@ -5462,6 +5606,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/signup/federated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign up with Google or Microsoft (the provider verified the email)
+         * @description Public (ED-98). After "Sign up with Google / Microsoft" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.
+         */
+        post: operations["signUpFederated"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/signup/join": {
         parameters: {
             query?: never;
@@ -8930,12 +9094,28 @@ export interface components {
             token_expires_at?: string;
             step?: components["schemas"]["CreateOrganisationStep"];
         };
+        /** @description [ED-98] A sign-in with Google or Microsoft that needs one more step. */
+        FederatedTicket: {
+            /** @enum {string} */
+            provider: "google" | "microsoft";
+            /**
+             * @description The verified identity, sealed by the server (opaque). `tenant_selection_required`: send it with the chosen organisation to `POST /v1/auth/federated/continue` (10 minutes). `signup_details_required`: send it to `POST /v1/signup/federated` (30 minutes). It is not a session.
+             * @example fx.example-only-sealed-ticket-0000000000000000
+             */
+            ticket: string;
+            /** Format: date-time */
+            ticket_expires_at: string;
+            /** @description The email the provider gave (lower case); for the sign-up form. */
+            email: string | null;
+            /** @description The name the provider gave; a suggestion for the sign-up form. */
+            display_name: string | null;
+        };
         LoginResponse: {
             /**
-             * @description `signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created.
+             * @description `signup_verification_required` / `signup_organisation_required` (ED-78, 2026-12-09): the email and password are those of a sign-up that is not finished yet, see `signup`; no session is created. `signup_details_required` (ED-98, only `POST /v1/auth/federated/callback`): the provider verified the email and no account has it: the sign-up form (name, password, Terms) with `federated.ticket`.
              * @enum {string}
              */
-            status: "authenticated" | "mfa_required" | "tenant_selection_required" | "signup_verification_required" | "signup_organisation_required";
+            status: "authenticated" | "mfa_required" | "tenant_selection_required" | "signup_verification_required" | "signup_organisation_required" | "signup_details_required";
             /** @description For `authenticated`: send as `X-CSRF-Token` on cookie-authenticated mutations. */
             csrf_token?: string;
             /** @description For `mfa_required`. */
@@ -8947,6 +9127,7 @@ export interface components {
             tenants?: components["schemas"]["TenantChoice"][];
             user?: components["schemas"]["User"];
             signup?: components["schemas"]["LoginSignup"];
+            federated?: components["schemas"]["FederatedTicket"];
         };
         MfaVerifyRequest: {
             challenge_id: string;
@@ -11320,6 +11501,71 @@ export interface components {
                 methods: ("totp" | "recovery_code")[];
             };
         };
+        FederatedProvider: {
+            /** @enum {string} */
+            id: "google" | "microsoft";
+            /** @example Google */
+            name: string;
+        };
+        /** @description The providers this server offers (configured with a client id and secret), in a fixed order; empty when none is. */
+        FederatedProviderList: {
+            data: components["schemas"]["FederatedProvider"][];
+        };
+        FederatedStartRequest: {
+            /**
+             * @description The page the person is on. The same callback either way; `sign_up` only changes the answer for an email the provider did not verify (`403 federated-email-unverified` instead of `401 federated-not-linked`).
+             * @default sign_in
+             * @enum {string}
+             */
+            intent?: "sign_in" | "sign_up";
+            /** @description Sign in to this organisation only (like `tenant_slug` of `POST /v1/auth/login`; an organisation's own hostname does the same). */
+            tenant_slug?: string;
+        };
+        FederatedStartResponse: {
+            /** @enum {string} */
+            provider: "google" | "microsoft";
+            /**
+             * Format: uri
+             * @description Send the browser here (a full-page navigation). It carries the client id, `redirect_uri` (`<web>/auth/callback/<provider>/`), `scope=openid email profile`, `state`, `nonce` and the PKCE `code_challenge` (S256).
+             */
+            authorization_url: string;
+        };
+        FederatedCallbackRequest: {
+            /** @enum {string} */
+            provider: "google" | "microsoft";
+            /** @description `code` of the redirect from the provider. */
+            code: string;
+            /** @description `state` of the redirect from the provider (checked against the flow cookie). */
+            state: string;
+        };
+        FederatedContinueRequest: {
+            /** @description `federated.ticket` of the `tenant_selection_required` answer. */
+            ticket: string;
+            /** @description One of the answer's `tenants`. */
+            tenant_slug: string;
+        };
+        FederatedLinkRequest: {
+            code: string;
+            state: string;
+        };
+        FederatedIdentity: {
+            /** @enum {string} */
+            provider: "google" | "microsoft";
+            /** @description The email the provider gave when the link was made. */
+            email: string | null;
+            /**
+             * @description `account`: linked here; `verified_email`: the first sign-in with an email the provider verified; `signup`: the account was signed up with the provider.
+             * @enum {string}
+             */
+            linked_via: "account" | "verified_email" | "signup";
+            /** Format: date-time */
+            linked_at: string;
+        };
+        FederatedIdentityList: {
+            data: components["schemas"]["FederatedIdentity"][];
+            /** @description The providers this server offers (the ones that can be linked). */
+            providers: components["schemas"]["FederatedProvider"][];
+        };
         OrganisationSettings: {
             /** @description Shown in the app, in mails and on printed labels. */
             name: string;
@@ -12961,6 +13207,22 @@ export interface components {
             phone_required: boolean;
             /** @description ED-88 (0.8.0): the payment providers the customer may choose for a paid plan of this step (`POST /v1/signup/checkout`, `plan` of `POST /v1/auth/new-organisation`), in the operator's order: show them (name, the methods each takes) and preselect the FIRST; with only one there is nothing to choose. Send the chosen one's `id` as `provider_id`. `payment_methods` and `phone_required` describe the first (the 0.7.x answers). */
             payment_providers: components["schemas"]["PaymentProviderOption"][];
+        };
+        SignupFederatedRequest: {
+            /** @description `federated.ticket` of the `signup_details_required` answer of `POST /v1/auth/federated/callback` (30 minutes). */
+            ticket: string;
+            /** @description Your name (the provider's is a suggestion). */
+            display_name: string;
+            /**
+             * Format: password
+             * @description Every account keeps a password (ED-98): it confirms sensitive changes and still signs in if the provider account is lost. The password policy applies.
+             */
+            password: string;
+            /**
+             * @description "I agree to the Terms of Service and the Privacy policy": must be `true` (`422` at `/accept_terms` otherwise), recorded as for `POST /v1/signup`.
+             * @constant
+             */
+            accept_terms: true;
         };
         NewOrganisationCreate: {
             /** @description The organisation's name (shown in the app, in mails and on labels; it can be changed later). */
@@ -20627,6 +20889,1151 @@ export interface operations {
             };
         };
     };
+    listMyFederatedIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked accounts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "provider": "google",
+                     *           "email": "maria.lopez@example.org",
+                     *           "linked_via": "account",
+                     *           "linked_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "providers": [
+                     *         {
+                     *           "id": "google",
+                     *           "name": "Google"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FederatedIdentityList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Needs a signed-in person (browser session or phone), not an API key, and a full session. Codes: `forbidden`, `mfa-enrolment-required`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    linkFederatedIdentity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description `google` or `microsoft`. */
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "code-from-the-provider",
+                 *       "state": "state-from-the-provider-0000000000000000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["FederatedLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Linked: the linked accounts. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "provider": "google",
+                     *           "email": "maria.lopez@example.org",
+                     *           "linked_via": "account",
+                     *           "linked_at": "2026-12-08T09:30:00Z"
+                     *         }
+                     *       ],
+                     *       "providers": [
+                     *         {
+                     *           "id": "google",
+                     *           "name": "Google"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FederatedIdentityList"];
+                };
+            };
+            /** @description Not a link this browser session started, or it expired. Codes: `federated-state-invalid`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-state-invalid",
+                     *       "title": "federated state invalid",
+                     *       "status": 400,
+                     *       "code": "federated-state-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The code or ID token did not verify. Codes: `federated-token-invalid`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-token-invalid",
+                     *       "title": "federated token invalid",
+                     *       "status": 401,
+                     *       "code": "federated-token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not a browser session with a valid CSRF token. Codes: `forbidden`, `csrf-invalid`, `mfa-enrolment-required`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider is not offered on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This provider account is linked to another login of the organisation, or another account of the provider is linked to yours. Codes: `federated-already-linked`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-already-linked",
+                     *       "title": "federated already linked",
+                     *       "status": 409,
+                     *       "code": "federated-already-linked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider could not be reached. Codes: `federated-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-provider-error",
+                     *       "title": "federated provider error",
+                     *       "status": 502,
+                     *       "code": "federated-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unlinkFederatedIdentity: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description `google` or `microsoft`. */
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlinked. */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    "Idempotent-Replayed": components["headers"]["IdempotentReplayed"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Needs a browser session (not an API key) with a valid `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not linked. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It is the only way left to sign in: set a password first. Codes: `conflict`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/conflict",
+                     *       "title": "conflict",
+                     *       "status": 409,
+                     *       "code": "conflict",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    startFederatedLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+            };
+            path: {
+                /** @description `google` or `microsoft`. */
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "password": "correct horse battery staple",
+                 *       "totp_code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ReauthRequest"];
+            };
+        };
+        responses: {
+            /** @description Go to `authorization_url` (the flow cookie is set). */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "provider": "google",
+                     *       "authorization_url": "https://files.example.org/example"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FederatedStartResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The password or code is wrong, or not a browser session with a valid CSRF token. Codes: `reauth-failed`, `forbidden`, `csrf-invalid`, `mfa-enrolment-required`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/reauth-failed",
+                     *       "title": "reauth failed",
+                     *       "status": 403,
+                     *       "code": "reauth-failed",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider is not offered on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Neither `password` nor `totp_code` was sent. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Throttled: too many attempts for this account or IP (`account-locked`) or the general rate limit. See `Retry-After`. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startFederatedSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `google` or `microsoft`. */
+                provider: "google" | "microsoft";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "intent": "sign_in"
+                 *     }
+                 */
+                "application/json": components["schemas"]["FederatedStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Go to `authorization_url` (the flow cookie is set). */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "provider": "google",
+                     *       "authorization_url": "https://files.example.org/example"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FederatedStartResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description The hostname names another organisation than `tenant_slug`. Codes: `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider is not offered on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    completeFederatedSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "provider": "google",
+                 *       "code": "code-from-the-provider",
+                 *       "state": "state-from-the-provider-0000000000000000000"
+                 *     }
+                 */
+                "application/json": components["schemas"]["FederatedCallbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in (with the session cookie), or the next step (`mfa_required`, `tenant_selection_required`, `signup_details_required`). */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/London",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ],
+                     *           "terms_acceptance_required": false,
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description Not a sign-in this browser started (no flow cookie, another state or provider), or it expired. Codes: `federated-state-invalid`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-state-invalid",
+                     *       "title": "federated state invalid",
+                     *       "status": 400,
+                     *       "code": "federated-state-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The code or ID token did not verify, or no account is linked and the email cannot link one. Codes: `federated-token-invalid`, `federated-not-linked`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-token-invalid",
+                     *       "title": "federated token invalid",
+                     *       "status": 401,
+                     *       "code": "federated-token-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is suspended or being deleted, or (sign-up page) the provider did not verify the email. Codes: `tenant-inactive`, `federated-email-unverified`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider is not offered on this server. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The provider could not be reached. Codes: `federated-provider-error`. */
+            502: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-provider-error",
+                     *       "title": "federated provider error",
+                     *       "status": 502,
+                     *       "code": "federated-provider-error",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    continueFederatedSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ticket": "fx.sealed-ticket-example-only",
+                 *       "tenant_slug": "acme"
+                 *     }
+                 */
+                "application/json": components["schemas"]["FederatedContinueRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in (with the session cookie), or the next step (`mfa_required`, `tenant_selection_required`, `signup_details_required`). */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["SetCookie"];
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/London",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ],
+                     *           "terms_acceptance_required": false,
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description The ticket expired or is not ours. Codes: `federated-state-invalid`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-state-invalid",
+                     *       "title": "federated state invalid",
+                     *       "status": 400,
+                     *       "code": "federated-state-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No account of this provider account in that organisation. Codes: `federated-not-linked`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-not-linked",
+                     *       "title": "federated not linked",
+                     *       "status": 401,
+                     *       "code": "federated-not-linked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The organisation is suspended, or another than the one the sign-in was started for. Codes: `tenant-inactive`, `forbidden`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/tenant-inactive",
+                     *       "title": "tenant inactive",
+                     *       "status": 403,
+                     *       "code": "tenant-inactive",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A malformed body. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ins started, or too many failed ones, from this address. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listFederatedProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The providers. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "google",
+                     *           "name": "Google"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FederatedProviderList"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     getInvitation: {
         parameters: {
             query?: never;
@@ -20835,6 +22242,13 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
                      *       }
                      *     }
                      */
@@ -21050,6 +22464,13 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
                      *       }
                      *     }
                      */
@@ -22291,6 +23712,13 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
                      *       }
                      *     }
                      */
@@ -47942,6 +49370,13 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
                      *       }
                      *     }
                      */
@@ -48161,6 +49596,213 @@ export interface operations {
             };
         };
     };
+    signUpFederated: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "ticket": "fx.sealed-ticket-example-only",
+                 *       "display_name": "Ana Silva",
+                 *       "password": "correct horse battery staple",
+                 *       "accept_terms": true
+                 *     }
+                 */
+                "application/json": components["schemas"]["SignupFederatedRequest"];
+            };
+        };
+        responses: {
+            /** @description The second step (`signup_organisation_required`). */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "authenticated",
+                     *       "csrf_token": "csrf_example_only_9f2c4e",
+                     *       "mfa": {
+                     *         "challenge_id": "mfa_ch_example_only",
+                     *         "methods": [
+                     *           "totp"
+                     *         ]
+                     *       },
+                     *       "tenants": [
+                     *         {
+                     *           "slug": "oak-valley",
+                     *           "name": "Oak Valley School"
+                     *         }
+                     *       ],
+                     *       "user": {
+                     *         "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *         "created_at": "2026-12-08T09:30:00Z",
+                     *         "updated_at": "2026-12-08T09:30:00Z",
+                     *         "archived_at": null,
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez",
+                     *         "status": "invited",
+                     *         "locale": "en-GB",
+                     *         "timezone": "Europe/London",
+                     *         "role_assignments": [
+                     *           {
+                     *             "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *             "role_id": "0193c1a0-f0b5-7067-8b4d-b542bf53522d",
+                     *             "scope_type": "tenant",
+                     *             "company_id": "0193c1a0-caf6-7292-8996-c392e0b953e1",
+                     *             "location_id": "0193c1a0-2760-77f9-8d4a-c5da5e84c42c"
+                     *           }
+                     *         ],
+                     *         "mfa_enabled": true,
+                     *         "last_login_at": "2026-12-08T09:30:00Z",
+                     *         "person_id": "0193c1a0-d80c-7c71-8976-5f661b404435",
+                     *         "language": "de"
+                     *       },
+                     *       "signup": {
+                     *         "email": "maria.lopez@example.org",
+                     *         "email_verified": true,
+                     *         "token": "tok_from_the_email_link_example_only",
+                     *         "token_expires_at": "2026-12-08T09:30:00Z",
+                     *         "step": {
+                     *           "email": "maria.lopez@example.org",
+                     *           "display_name": "Maria Lopez",
+                     *           "organisation_name": "Oak Valley School",
+                     *           "approval_requested": true,
+                     *           "checkout_available": true,
+                     *           "finish_by": "2026-12-08T09:30:00Z",
+                     *           "password_confirmed": true,
+                     *           "invitations": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "organisation_name": "Oak Valley School",
+                     *               "role_name": "Asset manager",
+                     *               "expires_at": "2026-12-08T09:30:00Z"
+                     *             }
+                     *           ],
+                     *           "terms_acceptance_required": false,
+                     *           "payment_methods": [
+                     *             "card",
+                     *             "upi"
+                     *           ],
+                     *           "phone_required": true,
+                     *           "payment_providers": [
+                     *             {
+                     *               "id": "0193c1a0-8e9f-79dd-844d-b883b4f1efef",
+                     *               "kind": "razorpay",
+                     *               "label": "Razorpay",
+                     *               "methods": [
+                     *                 "card",
+                     *                 "upi"
+                     *               ],
+                     *               "phone_required": true
+                     *             }
+                     *           ]
+                     *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description The ticket expired or is not ours. Codes: `federated-state-invalid`, `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/federated-state-invalid",
+                     *       "title": "federated state invalid",
+                     *       "status": 400,
+                     *       "code": "federated-state-invalid",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Sign-up is off, or the ticket's email was not verified by the provider. Codes: `signup-disabled`, `federated-email-unverified`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/signup-disabled",
+                     *       "title": "signup disabled",
+                     *       "status": 403,
+                     *       "code": "signup-disabled",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A field is missing or wrong; the Terms not accepted at `/accept_terms`; a rejected password at `/password`. Codes: `validation`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            /** @description Too many sign-ups or verification mails from this address or for this email today, or too many organisations created by this email or address today. See `Retry-After`. Codes: `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/too-many-requests",
+                     *       "title": "too many requests",
+                     *       "status": 429,
+                     *       "code": "too-many-requests",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     joinSignupInvitation: {
         parameters: {
             query?: never;
@@ -48268,6 +49910,13 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
                      *       }
                      *     }
                      */
@@ -48502,6 +50151,13 @@ export interface operations {
                      *             }
                      *           ]
                      *         }
+                     *       },
+                     *       "federated": {
+                     *         "provider": "google",
+                     *         "ticket": "fx.example-only-sealed-ticket-0000000000000000",
+                     *         "ticket_expires_at": "2026-12-08T09:30:00Z",
+                     *         "email": "maria.lopez@example.org",
+                     *         "display_name": "Maria Lopez"
                      *       }
                      *     }
                      */

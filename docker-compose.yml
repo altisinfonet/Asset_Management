@@ -107,6 +107,13 @@ x-api-env: &api-env
   EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
   APP_REVIEW_TENANT_SLUG: ${APP_REVIEW_TENANT_SLUG:-}
   APP_REVIEW_NIGHTLY_RESET: ${APP_REVIEW_NIGHTLY_RESET:-false}
+  # ED-98: Sign in with Google / Microsoft; each off until its client id and secret are set (redirect URIs
+  # <WEB_BASE_URL>/auth/callback/google/ and /auth/callback/microsoft/ registered with the provider).
+  GOOGLE_OIDC_CLIENT_ID: ${GOOGLE_OIDC_CLIENT_ID:-}
+  GOOGLE_OIDC_CLIENT_SECRET: ${GOOGLE_OIDC_CLIENT_SECRET:-}
+  MICROSOFT_OIDC_CLIENT_ID: ${MICROSOFT_OIDC_CLIENT_ID:-}
+  MICROSOFT_OIDC_CLIENT_SECRET: ${MICROSOFT_OIDC_CLIENT_SECRET:-}
+  MICROSOFT_OIDC_TENANT: ${MICROSOFT_OIDC_TENANT:-common}
   PLAN_SOFT_LIMIT_DAYS: ${PLAN_SOFT_LIMIT_DAYS:-30}
   PLAN_SOFT_LIMIT_PERCENT: ${PLAN_SOFT_LIMIT_PERCENT:-20}
   # ED-78: public self-service sign-up (/signup on the web). On in this dev stack; off by default in production until

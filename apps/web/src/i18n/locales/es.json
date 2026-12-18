@@ -7635,5 +7635,53 @@
     "submit": "Borrar persona",
     "scheduled": "Se está borrando a {name}",
     "scheduledDetail": "Sus datos personales se eliminan en unos minutos."
+  },
+  "federated": {
+    "or": "o",
+    "signInWith": "Iniciar sesión con {provider}",
+    "signUpWith": "Registrarse con {provider}",
+    "working": "Iniciando sesión con {provider}...",
+    "failedTitle": "No se pudo iniciar sesión con {provider}",
+    "accountOf": "Tu cuenta de {provider}",
+    "backToLogin": "Volver a iniciar sesión",
+    "backToSignup": "Volver al registro",
+    "backToSecurity": "Volver a Seguridad de la cuenta",
+    "errors": {
+      "tooMany": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+      "notLinked": "Ninguna cuenta de aquí usa esta cuenta de {provider}. Inicia sesión con tu correo y contraseña y luego vincula {provider} en Cuenta > Seguridad.",
+      "emailUnverified": "{provider} no confirmó la dirección de correo de esta cuenta, así que no se puede usar para registrarse. Regístrate con tu dirección de correo.",
+      "stateInvalid": "Este inicio de sesión caducó o se inició en otro navegador o pestaña. Empieza de nuevo desde la página de inicio de sesión.",
+      "tokenInvalid": "{provider} envió una respuesta que no se pudo comprobar. Vuelve a intentarlo.",
+      "providerError": "No se pudo contactar con {provider} o rechazó el inicio de sesión. Vuelve a intentarlo en un momento.",
+      "cancelled": "Se canceló el inicio de sesión con {provider}.",
+      "alreadyLinked": "Esta cuenta de {provider} ya está vinculada a otra cuenta de aquí, o la tuya ya tiene otra cuenta de {provider}. Desvincula esa primero."
+    },
+    "details": {
+      "title": "Terminar el registro",
+      "description": "{provider} confirmó tu dirección de correo {email}. Añade tu nombre y una contraseña y luego crea tu organización.",
+      "passwordHint": "Al menos {min} caracteres. Conservas una contraseña: confirma los cambios delicados y te permite iniciar sesión si pierdes la cuenta de {provider}.",
+      "submit": "Continuar"
+    },
+    "security": {
+      "heading": "Google y Microsoft",
+      "description": "Inicia sesión con una cuenta de Google o Microsoft en lugar de escribir tu contraseña. La verificación en dos pasos se sigue pidiendo si la tienes activada.",
+      "linked": "Vinculada",
+      "notLinked": "No vinculada",
+      "linkedAs": "{email}, vinculada el {date}",
+      "linkedOn": "Vinculada el {date}",
+      "link": "Vincular",
+      "linkLabel": "Vincular {provider}",
+      "unlink": "Desvincular",
+      "unlinkLabel": "Desvincular {provider}",
+      "linkTitle": "Vincular {provider}",
+      "linkDescription": "Confirma que eres tú y luego inicia sesión en la cuenta de {provider} que quieras usar. A partir de entonces iniciará sesión en esta cuenta.",
+      "linkConfirm": "Continuar a {provider}",
+      "linkedNow": "{provider} está vinculada. Ya puedes iniciar sesión con ella.",
+      "unlinkTitle": "¿Desvincular {provider}?",
+      "unlinkDescription": "Ya no podrás iniciar sesión con {provider}. Tu correo y tu contraseña siguen funcionando.",
+      "unlinkConfirm": "Desvincular",
+      "unlinked": "Se desvinculó {provider}.",
+      "loadFailed": "No se pudieron cargar las cuentas vinculadas."
+    }
   }
 }

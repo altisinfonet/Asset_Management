@@ -89,6 +89,13 @@ describe('contract coverage', () => {
         // 0.8.1: the public price list the website reads (the operator's list prices, no private data)
         'getPublicPrices',
         'checkoutSignup',
+        // ED-98: Sign in with Google / Microsoft (the sealed flow cookie, the provider's code or the sealed ticket is
+        // the credential)
+        'listFederatedProviders',
+        'startFederatedSignIn',
+        'completeFederatedSignIn',
+        'continueFederatedSignIn',
+        'signUpFederated',
         // ED-79: Razorpay's webhook (the signature over the raw body is the credential; deprecated in ED-85)
         'receiveRazorpayWebhook',
         // ED-85: a payment provider's webhook (its signature over the raw body is the credential)

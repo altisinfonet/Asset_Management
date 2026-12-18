@@ -26,7 +26,9 @@ export { bucketKey, ThrottleService } from './throttle.service.js';
 // M6 (ED-77, ED-78): the plan page reads the organisation's API rate limit; self-service sign-up accepts the new
 // owner's invitation and logs to the security log.
 export { RateLimitService } from './rate-limit.service.js';
-export { AuthService, type TermsRecord } from './auth.service.js';
+export { AuthService, type FederatedLink, type TermsRecord } from './auth.service.js';
+// ED-98: Sign in with Google / Microsoft; a sign-up made with one opens its ticket here
+export { FederatedService, federatedProblem } from './federated.service.js';
 export { SecurityLogService } from './security-log.service.js';
 export { OrganisationSwitchService } from './organisation-switch.service.js';
 export {

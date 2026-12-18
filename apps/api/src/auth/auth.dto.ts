@@ -72,10 +72,26 @@ export interface SessionInfoDto {
   device_platform: 'ios' | 'android' | 'other' | null;
 }
 
+/** ED-98: the verified identity of a sign-in with Google or Microsoft, for the next step only (sealed, short-lived). */
+export interface FederatedTicketDto {
+  provider: 'google' | 'microsoft';
+  ticket: string;
+  ticket_expires_at: string;
+  email: string | null;
+  display_name: string | null;
+}
+
 export type LoginResponseDto =
   | { status: 'authenticated'; csrf_token: string; user: UserDto }
   | { status: 'mfa_required'; mfa: { challenge_id: string; methods: string[] } }
-  | { status: 'tenant_selection_required'; tenants: Array<{ slug: string; name: string }> }
+  | {
+      status: 'tenant_selection_required';
+      tenants: Array<{ slug: string; name: string }>;
+      /** ED-98: a sign-in with Google or Microsoft: send `federated.ticket` with the chosen organisation. */
+      federated?: FederatedTicketDto;
+    }
+  /** ED-98: a provider-verified email with no account: the sign-up form (name, password, Terms) with the ticket. */
+  | { status: 'signup_details_required'; federated: FederatedTicketDto }
   /** Mobile sign-in only (M3-AUTH-01): redeem at `POST /v1/auth/mobile/token` with the PKCE verifier. */
   | { status: 'authorization_code'; code: string; expires_in: number }
   /**

@@ -97,6 +97,8 @@ export class Client {
   bearer: string | undefined;
   /** The browser's device cookie (`name=value`, 0.8.5, ED-93): kept like a browser keeps it, sent with every request. */
   deviceCookie: string | undefined;
+  /** ED-98: the sign-in flow cookie of Google / Microsoft (`name=value`), kept and sent like a browser does. */
+  flowCookie: string | undefined;
 
   clone(): Client {
     const c = new Client(this.app, this.ip);
@@ -105,6 +107,7 @@ export class Client {
     c.csrf = this.csrf;
     c.bearer = this.bearer;
     c.deviceCookie = this.deviceCookie;
+    c.flowCookie = this.flowCookie;
     return c;
   }
 
@@ -135,6 +138,7 @@ export class Client {
     const cookies = [
       ...(cookie ? [cookie.includes('=') ? cookie : `${this.cookieName}=${cookie}`] : []),
       ...(this.deviceCookie && opts.cookie !== false ? [this.deviceCookie] : []),
+      ...(this.flowCookie && opts.cookie !== false ? [this.flowCookie] : []),
     ];
     if (cookies.length) headers.cookie = cookies.join('; ');
     if (method !== 'GET' && opts.csrf !== false) {
@@ -159,6 +163,9 @@ export class Client {
         this.cookie = /Max-Age=0/i.test(line) || value === '' ? undefined : `${name}=${value}`;
       } else if (name === '__Host-at_device' || name === 'at_device') {
         this.deviceCookie = `${name}=${rest.join('=')}`;
+      } else if (name === '__Host-at_oidc' || name === 'at_oidc') {
+        const value = rest.join('=');
+        this.flowCookie = /Max-Age=0/i.test(line) || value === '' ? undefined : `${name}=${value}`;
       }
     }
     let body: unknown;

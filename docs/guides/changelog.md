@@ -14,6 +14,12 @@ add an entry for every release a customer can see; the engineering history stays
 
 ## 0.8.7 (not released yet)
 
+- **Sign in with Google or Microsoft.** When the service has them switched on, the sign-in page has **Sign in with
+  Google** and **Sign in with Microsoft**, and the sign-up page **Sign up with Google** and **Sign up with Microsoft**.
+  Your email is then confirmed by Google or Microsoft, so signing up sends no email; you still choose a password and
+  agree to the Terms. Your two-step verification is still asked. Link or unlink your accounts in **Account** >
+  **Security**, section **Google and Microsoft**. The phone app still signs in with your email and password.
+  Guides [7](07-people-and-logins.md) and [22](22-sign-up.md).
 - **Finishing a sign-up started before the Terms box.** If you signed up before the Terms of Service box existed (or
   the texts changed since you signed up), the page **Create your organisation** asks you to tick that you agree before
   you create or join an organisation. Guide [22](22-sign-up.md).

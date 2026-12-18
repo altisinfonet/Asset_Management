@@ -21,7 +21,7 @@ const NEW_PASSWORD = 'a brand new passphrase';
 async function signIn(page: Page, email: string, password = MOCK_PASSWORD) {
   await page.getByLabel(/^Email/).fill(email);
   await page.getByLabel(/^Password/).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 async function expectDashboard(page: Page) {
@@ -100,7 +100,7 @@ test.describe('login', () => {
     await expect(page).toHaveURL(/\/login/);
 
     await page.getByLabel(/^Email/).fill(MOCK_ACCOUNTS.locked);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(alerts(page)).toContainText('Too many sign-in attempts. Try again in 2 minutes.');
   });
 
@@ -118,7 +118,7 @@ test.describe('login', () => {
 
   test('empty submit announces the field errors and focuses the first one', async ({ page }) => {
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByText('Enter your email address.')).toBeVisible();
     await expect(page.getByLabel(/^Email/)).toBeFocused();
     await expect(alerts(page).first()).toBeVisible();

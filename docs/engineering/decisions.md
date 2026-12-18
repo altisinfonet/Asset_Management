@@ -5698,6 +5698,122 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     `postgres-<id>` name, its scheduled tasks as the container's user, R2 as pgBackRest's repository and the restore's
     speed from it, the memory numbers on the real machine.
 
+## ED-98. Sign in with Google and Sign in with Microsoft: OpenID Connect with PKCE, linking only on a verified email, our second factor still asked
+
+- **Context** (M4-SHA-01 in its Cloud form, launch checklist P6; AUDIT B.130; unreleased, in 0.8.7). The Cloud is
+  international (plan decision 37) and most of its customers already have a Google Workspace or Microsoft 365 account.
+  "Sign in with Google / Microsoft" was planned as a self-hosted feature (FEATURES "Built-in OIDC login") and moves to
+  the Cloud. The table `identity.external_identity` exists since migration 0007 (provider, subject, tenant, login) and
+  is already covered by person erasure, the tenant purge and retention; nothing used it. Constraints: no new package
+  (no `jose`/`openid-client` in the dependencies; the checks are small enough for `node:crypto`), the founder only
+  registers the two apps and sets their keys later, every part testable without Google or Microsoft.
+- **Decision.**
+  - **The flow is OpenID Connect's authorization code flow with PKCE, state and nonce** (OAuth 2.0 Security BCP,
+    [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) sections 2.1 and 4.5-4.7; PKCE
+    [RFC 7636](https://www.rfc-editor.org/rfc/rfc7636) with `S256`). `POST /v1/auth/federated/{provider}/start` makes
+    a random `state`, `nonce` and PKCE verifier, seals them (with the provider, the intent and the time) through the
+    secret box (`auth:oidc-flow`) into the cookie **`__Host-at_oidc`** (`at_oidc` without HTTPS): HttpOnly,
+    `SameSite=Lax` (it must come back on the provider's top-level redirect), `Path=/`, 10 minutes; the answer is the
+    provider's authorization URL (`scope=openid email profile`, `prompt=select_account`, `response_mode=query` at
+    Microsoft). The provider sends the browser back to the web page `<WEB_BASE_URL>/auth/callback/{provider}/` (a
+    static page, the API stays same-origin under `/v1`), which posts `code` and `state` to
+    `POST /v1/auth/federated/callback`. The cookie is cleared on every answer (one use); the state is compared in
+    constant time; a missing, forged, expired or other-provider cookie is `400 federated-state-invalid` before anything
+    reaches the provider.
+  - **The ID token is checked on the server** (OpenID Connect Core 1.0
+    [section 3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)), even though it comes
+    straight from the token endpoint over TLS: the code is exchanged with the client secret and the PKCE verifier
+    (`client_secret_post`); the token's `alg` must be **RS256** (`none`, `HS256` and any other are refused) with a `kid`
+    found in the provider's JWKS; the signature is verified with `node:crypto`; `aud` must be our client id (and `azp`
+    too when present); `exp`, `iat` and `nbf` are checked with **120 seconds** of clock skew; the `nonce` must be the
+    flow's. **JWKS cache:** one hour per provider; a `kid` it does not know forces one fresh download, at most once a
+    minute (the providers rotate their keys and publish the new one first). **No provider token is kept:** the access
+    and ID tokens are dropped after the check; only the provider, the subject, the email at link time and how the link
+    was made are stored (`identity.external_identity`).
+  - **Google** ([OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect),
+    [Authenticate with a backend server](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)):
+    `iss` is `accounts.google.com` or `https://accounts.google.com`; the identity is `sub` (stable; the email can
+    change); the email is trusted only when `email_verified` is true.
+  - **Microsoft** (the Microsoft identity platform,
+    [ID token claims](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference),
+    [claims validation](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation),
+    [multi-tenant apps: validate the issuer](https://learn.microsoft.com/en-us/entra/identity-platform/howto-convert-app-to-be-multi-tenant)):
+    one multi-tenant app registration, `MICROSOFT_OIDC_TENANT` = `common` (work, school and personal accounts; the
+    default), `organizations`, `consumers` or one directory's id. The token's `tid` must be a GUID and `iss` must equal
+    **`https://login.microsoftonline.com/{tid}/v2.0` for that same `tid`** (the `{tenantid}` template of the common
+    discovery document filled with the token's own tenant, never accepted as a pattern); the configured tenant must
+    allow it (`organizations` refuses the personal-account tenant `9188040d-6c67-4c5b-b112-36a304b66dad`, `consumers`
+    refuses every other, a GUID only itself). The identity is **`tid:oid`** (the object id within its tenant; `sub` is
+    per application and `email` is not unique). The email is trusted **only when the optional claim `xms_edov` is
+    true** (the email's domain is verified by the tenant's owner): Microsoft warns that the `email` claim of a
+    multi-tenant app can be set by any tenant administrator to any address
+    ([Migrate away from using email claims for user identification or authorization](https://learn.microsoft.com/en-us/entra/identity-platform/migrate-off-email-claim-authorization)).
+    Without `xms_edov` a Microsoft email never links and never signs up; the founder adds the optional claim at
+    registration (FOUNDER-TODO).
+  - **Linking.** A provider account signs in to the login it is linked to, whatever its email later. A link is made in
+    three ways only:
+    1. **The first sign-in with a verified email** links the login with that email in each organisation (`linked_via:
+       verified_email`), unless that login already has another account of the same provider (then that one stays and
+       the new one is refused: `401 federated-not-linked`). An unverified email (Google without `email_verified`,
+       Microsoft without `xms_edov`) never links.
+    2. **Account > Security** (`POST /v1/auth/federated-identities/{provider}/start` with the password, then the
+       callback in the same browser session: the flow cookie carries the session id): `linked_via: account`, whatever
+       the provider's email. An account linked elsewhere in the organisation is `409 federated-already-linked`.
+    3. **Sign-up with the provider** (`linked_via: signup`).
+    Every link is audited `auth.federated_identity.linked` (provider, how), every unlink
+    `auth.federated_identity.unlinked`. **Unlinking is always allowed** because every login keeps a password: the
+    product relies on it (re-authentication before sensitive changes, an open invitation is recognised by a login
+    without a credential, creating an organisation inside the app copies the password hash), so a sign-up with a
+    provider still asks for one. An Administrator changing a login's email drops its links (the new address is not
+    proven by the provider).
+  - **The second factor is still asked.** The provider sign-in is only the first factor and goes through the same
+    `signInLogin` as a password: a login with two-step verification gets our MFA challenge (it remembers the first
+    factor, so the audit says `google+mfa`), an organisation's MFA policy still gives a limited session until the
+    person enrols, the H1 rule of the security review of 2026-12-16 (a sign-in that never passed the second factor is
+    refused once the login has one) applies unchanged, and the provider's own MFA never replaces ours (we cannot see
+    or require it, and `amr` claims are not reliable across tenants).
+  - **Sign-up.** A provider sign-in whose verified email matches no login offers the sign-up (`signup_details_required`
+    with a sealed 30-minute ticket) when sign-up is open: `POST /v1/signup/federated` with the ticket, the name, a
+    password and `accept_terms: true` makes a sign-up that is already email-verified (no mail; our verification would
+    prove nothing more), then the usual Create your organisation step (ED-78). The new login is linked
+    (`linked_via: signup`). An unverified email answers `403 federated-email-unverified` on the sign-up page.
+  - **Several organisations:** as for a password, `tenant_selection_required` with the person's organisations and a
+    sealed 10-minute ticket that only `POST /v1/auth/federated/continue` with one of them accepts. The ticket holds the
+    verified identity, never a session.
+  - **Throttling and logs.** Starting is limited to 60 a window per address (`federated-start:ip:`); every refused
+    callback counts in the per-address failure budget of the password sign-in (`LOGIN_MAX_FAILURES_PER_IP`), and the
+    security log has `login_failed` with `method` (the provider) and `reason` (`no-flow`, `state`, `nonce`,
+    `audience`, `expired`, `signature`, `issuer`, ...). A successful sign-in is audited `auth.federated_signin`
+    (provider, method, session); the session's `auth_method` is `oidc`; the device cookie and the "New sign-in" email
+    (ED-93) work as for a password.
+  - **Settings: environment variables only** (each provider off until both its id and secret are set; the web shows a
+    button only for an enabled provider, from `GET /v1/auth/federated/providers`): `GOOGLE_OIDC_CLIENT_ID`,
+    `GOOGLE_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_CLIENT_ID`, `MICROSOFT_OIDC_CLIENT_SECRET` (or `_FILE`),
+    `MICROSOFT_OIDC_TENANT`. The secrets are Coolify variables marked **Locked**. The operator-console form (keys
+    encrypted in the database like the payment providers') is deferred: two providers, set once, rotated every 24 months
+    at most, do not need it. `GOOGLE_OIDC_ENDPOINT_BASE` and `MICROSOFT_OIDC_ENDPOINT_BASE` point at the stand-in
+    provider in tests and are refused when `NODE_ENV=production`.
+  - **Errors** (new problem codes): `federated-state-invalid` 400, `federated-token-invalid` 401,
+    `federated-not-linked` 401, `federated-email-unverified` 403, `federated-already-linked` 409,
+    `federated-provider-error` 502 (the provider's token or key endpoint is down).
+  - **Database:** migration `0980_federated_signin.sql` (expand only): `external_identity.email` and `linked_via`
+    (`account`, `verified_email`, `signup`), `mfa_challenge.first_factor` (`password`, `google`, `microsoft`; default
+    `password`), `signup_request.federated_provider` and `federated_subject` (both or neither). No new grant: the
+    sign-in role already had SELECT, INSERT and DELETE on `external_identity`.
+  - **Tested against a stand-in provider** (as the Paddle fake of ED-89): `apps/api/test/support/fake-oidc.ts` makes
+    RSA keys at run time, publishes its own JWKS, issues real RS256 ID tokens with Google-style and Microsoft-style
+    issuers, exchanges codes once with the client secret and the PKCE verifier, and can rotate keys, fail, or tamper
+    (a foreign key, `HS256`, `none`).
+- **Not built (later).** An organisation's "only sign in with Google / Microsoft" rule (needs its own policy, the
+  password invariant above and an admin screen; noted for M6-SSO). The phone app's buttons: they need
+  `expo-auth-session` and `expo-web-browser`, which are not dependencies; the phone keeps email and password.
+  SAML and SCIM stay M6-SSO-01..03. Generic OIDC providers (self-hosted) stay with the self-hosted edition.
+- **Consequences.** Two more external services in the sign-in path (subprocessors list: identity providers the person
+  chooses). A login can be reached by its password or a linked account, so "Sign out everywhere" and a password change
+  do not unlink; unlinking is the person's (or the email change's). The founder must renew the Microsoft client secret
+  before it expires (24 months at most), or Microsoft sign-in answers `502 federated-provider-error`.
+- **Milestone.** M4 Cloud beta (M4-SHA-01, launch checklist P6); unreleased, in 0.8.7.
+
 ## ED-99. Stripe for customers outside India: Stripe Billing runs the subscription, we stay the seller with our own invoices
 
 - **Context** (founder 2026-12-18: "we have to add Stripe as a payment provider", then "for now Stripe is planned as the

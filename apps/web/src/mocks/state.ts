@@ -58,6 +58,16 @@ export interface MockState {
   suspended?: boolean;
   /** ED-84: the personal time zone of an account (`PATCH /v1/auth/me`), by email; missing or null = the organisation's. */
   timezones?: Record<string, string | null>;
+  /** ED-98: the Google / Microsoft accounts linked in Account > Security, by the signed-in email. */
+  federatedLinks?: Record<
+    string,
+    Array<{
+      provider: 'google' | 'microsoft';
+      email: string | null;
+      linked_via: 'account' | 'verified_email' | 'signup';
+      linked_at: string;
+    }>
+  >;
   /** ED-80: accounts that deleted themselves ("Delete my account"): they cannot sign in any more. */
   deletedAccounts?: string[];
 }

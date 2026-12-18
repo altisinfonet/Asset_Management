@@ -2564,6 +2564,8 @@ model external_identity {
   tenant_id    String       @db.Uuid
   user_id      String       @db.Uuid
   created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  email        String?
+  linked_via   String?
   user_account user_account @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([provider, subject, tenant_id])
@@ -2636,6 +2638,7 @@ model mfa_challenge {
   user_agent     String?
   created_at     DateTime     @default(now()) @db.Timestamptz(6)
   mobile_request Json?
+  first_factor   String       @default("password")
   user_account   user_account @relation(fields: [tenant_id, user_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([expires_at], map: "mfa_challenge_expiry_idx")
@@ -3071,6 +3074,8 @@ model signup_request {
   password_confirmed_at DateTime? @db.Timestamptz(6)
   terms_accepted_at     DateTime? @db.Timestamptz(6)
   terms_version         String?
+  federated_provider    String?
+  federated_subject     String?
 
   @@index([email, created_at(sort: Desc)], map: "signup_request_email_idx")
   @@index([ip, created_at(sort: Desc)], map: "signup_request_ip_idx", where: raw("(ip IS NOT NULL)"))

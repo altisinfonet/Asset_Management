@@ -614,6 +614,37 @@ const envSchema = z
      */
     EXPO_ACCESS_TOKEN: z.string().min(8).max(500).optional(),
     EXPO_ACCESS_TOKEN_FILE: z.string().min(1).optional(),
+
+    // --- Sign in with Google / Microsoft (ED-98) ----------------------------------------------
+    /**
+     * The OAuth client of the Google Cloud project (Google Auth Platform > Clients, type "Web application"). A
+     * provider is offered only when both its client id and its secret are set (`_FILE`: the secret from a file).
+     * The redirect URI to register is `<WEB_BASE_URL>/auth/callback/google/`.
+     */
+    GOOGLE_OIDC_CLIENT_ID: z.string().min(8).max(300).optional(),
+    GOOGLE_OIDC_CLIENT_SECRET: z.string().min(8).max(500).optional(),
+    GOOGLE_OIDC_CLIENT_SECRET_FILE: z.string().min(1).optional(),
+    /**
+     * The Microsoft Entra app registration (multi-tenant). Redirect URI `<WEB_BASE_URL>/auth/callback/microsoft/`.
+     * `MICROSOFT_OIDC_TENANT`: `common` (work, school and personal accounts; the default), `organizations` (work and
+     * school only), `consumers` (personal only) or one directory's id.
+     */
+    MICROSOFT_OIDC_CLIENT_ID: z.string().min(8).max(300).optional(),
+    MICROSOFT_OIDC_CLIENT_SECRET: z.string().min(8).max(500).optional(),
+    MICROSOFT_OIDC_CLIENT_SECRET_FILE: z.string().min(1).optional(),
+    MICROSOFT_OIDC_TENANT: z
+      .string()
+      .regex(
+        /^(common|organizations|consumers|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/,
+        'common, organizations, consumers or a directory (tenant) id',
+      )
+      .default('common'),
+    /**
+     * Tests and the fake provider only (`test/support/fake-oidc.ts`): `<base>/authorize`, `<base>/token` and
+     * `<base>/jwks` instead of the provider's published endpoints. Unset in every real use.
+     */
+    GOOGLE_OIDC_ENDPOINT_BASE: z.url().optional(),
+    MICROSOFT_OIDC_ENDPOINT_BASE: z.url().optional(),
     /**
      * The App Review demo organisation (M6-MOBL-01, ED-95): its slug, for `cli demo:review-tenant` and the scheduler's
      * nightly reset. Unset: no nightly reset (the CLI then takes `--slug`, default `app-review`).
@@ -727,6 +758,16 @@ const envSchema = z
         message:
           'fake activates paid plans without payment: development and tests only, refused when NODE_ENV=production',
       });
+    }
+    for (const p of ['GOOGLE', 'MICROSOFT'] as const) {
+      if (env.NODE_ENV === 'production' && env[`${p}_OIDC_ENDPOINT_BASE`]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [`${p}_OIDC_ENDPOINT_BASE`],
+          message:
+            'points the sign-in at a fake provider: tests only, refused when NODE_ENV=production',
+        });
+      }
     }
     if (env.APP_ROLE === 'migrate') {
       if (!env.MIGRATOR_DATABASE_URL) {

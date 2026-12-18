@@ -64,6 +64,34 @@ export const reauthSchema = z
 
 export const uuidParam = z.uuid();
 
+// ---------------------------------------------------------- Sign in with Google / Microsoft (ED-98)
+
+export const federatedProviderParam = z.enum(['google', 'microsoft']);
+
+export const federatedStartSchema = z
+  .strictObject({
+    /** `sign_in` (the sign-in page) or `sign_up` (the sign-up page); the same callback either way. */
+    intent: z.enum(['sign_in', 'sign_up']).default('sign_in'),
+    tenant_slug: slug.optional(),
+  })
+  .optional();
+
+const federatedCode = z.string().min(1).max(4096);
+const federatedState = z.string().min(16).max(200);
+
+export const federatedCallbackSchema = z.strictObject({
+  provider: federatedProviderParam,
+  code: federatedCode,
+  state: federatedState,
+});
+
+export const federatedContinueSchema = z.strictObject({
+  ticket: z.string().min(16).max(4000),
+  tenant_slug: slug,
+});
+
+export const federatedLinkSchema = z.strictObject({ code: federatedCode, state: federatedState });
+
 export const roleAssignmentSchema = z.strictObject({
   role_id: z.uuid(),
   scope_type: z.enum(['tenant', 'company', 'location']).default('tenant'),
@@ -205,6 +233,10 @@ export type LoginBody = z.output<typeof loginSchema>;
 export type SwitchOrganisationBody = z.output<typeof switchOrganisationSchema>;
 export type MfaVerifyBody = z.output<typeof mfaVerifySchema>;
 export type ReauthBody = z.output<typeof reauthSchema>;
+export type FederatedStartBody = z.output<typeof federatedStartSchema>;
+export type FederatedCallbackBody = z.output<typeof federatedCallbackSchema>;
+export type FederatedContinueBody = z.output<typeof federatedContinueSchema>;
+export type FederatedLinkBody = z.output<typeof federatedLinkSchema>;
 export type MfaEnrolStartBody = z.output<typeof mfaEnrolStartSchema>;
 export type RoleAssignmentBody = z.output<typeof roleAssignmentSchema>;
 export type UserCreateBody = z.output<typeof userCreateSchema>;

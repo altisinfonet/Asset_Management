@@ -274,7 +274,9 @@ records, and a `www` redirect to the domain if you want one (a Cloudflare redire
 4. **Environment Variables** > Developer view: paste `deploy/coolify/.env.example`, then fill in the real values (the
    role passwords as `{{environment.APP_OWNER_PASSWORD}}` and so on, `POSTGRES_HOST=postgres-<database resource id>`
    from section 5 step 6, R2, SMTP, the size values of your server). Mark the passwords, `S3_SECRET_ACCESS_KEY`,
-   `SMTP_URL` and `EXPO_ACCESS_TOKEN` as **Locked** (hidden in the panel). Turn on "Include Source Commit in Build"
+   `SMTP_URL`, `EXPO_ACCESS_TOKEN`, `GOOGLE_OIDC_CLIENT_SECRET` and `MICROSOFT_OIDC_CLIENT_SECRET` as **Locked**
+   (hidden in the panel). The Google and Microsoft sign-in keys (ED-98) can stay empty: each button appears only once
+   its client id and secret are set (FOUNDER-TODO, "Sign in with Google and Sign in with Microsoft"). Turn on "Include Source Commit in Build"
    (it sets `SOURCE_COMMIT`, the version the api reports).
 5. **Connect to predefined network: on**, like the database resource (the app's pgbouncer, migrate and scheduler reach
    the database through it).

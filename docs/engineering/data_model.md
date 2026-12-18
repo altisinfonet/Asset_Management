@@ -79,7 +79,7 @@ Tags: **M1** / **M2**. All `app.*` tables are tenant-scoped with RLS; all `ident
 | `identity.mobile_token` | M3 | [0210, ED-44] Bearer access tokens (15 min) and refresh tokens of a mobile session (SHA-256 only); a refresh token is spent once | `token_hash` PK, `kind` (`access`/`refresh`), `expires_at`, `rotated_at` | N:1 session ON DELETE CASCADE |
 | `identity.api_key_lookup` | M1 | **API keys hashed**: prefix -> hash + ids | `key_prefix` PK, `key_hash bytea`, `tenant_id`, `api_key_id` | composite FK app.api_key, ON DELETE CASCADE |
 | `identity.invitation_token` | M1 | Invitation token hash -> invitation | `token_hash` PK, `expires_at` | composite FK app.invitation, CASCADE |
-| `identity.external_identity` | M1 | OIDC login (Google/Microsoft): (provider, subject) -> account | PK `(provider, subject, tenant_id)` | composite FK user_account |
+| `identity.external_identity` | M1 (0.8.7) | OIDC login (Google/Microsoft): (provider, subject) -> account. [0980, ED-98] Used since 0.8.7: `subject` is Google's `sub` or Microsoft's `tid:oid`; `email` (the provider's email when linked, shown in Account > Security, never used to sign in), `linked_via` (`account`, `verified_email`, `signup`). Deleted on unlink and when an administrator changes the login's email. No provider token is stored. Also [0980]: `mfa_challenge.first_factor` (`password`, `google`, `microsoft`) and `signup_request.federated_provider` / `federated_subject` (a sign-up made with a provider) | PK `(provider, subject, tenant_id)` | composite FK user_account |
 
 SAML/SCIM tables are out of scope (SAML is a Should at MVP, SCIM is v2).
 

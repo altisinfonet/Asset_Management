@@ -37,6 +37,8 @@ export const PROBLEM_CATALOG = {
   // Mobile sign-in (M3-AUTH-01, ED-44; OAuth 2.0 token endpoint semantics)
   'invalid-grant': { status: 400, title: 'Invalid grant' },
   'invalid-client': { status: 400, title: 'Invalid client' },
+  // Sign in with Google / Microsoft (ED-98): the callback is not the one this browser started, or it expired
+  'federated-state-invalid': { status: 400, title: 'Sign-in not started here' },
   'idempotency-key-invalid': { status: 400, title: 'Invalid Idempotency-Key' },
   'idempotency-key-required': { status: 400, title: 'Idempotency-Key required' },
   unauthorized: { status: 401, title: 'Authentication required' },
@@ -50,6 +52,9 @@ export const PROBLEM_CATALOG = {
   'access-token-expired': { status: 401, title: 'Access token expired' },
   'device-signed-out': { status: 401, title: 'Device signed out' },
   'refresh-token-reused': { status: 401, title: 'Refresh token reused' },
+  // ED-98: the provider's code or ID token did not verify; no account is linked to the provider identity
+  'federated-token-invalid': { status: 401, title: 'Sign-in could not be verified' },
+  'federated-not-linked': { status: 401, title: 'No account linked' },
   forbidden: { status: 403, title: 'Forbidden' },
   'csrf-invalid': { status: 403, title: 'CSRF token invalid' },
   'mfa-enrolment-required': { status: 403, title: 'MFA enrolment required' },
@@ -64,10 +69,14 @@ export const PROBLEM_CATALOG = {
   // Razorpay payments (M6-BILL-01, ED-79): a payment or webhook signature that does not verify; the provider failed
   'payment-verification-failed': { status: 400, title: 'Payment could not be verified' },
   'payment-provider-error': { status: 502, title: 'Payment provider not reachable' },
+  // ED-98: Google or Microsoft could not be reached (their token endpoint or keys)
+  'federated-provider-error': { status: 502, title: 'Sign-in provider not reachable' },
   // Payment providers of the operator console (ED-85): one still in use cannot be removed; a kind not built yet
   'provider-in-use': { status: 409, title: 'Payment provider in use' },
   'provider-not-available': { status: 422, title: 'Payment provider not available yet' },
   'signup-disabled': { status: 403, title: 'Sign-up is closed' },
+  // ED-98: a sign-up with Google or Microsoft needs an email the provider verified
+  'federated-email-unverified': { status: 403, title: 'Email not verified by the provider' },
   'second-free-organisation': {
     status: 403,
     title: 'A second Free organisation needs a paid plan',
@@ -92,6 +101,8 @@ export const PROBLEM_CATALOG = {
   // Files (M2-FILE-01): the upload has not reached the store yet.
   'upload-missing': { status: 409, title: 'Upload not found' },
   'mfa-already-enrolled': { status: 409, title: 'MFA already enrolled' },
+  // ED-98: the provider identity is linked to another login, or the login has another one of the provider
+  'federated-already-linked': { status: 409, title: 'Already linked' },
   // 0.8.3 (ED-88 amendment, AUDIT B.114): the payment's evidence places the customer in India, the payment is not in
   // INR: refunded in full, nothing activated (`reason`: card_issued_in_india, located_in_india)
   'payment-location-mismatch': { status: 409, title: 'Billing country does not match the payment' },

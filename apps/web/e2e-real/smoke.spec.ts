@@ -290,7 +290,7 @@ test('the other tenant cannot reach the asset: API 404 and the not-found screen'
     await other.goto('/login');
     await other.getByLabel(/^Email/).fill('viewer@globex.example');
     await other.getByLabel(/^Password/).fill(DEMO_PASSWORD);
-    await other.getByRole('button', { name: 'Sign in' }).click();
+    await other.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(other.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
     await expect(other.getByTestId('tenant-name').first()).toHaveText('Globex');
 

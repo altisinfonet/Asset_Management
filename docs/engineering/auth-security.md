@@ -53,6 +53,13 @@ An unknown, revoked or expired API key, session cookie or phone access token is 
 * A password reset does not revoke the person's API keys: a key is a separate credential with its own scopes and expiry, listed and revoked in Settings > API keys (and by an Administrator); a person who fears a compromise revokes their keys too (guide 19). Disabling or deleting the login does revoke them.
 * An idle operator console session (15 minutes) does not end a support session the operator started: the support session has its own end (at most an hour, never past the organisation's grant) and ends on the operator's sign-out, the organisation's revocation or "End session" (operator-console.md).
 
+## 4a. Sign in with Google and Microsoft (OpenID Connect, ED-98, 0.8.7)
+
+* Authorization code flow with PKCE `S256`, `state` and `nonce` sealed in the one-use, 10-minute cookie `__Host-at_oidc` (HttpOnly, `SameSite=Lax`); the ID token checked on the server (RS256 only, the provider's JWKS with a forced refresh for an unknown `kid` at most once a minute, `iss`, `aud`/`azp`, `exp`/`iat`/`nbf` with 120 s skew, `nonce`). No provider token is stored.
+* Identity: Google `sub`; Microsoft `tid:oid` with the issuer matched to the token's own `tid`. A provider email links a login only when verified (Google `email_verified`, Microsoft `xms_edov`); otherwise the person links from Account > Security (password and the same browser session).
+* The provider sign-in is the first factor only: it goes through `AuthService.signInLogin` like a password, so the MFA challenge, the tenant MFA policy (limited session) and the H1 rule apply unchanged. Every login keeps a password, so unlinking never locks a person out.
+* Refused callbacks count in the per-address sign-in failure budget and are in the security log (`login_failed`, `method`, `reason`). Audit: `auth.federated_signin`, `auth.federated_identity.linked`, `auth.federated_identity.unlinked`.
+
 ## 5. ASVS 4.0 L2 checklist (authentication, session, access control)
 
 Legend: done = implemented and tested; n/a = out of M1 scope with the reason.

@@ -285,8 +285,16 @@ export function pendingSignupLogin(email: string, password: string): Response | 
     });
   }
   if (email !== MOCK_PENDING_SIGNUP.confirmed) return null;
-  return HttpResponse.json({
-    status: 'signup_organisation_required',
+  return HttpResponse.json(resumedSignup(email, 'Ana Silva'));
+}
+
+/**
+ * The "Create your organisation" step of a verified sign-up, authorised by the resume token: a sign-in that resumed a
+ * sign-up (ED-78) and a sign-up with Google or Microsoft (ED-98, `POST /v1/signup/federated`) answer it.
+ */
+export function resumedSignup(email: string, displayName: string) {
+  return {
+    status: 'signup_organisation_required' as const,
     signup: {
       email,
       email_verified: true,
@@ -294,7 +302,7 @@ export function pendingSignupLogin(email: string, password: string): Response | 
       token_expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
       step: {
         email,
-        display_name: 'Ana Silva',
+        display_name: displayName,
         organisation_name: null,
         approval_requested: false,
         checkout_available: !currentPlan().noCheckout,
@@ -307,7 +315,7 @@ export function pendingSignupLogin(email: string, password: string): Response | 
         invitations: [],
       },
     },
-  });
+  };
 }
 
 /** 0.8.6 (AUDIT B.129): `422` at `/accept_terms` when the person must agree again and did not. */

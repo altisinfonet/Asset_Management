@@ -15,7 +15,7 @@ async function signIn(page: Page, code: string = MOCK_OPERATOR.code) {
   await page.getByLabel(/^Email/).fill(MOCK_OPERATOR.email);
   await page.getByLabel(/^Password/).fill(MOCK_OPERATOR.password);
   await page.getByLabel(/^Authenticator code/).fill(code);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
@@ -34,7 +34,7 @@ test('operator console: sign in, search, create, resend, suspend, reactivate, au
   await expect(alerts(page)).toHaveText('Email, password or authenticator code is incorrect.');
 
   await page.getByLabel(/^Authenticator code/).fill(MOCK_OPERATOR.code);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Organisations' })).toBeVisible();
   await expect(page.getByTestId('operator-identity')).toContainText(MOCK_OPERATOR.displayName);
   await expect(row(page, 'Acme Schools')).toBeVisible();

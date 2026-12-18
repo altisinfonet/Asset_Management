@@ -121,6 +121,327 @@
           "response": []
         },
         {
+          "id": "fd77cb37-17b7-4d77-aa63-544fbb681e23",
+          "name": "My linked Google and Microsoft accounts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated-identities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated-identities"
+              ]
+            },
+            "description": "Account > Security (ED-98): the provider accounts linked to the caller's login in this organisation, and the providers this server offers.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "e4026942-97d7-4199-a608-edfc52b0118f",
+          "name": "Link Google or Microsoft to my account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated-identities/:provider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated-identities",
+                ":provider"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "",
+                  "description": "`google` or `microsoft`."
+                }
+              ]
+            },
+            "description": "Account > Security (ED-98): the callback of a link started by `POST /v1/auth/federated-identities/{provider}/start` in this same browser session. The provider account is linked to the caller's login (`auth.federated_identity.linked`, `linked_via: account`); from then on it signs in to it, whatever its email. Linking the same account again changes nothing. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"code-from-the-provider\",\n  \"state\": \"state-from-the-provider-0000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "79e59209-eef7-49a9-a684-4fa237ae5c8a",
+          "name": "Unlink Google or Microsoft from my account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "description": "Client-generated key making the request safely retryable (8-255 chars). Optional here; recommended for mobile and scripts.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated-identities/:provider",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated-identities",
+                ":provider"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "",
+                  "description": "`google` or `microsoft`."
+                }
+              ]
+            },
+            "description": "Account > Security (ED-98): the provider account no longer signs in to the caller's login (`auth.federated_identity.unlinked`). Allowed while another way to sign in remains: every login keeps its password, so it always does, except for a login whose email an administrator changed (no password until it is set again: `409`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "da51872f-0805-4d13-a626-1aa030876441",
+          "name": "Start linking Google or Microsoft to my account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated-identities/:provider/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated-identities",
+                ":provider",
+                "start"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "",
+                  "description": "`google` or `microsoft`."
+                }
+              ]
+            },
+            "description": "Account > Security (ED-98). The current password (or a current authenticator code) first: a session alone must not add a way into the account. Then like `POST /v1/auth/federated/{provider}/start`, bound to this browser session; the provider sends the person back to the same callback page, which calls `POST /v1/auth/federated-identities/{provider}`. Browser sessions only. The response contains secrets and is never stored for idempotent replay, so no `Idempotency-Key` is accepted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"correct horse battery staple\",\n  \"totp_code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "c445843a-a6cb-4d76-a6cd-a7aa0222de89",
+          "name": "Start a sign-in with Google or Microsoft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated/:provider/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated",
+                ":provider",
+                "start"
+              ],
+              "variable": [
+                {
+                  "key": "provider",
+                  "value": "",
+                  "description": "`google` or `microsoft`."
+                }
+              ]
+            },
+            "description": "Public (ED-98). Sets the flow cookie and answers the provider's URL; the web app sends the browser there. The provider sends the person back to `<web>/auth/callback/<provider>/`, which calls `POST /v1/auth/federated/callback`. The flow (ED-98): the authorization code flow with PKCE (S256), a random `state` and `nonce`; they and the PKCE verifier are sealed (encrypted with the server's key) in the `__Host-at_oidc` cookie (HttpOnly, SameSite=Lax, 10 minutes), which binds the sign-in to this browser. The provider's code is exchanged on the server with the client secret; the ID token is checked on the server (the provider's published keys, issuer, audience, expiry, nonce; RS256 only) and no provider token is kept.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"intent\": \"sign_in\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "f88bb593-6610-4b51-ae7a-b04c10695e04",
+          "name": "Finish a sign-in with Google or Microsoft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated/callback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated",
+                "callback"
+              ]
+            },
+            "description": "Public (ED-98). The web app's callback page sends the `code` and `state` the provider gave it; the flow cookie must come with them and is used up (cleared) whatever the outcome. **Which account** (ED-98): the login the provider account (Google `sub`; Microsoft `tid` + `oid`) is linked to; else, only when the provider VERIFIED the email (Google `email_verified`; Microsoft `xms_edov`, never Microsoft's `email` alone), the login of that email, which is linked now (`auth.federated_identity.linked`, `linked_via: verified_email`). Several organisations: `tenant_selection_required` with `federated.ticket` (`POST /v1/auth/federated/continue`). No account and a verified email: `signup_details_required` (when sign-up is open and no organisation was named). **The sign-in is the password sign-in's**: a suspended organisation is `403 tenant-inactive`; a login with two-step verification answers `mfa_required` (then `POST /v1/auth/mfa/verify`: the provider's own multi-factor never replaces ours); an organisation that requires it without an enrolment gives a limited session; the session cookie, the device cookie and the \"New sign-in\" email (ED-93) as for a password; audited `auth.federated_signin`. Failures (state, code, token) are counted per address like failed sign-ins (`429`) and written to the security log.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"provider\": \"google\",\n  \"code\": \"code-from-the-provider\",\n  \"state\": \"state-from-the-provider-0000000000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "6fce4e8e-57ea-4efd-a361-45b587c7b066",
+          "name": "Choose the organisation of a sign-in with Google or Microsoft",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated/continue",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated",
+                "continue"
+              ]
+            },
+            "description": "Public (ED-98). After `tenant_selection_required`: the ticket (10 minutes) and the organisation chosen. The same rules as the callback, for that organisation only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket\": \"fx.sealed-ticket-example-only\",\n  \"tenant_slug\": \"acme\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "bb2d1c2b-9bd6-47da-a24e-6277dd8ffb4d",
+          "name": "Sign-in providers offered (Google, Microsoft)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/auth/federated/providers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "federated",
+                "providers"
+              ]
+            },
+            "description": "Public (ED-98). The sign-in providers this server offers: a provider is offered once its client id and secret are configured (`GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*`). The sign-in and sign-up pages show a button for each.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "0edc7e2f-091a-4229-acba-e6141eea5b9b",
           "name": "Look up an invitation",
           "request": {
@@ -15512,6 +15833,44 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"plan\": \"starter\",\n  \"organisation_name\": \"Pine Ridge School\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "f66a4677-b78b-4852-ab83-86ca91df3625",
+          "name": "Sign up with Google or Microsoft (the provider verified the email)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/signup/federated",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "signup",
+                "federated"
+              ]
+            },
+            "description": "Public (ED-98). After \"Sign up with Google / Microsoft\" answered `signup_details_required`: the provider verified the email, so no link is mailed and the second step follows at once (`signup_organisation_required` with a 30-minute `signup.token`, exactly like a sign-in that resumed a verified sign-up). Your name, a password and the Terms are still asked. The login the step creates (`POST /v1/signup/organisation`, `/checkout`) or joins (`/join`) is linked to the provider account (`linked_via: signup`), so it signs in with it from then on. The daily limits of `POST /v1/signup` apply.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ticket\": \"fx.sealed-ticket-example-only\",\n  \"display_name\": \"Ana Silva\",\n  \"password\": \"correct horse battery staple\",\n  \"accept_terms\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -183,11 +183,7 @@ export class AccountSecurityService {
   }
 
   /** Verifies the password or TOTP code of the signed-in user; throws 403 `reauth-failed` / 429 on lockout. */
-  private async reauthenticate(
-    auth: AuthContext,
-    body: ReauthBody,
-    client: ClientInfo,
-  ): Promise<void> {
+  async reauthenticate(auth: AuthContext, body: ReauthBody, client: ClientInfo): Promise<void> {
     const email = lowerEmail(auth.user.email);
     const attempt = await this.loginThrottle.begin(email, client);
 

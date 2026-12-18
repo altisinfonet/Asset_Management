@@ -35,6 +35,7 @@ import { webhooksMessages } from './webhooks';
 import { apiKeysMessages } from './api-keys';
 import { planMessages } from './plan';
 import { accountDeletionMessages } from './account-deletion';
+import { federatedMessages } from './federated';
 import { supportMessages } from './support';
 import { helpMessages } from './help';
 import { timeZoneMessages } from './time-zones';
@@ -650,6 +651,7 @@ export const en = {
   ...apiKeysMessages,
   ...planMessages,
   ...accountDeletionMessages,
+  ...federatedMessages,
   ...supportMessages,
   ...helpMessages,
   ...timeZoneMessages,

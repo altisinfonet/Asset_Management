@@ -1269,6 +1269,23 @@ describe.skipIf(!dbEnabled)(
       'get /v1/openapi.json': 'public contract document',
       'post /v1/auth/login': 'pre-tenant: the credential selects the tenant',
       'post /v1/auth/mfa/verify': 'pre-tenant: bound to the login challenge',
+      'get /v1/auth/federated/providers': 'public: the enabled sign-in providers, no tenant data',
+      'post /v1/auth/federated/:provider/start':
+        'pre-tenant: starts a provider sign-in in a sealed flow cookie of the caller',
+      'post /v1/auth/federated/callback':
+        'pre-tenant: bound to the sealed flow cookie and the provider code of the caller (ED-98)',
+      'post /v1/auth/federated/continue':
+        'pre-tenant: bound to the sealed ticket of the caller, a choice among its own logins (ED-98)',
+      'get /v1/auth/federated-identities':
+        "principal-scoped: lists the caller's own linked providers",
+      'post /v1/auth/federated-identities/:provider/start':
+        "principal-scoped: starts linking a provider to the caller's own login",
+      'post /v1/auth/federated-identities/:provider':
+        "principal-scoped: links to the caller's own login, the flow bound to its session",
+      'delete /v1/auth/federated-identities/:provider':
+        "principal-scoped: unlinks from the caller's own login",
+      'post /v1/signup/federated':
+        'pre-tenant: sign-up from the sealed ticket of the caller, creates no tenant yet',
       'post /v1/auth/password/forgot': 'pre-tenant: always the same answer',
       'post /v1/auth/password/reset': 'pre-tenant: the single-use token is the credential',
       'get /v1/auth/password-policy': 'public: static policy',

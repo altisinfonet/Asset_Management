@@ -1,8 +1,8 @@
 import { routes } from '@/lib/routes';
 
-/** Paths that must never be a post-login destination (they would loop or leak the flow; `/operator` is the operator console, ED-58). */
+/** Paths that must never be a post-login destination (they would loop or leak the flow; `/operator` is the operator console, ED-58; `/auth` the provider callbacks, ED-98). */
 const BLOCKED =
-  /^\/(?:login|forgot-password|reset-password|invitation|mfa|operator|delete-account|account-deletion|account-deleted)(?:\/|\?|$)/;
+  /^\/(?:login|forgot-password|reset-password|invitation|mfa|operator|delete-account|account-deletion|account-deleted|auth)(?:\/|\?|$)/;
 
 /**
  * Sanitise the `?next=` parameter: only same-origin absolute paths are allowed, so a crafted

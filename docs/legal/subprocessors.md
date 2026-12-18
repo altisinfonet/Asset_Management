@@ -28,6 +28,17 @@ Related: [data-inventory.md](data-inventory.md) (what data exists), [lawyer-brie
 | **Paddle** (contracting entity to confirm, likely Paddle.com Market Ltd) | Built (0.8.4, ED-89) **without an account**; the founder opens it once the website is live | Payer email (pre-filled), amount, our references; Paddle's checkout collects name, country, postcode and payment details itself | **Merchant of Record** outside India: Paddle sells the subscription to the customer, collects and files local VAT or sales tax, invoices, renews | Outside India (UK-based company; processing location to confirm) | As Merchant of Record, Paddle is the seller to the customer; its buyer terms and privacy notice apply to the buyer (to confirm). Paddle requires a public website with prices, terms, privacy policy and **refund policy** before approval |
 | **Stripe** (contracting entity depends on the account: Stripe India by invitation, or Stripe Payments Europe / Stripe, Inc. for an entity abroad; to confirm) | Built (0.8.7, ED-99) **without an account**; **optional**, for customers **outside India** only | Payer email (pre-filled), amount, currency, our references (metadata); Stripe Checkout collects the billing address and card details itself; Stripe keeps the customer, the subscription and Stripe Tax's calculation | Payments and recurring billing outside India; **we remain the seller** (our invoices); optional tax calculation (Stripe Tax) | Stripe's processing locations (US and others; to confirm for the account's entity) | Stripe is a payment processor, not a Merchant of Record here; its Services Agreement and DPA apply (the lawyer to confirm whether it is our subprocessor for the customer data it receives). Stripe's own invoice and receipt emails are switched off (ED-99) |
 
+## 2a. Identity providers the person chooses (likely not our subprocessors; the lawyer to confirm the role)
+
+Since 0.8.7 (unreleased; ED-98), each **off** until the founder registers our app with it. A person uses one only if
+they press **Sign in with Google** or **Sign in with Microsoft**; the person signs in at the provider, under the
+provider's own terms, and the provider tells us who they are.
+
+| Service | Status | What data flows | Purpose | Location | Notes |
+| ------- | ------ | --------------- | ------- | -------- | ----- |
+| **Google** (Google LLC; Google Ireland Limited for users in the EEA) | Built (0.8.7), off until registered | **We send** only our client id, the return address and random values for the sign-in. **We receive** an ID token: Google's account id (`sub`), email, whether it is verified, name. We keep the account id, the email at link time and how the link was made; no Google token | Sign-in and sign-up | Google's global infrastructure | The person's own Google account; Google's privacy policy applies to it. To confirm: whether a DPA is needed at all |
+| **Microsoft** (Microsoft Corporation; Microsoft Ireland Operations Limited in the EEA) | Built (0.8.7), off until registered | As Google: our client id and random values out; an ID token in (directory id `tid`, object id `oid`, email, the `xms_edov` flag, name). We keep `tid:oid`, the email at link time and how the link was made; no Microsoft token | Sign-in and sign-up | Microsoft's global infrastructure | Work and school accounts belong to the person's organisation's Microsoft directory; personal accounts to the person. To confirm as for Google |
+
 ## 3. Monitoring of our public endpoints (no customer data)
 
 | Service | Status | What data it gets | Purpose | Location |

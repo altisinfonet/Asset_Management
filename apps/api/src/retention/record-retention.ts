@@ -187,7 +187,8 @@ export async function purgeExpiredRecords(
   try {
     await client.query('begin');
     signupsExpired = await count(
-      `update identity.signup_request set status = 'expired', password_hash = null, token_hash = null
+      `update identity.signup_request set status = 'expired', password_hash = null, token_hash = null,
+            federated_provider = null, federated_subject = null
         where status in ('pending', 'needs_approval', 'approval_requested')
           and expires_at < $1::timestamptz - interval '1 day'`,
       [now],

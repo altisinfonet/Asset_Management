@@ -25,6 +25,8 @@ export const routes = {
   mfaEnrol: (next?: string) =>
     next && next !== '/' ? `/mfa/enroll?next=${encodeURIComponent(next)}` : '/mfa/enroll',
   security: '/account/security',
+  /** ED-98: where Google or Microsoft sends the browser back (registered with the provider; trailing slash). */
+  federatedCallback: (provider: 'google' | 'microsoft') => `/auth/callback/${provider}/`,
   /** 0.8.1: Account > Preferences, the person's own language, regional format and time zone (moved from Security). */
   preferences: '/account/preferences',
   /** M6-TOPS-06 (ED-83): Help and support (guides, the support address, Contact support), in the user menu. */

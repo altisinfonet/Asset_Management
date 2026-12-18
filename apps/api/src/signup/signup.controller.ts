@@ -82,6 +82,18 @@ const acceptTermsWhenAsked = z
     error: 'Only true: tick "I agree to the Terms of Service and the Privacy policy".',
   })
   .optional();
+/**
+ * ED-98: the sign-up form after "Sign up with Google / Microsoft": the provider verified the email (the ticket holds
+ * it), so no link is mailed; the person still chooses a password and agrees to the Terms.
+ */
+export const signupFederatedSchema = z.strictObject({
+  ticket: z.string().min(16).max(4000),
+  display_name: z.string().trim().min(1).max(200),
+  password: z.string().min(1).max(1024),
+  accept_terms: z.literal(true, {
+    error: 'Agree to the Terms of Service and the Privacy policy to sign up.',
+  }),
+});
 export const signupResendSchema = z.strictObject({ email });
 export const signupTokenSchema = z.strictObject({ token });
 export const signupOrganisationSchema = z.strictObject({
@@ -232,6 +244,18 @@ export class SignupController {
     @Client() client: ClientInfo,
   ) {
     return this.signups.signUp(body, client);
+  }
+
+  /** ED-98: the sign-up of a Google or Microsoft account whose email the provider verified: the second step at once. */
+  @Post('federated')
+  @Public()
+  @HttpCode(200)
+  @NoStore()
+  signUpFederated(
+    @Body(new ZodValidationPipe(signupFederatedSchema)) body: z.infer<typeof signupFederatedSchema>,
+    @Client() client: ClientInfo,
+  ) {
+    return this.signups.signUpFederated(body, client);
   }
 
   @Post('resend')

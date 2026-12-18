@@ -7471,5 +7471,53 @@
     "submit": "Person löschen",
     "scheduled": "{name} wird gelöscht",
     "scheduledDetail": "Die personenbezogenen Daten werden in einigen Minuten entfernt."
+  },
+  "federated": {
+    "or": "oder",
+    "signInWith": "Mit {provider} anmelden",
+    "signUpWith": "Mit {provider} registrieren",
+    "working": "Anmeldung mit {provider}...",
+    "failedTitle": "Anmeldung mit {provider} nicht möglich",
+    "accountOf": "Ihr {provider}-Konto",
+    "backToLogin": "Zurück zur Anmeldung",
+    "backToSignup": "Zurück zur Registrierung",
+    "backToSecurity": "Zurück zur Kontosicherheit",
+    "errors": {
+      "tooMany": "Zu viele Versuche. Warten Sie einige Minuten und versuchen Sie es dann erneut.",
+      "notLinked": "Kein Konto hier verwendet dieses {provider}-Konto. Melden Sie sich mit E-Mail und Passwort an und verknüpfen Sie {provider} dann unter Konto > Sicherheit.",
+      "emailUnverified": "{provider} hat die E-Mail-Adresse dieses Kontos nicht bestätigt, daher kann es nicht zur Registrierung verwendet werden. Registrieren Sie sich stattdessen mit Ihrer E-Mail-Adresse.",
+      "stateInvalid": "Diese Anmeldung ist abgelaufen oder wurde in einem anderen Browser oder Tab begonnen. Beginnen Sie erneut auf der Anmeldeseite.",
+      "tokenInvalid": "{provider} hat eine Antwort gesendet, die nicht geprüft werden konnte. Versuchen Sie es erneut.",
+      "providerError": "{provider} war nicht erreichbar oder hat die Anmeldung abgelehnt. Versuchen Sie es gleich noch einmal.",
+      "cancelled": "Die Anmeldung mit {provider} wurde abgebrochen.",
+      "alreadyLinked": "Dieses {provider}-Konto ist bereits mit einem anderen Konto hier verknüpft, oder Ihres hat bereits ein anderes {provider}-Konto. Heben Sie diese Verknüpfung zuerst auf."
+    },
+    "details": {
+      "title": "Registrierung abschließen",
+      "description": "{provider} hat Ihre E-Mail-Adresse {email} bestätigt. Geben Sie Ihren Namen und ein Passwort ein und erstellen Sie dann Ihre Organisation.",
+      "passwordHint": "Mindestens {min} Zeichen. Sie behalten ein Passwort: Es bestätigt heikle Änderungen und meldet Sie weiterhin an, wenn Sie das {provider}-Konto verlieren.",
+      "submit": "Weiter"
+    },
+    "security": {
+      "heading": "Google und Microsoft",
+      "description": "Melden Sie sich mit einem Google- oder Microsoft-Konto an, statt Ihr Passwort einzugeben. Die Bestätigung in zwei Schritten wird weiterhin abgefragt, wenn sie eingeschaltet ist.",
+      "linked": "Verknüpft",
+      "notLinked": "Nicht verknüpft",
+      "linkedAs": "{email}, verknüpft {date}",
+      "linkedOn": "Verknüpft {date}",
+      "link": "Verknüpfen",
+      "linkLabel": "{provider} verknüpfen",
+      "unlink": "Verknüpfung aufheben",
+      "unlinkLabel": "Verknüpfung mit {provider} aufheben",
+      "linkTitle": "{provider} verknüpfen",
+      "linkDescription": "Bestätigen Sie, dass Sie es sind, und melden Sie sich dann bei dem {provider}-Konto an, das Sie verwenden möchten. Danach meldet es Sie bei diesem Konto an.",
+      "linkConfirm": "Weiter zu {provider}",
+      "linkedNow": "{provider} ist verknüpft. Sie können sich jetzt damit anmelden.",
+      "unlinkTitle": "Verknüpfung mit {provider} aufheben?",
+      "unlinkDescription": "Sie können sich dann nicht mehr mit {provider} anmelden. Ihre E-Mail-Adresse und Ihr Passwort funktionieren weiterhin.",
+      "unlinkConfirm": "Verknüpfung aufheben",
+      "unlinked": "Die Verknüpfung mit {provider} wurde aufgehoben.",
+      "loadFailed": "Die verknüpften Konten konnten nicht geladen werden."
+    }
   }
 }

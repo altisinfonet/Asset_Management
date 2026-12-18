@@ -22,6 +22,7 @@ Lessons so far:
 14. [The App Review demo organisation](#14-the-app-review-demo-organisation)
 15. [Usage views: counting cheaply, then rolling up](#15-usage-views-counting-cheaply-then-rolling-up)
 16. [Stripe next to Paddle: seller or Merchant of Record, and webhook signatures](#16-stripe-next-to-paddle-seller-or-merchant-of-record-and-webhook-signatures)
+17. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#17-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
 
 ---
 
@@ -467,3 +468,66 @@ twice or in the wrong order change nothing.
 **Where to look.** [engineering/payments.md](engineering/payments.md) section 12, decision ED-99 in
 [engineering/decisions.md](engineering/decisions.md), `apps/api/src/billing/adapters/stripe.ts`,
 `apps/api/src/billing/stripe/signatures.ts`, [INTERNATIONAL-PLAN.md](INTERNATIONAL-PLAN.md) section 2.4.
+
+## 17. Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens
+
+**What it is.** People can press **Sign in with Google** or **Sign in with Microsoft** instead of typing a password.
+Google or Microsoft checks who they are and tells us. We never see their Google or Microsoft password.
+
+**OAuth and OpenID Connect.** *OAuth* is the standard way for one website to get permission from another ("let this
+app read my calendar"). *OpenID Connect* (OIDC) is a small layer on top of OAuth that answers only one question:
+**who is this person?** We use OIDC: we ask for nothing but the person's identity, email and name (the scopes `openid
+email profile`), never their mail, files or calendar.
+
+**The redirect dance.** (1) The person presses the button; our server prepares the trip and sends the browser to
+Google. (2) The person signs in at Google (their password, their phone prompt) and agrees. (3) Google sends the browser
+back to our page `/auth/callback/google/` with a one-time **code** in the address. (4) Our server sends that code,
+together with our app's **client secret**, directly to Google and gets back an **ID token**. The code alone is useless to
+a thief: only our server, with the secret, can exchange it, and only once.
+
+**PKCE ("pixie").** Before step 1 our server invents a long random secret (the *verifier*) and sends Google only its
+fingerprint (a hash, the *challenge*). In step 4 it shows the verifier itself. Google checks that it matches the
+fingerprint. So even somebody who stole the code on the way back cannot use it: they never had the verifier.
+
+**State.** A random value we send in step 1 and expect back in step 3. It is also kept in a sealed cookie in the
+person's own browser. If they do not match, somebody tried to push *their* sign-in into *your* browser (a "login CSRF"
+attack), and we refuse. The cookie works once and for 10 minutes.
+
+**Nonce.** Another random value we send in step 1; Google writes it *inside* the ID token. We check it is ours, so an
+old ID token cannot be replayed.
+
+**The ID token.** A small signed document (a *JWT*) from Google that says: "this is user number 1234 (`sub`), their
+email is ana@school.org, the email is verified, this was issued for Asset Tracker (`aud`), at this time, valid until
+then (`exp`)". We check every line: who issued it (`iss`), that it is for us, that it is not expired, that the nonce is
+ours, and above all **the signature**.
+
+**JWKS and key rotation.** Google signs ID tokens with a private key and publishes the matching **public keys** at a
+web address (the *JSON Web Key Set*, JWKS). We download them, keep them for an hour, and check each token's signature
+with them. Every token says which key signed it (`kid`). Google changes its keys from time to time (*rotation*): when a
+token names a key we do not have, we download the list again (at most once a minute). A token signed by anyone else
+fails the check.
+
+**Why we never trust an unverified email.** Anyone can create a Google or Microsoft account and type someone else's
+email into it. If we linked accounts by email alone, a stranger could sign in to your account. So we link by email only
+when the provider **proves** the person owns it: Google's `email_verified`, Microsoft's `xms_edov` ("the email's domain
+is verified by its owner"). For Microsoft this matters most: the administrator of *any* Microsoft directory can set any
+email on their users, so without `xms_edov` we never link by email. After the first link we recognise the person by
+the provider's own number for them (Google's `sub`, Microsoft's directory and object ids), not by the email, which can
+change.
+
+**Why our two-step verification is still asked.** Google or Microsoft replaces only the *password* step. If your login
+has two-step verification turned on with us, we still ask for its code. We cannot see whether Google asked for a second
+factor, and an attacker who got into the Google account should not get into Asset Tracker too.
+
+**What we keep.** Only "this login is linked to Google account number 1234", the email at that time and how the link
+was made. We never keep Google's or Microsoft's tokens.
+
+**A simple example.** Ana's school uses Google Workspace. She presses **Sign in with Google**, picks her school
+account, and is in. The first time, because Google says her email is verified and it matches her login, the two are
+linked; next time it works even if the school renames her email. Her colleague has two-step verification on: after
+Google, he still types the 6-digit code from his authenticator.
+
+**Where to look.** Decision ED-98 in [engineering/decisions.md](engineering/decisions.md); the code in
+`apps/api/src/auth/federated/oidc.ts` (the checks) and `apps/api/src/auth/federated.service.ts` (the rules); the stand-in
+provider for tests in `apps/api/test/support/fake-oidc.ts`; the user guides [22](guides/22-sign-up.md) and
+[7](guides/07-people-and-logins.md).

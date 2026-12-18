@@ -43,6 +43,23 @@ export const operatorPricesMessages = {
       defaultUnpriced:
         '{currency} has no prices yet: the customers whose country pays in {currency} pay in {fallback} until you add them.',
     },
+    /** 0.8.6 (B.127): checks of the amounts themselves, never blocking a save. */
+    checks: {
+      title: 'Check these prices',
+      yearlyHigh:
+        '{plan} in {currency}: the yearly price is more than 12 monthly payments ({months}), so paying yearly costs more than paying monthly.',
+      yearlyLow:
+        '{plan} in {currency}: the yearly price is only {months} monthly payments, a discount of more than a third. Is a digit missing?',
+      ladderMonthly: 'Pro is not more expensive than Starter in {currency} (monthly).',
+      ladderYearly: 'Pro is not more expensive than Starter in {currency} (yearly).',
+      higherThanOne: '{slot}: {currency} is about {factor} times higher than {other}.',
+      higherThanMany:
+        '{slot}: {currency} is about {factor} times higher than the other currencies ({others}).',
+      lowerThanMany:
+        '{slot}: {currency} is about {factor} times lower than the other currencies ({others}).',
+      ratesNote:
+        'Currencies are compared with approximate exchange rates written into the app ({date}), so only differences of more than 2 times are shown. These warnings never stop you saving.',
+    },
     dialog: {
       addTitle: 'Add a currency',
       editTitle: 'Prices in {currency}',
@@ -77,7 +94,8 @@ export const operatorPricesMessages = {
       save: 'Save exceptions',
       saved: 'The exceptions were saved.',
       saveFailed: 'We could not save the exceptions.',
-      countryInvalid: 'Two letters, for example CH.',
+      countryInvalid: 'Choose a country.',
+      countryPlaceholder: 'Search for a country',
       duplicate: 'This country is listed twice.',
     },
   },

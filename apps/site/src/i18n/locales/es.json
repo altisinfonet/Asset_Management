@@ -1,6 +1,6 @@
 {
   "common": {
-    "tagline": "Sepa dónde está cada equipo: un registro de activos sencillo, con escaneo desde el teléfono, para escuelas y equipos pequeños.",
+    "tagline": "Sepa dónde está cada equipo: un registro de activos sencillo, con escaneo desde el teléfono, para escuelas, organizaciones sin fines de lucro y empresas.",
     "skipToContent": "Ir al contenido",
     "startFree": "Empezar gratis",
     "signIn": "Iniciar sesión",
@@ -49,7 +49,7 @@
     "home": "Ir a la página de inicio"
   },
   "home": {
-    "eyebrow": "Para escuelas, organizaciones sin fines de lucro y organizaciones pequeñas",
+    "eyebrow": "Para escuelas, organizaciones sin fines de lucro y empresas",
     "title": "Sepa dónde está cada equipo.",
     "lead": "{product} es un registro de activos sencillo para los portátiles, las tabletas y el material que presta, traslada y cuenta. Pegue una etiqueta QR en cada uno y escanéela con su teléfono para registrar su salida, recibirlo de vuelta, registrar una reparación o hacer un inventario.",
     "freeNote": "Gratis hasta {assets} activos en uso, con usuarios ilimitados.",
@@ -65,7 +65,7 @@
       "logRepair": "Registrar reparación",
       "scanned": "Etiqueta escaneada"
     },
-    "featuresTitle": "Todo lo que necesita un equipo de TI pequeño, y nada que no necesite",
+    "featuresTitle": "Todo lo que necesita para controlar sus activos, y nada que no necesite",
     "featuresLead": "Un solo lugar para sus equipos, las personas que los tienen y lo que les ha pasado.",
     "howTitle": "Cómo funciona",
     "steps": {
@@ -97,7 +97,7 @@
     "items": {
       "who": {
         "q": "¿Para quién es {product}?",
-        "a": "Para escuelas, organizaciones sin fines de lucro y organizaciones pequeñas que prestan, trasladan y cuentan equipos y material: personal de TI y personal administrativo, sin necesidad de conocimientos técnicos."
+        "a": "Para escuelas, organizaciones sin fines de lucro y empresas que prestan, trasladan y cuentan equipos y material: personal de TI y personal administrativo, sin necesidad de conocimientos técnicos."
       },
       "retired": {
         "q": "¿Los equipos retirados cuentan para mi plan?",
@@ -418,7 +418,7 @@
     "metaDescription": "Guías paso a paso de {product}: importación, etiquetas, días de préstamo, reparaciones, inventario, informes, la API y más.",
     "eyebrow": "Ayuda",
     "title": "Guías",
-    "lead": "Guías paso a paso para las personas que configuran y gestionan {product} en una escuela o una organización pequeña. No se requieren conocimientos técnicos.",
+    "lead": "Guías paso a paso para las personas que configuran y gestionan {product} en una escuela, una organización sin fines de lucro o una empresa. No se requieren conocimientos técnicos.",
     "englishOnly": "Por ahora las guías están en inglés; sus traducciones llegarán más adelante.",
     "guideNumber": "Guía {number}",
     "footer": "¿Ha iniciado sesión? {appHelpLink} enlaza con estas guías y le permite escribirnos. ¿Algo no está claro? {contactLink}.",

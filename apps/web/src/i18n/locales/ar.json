@@ -841,6 +841,7 @@
   "assetForm": {
     "newTitle": "أصل جديد",
     "editTitle": "تعديل الأصل",
+    "mainSiteHint": "يبدأ بالموقع الرئيسي، {name}. غيّره إذا كان الأصل في مكان آخر.",
     "cloneTitle": "استنساخ الأصل",
     "basics": "المعلومات الأساسية",
     "purchase": "الشراء",
@@ -1399,6 +1400,7 @@
     "updated": "تم حفظ الموقع «{name}».",
     "moved": "تم نقل «{name}».",
     "archived": "تمت أرشفة الموقع.",
+    "mainSite": "الموقع الرئيسي",
     "kinds": {
       "site": "موقع رئيسي",
       "building": "مبنى",
@@ -1447,7 +1449,8 @@
       "postalCode": "الرمز البريدي",
       "country": "الدولة",
       "countryHint": "حرفان، مثل US.",
-      "countryInvalid": "استخدم رمز الدولة المكوّن من حرفين، مثل US أو NO."
+      "countryInvalid": "استخدم رمز الدولة المكوّن من حرفين، مثل US أو NO.",
+      "mainSite": "الموقع الرئيسي (المقر الرئيسي): تبدأ الأصول الجديدة هنا"
     },
     "moveForm": {
       "title": "نقل {name}",
@@ -5091,6 +5094,8 @@
       "stepCode": "الخطوة 3 من 3: التأكيد برمز المصادقة",
       "kindLegend": "المزوّد",
       "comingSoon": "قريبًا",
+      "alreadyAdded": "مُضاف بالفعل: {accounts}. إضافته مرة أخرى تُنشئ حسابًا ثانيًا إلى جانبه.",
+      "alreadyAddedAccount": "{name} ({mode}، {status})",
       "fakeHint": "للتطوير والاختبارات فقط: لا يحصّل أي أموال.",
       "razorpayHint": "البطاقات وUPI في الهند، مع طرق دفع محفوظة للتجديدات.",
       "cashfreeHint": "البطاقات وUPI AutoPay في الهند عبر Cashfree Subscriptions؛ ونُصدر نحن كل رسوم التجديد بأنفسنا.",
@@ -5264,6 +5269,17 @@
       "exceptionUnpriced": "تدفع {country} بعملة {currency}، التي لا أسعار لها بعد: يدفع عملاؤها بعملة {fallback} حتى تضيف أسعارًا بعملة {currency}.",
       "defaultUnpriced": "لا توجد أسعار بعملة {currency} بعد: يدفع العملاء الذين تدفع دولتهم بعملة {currency} بعملة {fallback} حتى تضيفها."
     },
+    "checks": {
+      "title": "راجع هذه الأسعار",
+      "yearlyHigh": "{plan} بعملة {currency}: السعر السنوي أكثر من 12 دفعة شهرية ({months})، فالدفع السنوي يكلّف أكثر من الدفع الشهري.",
+      "yearlyLow": "{plan} بعملة {currency}: السعر السنوي يعادل {months} دفعات شهرية فقط، أي خصم يزيد على الثلث. هل ينقص رقم؟",
+      "ladderMonthly": "Pro ليس أغلى من Starter بعملة {currency} (شهري).",
+      "ladderYearly": "Pro ليس أغلى من Starter بعملة {currency} (سنوي).",
+      "higherThanOne": "{slot}: السعر بعملة {currency} أعلى بنحو {factor} مرة من {other}.",
+      "higherThanMany": "{slot}: السعر بعملة {currency} أعلى بنحو {factor} مرة من العملات الأخرى ({others}).",
+      "lowerThanMany": "{slot}: السعر بعملة {currency} أقل بنحو {factor} مرة من العملات الأخرى ({others}).",
+      "ratesNote": "تُقارن العملات بأسعار صرف تقريبية مكتوبة في التطبيق ({date})، لذا لا تظهر إلا الفروق التي تزيد على الضعف. هذه التحذيرات لا تمنعك أبدًا من الحفظ."
+    },
     "dialog": {
       "addTitle": "إضافة عملة",
       "editTitle": "الأسعار بعملة {currency}",
@@ -5296,7 +5312,8 @@
       "save": "حفظ الاستثناءات",
       "saved": "تم حفظ الاستثناءات.",
       "saveFailed": "تعذّر حفظ الاستثناءات.",
-      "countryInvalid": "حرفان، على سبيل المثال CH.",
+      "countryInvalid": "اختر دولة.",
+      "countryPlaceholder": "ابحث عن دولة",
       "duplicate": "هذه الدولة مدرجة مرتين."
     }
   },

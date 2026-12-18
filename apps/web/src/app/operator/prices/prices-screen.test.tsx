@@ -88,6 +88,29 @@ describe('Operator console: Prices (0.8.0, ED-88)', () => {
     });
   });
 
+  it('checks of the amounts (0.8.6): yearly against monthly, the plan ladder, a currency out of line; never blocking', async () => {
+    const { container } = renderScreen();
+    await screen.findByRole('table', { name: 'Price list' });
+    expect(screen.queryByTestId('price-checks')).toBeNull(); // the INR list is fine
+    await userEvent.click(screen.getByRole('button', { name: 'Add currency' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a currency' });
+    await userEvent.type(within(dialog).getByLabelText(/^Currency/), 'gbp');
+    await userEvent.type(within(dialog).getByLabelText(/^Starter, monthly/), '330');
+    await userEvent.type(within(dialog).getByLabelText(/^Starter, yearly/), '4000');
+    await userEvent.type(within(dialog).getByLabelText(/^Pro, monthly/), '99');
+    await userEvent.type(within(dialog).getByLabelText(/^Authenticator code/), MOCK_OPERATOR.code);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save prices' }));
+    expect(await screen.findByText('The prices were saved.')).toBeVisible();
+    const checks = screen.getByTestId('price-checks');
+    expect(checks).toHaveTextContent(
+      'Starter in GBP: the yearly price is more than 12 monthly payments (12.1), so paying yearly costs more than paying monthly.',
+    );
+    expect(checks).toHaveTextContent('Pro is not more expensive than Starter in GBP (monthly).');
+    expect(checks).toHaveTextContent('Starter, monthly: GBP is about 10.1 times higher than INR.');
+    expect(screen.getByText(/approximate exchange rates written into the app/)).toBeVisible();
+    await expectNoA11yViolations(container);
+  });
+
   it('an increase: the notices are sent and existing subscriptions keep their price for 30 days', async () => {
     renderScreen();
     await screen.findByRole('table', { name: 'Price list' });
@@ -110,7 +133,12 @@ describe('Operator console: Prices (0.8.0, ED-88)', () => {
     renderScreen();
     const section = await screen.findByTestId('price-countries');
     await userEvent.click(within(section).getByRole('button', { name: 'Add exception' }));
-    await userEvent.type(within(section).getByLabelText('Country of exception 1'), 'ch');
+    // a searchable country list in the reader's language, with the code; the code is what is stored
+    await userEvent.type(
+      within(section).getByRole('combobox', { name: 'Country of exception 1' }),
+      'switz',
+    );
+    await userEvent.click(await screen.findByRole('option', { name: 'Switzerland (CH)' }));
     await userEvent.click(
       within(section).getByRole('combobox', { name: 'Currency of exception 1' }),
     );
@@ -118,8 +146,9 @@ describe('Operator console: Prices (0.8.0, ED-88)', () => {
     await userEvent.click(within(section).getByRole('button', { name: 'Save exceptions' }));
     expect(await screen.findByText('The exceptions were saved.')).toBeVisible();
     expect(screen.getByTestId('price-warnings')).toHaveTextContent(
-      'CH pays in EUR, which has no prices yet: its customers pay in INR until you add EUR prices.',
+      'Switzerland (CH) pays in EUR, which has no prices yet: its customers pay in INR until you add EUR prices.',
     );
     expect(lastAudit()).toMatchObject({ action: 'operator.billing.currency_rules_updated' });
+    expect(JSON.stringify(lastAudit().detail)).toContain('"CH"');
   });
 });

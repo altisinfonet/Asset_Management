@@ -107,3 +107,17 @@ export const paymentProvidersApi = {
     return data as PaymentRouting;
   },
 };
+
+/**
+ * 0.8.6 (B.127): the accounts already added of a provider kind, for Add provider's "Already added" note (adding a
+ * kind again creates a second account next to the first: test and live side by side, a move to a new account, two
+ * companies). Pure, in the list's order; removed accounts are not in the list.
+ */
+export function accountsOfKind(
+  providers: readonly Pick<PaymentProvider, 'kind' | 'label' | 'mode' | 'status'>[],
+  kind: PaymentProviderKind,
+): Array<Pick<PaymentProvider, 'label' | 'mode' | 'status'>> {
+  return providers
+    .filter((p) => p.kind === kind)
+    .map(({ label, mode, status }) => ({ label, mode, status }));
+}

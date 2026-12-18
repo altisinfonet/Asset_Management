@@ -167,6 +167,7 @@ export const locationDto = (
     notes: string | null;
     depth: number;
     ancestor_ids: string[];
+    is_main_site: boolean;
   },
   counts?: LocationCounts,
 ) => ({
@@ -182,6 +183,8 @@ export const locationDto = (
   notes: r.notes,
   depth: r.depth,
   ancestor_ids: r.ancestor_ids,
+  // 0.8.6 (B.127): the organisation's main site (head office), preselected for new assets by the clients
+  is_main_site: r.is_main_site,
   ...(counts ?? {}),
 });
 

@@ -162,6 +162,7 @@ const LOCATION_KEYS = [
   'latitude',
   'longitude',
   'notes',
+  'is_main_site',
 ] as const;
 const ADDRESS_KEYS = ['line1', 'line2', 'city', 'region', 'postal_code', 'country'] as const;
 /** Deepest allowed `depth` (a root has depth 0): ten levels (`MAX_LOCATION_DEPTH` of the API). */
@@ -188,7 +189,28 @@ function locationCounts(data: RegistryData, id: string) {
 }
 
 function locationView(location: MockLocation) {
-  return { ...strip(location), ...locationCounts(registry(), location.id) };
+  return {
+    ...strip(location),
+    is_main_site: location.is_main_site === true,
+    ...locationCounts(registry(), location.id),
+  };
+}
+
+/** 0.8.6 (B.127): the main site is organisation-wide; a location-scoped principal cannot move it (the API's 403). */
+const mainSiteForbidden = () =>
+  problem(403, 'forbidden', 'Forbidden', {
+    detail: 'Only a user who is not limited to some locations can change the main site.',
+  });
+
+/** 0.8.6: one main site per organisation; the previous one loses the mark (and gets a new version). */
+function takeMainSite(d: { locations: MockLocation[] }, id: string) {
+  for (const l of d.locations) {
+    if (l.id !== id && l.is_main_site) {
+      l.is_main_site = false;
+      l.updated_at = nowIso();
+      l._v += 1;
+    }
+  }
 }
 
 function oneLocation(location: MockLocation, status = 200, headers: Record<string, string> = {}) {
@@ -231,6 +253,13 @@ function validateLocationBody(body: Body, creating: boolean): FieldError[] {
   }
   errors.push(...checkUuids(body, ['parent_id', 'company_id'], ['parent_id']));
   errors.push(...checkTexts(body, { code: 100, notes: 10_000 }, ['code', 'notes']));
+  if ('is_main_site' in body && typeof body.is_main_site !== 'boolean') {
+    errors.push({
+      pointer: '/is_main_site',
+      message: 'Invalid input: expected boolean',
+      code: 'invalid_type',
+    });
+  }
   if ('address' in body && body.address !== null) {
     const address = body.address as Record<string, unknown> | undefined;
     if (typeof address !== 'object' || Array.isArray(address)) {
@@ -337,6 +366,8 @@ const locationHandlers: HttpHandler[] = [
           const below = p.get('descendants_of');
           if (below && !(l.ancestor_ids?.includes(below) && l.id !== below)) return false;
           if (p.get('company_id') && l.company_id !== p.get('company_id')) return false;
+          if (p.get('main_site') === 'true' && !l.is_main_site) return false;
+          if (p.get('main_site') === 'false' && l.is_main_site) return false;
           const kinds = csv(p, 'kind');
           return kinds.length === 0 || kinds.includes(l.kind ?? 'other');
         },
@@ -390,9 +421,11 @@ const locationHandlers: HttpHandler[] = [
         !l.archived_at && (l.parent_id ?? null) === (parent?.id ?? null) && sameName(l.name, name),
     );
     if (taken) return duplicate('A location named', '/name', name);
+    if (body.is_main_site === true && guard.user.locationScope) return mainSiteForbidden();
     const created = mutateRegistry((d) => {
       const stamp = nowIso();
       const id = newResourceId('location');
+      if (body.is_main_site === true) takeMainSite(d, id);
       const location: MockLocation = {
         id,
         created_at: stamp,
@@ -409,6 +442,7 @@ const locationHandlers: HttpHandler[] = [
         notes: (body.notes as string | null | undefined) ?? null,
         depth: parent ? (parent.depth ?? 0) + 1 : 0,
         ancestor_ids: [...(parent?.ancestor_ids ?? []), id],
+        is_main_site: body.is_main_site === true,
         _v: 1,
       };
       d.locations.push(location);
@@ -485,6 +519,13 @@ const locationHandlers: HttpHandler[] = [
     if (clash && (name !== existing.name || move !== undefined)) {
       return duplicate('A location named', '/name', name);
     }
+    if (
+      body.is_main_site !== undefined &&
+      body.is_main_site !== (existing.is_main_site === true) &&
+      guard.user.locationScope
+    ) {
+      return mainSiteForbidden();
+    }
 
     const updated = mutateRegistry((d) => {
       const target = d.locations.find((l) => l.id === existing.id)!;
@@ -501,6 +542,11 @@ const locationHandlers: HttpHandler[] = [
       if (body.address !== undefined) set('address', storedAddress(body.address));
       if (body.latitude !== undefined) set('latitude', body.latitude as number | null);
       if (body.longitude !== undefined) set('longitude', body.longitude as number | null);
+      if (body.is_main_site !== undefined && body.is_main_site !== (target.is_main_site === true)) {
+        if (body.is_main_site === true) takeMainSite(d, target.id);
+        target.is_main_site = body.is_main_site === true;
+        changed = true;
+      }
       if (move !== undefined) {
         target.parent_id = move?.id ?? null;
         relocate(d.locations, target);
@@ -535,6 +581,7 @@ const locationHandlers: HttpHandler[] = [
     mutateRegistry((d) => {
       const target = d.locations.find((l) => l.id === existing.id)!;
       target.archived_at = nowIso();
+      target.is_main_site = false; // 0.8.6: an archived location is never the main site
       target._v += 1;
     });
     return new HttpResponse(null, { status: 204 });

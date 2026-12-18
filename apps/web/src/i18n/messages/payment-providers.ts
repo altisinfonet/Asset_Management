@@ -125,6 +125,10 @@ export const paymentProvidersMessages = {
       stepCode: 'Step 3 of 3: confirm with your authenticator code',
       kindLegend: 'Provider',
       comingSoon: 'Coming soon',
+      /** 0.8.6: the accounts of this kind already added; adding it again makes a second account. */
+      alreadyAdded:
+        'Already added: {accounts}. Adding it again creates a second account next to it.',
+      alreadyAddedAccount: '{name} ({mode}, {status})',
       fakeHint: 'Development and tests only: takes no money.',
       razorpayHint: 'Cards and UPI in India, with saved payment methods for renewals.',
       cashfreeHint:

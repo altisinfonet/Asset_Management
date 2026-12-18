@@ -757,6 +757,7 @@
   "assetForm": {
     "newTitle": "Nuevo activo",
     "editTitle": "Editar activo",
+    "mainSiteHint": "Empieza en la sede principal, {name}. Cámbiela si el activo está en otro lugar.",
     "cloneTitle": "Clonar activo",
     "basics": "Datos básicos",
     "purchase": "Compra",
@@ -1282,6 +1283,7 @@
     "updated": "Se guardó la ubicación \"{name}\".",
     "moved": "Se movió \"{name}\".",
     "archived": "Ubicación archivada.",
+    "mainSite": "Sede principal",
     "kinds": {
       "site": "Sede",
       "building": "Edificio",
@@ -1327,7 +1329,8 @@
       "postalCode": "Código postal",
       "country": "País",
       "countryHint": "Dos letras, por ejemplo US.",
-      "countryInvalid": "Use el código de país de dos letras, por ejemplo US o NO."
+      "countryInvalid": "Use el código de país de dos letras, por ejemplo US o NO.",
+      "mainSite": "Sede principal (oficina central): los activos nuevos empiezan aquí"
     },
     "moveForm": {
       "title": "Mover {name}",
@@ -4755,6 +4758,8 @@
       "stepCode": "Paso 3 de 3: confirme con su código de autenticación",
       "kindLegend": "Proveedor",
       "comingSoon": "Próximamente",
+      "alreadyAdded": "Ya añadido: {accounts}. Si lo añade de nuevo, se crea una segunda cuenta junto a la existente.",
+      "alreadyAddedAccount": "{name} ({mode}, {status})",
       "fakeHint": "Solo para desarrollo y pruebas: no cobra dinero.",
       "razorpayHint": "Tarjetas y UPI en la India, con métodos de pago guardados para las renovaciones.",
       "cashfreeHint": "Tarjetas y UPI AutoPay en la India mediante Cashfree Subscriptions; nosotros mismos generamos cada cargo de renovación.",
@@ -4928,6 +4933,17 @@
       "exceptionUnpriced": "{country} paga en {currency}, que aún no tiene precios: sus clientes pagan en {fallback} hasta que añada precios en {currency}.",
       "defaultUnpriced": "{currency} aún no tiene precios: los clientes cuyo país paga en {currency} pagan en {fallback} hasta que los añada."
     },
+    "checks": {
+      "title": "Revise estos precios",
+      "yearlyHigh": "{plan} en {currency}: el precio anual supera 12 pagos mensuales ({months}), así que pagar por año cuesta más que pagar por mes.",
+      "yearlyLow": "{plan} en {currency}: el precio anual equivale solo a {months} pagos mensuales, un descuento de más de un tercio. ¿Falta una cifra?",
+      "ladderMonthly": "Pro no es más caro que Starter en {currency} (mensual).",
+      "ladderYearly": "Pro no es más caro que Starter en {currency} (anual).",
+      "higherThanOne": "{slot}: {currency} es unas {factor} veces más alto que {other}.",
+      "higherThanMany": "{slot}: {currency} es unas {factor} veces más alto que las demás monedas ({others}).",
+      "lowerThanMany": "{slot}: {currency} es unas {factor} veces más bajo que las demás monedas ({others}).",
+      "ratesNote": "Las monedas se comparan con tipos de cambio aproximados escritos en la aplicación ({date}), por eso solo se muestran diferencias de más del doble. Estos avisos nunca le impiden guardar."
+    },
     "dialog": {
       "addTitle": "Añadir una moneda",
       "editTitle": "Precios en {currency}",
@@ -4960,7 +4976,8 @@
       "save": "Guardar excepciones",
       "saved": "Se guardaron las excepciones.",
       "saveFailed": "No pudimos guardar las excepciones.",
-      "countryInvalid": "Dos letras, por ejemplo CH.",
+      "countryInvalid": "Elija un país.",
+      "countryPlaceholder": "Buscar un país",
       "duplicate": "Este país aparece dos veces."
     }
   },

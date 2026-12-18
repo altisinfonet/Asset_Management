@@ -96,6 +96,21 @@ Choose **Choose assets to label**: the **Assets** page opens. Tick the assets, c
 
 When every step is done or skipped the guide says **Your organisation is set up**, and the dashboard card goes away.
 
+### Your main site (head office), optional (0.8.6)
+
+If most new assets arrive at one place, such as the head office or the main school building, make it the **main site**:
+open **Locations**, select the place, choose **Edit**, tick **Main site (head office): new assets start here** and
+**Save**. The place gets a **Main site** badge in the tree and in its details.
+
+- **New asset** on the web and **Create asset** in the phone app then start with the main site as the **Location**. It
+  is only a starting value: change it, or clear it, before you save. Imports are not changed: a row without a location
+  still gets none.
+- An organisation has **one** main site. Ticking it on another place moves it there; clearing the tick leaves the
+  organisation without one. Archiving the main site clears it too.
+- Only Administrators of the whole organisation (and other roles that edit locations without a site limit) can choose
+  it. A user limited to some sites does not see the setting, and does not get the main site as a starting value if it
+  is outside their sites.
+
 ## Skip, hide and come back
 
 - **Skip this step** marks a step **Skipped**; it counts as finished. **Put back on the list** (open the step by

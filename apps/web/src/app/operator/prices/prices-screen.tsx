@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Coins, Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { CountrySelect } from '@/components/country-select';
 import { PageHeader } from '@/components/page-header';
 import { PageTitle } from '@/components/page-title';
 import { Banner } from '@/components/ui/banner';
@@ -22,6 +23,7 @@ import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import type { UiError } from '@/lib/api';
+import { countryName } from '@/lib/country';
 import { uiErrorText } from '@/lib/error-text';
 import {
   formatPrice,
@@ -31,6 +33,7 @@ import {
   parseMoney,
 } from '@/lib/money';
 import { toOperatorError } from '@/lib/operator/api';
+import { type PriceCheck, priceChecks, REFERENCE_RATES_DATE } from '@/lib/operator/price-checks';
 import {
   PRICE_SLOTS,
   priceIn,
@@ -51,7 +54,8 @@ const slotKey = (s: { plan: string; interval: string }) => `${s.plan}.${s.interv
  * Operator console -> Prices (0.8.0, plan decision 37, ED-88): the price list per plan (Starter, Pro), billing period
  * and currency, before tax; Add currency and Edit with the authenticator code again; an increase reaches existing
  * subscriptions after a 30-day notice (mailed when saved; the table shows what they pay until then); the currency of
- * each paying country (the defaults and the operator's exceptions); plain warnings that never block a save.
+ * each paying country (the defaults and the operator's exceptions); plain warnings that never block a save, and
+ * 0.8.6 (B.127) checks of the amounts themselves (yearly against monthly, the plan ladder, a currency out of line).
  */
 export function PricesScreen() {
   const { t, formatDate, locale } = useI18n();
@@ -97,7 +101,7 @@ export function PricesScreen() {
         });
       case 'exception_unpriced':
         return t('operatorPrices.warnings.exceptionUnpriced', {
-          country: w.country,
+          country: `${countryName(w.country, locale)} (${w.country})`,
           currency: w.currency,
           fallback: w.fallback,
         });
@@ -106,6 +110,48 @@ export function PricesScreen() {
           currency: w.currency,
           fallback: w.fallback,
         });
+    }
+  };
+
+  const checks = useMemo(() => (list ? priceChecks(list) : []), [list]);
+  const checkText = (c: PriceCheck): string => {
+    const plan = (p: string) => (p === 'pro' ? 'Pro' : 'Starter');
+    switch (c.kind) {
+      case 'yearly_high':
+        return t('operatorPrices.checks.yearlyHigh', {
+          plan: plan(c.plan),
+          currency: c.currency,
+          months: c.months,
+        });
+      case 'yearly_low':
+        return t('operatorPrices.checks.yearlyLow', {
+          plan: plan(c.plan),
+          currency: c.currency,
+          months: c.months,
+        });
+      case 'ladder':
+        return t(
+          c.interval === 'monthly'
+            ? 'operatorPrices.checks.ladderMonthly'
+            : 'operatorPrices.checks.ladderYearly',
+          { currency: c.currency },
+        );
+      case 'out_of_line': {
+        const slot = t(`operatorPrices.slots.${c.plan}_${c.interval}`);
+        if (c.compared.length === 1)
+          return t('operatorPrices.checks.higherThanOne', {
+            slot,
+            currency: c.currency,
+            factor: c.factor,
+            other: c.compared[0]!,
+          });
+        return t(
+          c.direction === 'higher'
+            ? 'operatorPrices.checks.higherThanMany'
+            : 'operatorPrices.checks.lowerThanMany',
+          { slot, currency: c.currency, factor: c.factor, others: c.compared.join(', ') },
+        );
+      }
     }
   };
 
@@ -216,6 +262,21 @@ export function PricesScreen() {
                   </li>
                 ))}
               </ul>
+            </Banner>
+          ) : null}
+          {checks.length > 0 ? (
+            <Banner tone="warning" title={t('operatorPrices.checks.title')}>
+              <ul className="flex flex-col gap-1" data-testid="price-checks">
+                {checks.map((c) => (
+                  <li key={JSON.stringify(c)} className="flex items-start gap-1.5">
+                    <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <span>{checkText(c)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm">
+                {t('operatorPrices.checks.ratesNote', { date: formatDate(REFERENCE_RATES_DATE) })}
+              </p>
             </Banner>
           ) : null}
           <section aria-labelledby="price-list" className="flex flex-col gap-2">
@@ -587,21 +648,16 @@ function CountryCurrencies({
               className="flex flex-wrap items-start gap-2"
               data-testid="price-country-rule"
             >
-              <div className="flex flex-col gap-1">
-                <Input
+              <div className="flex w-64 flex-col gap-1">
+                <CountrySelect
                   aria-label={t('operatorPrices.countries.country', { position: i + 1 })}
-                  maxLength={2}
-                  className="w-20 font-tag"
+                  withCode
+                  className="w-full"
+                  placeholder={t('operatorPrices.countries.countryPlaceholder')}
                   value={r.country}
                   invalid={!!errors[`${i}.country`]}
-                  onChange={(e) =>
-                    setDraft((rules) =>
-                      rules.map((x, j) =>
-                        j === i
-                          ? { ...x, country: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') }
-                          : x,
-                      ),
-                    )
+                  onChange={(country) =>
+                    setDraft((rules) => rules.map((x, j) => (j === i ? { ...x, country } : x)))
                   }
                 />
                 {errors[`${i}.country`] ? (

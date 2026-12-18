@@ -80,6 +80,22 @@ describe('Operator console: Payment providers (ED-85)', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('Add provider says which kinds already have accounts (0.8.6): a second account is deliberate', async () => {
+    const { container } = renderScreen();
+    await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });
+    await userEvent.click(screen.getByRole('button', { name: 'Add provider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a payment provider' });
+    expect(within(dialog).getByTestId('already-added-razorpay')).toHaveTextContent(
+      'Already added: Razorpay India (live) (Live, Enabled); Razorpay India (test) (Test, Disabled). Adding it again creates a second account next to it.',
+    );
+    expect(within(dialog).getByTestId('already-added-cashfree')).toHaveTextContent(
+      'Already added: Cashfree Payments (live) (Live, Enabled).',
+    );
+    // no account of PayU yet: no note
+    expect(within(dialog).queryByTestId('already-added-payu')).toBeNull();
+    await expectNoA11yViolations(container);
+  });
+
   it('adds a PayU account: the merchant key, the salt (a password field), test or live; then its webhook URL', async () => {
     renderScreen();
     await screen.findByRole('button', { name: 'Actions for Razorpay India (live)' });

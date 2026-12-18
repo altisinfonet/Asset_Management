@@ -14,7 +14,7 @@ import {
   setNewAssetPhoto,
   tagShape,
 } from '@/lib/create-api';
-import { type Choice, type FileUploader, searchLocations } from '@/lib/custody-api';
+import { type Choice, type FileUploader, mainSite, searchLocations } from '@/lib/custody-api';
 import type { OutboxValue } from '@/lib/outbox-context';
 import { type Picture, pickFromGallery, preparePhoto } from '@/lib/photos';
 import {
@@ -104,6 +104,7 @@ export function QuickCreateScreen({
   const [category, setCategory] = useState<Choice | null>(null);
   const [model, setModel] = useState<(Choice & { categoryId?: string }) | null>(null);
   const [location, setLocation] = useState<Choice | null>(null);
+  const locationTouched = useRef(false);
   const [name, setName] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<{ title: string; body: string } | null>(null);
@@ -136,6 +137,14 @@ export function QuickCreateScreen({
       }
     })();
   }, [api, code]);
+
+  // 0.8.6 (B.127): the location starts at the organisation's main site, unless the user already chose one
+  useEffect(() => {
+    if (!api) return;
+    void mainSite(api).then((site) => {
+      if (site && live.current && !locationTouched.current) setLocation(site);
+    });
+  }, [api]);
 
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
@@ -447,7 +456,10 @@ export function QuickCreateScreen({
       <SearchPicker
         label={i18n.t('assets.create.location.label')}
         value={location}
-        onChange={setLocation}
+        onChange={(next) => {
+          locationTouched.current = true;
+          setLocation(next);
+        }}
         search={(q) => (api ? searchLocations(api, q) : Promise.reject(new Error('offline')))}
         placeholder={i18n.t('assets.create.location.placeholder')}
         clearable

@@ -487,6 +487,8 @@ defineResource('Location', {
     latitude: { type: ['number', 'null'], minimum: -90, maximum: 90 },
     longitude: { type: ['number', 'null'], minimum: -180, maximum: 180 },
     notes: nstr(),
+    // 0.8.6 (AUDIT B.127): the main site (head office)
+    is_main_site: bool({ default: false, description: '0.8.6: the organisation\'s **main site** (head office): at most one location of an organisation, never an archived one. The web form and the phone app preselect it as the location of a new asset; the API itself never fills a location in. Setting `true` moves the mark from the previous main site (that location is updated too, with its own audit entry); `false` leaves the organisation without one. Archiving the main site clears it. Refused with `403 forbidden` to a principal limited to some locations (M2-LOC-03): the main site is organisation-wide.' }),
   },
   required: ['name'],
   readOnly: {
@@ -1725,13 +1727,14 @@ crud({
     qp('descendants_of', uuid(), 'All locations in the subtree below this location.'),
     arrQ('kind', en(['site', 'building', 'floor', 'room', 'storage', 'vehicle', 'other']), 'Filter by kind.'),
     qp('company_id', uuid(), 'Filter by company.'),
+    qp('main_site', bool(), '0.8.6: `true` answers only the main site (at most one location; none when the organisation has not chosen one or it is outside the caller\'s location scope), `false` every other location.'),
   ],
   sorts: ['name', 'depth', 'created_at'], defSort: ['name'],
 });
 // [M2-W1] Location rules (M2-LOC-01): descriptions of the generic CRUD operations
-doc.paths['/v1/locations'].post.description = 'Creates a location under `parent_id` (a root when null). The name must be unique among the live children of the same parent (409 `conflict`, pointer `/name`); the hierarchy is at most ten levels deep (422, pointer `/parent_id`). Requires permission `location:manage`.';
-doc.paths['/v1/locations/{id}'].patch.description = 'Merge semantics. Changing `parent_id` **moves the whole subtree** (every descendant\'s `ancestor_ids` and `depth` are rewritten in the same transaction). Moving a location under itself or one of its descendants is 422 (pointer `/parent_id`, code `cycle`), as is exceeding the depth limit or an archived parent. Requires permission `location:manage`.';
-doc.paths['/v1/locations/{id}'].delete.description = 'Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Requires permission `location:manage`.';
+doc.paths['/v1/locations'].post.description = 'Creates a location under `parent_id` (a root when null). The name must be unique among the live children of the same parent (409 `conflict`, pointer `/name`); the hierarchy is at most ten levels deep (422, pointer `/parent_id`). `is_main_site: true` makes it the organisation\'s main site (0.8.6). Requires permission `location:manage`.';
+doc.paths['/v1/locations/{id}'].patch.description = 'Merge semantics. Changing `parent_id` **moves the whole subtree** (every descendant\'s `ancestor_ids` and `depth` are rewritten in the same transaction). Moving a location under itself or one of its descendants is 422 (pointer `/parent_id`, code `cycle`), as is exceeding the depth limit or an archived parent. `is_main_site` sets or clears the organisation\'s main site (0.8.6; one per organisation: the previous one loses the mark). Requires permission `location:manage`.';
+doc.paths['/v1/locations/{id}'].delete.description = 'Soft delete. Refused with `409 conflict` and `usage` (`children`, `assets`, `people`, `open_assignments`: how many live records still reference the location) while anything is located here or below it. Archiving the main site clears the mark (0.8.6): the organisation has no main site until one is chosen. Requires permission `location:manage`.';
 crud({
   tag: 'People', base: 'people', name: 'Person', plural: 'People', singular: 'person', readPerm: 'person:read', writePerm: 'person:manage',
   filters: [arrQ('kind', en(['employee', 'student', 'contractor', 'external']), 'Filter by kind.'), qp('status', en(['active', 'inactive']), 'Filter by status.'), qp('department_id', uuid(), '[ED-17] People of this department.'), qp('location_id', uuid(), 'Home location.'), qp('employee_ref', str(), 'Exact employee / student number.'), qp('has_login', bool(), 'Only people with (true) or without (false) a login account.')],

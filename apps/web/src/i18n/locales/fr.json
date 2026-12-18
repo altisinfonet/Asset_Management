@@ -757,6 +757,7 @@
   "assetForm": {
     "newTitle": "Nouvel équipement",
     "editTitle": "Modifier l'équipement",
+    "mainSiteHint": "Le site principal, {name}, est proposé par défaut. Changez-le si l’équipement se trouve ailleurs.",
     "cloneTitle": "Cloner l'équipement",
     "basics": "Informations de base",
     "purchase": "Achat",
@@ -1282,6 +1283,7 @@
     "updated": "Emplacement « {name} » enregistré.",
     "moved": "« {name} » déplacé.",
     "archived": "Emplacement archivé.",
+    "mainSite": "Site principal",
     "kinds": {
       "site": "Site",
       "building": "Bâtiment",
@@ -1327,7 +1329,8 @@
       "postalCode": "Code postal",
       "country": "Pays",
       "countryHint": "Deux lettres, par exemple US.",
-      "countryInvalid": "Utilisez le code pays à deux lettres, par exemple US ou NO."
+      "countryInvalid": "Utilisez le code pays à deux lettres, par exemple US ou NO.",
+      "mainSite": "Site principal (siège) : les nouveaux équipements y sont placés par défaut"
     },
     "moveForm": {
       "title": "Déplacer {name}",
@@ -4755,6 +4758,8 @@
       "stepCode": "Étape 3 sur 3 : confirmer avec votre code d'authentification",
       "kindLegend": "Prestataire",
       "comingSoon": "Bientôt disponible",
+      "alreadyAdded": "Déjà ajouté : {accounts}. L’ajouter à nouveau crée un second compte à côté.",
+      "alreadyAddedAccount": "{name} ({mode}, {status})",
       "fakeHint": "Réservé au développement et aux tests : aucun argent n'est encaissé.",
       "razorpayHint": "Cartes et UPI en Inde, avec des moyens de paiement enregistrés pour les renouvellements.",
       "cashfreeHint": "Cartes et UPI AutoPay en Inde via Cashfree Subscriptions ; nous déclenchons nous-mêmes chaque prélèvement de renouvellement.",
@@ -4928,6 +4933,17 @@
       "exceptionUnpriced": "{country} paie en {currency}, qui n'a pas encore de prix : ses clients paient en {fallback} tant que vous n'avez pas ajouté de prix en {currency}.",
       "defaultUnpriced": "{currency} n'a pas encore de prix : les clients dont le pays paie en {currency} paient en {fallback} tant que vous n'en avez pas ajouté."
     },
+    "checks": {
+      "title": "Vérifiez ces prix",
+      "yearlyHigh": "{plan} en {currency} : le prix annuel dépasse 12 paiements mensuels ({months}), payer à l’année coûte donc plus cher que payer au mois.",
+      "yearlyLow": "{plan} en {currency} : le prix annuel ne vaut que {months} paiements mensuels, soit une remise de plus d’un tiers. Manque-t-il un chiffre ?",
+      "ladderMonthly": "Pro n’est pas plus cher que Starter en {currency} (mensuel).",
+      "ladderYearly": "Pro n’est pas plus cher que Starter en {currency} (annuel).",
+      "higherThanOne": "{slot} : {currency} est environ {factor} fois plus élevé que {other}.",
+      "higherThanMany": "{slot} : {currency} est environ {factor} fois plus élevé que les autres devises ({others}).",
+      "lowerThanMany": "{slot} : {currency} est environ {factor} fois plus bas que les autres devises ({others}).",
+      "ratesNote": "Les devises sont comparées avec des taux de change approximatifs inscrits dans l’application ({date}) : seuls les écarts de plus du double sont signalés. Ces avertissements ne vous empêchent jamais d’enregistrer."
+    },
     "dialog": {
       "addTitle": "Ajouter une devise",
       "editTitle": "Prix en {currency}",
@@ -4960,7 +4976,8 @@
       "save": "Enregistrer les exceptions",
       "saved": "Les exceptions ont été enregistrées.",
       "saveFailed": "Impossible d'enregistrer les exceptions.",
-      "countryInvalid": "Deux lettres, par exemple CH.",
+      "countryInvalid": "Choisissez un pays.",
+      "countryPlaceholder": "Rechercher un pays",
       "duplicate": "Ce pays figure deux fois dans la liste."
     }
   },

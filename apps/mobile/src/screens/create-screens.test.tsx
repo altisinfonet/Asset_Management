@@ -46,6 +46,8 @@ function api(opts: { on?: (c: Call) => Response | null | undefined; offline?: bo
           page: {},
         });
       case 'GET /v1/locations':
+        // 0.8.6: no main site unless a test says so
+        if (c.query.get('main_site') === 'true') return json(200, { data: [], page: {} });
         return json(200, { data: [{ id: 'l-gym', name: 'Gym', code: null }], page: {} });
       case 'POST /v1/assets':
         return json(201, {
@@ -186,6 +188,22 @@ describe('the quick-create sheet (MOB-09)', () => {
     const patch = f.calls.find((c) => c.method === 'PATCH')!;
     expect(patch.headers.get('if-match')).toBe('W/"1"');
     expect(patch.body).toEqual({ image_attachment_id: 'att-9' });
+  });
+
+  it('the location starts at the main site (0.8.6, B.127); a choice of the user wins', async () => {
+    const f = api({
+      on: (c) =>
+        c.method === 'GET' && c.path === '/v1/locations' && c.query.get('main_site') === 'true'
+          ? json(200, { data: [{ id: 'l-hq', name: 'Head office', code: 'HQ' }], page: {} })
+          : null,
+    });
+    const { onOpenAsset } = await open(f);
+    expect(await screen.findByRole('button', { name: /^Remove Head office/ })).toBeTruthy();
+    await pickCategory('Tablets');
+    await fireEvent.press(screen.getByTestId('create-submit'));
+    await waitFor(() => expect(onOpenAsset).toHaveBeenCalledWith('LNEW'));
+    const create = f.calls.find((c) => c.method === 'POST' && c.path === '/v1/assets')!;
+    expect(create.body).toMatchObject({ location_id: 'l-hq' });
   });
 
   it('Remove empties the optional model and location (founder request 2026-12-04)', async () => {

@@ -51,6 +51,8 @@ export const m2Messages = {
     updated: 'Location "{name}" saved.',
     moved: '"{name}" moved.',
     archived: 'Location archived.',
+    /** 0.8.6 (B.127): the organisation's main site (head office). */
+    mainSite: 'Main site',
     kinds: {
       site: 'Site',
       building: 'Building',
@@ -96,6 +98,7 @@ export const m2Messages = {
       country: 'Country',
       countryHint: 'Two letters, for example US.',
       countryInvalid: 'Use the two-letter country code, for example US or NO.',
+      mainSite: 'Main site (head office): new assets start here',
     },
     moveForm: {
       title: 'Move {name}',

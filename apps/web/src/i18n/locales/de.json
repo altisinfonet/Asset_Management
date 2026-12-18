@@ -729,6 +729,7 @@
   "assetForm": {
     "newTitle": "Neues Asset",
     "editTitle": "Asset bearbeiten",
+    "mainSiteHint": "Vorbelegt mit dem Hauptstandort {name}. Ändern Sie ihn, wenn das Asset woanders ist.",
     "cloneTitle": "Asset duplizieren",
     "basics": "Grunddaten",
     "purchase": "Kauf",
@@ -1243,6 +1244,7 @@
     "updated": "Standort „{name}“ gespeichert.",
     "moved": "„{name}“ verschoben.",
     "archived": "Standort archiviert.",
+    "mainSite": "Hauptstandort",
     "kinds": {
       "site": "Standort",
       "building": "Gebäude",
@@ -1287,7 +1289,8 @@
       "postalCode": "Postleitzahl",
       "country": "Land",
       "countryHint": "Zwei Buchstaben, z. B. DE.",
-      "countryInvalid": "Verwenden Sie den zweistelligen Ländercode, z. B. DE oder AT."
+      "countryInvalid": "Verwenden Sie den zweistelligen Ländercode, z. B. DE oder AT.",
+      "mainSite": "Hauptstandort (Zentrale): neue Assets beginnen hier"
     },
     "moveForm": {
       "title": "{name} verschieben",
@@ -4643,6 +4646,8 @@
       "stepCode": "Schritt 3 von 3: mit Ihrem Authenticator-Code bestätigen",
       "kindLegend": "Anbieter",
       "comingSoon": "Demnächst",
+      "alreadyAdded": "Bereits hinzugefügt: {accounts}. Erneutes Hinzufügen legt ein zweites Konto daneben an.",
+      "alreadyAddedAccount": "{name} ({mode}, {status})",
       "fakeHint": "Nur für Entwicklung und Tests: zieht kein Geld ein.",
       "razorpayHint": "Karten und UPI in Indien, mit gespeicherten Zahlungsmethoden für Verlängerungen.",
       "cashfreeHint": "Karten und UPI AutoPay in Indien über Cashfree Subscriptions; jede Verlängerungsabbuchung lösen wir selbst aus.",
@@ -4816,6 +4821,17 @@
       "exceptionUnpriced": "{country} zahlt in {currency}, das noch keine Preise hat: Kunden dort zahlen in {fallback}, bis Sie Preise in {currency} hinzufügen.",
       "defaultUnpriced": "{currency} hat noch keine Preise: Kunden, deren Land in {currency} zahlt, zahlen in {fallback}, bis Sie Preise hinzufügen."
     },
+    "checks": {
+      "title": "Prüfen Sie diese Preise",
+      "yearlyHigh": "{plan} in {currency}: Der Jahrespreis liegt über 12 Monatszahlungen ({months}), jährliche Zahlung kostet also mehr als monatliche.",
+      "yearlyLow": "{plan} in {currency}: Der Jahrespreis entspricht nur {months} Monatszahlungen, ein Rabatt von mehr als einem Drittel. Fehlt eine Ziffer?",
+      "ladderMonthly": "Pro ist in {currency} nicht teurer als Starter (monatlich).",
+      "ladderYearly": "Pro ist in {currency} nicht teurer als Starter (jährlich).",
+      "higherThanOne": "{slot}: {currency} ist etwa {factor}-mal so hoch wie {other}.",
+      "higherThanMany": "{slot}: {currency} ist etwa {factor}-mal so hoch wie die anderen Währungen ({others}).",
+      "lowerThanMany": "{slot}: {currency} ist etwa {factor}-mal niedriger als die anderen Währungen ({others}).",
+      "ratesNote": "Währungen werden mit ungefähren, in der App hinterlegten Wechselkursen ({date}) verglichen; daher werden nur Abweichungen von mehr als dem Doppelten gezeigt. Diese Warnungen verhindern das Speichern nie."
+    },
     "dialog": {
       "addTitle": "Währung hinzufügen",
       "editTitle": "Preise in {currency}",
@@ -4848,7 +4864,8 @@
       "save": "Ausnahmen speichern",
       "saved": "Die Ausnahmen wurden gespeichert.",
       "saveFailed": "Die Ausnahmen konnten nicht gespeichert werden.",
-      "countryInvalid": "Zwei Buchstaben, zum Beispiel CH.",
+      "countryInvalid": "Wählen Sie ein Land.",
+      "countryPlaceholder": "Land suchen",
       "duplicate": "Dieses Land ist doppelt aufgeführt."
     }
   },

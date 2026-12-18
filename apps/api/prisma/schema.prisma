@@ -1138,6 +1138,7 @@ model loaner_pool_member {
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model location {
@@ -1160,6 +1161,7 @@ model location {
   updated_by                                                             String?           @db.Uuid
   archived_at                                                            DateTime?         @db.Timestamptz(6)
   version                                                                Int               @default(1)
+  is_main_site                                                           Boolean           @default(false)
   accessory                                                              accessory[]
   asset                                                                  asset[]
   asset_receipt                                                          asset_receipt[]
@@ -1179,6 +1181,7 @@ model location {
   transfer_transfer_tenant_id_from_location_idTolocation                 transfer[]        @relation("transfer_tenant_id_from_location_idTolocation")
   transfer_transfer_tenant_id_to_location_idTolocation                   transfer[]        @relation("transfer_tenant_id_to_location_idTolocation")
 
+  @@unique([tenant_id, is_main_site], map: "location_one_main_site_uq", where: raw("is_main_site"))
   @@unique([tenant_id, id])
   @@index([tenant_id, company_id], map: "location_company_idx")
   @@index([tenant_id, parent_id], map: "location_parent_idx")

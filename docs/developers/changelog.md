@@ -10,9 +10,9 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.6) - Invited people agree to the Terms of Service and the Privacy policy; the Cloud server set-up
+## Unreleased (in 0.8.6) - Invited people agree to the Terms; the main site of an organisation; the Cloud server set-up
 
-377 operations (none added). One request body changed.
+377 operations (none added). One request body changed (breaking for scripts that accept invitations); the rest is additive.
 
 - **Changed (breaking for scripts that accept invitations):** `POST /v1/auth/invitations/accept` requires
   `accept_terms: true` in `AcceptInvitationRequest` (the invitee agreed to the Terms of Service and the Privacy
@@ -23,6 +23,14 @@ release on; earlier entries are listed for completeness.
 - **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
 - **Hosting:** the Cloud's server set-up (ED-97) serves the API on `https://app.<domain>/v1`; `/healthz` and
   `/readyz` answer on the same address for uptime checks.
+- **Added:** `Location.is_main_site` (boolean, default `false`): the organisation's main site (head office), at most one
+  location of an organisation and never an archived one. Writable on `POST /v1/locations` and `PATCH
+  /v1/locations/{id}`: `true` moves the mark from the previous main site (that location is updated too: new version,
+  its own `location.updated` audit entry and event), `false` leaves the organisation without one; archiving the main
+  site clears it. A principal limited to some locations gets `403 forbidden` when it would change it. The API never
+  fills an asset's location in from it: the web and phone forms preselect it.
+- **Added:** the filter `main_site=true|false` on `GET /v1/locations` (`true`: the main site only, none when there is
+  none or it is outside the caller's location scope).
 
 ## 0.8.5 - 2026-12-17 - Security hardening, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage per organisation
 

@@ -1,6 +1,6 @@
 {
   "common": {
-    "tagline": "Sachez où se trouve chaque appareil : un registre des équipements simple, avec scan par téléphone, pour les écoles et les petites équipes.",
+    "tagline": "Sachez où se trouve chaque appareil : un registre des équipements simple, avec scan par téléphone, pour les écoles, les associations et les entreprises.",
     "skipToContent": "Aller au contenu",
     "startFree": "Commencer gratuitement",
     "signIn": "Se connecter",
@@ -49,7 +49,7 @@
     "home": "Aller à la page d’accueil"
   },
   "home": {
-    "eyebrow": "Pour les écoles, les associations et les petites organisations",
+    "eyebrow": "Pour les écoles, les associations et les entreprises",
     "title": "Sachez où se trouve chaque appareil.",
     "lead": "{product} est un registre des équipements simple pour les ordinateurs portables, tablettes et matériels que vous prêtez, déplacez et comptez. Collez une étiquette QR sur chacun et scannez-la avec votre téléphone pour l’attribuer, le récupérer, enregistrer une réparation ou faire un inventaire.",
     "freeNote": "Gratuit jusqu’à {assets} équipements actifs, avec un nombre illimité d’utilisateurs.",
@@ -65,7 +65,7 @@
       "logRepair": "Enregistrer une réparation",
       "scanned": "Étiquette scannée"
     },
-    "featuresTitle": "Tout ce dont une petite équipe informatique a besoin, rien de superflu",
+    "featuresTitle": "Tout ce qu’il faut pour suivre vos équipements, rien de superflu",
     "featuresLead": "Un seul endroit pour vos appareils, les personnes qui les détiennent et ce qui leur est arrivé.",
     "howTitle": "Comment ça marche",
     "steps": {
@@ -97,7 +97,7 @@
     "items": {
       "who": {
         "q": "À qui s’adresse {product} ?",
-        "a": "Aux écoles, associations et petites organisations qui prêtent, déplacent et comptent des appareils et du matériel : personnel informatique et personnel administratif, sans aucune connaissance technique requise."
+        "a": "Aux écoles, associations et entreprises qui prêtent, déplacent et comptent des appareils et du matériel : personnel informatique et personnel administratif, sans aucune connaissance technique requise."
       },
       "retired": {
         "q": "Les appareils retirés du service comptent-ils dans ma formule ?",
@@ -418,7 +418,7 @@
     "metaDescription": "Guides pas à pas pour {product} : import, étiquettes, journées de prêt, réparations, inventaire, rapports, API et plus encore.",
     "eyebrow": "Aide",
     "title": "Guides",
-    "lead": "Des guides pas à pas pour les personnes qui mettent en place et font vivre {product} dans une école ou une petite organisation. Aucune connaissance technique n’est requise.",
+    "lead": "Des guides pas à pas pour les personnes qui mettent en place et font vivre {product} dans une école, une association ou une entreprise. Aucune connaissance technique n’est requise.",
     "englishOnly": "Les guides sont pour l’instant en anglais ; leurs traductions suivront.",
     "guideNumber": "Guide {number}",
     "footer": "Vous êtes connecté ? La page {appHelpLink} renvoie vers ces guides et vous permet de nous écrire. Quelque chose n’est pas clair ? {contactLink}.",

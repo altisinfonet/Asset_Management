@@ -53,6 +53,8 @@ const writable = {
   latitude: z.number().min(-90).max(90).nullable(),
   longitude: z.number().min(-180).max(180).nullable(),
   notes: nullableText(10_000),
+  // 0.8.6 (B.127): the organisation's main site; setting it moves the mark from the previous one
+  is_main_site: z.boolean(),
 };
 
 export const locationCreateSchema = z.strictObject({
@@ -65,6 +67,7 @@ export const locationCreateSchema = z.strictObject({
   latitude: writable.latitude.optional(),
   longitude: writable.longitude.optional(),
   notes: writable.notes.optional(),
+  is_main_site: writable.is_main_site.optional(),
 });
 export const locationUpdateSchema = z.strictObject({
   parent_id: writable.parent_id.optional(),
@@ -76,6 +79,7 @@ export const locationUpdateSchema = z.strictObject({
   latitude: writable.latitude.optional(),
   longitude: writable.longitude.optional(),
   notes: writable.notes.optional(),
+  is_main_site: writable.is_main_site.optional(),
 });
 export type LocationCreate = z.output<typeof locationCreateSchema>;
 export type LocationUpdate = z.output<typeof locationUpdateSchema>;
@@ -103,5 +107,10 @@ export const locationListSchema = listQuerySchema.extend({
   descendants_of: z.uuid().optional(),
   kind: csv(z.enum(LOCATION_KINDS)).optional(),
   company_id: z.uuid().optional(),
+  // 0.8.6 (B.127): `true` answers the main site only (what a new-asset form preselects)
+  main_site: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
 });
 export type LocationListQuery = z.output<typeof locationListSchema>;

@@ -311,7 +311,10 @@ function LocationDetail({
           </h2>
           <p className="mt-1 text-base text-muted">{path}</p>
         </div>
-        <Badge tone="neutral">{t(`locations.kinds.${location.kind ?? 'other'}`)}</Badge>
+        <div className="flex flex-wrap gap-1.5">
+          {location.is_main_site ? <Badge tone="primary">{t('locations.mainSite')}</Badge> : null}
+          <Badge tone="neutral">{t(`locations.kinds.${location.kind ?? 'other'}`)}</Badge>
+        </div>
       </div>
 
       {manage ? (
@@ -488,6 +491,15 @@ function LocationFormDialogs({
       maxLength: 100,
     },
     { name: 'notes', label: t('locations.form.notes'), kind: 'textarea', maxLength: 10_000 },
+    // 0.8.6 (B.127): one main site per organisation (choosing it here moves the mark); organisation-wide, so not
+    // offered to a user limited to some locations (the API refuses them)
+    {
+      name: 'is_main_site',
+      label: t('locations.form.mainSite'),
+      kind: 'checkbox',
+      visible: () => !scoped,
+      pointers: ['/is_main_site'],
+    },
     {
       name: 'line1',
       label: t('locations.form.addressLine'),
@@ -578,6 +590,7 @@ function LocationFormDialogs({
           kind: 'room',
           code: '',
           notes: '',
+          is_main_site: false,
           parent: create?.parentId || onlyRoot,
           line1: '',
           line2: '',
@@ -619,6 +632,7 @@ function LocationFormDialogs({
             ...(text(values.code) ? { code: text(values.code) } : {}),
             ...(text(values.notes) ? { notes: text(values.notes) } : {}),
             ...(address ? { address } : {}),
+            ...(values.is_main_site === true ? { is_main_site: true } : {}),
           });
           await onDone(t('locations.created', { name: created.value.name }), created.value.id);
         }}
@@ -636,6 +650,7 @@ function LocationFormDialogs({
           kind: edit?.location.kind ?? 'other',
           code: edit?.location.code ?? '',
           notes: edit?.location.notes ?? '',
+          is_main_site: edit?.location.is_main_site === true,
           line1: edit?.location.address?.line1 ?? '',
           line2: edit?.location.address?.line2 ?? '',
           city: edit?.location.address?.city ?? '',
@@ -656,6 +671,10 @@ function LocationFormDialogs({
               code: text(values.code) || null,
               notes: text(values.notes) || null,
               ...(address !== undefined ? { address } : {}),
+              // only a change is sent (the mark is organisation-wide: the previous main site loses it)
+              ...((values.is_main_site === true) !== (edit.location.is_main_site === true)
+                ? { is_main_site: values.is_main_site === true }
+                : {}),
             },
             edit.etag,
           );

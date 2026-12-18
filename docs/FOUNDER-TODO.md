@@ -353,6 +353,50 @@ The lawyer and the pictures take the longest.
         domain too), then the same steps with the live token, key and destination as a second provider.
   - [ ] **Confirm** (ED-89's founder questions): the plan-change proration (Paddle prorates with the next renewal),
         the tax category, and the version (0.9.0 as INTERNATIONAL-PLAN says, once the sandbox check passed).
+- [ ] **A Stripe account** (for customers outside India, next to Paddle; your decision of 2026-12-18). **Stripe is
+      built (unreleased, in 0.8.7; ED-99) without an account**; the technical steps are in
+      [payments.md section 12](engineering/payments.md#12-stripe-for-customers-outside-india-087-ed-99). With Stripe
+      **we** are the seller: our invoice for every payment, and any foreign tax is ours to register and file.
+  - [ ] **Which account.** Either **Stripe India** (by invitation only: ask a Stripe contact or apply at
+        stripe.com/in and say you sell software subscriptions to customers abroad) or an **entity abroad** (for
+        example a US company through Stripe Atlas, about USD 500, with a US bank account; or a UK / EU company). The
+        product works with either; an entity abroad is also the only way to Stripe's own Merchant of Record service
+        later (Managed Payments is not offered to Indian businesses, ED-99). Decide with your accountant (an entity
+        abroad has its own taxes and filings).
+  - [ ] **Ask Stripe** (write the answers down for us): (1) is **international (export) card payment** enabled on the
+        account, for card-not-present subscriptions; (2) which **presentment currencies** we may charge in (we want
+        USD, EUR and GBP first, then the others of the Prices page; never INR through Stripe); (3) **payouts**: in which
+        currency they reach the bank, the conversion to INR, the purpose code for export of services and the FIRC or
+        e-BRC we get for each payout (the accountant needs them); (4) whether **Stripe Billing** and **Stripe Tax** are
+        available on the account; (5) the fees for international cards and for Billing.
+  - [ ] **Test mode first** (no approval needed): Developers > API keys: the **publishable key** and a **restricted
+        key** (write: Checkout Sessions, Products, Subscriptions, Refunds; read: Invoices, Charges, Account). Add
+        Stripe in the operator console (**Add provider > Stripe**), then in the Stripe Dashboard Developers > Webhooks
+        > Add endpoint with the URL the console shows and the events payments.md lists, and type its **signing
+        secret** into the console (**Change keys...**). **Test connection** (it prepares the Starter and Pro
+        products), Currencies accepted, a rule in the availability list (Paddle, Stripe or both for a country), the
+        prices in **Prices**, **Enable**; pay once with the test card `4242 4242 4242 4242` from an organisation whose
+        billing country is abroad. Tell us when it is set up: we run `apps/api/scripts/stripe-live-test.mjs` with the
+        test keys in our shell (never in a file) and check the points payments.md lists as not verified.
+  - [ ] **Turn off Stripe's own emails** so customers never get two invoices: Settings > Customer emails (successful
+        payments, refunds) and Billing > Subscriptions and emails (finalized invoices, upcoming renewals, failed
+        payments). Our invoices and mails are the only ones.
+  - [ ] **Stripe Tax: off until the accountant decides.** Stripe Tax only collects where the account has a
+        registration (Tax > Registrations). Turn on **Stripe Tax** on the provider only after the accountant decided
+        where the company registers (for example the EU's OSS for VAT on digital services to consumers, the UK, US
+        states past their thresholds) and who files there. Business customers abroad usually account for the tax
+        themselves (reverse charge).
+  - [ ] **Questions for your accountant about Stripe** (with the LUT question below): (1) our invoice for a Stripe
+        payment from abroad is an **export of services**: zero-rated under a **LUT** with "IGST @ 0% (export of
+        services under LUT, without payment of IGST)", place of supply "Outside India", SAC 998314: is that right,
+        and is the LUT filed for this financial year (if not, set `BILLING_EXPORT_UNDER_LUT=false`: the invoices then
+        show IGST taken out of the price, for a refund claim); (2) the invoice is in the payment's currency: does the
+        GST return need the **INR value** at the CBIC exchange rate on each invoice (we can add it); (3) the FIRC /
+        e-BRC for Stripe's payouts and how they match our invoices; (4) Stripe Tax: where, if anywhere, we must
+        register and file abroad, and whether Stripe's tax amount on our invoice is worded correctly; (5) if an
+        entity abroad is used, which company issues the invoices (then the supplier details and the GST wording
+        change).
+  - [ ] **Then live**: the same steps with the live keys as a second provider.
 - [ ] **The lawyer:** privacy policy and terms for every market (GDPR, UK GDPR, India's DPDP Act), the data processing
       agreement for business customers, the cookie notice (step 5). Start from
       [docs/legal/lawyer-brief.md](legal/lawyer-brief.md) (its section 3 lists every document, section 7 the questions;

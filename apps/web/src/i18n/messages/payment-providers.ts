@@ -47,6 +47,12 @@ export const paymentProvidersMessages = {
     /** ED-89: Paddle's products of our plans (prepared by Test connection) and their tax category. */
     paddleProductsReady: 'Products prepared at Paddle',
     paddleProductsMissing: 'Products not prepared yet: run Test connection',
+    /** ED-99: Stripe's products (prepared by Test connection), the account's country, Stripe Tax. */
+    stripeProductsReady: 'Products prepared at Stripe',
+    stripeProductsMissing: 'Products not prepared yet: run Test connection',
+    stripeAccount: 'account in {country}',
+    stripeTaxOn: 'Stripe Tax on',
+    stripeTaxOff: 'Stripe Tax off',
     taxCategories: {
       saas: 'SaaS',
       standard: 'Standard',
@@ -64,6 +70,9 @@ export const paymentProvidersMessages = {
       /** ED-89 */
       hintPaddle:
         'Paddle sells to customers outside India in many currencies, never INR (a customer in India pays our GST invoice). New checkouts in other currencies are not offered this provider.',
+      /** ED-99 */
+      hintStripe:
+        'Stripe takes payments from customers outside India in these currencies, never INR (a customer in India pays INR with GST through Razorpay, Cashfree or PayU). New checkouts in other currencies are not offered this provider.',
       notTaken: '{provider} does not take {currency}.',
       other: 'Another currency',
       otherPlaceholder: 'Other, for example AUD',
@@ -138,6 +147,26 @@ export const paymentProvidersMessages = {
       /** ED-89: Paddle, the Merchant of Record outside India. */
       paddleHint:
         'The Merchant of Record for customers outside India: Paddle sells the plan, renews it, charges the local VAT or sales tax and issues the invoice.',
+      /** ED-99: Stripe for customers outside India; we are the seller. */
+      stripeHint:
+        'For customers outside India: Stripe Checkout and Stripe Billing renew the plan; we stay the seller and issue every invoice (Stripe Tax can add the local tax).',
+      stripePublishableKey: 'Publishable key',
+      stripePublishableKeyHint:
+        'From the Stripe Dashboard, Developers, API keys: the publishable key (public). pk_test_... is test mode, pk_live_... live mode.',
+      stripePublishableKeyInvalid: 'A Stripe publishable key starts with pk_test_ or pk_live_.',
+      stripeTest: 'Mode: test (no money moves).',
+      stripeLive: 'Mode: live (real payments).',
+      stripeSecretKey: 'Secret key',
+      stripeSecretKeyHint:
+        'From the Stripe Dashboard, Developers, API keys: the secret key (sk_...) of the same mode, or a restricted key (rk_...) with write access to Checkout Sessions, Products, Subscriptions and Refunds and read access to Invoices and Charges. Stored encrypted; only its last 4 characters are ever shown again.',
+      stripeSigningSecret: 'Signing secret',
+      stripeSigningSecretHint:
+        'From the Stripe Dashboard, Developers, Webhooks: the signing secret of the endpoint (whsec_...). It signs the webhooks. Stored encrypted.',
+      stripeTax: "Stripe Tax: add the tax of the customer's country",
+      stripeTaxHint:
+        'Off: our price is all the customer pays. On: Stripe adds the local VAT or sales tax where the Stripe account is registered for it, and our invoice shows it. With Stripe we are the seller: registering and filing taxes abroad stays ours (ask the accountant first).',
+      stripeDoneDescription:
+        "It is disabled until you enable it. In the Stripe Dashboard, Developers, Webhooks, add this URL as an endpoint (events: checkout.session.*, invoice.*, customer.subscription.*, refund.*, charge.refunded), then run Test connection: it also prepares the Starter and Pro products at Stripe. Turn off Stripe's own invoice and receipt emails (Settings, Customer emails; Billing, Subscriptions and emails): our invoice is the only one. Then Enable.",
       paddleToken: 'Client-side token',
       paddleTokenHint:
         'From Paddle, Developer tools, Authentication: the client-side token (public: it only opens checkouts). test_... is the sandbox, live_... production.',

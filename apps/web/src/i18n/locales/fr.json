@@ -4809,7 +4809,20 @@
       "paddleNotificationSecretHint": "Dans Paddle, Developer tools, Notifications : la clé secrète de la destination des notifications (pdl_ntfset_...). Elle signe les webhooks. Stockée chiffrée.",
       "paddleTaxCategory": "Catégorie fiscale des produits",
       "paddleTaxCategoryHint": "La catégorie fiscale de nos produits Starter et Pro chez Paddle. SaaS convient ; elle doit être activée sur le compte Paddle.",
-      "paddleDoneDescription": "Il reste désactivé jusqu’à ce que vous l’activiez. Dans Paddle, Developer tools, Notifications, indiquez cette URL comme URL de la destination des notifications (avec les événements transaction, subscription et adjustment), puis lancez le test de connexion : il prépare aussi les produits Starter et Pro chez Paddle. Activez-le ensuite."
+      "paddleDoneDescription": "Il reste désactivé jusqu’à ce que vous l’activiez. Dans Paddle, Developer tools, Notifications, indiquez cette URL comme URL de la destination des notifications (avec les événements transaction, subscription et adjustment), puis lancez le test de connexion : il prépare aussi les produits Starter et Pro chez Paddle. Activez-le ensuite.",
+      "stripeHint": "Pour les clients hors d'Inde : Stripe Checkout et Stripe Billing renouvellent l'offre ; nous restons le vendeur et émettons chaque facture (Stripe Tax peut ajouter la taxe locale).",
+      "stripePublishableKey": "Clé publiable",
+      "stripePublishableKeyHint": "Dans le tableau de bord Stripe, Développeurs, Clés API : la clé publiable (publique). pk_test_... est le mode test, pk_live_... le mode production.",
+      "stripePublishableKeyInvalid": "Une clé publiable Stripe commence par pk_test_ ou pk_live_.",
+      "stripeTest": "Mode : test (aucun argent n'est déplacé).",
+      "stripeLive": "Mode : production (paiements réels).",
+      "stripeSecretKey": "Clé secrète",
+      "stripeSecretKeyHint": "Dans le tableau de bord Stripe, Développeurs, Clés API : la clé secrète (sk_...) du même mode, ou une clé restreinte (rk_...) avec écriture sur Checkout Sessions, Products, Subscriptions et Refunds et lecture sur Invoices et Charges. Enregistrée chiffrée ; seuls ses 4 derniers caractères sont réaffichés.",
+      "stripeSigningSecret": "Secret de signature",
+      "stripeSigningSecretHint": "Dans le tableau de bord Stripe, Développeurs, Webhooks : le secret de signature de l'endpoint (whsec_...). Il signe les webhooks. Enregistré chiffré.",
+      "stripeTax": "Stripe Tax : ajouter la taxe du pays du client",
+      "stripeTaxHint": "Désactivé : notre prix est tout ce que paie le client. Activé : Stripe ajoute la TVA ou la taxe de vente locale là où le compte Stripe y est inscrit, et notre facture l'indique. Avec Stripe, nous sommes le vendeur : l'immatriculation et les déclarations à l'étranger restent à notre charge (demandez d'abord au comptable).",
+      "stripeDoneDescription": "Il reste désactivé jusqu'à ce que vous l'activiez. Dans le tableau de bord Stripe, Développeurs, Webhooks, ajoutez cette URL comme endpoint (événements : checkout.session.*, invoice.*, customer.subscription.*, refund.*, charge.refunded), puis lancez Tester la connexion : cela prépare aussi les produits Starter et Pro chez Stripe. Désactivez les e-mails de factures et de reçus de Stripe (Paramètres, E-mails clients ; Billing, Abonnements et e-mails) : notre facture est la seule. Puis activez-le."
     },
     "keysDialog": {
       "title": "Modifier les clés de {name}",
@@ -4888,7 +4901,8 @@
       "add": "Ajouter",
       "required": "Choisissez au moins une devise.",
       "hintPaddle": "Paddle vend aux clients hors d’Inde dans de nombreuses devises, jamais en INR (un client en Inde paie notre facture avec GST). Ce prestataire n’est pas proposé pour les nouveaux paiements dans d’autres devises.",
-      "notTaken": "{provider} n’accepte pas {currency}."
+      "notTaken": "{provider} n’accepte pas {currency}.",
+      "hintStripe": "Stripe accepte les paiements des clients hors d'Inde dans ces devises, jamais en INR (un client en Inde paie en INR avec la GST via Razorpay, Cashfree ou PayU). Ce fournisseur n'est pas proposé aux nouveaux paiements dans d'autres devises."
     },
     "taxCategories": {
       "saas": "SaaS",
@@ -4897,7 +4911,12 @@
       "software-programming-services": "Services de programmation logicielle"
     },
     "paddleProductsReady": "Produits préparés chez Paddle",
-    "paddleProductsMissing": "Produits pas encore préparés : lancez le test de connexion"
+    "paddleProductsMissing": "Produits pas encore préparés : lancez le test de connexion",
+    "stripeProductsReady": "Produits préparés chez Stripe",
+    "stripeProductsMissing": "Produits pas encore préparés : lancez Tester la connexion",
+    "stripeAccount": "compte en {country}",
+    "stripeTaxOn": "Stripe Tax activé",
+    "stripeTaxOff": "Stripe Tax désactivé"
   },
   "operatorPrices": {
     "nav": "Prix",
@@ -6561,7 +6580,8 @@
       "auditRetention_other": "Journal d'audit conservé pendant {count} mois",
       "switchInterval": "Opter plutôt pour un paiement {interval}",
       "auditRetention_many": "Journal d'audit conservé pendant {count} de mois",
-      "taxNotePaddle": "Paddle, notre revendeur pour les clients hors d’Inde, ajoute votre TVA ou taxe de vente locale lors du paiement et émet la facture."
+      "taxNotePaddle": "Paddle, notre revendeur pour les clients hors d’Inde, ajoute votre TVA ou taxe de vente locale lors du paiement et émet la facture.",
+      "taxNoteStripe": "Un paiement en {currency} se fait avec une carte émise hors d'Inde, sans GST ; notre facture se trouve dans Factures. Si votre pays le taxe, la taxe est ajoutée au paiement et indiquée sur la facture."
     },
     "interval": {
       "label": "Période de facturation",
@@ -6644,7 +6664,8 @@
       "cancelConfirm": "Annuler l'abonnement",
       "cancelled": "L'abonnement est annulé. Votre formule reste active jusqu'à la fin de la période payée.",
       "paddle": "Facturé par Paddle, notre revendeur hors d’Inde : Paddle renouvelle la formule et émet les factures avec vos taxes locales.",
-      "updatePayment": "Mettre à jour le moyen de paiement"
+      "updatePayment": "Mettre à jour le moyen de paiement",
+      "stripe": "Renouvelé via Stripe avec la carte utilisée pour payer. Notre facture de chaque paiement se trouve dans Factures."
     },
     "invoices": {
       "title": "Factures",
@@ -6672,7 +6693,8 @@
       "pdfLabel": "Télécharger {number} au format PDF",
       "downloadFailed": "Impossible de télécharger le PDF. Réessayez.",
       "byPaddle": "Émise par Paddle",
-      "paddleTax": "Taxe locale {amount}"
+      "paddleTax": "Taxe locale {amount}",
+      "foreignTax": "{label} : {amount} (ajouté par Stripe Tax)"
     },
     "billing": {
       "title": "Coordonnées de facturation",
@@ -6768,7 +6790,8 @@
       "refusedLocated": "Vos coordonnées de facturation ou votre connexion vous situent en Inde : ce forfait est donc facturé en Inde, en roupies avec la GST. Nous avons remboursé l'intégralité du paiement. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et payez de nouveau.",
       "renewalCard": "Votre carte enregistrée a été émise en Inde : ce forfait ne se renouvelle donc pas en {currency}, car en Inde il est facturé en roupies avec la GST. Choisissez l'Inde comme pays de facturation dans Coordonnées de facturation et choisissez de nouveau votre forfait, ou approuvez le renouvellement avec une carte émise hors d'Inde."
     },
-    "changeNotePaddle": "Changer de formule modifie aussitôt votre abonnement Paddle ; Paddle facture ou crédite la différence lors du prochain renouvellement."
+    "changeNotePaddle": "Changer de formule modifie aussitôt votre abonnement Paddle ; Paddle facture ou crédite la différence lors du prochain renouvellement.",
+    "changeNoteStripe": "Changer d'offre dans la même période de facturation modifie votre abonnement tout de suite ; la différence figure sur le prochain paiement. Passer du mensuel à l'annuel (ou l'inverse) démarre un nouvel abonnement."
   },
   "signup": {
     "title": "Inscription",

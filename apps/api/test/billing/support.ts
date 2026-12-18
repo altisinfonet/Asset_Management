@@ -63,6 +63,8 @@ export const ROUTING_COUNTRY = {
   publicPricesUnpriced: 'XF',
   /** paddle.e2e (ED-89): the payer outside India paying Paddle (its currency the test currency XBA) */
   paddle: 'XD',
+  /** stripe.e2e (ED-99): the payer outside India paying Stripe (its currency the test currency XDR) */
+  stripe: 'XT',
 } as const;
 {
   const codes = Object.values(ROUTING_COUNTRY);

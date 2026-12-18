@@ -12,7 +12,7 @@ release on; earlier entries are listed for completeness.
 
 ## Unreleased (in 0.8.7)
 
-377 operations (none added). Additive: three request bodies gained an optional field; one field's meaning widened.
+377 operations (none added). Additive: request bodies and responses gained optional fields (the sign-up's `accept_terms`, Stripe's fields); one field's meaning widened.
 
 - **Changed (sign-up second step; lawyer brief F-6, AUDIT B.131):** `SignupOrganisationCreate`, `SignupJoin` and
   `SignupCheckout` gain the optional `accept_terms` (`true` only). `CreateOrganisationStep.terms_acceptance_required`
@@ -21,6 +21,16 @@ release on; earlier entries are listed for completeness.
   sign-up from before 0.8.5, or the texts changed since). Then `POST /v1/signup/organisation`, `/join` and
   `/checkout` need `accept_terms: true`; without it `422 validation` at `/accept_terms` and nothing is created, paid
   for or used up. A sign-up of the texts in force is unchanged (no field needed).
+- **Stripe** (ED-99): the payment provider kind `stripe` can be added (`POST /v1/operator/payment-providers`: `key_id`
+  the publishable key, `secrets.secret_key`, `secrets.webhook_secret`, `settings.stripe_tax`); its `settings` answer
+  `stripe_tax`, `product_ids`, `account_country`, `account_currency`. Its currencies (`kinds[].currencies`) never
+  include INR.
+- `ProviderCheckout.redirect_url` (new, optional): for Stripe, go to this address (Stripe Checkout); the browser comes
+  back to Settings > Plan and billing (or `/signup/payment-return/`) with `checkout`, `provider=stripe` and `result`.
+- `CardSubscription.renewed_by` (new): `paddle`, `stripe` or null: who renews the subscription (our scheduler when
+  null). `merchant_of_record` stays `paddle` or null.
+- `PlanInvoice.foreign_tax` (new): `{ amount, label }` of the tax Stripe Tax added on top of our invoice, or null.
+- `409 payment-location-mismatch` also for Stripe (a customer the evidence places in India).
 
 ## 0.8.6 - 2026-12-18 - Invited people agree to the Terms; the Terms carried to a new organisation; the main site of an organisation; the Cloud server set-up
 

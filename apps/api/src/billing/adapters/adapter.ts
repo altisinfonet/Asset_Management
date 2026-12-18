@@ -11,7 +11,8 @@ import { ApiProblem } from '../../platform/index.js';
  * hosted checkout by a form POST, our pre-debit notification and the debit on the mandate; `payu.ts`), `paddle`
  * (ED-89: a MERCHANT OF RECORD for customers outside India: Paddle sells, runs the subscription and its renewals, and
  * invoices with the local tax; our subscription follows its webhooks: `paddle.ts`, {@link MerchantOfRecord}) and
- * `fake` (development, tests, the mock). Phase 2: `stripe` slots in by implementing this interface (see `phase2.ts`).
+ * `stripe` (ED-99: Stripe Billing; Stripe runs the subscription and its renewals like Paddle, but WE are the seller:
+ * our invoice, our GST for India; `stripe.ts`, {@link ExternalBilling}) and `fake` (development, tests, the mock).
  */
 
 export type ProviderKind = 'razorpay' | 'stripe' | 'cashfree' | 'payu' | 'paddle' | 'fake';
@@ -26,6 +27,7 @@ export const PROVIDER_KINDS: readonly ProviderKind[] = [
 /** The kinds an operator can add today; `fake` only outside production. */
 export const BUILT_KINDS: readonly ProviderKind[] = [
   'razorpay',
+  'stripe',
   'cashfree',
   'payu',
   'paddle',
@@ -41,6 +43,63 @@ export const BUILT_KINDS: readonly ProviderKind[] = [
 export const MERCHANT_OF_RECORD_KINDS: readonly ProviderKind[] = ['paddle'];
 export const isMerchantOfRecord = (kind: ProviderKind): boolean =>
   MERCHANT_OF_RECORD_KINDS.includes(kind);
+
+/**
+ * ED-99: the kinds that RUN the subscription themselves (renewals, retries, dunning, cancellation at their end): our
+ * subscription is `billed_externally` and follows their webhooks; our renewal job never charges it. Paddle (also the
+ * Merchant of Record: it invoices) and Stripe Billing (NOT a Merchant of Record: we are the seller, so every payment
+ * gets OUR invoice, with GST for India, and our credit note for a refund).
+ */
+export const EXTERNALLY_BILLED_KINDS: readonly ProviderKind[] = ['paddle', 'stripe'];
+export const isExternallyBilled = (kind: ProviderKind): boolean =>
+  EXTERNALLY_BILLED_KINDS.includes(kind);
+
+/**
+ * ED-89 / ED-99 (founder decision 2026-12-18): the kinds offered ONLY to customers outside India. A customer in India
+ * pays in INR with our GST invoice through Razorpay, Cashfree or PayU; these kinds never take INR, are never offered
+ * for India in the routing (`preferMerchantOfRecord`), refuse a checkout the evidence already places in India before
+ * anything is recorded, and refund a payment the evidence places in India afterwards (0.8.3).
+ */
+export const ABROAD_ONLY_KINDS: readonly ProviderKind[] = ['paddle', 'stripe'];
+export const isAbroadOnly = (kind: ProviderKind): boolean => ABROAD_ONLY_KINDS.includes(kind);
+
+/**
+ * ED-99: the currencies Stripe is offered for (founder decision 2026-12-18: customers outside India only, so never
+ * INR): Stripe's common presentment currencies for card payments (https://docs.stripe.com/currencies), the account
+ * must be able to present them (Stripe India: with international payments enabled; an account abroad: its own).
+ * Plus XDR, ISO 4217's special drawing right, never a customer's currency: the stripe e2e suite prices only it (as
+ * the paddle suite prices XBA); a real Stripe refuses it.
+ */
+export const STRIPE_CURRENCIES: readonly string[] = [
+  'USD',
+  'EUR',
+  'GBP',
+  'AUD',
+  'CAD',
+  'CHF',
+  'SGD',
+  'AED',
+  'JPY',
+  'NZD',
+  'HKD',
+  'SEK',
+  'NOK',
+  'DKK',
+  'PLN',
+  'CZK',
+  'HUF',
+  'RON',
+  'ZAR',
+  'MXN',
+  'BRL',
+  'MYR',
+  'THB',
+  'SAR',
+  'QAR',
+  'ILS',
+  'TRY',
+  'XDR',
+];
 
 /**
  * Paddle Billing's supported currencies (developer.paddle.com/concepts/sell/supported-currencies, the `currency_code`
@@ -124,7 +183,8 @@ export const UPI_CURRENCY = 'INR';
  *  - Cashfree Subscriptions: INR (its plans and limits are in rupees; international cards pay in INR).
  *  - PayU standing instructions: INR ("Transaction currency is INR", SI on international cards).
  *  - Paddle (ED-89, a Merchant of Record): its supported currencies except INR ({@link PADDLE_CURRENCIES}).
- *  - Stripe (phase 2, not built): any. The fake provider (development and tests): any.
+ *  - Stripe (ED-99): customers outside India only (founder decision 2026-12-18): {@link STRIPE_CURRENCIES}, never INR.
+ *    The fake provider (development and tests): any.
  */
 export const PROVIDER_CURRENCY_SUPPORT: Readonly<Record<ProviderKind, readonly string[] | 'any'>> =
   {
@@ -132,7 +192,7 @@ export const PROVIDER_CURRENCY_SUPPORT: Readonly<Record<ProviderKind, readonly s
     cashfree: ['INR'],
     payu: ['INR'],
     paddle: PADDLE_CURRENCIES,
-    stripe: 'any',
+    stripe: STRIPE_CURRENCIES,
     fake: 'any',
   };
 
@@ -190,6 +250,8 @@ export interface BrowserCheckout {
   sessionId?: string | null;
   /** Cashfree: the cashfree.js `mode` of the provider account (`sandbox` for a test account). */
   environment?: 'sandbox' | 'production' | null;
+  /** ED-99 (Stripe Checkout): the provider's hosted page the browser goes to (a GET); it comes back to our page. */
+  redirectUrl?: string | null;
 }
 
 export type CheckoutStart =
@@ -259,6 +321,11 @@ export interface ProviderPayment {
   /** ED-89: what the Merchant of Record charged in all, its tax included (minor units; Paddle's `grand_total`). */
   amountCharged?: number | null;
   /**
+   * ED-99 (Stripe Tax): the tax the provider calculated and charged ON TOP of our amount for a customer outside India
+   * (its amount in minor units and a label such as "VAT 19% (DE)"); our invoice shows it. Null: none.
+   */
+  foreignTax?: { amount: number; label: string } | null;
+  /**
    * ED-89: a payment the Merchant of Record made on its own subscription (a renewal, a plan change): the subscription
    * (`sub_...`), the period it pays (null: none, e.g. a one-off charge) and its origin; and OUR references the
    * provider carries back (Paddle's `custom_data`).
@@ -289,8 +356,11 @@ export interface ExternalSubscription {
   updatePaymentUrl: string | null;
 }
 
-/** ED-89: what only a Merchant of Record does: its subscription is changed and cancelled through it. */
-export interface MerchantOfRecord {
+/**
+ * ED-89 / ED-99: what only a provider that RUNS the subscription does (Paddle, Stripe Billing): its subscription is
+ * fetched, changed and cancelled through it.
+ */
+export interface ExternalBilling {
   fetchSubscription(id: string): Promise<ExternalSubscription>;
   /** Cancel at the end of the paid period (`period_end`) or at once (`now`, e.g. a refused payment). */
   cancelSubscription(id: string, when: 'period_end' | 'now'): Promise<void>;
@@ -305,9 +375,14 @@ export interface MerchantOfRecord {
       description: string;
     },
   ): Promise<ExternalSubscription>;
-  /** The provider's own invoice of a payment, as a PDF (Paddle: `GET /transactions/{id}/invoice`). */
-  invoicePdf(providerOrderId: string): Promise<Buffer>;
+  /**
+   * A Merchant of Record's own invoice of a payment, as a PDF (Paddle: `GET /transactions/{id}/invoice`). Absent
+   * (Stripe): the invoice is ours.
+   */
+  invoicePdf?(providerOrderId: string): Promise<Buffer>;
 }
+/** ED-89's name of {@link ExternalBilling}. */
+export type MerchantOfRecord = ExternalBilling;
 
 export interface ChargeRequest {
   paymentId: string;
@@ -350,7 +425,7 @@ export interface WebhookFact {
    * unless it names a refund we issued (`refundReference`), and it never changes a state.
    */
   signed?: boolean;
-  /** ED-89: for a `subscription` event, the Merchant of Record's subscription (`sub_...`); its state is fetched. */
+  /** ED-89 / ED-99: for a `subscription` event, the provider's subscription (`sub_...`); its state is fetched. */
   subscriptionId?: string | null;
 }
 
@@ -376,8 +451,8 @@ export interface PaymentProviderAdapter {
   testConnection(): Promise<
     { ok: true; settings?: Record<string, unknown> } | { ok: false; error: string }
   >;
-  /** ED-89: present on a Merchant of Record only (Paddle). */
-  readonly merchantOfRecord?: MerchantOfRecord;
+  /** ED-89 / ED-99: present on a provider that runs the subscription (Paddle, Stripe). */
+  readonly externalBilling?: ExternalBilling;
   /**
    * The methods the customer may choose for the first payment of a mandate, asked in OUR page before the checkout is
    * created (`CheckoutRequest.method`). Absent or empty: the provider's own checkout offers what it allows (no choice).
@@ -513,7 +588,7 @@ export function acceptedCurrencies(
   const wanted =
     set.length > 0
       ? set
-      : isMerchantOfRecord(kind)
+      : isAbroadOnly(kind)
         ? DEFAULT_MOR_CURRENCIES
         : DEFAULT_ACCEPTED_CURRENCIES;
   const support = PROVIDER_CURRENCY_SUPPORT[kind];

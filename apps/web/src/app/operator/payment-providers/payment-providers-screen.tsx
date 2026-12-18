@@ -58,7 +58,7 @@ import {
 
 /**
  * Operator console -> Payment providers (ED-85): the provider accounts that only receive payments (Razorpay now;
- * Stripe, Cashfree and PayU later), each with its mode, status, public key id, secrets by their last 4 characters,
+ * Cashfree, PayU, Paddle and Stripe), each with its mode, status, public key id, secrets by their last 4 characters,
  * the last connection test and what uses it; an Actions menu per row (Test connection, Enable, Disable, Change
  * keys with the authenticator code, Rename, Copy webhook URL, Remove); Add provider in three steps; and the
  * routing rules that choose the provider of a new checkout.
@@ -244,6 +244,20 @@ export function PaymentProvidersScreen() {
                     ? 'operatorPayments.paddleProductsReady'
                     : 'operatorPayments.paddleProductsMissing',
                 )}
+              </span>
+            ) : null}
+            {p.kind === 'stripe' ? (
+              // ED-99: the products prepared by Test connection, the account's country, Stripe Tax on or off
+              <span className="text-xs text-muted" data-testid="provider-stripe-details">
+                {t(
+                  p.settings.product_ids
+                    ? 'operatorPayments.stripeProductsReady'
+                    : 'operatorPayments.stripeProductsMissing',
+                )}
+                {p.settings.account_country
+                  ? ` · ${t('operatorPayments.stripeAccount', { country: p.settings.account_country })}`
+                  : ''}
+                {` · ${t(p.settings.stripe_tax ? 'operatorPayments.stripeTaxOn' : 'operatorPayments.stripeTaxOff')}`}
               </span>
             ) : null}
           </span>

@@ -20,10 +20,13 @@
   "sgst": "SGST @ {rate}%",
   "igst": "IGST @ {rate}%",
   "igst.export": "IGST @ 0% (Dienstleistungsexport unter LUT, ohne Zahlung von IGST)",
+  "igst.export-paid": "IGST @ {rate}% (Dienstleistungsexport mit Zahlung von IGST)",
   "total.invoice": "Gesamtbetrag",
   "total.credit": "Gutgeschriebener Gesamtbetrag",
   "note.invoice": "Online bezahlt. Diese Rechnung wurde maschinell erstellt.",
   "note.credit": "Ausgestellt für die Erstattung der Zahlung der ursprünglichen Rechnung.",
   "for": "Für {supplier}",
-  "signatory": "Zeichnungsberechtigte Person"
+  "signatory": "Zeichnungsberechtigte Person",
+  "foreign-tax": "Steuer des Landes des Kunden, berechnet und erhoben über Stripe Tax: {label}",
+  "total.charged": "Belasteter Gesamtbetrag"
 }

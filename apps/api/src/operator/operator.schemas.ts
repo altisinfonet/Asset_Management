@@ -13,6 +13,8 @@ const providerSettings = z
       .enum(['saas', 'standard', 'digital-goods', 'software-programming-services'])
       .nullable()
       .optional(),
+    // ED-99 (Stripe): Stripe Tax calculates and collects the customer's local tax for a payment outside INR
+    stripe_tax: z.boolean().optional(),
     // 0.8.2: "Currencies accepted" (the kind's own list is checked by the service: 422 at /settings/currencies/{i})
     currencies: z
       .array(z.string().regex(/^[A-Z]{3}$/, 'an ISO 4217 code, for example INR'))

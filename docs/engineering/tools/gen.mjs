@@ -6947,6 +6947,84 @@ S_.Me.required.push('mfa_policy');
   doc.info.description += '\n\n## Paddle, the Merchant of Record outside India (0.8.3)\nOutside India the operator can enable **Paddle** (provider kind `paddle`): Paddle sells to the customer, renews and retries the subscription, charges and files the local VAT or sales tax and issues the invoice. The checkout answers a Paddle transaction (`order_id`) to open with Paddle.js (`key_id` is the client-side token); `subscription.merchant_of_record` says who bills a subscription; the invoice list holds Paddle\'s invoices too (`issuer: paddle`, PDF through our API). Paddle is never offered for INR or to a customer the evidence places in India.';
 }
 // [PADDLE] END
+// [STRIPE] BEGIN - Stripe (Stripe Billing) as a payment provider for customers OUTSIDE India (0.8.7, ED-99, founder
+// decisions 2026-12-18). Additive only: new optional or nullable members (the hosted page of a checkout, who renews a
+// subscription, the tax Stripe Tax collected on our invoice, the Stripe settings of a provider) and descriptions. The
+// kind `stripe` was in every enum of provider kinds already.
+{
+  const opById = (id) => {
+    for (const item of Object.values(doc.paths)) for (const op of Object.values(item)) if (op.operationId === id) return op;
+    throw new Error(`[STRIPE] no operation ${id}`);
+  };
+  // the old "phase 2" wording of the kind lists
+  const seen = new Set();
+  const walk = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (typeof node.description === 'string') {
+      node.description = node.description
+        .replace('`stripe` (phase 2)', '`stripe` (0.8.7, customers outside India; we are the seller)')
+        .replace('; phase 2 adds `stripe`.', '; `stripe` (0.8.7, customers outside India).');
+    }
+    for (const v of Object.values(node)) walk(v);
+  };
+  walk(S_);
+  walk(doc.paths);
+  const SELLER = 'Stripe (0.8.7, ED-99) runs the subscription (Stripe Checkout, its renewals and retries) but is NOT a Merchant of Record: we are the seller, so every payment gets our own invoice (`issuer: asset_tracker`, an export of services) and a refund our credit note. Stripe is offered only to customers outside India and never takes INR.';
+  // ---- the checkout: Stripe Checkout's hosted page
+  const pc = S_.ProviderCheckout;
+  pc.properties.redirect_url = str({ format: 'uri', examples: ['https://checkout.stripe.com/c/pay/cs_test_EXAMPLEonly'], description: '0.8.7, Stripe only (absent for the others): Stripe Checkout\'s hosted page. Send the browser there (a plain navigation); Stripe brings it back to our page with `checkout` (our checkout id), `provider=stripe` and `result` (`paid` or `cancelled`) in the address; then confirm with `checkout_id` (the server fetches the session from Stripe; the address proves nothing).' });
+  pc.properties.provider.description = (pc.properties.provider.description ?? '') + ` Stripe: go to \`redirect_url\`. ${SELLER}`;
+  pc.properties.key_id.description = (pc.properties.key_id.description ?? '') + ' Stripe: the publishable key (public, `pk_test_...` or `pk_live_...`; not needed for the redirect).';
+  pc.properties.order_id.description = (pc.properties.order_id.description ?? '') + ' Stripe: the Checkout Session (`cs_...`).';
+  pc.properties.environment.description += ' Stripe (0.8.7): `sandbox` for a test-mode key.';
+  // ---- who renews a card subscription
+  const CS = S_.CardSubscription;
+  CS.properties.renewed_by = {
+    type: ['string', 'null'],
+    enum: ['paddle', 'stripe', null],
+    examples: [null],
+    description: `0.8.7: who renews and retries the subscription. \`null\`: we do (our renewal job charges the saved payment method; "Approve your renewal" when needed). \`paddle\` or \`stripe\`: the provider renews and retries it itself, Cancel and Change plan go through it, "Approve your renewal" does not apply (\`approval_required\` stays \`false\`) and after a failed renewal the customer pays or updates the payment method at \`update_payment_url\` (Stripe: the hosted page of the unpaid invoice, also where a bank asks for authentication). Who invoices is \`merchant_of_record\` (\`null\` for Stripe: our invoice). Clients must accept values they do not know.`,
+  };
+  CS.required.push('renewed_by');
+  CS.properties.update_payment_url.description += ' Since 0.8.7 also a Stripe subscription (`renewed_by: stripe`): Stripe\'s hosted page of the invoice that is due.';
+  // ---- the tax Stripe Tax collected, on our invoice
+  const inv = S_.PlanInvoice;
+  inv.properties.foreign_tax = {
+    oneOf: [obj({
+      amount: int({ minimum: 0, examples: [1900], description: 'Minor units of `currency`.' }),
+      label: str({ maxLength: 200, examples: ['VAT 19% (DE)'], description: 'The tax as Stripe named it.' }),
+    }, ['amount', 'label']), { type: 'null' }],
+    description: '0.8.7 (ED-99): on our invoice of a Stripe payment by a customer outside India when the operator switched on Stripe Tax: the tax of the customer\'s country that Stripe Tax calculated and collected ON TOP of `amount` (it is not GST; `amount` stays our export total). What the customer paid is `amount` + `foreign_tax.amount`. On a credit note: the share of it given back. `null` otherwise.',
+  };
+  inv.required.push('foreign_tax');
+  // ---- the operator's provider settings (Stripe)
+  const PS = S_.PaymentProvider.properties.settings;
+  PS.properties.stripe_tax = bool({ examples: [false], description: '0.8.7, Stripe only (absent for the others): Stripe Tax calculates and collects the tax of the customer\'s country on top of our price (`automatic_tax`), shown on our invoice (`foreign_tax`). The company must be registered for that tax where it collects it (Stripe Tax registrations); off: our price is charged as it is (an export of services). Never GST.' });
+  PS.properties.account_country = nstr({ pattern: '^[A-Z]{2}$', examples: ['IN'], description: '0.8.7, Stripe only: the Stripe account\'s country as **Test connection** read it (`IN` for Stripe India); `null` until tested or when a restricted key may not read the account.' });
+  PS.properties.account_currency = nstr({ pattern: '^[A-Z]{3}$', examples: ['INR'], description: '0.8.7, Stripe only: the account\'s default (settlement) currency as **Test connection** read it.' });
+  PS.properties.product_ids.description += ' Since 0.8.7 also Stripe\'s products (`prod_...`, found by our metadata `asset_tracker_plan` or created, with the SaaS tax code); each Stripe checkout carries our price list\'s price inline (`price_data`).';
+  for (const name of ['PaymentProviderCreate', 'PaymentProviderUpdate']) {
+    S_[name].properties.settings.properties.stripe_tax = bool({ description: '0.8.7, Stripe only: Stripe Tax on (`true`) or off (default).' });
+  }
+  S_.PaymentProviderCreate.properties.secrets.description += ' Stripe (0.8.7): `secret_key` (`sk_test_...` / `sk_live_...`, or a restricted key `rk_...` with the permissions in docs/engineering/payments.md) and `webhook_secret` (the webhook endpoint\'s signing secret, `whsec_...`); its `key_id` is the publishable key (`pk_test_...` = test mode, `pk_live_...` = live, which also sets `mode`).';
+  for (const id of ['addOperatorPaymentProvider', 'testOperatorPaymentProvider']) {
+    const op = opById(id);
+    op.description += id === 'addOperatorPaymentProvider'
+      ? ' **Stripe** (0.8.7, ED-99): the publishable key as `key_id`, `secrets.secret_key` and `secrets.webhook_secret`; `settings.stripe_tax`; "Currencies accepted" defaults to USD, EUR and GBP and never includes INR (Stripe is for customers outside India).'
+      : ' **Stripe** (0.8.7): the test reads the account (its country and default currency; the secret key\'s mode must be the publishable key\'s) and prepares the two products of our plans once (`settings.product_ids`).';
+  }
+  for (const id of ['checkoutOrganisationPlan']) {
+    const op = opById(id);
+    op.description += ' **Stripe** (0.8.7, ED-99): offered only for a paying country outside India (never for INR); a customer the evidence already places in India is refused before anything is recorded (`409 payment-location-mismatch`), and a payment Stripe reports made with a card issued in India is refunded in full afterwards. The checkout answers `redirect_url` (Stripe Checkout). Change plan within the same billing period changes the same Stripe subscription (the difference on the next invoice) and answers the plan at once; another billing period is a new checkout.';
+  }
+  const wh = opById('receivePaymentWebhook');
+  wh.description += ' **Stripe** (0.8.7): `Stripe-Signature` (`t=...,v1=...`, the hex HMAC-SHA256 of `t.raw body` under the endpoint\'s signing secret; any `v1` may match while a secret is rolled), `t` within 5 minutes; events `checkout.session.*` and `invoice.paid` / `.payment_failed` / `.payment_action_required` (the session or invoice fetched; a renewal is recorded as our renewal payment with our invoice), `customer.subscription.*` (fetched: `past_due` starts the grace, a cancellation ends ours at the period end), `refund.*`, `charge.refund.updated`, `charge.refunded` (a refund\'s status). Each event `id` once.';
+  const invoices = opById('listOrganisationInvoices');
+  invoices.description += ' Since 0.8.7 a Stripe payment has our own invoice (`issuer: asset_tracker`), with `foreign_tax` when Stripe Tax collected a tax of the customer\'s country.';
+  doc.info.description += '\n\n## Stripe, for customers outside India (0.8.7)\nThe operator can enable **Stripe** (provider kind `stripe`) beside Paddle for customers outside India. Stripe runs the subscription (Stripe Checkout, renewals, retries) but we are the seller: each payment gets our own invoice (an export of services; with Stripe Tax on, the tax of the customer\'s country that Stripe collected is shown as `foreign_tax`). The checkout answers `redirect_url` (Stripe Checkout); `subscription.renewed_by` says who renews a subscription. Stripe is never offered for INR or to a customer the evidence places in India.';
+}
+// [STRIPE] END
 // [AUTH-REVIEW] BEGIN - the independent security review of 2026-12-16, authentication and sessions (0.8.2). Additive
 // only: an optional request body, a deprecated member (still sent), descriptions; and the tenant-isolation review of
 // the same day: the "admins" MFA policy counts location-scoped Administrators, and the org-only list names

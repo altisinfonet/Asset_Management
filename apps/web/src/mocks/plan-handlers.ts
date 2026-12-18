@@ -107,7 +107,7 @@ export interface MockPlan {
   /** Placeholder checkout off (the production default without a provider). */
   noCheckout?: boolean;
   /** The payment provider (default the fake one, as in development); `noCheckout` means none. */
-  provider?: 'fake' | 'razorpay' | 'payu' | 'paddle' | 'cashfree';
+  provider?: 'fake' | 'razorpay' | 'payu' | 'paddle' | 'cashfree' | 'stripe';
   /** Razorpay: how often the card plan is paid (default monthly). */
   interval?: Interval;
   /** Razorpay: the state of the card subscription (default `paid` on a card plan). */
@@ -612,6 +612,7 @@ export function planView(): OrganisationPlan {
     provider === 'razorpay' ||
     provider === 'payu' ||
     provider === 'paddle' ||
+    provider === 'stripe' ||
     provider === 'cashfree' ||
     plan.noPaymentOption === true;
   const subscription = razorpay && payment === 'card' ? cardSubscription(plan) : null;
@@ -731,12 +732,13 @@ const isOnline = (provider: OrganisationPlan['payment_provider']) =>
   provider === 'razorpay' ||
   provider === 'payu' ||
   provider === 'paddle' ||
+  provider === 'stripe' ||
   provider === 'cashfree';
 /** 0.7.1: the methods the customer may choose before the payment page (none without a checkout). */
 function methodsOf(plan: MockPlan): Array<'card' | 'upi'> {
   if (plan.noCheckout) return [];
   // ED-89: Paddle's own checkout offers its methods (no choice in our page)
-  if (plan.provider === 'paddle' && !plan.providers) return [];
+  if ((plan.provider === 'paddle' || plan.provider === 'stripe') && !plan.providers) return [];
   const methods = plan.providers?.[0]
     ? [...plan.providers[0].methods]
     : (plan.paymentMethods ?? ['card', 'upi']);
@@ -775,9 +777,11 @@ function providersOf(plan: MockPlan): MockProviderOption[] {
             ? 'PayU'
             : kind === 'paddle'
               ? 'Paddle'
-              : kind === 'cashfree'
-                ? 'Cashfree Payments'
-                : 'Razorpay',
+              : kind === 'stripe'
+                ? 'Stripe'
+                : kind === 'cashfree'
+                  ? 'Cashfree Payments'
+                  : 'Razorpay',
       methods: methodsOf(plan),
       phone_required: phoneRequiredOf(plan),
     },
@@ -921,6 +925,8 @@ export const MOCK_PADDLE_PROVIDER_ID = '0190a6b2-0000-7000-8000-00000000fa14';
 /** MOCK: Paddle's page to update the payment method after a failed renewal (an example link). */
 const MOCK_PADDLE_UPDATE_URL =
   'https://sandbox-buy.paddle.com/subscription/update?token=EXAMPLEonly';
+/** MOCK: Stripe's hosted invoice page to pay a failed renewal (an example link). */
+const MOCK_STRIPE_UPDATE_URL = 'https://invoice.stripe.com/i/EXAMPLEonly';
 
 /**
  * ED-89: the card subscription as the API answers it; one billed by Paddle (the Merchant of Record) is renewed and
@@ -928,11 +934,27 @@ const MOCK_PADDLE_UPDATE_URL =
  */
 function cardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
   const sub = ourCardSubscription(plan);
+  if (sub && plan.provider === 'stripe') {
+    // ED-99: Stripe renews and retries; we are the seller (our invoices), Stripe's hosted page after a failed renewal
+    return {
+      ...sub,
+      provider: 'stripe',
+      merchant_of_record: null,
+      renewed_by: 'stripe',
+      approval_required: false,
+      next_charge_on: null,
+      payment_methods: [],
+      payment_providers: [],
+      payment_method: sub.payment_method ? 'Visa ending 4242' : null,
+      update_payment_url: sub.payment_state === 'payment_failed' ? MOCK_STRIPE_UPDATE_URL : null,
+    };
+  }
   if (!sub || plan.provider !== 'paddle') return sub;
   return {
     ...sub,
     provider: 'paddle',
     merchant_of_record: 'paddle',
+    renewed_by: 'paddle',
     approval_required: false,
     next_charge_on: null,
     payment_methods: [],
@@ -968,6 +990,7 @@ function ourCardSubscription(plan: MockPlan): OrganisationPlan['subscription'] {
     renewal_debit: null,
     location_action: plan.locationAction ? ('card_issued_in_india' as const) : null,
     merchant_of_record: null,
+    renewed_by: null,
   };
   switch (state) {
     case 'payment_failed':
@@ -1119,6 +1142,39 @@ function providerCheckout(
       customer_id: null,
       recurring: true,
       form: null,
+      environment: 'sandbox',
+      amount: price,
+      currency: currentPlan().currency ?? 'USD',
+      subscription_id: `sub_0193c1a0${String(n).padStart(24, '0')}`,
+      plan: key,
+      interval,
+      name: 'Asset Tracker',
+      description: `${DEFINITIONS[key].name} plan, ${interval}`,
+      prefill: { name, email, contact: null },
+      notes: { checkout_id: checkoutId, plan: key, interval },
+    };
+  }
+  if (currentPlan().provider === 'stripe') {
+    // ED-99: a Stripe Checkout Session at our price the browser is sent to; MOCK values only
+    const session = `cs_test_EXAMPLEonly${String(n).padStart(8, '0')}`;
+    save({
+      ...load(),
+      pending: {
+        ...(load().pending ?? {}),
+        [checkoutId]: { plan: key, interval, orderId: session },
+      },
+    });
+    return {
+      provider: 'stripe',
+      provider_id: MOCK_PROVIDER_ID,
+      // MOCK: an example publishable key; the real one comes from the operator console
+      key_id: 'pk_test_EXAMPLEonly',
+      checkout_id: checkoutId,
+      order_id: session,
+      customer_id: null,
+      recurring: true,
+      form: null,
+      redirect_url: `https://checkout.stripe.com/c/pay/${session}`,
       environment: 'sandbox',
       amount: price,
       currency: currentPlan().currency ?? 'USD',
@@ -1394,10 +1450,26 @@ function mockInvoices(): Array<components['schemas']['PlanInvoice']> {
       original_invoice_id: original,
       url: `/v1/plan/invoices/${id}/pdf`,
       issuer: 'asset_tracker',
+      foreign_tax: null,
     };
   };
   const first = row(1, 'invoice', months * 30 + 16);
-  return [row(2, 'invoice', 16), row(3, 'credit_note', months * 30 + 10, first.id), first];
+  const rows = [row(2, 'invoice', 16), row(3, 'credit_note', months * 30 + 10, first.id), first];
+  if (sub.provider !== 'stripe') return rows;
+  // ED-99: Stripe sells nothing: OUR invoices, an export of services (no GST) in the payment's currency, with the
+  // tax Stripe Tax added for the customer's country shown apart (MOCK: 19 % German VAT)
+  return rows.map((r) => ({
+    ...r,
+    amount: r.amount_taxable,
+    amount_paid: r.amount_paid === null ? null : r.amount_taxable,
+    cgst: 0,
+    sgst: 0,
+    tax_rate_percent: 0,
+    place_of_supply: 'Outside India',
+    supply_type: 'export',
+    currency: sub.currency,
+    foreign_tax: { amount: Math.round(r.amount_taxable * 0.19), label: 'VAT 19% (DE)' },
+  }));
 }
 
 /**
@@ -1442,6 +1514,7 @@ function paddleInvoices(
       original_invoice_id: null,
       url: `/v1/plan/invoices/${id}/pdf`,
       issuer: 'paddle',
+      foreign_tax: null,
     };
   };
   return [row(2, 16), row(1, months * 30 + 16)];
@@ -1888,8 +1961,8 @@ export const planHandlers: HttpHandler[] = [
       });
       return HttpResponse.json(planView());
     }
-    if (plan.provider === 'paddle') {
-      // ED-89: a Paddle subscription: the plan, in the currency of the checkout
+    if (plan.provider === 'paddle' || plan.provider === 'stripe') {
+      // ED-89: a Paddle subscription (ED-99: a Stripe one): the plan, in the currency of the checkout
       save({
         ...load(),
         plan: {

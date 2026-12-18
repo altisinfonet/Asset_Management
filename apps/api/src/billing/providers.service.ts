@@ -5,6 +5,7 @@ import { IdentityDb } from '../identity/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import {
   acceptedCurrencies,
+  isAbroadOnly,
   isMerchantOfRecord,
   methodsForCurrency,
   type PaymentProviderAdapter,
@@ -15,6 +16,7 @@ import { FakeAdapter } from './adapters/fake.js';
 import { PaddleAdapter } from './adapters/paddle.js';
 import { PayuAdapter } from './adapters/payu.js';
 import { RazorpayAdapter } from './adapters/razorpay.js';
+import { StripeAdapter } from './adapters/stripe.js';
 
 /** The EnvelopeSecretBox context of a provider's secrets: bound to the provider's id (ED-85). */
 export const providerSecretContext = (providerId: string) => `payment-provider:${providerId}`;
@@ -204,7 +206,13 @@ export class ProviderRegistry {
 
   private allowedKind(kind: ProviderKind): boolean {
     if (kind === 'fake') return this.config.NODE_ENV !== 'production';
-    return kind === 'razorpay' || kind === 'cashfree' || kind === 'payu' || kind === 'paddle';
+    return (
+      kind === 'razorpay' ||
+      kind === 'cashfree' ||
+      kind === 'payu' ||
+      kind === 'paddle' ||
+      kind === 'stripe'
+    );
   }
 
   private async resolve(row: ProviderRow): Promise<ResolvedProvider | null> {
@@ -234,13 +242,14 @@ export class ProviderRegistry {
  * ED-89: for a paying country outside India, the Merchant of Record (Paddle) is offered FIRST (preselected): outside
  * India it sells, charges the local tax and invoices (INTERNATIONAL-PLAN 2.4); the others keep the operator's order.
  * In India it is never offered (its currencies exclude INR, and a customer in India is refused at its checkout).
+ * ED-99 (founder decision 2026-12-18): Stripe neither: it is for customers outside India only (whatever the rules).
  * Pure, for the unit tests.
  */
 export function preferMerchantOfRecord<T extends { kind: ProviderKind }>(
   offered: T[],
   country: string,
 ): T[] {
-  if (country === 'IN') return offered.filter((p) => !isMerchantOfRecord(p.kind));
+  if (country === 'IN') return offered.filter((p) => !isAbroadOnly(p.kind));
   const mor = offered.filter((p) => isMerchantOfRecord(p.kind));
   return mor.length === 0
     ? offered
@@ -319,12 +328,35 @@ export function buildAdapter(
         ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
       });
     }
+    case 'stripe': {
+      // ED-99: the publishable key is the public key id; the secret key and the webhook signing secret are the secrets
+      if (!keyId || !secrets.secret_key || !secrets.webhook_secret) return null;
+      const ids = (settings.product_ids ?? null) as Record<string, unknown> | null;
+      const web = config.WEB_BASE_URL.replace(/\/+$/, '');
+      return new StripeAdapter({
+        secretKey: secrets.secret_key,
+        publishableKey: keyId,
+        webhookSecret: secrets.webhook_secret,
+        mode,
+        baseUrl: config.STRIPE_API_BASE_URL,
+        timeoutMs: config.OUTBOUND_TIMEOUT_MS,
+        outboundAllowlist: config.OUTBOUND_PRIVATE_ALLOWLIST,
+        productIds: {
+          ...(typeof ids?.starter === 'string' ? { starter: ids.starter } : {}),
+          ...(typeof ids?.pro === 'string' ? { pro: ids.pro } : {}),
+        },
+        stripeTax: settings.stripe_tax === true,
+        // back to the page that confirms the payment with the session (the plan page, or the sign-up's return page)
+        returnUrl: (paymentId, owner, result) =>
+          `${web}${owner === 'tenant' ? '/settings/plan/' : '/signup/payment-return/'}?checkout=${encodeURIComponent(paymentId)}&provider=stripe&result=${result}`,
+        ...(config.NODE_ENV === 'test' ? { retryDelayMs: 0 } : {}),
+      });
+    }
     case 'fake':
       return config.NODE_ENV === 'production'
         ? null
         : new FakeAdapter(secrets.webhook_secret ?? null, config.BILLING_AFA_LIMIT_MINOR);
     default:
-      // TODO(phase 2): stripe (adapters/phase2.ts)
       return null;
   }
 }

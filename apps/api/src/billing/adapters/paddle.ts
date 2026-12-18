@@ -16,7 +16,7 @@ import {
   type CheckoutStart,
   type ExternalSubscription,
   type MandateResult,
-  type MerchantOfRecord,
+  type ExternalBilling,
   type PaymentProviderAdapter,
   PROVIDER_CURRENCY_SUPPORT,
   type ProviderPayment,
@@ -213,7 +213,7 @@ export function providerPaymentOf(tx: PaddleTransaction): ProviderPayment {
 export class PaddleAdapter implements PaymentProviderAdapter {
   readonly kind = 'paddle' as const;
   readonly api: PaddleApi;
-  readonly merchantOfRecord: MerchantOfRecord;
+  readonly externalBilling: ExternalBilling;
   private readonly now: () => number;
 
   constructor(private readonly opts: PaddleAdapterOptions) {
@@ -227,11 +227,11 @@ export class PaddleAdapter implements PaymentProviderAdapter {
         ...(opts.retryDelayMs !== undefined ? { retryDelayMs: opts.retryDelayMs } : {}),
       });
     this.now = opts.now ?? Date.now;
-    this.merchantOfRecord = {
+    this.externalBilling = {
       fetchSubscription: async (id) => externalSubscriptionOf(await this.api.fetchSubscription(id)),
       cancelSubscription: (id, when) => this.cancel(id, when),
       changeSubscription: (id, change) => this.change(id, change),
-      invoicePdf: (id) => this.invoicePdf(id),
+      invoicePdf: (id: string) => this.invoicePdf(id),
     };
   }
 

@@ -37,8 +37,12 @@ export const en: InvoiceCatalogue = {
   sgst: 'SGST @ {rate}%',
   igst: 'IGST @ {rate}%',
   'igst.export': 'IGST @ 0% (export of services under LUT, without payment of IGST)',
+  'igst.export-paid': 'IGST @ {rate}% (export of services with payment of IGST)',
   'total.invoice': 'Total',
   'total.credit': 'Total credited',
+  'foreign-tax':
+    "Tax of the customer's country, calculated and collected through Stripe Tax: {label}",
+  'total.charged': 'Total charged',
   'note.invoice': 'Paid online. This is a computer-generated invoice.',
   'note.credit': 'Issued for a refund of the payment of the original invoice.',
   for: 'For {supplier}',

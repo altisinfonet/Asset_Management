@@ -22,6 +22,7 @@ import {
 import { ControlPlaneMailer } from './control-plane-mailer.js';
 import {
   documentNumber,
+  exportWithIgst,
   financialYear,
   GST_STATES,
   indianDay,
@@ -78,6 +79,9 @@ export interface InvoiceRow {
   igst: bigint | number;
   amount_total: bigint | number;
   tax_rate_bp: number;
+  /** ED-99: the tax Stripe Tax collected on top of our price (a customer abroad), and its name; null: none. */
+  foreign_tax_amount: bigint | number | null;
+  foreign_tax_label: string | null;
   pdf_key: string | null;
   emailed_at: Date | null;
   created_at: Date;
@@ -87,7 +91,7 @@ export const INVOICE_COLUMNS = `id::text as id, kind, number, financial_year, se
   signup_id::text as signup_id, subscription_id::text as subscription_id, payment_id::text as payment_id,
   original_invoice_id::text as original_invoice_id, issued_on, supplier, customer, place_of_supply, supply_type, sac,
   description, period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, pdf_key,
-  emailed_at, created_at`;
+  emailed_at, created_at, foreign_tax_amount, foreign_tax_label`;
 
 const n = (v: bigint | number) => Number(v);
 
@@ -117,6 +121,8 @@ export interface InvoiceInput {
   international?: boolean | null;
   /** 0.8.3: the location evidence of the payment, kept on the invoice for the statutory period. */
   locationEvidence?: StoredLocationEvidence | null;
+  /** ED-99: the tax Stripe Tax calculated and collected on top of our price for a customer abroad (never GST). */
+  foreignTax?: { amount: number; label: string } | null;
 }
 
 /**
@@ -207,7 +213,15 @@ export class InvoiceService {
       supply.supplyType === 'export' && input.amountTax > 0
         ? { ...supply, supplyType: 'inter_state' as const }
         : supply;
-    const split = splitTax(input.amountTax, this.config.BILLING_GST_RATE_BP, effective);
+    let split = splitTax(input.amountTax, this.config.BILLING_GST_RATE_BP, effective);
+    let amountTaxable = input.amountTaxable;
+    // ED-99: without a Letter of Undertaking an export pays IGST, taken out of the price paid (which stays the same)
+    if (effective.supplyType === 'export' && !this.config.BILLING_EXPORT_UNDER_LUT) {
+      const rate = this.config.BILLING_GST_RATE_BP;
+      const out = exportWithIgst(input.amountTaxable, rate);
+      amountTaxable = out.taxable;
+      split = { ...split, igst: out.igst, rateBp: rate };
+    }
     const fy = financialYear(input.issuedAt);
     const seq = await this.nextNumber(itx, 'invoice', fy);
     const id = uuidv7();
@@ -220,7 +234,8 @@ export class InvoiceService {
       insert into identity.billing_invoice
         (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id, issued_on,
          supplier, customer, place_of_supply, supply_type, sac, description, period_start, period_end, currency,
-         amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, location_evidence)
+         amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, location_evidence, foreign_tax_amount,
+         foreign_tax_label)
       values (${id}::uuid, 'invoice', ${documentNumber(this.config.BILLING_INVOICE_PREFIX, fy, seq)}, ${fy}, ${seq},
               ${input.tenantId}::uuid, ${input.signupId}::uuid, ${input.subscriptionId}::uuid, ${input.paymentId}::uuid,
               ${indianDay(input.issuedAt)}::date, ${JSON.stringify(supplier)}::jsonb, ${JSON.stringify(customer)}::jsonb,
@@ -228,9 +243,11 @@ export class InvoiceService {
               ${`Asset Tracker ${plan} plan, ${input.interval}${period}`.slice(0, 300)},
               ${input.periodStart ? indianDay(input.periodStart) : null}::date,
               ${input.periodEnd ? indianDay(new Date(input.periodEnd.getTime() - 1)) : null}::date,
-              ${input.currency}, ${input.amountTaxable}, ${split.cgst}, ${split.sgst}, ${split.igst},
-              ${input.amountTaxable + split.cgst + split.sgst + split.igst}, ${split.rateBp},
-              ${input.locationEvidence ? JSON.stringify(input.locationEvidence) : null}::jsonb)`;
+              ${input.currency}, ${amountTaxable}, ${split.cgst}, ${split.sgst}, ${split.igst},
+              ${amountTaxable + split.cgst + split.sgst + split.igst}, ${split.rateBp},
+              ${input.locationEvidence ? JSON.stringify(input.locationEvidence) : null}::jsonb,
+              ${input.foreignTax && input.foreignTax.amount > 0 ? input.foreignTax.amount : null}::bigint,
+              ${input.foreignTax && input.foreignTax.amount > 0 ? input.foreignTax.label.slice(0, 200) || 'Tax' : null})`;
     return id;
   }
 
@@ -253,6 +270,9 @@ export class InvoiceService {
     let sgst = part(inv.sgst);
     let igst = part(inv.igst);
     const taxable = amount - cgst - sgst - igst;
+    // ED-99: the provider gives back its tax in the same proportion (Stripe refunds it with the payment)
+    const foreignTax =
+      inv.foreign_tax_amount !== null ? Math.round(n(inv.foreign_tax_amount) * share) : null;
     if (taxable < 0) {
       cgst = 0;
       sgst = 0;
@@ -265,7 +285,8 @@ export class InvoiceService {
       insert into identity.billing_invoice
         (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id,
          original_invoice_id, issued_on, supplier, customer, place_of_supply, supply_type, sac, description,
-         period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp)
+         period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp,
+         foreign_tax_amount, foreign_tax_label)
       values (${id}::uuid, 'credit_note', ${documentNumber(this.config.BILLING_CREDIT_NOTE_PREFIX, fy, seq)}, ${fy},
               ${seq}, ${inv.tenant_id}::uuid, ${inv.signup_id}::uuid, ${inv.subscription_id}::uuid,
               ${inv.payment_id}::uuid, ${inv.id}::uuid, ${indianDay(issuedAt)}::date,
@@ -273,7 +294,7 @@ export class InvoiceService {
               ${inv.supply_type}, ${inv.sac}, ${`Credit note for invoice ${inv.number}: ${reason}`.slice(0, 300)},
               ${inv.period_start}::date, ${inv.period_end}::date, ${inv.currency},
               ${Math.max(0, taxable)}, ${cgst}, ${sgst}, ${igst}, ${Math.max(0, taxable) + cgst + sgst + igst},
-              ${inv.tax_rate_bp})`;
+              ${inv.tax_rate_bp}, ${foreignTax}::bigint, ${foreignTax !== null ? inv.foreign_tax_label : null})`;
     return id;
   }
 
@@ -482,6 +503,9 @@ export async function renderInvoicePdf(
     rows.push([t('sgst', { rate: rate / 2 }), money(n(inv.sgst), inv.currency)]);
   } else if (inv.supply_type === 'inter_state') {
     rows.push([t('igst', { rate }), money(n(inv.igst), inv.currency)]);
+  } else if (n(inv.igst) > 0) {
+    // ED-99: an export without a Letter of Undertaking (BILLING_EXPORT_UNDER_LUT=false)
+    rows.push([t('igst.export-paid', { rate }), money(n(inv.igst), inv.currency)]);
   } else {
     rows.push([t('igst.export'), money(0, inv.currency)]);
   }
@@ -509,6 +533,25 @@ export async function renderInvoicePdf(
     width: 130,
     align: 'right',
   });
+  // ED-99: the tax Stripe Tax collected for the customer's country, on top of our invoice's total (not GST; Stripe
+  // calculated it, the supplier files it where it is registered)
+  if (inv.foreign_tax_amount !== null && n(inv.foreign_tax_amount) > 0) {
+    doc.moveDown(0.6);
+    for (const [label, value] of [
+      [
+        t('foreign-tax', { label: printable(inv.foreign_tax_label ?? '') }),
+        money(n(inv.foreign_tax_amount), inv.currency),
+      ],
+      [t('total.charged'), money(n(inv.amount_total) + n(inv.foreign_tax_amount), inv.currency)],
+    ] as const) {
+      const fy = doc.y;
+      write(label, { x, y: fy, width: w - 130 });
+      const after = doc.y;
+      write(value, { x: x + w - 130, y: fy, width: 130, align: 'right' });
+      doc.y = Math.max(after, doc.y);
+      doc.moveDown(0.4);
+    }
+  }
   doc.moveDown(2);
   doc.fontSize(8);
   write(t(credit ? 'note.credit' : 'note.invoice'), { x, y: doc.y, width: w });

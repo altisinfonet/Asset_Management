@@ -157,6 +157,15 @@ export function splitTax(
   return { ...supply, cgst: 0, sgst: 0, igst: tax, rateBp };
 }
 
+/**
+ * An export of services without a Letter of Undertaking (ED-99, `BILLING_EXPORT_UNDER_LUT=false`): IGST is paid on
+ * it, taken out of the price the customer paid (which does not change): taxable + IGST = paid.
+ */
+export function exportWithIgst(paid: number, rateBp: number): { taxable: number; igst: number } {
+  const taxable = Math.round((paid * 10_000) / (10_000 + rateBp));
+  return { taxable, igst: paid - taxable };
+}
+
 /** The Indian financial year of a day (April to March), as `2026-27`. */
 export function financialYear(day: Date): string {
   // the day in India (UTC+05:30, no daylight saving)

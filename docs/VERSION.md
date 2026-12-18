@@ -46,6 +46,29 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.7)
 
+### Added
+
+- **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132,
+  INTERNATIONAL-PLAN 2.4; built without a Stripe account against a fake Stripe server): the provider kind `stripe` in
+  the operator console (publishable key, secret or restricted key, webhook signing secret, encrypted; Stripe Tax on or
+  off; USD, EUR, GBP and the other non-INR currencies, never INR). Test connection reads the account (country, default
+  currency) and prepares the Starter and Pro products. The checkout is a Stripe Checkout Session (subscription mode)
+  at our price list's price the browser goes to and comes back from; Stripe Billing renews and retries; our
+  subscription follows Stripe's signed webhooks (renewals, past due -> grace -> Free, cancellation, plan changes).
+  **We are the seller: every Stripe payment gets our own invoice** (our series, an export of services, the customer's
+  language and currency) and every refund our credit note; with Stripe Tax on, the tax Stripe added is shown apart on
+  our invoice. Never offered to, and refused for, a customer the evidence places in India; an Indian card is refunded.
+  Paddle and Stripe can be offered side by side (the customer chooses in Pay with). The opt-in test-mode check
+  `apps/api/scripts/stripe-live-test.mjs`. Migration **0990** (`billing_invoice.foreign_tax_amount`,
+  `foreign_tax_label`; numbered 0990 so a parallel branch can add one after 0960).
+- **`BILLING_EXPORT_UNDER_LUT`** (default true): an export of services without a Letter of Undertaking (false) is
+  invoiced with IGST taken out of the price paid, for the refund claim; the accountant confirms which (ED-99).
+
+### Changed
+
+- The adapter interface's `merchantOfRecord` is now `externalBilling` (Paddle and Stripe); the subscription answers
+  `renewed_by` (`paddle`, `stripe` or null) next to `merchant_of_record` (Paddle only).
+
 ### Fixed
 
 - **A sign-up started before 0.8.5 no longer creates or joins an organisation without the Terms** (lawyer brief F-6,
@@ -57,6 +80,8 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   link and the sign-in's resume) shows the shared box with its own line (six languages). The unused
   `AuthService.acceptSignupInvitation` (it made a login without an acceptance) is removed, and
   `acceptProvenInvitation` now requires the acceptance.
+
+---
 
 ## 0.8.6 - 2026-12-18 - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
 

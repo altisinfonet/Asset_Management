@@ -20,10 +20,13 @@
   "sgst": "SGST @ {rate}%",
   "igst": "IGST @ {rate}%",
   "igst.export": "IGST @ 0% (LUT के तहत सेवाओं का निर्यात, IGST के भुगतान के बिना)",
+  "igst.export-paid": "IGST @ {rate}% (IGST के भुगतान के साथ सेवाओं का निर्यात)",
   "total.invoice": "कुल",
   "total.credit": "कुल क्रेडिट राशि",
   "note.invoice": "ऑनलाइन भुगतान किया गया। यह कंप्यूटर से बना इनवॉइस है।",
   "note.credit": "मूल इनवॉइस के भुगतान के रिफ़ंड के लिए जारी किया गया।",
   "for": "{supplier} की ओर से",
-  "signatory": "अधिकृत हस्ताक्षरकर्ता"
+  "signatory": "अधिकृत हस्ताक्षरकर्ता",
+  "foreign-tax": "ग्राहक के देश का कर, Stripe Tax द्वारा गणना और संग्रहित: {label}",
+  "total.charged": "कुल वसूली गई राशि"
 }

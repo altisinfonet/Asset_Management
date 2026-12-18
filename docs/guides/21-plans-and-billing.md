@@ -144,7 +144,7 @@ You cannot move to a plan that allows fewer active assets than you use: retire o
 ### Paying online
 
 Starter and Pro are paid online. The payment is taken by a payment company we work with (**Razorpay**, **Cashfree**
-or **PayU**, Indian payment companies; outside India **Paddle**, see [Paying from outside India through Paddle](#paying-from-outside-india-through-paddle)). Where more than one takes payments for your country and currency, you choose
+or **PayU**, Indian payment companies; outside India **Paddle**, see [Paying from outside India through Paddle](#paying-from-outside-india-through-paddle), or **Stripe**, see [Paying from outside India through Stripe](#paying-from-outside-india-through-stripe)). Where more than one takes payments for your country and currency, you choose
 one (since 0.8.0, see [Choose the payment company](#choose-the-payment-company)); otherwise there is nothing to choose. We never see or keep your card details:
 you type them into the payment company's own window or page. **Your subscription, its renewals and your invoices are
 ours** (since 0.7.0).
@@ -317,7 +317,8 @@ Kenya paid for by its head office in the United Kingdom.
   **No tax ID**.
 - **GST and payers outside India** (since 0.8.1): see [GST and payments from outside India](#gst-and-payments-from-outside-india).
   Your own country's VAT or sales tax is not added by us; when you pay through **Paddle** (outside India, since 0.8.4),
-  Paddle adds it and issues the invoice.
+  Paddle adds it and issues the invoice. When you pay through **Stripe** (outside India, since 0.8.7), the invoice is
+  ours; where your country's tax applies and we collect it, Stripe adds it at checkout and our invoice shows it.
 
 | Payer | What the form asks |
 | --- | --- |
@@ -404,6 +405,36 @@ first under **Pay with**.
 - **India.** Paddle is not offered in India. If your billing details, your internet connection or the card of your last
   payment are from India, the plan page says so and nothing is charged: set India in **Billing details** and pay in
   rupees with GST. If Paddle's window collects an address in India, the payment is refunded in full and the page says
+  why.
+
+## Paying from outside India through Stripe
+
+(Since 0.8.7.) Outside India the plan can also be paid through **Stripe**, a payment company. Unlike Paddle, Stripe
+only takes the payment: **we** sell you the plan and **we** issue your invoices. When Stripe is offered for your
+country, it is listed under **Pay with** (with Paddle too, if both are offered: choose one).
+
+- **Your price.** The plans show our price in your currency. Where your country's VAT or sales tax applies and we
+  collect it, Stripe adds it on its payment page and shows the total before you pay; otherwise our price is all you
+  pay.
+- **Paying.** Choose a plan: your browser goes to Stripe's secure payment page (checkout.stripe.com). Enter your email,
+  your billing address and your card. When you have paid, Stripe brings you back to **Plan and billing** and the plan
+  changes. If you go back without paying, nothing changes.
+- **Invoices.** Every payment (the first one and each renewal) gets **our** invoice, listed under **Invoices** like any
+  other and downloadable as a PDF, in your language and currency. For a payer outside India it is an invoice for an
+  export of services, without Indian GST; if Stripe added your country's tax, the invoice shows it on its own line and
+  the total you were charged. Stripe does not send you a second invoice.
+- **Renewals.** Stripe renews the plan on the same day each month or year with the card you used. If a renewal fails,
+  Stripe tries again and the plan page shows **Update payment method**, which opens Stripe's page to pay with another
+  card; your plan keeps working for 7 days after the period ends, then the Free limits apply until a payment goes
+  through. **Approve your renewal** and **Pay now** are not used with Stripe.
+- **Change plan.** Another plan with the same billing period changes your subscription at once; the difference for the
+  rest of the period is added to (or taken off) your next payment. Changing between monthly and yearly is a new
+  payment that starts the new period.
+- **Cancel subscription** stops Stripe's renewals: the plan stays until the end of the period you paid for, then Free.
+- **Refunds** are made back to your card through Stripe; we send the credit note.
+- **India.** Stripe is not offered in India. If your billing details, your internet connection or the card of your last
+  payment are from India, the plan page says so and nothing is charged: set India in **Billing details** and pay in
+  rupees with GST. If a card issued in India is used on Stripe's page, the payment is refunded in full and the page says
   why.
 
 ## If something goes wrong

@@ -109,6 +109,9 @@ export const planMessages = {
       /** ED-89: Paddle, the Merchant of Record, adds the local tax and invoices. */
       taxNotePaddle:
         'Paddle, our reseller for customers outside India, adds your local VAT or sales tax at checkout and issues the invoice.',
+      /** ED-99: Stripe (we are the seller) for customers outside India. */
+      taxNoteStripe:
+        'A payment in {currency} is made with a card issued outside India, without GST; our invoice for it is in Invoices. Where your country taxes it, the tax is added at checkout and shown on the invoice.',
       perMonth: '{amount} a month',
       perYear: '{amount} a year',
       perMonthEquivalent: 'That is {amount} a month',
@@ -131,6 +134,9 @@ export const planMessages = {
     /** ED-89: a subscription billed by Paddle changes plan at Paddle (prorated). */
     changeNotePaddle:
       'Changing plan changes your Paddle subscription at once; Paddle charges or credits the difference with the next renewal.',
+    /** ED-99: a subscription renewed by Stripe changes plan at Stripe. */
+    changeNoteStripe:
+      'Changing plan within the same billing period changes your subscription at once; the difference is on the next payment. Changing between monthly and yearly starts a new subscription.',
     // 0.7.1: a recurring payment carries one method, chosen before the payment page opens
     method: {
       legend: 'How do you want to pay?',
@@ -222,6 +228,9 @@ export const planMessages = {
       /** ED-89: a subscription billed by Paddle, the Merchant of Record. */
       paddle:
         'Billed by Paddle, our reseller outside India: Paddle renews the plan and issues the invoices with your local tax.',
+      /** ED-99: Stripe renews the plan; the invoices are ours. */
+      stripe:
+        'Renewed through Stripe with the card you paid with. Our invoice for each payment is in Invoices.',
       updatePayment: 'Update payment method',
       failed:
         'The last payment failed. The plan keeps working until {date}; then the Free limits apply.',
@@ -268,6 +277,8 @@ export const planMessages = {
       noTax: 'No GST (export)',
       /** ED-89: the tax Paddle charged on its own invoice. */
       paddleTax: 'Local tax {amount}',
+      /** ED-99: the tax of the customer's country Stripe Tax added on top of our invoice. */
+      foreignTax: '{label}: {amount} (added by Stripe Tax)',
       pdf: 'PDF',
       pdfLabel: 'Download {number} as a PDF',
       downloadFailed: 'The PDF could not be downloaded. Try again.',

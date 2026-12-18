@@ -5697,3 +5697,110 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   - **Only the real server can show:** Coolify's predefined network between the two resources and the
     `postgres-<id>` name, its scheduled tasks as the container's user, R2 as pgBackRest's repository and the restore's
     speed from it, the memory numbers on the real machine.
+
+## ED-99. Stripe for customers outside India: Stripe Billing runs the subscription, we stay the seller with our own invoices
+
+- **Context** (founder 2026-12-18: "we have to add Stripe as a payment provider", then "for now Stripe is planned as the
+  payment provider for customers OUTSIDE India only"; INTERNATIONAL-PLAN 2.4 amended the same day; unreleased, in 0.8.7,
+  AUDIT B.132). Stripe was "Coming soon" since ED-85 and "an option for later" since 2026-12-16 (INTERNATIONAL-PLAN
+  2.4): with Stripe we are the seller, and a Stripe account from India is by invitation. The founder now wants it next
+  to Paddle for customers abroad. Built without a Stripe account, from Stripe's API reference (docs.stripe.com, read
+  2026-12-18), a fake Stripe server answering its documented shapes, and an opt-in test-mode check (like ED-89).
+  ED-98 is taken by a parallel branch; this record is ED-99.
+- **Decision.**
+  - **Customers outside India only, enforced in code** (founder decision 2026-12-18, point 1). `ABROAD_ONLY_KINDS =
+    ['paddle', 'stripe']`: the availability list never offers them for a paying country of India
+    (`preferMerchantOfRecord`), and the checkout refuses them before anything is recorded when the billing country, the
+    client address's country, the card of the organisation's last payment or the currency says India (`409
+    payment-location-mismatch`, `located_in_india` / `card_issued_in_india`). After the payment, Stripe's card country
+    (`charge.payment_method_details.card.country`) is the evidence of 0.8.3: an Indian card on a Stripe payment is
+    refunded in full and its subscription cancelled, no invoice. The operator's configuration cannot override it.
+  - **Next to Paddle; the operator chooses per country and currency** (point 2), with the existing availability list:
+    Paddle, Stripe, or both (the customer picks in "Pay with"; Paddle stays preselected as the Merchant of Record).
+    When to choose which: **Paddle** where we do not want to register for the local tax (Paddle sells, charges and
+    files VAT or sales tax itself; fees about 5% + 50 cents); **Stripe** where we are, or choose to be, the seller
+    (B2B customers who reverse-charge VAT, countries without a registration threshold reached, customers asking for
+    Stripe or for our own invoice; fees about 2.9-4.3% per card payment plus Stripe Billing about 0.7%, to check against the account's own prices); Stripe Tax can calculate and
+    collect the local tax where the company registers, the filings stay ours. Written for the operator in
+    payments.md section 12 and the operator console guide.
+  - **Currencies** (point 3): `STRIPE_CURRENCIES` (USD, EUR, GBP, AUD, CAD, CHF, SGD, AED, JPY, NZD, HKD, SEK, NOK, DKK,
+    PLN, CZK, HUF, RON, ZAR, MXN, BRL, MYR, THB, SAR, QAR, ILS, TRY and the test currency XDR), never INR; USD, EUR and
+    GBP when the operator ticks nothing. No INR means no RBI e-mandate handling for Indian cards through Stripe (the
+    refusal above is all); written as "later, if ever".
+  - **The account** (point 4): either **Stripe India by invitation** with international (export) payments, or an
+    **entity abroad** (for example a US company through Stripe Atlas, or a UK / EU company). Nothing in the code
+    depends on which: the account's country and default currency are read by Test connection and shown in the
+    console; the Search API (not available in India) is not used; payouts are Stripe's business. The founder asks
+    Stripe (FOUNDER-TODO): international card payments on the account, the presentment currencies wanted, how payouts
+    in foreign currency reach the bank (conversion to INR, the export purpose code and FIRC / e-BRC for each payout),
+    Stripe Billing and Stripe Tax availability for the account.
+  - **The model: externally billed, not a Merchant of Record.** `EXTERNALLY_BILLED_KINDS = ['paddle', 'stripe']`:
+    Stripe Billing runs the subscription (Stripe Checkout in `subscription` mode takes the first payment and saves the
+    card; Stripe charges the renewals and retries them), our subscription is `billed_externally` and follows Stripe's
+    webhooks, our renewal job never charges it. `MERCHANT_OF_RECORD_KINDS = ['paddle']` only: for Stripe **we** are
+    the seller. The adapter's interface `merchantOfRecord` became `externalBilling` (its `invoicePdf` optional).
+  - **Invoices: ours, for every Stripe payment** (founder question 2026-12-18, "will we generate invoice for Stripe?").
+    Our existing invoice system issues the tax invoice of the first payment and of each renewal, numbered in our
+    series, in the organisation's language and the payment's currency, listed in Settings > Plan and billing like the
+    Razorpay ones (`issuer: asset_tracker`, never "Issued by Stripe"), and our credit note for each refund. For a
+    customer outside India billed by the Indian company it is an **export of services** (IGST Act s.2(6): the recipient
+    outside India, paid in convertible foreign exchange): zero-rated, "IGST @ 0% (export of services under LUT, without
+    payment of IGST)", place of supply "Outside India", SAC 998314 (`BILLING_SAC_CODE`), the GST rule of 2026-12-15
+    reused (`supplyForPayment`). Without a Letter of Undertaking for the financial year the accountant sets
+    `BILLING_EXPORT_UNDER_LUT=false` (new, default true; it also applies to Razorpay's foreign-card exports): the IGST
+    is taken out of the price paid, which does not change (`exportWithIgst`), and printed as "IGST @ 18% (export of
+    services with payment of IGST)", for the refund claim. Our records keep the foreign-currency amounts; an INR value
+    for the return is the accountant's conversion at the CBIC rate (a later field if needed).
+  - **Stripe's invoices are payment records only.** Stripe Billing creates Invoice objects; we read them (the amount,
+    the charge, the period, Stripe Tax's amounts) and never show or send them. The founder turns off Stripe's customer
+    emails (Settings > Customer emails; Billing > Subscriptions and emails) so customers never receive two different
+    invoices; the subscription's description, printed on Stripe's hosted invoice page (the only Stripe page with an
+    invoice a customer may see: paying a failed renewal), says our invoice is the tax invoice.
+  - **Stripe Tax, optional and clear** (`settings.stripe_tax`, off by default; a checkbox with its explanation in the
+    console). On: `automatic_tax[enabled]=true` (not for INR, which Stripe never takes anyway), prices
+    `tax_behavior: exclusive`, products `tax_code: txcd_10103001` (SaaS, business use); Stripe adds the local tax where
+    the account has a registration. Our invoice keeps our price as its taxable amount and total, and shows Stripe Tax's
+    amount apart with its label and the "Total charged" (migration 0990: `billing_invoice.foreign_tax_amount`,
+    `foreign_tax_label`; credit notes take their share). The product never says we file foreign taxes; registering
+    and filing abroad stay the company's, with its accountant.
+  - **Prices**: inline `price_data` on each Checkout Session (our price list's amount and currency, the plan's product,
+    `recurring[interval]`), like Paddle's non-catalog prices; the two products found by metadata or created by Test
+    connection.
+  - **Webhooks**: `Stripe-Signature` (HMAC-SHA256 of `t.body`, any of several `v1`, `v0` ignored, 5 minutes of
+    tolerance), each event id once per provider, the state always fetched again; the events and what they do in
+    payments.md section 12. The first invoice may arrive before the session's event: our references ride on the
+    subscription's metadata, so it finds our payment.
+  - **Cancel, change, refund**: cancel at the period end through Stripe (`cancel_at_period_end`); a change of plan
+    within the same billing period updates the subscription's item (`proration_behavior: create_prorations`, the
+    difference on the next invoice); monthly <-> yearly is a new checkout that replaces it (Stripe would bill a new
+    period at once). The operator's refund is a Stripe refund of the invoice's charge (our share and Stripe Tax's in
+    proportion) with our credit note; a lapse cancels Stripe's subscription.
+  - **API version pinned** to `2024-06-20` (`Stripe-Version` on every call: the shapes we read), the newer `parent`
+    shape of invoices also read; form-encoded requests, an `Idempotency-Key` on every POST, reads retried. No `stripe`
+    npm package (our outbound client with its allowlist and deadlines).
+- **Stripe Managed Payments (Stripe's own Merchant of Record), researched, not built.** Generally available since API
+  version `2026-04-22.dahlia` for Checkout Sessions and Payment Links (`managed_payments[enabled]=true`; it needs
+  an API version of `basil` or later)
+  ([changelog](https://docs.stripe.com/changelog/dahlia/2026-04-22/managed-payments)): Stripe (with Link) becomes the
+  merchant of record, calculates, collects and files the tax in 80+ countries, handles disputes and the customer's
+  receipts ([how it works](https://docs.stripe.com/payments/managed-payments/how-it-works)). **Eligibility**: the
+  business must be located in the US, Canada, an EU country, the UK, Switzerland, Liechtenstein, Norway, Australia,
+  Hong Kong, Japan or Singapore; **India is not listed**; products need an eligible tax code (for example
+  `txcd_10103001`) ([eligibility](https://docs.stripe.com/payments/managed-payments/eligibility),
+  [set-up](https://docs.stripe.com/payments/managed-payments/set-up)). Stripe's roadmap lists Managed Payments for
+  existing Billing subscriptions (Invoicing) in private preview. So it is only open to an entity abroad. If the company
+  opens one: a Stripe provider with a "Managed Payments" setting could send `managed_payments[enabled]=true` on the
+  session and treat the kind as a Merchant of Record (no invoice of ours, like Paddle); the API version would move to
+  `basil` or later. Not built until then.
+- **Consequences.** Customers abroad can pay through Paddle, Stripe or both, as the operator sets per country and
+  currency; a customer in India never through either. Every Stripe payment has our invoice; the accountant confirms
+  the LUT, the export wording and where (if anywhere) Stripe Tax should collect. Stripe's invoice emails must be off in
+  the Dashboard (not checkable through the API). New: migration 0990 (expand-only: two nullable columns), the setting
+  `BILLING_EXPORT_UNDER_LUT`, `STRIPE_API_BASE_URL` (tests and the fake only).
+- **Tested** (AUDIT B.132): the fake Stripe server in the API e2e suite (directly and through PgBouncer): Test
+  connection, the checkout and its session's request, the payment by webhook and by the page, out-of-order and
+  replayed events, renewals with our invoice, a failed renewal to grace to Free, cancel (also at Stripe), a change of
+  plan (same and other period), refunds with our credit notes, Stripe Tax on, the signature (wrong secret, stale,
+  tampered, missing, two `v1`), the India refusals, another organisation; unit tests of the pure parts; the web's
+  console and plan page tests.
+- **Only a real Stripe account can verify**: listed at the end of payments.md section 12.

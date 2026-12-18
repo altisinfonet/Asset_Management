@@ -77,7 +77,6 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-
 ## 0.8.5 - 2026-12-17 - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added

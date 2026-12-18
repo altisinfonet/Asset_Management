@@ -6606,6 +6606,56 @@ section 6b (DIO-01..07).
   regenerated (370 operations), UI-API parity, i18n and RTL checks; web unit tests and the mock Playwright
   `e2e/operator-usage.spec.ts` with axe in light and dark.
 
+### B.127 Small items: Prices checks and country picker, "Already added" providers, a main site per organisation, the website without "small" - 2026-12-18 (unreleased, in 0.8.6)
+
+Four small items the founder approved (B.125 and B.126 are parallel changes). Branch `small-items` from `main`
+(`9083a289`, 0.8.5).
+
+- **Prices page checks** (operator console): pure `priceChecks` in `apps/web/src/lib/operator/price-checks.ts`, shown
+  in a **Check these prices** banner like the routing warnings, never blocking a save. Thresholds chosen (to confirm
+  with the founder): yearly above **12** monthly payments (paying yearly would cost more) or below **8** (a discount above
+  a third, most likely a typo); Pro not more expensive than Starter, per currency, monthly and yearly; a currency more
+  than **2x** above or below the **median of the other currencies** of the same plan and period after conversion with a
+  fixed `REFERENCE_RATES` table (34 currencies, units per US dollar, labelled approximate and dated 2026-12-17; no live
+  rate source on purpose; a currency without a rate is not compared; with two currencies only the higher one is named).
+  The planned price list (AUDIT B.99: INR 3,499 / USD 39 / EUR 39 / GBP 33 a month, yearly = 10 months) raises nothing.
+  The warning "an exception's currency has no prices (customers pay in INR)" already existed (`exception_unpriced`,
+  0.8.0); it now names the country ("Switzerland (CH)").
+- **Country picker** for the currency exceptions: `CountrySelect` (the Billing details / filter component, Intl
+  `DisplayNames` in the reader's language) gained `withCode` ("Canada (CA)", searchable by name or code); the stored
+  value is still the two-letter code.
+- **"Already added"** in Add provider: pure `accountsOfKind` (`lib/operator/payment-providers.ts`); under each kind with
+  accounts, "Already added: <name> (<mode>, <state>); ...". Adding the kind again still creates a second account (by
+  design).
+- **Main site (head office)**: migration **0960** (range 0960-0979) adds `app.location.is_main_site boolean not null
+  default false`, the check `location_main_site_live` (never archived) and the partial unique index
+  `location_one_main_site_uq (tenant_id, is_main_site) where is_main_site` (two columns, not `tenant_id` alone, because
+  Prisma's introspection reads a unique `tenant_id` as "one location per tenant" and turned the tenant's and company's
+  location lists into single relations); marked `-- compatible:` for the classifier (the previous release never writes
+  the new column; no ON CONFLICT writer on app.location). RLS and grants are the table's own (no new grant; schema lint
+  and the role audit pass). API: `is_main_site` on `Location` (create, update), the list filter `main_site`; setting it
+  takes a per-tenant advisory lock and clears the previous main site first (its own version bump and `location.updated`
+  audit entry, `meta.main_site_moved_to`); archiving clears it; a location-scoped principal gets `403` (the mark is
+  organisation-wide). **Default for new assets is applied by the clients, not the API**: the web **New asset** form
+  (from the shared locations lookup, once, never over a chosen value) and the phone's **Create asset** (`main_site=true`
+  query) preselect it, with a hint on the web. The API does not fill `location_id` in, because the web form omits
+  `location_id` when the field is empty: a server-side default would put back a location the user cleared. **Imports
+  are unchanged** for the same reason: an empty location column means "no location" today and is not clearly safe to
+  reinterpret. Locations tree and details show a **Main site** badge; Edit has the setting (hidden for site-limited
+  users). Contract regenerated from `gen.mjs` (377 operations, none added).
+- **Website** (apps/site, en, hi, es, fr, de, ar): the features headline is "Everything you need to track your assets,
+  nothing you don't"; the tagline (the meta description), the home eyebrow, the FAQ "Who is it for?" and the help lead
+  say "schools, nonprofits and businesses" instead of small teams or organisations. The Free plan's summary ("a small
+  school or team getting started") is left: it describes the Free plan's limit, a plan fact. The site was rebuilt (85
+  pages, inline scripts re-hashed into each page's CSP by `apply-csp.mjs`).
+- **Verification:** API e2e direct 1,403 tests in 137 files: 1,402 passed on the full run, the seed test (M1-REPO-05) timed out
+  at 30 s under load and passed on its own together with `main-site.e2e.test.ts` (18/18); API e2e through PgBouncer
+  (`ISOLATION_MODE=pooled`) 1,403/1,403, no skips. API unit 1,290; web unit 1,695 (169 files); mobile jest 551 (62
+  suites); site 199. Typecheck (api, web, site, mobile), lint, Prettier, i18n-check, rtl-check, migrate twice, schema
+  lint and role audit, `db:pull` without drift, the migration classifier, the contract checks (`gen.mjs` re-run without
+  a diff, `gen-api-md --check`, `gen-dev-docs --check`, `ui-api-parity`) all clean. Not run: the S3 (MinIO) and ClamAV
+  e2e variants, the Playwright browser e2e and a look on a real phone.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

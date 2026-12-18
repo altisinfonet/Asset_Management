@@ -244,7 +244,10 @@ up. Providers only receive payments: plans, prices, renewals and invoices are ou
   on test stacks), a label, the key id and the secrets (Razorpay: key secret and webhook secret; Cashfree: **Account**
   Test or Live, the **App id** and the **Secret key**, which also signs its webhooks; PayU: the **Merchant key**, the
   **Salt** and **Mode** test or live, since a PayU key does not say), optionally restrict the first payment to card or
-  UPI, its **Currencies accepted** (since 0.8.2, below), then your **authenticator code** again. It is saved **disabled**. The page then shows the provider's **webhook
+  UPI, its **Currencies accepted** (since 0.8.2, below), then your **authenticator code** again. It is saved **disabled**.
+  Since 0.8.6 a type that already has accounts says so under its name ("Already added: Razorpay India (live) (Live,
+  Enabled); ..."): adding it again creates a **second account** next to the first (test and live side by side, moving to
+  a new account, two companies), so a second one is a deliberate choice. The page then shows the provider's **webhook
   URL**: set it on the provider's dashboard (Razorpay with the webhook secret, [razorpay.md](razorpay.md); Cashfree
   under Developers > Webhooks > Subscriptions, version 2025-01-01, [payments.md section 9](payments.md#9-cashfree-071);
   PayU under Developer > Webhooks, [payments.md section 10](payments.md#10-payu-india-071-ed-85-phase-2)). For PayU
@@ -322,12 +325,25 @@ here, not in the code, and a change needs no release ([payments.md section 3](pa
 - **Currency of a country**: by default India pays in INR, the euro countries in EUR, the United Kingdom in GBP and
   every other country in USD (the paying country is the customer's billing details' country). Under **Currency of each
   paying country**, **Add exception** sets another currency for a country, then **Save exceptions** (no code needed;
-  audited). While a country's currency has no price at all, its
+  audited). Since 0.8.6 the country is chosen from a searchable list in your language, written with its code
+  ("Canada (CA)"); the code is what is stored. While a country's currency has no price at all, its
   customers pay in INR (as before 0.8.0).
 - **Warnings** (never blocking Save): a currency that some plan or period has no price in ("Not available in your
   currency" for those customers), an exception or a default currency without any price (those customers pay in INR).
   A priced currency that no provider is offered for is warned about on **Payment providers** (its checkouts are
   refused), where a **preview** shows what a customer of a country and currency is offered, in order.
+- **Check these prices** (0.8.6, AUDIT B.127; never blocking Save either), worked out by
+  `apps/web/src/lib/operator/price-checks.ts`:
+  - **Yearly against monthly**, per plan and currency: the yearly price is more than **12** monthly payments (paying
+    yearly would cost more), or less than **8** (a discount of more than a third: probably a missing digit). Exactly
+    12 or 8 is fine.
+  - **The plan ladder**, per currency, monthly and yearly: Pro must cost more than Starter.
+  - **Out of line with the other currencies**: each price is converted to US dollars with a small **fixed table of
+    approximate exchange rates** in that file (`REFERENCE_RATES`, dated `REFERENCE_RATES_DATE`; there is no live rate
+    source on purpose) and compared with the median of the other currencies' prices of the same plan and period; more
+    than **2 times** higher or lower is warned about ("Starter, monthly: GBP is about 3 times higher than EUR"). With
+    only two currencies it is said once, from the higher one. A currency without a rate in the table is not compared:
+    add it (and update the date) when you start selling in it, and refresh the table about once a year.
 - Audited: `operator.billing.prices_updated` (each change before and after, the notices; `failed` for a wrong code) and
   `operator.billing.currency_rules_updated` (the exceptions before and after).
 - **The public website follows this page** (0.8.1): its pricing page and the home page's plans read the same list

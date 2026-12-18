@@ -663,7 +663,7 @@ Status: done (M2 wave 1) - `app.location` with trigger-maintained `ancestor_ids`
 
 #### M2-LOC-02 - Asset location and moves
 Size: M - Owner: Claude - Deps: M2-LOC-01
-Status: partial (M2 wave 1) - `asset.location_id` FK, writable on create/update, `POST /v1/assets/{id}/move` and `bulk-move`, filters `location_id` + `include_sublocations`, `expand=location`, history events; the web bulk move (bulk Edit > Location with a history note, location-scoped users only inside their scope) since v0.2.8. Not done: the optional default location on models and categories (the contract has no field).
+Status: partial (M2 wave 1) - `asset.location_id` FK, writable on create/update, `POST /v1/assets/{id}/move` and `bulk-move`, filters `location_id` + `include_sublocations`, `expand=location`, history events; the web bulk move (bulk Edit > Location with a history note, location-scoped users only inside their scope) since v0.2.8. Not done: the optional default location on models and categories (the contract has no field). 0.8.6 (B.127): an organisation-wide default instead, the **main site** (`Location.is_main_site`, one per organisation), preselected by the web and phone create forms.
 - [ ] Expand migration adds nullable `asset.location_id` (composite FK) using the expand/contract pattern; `asset_model` and category gain an optional default location.
 - [ ] `POST /v1/assets/{id}/move` changes location with a note, writing a history event, audit and outbox event; bulk move through the bulk helper.
 - [ ] List and search filters include location with "include sublocations".

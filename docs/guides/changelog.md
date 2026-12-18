@@ -12,6 +12,14 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.6 (not released yet)
+
+- **Your main site (head office).** In **Locations**, **Edit** a place and tick **Main site (head office): new assets
+  start here**. New assets on the web and the phone then start with that location, and you can still change it. One
+  place per organisation; it shows a **Main site** badge. Guide [12](12-set-up-your-organisation.md).
+- **The website** now says what the product is for without "small": "Everything you need to track your assets, nothing
+  you don't", for schools, nonprofits and businesses. Plans and prices are the same.
+
 ## 0.8.5 (17 December 2026)
 
 - **Notifications on your phone.** In the phone app, Me > **Notifications on this phone** sends a notification to the

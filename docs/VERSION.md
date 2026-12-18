@@ -44,6 +44,42 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.6)
+
+### Added
+
+- **Main site (head office) of an organisation** (AUDIT B.127, migration 0960): an organisation may mark **one** location
+  as its main site (`is_main_site` on `Location`, settable on create and update by whoever has `location:manage` without
+  a location scope; a location-scoped principal gets `403 forbidden`). Setting it moves the mark from the previous main
+  site (which gets a new version and its own `location.updated` audit entry); archiving the main site clears it. The
+  database holds the rule: a partial unique index `location_one_main_site_uq (tenant_id, is_main_site) where
+  is_main_site` and the check `location_main_site_live` (never archived); RLS is the table's own. `GET /v1/locations`
+  gains the filter `main_site=true|false`. The web's **New asset** form and the phone's **Create asset** start with the
+  main site as the Location (a starting value the user can change or clear); the API itself never fills a location in,
+  and imports are unchanged (an empty location column still means no location). The Locations tree and details show a
+  **Main site** badge; Edit has the setting. Guide 12.
+- **Prices page checks** in the operator console (B.127), never blocking a save, in a **Check these prices** banner:
+  yearly more than 12 monthly payments or less than 8 (a discount above a third); Pro not more expensive than Starter in
+  a currency (monthly or yearly); a currency more than 2 times out of line with the median of the others after
+  conversion with a fixed table of approximate exchange rates (`apps/web/src/lib/operator/price-checks.ts`, dated
+  2026-12-17; no live rate source). The existing warning for an exception whose currency has no prices (customers pay
+  in INR) now names the country ("Switzerland (CH)").
+- **Country picker** for the Prices page's currency exceptions: a searchable list of countries in the operator's
+  language written with the code ("Canada (CA)") replaces the two-letter text box; the stored value is still the code
+  (`CountrySelect` gained `withCode`).
+- **"Already added" note in Add provider** (Payment providers, B.127): under each provider type that already has
+  accounts, "Already added: RP (Test, Enabled); ...", so a second account of a type is deliberate.
+
+### Changed
+
+- **Website wording** (apps/site, all six languages): the home page's features headline is now "Everything you need to
+  track your assets, nothing you don't" (was "Everything a small IT team needs, nothing it does not"); the tagline (also
+  the pages' meta description), the home eyebrow, the "Who is it for?" answer and the help page lead say "schools,
+  nonprofits and businesses" instead of "small teams" / "small organisations". Plan and price facts are unchanged (the
+  Free plan's summary still says "a small school or team getting started", which describes the Free plan).
+
+---
+
 ## 0.8.5 - 2026-12-17 - Backups with a timed restore drill, monitoring ready to switch on, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, the storage clean-up, phone push notifications, the App Review organisation, usage views in the operator console
 
 ### Added

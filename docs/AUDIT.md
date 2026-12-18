@@ -6606,7 +6606,7 @@ section 6b (DIO-01..07).
   regenerated (370 operations), UI-API parity, i18n and RTL checks; web unit tests and the mock Playwright
   `e2e/operator-usage.spec.ts` with axe in light and dark.
 
-### B.125 Invited people agree to the Terms of Service and the Privacy policy (lawyer brief F-6, invitations) - 2026-12-17 (unreleased, in 0.8.6)
+### B.125 Invited people agree to the Terms of Service and the Privacy policy (lawyer brief F-6, invitations) - 2026-12-17 (released in 0.8.6)
 
 - **Asked:** finish F-6: since 0.8.5 (B.121) a sign-up ticks "I agree to the Terms of Service and the Privacy policy"
   and the acceptance is kept; people who join by invitation saw neither text.
@@ -6645,7 +6645,7 @@ section 6b (DIO-01..07).
   checks. Not run: the phone's live integration tests and the real-stack web e2e (their request bodies changed only);
   the guide screenshot of the invitation page (guide 12) was not retaken.
 
-### B.126 The server set-up for Coolify: production compose file, runbook, local test - 2026-12-17 (unreleased, in 0.8.6)
+### B.126 The server set-up for Coolify: production compose file, runbook, local test - 2026-12-17 (released in 0.8.6)
 
 - **Asked** (F-16, plan decisions 32 and 35): the Cloud's server configuration written and tested before the server
   account exists: a production compose file for Coolify, an explained environment list, a runbook, a local test.
@@ -6684,7 +6684,7 @@ section 6b (DIO-01..07).
   resolver" logged and routing unaffected); the managed database's permissions for `01-roles.sql` and TLS to it; R2's
   CORS rule and signed links; resource limits under real load.
 
-### B.127 Small items: Prices checks and country picker, "Already added" providers, a main site per organisation, the website without "small" - 2026-12-18 (unreleased, in 0.8.6)
+### B.127 Small items: Prices checks and country picker, "Already added" providers, a main site per organisation, the website without "small" - 2026-12-18 (released in 0.8.6)
 
 Four small items the founder approved (B.125 and B.126 are parallel changes). Branch `small-items` from `main`
 (`9083a289`, 0.8.5).
@@ -6734,7 +6734,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   a diff, `gen-api-md --check`, `gen-dev-docs --check`, `ui-api-parity`) all clean. Not run: the S3 (MinIO) and ClamAV
   e2e variants, the Playwright browser e2e and a look on a real phone.
 
-### B.128 The database on the Coolify server: its own resource, pgBackRest to R2, a timed restore into a new volume - 2026-12-18 (unreleased, in 0.8.6)
+### B.128 The database on the Coolify server: its own resource, pgBackRest to R2, a timed restore into a new volume - 2026-12-18 (released in 0.8.6)
 
 - **Asked** (founder 2026-12-18: "Database: on the server itself for now; we will think later about a managed
   database"): make PostgreSQL on the Coolify server the main path, with backups to R2 and a tested restore, the server
@@ -6765,7 +6765,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   region `auto`) and a restore's speed from it, the timed restore on the real server (launch checklist O3), the memory
   budget on the real machine with Coolify and GlitchTip next to it.
 
-### B.129 A signed-in person's new organisation carries their Terms acceptance, or asks again (lawyer brief F-6) - 2026-12-18 (unreleased, in 0.8.6)
+### B.129 A signed-in person's new organisation carries their Terms acceptance, or asks again (lawyer brief F-6) - 2026-12-18 (released in 0.8.6)
 
 - **Asked:** B.125's open question. The founder's decision (2026-12-18): a person already signed in who creates another
   organisation (`POST /v1/auth/new-organisation`) or joins one that invited them from the user menu

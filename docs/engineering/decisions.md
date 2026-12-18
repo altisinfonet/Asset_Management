@@ -5584,7 +5584,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 
 ## ED-97. The server set-up for Coolify: one compose file, our own web image and PgBouncer, a managed PostgreSQL (amended 2026-12-18: PostgreSQL on the server)
 
-- **Context** (F-16, plan decisions 32 and 35, M4-CLD-01, M6-INF-03 in its Coolify form; unreleased, in 0.8.6, AUDIT
+- **Context** (F-16, plan decisions 32 and 35, M4-CLD-01, M6-INF-03 in its Coolify form; released in 0.8.6, AUDIT
   B.126). The beta runs on one server in India under Coolify with a managed PostgreSQL, the files in Cloudflare R2 and
   an SMTP provider (FOUNDER-TODO "Choose the cloud set-up"). Until now only the development stack existed
   (`docker-compose.yml`, dummy credentials, published ports, MinIO and Mailpit). ED-92 left the web edge open (the
@@ -5638,9 +5638,9 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   3. `POSTGRES_SSLMODE=no-verify` on the provider's private network for the beta, `verify-full` with the CA file
      before the launch. Recommendation: accept for the beta. **2026-12-18:** `disable` with the database on the server
      (amendment below); the question returns with a managed database.
-- **Milestone.** M4 Cloud beta (F-16); unreleased, in 0.8.6.
+- **Milestone.** M4 Cloud beta (F-16); released in 0.8.6.
 - **Amended 2026-12-18 (founder: "Database: on the server itself for now; we will think later about a managed
-  database"; AUDIT B.128; unreleased, in 0.8.6).** Open question 1 is answered: PostgreSQL runs on the Coolify
+  database"; AUDIT B.128; released in 0.8.6).** Open question 1 is answered: PostgreSQL runs on the Coolify
   server, as plan decision 35 amended on 2026-12-10 already said.
   - **Its own Coolify resource**, `deploy/coolify/database.yml`, not a service of the app's file. Considered: a
     `postgres` service in the app's compose file (one resource, no network setting). Chosen against it because Coolify

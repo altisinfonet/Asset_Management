@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 (unreleased, in 0.8.6: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-18 (v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -8,7 +8,7 @@ wording without "small"; **invited people agree to the Terms of Service and the 
 one-screen summary._
 
 Related pages: [PLAN-OVERVIEW.md](PLAN-OVERVIEW.md) (the whole plan, which feature comes when) · [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.8.5) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.8.6) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -1121,7 +1121,7 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
-### Unreleased (in 0.8.6) — invited people agree to the Terms of Service and the Privacy policy ✅ (2026-12-17)
+### 0.8.6 — invited people agree to the Terms of Service and the Privacy policy ✅ (2026-12-17)
 
 - **Finishes** lawyer brief F-6 (AUDIT B.125): the invitation email links the Terms of Service and the Privacy policy
   (in the email's language), the accept-invitation page has the sign-up's required checkbox, and
@@ -1129,7 +1129,7 @@ external pen test wait on the founder.
   on the login like a sign-up. Not asked: a person with a login joining or creating another organisation inside the
   app (answered below, B.129), and the App Review demo account (question for the founder in B.125).
 
-### Unreleased (in 0.8.6) — the Terms carried to a signed-in person's new organisation ✅ (2026-12-18)
+### 0.8.6 — the Terms carried to a signed-in person's new organisation ✅ (2026-12-18)
 
 - **Answers** B.125's open question (founder decision 2026-12-18; AUDIT B.129): creating an organisation or joining
   one from the user menu copies the person's acceptance of the Terms of Service and the Privacy policy in force (from
@@ -1137,7 +1137,7 @@ external pen test wait on the founder.
   shows the Terms box and the API refuses without `accept_terms: true` (`422`, nothing created, paid for or used up).
   The audit entry says `carried` or `accepted`. Branch `terms-carry`.
 
-### Unreleased (in 0.8.6) — the server set-up for Coolify 🟡 (2026-12-17)
+### 0.8.6 — the server set-up for Coolify 🟡 (2026-12-17)
 
 - **Story:** F-16 / M6-INF-03 in its Coolify form (plan decision 35), M4-CLD-01's production configuration (ED-97,
   AUDIT B.126). Branch `coolify`.
@@ -1154,7 +1154,7 @@ external pen test wait on the founder.
 - **Founder:** the server, R2, the SMTP provider and the domain (FOUNDER-TODO "Set up the Cloud server"); then the
   first deploy together.
 
-### Unreleased (in 0.8.6) — the database on the Coolify server 🟡 (2026-12-18)
+### 0.8.6 — the database on the Coolify server 🟡 (2026-12-18)
 
 - **Decided** (founder 2026-12-18): "Database: on the server itself for now; we will think later about a managed
   database." ED-97 amended, AUDIT B.128. Branch `coolify-db`.

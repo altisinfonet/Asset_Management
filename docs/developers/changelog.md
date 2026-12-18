@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.6) - Invited people agree to the Terms; the Terms carried to a new organisation; the main site of an organisation; the Cloud server set-up
+## 0.8.6 - 2026-12-18 - Invited people agree to the Terms; the Terms carried to a new organisation; the main site of an organisation; the Cloud server set-up
 
 377 operations (none added). One request body changed (breaking for scripts that accept invitations); the rest is additive (two request bodies and one response gained a field, `Location` gained `is_main_site`).
 

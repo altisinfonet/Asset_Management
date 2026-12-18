@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.5** (backups with a timed restore drill, monitoring, the load test, security hardening, the lawyer's pack, privacy fixes, cancelling an organisation, phone push notifications, the App Review organisation, usage views; the storage clean-up is built but switched off). Tag `v0.8.5`; see the entry below for the commit.
+**Current version: 0.8.6** (the Coolify server set-up with the database on the server and its backups, the Terms for invited people and for a second organisation, the main site of an organisation, Prices page checks and the country picker, the Already added note, the website without small-only wording). Tag `v0.8.6`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.6) - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
+## 0.8.6 - 2026-12-18 - The server set-up for Coolify with the database on the server, invited people agree to the Terms, the main site of an organisation, Prices page checks, the Terms carried to a new organisation
 
 ### Added
 

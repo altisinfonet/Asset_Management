@@ -12,7 +12,7 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
-## 0.8.6 (not released yet)
+## 0.8.6 (18 December 2026)
 
 - **Agreeing to the Terms when you accept an invitation.** The invitation email now links the Terms of Service and the
   Privacy policy, and accepting the invitation asks you to tick that you agree to them, as signing up does.

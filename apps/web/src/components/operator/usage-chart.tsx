@@ -35,6 +35,46 @@ function useWidth<T extends HTMLElement>(fallback: number) {
   return { ref, width };
 }
 
+/** Approximate width of an axis label at 11 px (the SVG is not measured: tests and the first render have no layout). */
+const LABEL_CHAR_PX = 6.6;
+/** Space kept between two axis labels. */
+const LABEL_GAP_PX = 12;
+
+/**
+ * The indexes of the time labels to draw under a chart without any two overlapping: the first (anchored at its start)
+ * and the last (anchored at its end) always, and between them labels at an even step, each kept only if its box
+ * clears the labels already kept and the last one. The box of a label depends on its anchor (start, middle or end).
+ */
+export function axisLabels(labels: string[], x: (i: number) => number): number[] {
+  const n = labels.length;
+  if (n === 0) return [];
+  if (n === 1) return [0];
+  const widthOf = (i: number) => (labels[i]?.length ?? 0) * LABEL_CHAR_PX;
+  const box = (i: number): [number, number] => {
+    const w = widthOf(i);
+    if (i === 0) return [x(i), x(i) + w];
+    if (i === n - 1) return [x(i) - w, x(i)];
+    return [x(i) - w / 2, x(i) + w / 2];
+  };
+  const widest = Math.max(...labels.map((_, i) => widthOf(i)));
+  const span = Math.max(1, x(n - 1) - x(0));
+  const perStep = span / (n - 1);
+  const every = Math.max(1, Math.ceil((widest + LABEL_GAP_PX) / perStep));
+  const last = box(n - 1);
+  const kept: number[] = [0];
+  let edge = box(0)[1];
+  for (let i = every; i < n - 1; i += every) {
+    const [from, to] = box(i);
+    if (from >= edge + LABEL_GAP_PX && to + LABEL_GAP_PX <= last[0]) {
+      kept.push(i);
+      edge = to;
+    }
+  }
+  // the last label only when it clears the first (a very narrow chart shows the first alone)
+  if (last[0] >= box(0)[1] + LABEL_GAP_PX) kept.push(n - 1);
+  return kept;
+}
+
 /**
  * One chart of an organisation's Usage page (M6-TOPS-03, ED-96): a line per series over the hours or days of the
  * period, a legend with each series' total or highest value (identity never by colour alone), the value of every
@@ -97,11 +137,7 @@ export function UsageChart({
     });
     return d;
   };
-  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(plotW / 72))));
-  const xLabels = labels
-    .map((_, i) => i)
-    .filter((i) => i % every === 0 && (n - 1 - i >= every / 2 || i === n - 1));
-  if (n > 0 && !xLabels.includes(n - 1)) xLabels.push(n - 1);
+  const xLabels = axisLabels(labels, x);
 
   const valueText = (v: number | null | undefined) =>
     v === null || v === undefined ? t('operatorUsage.detail.none') : format(v);

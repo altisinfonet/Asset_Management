@@ -110,6 +110,10 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ### Fixed
 
+- **The time labels under the operator console's Usage charts no longer overlap** (the founder's report 2026-12-18:
+  "Dec 17" ran into "Dec 18, 12 PM" at the right end): the labels are now chosen by their approximate width, and one
+  that would touch its neighbour or the last label is left out (`axisLabels` in
+  `apps/web/src/components/operator/usage-chart.tsx`, with a test over five chart widths).
 - **A sign-up started before 0.8.5 no longer creates or joins an organisation without the Terms** (lawyer brief F-6,
   AUDIT B.131): a sign-up's second step (`POST /v1/signup/organisation`, `/join`, `/checkout`) uses the request's
   acceptance only when it is of the texts in force (`LEGAL_TERMS_VERSION`); a request without one (from before 0.8.5)

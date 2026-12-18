@@ -191,7 +191,7 @@ The lawyer and the pictures take the longest.
      database to buy**: the database runs as its own Coolify resource on the same server, and we run its backups with
      pgBackRest to R2 (runbook section 5). A managed database is "later" (runbook section 16).
   2. **The domain** (decision 32; printed on every label, so final) with its DNS at Cloudflare (free plan).
-  3. **A server in India**: **8 vCPU / 16 GB / 320 GB SSD**, Ubuntu 24.04, about $96 a month (e.g. DigitalOcean
+  3. **A server in India** (size decided 2026-12-18, founder): **8 vCPU / 16 GB / 320 GB SSD**, Ubuntu 24.04, about $96 a month (e.g. DigitalOcean
      Bangalore), because the database now shares it (runbook section 3 has the numbers; that is still less than the
      earlier $48 server plus a $60 managed database). The smallest that works is 4 vCPU / 8 GB / 160 GB (about $48)
      only with GlitchTip outside (glitchtip.com) and a swap file: tight. Turn on its weekly backups. Add my SSH key if

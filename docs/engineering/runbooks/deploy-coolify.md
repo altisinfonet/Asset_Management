@@ -92,7 +92,7 @@ sudo chown 1000:1000 /data/assettracker/master_key && sudo chmod 0400 /data/asse
 
 ### Server size
 
-**Recommended: 8 vCPU / 16 GB RAM / 320 GB SSD** (DigitalOcean Bangalore: about $96 a month), because the database
+**Chosen (founder, 2026-12-18): 8 vCPU / 16 GB RAM / 320 GB SSD** (DigitalOcean Bangalore: about $96 a month); set the 16 GB values of both `.env.example` files. Because the database
 now shares the server. The memory each container may use (its limit; the defaults of the two `.env.example` files fit
 the smaller server, the larger values are listed there):
 

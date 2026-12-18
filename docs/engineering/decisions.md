@@ -5686,7 +5686,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     512 MB; PgBouncer 64 MB; web 128 MB; site and docs 96 MB each: 5.6 GB), the values for 8 vCPU / 16 GB are in the
     two `.env.example` files (PostgreSQL 5 GB with 1.5 GB of shared buffers; 11.1 GB in all). With Coolify, GlitchTip
     and Alloy the 8 GB server is full before Coolify builds an image (2-3 GB per deploy), so the **recommended server
-    becomes 8 vCPU / 16 GB / 320 GB** (about $96 a month, less than the earlier 8 GB server plus a managed database);
+    becomes 8 vCPU / 16 GB / 320 GB** (about $96 a month, less than the earlier 8 GB server plus a managed database;
+    **decided by the founder 2026-12-18**, with the midday differential backup kept);
     4 vCPU / 8 GB stays possible with GlitchTip outside and a swap file (deploy-coolify.md section 3, capacity.md
     section 7).
   - **The managed database stays the later path** (deploy-coolify.md section 16): a dump and restore in three sections

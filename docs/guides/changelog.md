@@ -12,6 +12,13 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## 0.8.7 (not released yet)
+
+- **Pay with Stripe from outside India.** Where we offer it for your country, you can pay for Starter or Pro on
+  Stripe's secure payment page; Stripe renews the plan with the same card. Your invoice for every payment is ours, in
+  Settings > Plan and billing > Invoices, in your language and currency. If your country's tax is added at checkout,
+  the invoice shows it. Stripe is not offered in India: there you pay in rupees with GST, as before.
+
 ## 0.8.6 (18 December 2026)
 
 - **Agreeing to the Terms when you accept an invitation.** The invitation email now links the Terms of Service and the

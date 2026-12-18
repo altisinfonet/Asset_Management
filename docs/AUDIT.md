@@ -6808,6 +6808,55 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Not run: mock and real-stack Playwright (the dialog's default, no box, is unchanged), the phone (it has no in-app
   create or join).
 
+### B.132 Stripe for customers outside India, built against a fake Stripe server - 2026-12-18 (unreleased, in 0.8.7)
+
+- **Asked:** add Stripe as a payment provider without a Stripe account, the way Paddle was built (B.116). The founder's
+  decisions (2026-12-18): Stripe only for customers outside India (never offered in India, enforced in routing like
+  Paddle); next to Paddle, the operator chooses per country or currency, or offers both and the customer picks; USD, EUR,
+  GBP and other non-INR currencies, never INR (no RBI e-mandate); the account is Stripe India (by invitation, export
+  payments) or an entity abroad; **our invoice is the legal one for every Stripe payment**, our credit note for every
+  refund. ED-99, INTERNATIONAL-PLAN 2.4, payments.md section 12.
+- **Built:** the provider kind `stripe` (`billing/adapters/stripe.ts`, `billing/stripe/stripe-api.ts`: form-encoded,
+  API version pinned to 2024-06-20, an `Idempotency-Key` on every POST, no `stripe` npm package;
+  `billing/stripe/signatures.ts`: `Stripe-Signature` t/v1 HMAC-SHA256, several v1 accepted, 300 s tolerance). The
+  credentials (publishable key, secret or restricted key, webhook signing secret) are stored encrypted like every
+  provider's; a test key with a live key (or the other way) is refused. Test connection reads the account (country,
+  default currency) and creates or finds the Starter and Pro products (tax code for SaaS). The checkout is a Stripe
+  Checkout Session in subscription mode at our price (`price_data`), the browser goes to Stripe and comes back to Plan
+  and billing; Stripe Billing renews and retries; our subscription follows its signed webhooks (`checkout.session.completed`,
+  `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated/deleted`, `charge.refunded`,
+  `refund.updated`): renewal, past due -> grace -> Free, cancellation (at the period end, and resumed), plan change (same
+  interval: Stripe prorates; monthly <-> yearly: a new checkout), refunds from the operator console. Events are
+  idempotent (the event id) and order-safe (state read back from Stripe). Routing: `ABROAD_ONLY_KINDS` (Paddle, Stripe)
+  are never chosen for India and `startCheckout` refuses an Indian country, IP, card or INR; a payment with an Indian
+  card is refunded. **Invoices:** our invoice for the first payment and every renewal (our series, the customer's
+  language and currency, an export of services, place of supply outside India, SAC 998314), under LUT by default;
+  `BILLING_EXPORT_UNDER_LUT=false` issues it with IGST included in the price instead (the accountant confirms which);
+  Stripe Tax (optional, per provider) is shown apart on our invoice as the foreign tax Stripe collected, and our
+  credit notes carry the share refunded. Stripe's own invoices stay internal (described as "payment record only").
+  Migration **0990** (`foreign_tax` on invoices and credit notes). Contract through `gen.mjs` (the `stripe` kind, its
+  settings, `renewed_by`, `foreign_tax`). Web: the console's add, edit and details for Stripe (mode line, Stripe Tax),
+  Plan and billing (Stripe's checkout by redirect, the renewal and tax notes, the foreign tax on an invoice), six
+  languages, the mock API. `scripts/stripe-live-test.mjs` checks a real test-mode account (test keys only).
+- **Verification:** a new api e2e file `test/billing/stripe.e2e.test.ts` (12 tests against
+  `test/support/fake-stripe.ts`: the console and Test connection, the checkout to active with our invoice, the page's
+  confirmation and another organisation's refusal, out-of-order and replayed events, a renewal with our second invoice
+  and our scheduler not charging it, failed -> grace -> Free, cancel and resume, plan change, partial and full refunds
+  with credit notes, Stripe Tax on our invoice and credit note, signature failures, the India refusals) and a unit file
+  `src/billing/stripe/stripe.test.ts` (13); web unit tests for the console (`payment-providers-screen.test.tsx`) and
+  Plan and billing (`plan-screen.test.tsx`, 4 new). The full api e2e suite on a fresh PostgreSQL 16 (own stack
+  `atstripe`, `E2E_MAX_WORKERS=3`): direct 1418 of 1418 and through PgBouncer (pooled mode, `POOLED_ONE_URL`) 1418 of
+  1418, no skips; the first full run caught a Paddle regression (Paddle keeps our first payment's reference in every
+  renewal's custom data, which the new first-invoice path read) and two payments tests that expected Stripe not to be
+  built: fixed, then both runs above. api unit 1304, web unit 1706 (a first run under the e2e load had two timeouts,
+  the rerun all passing); typecheck (api, web), lint (api, web), Prettier, migrate twice (0990 then nothing),
+  `schema:lint` 0 violations and the role audit, the contract regenerated with no difference, `gen-api-md --check`,
+  `gen-dev-docs --check`, UI-API parity, i18n and RTL checks. Not run: Playwright, a real Stripe account.
+- **Not verifiable without a Stripe account:** the real API's answers against our fake (checked by the live script once
+  the founder has test keys), Stripe India's acceptance of the account for export payments, Stripe Tax's registrations
+  and amounts, Stripe's emails and hosted invoice page settings (FOUNDER-TODO lists what to turn off), the payout and
+  e-BRC side. Stripe's Managed Payments (Stripe as the seller) was researched, not built (ED-99).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

@@ -76,6 +76,7 @@ describe.skipIf(!dbEnabled)(`switch organisation (${mode})`, () => {
       token: mailToken(mail),
       password,
       display_name: `Person in ${tenant.slug}`,
+      accept_terms: true,
     });
     expect(accepted.status, accepted.raw).toBe(200);
     client.csrf = accepted.body.csrf_token;
@@ -343,6 +344,7 @@ describe.skipIf(!dbEnabled)(`switch organisation (${mode})`, () => {
       token: mailToken(invitationMail!),
       password: newPassword(),
       display_name: 'Pending',
+      accept_terms: true,
     });
     expect(accept.status, accept.raw).toBe(404);
   });

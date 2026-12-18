@@ -119,7 +119,7 @@ async function invite(slug: 'acme' | 'globex', password: string) {
   const accepted = await fetch(`${SERVER}/v1/auth/invitations/accept`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, password, display_name: `Switch ${slug}` }),
+    body: JSON.stringify({ token, password, display_name: `Switch ${slug}`, accept_terms: true }),
   });
   if (accepted.status !== 200) throw new Error(`invitation accept in ${slug}: ${accepted.status}`);
   const cookie = accepted.headers

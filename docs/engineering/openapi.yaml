@@ -5990,7 +5990,7 @@ paths:
         - Auth
       operationId: acceptInvitation
       summary: Accept an invitation and set a password
-      description: Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token.
+      description: "Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`, lawyer brief F-6); the invitation email links both."
       security: []
       requestBody:
         required: true
@@ -6002,6 +6002,7 @@ paths:
               token: tok_from_the_email_link_example_only
               password: correct horse battery staple
               display_name: Maria Lopez
+              accept_terms: true
       responses:
         "200":
           description: Account activated and signed in.
@@ -6126,7 +6127,7 @@ paths:
           x-problem-codes:
             - invitation-expired
         "422":
-          description: "Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`. Codes: `validation`."
+          description: "Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`; or the Terms of Service and Privacy policy not accepted: pointer `/accept_terms`. Codes: `validation`."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -6176,7 +6177,7 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/auth/invitations/accept" \
               -H "Content-Type: application/json" \
-              -d '{"token":"tok_from_the_email_link_example_only","password":"correct horse battery staple","display_name":"Maria Lopez"}'
+              -d '{"token":"tok_from_the_email_link_example_only","password":"correct horse battery staple","display_name":"Maria Lopez","accept_terms":true}'
   /v1/auth/login:
     post:
       tags:
@@ -47311,10 +47312,15 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        accept_terms:
+          type: boolean
+          const: true
+          description: "[0.8.6, lawyer brief F-6] \"I agree to the Terms of Service and the Privacy policy\", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept on the login (exported with the organisation's data, Users file) and the version in the `invitation.accepted` audit entry."
       required:
         - token
         - password
         - display_name
+        - accept_terms
       additionalProperties: false
     MfaEnrolment:
       type: object

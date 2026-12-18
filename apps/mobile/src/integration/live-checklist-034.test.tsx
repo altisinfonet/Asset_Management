@@ -183,7 +183,12 @@ async function acceptInvitation(email: string): Promise<string> {
   const accepted = await nodeFetch(`${SERVER}/v1/auth/invitations/accept`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, password, display_name: `Chk4 Scoped ${run}` }),
+    body: JSON.stringify({
+      token,
+      password,
+      display_name: `Chk4 Scoped ${run}`,
+      accept_terms: true,
+    }),
   });
   if (accepted.status !== 200) throw new Error(`invitation accept ${accepted.status}`);
   return password;

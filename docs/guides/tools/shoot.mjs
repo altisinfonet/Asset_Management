@@ -738,7 +738,7 @@ async function acceptInvitation(browser, email, name, password) {
         const res = await fetch('/v1/auth/invitations/accept', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token, password, display_name: name }),
+          body: JSON.stringify({ token, password, display_name: name, accept_terms: true }),
         });
         return res.status;
       },

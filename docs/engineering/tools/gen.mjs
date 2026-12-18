@@ -1283,7 +1283,8 @@ S_.AcceptInvitationRequest = obj({
   token: str({ description: 'Single-use invitation token from the email link.' }),
   password: S('Password'),
   display_name: str({ minLength: 1, maxLength: 200 }),
-}, ['token', 'password', 'display_name'], { additionalProperties: false });
+  accept_terms: bool({ const: true, description: '[0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept on the login (exported with the organisation\'s data, Users file) and the version in the `invitation.accepted` audit entry.' }),
+}, ['token', 'password', 'display_name', 'accept_terms'], { additionalProperties: false });
 S_.MfaEnrolment = obj({
   secret: str({ description: 'Base32 TOTP shared secret, for manual entry.' }),
   provisioning_uri: str({ description: '`otpauth://totp/...` URI that the QR code encodes.' }),
@@ -1543,9 +1544,9 @@ addOp('/v1/auth/invitations/{token}', 'get', {
 });
 addOp('/v1/auth/invitations/accept', 'post', {
   tag: 'Auth', id: 'acceptInvitation', summary: 'Accept an invitation and set a password', anon: true, noAuthError: true, mutate: true, idem: 'none', conflict: false, hasId: false,
-  description: 'Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token.',
+  description: 'Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`, lawyer brief F-6); the invitation email links both.',
   body: jsonBody(S('AcceptInvitationRequest')),
-  problems: { ...ANON, 404: { codes: ['invitation-not-found'], text: 'Unknown token, or the invitation was already accepted or revoked.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired; an administrator can resend it.' }, 422: { codes: ['validation'], text: 'Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`.' } },
+  problems: { ...ANON, 404: { codes: ['invitation-not-found'], text: 'Unknown token, or the invitation was already accepted or revoked.' }, 410: { codes: ['invitation-expired'], text: 'The invitation expired; an administrator can resend it.' }, 422: { codes: ['validation'], text: 'Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long` or `breached`; or the Terms of Service and Privacy policy not accepted: pointer `/accept_terms`.' } },
   success: { 200: { description: 'Account activated and signed in.', headers: { 'Set-Cookie': H('SetCookie'), 'X-Request-Id': H('RequestId') }, content: { 'application/json': { schema: S('LoginResponse') } } } },
 });
 

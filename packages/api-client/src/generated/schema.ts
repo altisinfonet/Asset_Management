@@ -946,7 +946,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invitation and set a password
-         * @description Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token.
+         * @description Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`, lawyer brief F-6); the invitation email links both.
          */
         post: operations["acceptInvitation"];
         delete?: never;
@@ -9114,6 +9114,11 @@ export interface components {
             token: string;
             password: components["schemas"]["Password"];
             display_name: string;
+            /**
+             * @description [0.8.6, lawyer brief F-6] "I agree to the Terms of Service and the Privacy policy", as at sign-up: must be `true` (`422` at `/accept_terms` otherwise). The time and the version of the texts (`LEGAL_TERMS_VERSION`) are kept on the login (exported with the organisation's data, Users file) and the version in the `invitation.accepted` audit entry.
+             * @constant
+             */
+            accept_terms: true;
         };
         /** @description A pending (not yet active) TOTP factor. It becomes active only after `POST /v1/auth/mfa/enrol/confirm`. Calling enrol again before confirming replaces the pending secret. */
         MfaEnrolment: {
@@ -20645,7 +20650,8 @@ export interface operations {
                  * @example {
                  *       "token": "tok_from_the_email_link_example_only",
                  *       "password": "correct horse battery staple",
-                 *       "display_name": "Maria Lopez"
+                 *       "display_name": "Maria Lopez",
+                 *       "accept_terms": true
                  *     }
                  */
                 "application/json": components["schemas"]["AcceptInvitationRequest"];
@@ -20802,7 +20808,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`. Codes: `validation`. */
+            /** @description Password rejected: `errors[]` pointer `/password`, code `too-short`, `too-long`, `repetitive` or `breached`; or the Terms of Service and Privacy policy not accepted: pointer `/accept_terms`. Codes: `validation`. */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

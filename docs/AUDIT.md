@@ -6606,9 +6606,46 @@ section 6b (DIO-01..07).
   regenerated (370 operations), UI-API parity, i18n and RTL checks; web unit tests and the mock Playwright
   `e2e/operator-usage.spec.ts` with axe in light and dark.
 
-### B.126 The server set-up for Coolify: production compose file, runbook, local test - 2026-12-17 (unreleased, in 0.8.6)
+### B.125 Invited people agree to the Terms of Service and the Privacy policy (lawyer brief F-6, invitations) - 2026-12-17 (unreleased, in 0.8.6)
 
-(B.125 is left for a parallel branch.)
+- **Asked:** finish F-6: since 0.8.5 (B.121) a sign-up ticks "I agree to the Terms of Service and the Privacy policy"
+  and the acceptance is kept; people who join by invitation saw neither text.
+- **Built:** the `auth.invitation` email takes the website's address (`siteUrl`, the first entry of `SITE_URL`) and adds
+  "When you accept the invitation, you agree to the Terms of Service and the Privacy policy" with both linked
+  (`/terms/`, `/privacy/`, with the language prefix of the email's language as the web app's `legalUrl`; a new
+  `noteLinks` block, escaped like every value; six languages). Sent by an Administrator's invitation and by the operator
+  console's first-Administrator invitation. The web's checkbox is one component (`components/auth/accept-terms.tsx`)
+  used by the sign-up and the accept-invitation page (required, never pre-ticked, focused and announced when missing; a
+  `422` at `/accept_terms` from the API shows on it). `acceptInvitationSchema` requires `accept_terms: true` (`422`
+  before the token is looked at, so the link is not spent); the acceptance writes `terms_accepted_at` and
+  `LEGAL_TERMS_VERSION` on the login in the same transaction as a sign-up does, and the `invitation.accepted` audit
+  entry's meta has `terms_version` (also for sign-ups, which already carried the acceptance). Contract: `gen.mjs` only,
+  then regenerated (377 operations, none added). Every caller of the endpoint now sends the field: api e2e helpers and
+  tests, the phone's live integration tests, the real-stack web e2e and the guide screenshot tool; the mock API refuses
+  without it.
+- **Other ways to get a login (checked):** `tenant:bootstrap` and the operator console create the first Administrator
+  as an invitation, so they now tick the box on the invitation page; a verified sign-up joining or creating an
+  organisation already copied its acceptance (B.121). **Not asked (open question for the founder):** a signed-in person
+  who creates another organisation or joins one that invited them from inside the app (`POST
+  /v1/auth/new-organisation`, the join in the user menu) gets a login without a recorded acceptance (they accepted for
+  their first login if it was made by sign-up or, since now, by invitation); and the App Review demo organisation's
+  reviewer login (our own demo account for Apple and Google, reset by the scheduler), which needs none.
+- **Verification:** api unit tests (mail templates: the line, both links in six languages with and without the prefix,
+  no marker left, escaping, no line without `siteUrl`, a `javascript:` `siteUrl` refused); the new api e2e test in
+  `test/auth/auth-flow.e2e.test.ts` (no field and `false` are `422` at `/accept_terms` and leave the invitation open;
+  `true` records the time and version on the login and the version in the audit entry; the mail carries `siteUrl`);
+  web unit tests (`password-screens.test.tsx`: links, required box, focus, `aria-invalid`, axe; the other invitation
+  tests tick the box); mock Playwright `auth`, `setup-guide`, `organisation-country`, `suspended-organisation`,
+  `a11y-auth`, `plans` (135 of 135); the full api e2e suite on a fresh PostgreSQL 18 (own stack,
+  `E2E_MAX_WORKERS=3`, no S3/ClamAV variants): direct 1398 of 1398; through PgBouncer 1392 passed with 2 timeouts on
+  a machine shared with other runs (`support-isolation` beforeAll, 5 tests not run; one `custody` transfer test), both
+  files passing on a rerun through PgBouncer (48 of 48 with `auth-flow`); api unit 1291, web unit 1684 (one `imports`
+  test timed out under load in the full run and passed alone, 58 of 58); typecheck (api, web, mobile), lint, Prettier,
+  contract regenerated with no difference, `gen-api-md --check`, `gen-dev-docs --check`, UI-API parity, i18n and RTL
+  checks. Not run: the phone's live integration tests and the real-stack web e2e (their request bodies changed only);
+  the guide screenshot of the invitation page (guide 12) was not retaken.
+
+### B.126 The server set-up for Coolify: production compose file, runbook, local test - 2026-12-17 (unreleased, in 0.8.6)
 
 - **Asked** (F-16, plan decisions 32 and 35): the Cloud's server configuration written and tested before the server
   account exists: a production compose file for Coolify, an explained environment list, a runbook, a local test.

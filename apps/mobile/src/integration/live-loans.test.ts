@@ -210,7 +210,12 @@ async function makeFixture() {
     const accepted = await fetch(`${SERVER}/v1/auth/invitations/accept`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token, password, display_name: `Loan Scoped ${run}` }),
+      body: JSON.stringify({
+        token,
+        password,
+        display_name: `Loan Scoped ${run}`,
+        accept_terms: true,
+      }),
     });
     if (accepted.status !== 200) throw new Error(`invitation accept ${accepted.status}`);
     fx.scoped = { email, password };

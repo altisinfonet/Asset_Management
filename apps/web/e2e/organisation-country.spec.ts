@@ -72,6 +72,7 @@ test.describe("the organisation's country and billing details for any country", 
       await page.goto(`/invitation?token=${MOCK_INVITATIONS.owner}`);
       await page.getByLabel(/^Password/).fill('Riverside-owner-2026');
       await page.getByLabel(/^Confirm password/).fill('Riverside-owner-2026');
+      await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
       await page.getByRole('button', { name: 'Create account' }).click();
       await expect(page).toHaveURL(/\/settings\/setup\/?$/);
       const details = page.getByTestId('setup-step-details');

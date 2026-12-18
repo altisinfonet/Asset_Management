@@ -732,6 +732,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           token: mailToken(mail!),
           password: `Pw-${uniq()}-operator-ok`,
           display_name: 'Owner',
+          accept_terms: true,
         });
         expect(accepted.status, accepted.raw).toBe(200);
         owner.csrf = accepted.body.csrf_token;
@@ -796,6 +797,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           token: mailToken(second),
           password: `Pw-${uniq()}-${uniq()}-ok`,
           display_name: 'Owner',
+          accept_terms: true,
         });
         expect(accepted.status, accepted.raw).toBe(200);
         const again = await operator.post(`/v1/operator/organisations/${id}/resend-invitation`);
@@ -913,6 +915,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
           token: mailToken(mail!),
           password,
           display_name: 'Owner',
+          accept_terms: true,
         });
         expect(accept.status, accept.raw).toBe(200);
         accepted.csrf = accept.body.csrf_token;

@@ -59,6 +59,7 @@ export async function createUserWith(
     token: mailToken(mail),
     password,
     display_name: `Scoped ${label}`,
+    accept_terms: true,
   });
   if (res.status !== 200) throw new Error(`accept failed: ${res.status} ${res.raw}`);
   client.csrf = res.body.csrf_token;

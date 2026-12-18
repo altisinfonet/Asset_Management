@@ -454,6 +454,9 @@ export const en = {
     password: 'Password',
     submit: 'Create account',
     nameRequired: 'Enter your name.',
+    /** 0.8.6 (lawyer brief F-6): the required checkbox (its label is `signup.acceptTerms`). */
+    acceptTermsRequired:
+      'Agree to the Terms of Service and the Privacy policy to accept the invitation.',
     expiredTitle: 'This invitation has expired',
     expiredDescription: 'Ask an administrator to send you a new invitation.',
     invalidTitle: 'This invitation is not valid',

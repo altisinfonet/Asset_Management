@@ -90,6 +90,7 @@ describe.skipIf(!dbEnabled)(`mfa policy in /auth/me (${mode})`, () => {
       token: mailToken(mail!),
       password,
       display_name: 'Site Administrator',
+      accept_terms: true,
     });
     expect(accepted.status, accepted.raw).toBe(200);
     siteAdmin.csrf = accepted.body.csrf_token;

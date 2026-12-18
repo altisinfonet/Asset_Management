@@ -15,6 +15,7 @@ const SAMPLE: Record<string, Record<string, unknown>> = {
     inviteeName: 'Bob',
     acceptUrl: 'https://app.example.com/accept?token=T0K3N&x=1',
     expiresAt: '2026-12-01',
+    siteUrl: 'https://site.example.com/',
   },
   'auth.password-reset': { resetUrl: 'https://app.example.com/reset?token=R3S3T', userName: 'Bob' },
   'auth.mfa-enabled': {
@@ -154,6 +155,48 @@ describe('mail templates (M1-PLAT-09)', () => {
     expect(mail.text).toContain('An administrator of Acme deleted your Asset Tracker account');
     expect(mail.text).toContain('ask an administrator of Acme before 2026-12-17');
     expect(mail.html).not.toContain('<a href=');
+  });
+
+  it('0.8.6 (F-6): the invitation links the Terms of Service and the Privacy policy in its language', () => {
+    const data = parseTemplateData('auth.invitation', SAMPLE['auth.invitation']);
+    const en = renderTemplate('auth.invitation', 'en', data);
+    expect(en.text).toContain(
+      'When you accept the invitation, you agree to the Terms of Service (https://site.example.com/terms/) and the Privacy policy (https://site.example.com/privacy/).',
+    );
+    expect(en.html).toContain(
+      '<a href="https://site.example.com/terms/" style="color:#1f4fd8">Terms of Service</a>',
+    );
+    expect(en.html).toContain(
+      '<a href="https://site.example.com/privacy/" style="color:#1f4fd8">Privacy policy</a>',
+    );
+    for (const [locale, prefix] of [
+      ['hi', '/hi'],
+      ['es', '/es'],
+      ['fr', '/fr'],
+      ['de', '/de'],
+      ['ar', '/ar'],
+      ['en-GB', ''],
+    ] as const) {
+      const mail = renderTemplate('auth.invitation', locale, data);
+      expect(mail.text).toContain(`https://site.example.com${prefix}/terms/`);
+      expect(mail.text).toContain(`https://site.example.com${prefix}/privacy/`);
+      expect(mail.html).toContain(`<a href="https://site.example.com${prefix}/terms/"`);
+      expect(mail.text).not.toMatch(/[\uE000-\uE0FF]|\{(terms|privacy)\}/u);
+    }
+    expect(renderTemplate('auth.invitation', 'de', data).html).toContain(
+      '>Nutzungsbedingungen</a>',
+    );
+    // without the website's address (an older queued mail) the line is left out
+    const { siteUrl: _s, ...old } = SAMPLE['auth.invitation']!;
+    const plain = renderTemplate(
+      'auth.invitation',
+      'en',
+      parseTemplateData('auth.invitation', old),
+    );
+    expect(plain.text).not.toContain('Terms of Service');
+    expect(() =>
+      parseTemplateData('auth.invitation', { ...old, siteUrl: 'javascript:alert(1)' }),
+    ).toThrow(/siteUrl/);
   });
 
   it('escapes interpolated values in HTML but not in the text part', () => {

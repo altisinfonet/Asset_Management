@@ -26,6 +26,9 @@ export const TEMPLATE_SCHEMAS = {
     inviteeName: shortText(120).optional(),
     acceptUrl: httpUrl,
     expiresAt: shortText(60).optional(),
+    // 0.8.6 (lawyer brief F-6): the public website (`SITE_URL`), for the links to the Terms of Service and the Privacy
+    // policy accepted with the invitation (in the mail's language, as the sign-up page links them)
+    siteUrl: httpUrl.optional(),
   }),
   'auth.password-reset': z.object({
     userName: shortText(120).optional(),
@@ -151,7 +154,9 @@ type Block =
   // the person's own text (a Contact support message): kept as written, line breaks included
   | { type: 'quote'; text: string }
   | { type: 'list'; items: string[] }
-  | { type: 'button'; label: string; url: string };
+  | { type: 'button'; label: string; url: string }
+  // a note with links in its text (the Terms of Service and the Privacy policy of an invitation, 0.8.6)
+  | { type: 'noteLinks'; parts: Array<string | { label: string; url: string }> };
 
 interface Layout {
   subject: string;
@@ -166,12 +171,48 @@ export interface RenderedEmail {
   locale: string;
 }
 
+/** The website's languages with their own pages (`/<lang>/terms/`), as in the web app's `legalUrl`; English has none. */
+const SITE_PREFIXED = new Set(['hi', 'es', 'fr', 'de', 'ar']);
+
+/**
+ * The Terms of Service or the Privacy policy on the public website in the mail's language when the website has it
+ * (`https://site/terms/`, `https://site/de/terms/`): the same addresses as the web app's sign-up page (0.8.6, F-6).
+ */
+export function legalUrl(page: 'terms' | 'privacy', locale: string, siteUrl: string): string {
+  const lang = locale.split('-')[0]!.toLowerCase();
+  const prefix = SITE_PREFIXED.has(lang) ? `/${lang}` : '';
+  return `${siteUrl.replace(/\/+$/, '')}${prefix}/${page}/`;
+}
+
+/** A translated text with links where it puts `{name}` (the links' places differ between languages). */
+function withLinks(
+  text: (markers: Record<string, string>) => string,
+  links: Record<string, { label: string; url: string }>,
+): Block {
+  const names = Object.keys(links);
+  // private-use characters stand for the links in the translated text, then it is cut around them
+  const markers = Object.fromEntries(names.map((n, i) => [n, String.fromCharCode(0xe000 + i)]));
+  const parts = text(markers)
+    .split(/([\uE000-\uE0FF])/u)
+    .filter((p) => p !== '')
+    .map((p) => {
+      const i = p.length === 1 ? p.charCodeAt(0) - 0xe000 : -1;
+      return i >= 0 && i < names.length ? links[names[i]!]! : p;
+    });
+  return { type: 'noteLinks', parts };
+}
+
 const greeting = (t: Translator, name: string | undefined): Block => ({
   type: 'p',
   text: name ? t('common.greeting.named', { name }) : t('common.greeting'),
 });
 
-function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Translator): Layout {
+function layoutFor(
+  template: TemplateId,
+  data: Record<string, unknown>,
+  t: Translator,
+  locale: string,
+): Layout {
   const product = PRODUCT_NAME;
   const d = data as Record<string, string | number | undefined>;
   switch (template) {
@@ -196,6 +237,20 @@ function layoutFor(template: TemplateId, data: Record<string, unknown>, t: Trans
                   type: 'note',
                   text: t('auth.invitation.expires', { expiresAt: d.expiresAt }),
                 } as Block,
+              ]
+            : []),
+          ...(d.siteUrl
+            ? [
+                withLinks((m) => t('auth.invitation.legal', m), {
+                  terms: {
+                    label: t('auth.invitation.legal.terms'),
+                    url: legalUrl('terms', locale, String(d.siteUrl)),
+                  },
+                  privacy: {
+                    label: t('auth.invitation.legal.privacy'),
+                    url: legalUrl('privacy', locale, String(d.siteUrl)),
+                  },
+                }),
               ]
             : []),
           { type: 'note', text: t('common.ignore') },
@@ -421,7 +476,7 @@ export function renderTemplate(
   if (!isTemplateId(template)) throw new UnknownTemplateError(template);
   const resolved = resolveLocale(locale);
   const t = translator(resolved);
-  const layout = layoutFor(template, data, t);
+  const layout = layoutFor(template, data, t, resolved);
   const footer = t('common.footer', { product: PRODUCT_NAME });
   return {
     subject: layout.subject,
@@ -445,6 +500,11 @@ function toText(layout: Layout, t: Translator, footer: string): string {
         break;
       case 'button':
         parts.push(`${block.label}:\n${block.url}`);
+        break;
+      case 'noteLinks':
+        parts.push(
+          block.parts.map((p) => (typeof p === 'string' ? p : `${p.label} (${p.url})`)).join(''),
+        );
         break;
     }
   }
@@ -476,6 +536,14 @@ function toHtml(layout: Layout, t: Translator, footer: string, locale: string): 
           return `<ul style="margin:0 0 16px;padding-left:20px;line-height:1.6">${block.items
             .map((i) => `<li>${e(i)}</li>`)
             .join('')}</ul>`;
+        case 'noteLinks':
+          return `<p style="margin:0 0 12px;line-height:1.5;color:#555;font-size:13px">${block.parts
+            .map((p) =>
+              typeof p === 'string'
+                ? e(p)
+                : `<a href="${e(p.url)}" style="color:#1f4fd8">${e(p.label)}</a>`,
+            )
+            .join('')}</p>`;
         case 'button':
           return (
             `<p style="margin:24px 0"><a href="${e(block.url)}" style="background:#1f4fd8;color:#ffffff;` +

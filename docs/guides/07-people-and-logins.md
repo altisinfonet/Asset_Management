@@ -35,7 +35,9 @@ already give it access, link it to a person, resend or revoke the invitation.
 
 ![A pending login on the Users tab](img/07-users-pending.png)
 
-Alice follows the link in her mail and chooses a password. Every login automatically gets a person record, so the
+Alice follows the link in her mail, chooses a password and ticks **I agree to the Terms of Service and the Privacy
+policy** (since 0.8.6; the invitation email links both texts too, and the box is required: we keep the date she agreed
+and the version of the texts with her login). Every login automatically gets a person record, so the
 tracker made an **empty** one with her name. **People** now shows two Alices:
 
 ![Two people called Alice Johansen: the real one and the empty record the login came with](img/07-people-two.png)
@@ -140,6 +142,7 @@ roles**.
 | You want to remove a person who has a login                  | A person with a login cannot be archived. Unlink or deactivate the login first.                                        |
 | **Erase** says the person has a login                         | A person with a login is erased by deleting their account: **Settings** > **Users and roles**, **...** > **Delete account**. |
 | **Erase** says a full data export is being made               | Wait until the export on **Settings** > **Data export** has finished, then erase again.                                |
+| Accepting an invitation says "Agree to the Terms of Service and the Privacy policy to accept the invitation." | Read the two texts (the links open them) and tick the box under the password. |
 
 ## Erase a person without a login (their personal data, for good)
 

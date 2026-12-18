@@ -200,6 +200,7 @@ describe('auth API against the mock contract', () => {
       token: MOCK_INVITATIONS.valid,
       password: 'my chosen passphrase',
       display_name: 'Nora New',
+      accept_terms: true,
     });
     expect(accepted.status).toBe('authenticated');
     expect((await authApi.getMe()).user.display_name).toBe('Nora New');

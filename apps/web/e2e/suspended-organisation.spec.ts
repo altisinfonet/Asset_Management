@@ -54,6 +54,7 @@ test.describe('signing in', () => {
     await page.goto(`/invitation?token=${MOCK_INVITATIONS.valid}`);
     await page.getByLabel(/^Password/).fill('a-long-new-password-1');
     await page.getByLabel(/^Confirm password/).fill('a-long-new-password-1');
+    await page.getByRole('checkbox', { name: /^I agree to the Terms of Service/ }).click();
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).not.toHaveURL(/invitation/);
     await expect(page.locator('main#main')).toBeVisible();

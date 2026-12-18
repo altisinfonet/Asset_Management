@@ -175,10 +175,10 @@
                 "accept"
               ]
             },
-            "description": "Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token.",
+            "description": "Consumes the single-use invitation token, activates the account with the chosen password and display name, and signs the user in (cookie + `csrf_token`, same as login, `status` is `authenticated`). If the tenant requires MFA for the role (`InvitationInfo.mfa_enrolment_required`) the new session is *limited* until MFA enrolment is confirmed (`Me.mfa_enrolment_required`). A rejected password does not consume the token. Since 0.8.6 the invitee must agree to the Terms of Service and the Privacy policy (`accept_terms: true`, lawyer brief F-6); the invitation email links both.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"password\": \"correct horse battery staple\",\n  \"display_name\": \"Maria Lopez\"\n}",
+              "raw": "{\n  \"token\": \"tok_from_the_email_link_example_only\",\n  \"password\": \"correct horse battery staple\",\n  \"display_name\": \"Maria Lopez\",\n  \"accept_terms\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"

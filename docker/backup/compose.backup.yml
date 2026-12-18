@@ -59,7 +59,8 @@ services:
   postgres:
     <<: *backup-image
     build:
-      context: ./docker/backup
+      context: .
+      dockerfile: docker/backup/Dockerfile
     # REQUIRED with pgBackRest's asynchronous archiving: its background archiver is detached from archive_command, and
     # without an init process it is re-parented to the postmaster (PID 1), which takes the exit of a child it does not
     # know for a crash and restarts every connection ("untracked child process exited"). tini reaps it instead.

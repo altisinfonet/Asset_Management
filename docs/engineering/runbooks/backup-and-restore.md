@@ -1,7 +1,9 @@
 # Backup and restore
 
-Story M6-MON-03 (never cut); AUDIT B.117; plan decision 35 (PostgreSQL on the Coolify server, backups in Cloudflare
-R2). Targets: **RPO 15 minutes** (at most 15 minutes of finished work lost), **RTO 4 hours** (from "the database is
+Story M6-MON-03 (never cut); AUDIT B.117 and B.128; plan decision 35 (PostgreSQL on the Coolify server, backups in
+Cloudflare R2; confirmed by the founder 2026-12-18). The database is the Coolify resource of
+[`deploy/coolify/database.yml`](../../../deploy/coolify/database.yml) (ED-97); its set-up is
+[deploy-coolify.md](deploy-coolify.md) section 5. Targets: **RPO 15 minutes** (at most 15 minutes of finished work lost), **RTO 4 hours** (from "the database is
 gone" to customers working again). Measured in the drill (section 7): see the table there.
 
 ## 1. The method and why
@@ -37,52 +39,55 @@ no backup can be read; without the master key encrypted columns cannot**).
    lock only if it is longer than 35 days, or pgBackRest cannot expire.
 2. **Secrets:** generate the passphrase once: `openssl rand -base64 48`; store it in the password manager next to the
    master key. Never reuse it elsewhere.
-3. **The database service** uses the image of `docker/backup/Dockerfile` with **`init: true`** (required: pgBackRest's
-   asynchronous archiver must not become a child of the postmaster) and the settings of
-   `docker/backup/compose.backup.yml` (`x-pgbackrest-env` and the `postgres` command: `wal_level=replica`,
-   `archive_mode=on`, `archive_command=pgbackrest --stanza=app archive-push %p`, `archive_timeout=60`), with
-   `BACKUP_S3_ENDPOINT=<account id>.r2.cloudflarestorage.com`, `BACKUP_S3_PORT=443`, `BACKUP_S3_REGION=auto`,
-   `PGBACKREST_REPO1_STORAGE_CA_FILE` **not set**, `BACKUP_S3_KEY` / `_SECRET` / `BACKUP_CIPHER_PASS` from the
-   secrets. The `backup-*` services of that file are the local stand-in for R2 and are not deployed.
-4. **Stanza:** `docker exec -u postgres "$DB" at-stanza-init` (creates the stanza, then `check` archives a WAL file).
-5. **Nightly job** (cron on the host or the platform's scheduled task), e.g. 02:30 IST:
-   `docker exec -u postgres "$DB" at-backup` — full backup, expire, logical dump, metrics, heartbeat ping
-   (`BACKUP_HEARTBEAT_URL`). And every 5 minutes `docker exec -u postgres "$DB" at-backup-metrics` into the textfile
-   directory (`BACKUP_METRICS_FILE`), so the alerts see fresh numbers.
-6. **The first full backup** now: `docker exec -u postgres "$DB" at-backup`; then `pgbackrest info`.
-7. Before the first pilot customer: run the drill (section 7) against the real bucket once.
+3. **The database service** is [`deploy/coolify/database.yml`](../../../deploy/coolify/database.yml): the image of
+   `docker/backup/Dockerfile` with **`init: true`** (required: pgBackRest's asynchronous archiver must not become a
+   child of the postmaster), the pgBackRest settings of `docker/backup/compose.backup.yml` and WAL archiving
+   (`wal_level=replica`, `archive_mode=on`, `archive_command=pgbackrest --stanza=app archive-push %p`,
+   `archive_timeout=60`), run as `postgres` with a read-only root filesystem. Its variables
+   (`deploy/coolify/database.env.example`): `BACKUP_S3_ENDPOINT=<account id>.r2.cloudflarestorage.com`,
+   `BACKUP_S3_PORT=443`, `BACKUP_S3_REGION=auto`, `BACKUP_S3_KEY` / `_SECRET` / `BACKUP_CIPHER_PASS` from the
+   secrets; no CA file (R2's public certificate).
+4. **Stanza:** `docker exec "$DB" at-stanza-init` (creates the stanza, then `check` archives a WAL file). The
+   container's user is `postgres`, so `docker exec` needs no `-u`.
+5. **Scheduled jobs** (Coolify's Scheduled Tasks of the database resource, deploy-coolify.md section 5 step 8): 02:30
+   IST `at-backup` (full backup, expire, logical dump, metrics, heartbeat ping `BACKUP_HEARTBEAT_URL`); 14:30 IST
+   `env LOGICAL_DUMP=off at-backup diff` (a differential, so a restore replays at most half a day of WAL); every
+   5 minutes `at-backup-metrics` into `BACKUP_METRICS_FILE` (the `backup-metrics` volume Grafana Alloy reads), so the
+   alerts see fresh numbers.
+6. **The first full backup** now: `docker exec "$DB" at-backup`; then `docker exec "$DB" pgbackrest info`.
+7. Before the first pilot customer: the restore on the real server (deploy-coolify.md section 12) and the drill
+   (section 7) against the real bucket once.
 
 ## 3. Restore the latest state (the server or its disk is lost)
 
-Everything finished until about a minute before the loss comes back. On the new (or repaired) server, with the same
-image, settings and secrets:
+Everything finished until about a minute before the loss comes back. On the Coolify server (on a new server: first
+deploy-coolify.md sections 3-5, so the database resource exists with the same settings and secrets), as root, in a
+clone of the repository:
 
 ```bash
-# 1. stop everything that writes; the database must not run
-docker stop <api> <worker> <scheduler> <pgbouncer> "$DB"
-# 2. a NEW, empty data volume for the database (keep the old one until the drill-style checks pass, if it exists)
-# 3. restore the files (the volume mounted at /var/lib/postgresql, the database not running)
-docker run --rm -u postgres --env-file <database env> -v <new volume>:/var/lib/postgresql <backup image> at-restore
-# 4. start the database: it fetches and replays the archived WAL, then opens (watch "database system is ready")
-docker start "$DB"; docker logs -f "$DB"
-docker exec "$DB" psql -U postgres -Atc 'select pg_is_in_recovery()'     # f = open for writes
-# 5. checks, then the rest
-docker run --rm <api image> migrate          # must say "no pending migrations" (same release) or apply the new ones
-docker start <pgbouncer> <api> <worker> <scheduler>
-curl -s https://<api>/readyz                 # ready
-docker exec -u postgres "$DB" pgbackrest check   # archiving continues (a new timeline)
-docker exec -u postgres "$DB" at-backup          # a fresh full backup of the new timeline
+# 1. stop everything that writes: Coolify > the app resource > Stop
+# 2. restore: the newest backup plus every archived WAL after it, into the database's volume (the old data directory
+#    is moved aside, never deleted), then the database starts, replays the WAL and opens on a new timeline
+DB=$(docker ps -a --format '{{.Names}}' | grep '^postgres-')
+deploy/coolify/db-restore.sh "$DB"
+# 3. checks, then the app
+docker exec "$DB" psql -d app -Atc 'select pg_is_in_recovery()'   # f = open for writes
+# Coolify > the app resource > Deploy (migrate must say "no pending migrations" for the same release)
+curl -s https://app.<domain>/readyz                                # ready
+docker exec "$DB" pgbackrest check    # archiving continues (a new timeline)
+docker exec "$DB" at-backup           # a fresh full backup of the new timeline
 ```
 
-Then sign in as a test user, open the asset list, and post on the status page.
+Then sign in as a test user, open the asset list, and post on the status page. When everything is checked, remove the
+old data directory the script kept (it prints its name):
+`docker run --rm --volumes-from "$DB" --entrypoint rm "$(docker inspect -f '{{.Config.Image}}' "$DB")" -rf /var/lib/postgresql/18.before-restore-<time>`.
 
 ## 4. Restore to a point in time (bad deploy, a mass delete)
 
 As section 3, with the moment just before the damage (UTC, from the logs, the audit log or GlitchTip):
 
 ```bash
-docker run --rm -u postgres --env-file <database env> -v <new volume>:/var/lib/postgresql <backup image> \
-  at-restore --time '2026-12-16 10:41:59+00'
+deploy/coolify/db-restore.sh "$DB" --time '2026-12-16 10:41:59+00'
 ```
 
 pgBackRest picks the newest backup that ends before that moment and replays WAL up to it, then the server opens on a
@@ -95,8 +100,22 @@ A customer asks for their data as it was at a moment (a deleted register, a wron
 organisation inside the shared database. Instead:
 
 1. Restore that moment to a **side server** (another container and volume, never archiving into the repository:
-   `at-restore --side --time '<moment>'`; its `max_connections` must not be lower than production's, 300). Locally:
-   `docker compose ... --profile side run --rm postgres-side-restore --time '<moment>'` then
+   `at-restore --side --time '<moment>'`; its `max_connections` must not be lower than production's: 120 on the
+   Coolify server, 300 in the drill). On the Coolify server (the image and settings of the database container; the
+   settings file holds secrets, so it is deleted at the end):
+
+   ```bash
+   IMG=$(docker inspect -f '{{.Config.Image}}' "$DB")
+   docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$DB" | grep -v '^$' > /root/db.env && chmod 600 /root/db.env
+   docker volume create at-side
+   docker run --rm -u postgres --env-file /root/db.env -v at-side:/var/lib/postgresql --entrypoint at-restore "$IMG" \
+     --side --time '<moment>'          # without --time: the latest state (the quarterly check)
+   docker run -d --name at-side -u postgres --init --env-file /root/db.env -v at-side:/var/lib/postgresql "$IMG" \
+     postgres -c max_connections=120
+   docker exec at-side psql -d app -Atc 'select pg_is_in_recovery()'   # f once the WAL is replayed
+   ```
+
+   Locally: `docker compose ... --profile side run --rm postgres-side-restore --time '<moment>'` then
    `up -d postgres-side`.
 2. Export that organisation's full data from it with the api image:
    `docker run --rm -e DATABASE_URL=postgres://app_user:<password>@<side server>:5432/app <storage env> <api image> \`
@@ -108,8 +127,9 @@ organisation inside the shared database. Instead:
 3. Send the archive to the organisation's administrator through a time-limited link; they re-import what they need
    with the importers (the `import/` CSVs fit the import wizard). Record the request in the operator audit (a support
    request note).
-4. Delete the side server and its volume (`docker compose ... --profile side rm -sf postgres-side`, remove the volume)
-   and the local archive.
+4. Delete the side server and its volume (on the server: `docker rm -f at-side && docker volume rm at-side && rm
+   /root/db.env`; locally: `docker compose ... --profile side rm -sf postgres-side`, remove the volume) and the local
+   archive.
 
 ## 6. The logical dump (second line)
 
@@ -117,9 +137,9 @@ organisation inside the shared database. Instead:
 Use it if the pgBackRest repository is unreadable:
 
 ```bash
-docker exec -u postgres "$DB" at-dump list
-docker exec -u postgres "$DB" at-dump fetch logical/app-20261216T210000Z.dump.enc /var/lib/pgbackrest/app.dump
-docker exec -u postgres "$DB" createdb restored && docker exec -u postgres "$DB" pg_restore -d restored /var/lib/pgbackrest/app.dump
+docker exec "$DB" at-dump list
+docker exec "$DB" at-dump fetch logical/app-20261216T210000Z.dump.enc /var/lib/pgbackrest/app.dump
+docker exec "$DB" createdb restored && docker exec "$DB" pg_restore -d restored /var/lib/pgbackrest/app.dump
 ```
 
 Roles are not in a pg_dump: on a new server run `docker/postgres/init/01-roles.sql` with the real passwords first.
@@ -169,6 +189,13 @@ tables compared; result PASS):
 The data lost in a disaster is at most `archive_timeout` (60 s) plus the upload, so under 2 minutes; the 48.5 s
 above is one sample of it.
 
+**Measured 2026-12-18 with the Coolify files** (`deploy/coolify/local-test.sh`, AUDIT B.128: the production
+`database.yml` with its read-only container, MinIO over HTTPS for R2, the whole app; a small database after two
+sign-ups, 22 MB): full backup with the logical dump 3.4 s; the last change's WAL in the bucket 0.7 s after a switch;
+the database's volume **deleted**, then `db-restore.sh` into a new volume: files 10.1 s, WAL replay until open for
+writes 6.3 s, 19.2 s for the database, **50.2 s from the deleted volume to the app answering `/readyz`** through the
+proxy, the change made after the backup still there.
+
 On a real server the restore time grows with the database size and R2's bandwidth (a restore reads the newest full
 backup plus the WAL since it): at 1 GB expect a few minutes, at 50 GB about half an hour; the WAL replay is bounded by
 one day of changes because a full backup runs every night. Both stay far inside the 4-hour RTO; re-measure in every
@@ -181,9 +208,10 @@ Every quarter (January, April, July, October) and before the first pilot custome
 
 - [ ] `pgbackrest info` on production: a full backup from last night; the oldest backup at least 35 days back (once
       the service is that old); `at-backup-metrics` fresh in Grafana; the Better Stack heartbeat green.
-- [ ] `docker exec -u postgres "$DB" pgbackrest verify` on production: no errors.
+- [ ] `docker exec "$DB" pgbackrest verify` on production: no errors.
 - [ ] Run `scripts/backup/restore-drill.sh` on the current `main`: PASS; note the timings.
-- [ ] Restore **production's** latest backup to a side server (section 5 step 1, `--side`, no `--time`), then:
+- [ ] Restore **production's** latest backup to a side server on the Coolify server (section 5 step 1, `--side`,
+      no `--time`), then:
       row counts of the largest tables against production (`select count(*) from app.asset` ...), `migrate` says no
       pending migrations, the api image against it answers `/readyz` ready. Time it: that is the real RTO.
 - [ ] Restore one point in time of production to the side server and export one test organisation with

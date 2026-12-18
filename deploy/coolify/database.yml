@@ -1,0 +1,154 @@
+# The Cloud's PostgreSQL ON THE COOLIFY SERVER (founder 2026-12-18; plan decision 35 as amended 2026-12-10; ED-97).
+# Its OWN Coolify resource (Docker Compose build pack, this file), next to the application's
+# deploy/coolify/docker-compose.yml, so that deploying the app never restarts or rebuilds the database. Runbook:
+# docs/engineering/runbooks/deploy-coolify.md section 5; every setting: deploy/coolify/database.env.example.
+#
+#   postgres   PostgreSQL 18 with pgBackRest (docker/backup/Dockerfile: the pinned postgres:18 image of the whole
+#              repository plus pgBackRest 2.60.1): continuous WAL archiving and scheduled full/differential backups to
+#              a Cloudflare R2 bucket of its own, encrypted before upload, plus the nightly logical dump
+#              (docs/engineering/runbooks/backup-and-restore.md). The five application roles are made on the first
+#              start (at-roles, docker/postgres/init/01-roles.sql).
+#
+# The app reaches it over Coolify's predefined Docker network (both resources: "Connect to predefined network"), as
+# POSTGRES_HOST=postgres-<this resource's id>. No port is published; only the five application roles may connect over
+# the network (docker/backup/pg_hba.conf); the superuser only through `docker exec`.
+# Backups run as Coolify "Scheduled Tasks" of this resource (runbook section 5): at-backup (nightly full and logical
+# dump), at-backup diff (midday), at-backup-metrics (every 5 minutes).
+#
+# Moving to a managed PostgreSQL later: point the app's POSTGRES_HOST at it (runbook, "Later: moving to a managed
+# database"); this resource is then stopped and, after the move is verified, deleted.
+name: assettracker-db
+
+services:
+  postgres:
+    image: ${IMAGE_NAMESPACE:-assettracker}/postgres:${DB_IMAGE_TAG:-18}
+    build:
+      context: ../..
+      dockerfile: docker/backup/Dockerfile
+    # REQUIRED with pgBackRest's asynchronous archiving (B.117): tini reaps its detached archiver, which the postmaster
+    # would otherwise take for a crashed child and restart every connection.
+    init: true
+    # Locked down as far as PostgreSQL allows (AUDIT B.119): the image's own `postgres` user from the start (no root,
+    # so no capability is needed: the named volumes take the image's ownership), a read-only root filesystem, no
+    # privilege gain. Writable: the data volume, pgBackRest's spool and work volumes, the metrics volume, and RAM disks
+    # for the socket directory and /tmp (pgBackRest's lock files).
+    user: postgres
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/postgresql:size=1m,uid=999,gid=999,mode=2775
+    # Parallel queries share memory through /dev/shm (Docker's 64 MB default ran out at 50,000 assets, AUDIT B.76).
+    shm_size: 512mb
+    restart: unless-stopped
+    # The image's STOPSIGNAL is SIGINT (fast shutdown); give it time to finish a checkpoint.
+    stop_grace_period: 120s
+    # Settings for sharing the server (capacity.md section 6; the defaults fit 4 vCPU / 8 GB, the values for
+    # 8 vCPU / 16 GB are in database.env.example). WAL archiving to the bucket: archive_timeout=60 closes a WAL file at
+    # least every minute, so finished work reaches the bucket within about a minute (RPO 15 minutes).
+    command:
+      - postgres
+      - -c
+      - hba_file=/usr/local/share/assettracker/pg_hba.conf
+      - -c
+      - listen_addresses=*
+      - -c
+      - ssl=off
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-120}
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-512MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1536MB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-8MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-128MB}
+      - -c
+      - max_parallel_workers_per_gather=${PG_MAX_PARALLEL_WORKERS_PER_GATHER:-1}
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - max_wal_size=${PG_MAX_WAL_SIZE:-2GB}
+      - -c
+      - min_wal_size=256MB
+      - -c
+      - wal_compression=zstd
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=app archive-push %p
+      - -c
+      - archive_timeout=60
+    environment:
+      POSTGRES_USER: postgres
+      # Set at the first start, but never usable over the network (pg_hba.conf): kept for a later change of mind.
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?generate with openssl rand -hex 24}
+      # pg_hba.conf allows the application roles on `app` only
+      POSTGRES_DB: app
+      # The five roles of docker/postgres/init/01-roles.sql: the SAME values as the app resource (Coolify's shared
+      # variables). Made on the first start; after a change run `docker exec <this container> at-roles`.
+      APP_OWNER_PASSWORD: ${APP_OWNER_PASSWORD:?generate with openssl rand -hex 24}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?generate with openssl rand -hex 24}
+      APP_OPERATOR_PASSWORD: ${APP_OPERATOR_PASSWORD:?generate with openssl rand -hex 24}
+      APP_IDENTITY_PASSWORD: ${APP_IDENTITY_PASSWORD:?generate with openssl rand -hex 24}
+      APP_RETENTION_PASSWORD: ${APP_RETENTION_PASSWORD:?generate with openssl rand -hex 24}
+      # pgBackRest (docker/backup/compose.backup.yml, B.117): the repository is the backup bucket in R2.
+      PGBACKREST_STANZA: app
+      PGBACKREST_PG1_PATH: /var/lib/postgresql/18/docker
+      PGBACKREST_REPO1_TYPE: s3
+      PGBACKREST_REPO1_PATH: /pgbackrest
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-assettracker-db-backups}
+      PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?<account id>.r2.cloudflarestorage.com}
+      PGBACKREST_REPO1_STORAGE_PORT: ${BACKUP_S3_PORT:-443}
+      PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:-auto}
+      PGBACKREST_REPO1_S3_URI_STYLE: path
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_KEY:?the backup bucket's R2 access key id}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_KEY_SECRET:?the backup bucket's R2 secret}
+      # Encrypted before upload; lose the passphrase and every backup is lost (password manager, next to the master key)
+      PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+      PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:?generate with openssl rand -base64 48}
+      PGBACKREST_REPO1_RETENTION_FULL_TYPE: time
+      PGBACKREST_REPO1_RETENTION_FULL: ${BACKUP_RETENTION_DAYS:-35}
+      PGBACKREST_REPO1_BUNDLE: 'y'
+      PGBACKREST_REPO1_BLOCK: 'y'
+      PGBACKREST_COMPRESS_TYPE: zst
+      PGBACKREST_PROCESS_MAX: ${BACKUP_PROCESS_MAX:-2}
+      PGBACKREST_ARCHIVE_ASYNC: 'y'
+      PGBACKREST_SPOOL_PATH: /var/spool/pgbackrest
+      PGBACKREST_ARCHIVE_TIMEOUT: '120'
+      PGBACKREST_START_FAST: 'y'
+      PGBACKREST_LOG_LEVEL_CONSOLE: info
+      PGBACKREST_LOG_LEVEL_FILE: 'off'
+      # The nightly job's heartbeat (Better Stack; empty = off) and the metrics file Grafana Alloy reads (monitoring.md)
+      BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      BACKUP_METRICS_FILE: /var/lib/pgbackrest-metrics/assettracker-backup.prom
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - pgbackrest-spool:/var/spool/pgbackrest
+      # the logical dump's temporary file (as large as the compressed database)
+      - pgbackrest-work:/var/lib/pgbackrest
+      - backup-metrics:/var/lib/pgbackrest-metrics
+    healthcheck:
+      # over TCP: the first start's set-up server listens on the socket only, then restarts
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -p 5432 -U postgres -d app']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: '${PG_CPUS:-3}', memory: '${PG_MEMORY:-1792M}' }
+
+volumes:
+  pgdata:
+  pgbackrest-spool:
+  pgbackrest-work:
+  backup-metrics:

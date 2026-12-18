@@ -1,9 +1,14 @@
 # syntax=docker/dockerfile:1.7
 # PostgreSQL with pgBackRest (M6-MON-03, AUDIT B.117): the database server of the Cloud with continuous WAL archiving
 # and nightly full backups to S3-compatible object storage (Cloudflare R2 in production, MinIO locally), encrypted
-# by pgBackRest before upload. One image for the server, the restore and the drill:
+# by pgBackRest before upload. One image for the server, the restore and the drill. Built from the REPOSITORY ROOT (it
+# also takes the roles script of docker/postgres/init):
 #
-#   docker build -t assettracker-postgres-backup:18 docker/backup
+#   docker build -f docker/backup/Dockerfile -t assettracker-postgres-backup:18 .
+#
+# The Cloud's database on the Coolify server (ED-97, deploy/coolify/database.yml) is this image with the settings of
+# that file: its own client authentication (pg_hba.conf below), the application roles made on the first start
+# (at-roles), running as `postgres`, read-only.
 #
 # Same base as docker-compose.yml's `postgres` (the official postgres:18 image, pinned by digest, built 2026-11-12:
 # PostgreSQL 18.7 on Debian 13 "trixie"). pgBackRest comes from the PostgreSQL project's own apt repository (PGDG),
@@ -22,8 +27,15 @@ RUN apt-get update \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /var/log/apt /var/log/dpkg.log \
     && install -d -o postgres -g postgres -m 0750 /var/log/pgbackrest /var/spool/pgbackrest /var/lib/pgbackrest \
+    && install -d -o postgres -g postgres -m 0755 /var/lib/pgbackrest-metrics \
+    && install -d -m 0755 /usr/local/share/assettracker \
     && rm -f /etc/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
 
 # Every pgBackRest setting comes from PGBACKREST_* environment variables (docker/backup/compose.backup.yml), never
 # from a file in the image: the repository key and the encryption passphrase are secrets of the environment.
-COPY --chmod=0755 bin/ /usr/local/bin/
+COPY --chmod=0755 docker/backup/bin/ /usr/local/bin/
+# The application roles (the same script as development and CI) and the Cloud database's client authentication. The
+# init script runs `at-roles` on the first start of an empty data directory when the APP_*_PASSWORD variables are set
+# (the Cloud); a development stack mounts its own docker-entrypoint-initdb.d over it.
+COPY --chmod=0644 docker/postgres/init/01-roles.sql docker/backup/pg_hba.conf /usr/local/share/assettracker/
+COPY --chmod=0755 docker/backup/initdb/ /docker-entrypoint-initdb.d/

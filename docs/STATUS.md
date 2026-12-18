@@ -1143,8 +1143,24 @@ external pen test wait on the founder.
 - **Tested:** locally, the whole file with stand-ins (PostgreSQL, MinIO, Mailpit, Traefik) and fake domains: health,
   readiness, the three sites' headers and CSP, a full sign-up through the app's address, the containers non-root and
   read-only (AUDIT B.126).
-- **Founder:** the server, the managed database, R2, the SMTP provider and the domain (FOUNDER-TODO "Set up the Cloud
-  server"); then the first deploy together.
+- **Founder:** the server, R2, the SMTP provider and the domain (FOUNDER-TODO "Set up the Cloud server"); then the
+  first deploy together.
+
+### Unreleased (in 0.8.6) — the database on the Coolify server 🟡 (2026-12-18)
+
+- **Decided** (founder 2026-12-18): "Database: on the server itself for now; we will think later about a managed
+  database." ED-97 amended, AUDIT B.128. Branch `coolify-db`.
+- **Built:** `deploy/coolify/database.yml`, the database as its own Coolify resource (PostgreSQL 18 with pgBackRest,
+  read-only, as `postgres`, only the five application roles over the network, roles made on the first start, WAL to R2
+  every minute, nightly full backup and logical dump, midday differential as Coolify scheduled tasks);
+  `deploy/coolify/db-restore.sh` (the server's restore, timed); the runbook's server size (8 vCPU / 16 GB / 320 GB
+  recommended), section 5 (the database), section 12 (restore and what to watch), section 16 (a managed database
+  later).
+- **Tested:** locally with the production database file itself: a full backup, the database's volume deleted,
+  `db-restore.sh` into a new volume: the database back in 19.2 s, the app answering in 50.2 s, the change made after
+  the backup still there (only the WAL had it), `smoke.sh` passing before and after (AUDIT B.128).
+- **Founder:** the 8 vCPU / 16 GB server and the second R2 bucket for the backups (FOUNDER-TODO); then the first
+  deploy and the timed restore on the real server before the first pilot customer.
 
 ### 0.8.5 — privacy fixes: retention periods, Terms acceptance, erasure from the web app, the New sign-in email 🟡 (2026-12-17)
 
@@ -1442,8 +1458,9 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
       instead of Sentry. Still needed: the server in India, the R2 account and buckets, the domain. The web export's
       build sets `NEXT_PUBLIC_SITE_URL` (the public website, for the Help page's guide links; since 0.6.8).
       **2026-12-17 (ED-97):** the server's configuration, runbook and smoke check are ready
-      ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md)); the file works with a managed PostgreSQL (the
-      FOUNDER-TODO choice) or one on the server (decision 35 as amended): which one is the founder's call.
+      ([deploy-coolify.md](engineering/runbooks/deploy-coolify.md)). **2026-12-18 (founder):** the database on the
+      server itself (its own Coolify resource with pgBackRest to R2, B.128); recommended server 8 vCPU / 16 GB / 320 GB;
+      a managed database later (runbook section 16).
 - [ ] Store builds: a free Expo account for the builds (recommended), or builds without Expo (Android on any machine,
       iPhone on a Mac or GitHub's macOS runners, signing keys kept by us).
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared

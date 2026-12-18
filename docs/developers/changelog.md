@@ -22,7 +22,8 @@ release on; earlier entries are listed for completeness.
   web app's invitation page is the usual caller; a script or test that accepts invitations must send the field.
 - **Changed (mail):** the `auth.invitation` email links the Terms of Service and the Privacy policy on the website.
 - **Hosting:** the Cloud's server set-up (ED-97) serves the API on `https://app.<domain>/v1`; `/healthz` and
-  `/readyz` answer on the same address for uptime checks.
+  `/readyz` answer on the same address for uptime checks. The database runs on the same server (decided 2026-12-18);
+  nothing changes for API clients.
 - **Added:** `Location.is_main_site` (boolean, default `false`): the organisation's main site (head office), at most one
   location of an organisation and never an archived one. Writable on `POST /v1/locations` and `PATCH
   /v1/locations/{id}`: `true` moves the mark from the previous main site (that location is updated too: new version,

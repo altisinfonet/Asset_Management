@@ -180,32 +180,34 @@ The lawyer and the pictures take the longest.
       the grievance contact, how long data is kept. The facts are in
       [docs/legal/data-inventory.md](legal/data-inventory.md) and
       [docs/legal/incident-response.md](legal/incident-response.md).
-- [ ] **Choose the cloud set-up** (F-16), discussed 2026-12-09:
-  - beta: **Coolify** on one server in India (e.g. a Hostinger or DigitalOcean VPS) **plus a managed PostgreSQL**
-    (backups, restore to any minute), S3-style storage and an email-sending service: about $80-180 a month; or
-  - beta on **AWS Mumbai** fully managed: about $250-400 a month (my first choice if the budget allows).
-  - For the paid launch (M6): one proper cloud provider with a managed database with a standby (AWS, or DigitalOcean
-    to save money). The app code is the same either way.
+- [x] **Choose the cloud set-up** (F-16), discussed 2026-12-09. **Decided:** Coolify on one server in India
+      (decision 35, 2026-12-10) with **PostgreSQL on the server itself** (founder 2026-12-18: "on the server itself for
+      now; we will think later about a managed database"; ED-97). A managed database with a standby stays the later
+      option for the paid launch (runbook section 16); the app code is the same either way.
 - [ ] **Set up the Cloud server** (F-16, ED-97): the configuration is ready and tested on my machine; these are the
       things only you can buy or create. The full steps, with every click, are in
       [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md). In order:
-  1. **Confirm the database choice**: a **managed PostgreSQL** (my recommendation, and what this list assumes; the
-     provider does the backups and restores) or PostgreSQL **on the server** (decision 35 as amended on 2026-12-10;
-     then we run the backups ourselves with pgBackRest). Tell me which.
+  1. ~~Confirm the database choice~~ **Decided 2026-12-18: PostgreSQL on the server itself** (ED-97). **No managed
+     database to buy**: the database runs as its own Coolify resource on the same server, and we run its backups with
+     pgBackRest to R2 (runbook section 5). A managed database is "later" (runbook section 16).
   2. **The domain** (decision 32; printed on every label, so final) with its DNS at Cloudflare (free plan).
-  3. **A server in India**: 4 vCPU / 8 GB / 160 GB SSD, Ubuntu 24.04, about $48 a month (e.g. DigitalOcean
-     Bangalore). Turn on its private network and weekly backups. Add my SSH key if you want me to do the set-up with
-     you.
-  4. **A managed PostgreSQL 18** at the same provider and region, at least 2 vCPU / 4 GB (about $60 a month at
-     DigitalOcean), connections allowed from the server only, point-in-time restore on.
-  5. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free), create the bucket `assettracker-files`
-     and an API token for that bucket only (runbook section 6).
+  3. **A server in India**: **8 vCPU / 16 GB / 320 GB SSD**, Ubuntu 24.04, about $96 a month (e.g. DigitalOcean
+     Bangalore), because the database now shares it (runbook section 3 has the numbers; that is still less than the
+     earlier $48 server plus a $60 managed database). The smallest that works is 4 vCPU / 8 GB / 160 GB (about $48)
+     only with GlitchTip outside (glitchtip.com) and a swap file: tight. Turn on its weekly backups. Add my SSH key if
+     you want me to do the set-up with you.
+  4. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free) and create **two buckets**, each with an
+     API token for that bucket only: `assettracker-files` (runbook section 6) and **`assettracker-db-backups`** for the
+     database backups (section 5 step 1, with a lifecycle rule deleting `logical/` after 35 days).
+  5. **Two more secrets** in the password manager: the database superuser password and the **backup passphrase**
+     (`openssl rand -base64 48`; without it no backup can be read: keep it next to the master key).
   6. **An e-mail sending service** (Amazon SES, Postmark or Brevo) with the domain's SPF, DKIM and DMARC records, and
      its SMTP user and password.
   7. **A password manager** (Bitwarden or 1Password) for the passwords and the master key the runbook tells you to
      generate. Never send them to me in chat: paste them into Coolify yourself.
-  8. Then **install Coolify** (one command, runbook section 4) and we do the first deploy together (runbook sections
-     8 and 9), then the checks (section 13).
+  8. Then **install Coolify** (one command, runbook section 4) and we do the first deploy together: the database
+     (runbook section 5), then the app (sections 8 and 9), then the checks (section 13) and, before the first pilot
+     customer, a timed restore of the database on the real server (section 12).
 - [ ] **Cloud account** in an India region (F-16): MFA, billing alarms, a budget. On AWS: create it on the **Paid** plan
       (new accounts get up to $200 in credits) and apply for **AWS Activate Founders** ($1,000, up to $5,000) with a
       business email on your own domain and a company website.
@@ -483,6 +485,6 @@ The lawyer and the pictures take the longest.
 | npm organisation (public packages) | Free | At launch |
 | Domain and business email | Domain and mail provider prices | Before the store accounts |
 | Lawyer | Their fee | Start during M3 |
-| Cloud (beta) | about $80-180 a month (Coolify + managed database) or $250-400 (AWS); AWS credits can cover months | Before the Cloud beta (M4) |
+| Cloud (beta) | about $110-120 a month: the 8 vCPU / 16 GB server (about $96) plus R2, e-mail and the domain (database on the server, decided 2026-12-18) | Before the Cloud beta (M4) |
 | Email sending, monitoring, insurance | Usage-based / quotes | Before the Cloud beta (M4) |
 | Penetration test, SOC 2 auditor, SSO vendor | Quotes | M5-M6 |

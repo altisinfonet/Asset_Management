@@ -55,8 +55,9 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
       Cashfree and Paddle sandboxes when you have them): open Settings > Plan and billing, start a payment, press F12
       and look at the Console for a red "Content Security Policy" message. Send me any you see (the blocked address is
       in the message); I add that address.
-- [ ] **Decide the Cloud web edge** (ED-92, decision 2): the new production web image (`web-static`, Node, all
-      headers built in) behind Coolify, or Caddy with the header in ADR 0002. I recommend the image.
+- [x] **Decide the Cloud web edge** (ED-92, decision 2): the new production web image (`web-static`, Node, all
+      headers built in) behind Coolify, or Caddy with the header in ADR 0002. I recommend the image. **Taken as
+      recommended (2026-12-17, ED-97):** the Coolify set-up uses the image for the app, the website and the docs.
 
 **Left over from M2** (when you have the hardware and real files; F-02, F-09):
 
@@ -185,6 +186,26 @@ The lawyer and the pictures take the longest.
   - beta on **AWS Mumbai** fully managed: about $250-400 a month (my first choice if the budget allows).
   - For the paid launch (M6): one proper cloud provider with a managed database with a standby (AWS, or DigitalOcean
     to save money). The app code is the same either way.
+- [ ] **Set up the Cloud server** (F-16, ED-97): the configuration is ready and tested on my machine; these are the
+      things only you can buy or create. The full steps, with every click, are in
+      [engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md). In order:
+  1. **Confirm the database choice**: a **managed PostgreSQL** (my recommendation, and what this list assumes; the
+     provider does the backups and restores) or PostgreSQL **on the server** (decision 35 as amended on 2026-12-10;
+     then we run the backups ourselves with pgBackRest). Tell me which.
+  2. **The domain** (decision 32; printed on every label, so final) with its DNS at Cloudflare (free plan).
+  3. **A server in India**: 4 vCPU / 8 GB / 160 GB SSD, Ubuntu 24.04, about $48 a month (e.g. DigitalOcean
+     Bangalore). Turn on its private network and weekly backups. Add my SSH key if you want me to do the set-up with
+     you.
+  4. **A managed PostgreSQL 18** at the same provider and region, at least 2 vCPU / 4 GB (about $60 a month at
+     DigitalOcean), connections allowed from the server only, point-in-time restore on.
+  5. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free), create the bucket `assettracker-files`
+     and an API token for that bucket only (runbook section 6).
+  6. **An e-mail sending service** (Amazon SES, Postmark or Brevo) with the domain's SPF, DKIM and DMARC records, and
+     its SMTP user and password.
+  7. **A password manager** (Bitwarden or 1Password) for the passwords and the master key the runbook tells you to
+     generate. Never send them to me in chat: paste them into Coolify yourself.
+  8. Then **install Coolify** (one command, runbook section 4) and we do the first deploy together (runbook sections
+     8 and 9), then the checks (section 13).
 - [ ] **Cloud account** in an India region (F-16): MFA, billing alarms, a budget. On AWS: create it on the **Paid** plan
       (new accounts get up to $200 in credits) and apply for **AWS Activate Founders** ($1,000, up to $5,000) with a
       business email on your own domain and a company website.

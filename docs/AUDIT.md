@@ -6606,6 +6606,47 @@ section 6b (DIO-01..07).
   regenerated (370 operations), UI-API parity, i18n and RTL checks; web unit tests and the mock Playwright
   `e2e/operator-usage.spec.ts` with axe in light and dark.
 
+### B.126 The server set-up for Coolify: production compose file, runbook, local test - 2026-12-17 (unreleased, in 0.8.6)
+
+(B.125 is left for a parallel branch.)
+
+- **Asked** (F-16, plan decisions 32 and 35): the Cloud's server configuration written and tested before the server
+  account exists: a production compose file for Coolify, an explained environment list, a runbook, a local test.
+  Decisions in ED-97.
+- **Built:** `deploy/coolify/docker-compose.yml` (pgbouncer with its config written from the environment, clamav,
+  one-shot migrate, api, worker, scheduler, web, site, docs; Traefik labels for `app.<domain>` with `/v1`, `/healthz`,
+  `/readyz` to the api and HSTS on the API, `<domain>`, `docs.<domain>`, HTTP to HTTPS; required variables with
+  `${VAR:?}`; no published port; locked-down containers; resource limits for 4 vCPU / 8 GB; the master key a file on
+  the server); `deploy/coolify/.env.example` (checked against `apps/api/src/config/env.ts`: every variable the
+  production roles require, `DATABASE_URL`, `IDENTITY_DATABASE_URL`, `MIGRATOR_DATABASE_URL`,
+  `MAINTENANCE_DATABASE_URL`, the master key, is built by the file); `apps/site/Dockerfile`, `apps/docs/Dockerfile`;
+  the web image's `NEXT_PUBLIC_*` build arguments; `.dockerignore` lets `docs/guides` and `docs/developers` into the
+  build context; `deploy/coolify/compose.local.yml`, `local-test.sh`, `smoke.sh`; the runbook
+  `docs/engineering/runbooks/deploy-coolify.md`.
+- **Found while testing:** compose secrets made from a variable (`secrets: x: environment:`) fail on read-only
+  containers ("cannot create secret ... in read-only service migrate: `file` is the sole supported option"): the master
+  key became a host file, the bucket's secret an ordinary variable. The CLI's `operator:create` needs
+  `MIGRATOR_DATABASE_URL`: the scheduler gets it (the same owner connection it already has).
+- **Verification (local, Docker Desktop, compose 2.40):** `local-test.sh`: `docker compose config` of the production
+  file valid, no port published, five Traefik routers; the four images built; the stack up with PostgreSQL 18 (roles
+  by `01-roles.sql` with generated passwords), MinIO, Mailpit and Traefik v3.5.3; all 8 of our containers non-root
+  (`node`, PgBouncer `postgres`), read-only, `CapDrop [ALL]`, `no-new-privileges`; api, worker, scheduler, pgbouncer,
+  web, site, docs and clamav healthy, migrate exit 0, the api cannot write its root filesystem; `smoke.sh` through
+  Traefik with `curl --resolve` (no hosts file): `/v1/health` and `/readyz` 200, HSTS on the API, `/metrics` not
+  public, `/login/` with `default-src 'none'`, the page's script hashes, HSTS, X-Frame-Options and nosniff, a QR
+  address 200, HTTP 301 to HTTPS, the website's and the docs' CSP and HSTS, the price list's CORS to the website, the
+  Pagefind index and the contract naming `https://app.at.test`, and a full self-service sign-up (form token, 202, the
+  mail through the worker and SMTP, verify, password, organisation 201, `__Host-at_session`, `/v1/auth/me` 200): all
+  passed. By hand: a failed sign-in with a forged `X-Forwarded-For: 6.6.6.6` was recorded with the real peer address
+  (Traefik drops an untrusted header; `TRUST_PROXY=1` is right); `operator:create` and `operator:list` in the scheduler
+  container; the api's `/status` all `ok` (database, sign-in database, jobs, storage, mail); memory in use well under
+  every limit (api 328 MB, worker 243 MB, scheduler 288 MB, clamav 1.0 GB); a redeploy of migrate, api, worker,
+  scheduler and web took 19 s with about 12 s of `404`/`502` on `/v1/health`.
+- **Not verifiable without the real server:** Coolify's own handling of the labels, the file mount and the exited
+  one-shot `migrate`; Let's Encrypt certificates (locally Traefik's default certificate, with "nonexistent certificate
+  resolver" logged and routing unaffected); the managed database's permissions for `01-roles.sql` and TLS to it; R2's
+  CORS rule and signed links; resource limits under real load.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -6620,6 +6661,7 @@ section 6b (DIO-01..07).
 | Security review deferrals SR-12, SR-13 and founder items SR-14, SR-15, SR-17 (B.62; SR-16 done in B.119) | Low; listed with reasons in security-review-2026-12.md (section 4 "Re-walk 2026-12-17" lists every ASVS L2 gap with its owner) | Founder 👤 / M6-SEC |
 | The operator console is served from the customers' web app origin (B.109): a script injected into the web app could act in an operator's browser; a separate origin (its own host and cookies) would isolate it. The web CSP's `script-src` (SR-16, B.119) now blocks injected scripts, which lowers the risk | Medium-term defence in depth for the console; a larger change (hosting, cookies, CORS) | Founder 👤 (decision), then M6-SEC |
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
+| The Coolify set-up (B.126) tested only on one machine with stand-ins: Coolify itself, Let's Encrypt, the managed database's permissions and R2 not yet exercised | The first deploy may need small fixes | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy and smoke.sh against the real addresses |
 | **External penetration test** before the Cloud launch                                                    | Independent test of a multi-tenant internet-facing service            | M6-SEC-02; vendor to be booked at the start of M5 (F-21); no open cross-tenant finding allowed at launch |
 | DAST covers the local stack only; ZAP's API scan reaches operations with an `{id}` only with made-up ids (400/404), so their active tests stop at validation (B.119) | Depth of the dynamic scan | M6-SEC-03: against staging with seeded ids once staging exists (M6-INF-03); the pen test (M6-SEC-02) |
 | The payment providers' real checkouts not yet opened under the enforcing CSP (stand-ins from their hosts only, B.119) | A provider host missing from the policy would block a payment | Founder 👤 (FOUNDER-TODO), then Claude adds the host |

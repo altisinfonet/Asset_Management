@@ -10,6 +10,7 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 | [database-full-or-slow.md](database-full-or-slow.md) | `ApiLatencyP95*`, `DbConnectionsSaturated`, `DbPoolWaiting`, `DiskFillingUp`, `DiskAlmostFull` |
 | [queue-backed-up.md](queue-backed-up.md) | `WorkerDown`, `SchedulerDown`, `WorkerNotProcessing`, `QueueBackedUp*`, `JobsFailing`, `OutboxDeadLettered` |
 | [backup-failed.md](backup-failed.md) | `WalArchivingStalled`, `WalArchiveFailing`, `BackupTooOld`, `BackupRunFailed`, `LogicalDumpFailed`, `BackupMetricsMissing`, a missed Better Stack backup heartbeat |
+| [deploy-coolify.md](deploy-coolify.md) | Setting up the server (Coolify, the managed database and its roles, R2, DNS), deploys, rollback, the checks after a deploy (ED-97) |
 | [backup-and-restore.md](backup-and-restore.md) | Restoring the database (latest, a point in time, one organisation), the quarterly drill |
 | [tenant-data-leak.md](tenant-data-leak.md) | A report or a sign that one organisation saw another's data (escalation) |
 | [payment-webhooks-failing.md](payment-webhooks-failing.md) | `PaymentWebhooksFailing`, a customer paid but the plan did not change |

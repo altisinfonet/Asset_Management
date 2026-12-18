@@ -14,6 +14,9 @@
 docs
 !docs/design/tokens.json
 !docs/engineering/openapi.yaml
+# the website's help pages and the docs site's content (apps/site/Dockerfile, apps/docs/Dockerfile)
+!docs/guides
+!docs/developers
 research
 asset_management_systems.md
 docker-compose*.yml

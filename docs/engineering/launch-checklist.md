@@ -27,14 +27,14 @@ Legend: ✅ done · 🟡 in progress or partly done · ⬜ not started · 👤 n
 | S3 | Real payment checkouts open under the security policy (no CSP errors in the console) | ⬜ 👤 | FOUNDER-TODO |
 | S4 | Isolation suite run against the real servers through the production PgBouncer (M6-SEC-01) | ⬜ needs the server | backlog |
 | S5 | External penetration test: booked, run on staging, every critical/high finding fixed and retested, **zero open cross-tenant finding** (M6-SEC-02) | ⬜ 👤 vendor | FOUNDER-TODO F-21 |
-| S6 | Secrets only in the server's secret store; no development defaults (M4-CLD-01) | ⬜ needs the server | backlog |
-| S7 | HTTPS everywhere with HSTS on the final domain | ⬜ needs the domain | ADR 0002 |
+| S6 | Secrets only in the server's secret store; no development defaults (M4-CLD-01) | 🟡 the production file has no secret and no development default (`NODE_ENV=production`, secure cookies, no demo seed, `TRUST_PROXY=1`); secrets in Coolify's locked variables (B.126); needs the server | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) |
+| S7 | HTTPS everywhere with HSTS on the final domain | 🟡 HTTP redirected to HTTPS, HSTS on the app, the API, the website and the docs (tested locally, B.126); needs the domain | ADR 0002, [deploy-coolify.md](runbooks/deploy-coolify.md) |
 
 ## 3. Operations
 
 | # | Item | Status | Where |
 | - | --- | --- | --- |
-| O1 | Servers set up (Coolify, India region) with the production configuration | ⬜ 👤 accounts | CLIENT-REQUIREMENTS item 4 |
+| O1 | Servers set up (Coolify, India region) with the production configuration | 🟡 the configuration, runbook and smoke check are written and tested locally (ED-97, B.126); the server and accounts 👤 | [runbooks/deploy-coolify.md](runbooks/deploy-coolify.md) |
 | O2 | Backups switched on to R2 (continuous WAL + nightly), encryption passphrase kept off the server | 🟡 built and drilled locally (B.117) | [runbooks/backup-and-restore.md](runbooks/backup-and-restore.md) |
 | O3 | **Timed restore drill on the real servers**, recorded against RPO 15 min / RTO 4 h (never cut) | ⬜ needs the server | same |
 | O4 | Error tracking, uptime checks, status page and alerts live; on-call phone set | 🟡 built, off until the accounts exist (B.117) | [monitoring.md](monitoring.md) |

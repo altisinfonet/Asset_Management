@@ -119,24 +119,23 @@ describe.skipIf(!dbEnabled)(`locations: the main site (${mode})`, () => {
     expect(current).toBeDefined();
     const loose = await create(admin(), { name: `${marker} loose` });
     // straight SQL as the runtime role, inside the tenant's RLS context
+    type Raw = {
+      $executeRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<number>;
+    };
     await expect(
-      ih.runtime.withTenantTx({ tenantId: t.tenantId }, (tx) =>
-        (
-          tx as unknown as { $executeRawUnsafe: (q: string, ...v: unknown[]) => Promise<number> }
-        ).$executeRawUnsafe(
-          'update app.location set is_main_site = true where id = $1::uuid',
-          loose.body.id,
-        ),
+      ih.runtime.withTenantTx(
+        { tenantId: t.tenantId },
+        (tx) =>
+          (tx as unknown as Raw)
+            .$executeRaw`update app.location set is_main_site = true where id = ${loose.body.id}::uuid`,
       ),
     ).rejects.toThrow(/location_one_main_site_uq|unique/i);
     await expect(
-      ih.runtime.withTenantTx({ tenantId: t.tenantId }, (tx) =>
-        (
-          tx as unknown as { $executeRawUnsafe: (q: string, ...v: unknown[]) => Promise<number> }
-        ).$executeRawUnsafe(
-          'update app.location set archived_at = now() where id = $1::uuid',
-          current,
-        ),
+      ih.runtime.withTenantTx(
+        { tenantId: t.tenantId },
+        (tx) =>
+          (tx as unknown as Raw)
+            .$executeRaw`update app.location set archived_at = now() where id = ${current}::uuid`,
       ),
     ).rejects.toThrow(/location_main_site_live|check/i);
   });

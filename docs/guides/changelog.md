@@ -17,6 +17,10 @@ add an entry for every release a customer can see; the engineering history stays
 - **Agreeing to the Terms when you accept an invitation.** The invitation email now links the Terms of Service and the
   Privacy policy, and accepting the invitation asks you to tick that you agree to them, as signing up does.
   Guides [7](07-people-and-logins.md) and [12](12-set-up-your-organisation.md).
+- **Your agreement goes with you to a new organisation.** When you create another organisation or join one from the
+  user menu, your agreement to the Terms of Service and the Privacy policy is kept for the new organisation too. If the
+  texts changed since you last agreed, the window asks you to tick that you agree before you create or join.
+  Guide [22](22-sign-up.md).
 
 ## 0.8.5 (17 December 2026)
 

@@ -91,6 +91,12 @@ organisation** works for all of them.
    nothing to type again. The app switches to it at once, like **Switch organisation**; your other organisations stay
    in **Switch organisation**.
 
+Your agreement to the Terms of Service and the Privacy policy goes with you: the new organisation keeps it, so the
+dialog does not ask again. If the texts changed since you last agreed (or you never agreed, for an account from before
+the box existed), the dialog shows **I agree to the Terms of Service and the Privacy policy** at the top: read the two
+texts (the links open them) and tick the box before you press **Create organisation** or **Join** (or choose a paid
+plan).
+
 The same rules apply: one Free organisation per person (a paid plan for another), and a daily limit of
 new organisations. The menu item is there only while sign-up is open.
 
@@ -103,6 +109,7 @@ new organisations. The menu item is there only while sign-up is open.
 | "Too many organisations were created today ..." | There is a daily limit of new organisations: try again tomorrow. |
 | The password is refused | Use at least 12 characters and avoid common passwords and repeated patterns. |
 | "Agree to the Terms of Service and the Privacy policy to sign up." | Read the two texts (the links open them) and tick the box. |
+| "Agree to the Terms of Service and the Privacy policy to create or join an organisation." | In **Create an organisation**, read the two texts and tick the box at the top of the dialog. |
 | "This link is not valid" | The link was already used (your organisation exists: sign in) or a newer link replaced it. |
 | **Confirm your email** after signing in | Your sign-up is waiting for the link in the email: open it, or press **Send again**. |
 | "That is not the password you chose." | Type the password you chose at sign-up, or press **Forgot the password you chose? Set a new one**. |

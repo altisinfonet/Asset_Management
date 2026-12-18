@@ -3,6 +3,7 @@
 import { ApiError } from '@assettracker/api-client';
 import { Building2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { AcceptTerms } from '@/components/auth/accept-terms';
 import { FormError } from '@/components/auth/form-error';
 import { Banner } from '@/components/ui/banner';
 import { Button } from '@/components/ui/button';
@@ -42,10 +43,13 @@ const PAYMENT_PROBLEMS: readonly string[] = [
   'checkout-unavailable',
 ];
 
-/** What the step does; the page (sign-up link) and the user menu (signed in) each bring their own. */
+/**
+ * What the step does; the page (sign-up link) and the user menu (signed in) each bring their own. `acceptTerms`
+ * (0.8.6, AUDIT B.129): true when the step asked for the Terms box (`terms_acceptance_required`) and it is ticked.
+ */
 export interface CreateOrganisationActions {
   /** Creates the organisation on Free; resolves once the caller is on its way there. */
-  create: (organisationName: string) => Promise<void>;
+  create: (organisationName: string, acceptTerms?: boolean) => Promise<void>;
   /**
    * A paid plan: the placeholder checkout of the fake provider, or Razorpay Checkout first (ED-79).
    * `dismissed`: the person closed the payment page, nothing was created. `choice`: card or UPI AutoPay (0.7.1)
@@ -55,9 +59,12 @@ export interface CreateOrganisationActions {
     organisationName: string,
     plan: CardPlan,
     choice?: PaymentChoice,
+    acceptTerms?: boolean,
   ) => Promise<void | 'dismissed'>;
-  join: (invitation: OpenInvitation) => Promise<void>;
+  join: (invitation: OpenInvitation, acceptTerms?: boolean) => Promise<void>;
 }
+
+const TERMS_ID = 'step-accept-terms';
 
 export interface CreateOrganisationStepProps {
   step: CreateOrganisationStep;
@@ -101,7 +108,9 @@ function refusalOf(err: unknown, fallbackName: string): Refusal | null {
  * the person chooses a paid plan for it: Razorpay Checkout (ED-79), or the placeholder checkout of the fake
  * provider in development. There is no customer
  * request for approval (founder decision 2026-12-10); an exception is the operator creating the
- * organisation by hand.
+ * organisation by hand. In the user menu, when none of the person's logins agreed to the Terms of Service and the
+ * Privacy policy in force (`terms_acceptance_required`, 0.8.6, AUDIT B.129), the required box shows above Join and
+ * Create; otherwise their acceptance is carried over by the API and nothing is asked.
  */
 export function CreateOrganisationStepView({
   step,
@@ -133,6 +142,18 @@ export function CreateOrganisationStepView({
   // a provider that does not take the method chosen with another one: its own default
   const method =
     chosenMethod && methods.includes(chosenMethod) ? chosenMethod : defaultMethod(methods, false);
+  /** 0.8.6 (AUDIT B.129): the Terms box, when the step (or a `422` at `/accept_terms`) asks for it. */
+  const [termsAsked, setTermsAsked] = useState(step.terms_acceptance_required === true);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [termsError, setTermsError] = useState<string>();
+  /** True (and the box shows its error, focused) when the box is asked for and not ticked. */
+  const termsMissing = () => {
+    if (!termsAsked || acceptTerms) return false;
+    setTermsError(t('signup.step.acceptTermsRequired'));
+    document.getElementById(TERMS_ID)?.focus();
+    return true;
+  };
+  const termsChoice = () => termsAsked && acceptTerms;
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState<string>();
   /** 0.7.2: the provider needs the mobile number whatever is chosen (Cashfree, PayU): asked with the plan. */
@@ -148,7 +169,12 @@ export function CreateOrganisationStepView({
     }
     if (onUnhandled?.(err)) return;
     const ui = toUiError(err);
-    if (isStatus(err, 422) && ui.fieldErrors.some((f) => f.pointer === '/phone')) {
+    if (isStatus(err, 422) && ui.fieldErrors.some((f) => f.pointer === '/accept_terms')) {
+      // the Terms changed since the step was loaded: the box shows, unticked
+      setTermsAsked(true);
+      setAcceptTerms(false);
+      setTermsError(t('signup.step.acceptTermsRequired'));
+    } else if (isStatus(err, 422) && ui.fieldErrors.some((f) => f.pointer === '/phone')) {
       setPhoneError(phoneInvalid());
     } else if (isStatus(err, 429)) {
       setFormError({ message: t('signup.errors.tooManyOrganisations'), requestId: ui.requestId });
@@ -193,13 +219,15 @@ export function CreateOrganisationStepView({
       return;
     }
     setNameError(undefined);
-    void run('create', trimmed, () => actions.create(trimmed));
+    if (termsMissing()) return;
+    void run('create', trimmed, () => actions.create(trimmed, termsChoice()));
   };
 
-  const join = (invitation: OpenInvitation) =>
-    run(`join:${invitation.id}`, invitation.organisation_name, async () => {
+  const join = (invitation: OpenInvitation) => {
+    if (termsMissing()) return;
+    return run(`join:${invitation.id}`, invitation.organisation_name, async () => {
       try {
-        await actions.join(invitation);
+        await actions.join(invitation, termsChoice());
         return 'leave';
       } catch (err) {
         const code = errorCode(err);
@@ -212,8 +240,24 @@ export function CreateOrganisationStepView({
         throw err;
       }
     });
+  };
 
   const disabled = busy !== null || leaving;
+
+  const terms = termsAsked ? (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted">{t('signup.step.termsAgain')}</p>
+      <AcceptTerms
+        id={TERMS_ID}
+        checked={acceptTerms}
+        onChange={(v) => {
+          setAcceptTerms(v);
+          if (v) setTermsError(undefined);
+        }}
+        error={termsError}
+      />
+    </div>
+  ) : null;
 
   if (refusal) {
     return (
@@ -226,6 +270,7 @@ export function CreateOrganisationStepView({
         notPaid={notPaid}
         choice={
           <>
+            {terms}
             {needsProviderChoice(providers) ? (
               <PaymentProviderChoice
                 providers={providers}
@@ -280,6 +325,7 @@ export function CreateOrganisationStepView({
             document.querySelector<HTMLInputElement>('input[name="payer_phone"]')?.focus();
             return;
           }
+          if (termsMissing()) return;
           const providerId = providerIdToSend(providers, provider);
           const choice: PaymentChoice | undefined =
             chosen || needsPhone || providerId
@@ -290,7 +336,10 @@ export function CreateOrganisationStepView({
                 }
               : undefined;
           void run(plan, refusal.organisation, async () => {
-            if ((await actions.checkout(refusal.organisation, plan, choice)) !== 'dismissed')
+            if (
+              (await actions.checkout(refusal.organisation, plan, choice, termsChoice())) !==
+              'dismissed'
+            )
               return 'leave';
             // the payment page was closed: nothing was created, the person stays on this step
             setNotPaid(true);
@@ -308,6 +357,7 @@ export function CreateOrganisationStepView({
 
   return (
     <div className="flex flex-col gap-5">
+      {terms}
       {invitations.length > 0 ? (
         <section aria-labelledby="step-invited" className="flex flex-col gap-2">
           <Heading id="step-invited" className="text-base font-semibold text-text">

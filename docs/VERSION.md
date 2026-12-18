@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.6) - The server set-up for Coolify, invited people agree to the Terms of Service and the Privacy policy
+## Unreleased (in 0.8.6) - The server set-up for Coolify, invited people agree to the Terms of Service and the Privacy policy, the Terms carried to a signed-in person's new organisation
 
 ### Added
 
@@ -73,7 +73,19 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
   `accept_terms: true` (`422` at `/accept_terms` otherwise, the link is not spent) and keeps the time and
   `LEGAL_TERMS_VERSION` on the login, exactly as a sign-up does (`terms_accepted_at`, `terms_version`, in the data
   export); the `invitation.accepted` audit entry carries `terms_version` (sign-ups' too). Not asked: a person with a
-  login who joins or creates another organisation inside the app, and the App Review demo account (see AUDIT B.125).
+  login who joins or creates another organisation inside the app (since AUDIT B.129, below), and the App Review demo
+  account (see AUDIT B.125).
+- **A signed-in person's new organisation carries their Terms acceptance, or asks again** (lawyer brief F-6, founder
+  decision 2026-12-18; AUDIT B.129). Creating an organisation or joining one that invited you from the user menu
+  (`POST /v1/auth/new-organisation`, `POST /v1/auth/new-organisation/join`) records the Terms acceptance on the new
+  login, in the same transaction that makes it: the newest acceptance of the version in force
+  (`LEGAL_TERMS_VERSION`) on any of the person's logins is copied with its own time; when there is none (never, or
+  only an older version) the request needs `accept_terms: true` (`422` at `/accept_terms` otherwise; nothing is created,
+  paid for or used up) and the acceptance is recorded now. `GET /v1/auth/new-organisation` says which
+  (`terms_acceptance_required`); the web's Create an organisation dialog shows the shared Terms box above Join and
+  Create (and above a paid plan's choice) only then. The `invitation.accepted` audit entry's meta adds `terms_source`
+  (`carried` or `accepted`). No migration, no new privilege: each login's acceptance is read in its own
+  organisation's transaction.
 
 ---
 

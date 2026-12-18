@@ -162,9 +162,20 @@ export const signupCheckoutSchema = z
     ...payment,
   })
   .refine(allOrNone, ALL_OR_NONE);
+/**
+ * 0.8.6 (AUDIT B.129, lawyer brief F-6): a signed-in person's new login carries their acceptance of the Terms of
+ * Service and the Privacy policy in force; when they have none, `true` is required (`422` at `/accept_terms`).
+ */
+const acceptTermsWhenAsked = z
+  .literal(true, {
+    error: 'Only true: tick "I agree to the Terms of Service and the Privacy policy".',
+  })
+  .optional();
+
 export const newOrganisationSchema = z
   .strictObject({
     organisation_name: organisationName,
+    accept_terms: acceptTermsWhenAsked,
     plan: z.enum(['free', 'starter', 'pro']).optional(),
     time_zone: browserTimeZone,
     country: browserCountry,
@@ -178,7 +189,10 @@ function paymentRequired(reply: FastifyReply, checkout: ProviderCheckout) {
   void reply.status(202);
   return { status: 'payment_required' as const, checkout };
 }
-export const newOrganisationJoinSchema = z.strictObject({ invitation_id: invitationId });
+export const newOrganisationJoinSchema = z.strictObject({
+  invitation_id: invitationId,
+  accept_terms: acceptTermsWhenAsked,
+});
 
 function withCookie(reply: FastifyReply, cookie: string | undefined): void {
   if (cookie) void reply.header('set-cookie', cookie);
@@ -395,7 +409,12 @@ export class NewOrganisationController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
     await this.review.assertAllowed(auth, 'new-organisation');
-    const result = await this.signups.joinInApp(auth, body.invitation_id, client);
+    const result = await this.signups.joinInApp(
+      auth,
+      body.invitation_id,
+      client,
+      body.accept_terms,
+    );
     withCookie(reply, result.cookie);
     return result.body;
   }

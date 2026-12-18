@@ -62,6 +62,16 @@ export interface AuthResult<T> {
 }
 
 /**
+ * The acceptance of the Terms of Service and the Privacy policy recorded on a login (lawyer brief F-6): when and
+ * which version (`LEGAL_TERMS_VERSION`); `source` (0.8.6, AUDIT B.129) for a signed-in person's new login only.
+ */
+export interface TermsRecord {
+  acceptedAt: Date;
+  version: string;
+  source?: 'carried' | 'accepted';
+}
+
+/**
  * Login, MFA challenge, logout, password reset, invitation acceptance and `me` (M1-AUTH-02..05).
  *
  * Security properties (each has a test in test/auth):
@@ -1157,8 +1167,12 @@ export class AuthService {
       | { tenantId: string; invitationId: string; passwordHash: string; displayName: string },
     client: ClientInfo,
     signIn: boolean,
-    /** 0.8.5 (lawyer brief F-6): the Terms of Service and Privacy policy the sign-up accepted (copied to the login). */
-    terms?: { acceptedAt: Date; version: string } | null,
+    /**
+     * 0.8.5 (lawyer brief F-6): the Terms of Service and Privacy policy the sign-up accepted (copied to the login).
+     * 0.8.6 (AUDIT B.129): a signed-in person's new login gets theirs with `source` (`carried`: an earlier acceptance
+     * of the current version copied with its own time; `accepted`: ticked now), kept in the audit entry.
+     */
+    terms?: TermsRecord | null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
     let d: Awaited<ReturnType<AuthService['resolveInvitation']>>;
     if ('invitationToken' in input) {
@@ -1196,7 +1210,7 @@ export class AuthService {
     client: ClientInfo,
     method: 'invitation' | 'signup',
     signIn = true,
-    terms: { acceptedAt: Date; version: string } | null = null,
+    terms: TermsRecord | null = null,
   ): Promise<AuthResult<LoginResponseDto> | null> {
     const body = { display_name: displayName };
     const tenantId = d.found.tenantId;
@@ -1228,6 +1242,7 @@ export class AuthService {
           meta: {
             invitation_id: d.invitation.id,
             ...(terms ? { terms_version: terms.version } : {}),
+            ...(terms?.source ? { terms_source: terms.source } : {}),
           },
         });
         if (signIn) {

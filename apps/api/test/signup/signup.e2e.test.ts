@@ -749,6 +749,186 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`self-service sign-up (ED-78; ${
       keyed.bearer = key.body.secret;
       expect((await keyed.get('/v1/auth/new-organisation')).status).toBe(403);
     });
+
+    describe('0.8.6 (AUDIT B.129, F-6): the Terms are carried to the new login, or asked again', () => {
+      const OLD_VERSION = '2000-01-01';
+
+      /** The Terms acceptance kept on a person's login (owner SQL in the organisation's context). */
+      async function termsOf(tenantId: string, email: string) {
+        const r = await ownerTenantSql(
+          tenantId,
+          `select id::text as id, terms_accepted_at, terms_version from app.user_account where lower(email) = $1`,
+          [email.toLowerCase()],
+        );
+        expect(r.rows).toHaveLength(1);
+        return r.rows[0] as {
+          id: string;
+          terms_accepted_at: Date | null;
+          terms_version: string | null;
+        };
+      }
+
+      async function setTerms(tenantId: string, email: string, version: string | null) {
+        await ownerTenantSql(
+          tenantId,
+          `update app.user_account set terms_version = $2::text,
+                  terms_accepted_at = case when $2::text is null then null else terms_accepted_at end
+            where lower(email) = $1`,
+          [email.toLowerCase(), version],
+        );
+      }
+
+      const acceptedEntry = (tenantId: string, userId: string) =>
+        testPorts.audit.entries.find(
+          (e) =>
+            e.tenantId === tenantId && e.action === 'invitation.accepted' && e.entityId === userId,
+        );
+
+      it('creating: an acceptance of the Terms in force is copied with its own time (no box); an older one is asked again (422, nothing created)', async () => {
+        const home = await createTenant(app, tenancy, 'TermsCarry');
+        const email = home.adminEmail.toLowerCase();
+        const mine = await termsOf(home.tenantId, email);
+        expect(mine.terms_version).toMatch(/^[A-Za-z0-9._-]{1,40}$/);
+        const current = mine.terms_version!;
+
+        // carried: the step does not ask, creating needs no field
+        expect((await home.admin.get('/v1/auth/new-organisation')).body).toMatchObject({
+          terms_acceptance_required: false,
+        });
+        const created = await home.admin.post('/v1/auth/new-organisation', {
+          organisation_name: 'Carried Terms School',
+        });
+        expect(created.status, created.raw).toBe(201);
+        home.admin.csrf = created.body.csrf_token;
+        const newTenant = (await home.admin.get('/v1/auth/me')).body.tenant.id as string;
+        const copied = await termsOf(newTenant, email);
+        expect(copied.terms_version).toBe(current);
+        expect(copied.terms_accepted_at?.getTime()).toBe(mine.terms_accepted_at?.getTime());
+        expect(acceptedEntry(newTenant, copied.id)?.meta).toMatchObject({
+          terms_version: current,
+          terms_source: 'carried',
+        });
+
+        // the person's acceptances (both logins) are of an older version: asked again
+        await setTerms(home.tenantId, email, OLD_VERSION);
+        await setTerms(newTenant, email, OLD_VERSION);
+        expect((await home.admin.get('/v1/auth/new-organisation')).body).toMatchObject({
+          terms_acceptance_required: true,
+        });
+        const countOrgs = async () =>
+          (
+            await ownerSql(
+              `select count(*)::int as n from identity.signup_request where email = $1`,
+              [email],
+            )
+          ).rows[0].n as number;
+        const before = await countOrgs();
+        // a paid plan too (the fake provider would create it at once): refused before anything starts
+        for (const body of [
+          { organisation_name: 'Asked Again School', plan: 'pro' },
+          { organisation_name: 'Asked Again School' },
+        ]) {
+          const refused = await home.admin.post('/v1/auth/new-organisation', body);
+          expect(refused.status, refused.raw).toBe(422);
+          expect(refused.body.code).toBe('validation');
+          expect(refused.body.errors.map((e: { pointer: string }) => e.pointer)).toEqual([
+            '/accept_terms',
+          ]);
+        }
+        expect(await countOrgs()).toBe(before);
+        const started = Date.now();
+        const accepted = await home.admin.post('/v1/auth/new-organisation', {
+          organisation_name: 'Asked Again School',
+          plan: 'pro',
+          accept_terms: true,
+        });
+        expect(accepted.status, accepted.raw).toBe(201);
+        home.admin.csrf = accepted.body.csrf_token;
+        const third = (await home.admin.get('/v1/auth/me')).body.tenant.id as string;
+        const fresh = await termsOf(third, email);
+        expect(fresh.terms_version).toBe(current);
+        expect(fresh.terms_accepted_at!.getTime()).toBeGreaterThanOrEqual(started - 1000);
+        expect(acceptedEntry(third, fresh.id)?.meta).toMatchObject({
+          terms_version: current,
+          terms_source: 'accepted',
+        });
+        // the earlier logins keep what they had
+        expect((await termsOf(home.tenantId, email)).terms_version).toBe(OLD_VERSION);
+      });
+
+      it('joining: none is asked (422, the invitation stays open); the acceptance in force of ANOTHER login is carried', async () => {
+        const home = await createTenant(app, tenancy, 'TermsJoinHome');
+        const email = home.adminEmail.toLowerCase();
+        const current = (await termsOf(home.tenantId, email)).terms_version!;
+        const first = await createTenant(app, tenancy, 'TermsJoinFirst');
+        await invite(first, email);
+
+        // no acceptance at all on the person's only login: asked
+        await setTerms(home.tenantId, email, null);
+        const step = await home.admin.get('/v1/auth/new-organisation');
+        expect(step.body.terms_acceptance_required).toBe(true);
+        const invitationId = step.body.invitations[0].id as string;
+        const refused = await home.admin.post('/v1/auth/new-organisation/join', {
+          invitation_id: invitationId,
+        });
+        expect(refused.status, refused.raw).toBe(422);
+        expect(refused.body.errors.map((e: { pointer: string }) => e.pointer)).toEqual([
+          '/accept_terms',
+        ]);
+        expect(
+          (
+            await home.admin.post('/v1/auth/new-organisation/join', {
+              invitation_id: invitationId,
+              accept_terms: false,
+            })
+          ).status,
+        ).toBe(422);
+        // nothing used up: the invitation is still open, the session still the home one's
+        expect((await home.admin.get('/v1/auth/new-organisation')).body.invitations).toHaveLength(
+          1,
+        );
+        expect((await home.admin.get('/v1/auth/me')).body.tenant.id).toBe(home.tenantId);
+        const started = Date.now();
+        const joined = await home.admin.post('/v1/auth/new-organisation/join', {
+          invitation_id: invitationId,
+          accept_terms: true,
+        });
+        expect(joined.status, joined.raw).toBe(200);
+        home.admin.csrf = joined.body.csrf_token;
+        const inFirst = await termsOf(first.tenantId, email);
+        expect(inFirst.terms_version).toBe(current);
+        expect(inFirst.terms_accepted_at!.getTime()).toBeGreaterThanOrEqual(started - 1000);
+        expect(acceptedEntry(first.tenantId, inFirst.id)?.meta).toMatchObject({
+          terms_version: current,
+          terms_source: 'accepted',
+        });
+
+        // signed in to `first` now; this login's acceptance is made old, the one in force is kept on another
+        // login (home, set back): the newest acceptance in force of ANY of the person's logins is carried
+        await setTerms(first.tenantId, email, OLD_VERSION);
+        await ownerTenantSql(
+          home.tenantId,
+          `update app.user_account set terms_version = $2, terms_accepted_at = '2026-12-17T08:00:00Z'
+            where lower(email) = $1`,
+          [email, current],
+        );
+        const second = await createTenant(app, tenancy, 'TermsJoinSecond');
+        await invite(second, email);
+        const again = await home.admin.get('/v1/auth/new-organisation');
+        expect(again.body.terms_acceptance_required).toBe(false);
+        const carried = await home.admin.post('/v1/auth/new-organisation/join', {
+          invitation_id: again.body.invitations[0].id,
+        });
+        expect(carried.status, carried.raw).toBe(200);
+        const inSecond = await termsOf(second.tenantId, email);
+        expect(inSecond.terms_version).toBe(current);
+        expect(inSecond.terms_accepted_at!.toISOString()).toBe('2026-12-17T08:00:00.000Z');
+        expect(acceptedEntry(second.tenantId, inSecond.id)?.meta).toMatchObject({
+          terms_version: current,
+          terms_source: 'carried',
+        });
+      });
+    });
   });
 
   it('mails per email per day are limited (SIGNUP_MAX_PER_EMAIL_PER_DAY = 5), in the security log', async () => {

@@ -17,7 +17,13 @@ export type ProviderCheckout = components['schemas']['ProviderCheckout'];
 /** What to do after a paid creation's return: the same call again, with `checkout_id`. */
 export type HostedResume =
   | { kind: 'signup'; token: string; plan: 'starter' | 'pro'; name?: string }
-  | { kind: 'new-organisation'; plan: 'starter' | 'pro'; name: string };
+  | {
+      kind: 'new-organisation';
+      plan: 'starter' | 'pro';
+      name: string;
+      /** 0.8.6 (AUDIT B.129): the person ticked the Terms box the step asked for; sent again on the way back. */
+      acceptTerms?: boolean;
+    };
 
 export interface HostedCheckoutStash {
   checkout_id: string;

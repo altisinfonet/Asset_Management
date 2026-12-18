@@ -75,20 +75,33 @@ function Body({ reload }: { reload: () => void }) {
   };
 
   const actions: CreateOrganisationActions = {
-    create: async (name) =>
-      finish((await newOrganisationApi.create(name)) as SwitchedResponse, name),
-    checkout: async (name, plan, choice) => {
+    // acceptTerms (0.8.6, AUDIT B.129): only when the step asked for the Terms box and it is ticked
+    create: async (name, acceptTerms) =>
+      finish(
+        (await newOrganisationApi.create(
+          name,
+          undefined,
+          undefined,
+          undefined,
+          acceptTerms,
+        )) as SwitchedResponse,
+        name,
+      ),
+    checkout: async (name, plan, choice, acceptTerms) => {
       // Razorpay (ED-79): pay first, then the same call creates it; a closed payment page changes nothing
       const done = await payAndRepeat(
-        (payment) => newOrganisationApi.create(name, plan, payment, choice),
-        { kind: 'new-organisation', plan, name },
+        (payment) => newOrganisationApi.create(name, plan, payment, choice, acceptTerms),
+        { kind: 'new-organisation', plan, name, ...(acceptTerms ? { acceptTerms } : {}) },
       );
       if (done === 'dismissed') return done;
       finish(done, name);
       return undefined;
     },
-    join: async (invitation) =>
-      finish(await newOrganisationApi.join(invitation.id), invitation.organisation_name),
+    join: async (invitation, acceptTerms) =>
+      finish(
+        await newOrganisationApi.join(invitation.id, acceptTerms),
+        invitation.organisation_name,
+      ),
   };
 
   if (switchingTo) {

@@ -54,13 +54,13 @@ export function messageError(message: string): string | null {
 }
 
 /** The words for a message that was not sent. */
-export function sendFailure(err: unknown): string {
+export function sendFailure(err: unknown, supportEmail: string = SUPPORT_EMAIL): string {
   if (isOffline(err)) return translator().t('help.problems.offline');
   const problem = problemOf(err);
   if (problem?.status === 429)
-    return translator().t('help.problems.rateLimited', { email: SUPPORT_EMAIL });
+    return translator().t('help.problems.rateLimited', { email: supportEmail });
   if (problem?.status === 422) return problem.detail ?? translator().t('help.problems.refused');
-  return translator().t('help.problems.failed', { email: SUPPORT_EMAIL });
+  return translator().t('help.problems.failed', { email: supportEmail });
 }
 
 /**
@@ -72,6 +72,7 @@ export function sendFailure(err: unknown): string {
  */
 export function HelpScreen({
   email,
+  supportEmail = SUPPORT_EMAIL,
   onSend,
   onBack,
   openLink = (url: string) => void Linking.openURL(url).catch(() => undefined),
@@ -79,6 +80,8 @@ export function HelpScreen({
 }: {
   /** The signed-in person's email: where support replies. */
   email: string | null;
+  /** Where people write for help: the operator's address (`useSupportEmail`), else the product's. */
+  supportEmail?: string;
   onSend: (input: { category: SupportCategory; message: string }) => Promise<SupportRequest>;
   onBack: () => void;
   openLink?: (url: string) => void;
@@ -109,7 +112,7 @@ export function HelpScreen({
       setMessage('');
       setCategory('question');
     } catch (err) {
-      setFailure(sendFailure(err));
+      setFailure(sendFailure(err, supportEmail));
     } finally {
       setBusy(false);
     }
@@ -140,10 +143,10 @@ export function HelpScreen({
         />
         <ListItem
           title={i18n.t('help.email.title')}
-          subtitle={SUPPORT_EMAIL}
+          subtitle={supportEmail}
           icon="mail"
           iconColor={t.colors.info.text}
-          onPress={() => openLink(`mailto:${SUPPORT_EMAIL}`)}
+          onPress={() => openLink(`mailto:${supportEmail}`)}
           accessibilityHint={i18n.t('help.email.hint')}
           last
           testID="help-email"

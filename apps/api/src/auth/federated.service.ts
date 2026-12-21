@@ -1,11 +1,12 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { APP_CONFIG } from '../config/config.module.js';
-import { type AppConfig, signupEnabled } from '../config/env.js';
+import type { AppConfig } from '../config/env.js';
 import { readSecret } from '../crypto/index.js';
 import { IdentityDb } from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter, SECRET_BOX, type SecretBox } from '../ports/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { tenantSlugFromHost } from './access-data.js';
 import { AccountSecurityService } from './account-security.service.js';
@@ -136,8 +137,13 @@ export const federatedProblem = {
  */
 @Injectable()
 export class FederatedService {
-  private readonly settingsOf = new Map<FederatedProvider, ProviderSettings>();
-  private readonly jwks = new Map<FederatedProvider, JwksCache>();
+  /** The keys of the server's environment, for a provider the operator set nothing for (ED-101). */
+  private readonly serverKeys = new Map<
+    FederatedProvider,
+    { clientId: string; clientSecret: string; tenant?: string }
+  >();
+  /** The provider's signing keys, by the address they come from (Microsoft's depends on the tenant). */
+  private readonly jwks = new Map<string, JwksCache>();
   private readonly secure: boolean;
   /** Tests replace it (the fake provider is reached over HTTP anyway). */
   fetcher: typeof fetch = (...args) => fetch(...args);
@@ -149,6 +155,7 @@ export class FederatedService {
     private readonly account: AccountSecurityService,
     private readonly throttle: ThrottleService,
     private readonly securityLog: SecurityLogService,
+    private readonly serviceSettings: ServiceSettings,
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -162,14 +169,7 @@ export class FederatedService {
       }),
     };
     if (google.id && google.secret) {
-      this.settingsOf.set('google', {
-        provider: 'google',
-        clientId: google.id,
-        clientSecret: google.secret,
-        ...(config.GOOGLE_OIDC_ENDPOINT_BASE
-          ? { endpointBase: config.GOOGLE_OIDC_ENDPOINT_BASE }
-          : {}),
-      });
+      this.serverKeys.set('google', { clientId: google.id, clientSecret: google.secret });
     }
     const microsoft = {
       id: config.MICROSOFT_OIDC_CLIENT_ID,
@@ -179,18 +179,11 @@ export class FederatedService {
       }),
     };
     if (microsoft.id && microsoft.secret) {
-      this.settingsOf.set('microsoft', {
-        provider: 'microsoft',
+      this.serverKeys.set('microsoft', {
         clientId: microsoft.id,
         clientSecret: microsoft.secret,
-        microsoftTenant: config.MICROSOFT_OIDC_TENANT,
-        ...(config.MICROSOFT_OIDC_ENDPOINT_BASE
-          ? { endpointBase: config.MICROSOFT_OIDC_ENDPOINT_BASE }
-          : {}),
+        tenant: config.MICROSOFT_OIDC_TENANT,
       });
-    }
-    for (const [p, s] of this.settingsOf) {
-      this.jwks.set(p, new JwksCache(endpointsOf(s).jwks, (...a) => this.fetcher(...a)));
     }
   }
 
@@ -199,15 +192,45 @@ export class FederatedService {
   /** The providers this server offers (configured), in a fixed order. */
   providers(): { data: Array<{ id: FederatedProvider; name: string }> } {
     return {
-      data: FEDERATED_PROVIDERS.filter((p) => this.settingsOf.has(p)).map((id) => ({
+      data: FEDERATED_PROVIDERS.filter((p) => this.settingsOf(p)).map((id) => ({
         id,
         name: NAMES[id],
       })),
     };
   }
 
+  /** The provider's keys in force now: the operator console's, else the server's; undefined: not offered. */
+  private settingsOf(provider: FederatedProvider): ProviderSettings | undefined {
+    const set = this.serviceSettings.oidc(provider);
+    const keys = set === 'server' ? this.serverKeys.get(provider) : set;
+    if (!keys) return undefined;
+    const endpointBase =
+      provider === 'google'
+        ? this.config.GOOGLE_OIDC_ENDPOINT_BASE
+        : this.config.MICROSOFT_OIDC_ENDPOINT_BASE;
+    return {
+      provider,
+      clientId: keys.clientId,
+      clientSecret: keys.clientSecret,
+      ...(provider === 'microsoft'
+        ? { microsoftTenant: keys.tenant ?? this.config.MICROSOFT_OIDC_TENANT }
+        : {}),
+      ...(endpointBase ? { endpointBase } : {}),
+    };
+  }
+
+  private jwksOf(s: ProviderSettings): JwksCache {
+    const url = endpointsOf(s).jwks;
+    let cache = this.jwks.get(url);
+    if (!cache) {
+      cache = new JwksCache(url, (...a) => this.fetcher(...a));
+      this.jwks.set(url, cache);
+    }
+    return cache;
+  }
+
   private settings(provider: string): ProviderSettings {
-    const s = isFederatedProvider(provider) ? this.settingsOf.get(provider) : undefined;
+    const s = isFederatedProvider(provider) ? this.settingsOf(provider) : undefined;
     if (!s) throw problem.notFound('This sign-in provider is not available.');
     return s;
   }
@@ -438,7 +461,7 @@ export class FederatedService {
         { code: body.code, redirectUri: this.redirectUri(s.provider), codeVerifier: flow.c },
         (...a) => this.fetcher(...a),
       );
-      identity = await verifyIdToken(idToken, s, this.jwks.get(s.provider)!, { nonce: flow.n });
+      identity = await verifyIdToken(idToken, s, this.jwksOf(s), { nonce: flow.n });
     } catch (err) {
       if (err instanceof ProviderUnavailable) {
         await reserved.refund();
@@ -512,7 +535,12 @@ export class FederatedService {
       });
       // the right identity, but nothing to sign in to: not a guess, so not counted
       await succeeded();
-      if (identity.emailVerified && identity.email && !tenantSlug && signupEnabled(this.config)) {
+      if (
+        identity.emailVerified &&
+        identity.email &&
+        !tenantSlug &&
+        this.serviceSettings.signupEnabled
+      ) {
         const { ticket, expiresAt } = await this.ticketFor('signup', identity);
         return {
           body: {

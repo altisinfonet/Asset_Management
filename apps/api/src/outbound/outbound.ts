@@ -76,7 +76,7 @@ export function parseOutboundUrl(text: string): URL {
  * The DNS lookup of an outbound socket: resolves the name as usual, then refuses it when any address it gives is
  * not allowed by the policy (so the address checked is the address connected to: no DNS rebinding window).
  */
-function guardedLookup(
+export function guardedLookup(
   policy: OutboundPolicy,
   resolve: typeof dnsLookup = dnsLookup,
 ): LookupFunction {

@@ -24,6 +24,7 @@ import { operatorSupportRequestsMessages } from './operator-support-requests';
 import { operatorUsageMessages } from './operator-usage';
 import { paymentProvidersMessages } from './payment-providers';
 import { operatorPricesMessages } from './operator-prices';
+import { operatorSettingsMessages } from './operator-settings';
 import { onboardingMessages } from './onboarding';
 import { dataExportMessages } from './data-export';
 import { licensesMessages } from './licenses';
@@ -640,6 +641,7 @@ export const en = {
   ...operatorUsageMessages,
   ...paymentProvidersMessages,
   ...operatorPricesMessages,
+  ...operatorSettingsMessages,
   ...onboardingMessages,
   ...dataExportMessages,
   ...licensesMessages,

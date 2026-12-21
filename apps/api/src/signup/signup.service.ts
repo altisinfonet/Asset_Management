@@ -34,7 +34,7 @@ import {
 export type CheckoutPayment = Record<string, string> & { checkout_id?: string };
 import { bootstrapTenant, slugify } from '../bootstrap/bootstrap-tenant.js';
 import { APP_CONFIG } from '../config/config.module.js';
-import { type AppConfig, signupEnabled } from '../config/env.js';
+import type { AppConfig } from '../config/env.js';
 import {
   type CardPlanKey,
   ENTITLEMENT_SOURCE,
@@ -45,6 +45,7 @@ import { uuidv7 } from '../ids/uuidv7.js';
 import { mailText } from '../mail/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { asBytes, TenancyService } from '../tenancy/index.js';
 
 /** ED-87: the new organisation's language and regional format (the sign-up page's choice, else the browser's). */
@@ -225,6 +226,7 @@ export class SignupService implements SignupResumer {
     @Inject(ENTITLEMENT_SOURCE) private readonly entitlements: EntitlementSource,
     private readonly engine: BillingEngine,
     private readonly federated: FederatedService,
+    private readonly settings: ServiceSettings,
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     resumeHook: SignupResumeHook,
@@ -234,7 +236,7 @@ export class SignupService implements SignupResumer {
   }
 
   private assertEnabled(): void {
-    if (!signupEnabled(this.config)) {
+    if (!this.settings.signupEnabled) {
       throw new ApiProblem({
         code: 'signup-disabled',
         detail: 'Sign-up is closed on this server. Ask us to create your organisation.',
@@ -245,7 +247,7 @@ export class SignupService implements SignupResumer {
   // ----------------------------------------------------------------------------------- the form
 
   async status() {
-    if (!signupEnabled(this.config)) return { enabled: false, form_token: null };
+    if (!this.settings.signupEnabled) return { enabled: false, form_token: null };
     return { enabled: true, form_token: await this.formToken(Date.now()) };
   }
 
@@ -687,7 +689,7 @@ export class SignupService implements SignupResumer {
    * works for 30 minutes (never past the time to finish). Null when it ended meanwhile, or sign-up is off.
    */
   async stepForSignIn(signupId: string): Promise<SignupResumeStep | null> {
-    if (!signupEnabled(this.config)) return null;
+    if (!this.settings.signupEnabled) return null;
     const row = await this.identity.tx((itx) =>
       itx.signup_request.findUnique({ where: { id: signupId }, select: ROW_SELECT }),
     );

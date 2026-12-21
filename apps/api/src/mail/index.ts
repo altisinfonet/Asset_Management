@@ -25,6 +25,8 @@ export {
   type TemplateData,
   type TemplateId,
 } from './templates.js';
+export { ConsoleSmtpTransport, hostRefused, SmtpDeliveryError } from './console-smtp.js';
+export { ServiceMailTransport } from './service-transport.js';
 export {
   SmtpMailTransport,
   UnconfiguredMailTransport,

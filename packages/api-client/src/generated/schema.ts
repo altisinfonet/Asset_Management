@@ -4534,6 +4534,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/settings/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo and the favicon
+         * @description [ED-101, 0.8.8] The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser's tab.
+         */
+        get: operations["getOperatorBrandingSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/branding/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the logo or the favicon
+         * @description [ED-101, 0.8.8] The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).
+         */
+        put: operations["setOperatorBrandingImage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/branding/{kind}/use-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the product's own logo or favicon again
+         * @description [ED-101, 0.8.8] Removes the uploaded image from the apps, emails and new documents. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).
+         */
+        post: operations["useDefaultBrandingImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The mail account
+         * @description [ED-101, 0.8.8] The mail account in force, the draft waiting to be tested or switched on, and the server's own. Passwords only as "set" and their last 4 characters.
+         */
+        get: operations["getOperatorEmailSettings"];
+        /**
+         * Save a mail account as a draft
+         * @description [ED-101, 0.8.8] Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_saved`, the names of the changed fields).
+         */
+        put: operations["saveOperatorEmailDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/email/switch-on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the tested mail account on
+         * @description [ED-101, 0.8.8] The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_on`).
+         */
+        post: operations["switchOnOperatorEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/email/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test email
+         * @description [ED-101, 0.8.8] Sends one email through the draft to the signed-in operator's own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).
+         */
+        post: operations["testOperatorEmailDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/email/use-server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the server's mail account again
+         * @description [ED-101, 0.8.8] Email goes through the server's own account (`SMTP_URL`, `MAIL_FROM`) again. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_off`).
+         */
+        post: operations["useServerEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/settings/general": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * General settings
+         * @description [ED-101, 0.8.8] The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server's own configuration says. Client secrets only as "set" and their last 4 characters.
+         */
+        get: operations["getOperatorGeneralSettings"];
+        /**
+         * Change the general settings
+         * @description [ED-101, 0.8.8] Replaces the whole tab; `null` (`server` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.general_updated`, the names of the changed fields).
+         */
+        put: operations["updateOperatorGeneralSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/support-grants": {
         parameters: {
             query?: never;
@@ -5018,6 +5186,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/images/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A logo or favicon
+         * @description [ED-101, 0.8.8] Public. An image the operator set, now or earlier: the address names the content, so it never changes and may be cached for ever.
+         */
+        get: operations["getPublicImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/prices": {
         parameters: {
             query?: never;
@@ -5030,6 +5218,26 @@ export interface paths {
          * @description [0.8.1] Public and read-only (no sign-in, no private data): the list prices the app charges for Starter and Pro, monthly and yearly, in every currency the operator priced (the console's **Prices** page, ED-88), in minor units before tax, with whether GST (India) or the local tax is added at checkout; and the currency a checkout from `country` pays in, worked out exactly as the checkout does (INR while that currency has no price). The public website reads it in the visitor's browser to show the same prices as the app. Cached for 5 minutes (`Cache-Control: public, max-age=300`) with a weak `ETag` (`If-None-Match`: `304`), so a price change reaches the website within 5 minutes. CORS: `Access-Control-Allow-Origin` is sent for the website's origins (`SITE_URL`) only; a simple GET needs no preflight. Limited per address: `BILLING_PUBLIC_MAX_PER_IP` requests in a throttle window of `AUTH_THROTTLE_WINDOW_MINUTES`, counted apart from the payment URLs; over it `429 too-many-requests` with `Retry-After`.
          */
         get: operations["getPublicPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/public/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support address, logo and favicon
+         * @description [ED-101, 0.8.8] Public and read-only, no private data: what the web and phone apps show as the operator set it. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.
+         */
+        get: operations["getPublicSettings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11950,7 +12158,7 @@ export interface components {
              * @example operator.organisation.suspend
              * @enum {string}
              */
-            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice";
+            action: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated";
             /** @enum {string} */
             outcome: "succeeded" | "failed";
             /** Format: uuid */
@@ -15486,6 +15694,384 @@ export interface components {
             hold: boolean;
             /** @description Required when `hold` is `true`; recorded in the operator audit log. */
             reason?: string;
+        };
+        /** @description A mail account of the console. The password is encrypted and never answered. */
+        OperatorMailAccount: {
+            /**
+             * @description The mail server's name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.
+             * @example smtp.example.com
+             */
+            host: string;
+            /** @example 587 */
+            port: number;
+            /**
+             * @description `tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused.
+             * @enum {string}
+             */
+            security: "tls" | "starttls";
+            /**
+             * @description `null`: the mail server takes mail without signing in.
+             * @example mailer@example.com
+             */
+            username: string | null;
+            /**
+             * @description The sender's name on every email.
+             * @example Axemtra
+             */
+            from_name: string;
+            /**
+             * Format: email
+             * @description The sender's address; the mail server must be allowed to send for it.
+             * @example no-reply@example.com
+             */
+            from_email: string;
+            password: {
+                /** @description Whether a password is stored. */
+                set: boolean;
+                /**
+                 * @description Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                 * @example x9Qa
+                 */
+                last4: string | null;
+            };
+        };
+        OperatorEmailSettings: {
+            /**
+             * @description Which account sends the product's email now: the one switched on here, or the server's own (`SMTP_URL`, `MAIL_FROM`).
+             * @enum {string}
+             */
+            source: "console" | "server";
+            /** @description The account switched on here; `null` while the server's is used. */
+            in_force: components["schemas"]["OperatorMailAccount"] | null;
+            server: {
+                /**
+                 * @description The host of the server's own mail account; `null`: none is configured, so without one switched on here no email is sent.
+                 * @example relay.example.com:465
+                 */
+                host: string | null;
+                /** @example Axemtra <no-reply@example.com> */
+                from: string;
+            };
+            /** @description The account saved but not switched on; nothing but test emails goes through it. */
+            draft: {
+                /**
+                 * @description The mail server's name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.
+                 * @example smtp.example.com
+                 */
+                host: string;
+                /** @example 587 */
+                port: number;
+                /**
+                 * @description `tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused.
+                 * @enum {string}
+                 */
+                security: "tls" | "starttls";
+                /**
+                 * @description `null`: the mail server takes mail without signing in.
+                 * @example mailer@example.com
+                 */
+                username: string | null;
+                /**
+                 * @description The sender's name on every email.
+                 * @example Axemtra
+                 */
+                from_name: string;
+                /**
+                 * Format: email
+                 * @description The sender's address; the mail server must be allowed to send for it.
+                 * @example no-reply@example.com
+                 */
+                from_email: string;
+                password: {
+                    /** @description Whether a password is stored. */
+                    set: boolean;
+                    /**
+                     * @description Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                     * @example x9Qa
+                     */
+                    last4: string | null;
+                };
+                /** @description The last test of this draft (`null`: not tested since it was saved). */
+                last_test: {
+                    /** Format: date-time */
+                    at: string;
+                    ok: boolean;
+                    /**
+                     * @description Why the test email was not sent, in plain words.
+                     * @example The mail server did not accept the user name or the password.
+                     */
+                    error: string | null;
+                } | null;
+            } | null;
+            /** @description The draft passed its test and was not changed since. */
+            can_switch_on: boolean;
+            /**
+             * Format: email
+             * @description Where a test email goes: the signed-in operator's own address.
+             * @example priya@axemtra.com
+             */
+            test_recipient: string;
+            /**
+             * Format: date-time
+             * @description The last change (`null`: never changed).
+             */
+            updated_at: string | null;
+            /**
+             * @description The operator who made it.
+             * @example priya@axemtra.com
+             */
+            updated_by: string | null;
+        };
+        OperatorEmailDraft: {
+            /**
+             * @description The mail server's name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.
+             * @example smtp.example.com
+             */
+            host: string;
+            /** @example 587 */
+            port: number;
+            /**
+             * @description `tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused.
+             * @enum {string}
+             */
+            security: "tls" | "starttls";
+            /**
+             * @description `null`: the mail server takes mail without signing in.
+             * @example mailer@example.com
+             */
+            username: string | null;
+            /**
+             * @description The sender's name on every email.
+             * @example Axemtra
+             */
+            from_name: string;
+            /**
+             * Format: email
+             * @description The sender's address; the mail server must be allowed to send for it.
+             * @example no-reply@example.com
+             */
+            from_email: string;
+            /** @description Left out: the stored one is kept. Needed when the host or the user name changes: a stored password only goes to the server it was entered for. */
+            password?: string;
+            /**
+             * @description The operator's authenticator code, asked again for every change. A code works once.
+             * @example 123456
+             */
+            code: string;
+        };
+        OperatorSettingsCode: {
+            /**
+             * @description The operator's authenticator code, asked again for every change. A code works once.
+             * @example 123456
+             */
+            code: string;
+        };
+        /** @description A logo or favicon set by the operator (a PNG encoded by the server). */
+        PublicImage: {
+            /**
+             * @description On the API's own origin. It changes with the image, so it may be cached for ever.
+             * @example /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+             */
+            url: string;
+            /** @example 480 */
+            width: number;
+            /** @example 120 */
+            height: number;
+        };
+        OperatorBrandingSettings: {
+            /** @description `null`: the product's own mark. */
+            logo: components["schemas"]["PublicImage"] | null;
+            /** @description `null`: the product's own icon. */
+            favicon: components["schemas"]["PublicImage"] | null;
+            /**
+             * Format: date-time
+             * @description The last change (`null`: never changed).
+             */
+            updated_at: string | null;
+            /**
+             * @description The operator who made it.
+             * @example priya@axemtra.com
+             */
+            updated_by: string | null;
+        };
+        OperatorImageUpload: {
+            /**
+             * @description Must be what the file really is. SVG is not taken.
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg" | "image/webp";
+            /** @description The file, at most 700 KB and 16 million pixels. */
+            data_base64: string;
+            /**
+             * @description The operator's authenticator code, asked again for every change. A code works once.
+             * @example 123456
+             */
+            code: string;
+        };
+        /** @description Our company as printed on the invoices issued from now on; an issued document never changes, and a credit note keeps the company of its invoice. */
+        OperatorCompany: {
+            /** @example Example Software Private Limited */
+            legal_name: string;
+            /** @example 12 Example Road, Mumbai 400001 */
+            address: string;
+            /**
+             * @description Checked (its check character, and its state); `null`: not registered.
+             * @example 27ABCDE1234F1Z0
+             */
+            gstin: string | null;
+            /**
+             * @description The GST state code: decides between CGST and SGST, or IGST.
+             * @example 27
+             */
+            state_code: string;
+        };
+        OperatorGeneralSettings: {
+            /**
+             * Format: email
+             * @description Shown in the web and phone apps and used by the emails; `null`: the server's.
+             * @example support@axemtra.com
+             */
+            support_email: string | null;
+            /**
+             * @description Public sign-up: open, closed, or as the server is set (`SIGNUP_ENABLED`).
+             * @enum {string}
+             */
+            signup: "server" | "on" | "off";
+            /** @description `null`: the server's. */
+            company: components["schemas"]["OperatorCompany"] | null;
+            /** @description "Sign in with Google"; `null`: as the server is set. */
+            google: {
+                /** @example example-client-id.apps.example.com */
+                client_id: string;
+                client_secret: {
+                    /** @description Whether the client secret is stored. */
+                    set: boolean;
+                    /**
+                     * @description Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                     * @example x9Qa
+                     */
+                    last4: string | null;
+                };
+            } | null;
+            /** @description "Sign in with Microsoft"; `null`: as the server is set. */
+            microsoft: {
+                /** @example example-client-id.apps.example.com */
+                client_id: string;
+                client_secret: {
+                    /** @description Whether the client secret is stored. */
+                    set: boolean;
+                    /**
+                     * @description Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                     * @example x9Qa
+                     */
+                    last4: string | null;
+                };
+                /**
+                 * @description `common` (work, school and personal accounts), `organizations`, `consumers`, or the id of one directory.
+                 * @example common
+                 */
+                tenant: string;
+            } | null;
+            /** @description What applies where nothing is set above. */
+            server: {
+                /**
+                 * Format: email
+                 * @example support@axemtra.com
+                 */
+                support_email: string;
+                signup: boolean;
+                company: {
+                    /** @example Example Software Private Limited */
+                    legal_name: string;
+                    /** @example 12 Example Road, Mumbai 400001 */
+                    address: string;
+                    /**
+                     * @description Checked (its check character, and its state); `null`: not registered.
+                     * @example 27ABCDE1234F1Z0
+                     */
+                    gstin: string | null;
+                    /**
+                     * @description The GST state code: decides between CGST and SGST, or IGST.
+                     * @example 27
+                     */
+                    state_code: string | null;
+                };
+                /** @description The server has its own Google keys. */
+                google: boolean;
+                /** @description The server has its own Microsoft keys. */
+                microsoft: boolean;
+            };
+            /** @description To be registered with the provider, exactly as written. */
+            redirect_uris: {
+                /**
+                 * Format: uri
+                 * @example https://app.example.org/auth/callback/google/
+                 */
+                google: string;
+                /**
+                 * Format: uri
+                 * @example https://app.example.org/auth/callback/microsoft/
+                 */
+                microsoft: string;
+            };
+            /**
+             * Format: date-time
+             * @description The last change (`null`: never changed).
+             */
+            updated_at: string | null;
+            /**
+             * @description The operator who made it.
+             * @example priya@axemtra.com
+             */
+            updated_by: string | null;
+        };
+        OperatorGeneralSettingsUpdate: {
+            /**
+             * Format: email
+             * @example support@axemtra.com
+             */
+            support_email: string | null;
+            /**
+             * @description Public sign-up: open, closed, or as the server is set (`SIGNUP_ENABLED`).
+             * @enum {string}
+             */
+            signup: "server" | "on" | "off";
+            company: components["schemas"]["OperatorCompany"] | null;
+            google: {
+                /** @example example-client-id.apps.example.com */
+                client_id: string;
+                /** @description Left out: the stored one is kept. Needed when the client ID is new or changes. */
+                client_secret?: string;
+            } | null;
+            microsoft: {
+                /** @example example-client-id.apps.example.com */
+                client_id: string;
+                /** @description Left out: the stored one is kept. Needed when the client ID is new or changes. */
+                client_secret?: string;
+                /**
+                 * @description `common` (work, school and personal accounts), `organizations`, `consumers`, or the id of one directory.
+                 * @example common
+                 */
+                tenant: string;
+            } | null;
+            /**
+             * @description The operator's authenticator code, asked again for every change. A code works once.
+             * @example 123456
+             */
+            code: string;
+        };
+        /** @description What the operator set for everybody to see (ED-101). */
+        PublicSettings: {
+            /**
+             * Format: email
+             * @description Where people get help.
+             * @example support@axemtra.com
+             */
+            support_email: string;
+            /** @description `null`: show the app's own mark. */
+            logo: components["schemas"]["PublicImage"] | null;
+            /** @description `null`: show the app's own icon. */
+            favicon: components["schemas"]["PublicImage"] | null;
         };
     };
     responses: {
@@ -38214,7 +38800,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -38332,7 +38918,7 @@ export interface operations {
                 /** @description Only the events of this operator account (`GET /v1/operator/operators`). */
                 operator_id?: string;
                 /** @description Only this action. */
-                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice";
+                action?: "operator.login" | "operator.logout" | "operator.organisation.create" | "operator.organisation.resend_invitation" | "operator.organisation.suspend" | "operator.organisation.reactivate" | "operator.organisation.api_limit_set" | "operator.organisation.purged" | "operator.person.erased" | "operator.retention.partitions_dropped" | "operator.retention.audit_purged" | "operator.retention.records_purged" | "operator.organisation.plan_set" | "operator.signup.free_approved" | "operator.organisation.contract_reminder" | "operator.organisation.plan_lapsed" | "operator.organisation.plan_checkout" | "operator.organisation.plan_payment" | "operator.billing.unfinished_signup_swept" | "operator.billing.unfinished_signup_resolved" | "operator.support.session_started" | "operator.support.session_ended" | "operator.support.request" | "operator.billing.provider_added" | "operator.billing.provider_updated" | "operator.billing.provider_keys_changed" | "operator.billing.provider_tested" | "operator.billing.provider_enabled" | "operator.billing.provider_disabled" | "operator.billing.provider_removed" | "operator.billing.routing_updated" | "operator.billing.payment_refunded" | "operator.billing.prices_updated" | "operator.billing.currency_rules_updated" | "operator.language.updated" | "operator.organisation.usage_viewed" | "operator.organisation.cancel" | "operator.organisation.cancel_undone" | "operator.organisation.legal_hold" | "operator.organisation.purge_notice" | "operator.settings.email_saved" | "operator.settings.email_tested" | "operator.settings.email_switched_on" | "operator.settings.email_switched_off" | "operator.settings.branding_updated" | "operator.settings.general_updated";
                 /** @description Only succeeded or only failed (refused) events. */
                 outcome?: "succeeded" | "failed";
                 /** @description At or after. */
@@ -43149,6 +43735,1597 @@ export interface operations {
             };
         };
     };
+    getOperatorBrandingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The branding. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "logo": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "favicon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorBrandingSettings"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setOperatorBrandingImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Which image. */
+                kind: "logo" | "favicon";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "content_type": "image/png",
+                 *       "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorImageUpload"];
+            };
+        };
+        responses: {
+            /** @description The branding. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "logo": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "favicon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorBrandingSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description Not a picture that can be used (`unsupported-type`, `type-mismatch`, `too-large`, `too-small`, `unreadable`), or a wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    useDefaultBrandingImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Which image. */
+                kind: "logo" | "favicon";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorSettingsCode"];
+            };
+        };
+        responses: {
+            /** @description The branding. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "logo": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "favicon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorBrandingSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOperatorEmailSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "in_force": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "server": {
+                     *         "host": "relay.example.com:465",
+                     *         "from": "Axemtra <no-reply@example.com>"
+                     *       },
+                     *       "draft": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "last_test": {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "ok": true,
+                     *           "error": null
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_recipient": "priya@axemtra.com",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorEmailSettings"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    saveOperatorEmailDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "host": "smtp.example.com",
+                 *       "port": 587,
+                 *       "security": "starttls",
+                 *       "username": "mailer@example.com",
+                 *       "password": "EXAMPLE-only-password",
+                 *       "from_name": "Axemtra",
+                 *       "from_email": "no-reply@example.com",
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorEmailDraft"];
+            };
+        };
+        responses: {
+            /** @description The email settings with the new draft. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "in_force": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "server": {
+                     *         "host": "relay.example.com:465",
+                     *         "from": "Axemtra <no-reply@example.com>"
+                     *       },
+                     *       "draft": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "last_test": {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "ok": true,
+                     *           "error": null
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_recipient": "priya@axemtra.com",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorEmailSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A malformed field, a host on a private network (`blocked-address`), a password that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    switchOnOperatorEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorSettingsCode"];
+            };
+        };
+        responses: {
+            /** @description The email settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "in_force": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "server": {
+                     *         "host": "relay.example.com:465",
+                     *         "from": "Axemtra <no-reply@example.com>"
+                     *       },
+                     *       "draft": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "last_test": {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "ok": true,
+                     *           "error": null
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_recipient": "priya@axemtra.com",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorEmailSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no draft, or its test has not passed since it was saved. Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    testOperatorEmailDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The email settings with the result of the test. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "in_force": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "server": {
+                     *         "host": "relay.example.com:465",
+                     *         "from": "Axemtra <no-reply@example.com>"
+                     *       },
+                     *       "draft": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "last_test": {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "ok": true,
+                     *           "error": null
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_recipient": "priya@axemtra.com",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorEmailSettings"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no draft. Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    useServerEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorSettingsCode"];
+            };
+        };
+        responses: {
+            /** @description The email settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "console",
+                     *       "in_force": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "server": {
+                     *         "host": "relay.example.com:465",
+                     *         "from": "Axemtra <no-reply@example.com>"
+                     *       },
+                     *       "draft": {
+                     *         "host": "smtp.example.com",
+                     *         "port": 587,
+                     *         "security": "tls",
+                     *         "username": "mailer@example.com",
+                     *         "from_name": "Axemtra",
+                     *         "from_email": "no-reply@example.com",
+                     *         "password": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "last_test": {
+                     *           "at": "2026-12-08T09:30:00Z",
+                     *           "ok": true,
+                     *           "error": null
+                     *         }
+                     *       },
+                     *       "can_switch_on": true,
+                     *       "test_recipient": "priya@axemtra.com",
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorEmailSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server's account is already in use. Codes: `settings-not-ready`. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/settings-not-ready",
+                     *       "title": "settings not ready",
+                     *       "status": 409,
+                     *       "code": "settings-not-ready",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getOperatorGeneralSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The general settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "support_email": "support@axemtra.com",
+                     *       "signup": "server",
+                     *       "company": {
+                     *         "legal_name": "Example Software Private Limited",
+                     *         "address": "12 Example Road, Mumbai 400001",
+                     *         "gstin": "27ABCDE1234F1Z0",
+                     *         "state_code": "27"
+                     *       },
+                     *       "google": {
+                     *         "client_id": "example-client-id.apps.example.com",
+                     *         "client_secret": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "microsoft": {
+                     *         "client_id": "example-client-id.apps.example.com",
+                     *         "client_secret": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "tenant": "common"
+                     *       },
+                     *       "server": {
+                     *         "support_email": "support@axemtra.com",
+                     *         "signup": true,
+                     *         "company": {
+                     *           "legal_name": "Example Software Private Limited",
+                     *           "address": "12 Example Road, Mumbai 400001",
+                     *           "gstin": "27ABCDE1234F1Z0",
+                     *           "state_code": "27"
+                     *         },
+                     *         "google": true,
+                     *         "microsoft": true
+                     *       },
+                     *       "redirect_uris": {
+                     *         "google": "https://app.example.org/auth/callback/google/",
+                     *         "microsoft": "https://app.example.org/auth/callback/microsoft/"
+                     *       },
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorGeneralSettings"];
+                };
+            };
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateOperatorGeneralSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required for mutating requests authenticated with the session cookie; ignored for API keys and mobile access tokens. */
+                "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+                /** @description ETag of the version being modified. `428` if absent, `412` if stale. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "support_email": "support@axemtra.com",
+                 *       "signup": "on",
+                 *       "company": {
+                 *         "legal_name": "Example Software Private Limited",
+                 *         "address": "12 Example Road, Mumbai 400001",
+                 *         "gstin": null,
+                 *         "state_code": "27"
+                 *       },
+                 *       "google": null,
+                 *       "microsoft": null,
+                 *       "code": "123456"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OperatorGeneralSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The general settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "support_email": "support@axemtra.com",
+                     *       "signup": "server",
+                     *       "company": {
+                     *         "legal_name": "Example Software Private Limited",
+                     *         "address": "12 Example Road, Mumbai 400001",
+                     *         "gstin": "27ABCDE1234F1Z0",
+                     *         "state_code": "27"
+                     *       },
+                     *       "google": {
+                     *         "client_id": "example-client-id.apps.example.com",
+                     *         "client_secret": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         }
+                     *       },
+                     *       "microsoft": {
+                     *         "client_id": "example-client-id.apps.example.com",
+                     *         "client_secret": {
+                     *           "set": true,
+                     *           "last4": "x9Qa"
+                     *         },
+                     *         "tenant": "common"
+                     *       },
+                     *       "server": {
+                     *         "support_email": "support@axemtra.com",
+                     *         "signup": true,
+                     *         "company": {
+                     *           "legal_name": "Example Software Private Limited",
+                     *           "address": "12 Example Road, Mumbai 400001",
+                     *           "gstin": "27ABCDE1234F1Z0",
+                     *           "state_code": "27"
+                     *         },
+                     *         "google": true,
+                     *         "microsoft": true
+                     *       },
+                     *       "redirect_uris": {
+                     *         "google": "https://app.example.org/auth/callback/google/",
+                     *         "microsoft": "https://app.example.org/auth/callback/microsoft/"
+                     *       },
+                     *       "updated_at": "2026-12-08T09:30:00Z",
+                     *       "updated_by": "priya@axemtra.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OperatorGeneralSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`. */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Authentication scheme. */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/unauthorized",
+                     *       "title": "unauthorized",
+                     *       "status": 401,
+                     *       "code": "unauthorized",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`. */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/forbidden",
+                     *       "title": "forbidden",
+                     *       "status": 403,
+                     *       "code": "forbidden",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            /** @description A malformed field, a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`. */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/validation",
+                     *       "title": "validation",
+                     *       "status": 422,
+                     *       "code": "validation",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            428: components["responses"]["PreconditionRequired"];
+            /** @description Too many wrong codes. Codes: `account-locked`, `too-many-requests`. */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/account-locked",
+                     *       "title": "account locked",
+                     *       "status": 429,
+                     *       "code": "account-locked",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listOperatorSupportGrants: {
         parameters: {
             query?: never;
@@ -46474,6 +48651,85 @@ export interface operations {
             };
         };
     };
+    getPublicImage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The `ETag` of a cached copy: the answer is `304` with no body. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The SHA-256 of the image with `.png`, as answered by `GET /v1/public/settings`. */
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PNG. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description Always `public, max-age=31536000, immutable`. */
+                    "Cache-Control"?: string;
+                    /** @description The image's id. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description Not modified. No body. */
+            304: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the address of an image. Codes: `bad-request`. */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/bad-request",
+                     *       "title": "bad request",
+                     *       "status": 400,
+                     *       "code": "bad-request",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such image. Codes: `not-found`. */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "type": "https://api.assettracker.test/problems/not-found",
+                     *       "title": "not found",
+                     *       "status": 404,
+                     *       "code": "not-found",
+                     *       "request_id": "01JABCDEF0123456789"
+                     *     }
+                     */
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     getPublicPrices: {
         parameters: {
             query?: {
@@ -46556,6 +48812,49 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            426: components["responses"]["AppUpdateRequired"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPublicSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "RateLimit-Limit": components["headers"]["RateLimitLimit"];
+                    "RateLimit-Remaining": components["headers"]["RateLimitRemaining"];
+                    "RateLimit-Reset": components["headers"]["RateLimitReset"];
+                    /** @description Always `public, max-age=60`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "support_email": "support@axemtra.com",
+                     *       "logo": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       },
+                     *       "favicon": {
+                     *         "url": "/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                     *         "width": 480,
+                     *         "height": 120
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PublicSettings"];
+                };
+            };
             426: components["responses"]["AppUpdateRequired"];
             429: components["responses"]["TooManyRequests"];
         };

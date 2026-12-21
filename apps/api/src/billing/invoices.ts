@@ -9,6 +9,7 @@ import { uuidv7 } from '../ids/uuidv7.js';
 import { mailDate, mailMoney, mailText } from '../mail/index.js';
 import { problem } from '../platform/index.js';
 import { STORAGE_ADAPTER, type StorageAdapter } from '../ports/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { Prisma } from '../tenancy/index.js';
 import { invoiceTexts } from './invoice-texts.js';
 import type { StoredLocationEvidence } from './location.js';
@@ -82,6 +83,8 @@ export interface InvoiceRow {
   /** ED-99: the tax Stripe Tax collected on top of our price (a customer abroad), and its name; null: none. */
   foreign_tax_amount: bigint | number | null;
   foreign_tax_label: string | null;
+  /** ED-101: the logo it was issued with (a snapshot: a later logo never changes an issued document). */
+  logo_image_id?: string | null;
   pdf_key: string | null;
   emailed_at: Date | null;
   created_at: Date;
@@ -91,7 +94,7 @@ export const INVOICE_COLUMNS = `id::text as id, kind, number, financial_year, se
   signup_id::text as signup_id, subscription_id::text as subscription_id, payment_id::text as payment_id,
   original_invoice_id::text as original_invoice_id, issued_on, supplier, customer, place_of_supply, supply_type, sac,
   description, period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, pdf_key,
-  emailed_at, created_at, foreign_tax_amount, foreign_tax_label`;
+  emailed_at, created_at, foreign_tax_amount, foreign_tax_label, logo_image_id`;
 
 const n = (v: bigint | number) => Number(v);
 
@@ -142,15 +145,12 @@ export class InvoiceService {
     @Inject(STORAGE_ADAPTER) private readonly storage: StorageAdapter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly mailer: ControlPlaneMailer,
+    private readonly settings: ServiceSettings,
   ) {}
 
+  /** Our company in force now (ED-101: the operator console's, else the server's), copied into each document. */
   supplier(): SupplierDetails {
-    return {
-      legal_name: this.config.BILLING_SUPPLIER_LEGAL_NAME,
-      address: this.config.BILLING_SUPPLIER_ADDRESS,
-      gstin: this.config.BILLING_SUPPLIER_GSTIN ?? null,
-      state_code: this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
-    };
+    return this.settings.company;
   }
 
   /** The next number of a series, taken in the caller's transaction (no gaps: the row is locked until commit). */
@@ -235,7 +235,7 @@ export class InvoiceService {
         (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id, issued_on,
          supplier, customer, place_of_supply, supply_type, sac, description, period_start, period_end, currency,
          amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp, location_evidence, foreign_tax_amount,
-         foreign_tax_label)
+         foreign_tax_label, logo_image_id)
       values (${id}::uuid, 'invoice', ${documentNumber(this.config.BILLING_INVOICE_PREFIX, fy, seq)}, ${fy}, ${seq},
               ${input.tenantId}::uuid, ${input.signupId}::uuid, ${input.subscriptionId}::uuid, ${input.paymentId}::uuid,
               ${indianDay(input.issuedAt)}::date, ${JSON.stringify(supplier)}::jsonb, ${JSON.stringify(customer)}::jsonb,
@@ -247,7 +247,8 @@ export class InvoiceService {
               ${amountTaxable + split.cgst + split.sgst + split.igst}, ${split.rateBp},
               ${input.locationEvidence ? JSON.stringify(input.locationEvidence) : null}::jsonb,
               ${input.foreignTax && input.foreignTax.amount > 0 ? input.foreignTax.amount : null}::bigint,
-              ${input.foreignTax && input.foreignTax.amount > 0 ? input.foreignTax.label.slice(0, 200) || 'Tax' : null})`;
+              ${input.foreignTax && input.foreignTax.amount > 0 ? input.foreignTax.label.slice(0, 200) || 'Tax' : null},
+              ${this.settings.logo?.id ?? null})`;
     return id;
   }
 
@@ -286,7 +287,7 @@ export class InvoiceService {
         (id, kind, number, financial_year, sequence, tenant_id, signup_id, subscription_id, payment_id,
          original_invoice_id, issued_on, supplier, customer, place_of_supply, supply_type, sac, description,
          period_start, period_end, currency, amount_taxable, cgst, sgst, igst, amount_total, tax_rate_bp,
-         foreign_tax_amount, foreign_tax_label)
+         foreign_tax_amount, foreign_tax_label, logo_image_id)
       values (${id}::uuid, 'credit_note', ${documentNumber(this.config.BILLING_CREDIT_NOTE_PREFIX, fy, seq)}, ${fy},
               ${seq}, ${inv.tenant_id}::uuid, ${inv.signup_id}::uuid, ${inv.subscription_id}::uuid,
               ${inv.payment_id}::uuid, ${inv.id}::uuid, ${indianDay(issuedAt)}::date,
@@ -294,7 +295,8 @@ export class InvoiceService {
               ${inv.supply_type}, ${inv.sac}, ${`Credit note for invoice ${inv.number}: ${reason}`.slice(0, 300)},
               ${inv.period_start}::date, ${inv.period_end}::date, ${inv.currency},
               ${Math.max(0, taxable)}, ${cgst}, ${sgst}, ${igst}, ${Math.max(0, taxable) + cgst + sgst + igst},
-              ${inv.tax_rate_bp}, ${foreignTax}::bigint, ${foreignTax !== null ? inv.foreign_tax_label : null})`;
+              ${inv.tax_rate_bp}, ${foreignTax}::bigint, ${foreignTax !== null ? inv.foreign_tax_label : null},
+              ${this.settings.logo?.id ?? null})`;
     return id;
   }
 
@@ -337,7 +339,11 @@ export class InvoiceService {
 
   private async store(inv: InvoiceRow): Promise<Buffer> {
     // ED-87: in the organisation's language and regional format at the time it is first rendered (then stored)
-    const pdf = await renderInvoicePdf(inv, await this.mailer.regionalFor(inv.tenant_id));
+    // ED-101: with the logo it was issued with; one that cannot be read fails the render (tried again), so a document
+    // is never stored without it
+    const logo = inv.logo_image_id ? await this.settings.image(inv.logo_image_id) : null;
+    if (inv.logo_image_id && !logo) throw new Error(`no image ${inv.logo_image_id}`);
+    const pdf = await renderInvoicePdf(inv, await this.mailer.regionalFor(inv.tenant_id), logo);
     const key = `tenants/${BILLING_DOCUMENTS_OWNER}/${inv.issued_on.toISOString().slice(0, 4)}/${inv.id}.pdf`;
     await this.storage.write(key, pdf, { contentType: 'application/pdf' });
     await this.identity.tx(
@@ -399,6 +405,10 @@ export class InvoiceService {
   }
 }
 
+/** The logo's largest size on a document, in points. */
+const LOGO_WIDTH = 180;
+const LOGO_HEIGHT = 48;
+
 /**
  * The GST tax invoice (or credit note) as a one-page A4 PDF. Pure apart from pdfkit. 0.8.1: the embedded Noto fonts
  * (pdf-fonts.ts), so a Hindi document and any name in Latin, Greek, Cyrillic, Devanagari or Arabic script print as
@@ -408,6 +418,7 @@ export class InvoiceService {
 export async function renderInvoicePdf(
   inv: InvoiceRow,
   regional: { language?: string | null; locale?: string | null } = {},
+  logo: { bytes: Uint8Array; width: number; height: number } | null = null,
 ): Promise<Buffer> {
   // ED-87: the texts in the organisation's language, days and amounts in its regional format
   const t = invoiceTexts(regional.language);
@@ -453,11 +464,25 @@ export async function renderInvoicePdf(
   const bold = (text: string, options?: WriteOptions) =>
     writeText(doc, text, base, { ...side(options), bold: true });
   const day = (d: Date | null) => (d ? mailDate(d, regional.locale) : '');
+  // ED-101: our logo in the top corner across from the title (mirrored with the page), in a box of its own, so the
+  // texts below never move over it
+  let below = 0;
+  if (logo) {
+    const scale = Math.min(1, LOGO_WIDTH / logo.width, LOGO_HEIGHT / logo.height);
+    const [width, height] = [logo.width * scale, logo.height * scale];
+    const { left, right, top } = doc.page.margins;
+    doc.image(Buffer.from(logo.bytes), rtl ? doc.page.width - right - width : left, top, {
+      width,
+      height,
+    });
+    below = top + height + 10;
+  }
   doc.fontSize(16);
   bold(t(credit ? 'title.credit' : 'title.invoice'), { align: 'right' });
   doc.fontSize(9);
   write(t('original'), { align: 'right' });
   doc.moveDown();
+  doc.y = Math.max(doc.y, below);
   doc.fontSize(11);
   bold(printable(inv.supplier.legal_name));
   doc.fontSize(9);

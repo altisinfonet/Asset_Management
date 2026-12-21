@@ -63,6 +63,13 @@ export const OPERATOR_ACTIONS = [
   'operator.organisation.cancel_undone',
   'operator.organisation.legal_hold',
   'operator.organisation.purge_notice',
+  // 0.8.8 (ED-101): Settings (the names of the changed fields, never a secret)
+  'operator.settings.email_saved',
+  'operator.settings.email_tested',
+  'operator.settings.email_switched_on',
+  'operator.settings.email_switched_off',
+  'operator.settings.branding_updated',
+  'operator.settings.general_updated',
 ] as const;
 
 export type OperatorAuditAction = (typeof OPERATOR_ACTIONS)[number];

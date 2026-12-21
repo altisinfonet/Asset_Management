@@ -46,6 +46,24 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ## Unreleased (in 0.8.8)
 
+### Added
+
+- **Settings in the operator console** (step 1; the client's wish, design approved 2026-12-21, ED-101, AUDIT B.137):
+  **Email** (your own SMTP account: save, test to your own address, switch on; back to the server's settings at any
+  time), **Branding** (logo and browser tab icon, on the sign-in pages, the side panel, e-mails and new invoices and
+  credit notes) and **General** (support address, public sign-up, company details on invoices, Google and Microsoft
+  sign-in keys). A change works in every process within about a minute, without a restart; a value that is not set keeps
+  coming from the environment. Every change asks the authenticator code and is in the audit log. Migration **1000**; new
+  optional variable `SERVICE_SETTINGS_REFRESH_SECONDS` (20). 12 operations added.
+- **The web app and the phone app read the support address and the logo from the server** (`GET /v1/public/settings`;
+  the phone: the address only), with the built-in ones as the fallback, offline too.
+
+### Security
+
+- SMTP passwords and client secrets set in the console are encrypted with the master key, readable only by the operator
+  database role, and never returned, logged or audited. Uploaded images are decoded and encoded again. The mail server's
+  address is checked when saved and at every connection.
+
 ### Changed
 
 - **The operator console's sections are in a side panel** (the founder's request 2026-12-21, AUDIT B.136) instead of the

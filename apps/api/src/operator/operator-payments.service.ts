@@ -21,6 +21,7 @@ import { uuidv7 } from '../ids/uuidv7.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { SECRET_BOX, type SecretBox } from '../ports/index.js';
 import { Prisma, type Tx } from '../tenancy/index.js';
+import type { OperatorAuditAction } from './operator-actions.js';
 import { OperatorAuditService } from './operator-audit.service.js';
 import { OperatorAuthService } from './operator-auth.service.js';
 import type { OperatorContext } from './operator-context.js';
@@ -77,6 +78,20 @@ function productIdsOf(settings: Record<string, unknown>): { starter: string; pro
     ? { starter: ids.starter, pro: ids.pro }
     : null;
 }
+
+/** What asks for the authenticator code again; its wrong codes count like failed sign-ins (per operator, per window). */
+const CODE_ACTIONS = [
+  'operator.billing.provider_added',
+  'operator.billing.provider_keys_changed',
+  'operator.billing.payment_refunded',
+  'operator.billing.prices_updated',
+  'operator.settings.email_saved',
+  'operator.settings.email_switched_on',
+  'operator.settings.email_switched_off',
+  'operator.settings.branding_updated',
+  'operator.settings.general_updated',
+] as const satisfies readonly OperatorAuditAction[];
+export type CodeAction = (typeof CODE_ACTIONS)[number];
 
 const COLUMNS =
   Prisma.raw(`id::text as id, kind, label, mode, status, key_id, secret_ciphertext, secret_hints, settings,
@@ -217,16 +232,11 @@ export class OperatorPaymentsService {
     );
   }
 
-  /** Wrong authenticator codes of these actions count like failed sign-ins (per operator, in the throttle window). */
-  /** The operator's authenticator code asked again (provider keys, refunds, prices); also used by the Prices page. */
+  /** The operator's authenticator code asked again ({@link CODE_ACTIONS}); also used by the Prices and Settings pages. */
   async assertCode(
     operator: OperatorContext,
     code: string | undefined,
-    action:
-      | 'operator.billing.provider_added'
-      | 'operator.billing.provider_keys_changed'
-      | 'operator.billing.payment_refunded'
-      | 'operator.billing.prices_updated',
+    action: CodeAction,
     client: ClientInfo,
     subject: string | null,
     tenantId: string | null = null,
@@ -237,8 +247,7 @@ export class OperatorPaymentsService {
       (trx) =>
         trx.$queryRaw<Array<{ n: number }>>`
           select count(*)::int as n from identity.operator_audit
-           where action in ('operator.billing.provider_added', 'operator.billing.provider_keys_changed',
-                            'operator.billing.payment_refunded', 'operator.billing.prices_updated')
+           where action in (${Prisma.join(CODE_ACTIONS)})
              and outcome = 'failed' and operator_id = ${operator.operatorId}::uuid and detail ->> 'reason' = 'code'
              and at > now() - make_interval(mins => ${windowMinutes}::int)`,
     );

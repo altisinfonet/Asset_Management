@@ -915,10 +915,28 @@ export const UI_ACTIONS = [
     usedIn: ['lib/onboarding/api.ts'],
   },
   {
+    operationId: 'getOperatorBrandingSettings',
+    method: 'GET',
+    path: '/v1/operator/settings/branding',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
+    operationId: 'getOperatorEmailSettings',
+    method: 'GET',
+    path: '/v1/operator/settings/email',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'getOperatorFunnel',
     method: 'GET',
     path: '/v1/operator/funnel',
     usedIn: ['lib/operator/api.ts'],
+  },
+  {
+    operationId: 'getOperatorGeneralSettings',
+    method: 'GET',
+    path: '/v1/operator/settings/general',
+    usedIn: ['lib/operator/settings.ts'],
   },
   {
     operationId: 'getOperatorMe',
@@ -973,6 +991,12 @@ export const UI_ACTIONS = [
     method: 'GET',
     path: '/v1/people/{id}',
     usedIn: ['lib/registry/api.ts'],
+  },
+  {
+    operationId: 'getPublicSettings',
+    method: 'GET',
+    path: '/v1/public/settings',
+    usedIn: ['lib/public-settings.tsx'],
   },
   {
     operationId: 'getRepair',
@@ -1773,6 +1797,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/reports/api.ts'],
   },
   {
+    operationId: 'saveOperatorEmailDraft',
+    method: 'PUT',
+    path: '/v1/operator/settings/email',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'scanStocktake',
     method: 'POST',
     path: '/v1/stocktakes/{id}/scans',
@@ -1795,6 +1825,12 @@ export const UI_ACTIONS = [
     method: 'PUT',
     path: '/v1/onboarding/steps/{step}',
     usedIn: ['lib/onboarding/api.ts'],
+  },
+  {
+    operationId: 'setOperatorBrandingImage',
+    method: 'PUT',
+    path: '/v1/operator/settings/branding/{kind}',
+    usedIn: ['lib/operator/settings.ts'],
   },
   {
     operationId: 'setOperatorCountryCurrencies',
@@ -1905,6 +1941,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/operator/api.ts'],
   },
   {
+    operationId: 'switchOnOperatorEmail',
+    method: 'POST',
+    path: '/v1/operator/settings/email/switch-on',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'switchOrganisation',
     method: 'POST',
     path: '/v1/auth/switch',
@@ -1915,6 +1957,12 @@ export const UI_ACTIONS = [
     method: 'POST',
     path: '/v1/integrations/connections/{id}/test',
     usedIn: ['lib/snipeit/api.ts'],
+  },
+  {
+    operationId: 'testOperatorEmailDraft',
+    method: 'POST',
+    path: '/v1/operator/settings/email/test',
+    usedIn: ['lib/operator/settings.ts'],
   },
   {
     operationId: 'testOperatorPaymentProvider',
@@ -2061,6 +2109,12 @@ export const UI_ACTIONS = [
     usedIn: ['lib/notifications/api.ts'],
   },
   {
+    operationId: 'updateOperatorGeneralSettings',
+    method: 'PUT',
+    path: '/v1/operator/settings/general',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
     operationId: 'updateOperatorLanguage',
     method: 'PATCH',
     path: '/v1/operator/languages/{code}',
@@ -2113,6 +2167,18 @@ export const UI_ACTIONS = [
     method: 'PATCH',
     path: '/v1/webhooks/{id}',
     usedIn: ['lib/webhooks/api.ts'],
+  },
+  {
+    operationId: 'useDefaultBrandingImage',
+    method: 'POST',
+    path: '/v1/operator/settings/branding/{kind}/use-default',
+    usedIn: ['lib/operator/settings.ts'],
+  },
+  {
+    operationId: 'useServerEmail',
+    method: 'POST',
+    path: '/v1/operator/settings/email/use-server',
+    usedIn: ['lib/operator/settings.ts'],
   },
   {
     operationId: 'verifyMfa',

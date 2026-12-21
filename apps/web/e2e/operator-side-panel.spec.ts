@@ -16,6 +16,7 @@ const SECTIONS = [
   'Usage',
   'Support requests',
   'Audit log',
+  'Settings',
 ];
 const SHOTS = process.env.OPERATOR_PANEL_SHOTS;
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Operator console' });

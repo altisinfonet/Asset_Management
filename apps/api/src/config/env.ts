@@ -412,6 +412,15 @@ const envSchema = z
     /** ...and, regardless of activity, after this long. */
     OPERATOR_SESSION_ABSOLUTE_HOURS: z.coerce.number().int().min(1).max(12).default(4),
 
+    /**
+     * The console's Settings (ED-101, src/service-settings): how often every process (api, worker, scheduler) reads
+     * them again, through OPERATOR_DATABASE_URL. What is set there takes the place of SMTP_URL, MAIL_FROM,
+     * SUPPORT_EMAIL, SIGNUP_ENABLED, BILLING_SUPPLIER_* and the *_OIDC_* keys. 0: never read, the environment always
+     * applies (tests only, refused when NODE_ENV=production). Unset: 20, and 0 when NODE_ENV=test (the test files share
+     * one database, and one that changes the settings must not change the others'). See {@link settingsRefreshSeconds}.
+     */
+    SERVICE_SETTINGS_REFRESH_SECONDS: z.coerce.number().int().min(0).max(60).optional(),
+
     // --- per-organisation usage (M6-TOPS-03, ED-96, src/usage) -----------------------------------
     /**
      * Count each organisation's requests, errors, latency and jobs in memory and add them to the hourly usage rows
@@ -751,6 +760,14 @@ const envSchema = z
           'false is for local development only and is refused when NODE_ENV=production (serve the app over HTTPS)',
       });
     }
+    if (env.NODE_ENV === 'production' && env.SERVICE_SETTINGS_REFRESH_SECONDS === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SERVICE_SETTINGS_REFRESH_SECONDS'],
+        message:
+          "0 ignores the operator console's settings: tests only, refused when NODE_ENV=production",
+      });
+    }
     if (env.NODE_ENV === 'production' && env.PAYMENT_PROVIDER === 'fake') {
       ctx.addIssue({
         code: 'custom',
@@ -808,6 +825,11 @@ const envSchema = z
   });
 
 export type AppConfig = z.infer<typeof envSchema>;
+
+/** How often the operator console's settings are read again (ED-101); 0: never. */
+export const settingsRefreshSeconds = (
+  config: Pick<AppConfig, 'SERVICE_SETTINGS_REFRESH_SECONDS' | 'NODE_ENV'>,
+): number => config.SERVICE_SETTINGS_REFRESH_SECONDS ?? (config.NODE_ENV === 'test' ? 0 : 20);
 
 /** Self-service sign-up is open (ED-78): `SIGNUP_ENABLED`, else on outside production. */
 export function signupEnabled(config: Pick<AppConfig, 'SIGNUP_ENABLED' | 'NODE_ENV'>): boolean {

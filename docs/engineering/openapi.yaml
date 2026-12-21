@@ -84,6 +84,9 @@ info:
     ## Push notifications on the phone (0.8.5)
     On Cloud the phone app can register an Expo push token for its own sign-in (`PUT /v1/auth/push-device`); the person chooses per type in the Phone column of the notification preferences (`push`). The worker sends through Expo's push service with generic text and ids only. Not available when `PUSH_ENABLED` is off (`available: false`).
 
+    ## Operator settings (0.8.8)
+    The operator console sets the mail account, the logo and favicon, the support address, public sign-up, the company on the invoices and the sign-in keys (`/v1/operator/settings/...`) in place of the server's configuration. The apps read the public part at `GET /v1/public/settings`.
+
     ## Developer documentation
     Plain-language guides with copy-paste examples are in the repository under `docs/developers/`: getting started (base URL, a first call with curl and PowerShell), authentication (sessions and API keys), pagination, `ETag`/`If-Match`, `Idempotency-Key`, errors (the full catalogue with fixes), verifying webhooks, the API changelog and the deprecation policy. A Postman collection generated from this document is `docs/developers/axemtra.postman_collection.json`.
 
@@ -24428,6 +24431,12 @@ paths:
               - operator.organisation.cancel_undone
               - operator.organisation.legal_hold
               - operator.organisation.purge_notice
+              - operator.settings.email_saved
+              - operator.settings.email_tested
+              - operator.settings.email_switched_on
+              - operator.settings.email_switched_off
+              - operator.settings.branding_updated
+              - operator.settings.general_updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -24624,6 +24633,12 @@ paths:
               - operator.organisation.cancel_undone
               - operator.organisation.legal_hold
               - operator.organisation.purge_notice
+              - operator.settings.email_saved
+              - operator.settings.email_tested
+              - operator.settings.email_switched_on
+              - operator.settings.email_switched_off
+              - operator.settings.branding_updated
+              - operator.settings.general_updated
         - name: outcome
           in: query
           description: Only succeeded or only failed (refused) events.
@@ -29565,6 +29580,1650 @@ paths:
               -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
               -H "Content-Type: application/json" \
               -d '{"prices":{"starter":{"monthly":1900,"yearly":19000},"pro":{"monthly":5900,"yearly":59000}},"code":"123456"}'
+  /v1/operator/settings/branding:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorBrandingSettings
+      summary: The logo and the favicon
+      description: "[ED-101, 0.8.8] The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser's tab."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The branding.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorBrandingSettings"
+              example:
+                logo:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                favicon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/settings/branding" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+  /v1/operator/settings/branding/{kind}:
+    put:
+      tags:
+        - Operator
+      operationId: setOperatorBrandingImage
+      summary: Change the logo or the favicon
+      description: "[ED-101, 0.8.8] The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          description: Which image.
+          schema:
+            type: string
+            enum:
+              - logo
+              - favicon
+            examples:
+              - logo
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorImageUpload"
+            example:
+              content_type: image/png
+              data_base64: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==
+              code: "123456"
+      responses:
+        "200":
+          description: The branding.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorBrandingSettings"
+              example:
+                logo:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                favicon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "Not a picture that can be used (`unsupported-type`, `type-mismatch`, `too-large`, `too-small`, `unreadable`), or a wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/settings/branding/logo" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"content_type":"image/png","data_base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==","code":"123456"}'
+  /v1/operator/settings/branding/{kind}/use-default:
+    post:
+      tags:
+        - Operator
+      operationId: useDefaultBrandingImage
+      summary: Use the product's own logo or favicon again
+      description: "[ED-101, 0.8.8] Removes the uploaded image from the apps, emails and new documents. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          description: Which image.
+          schema:
+            type: string
+            enum:
+              - logo
+              - favicon
+            examples:
+              - logo
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSettingsCode"
+            example:
+              code: "123456"
+      responses:
+        "200":
+          description: The branding.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorBrandingSettings"
+              example:
+                logo:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                favicon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/branding/logo/use-default" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"code":"123456"}'
+  /v1/operator/settings/email:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorEmailSettings
+      summary: The mail account
+      description: "[ED-101, 0.8.8] The mail account in force, the draft waiting to be tested or switched on, and the server's own. Passwords only as \"set\" and their last 4 characters."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The email settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorEmailSettings"
+              example:
+                source: console
+                in_force:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                server:
+                  host: relay.example.com:465
+                  from: Axemtra <no-reply@example.com>
+                draft:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                  last_test:
+                    at: "2026-12-08T09:30:00Z"
+                    ok: true
+                    error: null
+                can_switch_on: true
+                test_recipient: priya@axemtra.com
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/settings/email" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+    put:
+      tags:
+        - Operator
+      operationId: saveOperatorEmailDraft
+      summary: Save a mail account as a draft
+      description: "[ED-101, 0.8.8] Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_saved`, the names of the changed fields)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorEmailDraft"
+            example:
+              host: smtp.example.com
+              port: 587
+              security: starttls
+              username: mailer@example.com
+              password: EXAMPLE-only-password
+              from_name: Axemtra
+              from_email: no-reply@example.com
+              code: "123456"
+      responses:
+        "200":
+          description: The email settings with the new draft.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorEmailSettings"
+              example:
+                source: console
+                in_force:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                server:
+                  host: relay.example.com:465
+                  from: Axemtra <no-reply@example.com>
+                draft:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                  last_test:
+                    at: "2026-12-08T09:30:00Z"
+                    ok: true
+                    error: null
+                can_switch_on: true
+                test_recipient: priya@axemtra.com
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A malformed field, a host on a private network (`blocked-address`), a password that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/settings/email" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"host":"smtp.example.com","port":587,"security":"starttls","username":"mailer@example.com","password":"EXAMPLE-only-password","from_name":"Axemtra","from_email":"no-reply@example.com","code":"123456"}'
+  /v1/operator/settings/email/switch-on:
+    post:
+      tags:
+        - Operator
+      operationId: switchOnOperatorEmail
+      summary: Switch the tested mail account on
+      description: "[ED-101, 0.8.8] The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_on`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSettingsCode"
+            example:
+              code: "123456"
+      responses:
+        "200":
+          description: The email settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorEmailSettings"
+              example:
+                source: console
+                in_force:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                server:
+                  host: relay.example.com:465
+                  from: Axemtra <no-reply@example.com>
+                draft:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                  last_test:
+                    at: "2026-12-08T09:30:00Z"
+                    ok: true
+                    error: null
+                can_switch_on: true
+                test_recipient: priya@axemtra.com
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "There is no draft, or its test has not passed since it was saved. Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/email/switch-on" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"code":"123456"}'
+  /v1/operator/settings/email/test:
+    post:
+      tags:
+        - Operator
+      operationId: testOperatorEmailDraft
+      summary: Send a test email
+      description: "[ED-101, 0.8.8] Sends one email through the draft to the signed-in operator's own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: The email settings with the result of the test.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorEmailSettings"
+              example:
+                source: console
+                in_force:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                server:
+                  host: relay.example.com:465
+                  from: Axemtra <no-reply@example.com>
+                draft:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                  last_test:
+                    at: "2026-12-08T09:30:00Z"
+                    ok: true
+                    error: null
+                can_switch_on: true
+                test_recipient: priya@axemtra.com
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "There is no draft. Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/email/test" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"'
+  /v1/operator/settings/email/use-server:
+    post:
+      tags:
+        - Operator
+      operationId: useServerEmail
+      summary: Use the server's mail account again
+      description: "[ED-101, 0.8.8] Email goes through the server's own account (`SMTP_URL`, `MAIL_FROM`) again. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_off`)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorSettingsCode"
+            example:
+              code: "123456"
+      responses:
+        "200":
+          description: The email settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorEmailSettings"
+              example:
+                source: console
+                in_force:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                server:
+                  host: relay.example.com:465
+                  from: Axemtra <no-reply@example.com>
+                draft:
+                  host: smtp.example.com
+                  port: 587
+                  security: tls
+                  username: mailer@example.com
+                  from_name: Axemtra
+                  from_email: no-reply@example.com
+                  password:
+                    set: true
+                    last4: x9Qa
+                  last_test:
+                    at: "2026-12-08T09:30:00Z"
+                    ok: true
+                    error: null
+                can_switch_on: true
+                test_recipient: priya@axemtra.com
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "409":
+          description: "The server's account is already in use. Codes: `settings-not-ready`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/settings-not-ready
+                title: settings not ready
+                status: 409
+                code: settings-not-ready
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - settings-not-ready
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X POST "$AT_BASE_URL/v1/operator/settings/email/use-server" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"code":"123456"}'
+  /v1/operator/settings/general:
+    get:
+      tags:
+        - Operator
+      operationId: getOperatorGeneralSettings
+      summary: General settings
+      description: "[ED-101, 0.8.8] The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server's own configuration says. Client secrets only as \"set\" and their last 4 characters."
+      security:
+        - operatorSession: []
+      x-operator: true
+      responses:
+        "200":
+          description: The general settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorGeneralSettings"
+              example:
+                support_email: support@axemtra.com
+                signup: server
+                company:
+                  legal_name: Example Software Private Limited
+                  address: 12 Example Road, Mumbai 400001
+                  gstin: 27ABCDE1234F1Z0
+                  state_code: "27"
+                google:
+                  client_id: example-client-id.apps.example.com
+                  client_secret:
+                    set: true
+                    last4: x9Qa
+                microsoft:
+                  client_id: example-client-id.apps.example.com
+                  client_secret:
+                    set: true
+                    last4: x9Qa
+                  tenant: common
+                server:
+                  support_email: support@axemtra.com
+                  signup: true
+                  company:
+                    legal_name: Example Software Private Limited
+                    address: 12 Example Road, Mumbai 400001
+                    gstin: 27ABCDE1234F1Z0
+                    state_code: "27"
+                  google: true
+                  microsoft: true
+                redirect_uris:
+                  google: https://app.example.org/auth/callback/google/
+                  microsoft: https://app.example.org/auth/callback/microsoft/
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X GET "$AT_BASE_URL/v1/operator/settings/general" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION"
+    put:
+      tags:
+        - Operator
+      operationId: updateOperatorGeneralSettings
+      summary: Change the general settings
+      description: "[ED-101, 0.8.8] Replaces the whole tab; `null` (`server` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.general_updated`, the names of the changed fields)."
+      security:
+        - operatorSession: []
+      x-operator: true
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperatorGeneralSettingsUpdate"
+            example:
+              support_email: support@axemtra.com
+              signup: on
+              company:
+                legal_name: Example Software Private Limited
+                address: 12 Example Road, Mumbai 400001
+                gstin: null
+                state_code: "27"
+              google: null
+              microsoft: null
+              code: "123456"
+      responses:
+        "200":
+          description: The general settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorGeneralSettings"
+              example:
+                support_email: support@axemtra.com
+                signup: server
+                company:
+                  legal_name: Example Software Private Limited
+                  address: 12 Example Road, Mumbai 400001
+                  gstin: 27ABCDE1234F1Z0
+                  state_code: "27"
+                google:
+                  client_id: example-client-id.apps.example.com
+                  client_secret:
+                    set: true
+                    last4: x9Qa
+                microsoft:
+                  client_id: example-client-id.apps.example.com
+                  client_secret:
+                    set: true
+                    last4: x9Qa
+                  tenant: common
+                server:
+                  support_email: support@axemtra.com
+                  signup: true
+                  company:
+                    legal_name: Example Software Private Limited
+                    address: 12 Example Road, Mumbai 400001
+                    gstin: 27ABCDE1234F1Z0
+                    state_code: "27"
+                  google: true
+                  microsoft: true
+                redirect_uris:
+                  google: https://app.example.org/auth/callback/google/
+                  microsoft: https://app.example.org/auth/callback/microsoft/
+                updated_at: "2026-12-08T09:30:00Z"
+                updated_by: priya@axemtra.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: "No operator session, or it expired or was revoked. Codes: `unauthorized`, `session-expired`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            WWW-Authenticate:
+              description: Authentication scheme.
+              schema:
+                type: string
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/unauthorized
+                title: unauthorized
+                status: 401
+                code: unauthorized
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - unauthorized
+            - session-expired
+        "403":
+          description: "A mutation without the operator session's `X-CSRF-Token`. Codes: `forbidden`, `csrf-invalid`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/forbidden
+                title: forbidden
+                status: 403
+                code: forbidden
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - forbidden
+            - csrf-invalid
+        "404":
+          description: "The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset). Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          description: "A malformed field, a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code. Codes: `validation`, `mfa-invalid-code`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/validation
+                title: validation
+                status: 422
+                code: validation
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - validation
+            - mfa-invalid-code
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          description: "Too many wrong codes. Codes: `account-locked`, `too-many-requests`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/account-locked
+                title: account locked
+                status: 429
+                code: account-locked
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - account-locked
+            - too-many-requests
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: |-
+            curl -X PUT "$AT_BASE_URL/v1/operator/settings/general" \
+              -b "__Host-at_operator=$AT_OPERATOR_SESSION" \
+              -H "X-CSRF-Token: $AT_CSRF_TOKEN" \
+              -H 'If-Match: W/"7"' \
+              -H "Content-Type: application/json" \
+              -d '{"support_email":"support@axemtra.com","signup":"on","company":{"legal_name":"Example Software Private Limited","address":"12 Example Road, Mumbai 400001","gstin":null,"state_code":"27"},"google":null,"microsoft":null,"code":"123456"}'
   /v1/operator/support-grants:
     get:
       tags:
@@ -32939,6 +34598,101 @@ paths:
           source: |-
             curl -X POST "$AT_BASE_URL/v1/plan/subscription/cancel" \
               -H "Authorization: Bearer $AT_API_KEY"
+  /v1/public/images/{file}:
+    get:
+      tags:
+        - System
+      operationId: getPublicImage
+      summary: A logo or favicon
+      description: "[ED-101, 0.8.8] Public. An image the operator set, now or earlier: the address names the content, so it never changes and may be cached for ever."
+      security: []
+      parameters:
+        - name: file
+          in: path
+          required: true
+          description: The SHA-256 of the image with `.png`, as answered by `GET /v1/public/settings`.
+          schema:
+            type: string
+            pattern: ^[0-9a-f]{64}\.png$
+            examples:
+              - 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+        - name: If-None-Match
+          in: header
+          required: false
+          description: "The `ETag` of a cached copy: the answer is `304` with no body."
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        "200":
+          description: The PNG.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Cache-Control:
+              description: Always `public, max-age=31536000, immutable`.
+              schema:
+                type: string
+                examples:
+                  - public, max-age=31536000, immutable
+            ETag:
+              description: The image's id.
+              schema:
+                type: string
+                examples:
+                  - '"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: Not modified. No body.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "400":
+          description: "Not the address of an image. Codes: `bad-request`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/bad-request
+                title: bad request
+                status: 400
+                code: bad-request
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - bad-request
+        "404":
+          description: "There is no such image. Codes: `not-found`."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              example:
+                type: https://api.assettracker.test/problems/not-found
+                title: not found
+                status: 404
+                code: not-found
+                request_id: 01JABCDEF0123456789
+          x-problem-codes:
+            - not-found
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: curl -X GET "$AT_BASE_URL/v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png"
   /v1/public/prices:
     get:
       tags:
@@ -33041,6 +34795,54 @@ paths:
         - lang: Shell
           label: curl
           source: curl -X GET "$AT_BASE_URL/v1/public/prices"
+  /v1/public/settings:
+    get:
+      tags:
+        - System
+      operationId: getPublicSettings
+      summary: The support address, logo and favicon
+      description: "[ED-101, 0.8.8] Public and read-only, no private data: what the web and phone apps show as the operator set it. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute."
+      security: []
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+            Cache-Control:
+              description: Always `public, max-age=60`.
+              schema:
+                type: string
+                examples:
+                  - public, max-age=60
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicSettings"
+              example:
+                support_email: support@axemtra.com
+                logo:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+                favicon:
+                  url: /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+                  width: 480
+                  height: 120
+        "426":
+          $ref: "#/components/responses/AppUpdateRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+      x-codeSamples:
+        - lang: Shell
+          label: curl
+          source: curl -X GET "$AT_BASE_URL/v1/public/settings"
   /v1/repairs:
     get:
       tags:
@@ -42986,6 +44788,7 @@ components:
         - payment-verification-failed
         - payment-location-mismatch
         - payment-provider-error
+        - settings-not-ready
         - provider-in-use
         - provider-not-available
         - signup-disabled
@@ -54785,6 +56588,12 @@ components:
             - operator.organisation.cancel_undone
             - operator.organisation.legal_hold
             - operator.organisation.purge_notice
+            - operator.settings.email_saved
+            - operator.settings.email_tested
+            - operator.settings.email_switched_on
+            - operator.settings.email_switched_off
+            - operator.settings.branding_updated
+            - operator.settings.general_updated
         outcome:
           type: string
           enum:
@@ -61928,6 +63737,721 @@ components:
       required:
         - hold
       additionalProperties: false
+    OperatorMailAccount:
+      type: object
+      properties:
+        host:
+          type: string
+          maxLength: 253
+          examples:
+            - smtp.example.com
+          description: The mail server's name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          examples:
+            - 587
+        security:
+          type: string
+          enum:
+            - tls
+            - starttls
+          description: "`tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused."
+        username:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+          examples:
+            - mailer@example.com
+          description: "`null`: the mail server takes mail without signing in."
+        from_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - Axemtra
+          description: The sender's name on every email.
+        from_email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+            - no-reply@example.com
+          description: The sender's address; the mail server must be allowed to send for it.
+        password:
+          type: object
+          properties:
+            set:
+              type: boolean
+              description: Whether a password is stored.
+            last4:
+              type:
+                - string
+                - "null"
+              examples:
+                - x9Qa
+              description: Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+          required:
+            - set
+            - last4
+      required:
+        - host
+        - port
+        - security
+        - username
+        - from_name
+        - from_email
+        - password
+      description: A mail account of the console. The password is encrypted and never answered.
+    OperatorEmailSettings:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - console
+            - server
+          description: "Which account sends the product's email now: the one switched on here, or the server's own (`SMTP_URL`, `MAIL_FROM`)."
+        in_force:
+          oneOf:
+            - $ref: "#/components/schemas/OperatorMailAccount"
+            - type: "null"
+          description: The account switched on here; `null` while the server's is used.
+        server:
+          type: object
+          properties:
+            host:
+              type:
+                - string
+                - "null"
+              examples:
+                - relay.example.com:465
+              description: "The host of the server's own mail account; `null`: none is configured, so without one switched on here no email is sent."
+            from:
+              type: string
+              examples:
+                - Axemtra <no-reply@example.com>
+          required:
+            - host
+            - from
+        draft:
+          oneOf:
+            - type: object
+              properties:
+                host:
+                  type: string
+                  maxLength: 253
+                  examples:
+                    - smtp.example.com
+                  description: The mail server's name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.
+                port:
+                  type: integer
+                  minimum: 1
+                  maximum: 65535
+                  examples:
+                    - 587
+                security:
+                  type: string
+                  enum:
+                    - tls
+                    - starttls
+                  description: "`tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused."
+                username:
+                  type:
+                    - string
+                    - "null"
+                  maxLength: 320
+                  examples:
+                    - mailer@example.com
+                  description: "`null`: the mail server takes mail without signing in."
+                from_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  examples:
+                    - Axemtra
+                  description: The sender's name on every email.
+                from_email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                  examples:
+                    - no-reply@example.com
+                  description: The sender's address; the mail server must be allowed to send for it.
+                password:
+                  type: object
+                  properties:
+                    set:
+                      type: boolean
+                      description: Whether a password is stored.
+                    last4:
+                      type:
+                        - string
+                        - "null"
+                      examples:
+                        - x9Qa
+                      description: Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                  required:
+                    - set
+                    - last4
+                last_test:
+                  oneOf:
+                    - type: object
+                      properties:
+                        at:
+                          type: string
+                          format: date-time
+                        ok:
+                          type: boolean
+                        error:
+                          type:
+                            - string
+                            - "null"
+                          examples:
+                            - The mail server did not accept the user name or the password.
+                          description: Why the test email was not sent, in plain words.
+                      required:
+                        - at
+                        - ok
+                        - error
+                    - type: "null"
+                  description: "The last test of this draft (`null`: not tested since it was saved)."
+              required:
+                - host
+                - port
+                - security
+                - username
+                - from_name
+                - from_email
+                - password
+                - last_test
+            - type: "null"
+          description: The account saved but not switched on; nothing but test emails goes through it.
+        can_switch_on:
+          type: boolean
+          description: The draft passed its test and was not changed since.
+        test_recipient:
+          type: string
+          format: email
+          examples:
+            - priya@axemtra.com
+          description: "Where a test email goes: the signed-in operator's own address."
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The last change (`null`: never changed)."
+        updated_by:
+          type:
+            - string
+            - "null"
+          examples:
+            - priya@axemtra.com
+          description: The operator who made it.
+      required:
+        - source
+        - in_force
+        - server
+        - draft
+        - can_switch_on
+        - test_recipient
+        - updated_at
+        - updated_by
+    OperatorEmailDraft:
+      type: object
+      properties:
+        host:
+          type: string
+          maxLength: 253
+          examples:
+            - smtp.example.com
+          description: The mail server's name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          examples:
+            - 587
+        security:
+          type: string
+          enum:
+            - tls
+            - starttls
+          description: "`tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused."
+        username:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+          examples:
+            - mailer@example.com
+          description: "`null`: the mail server takes mail without signing in."
+        from_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          examples:
+            - Axemtra
+          description: The sender's name on every email.
+        from_email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+            - no-reply@example.com
+          description: The sender's address; the mail server must be allowed to send for it.
+        password:
+          type: string
+          minLength: 1
+          maxLength: 500
+          writeOnly: true
+          description: "Left out: the stored one is kept. Needed when the host or the user name changes: a stored password only goes to the server it was entered for."
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: The operator's authenticator code, asked again for every change. A code works once.
+      required:
+        - host
+        - port
+        - security
+        - username
+        - from_name
+        - from_email
+        - code
+      additionalProperties: false
+    OperatorSettingsCode:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: The operator's authenticator code, asked again for every change. A code works once.
+      required:
+        - code
+      additionalProperties: false
+    PublicImage:
+      type: object
+      properties:
+        url:
+          type: string
+          examples:
+            - /v1/public/images/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png
+          description: On the API's own origin. It changes with the image, so it may be cached for ever.
+        width:
+          type: integer
+          minimum: 1
+          examples:
+            - 480
+        height:
+          type: integer
+          minimum: 1
+          examples:
+            - 120
+      required:
+        - url
+        - width
+        - height
+      description: A logo or favicon set by the operator (a PNG encoded by the server).
+    OperatorBrandingSettings:
+      type: object
+      properties:
+        logo:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+          description: "`null`: the product's own mark."
+        favicon:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+          description: "`null`: the product's own icon."
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The last change (`null`: never changed)."
+        updated_by:
+          type:
+            - string
+            - "null"
+          examples:
+            - priya@axemtra.com
+          description: The operator who made it.
+      required:
+        - logo
+        - favicon
+        - updated_at
+        - updated_by
+    OperatorImageUpload:
+      type: object
+      properties:
+        content_type:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+          description: Must be what the file really is. SVG is not taken.
+        data_base64:
+          type: string
+          minLength: 1
+          maxLength: 960000
+          contentEncoding: base64
+          description: The file, at most 700 KB and 16 million pixels.
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: The operator's authenticator code, asked again for every change. A code works once.
+      required:
+        - content_type
+        - data_base64
+        - code
+      additionalProperties: false
+    OperatorCompany:
+      type: object
+      properties:
+        legal_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          examples:
+            - Example Software Private Limited
+        address:
+          type: string
+          minLength: 1
+          maxLength: 400
+          examples:
+            - 12 Example Road, Mumbai 400001
+        gstin:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{2}[A-Z0-9]{13}$
+          examples:
+            - 27ABCDE1234F1Z0
+          description: "Checked (its check character, and its state); `null`: not registered."
+        state_code:
+          type: string
+          pattern: ^[0-9]{2}$
+          examples:
+            - "27"
+          description: "The GST state code: decides between CGST and SGST, or IGST."
+      required:
+        - legal_name
+        - address
+        - gstin
+        - state_code
+      additionalProperties: false
+      description: Our company as printed on the invoices issued from now on; an issued document never changes, and a credit note keeps the company of its invoice.
+    OperatorGeneralSettings:
+      type: object
+      properties:
+        support_email:
+          type:
+            - string
+            - "null"
+          format: email
+          maxLength: 254
+          examples:
+            - support@axemtra.com
+          description: "Shown in the web and phone apps and used by the emails; `null`: the server's."
+        signup:
+          type: string
+          enum:
+            - server
+            - on
+            - off
+          description: "Public sign-up: open, closed, or as the server is set (`SIGNUP_ENABLED`)."
+        company:
+          oneOf:
+            - $ref: "#/components/schemas/OperatorCompany"
+            - type: "null"
+          description: "`null`: the server's."
+        google:
+          oneOf:
+            - type: object
+              properties:
+                client_id:
+                  type: string
+                  minLength: 8
+                  maxLength: 300
+                  examples:
+                    - example-client-id.apps.example.com
+                client_secret:
+                  type: object
+                  properties:
+                    set:
+                      type: boolean
+                      description: Whether the client secret is stored.
+                    last4:
+                      type:
+                        - string
+                        - "null"
+                      examples:
+                        - x9Qa
+                      description: Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                  required:
+                    - set
+                    - last4
+              required:
+                - client_id
+                - client_secret
+            - type: "null"
+          description: '"Sign in with Google"; `null`: as the server is set.'
+        microsoft:
+          oneOf:
+            - type: object
+              properties:
+                client_id:
+                  type: string
+                  minLength: 8
+                  maxLength: 300
+                  examples:
+                    - example-client-id.apps.example.com
+                client_secret:
+                  type: object
+                  properties:
+                    set:
+                      type: boolean
+                      description: Whether the client secret is stored.
+                    last4:
+                      type:
+                        - string
+                        - "null"
+                      examples:
+                        - x9Qa
+                      description: Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.
+                  required:
+                    - set
+                    - last4
+                tenant:
+                  type: string
+                  examples:
+                    - common
+                  description: "`common` (work, school and personal accounts), `organizations`, `consumers`, or the id of one directory."
+              required:
+                - client_id
+                - client_secret
+                - tenant
+            - type: "null"
+          description: '"Sign in with Microsoft"; `null`: as the server is set.'
+        server:
+          type: object
+          properties:
+            support_email:
+              type: string
+              format: email
+              maxLength: 254
+              examples:
+                - support@axemtra.com
+            signup:
+              type: boolean
+            company:
+              type: object
+              properties:
+                legal_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  examples:
+                    - Example Software Private Limited
+                address:
+                  type: string
+                  minLength: 1
+                  maxLength: 400
+                  examples:
+                    - 12 Example Road, Mumbai 400001
+                gstin:
+                  type:
+                    - string
+                    - "null"
+                  pattern: ^[0-9]{2}[A-Z0-9]{13}$
+                  examples:
+                    - 27ABCDE1234F1Z0
+                  description: "Checked (its check character, and its state); `null`: not registered."
+                state_code:
+                  type:
+                    - string
+                    - "null"
+                  pattern: ^[0-9]{2}$
+                  examples:
+                    - "27"
+                  description: "The GST state code: decides between CGST and SGST, or IGST."
+              required:
+                - legal_name
+                - address
+                - gstin
+                - state_code
+            google:
+              type: boolean
+              description: The server has its own Google keys.
+            microsoft:
+              type: boolean
+              description: The server has its own Microsoft keys.
+          required:
+            - support_email
+            - signup
+            - company
+            - google
+            - microsoft
+          description: What applies where nothing is set above.
+        redirect_uris:
+          type: object
+          properties:
+            google:
+              type: string
+              format: uri
+              examples:
+                - https://app.example.org/auth/callback/google/
+            microsoft:
+              type: string
+              format: uri
+              examples:
+                - https://app.example.org/auth/callback/microsoft/
+          required:
+            - google
+            - microsoft
+          description: To be registered with the provider, exactly as written.
+        updated_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: "The last change (`null`: never changed)."
+        updated_by:
+          type:
+            - string
+            - "null"
+          examples:
+            - priya@axemtra.com
+          description: The operator who made it.
+      required:
+        - support_email
+        - signup
+        - company
+        - google
+        - microsoft
+        - server
+        - redirect_uris
+        - updated_at
+        - updated_by
+    OperatorGeneralSettingsUpdate:
+      type: object
+      properties:
+        support_email:
+          type:
+            - string
+            - "null"
+          format: email
+          maxLength: 254
+          examples:
+            - support@axemtra.com
+        signup:
+          type: string
+          enum:
+            - server
+            - on
+            - off
+          description: "Public sign-up: open, closed, or as the server is set (`SIGNUP_ENABLED`)."
+        company:
+          oneOf:
+            - $ref: "#/components/schemas/OperatorCompany"
+            - type: "null"
+        google:
+          oneOf:
+            - type: object
+              properties:
+                client_id:
+                  type: string
+                  minLength: 8
+                  maxLength: 300
+                  examples:
+                    - example-client-id.apps.example.com
+                client_secret:
+                  type: string
+                  minLength: 8
+                  maxLength: 500
+                  writeOnly: true
+                  description: "Left out: the stored one is kept. Needed when the client ID is new or changes."
+              required:
+                - client_id
+              additionalProperties: false
+            - type: "null"
+        microsoft:
+          oneOf:
+            - type: object
+              properties:
+                client_id:
+                  type: string
+                  minLength: 8
+                  maxLength: 300
+                  examples:
+                    - example-client-id.apps.example.com
+                client_secret:
+                  type: string
+                  minLength: 8
+                  maxLength: 500
+                  writeOnly: true
+                  description: "Left out: the stored one is kept. Needed when the client ID is new or changes."
+                tenant:
+                  type: string
+                  examples:
+                    - common
+                  description: "`common` (work, school and personal accounts), `organizations`, `consumers`, or the id of one directory."
+              required:
+                - client_id
+                - tenant
+              additionalProperties: false
+            - type: "null"
+        code:
+          type: string
+          pattern: ^\d{6}$
+          examples:
+            - "123456"
+          description: The operator's authenticator code, asked again for every change. A code works once.
+      required:
+        - support_email
+        - signup
+        - company
+        - google
+        - microsoft
+        - code
+      additionalProperties: false
+    PublicSettings:
+      type: object
+      properties:
+        support_email:
+          type: string
+          format: email
+          maxLength: 254
+          examples:
+            - support@axemtra.com
+          description: Where people get help.
+        logo:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+          description: "`null`: show the app's own mark."
+        favicon:
+          oneOf:
+            - $ref: "#/components/schemas/PublicImage"
+            - type: "null"
+          description: "`null`: show the app's own icon."
+      required:
+        - support_email
+        - logo
+        - favicon
+      description: What the operator set for everybody to see (ED-101).
 x-problem-codes:
   bad-request:
     status:
@@ -62060,6 +64584,11 @@ x-problem-codes:
       - 502
     description: The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.
     fix: "Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection)."
+  settings-not-ready:
+    status:
+      - 409
+    description: "The change needs a step before it: a mail account must be saved before it is tested, and pass its test unchanged before it is switched on."
+    fix: "Follow the order in the operator console: save the mail account, send a test email, then switch it on. A change after the test needs a new test."
   provider-in-use:
     status:
       - 409
@@ -62073,7 +64602,7 @@ x-problem-codes:
   signup-disabled:
     status:
       - 403
-    description: Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).
+    description: Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`, or the operator console's Settings).
     fix: Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.
   federated-state-invalid:
     status:

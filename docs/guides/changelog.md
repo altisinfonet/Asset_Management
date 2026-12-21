@@ -12,6 +12,13 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
+## Unreleased (in 0.8.8)
+
+- **Your provider's logo.** The people who run the service for you can now show their own logo on the sign-in pages, in
+  the side panel, in emails and on new invoices and credit notes. Documents you already have do not change.
+- **The support address is always the current one.** The web app and the phone app show the support address the service
+  uses now, also when it changes between two releases of the app.
+
 ## 0.8.7 (21 December 2026)
 
 - **Asset Tracker is now Axemtra.** The product has its final name. The web app, the phone app (the name under its

@@ -60,6 +60,8 @@ export const FACADE_MODULES = [
   'support',
   // ED-87 languages and regional formats (kernel: auth and mail use it)
   'languages',
+  // ED-101 the operator's settings in force (kernel: auth, mail and billing use it)
+  'service-settings',
 ];
 /** Platform kernel directories (may import each other's facades, never domain/application code). */
 export const KERNEL_DIRS = [
@@ -83,6 +85,7 @@ export const KERNEL_DIRS = [
   'scanner',
   'outbound',
   'languages',
+  'service-settings',
 ];
 /** Domain modules (architecture 4); they depend on the kernel, never the other way round. */
 export const DOMAIN_DIRS = [

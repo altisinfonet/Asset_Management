@@ -2382,6 +2382,8 @@ model billing_invoice {
   location_evidence     Json?
   foreign_tax_amount    BigInt?
   foreign_tax_label     String?
+  logo_image_id         String?
+  service_image         service_image?    @relation(fields: [logo_image_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   billing_invoice       billing_invoice?  @relation("billing_invoiceTobilling_invoice", fields: [original_invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
   other_billing_invoice billing_invoice[] @relation("billing_invoiceTobilling_invoice")
 
@@ -2998,6 +3000,43 @@ model security_event {
 
   @@index([at(sort: Desc), id(sort: Desc)], map: "security_event_at_idx")
   @@index([subject, at(sort: Desc)], map: "security_event_subject_idx", where: raw("(subject IS NOT NULL)"))
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model service_image {
+  id              String            @id
+  kind            String
+  content_type    String
+  width           Int
+  height          Int
+  bytes           Bytes
+  created_at      DateTime          @default(now()) @db.Timestamptz(6)
+  created_by      String
+  billing_invoice billing_invoice[]
+
+  @@schema("identity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model service_setting {
+  section                 String    @id
+  active                  Boolean   @default(false)
+  settings                Json      @default("{}")
+  secret_ciphertext       Bytes?
+  secret_hints            Json      @default("{}")
+  draft_settings          Json?
+  draft_secret_ciphertext Bytes?
+  draft_secret_hints      Json      @default("{}")
+  draft_tested_at         DateTime? @db.Timestamptz(6)
+  draft_test_ok           Boolean?
+  draft_test_error        String?
+  version                 Int       @default(1)
+  updated_at              DateTime  @default(now()) @db.Timestamptz(6)
+  updated_by              String?
+
   @@schema("identity")
 }
 

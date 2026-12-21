@@ -10,6 +10,17 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.8) - Settings in the operator console; the public settings
+
+398 operations (12 added). Additive.
+
+- **New, public:** `GET /v1/public/settings` (no sign-in, cached for a minute): `support_email`, and the `logo` and
+  `favicon` with their address and size, or `null` for the built-in ones. `GET /v1/public/images/{file}`: such an image;
+  its address changes with the image, so it can be cached for good.
+- **New, operator console only:** `/v1/operator/settings/*` (email, branding, general), six audit actions
+  `operator.settings.*`, and the problem code `settings-not-ready` (409: a mail account is switched on before a test
+  mail went through it).
+
 ## 0.8.7 - 2026-12-21 - The product is Axemtra; Sign in with Google and Microsoft; Stripe for customers outside India; the Terms for an old sign-up
 
 386 operations (9 added: Sign in with Google and Microsoft). Additive: new operations, a new `LoginResponse` status and

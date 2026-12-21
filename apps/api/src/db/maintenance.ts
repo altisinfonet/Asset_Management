@@ -210,6 +210,10 @@ export const OPERATOR_ROLE_PRIVILEGES: Readonly<Record<string, readonly string[]
   'identity.tenant_usage_summary': ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
   // M6-TOPS-02 (ED-94, migration 0890): Cancel organisation, Undo cancel and the legal hold
   'identity.tenant_lifecycle': ['SELECT', 'INSERT', 'UPDATE'],
+  // ED-101 (migration 1000): the console's Settings (three rows, changed only), and the images, which are never
+  // changed or deleted; every process reads the settings in force through this role
+  'identity.service_setting': ['SELECT', 'UPDATE'],
+  'identity.service_image': ['SELECT', 'INSERT'],
 };
 const OPERATOR_PRIVILEGES: RolePrivileges = {
   tables: OPERATOR_ROLE_PRIVILEGES,
@@ -333,6 +337,8 @@ export const RUNTIME_IDENTITY_PRIVILEGES: RolePrivileges = {
   columns: {
     // M6-TOPS-05 (ED-94, migration 0890): the storage clean-up never removes a file of an organisation under a legal hold
     'identity.tenant_lifecycle': { SELECT: ['tenant_id', 'legal_hold'] },
+    // ED-101 (migration 1000): only which settings are switched on, never a setting or a secret
+    'identity.service_setting': { SELECT: ['section', 'active', 'version'] },
     'identity.tenant_plan': {
       SELECT: [
         'tenant_id',

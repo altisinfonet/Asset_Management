@@ -3,7 +3,6 @@
 import {
   GUIDES,
   SUPPORT_CATEGORIES,
-  SUPPORT_EMAIL,
   SUPPORT_MESSAGE_MAX,
   SUPPORT_MESSAGE_MIN,
   helpGuideUrl,
@@ -32,6 +31,7 @@ import { useI18n } from '@/i18n';
 import { getApi, type UiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth/auth-context';
 import { uiErrorText } from '@/lib/error-text';
+import { useSupportEmail } from '@/lib/public-settings';
 import { routes } from '@/lib/routes';
 import { HELP_SITES } from '@/lib/site-url';
 import {
@@ -55,12 +55,13 @@ const linkClass = 'text-primary-text underline underline-offset-2';
  */
 export function HelpScreen() {
   const { t } = useI18n();
+  const supportEmail = useSupportEmail();
   const { can } = useAuth();
   const support = useSupportSession();
   const admin = can(SUPPORT_ACCESS_PERMISSION);
   const mail = (
-    <a href={`mailto:${SUPPORT_EMAIL}`} className={linkClass}>
-      {SUPPORT_EMAIL}
+    <a href={`mailto:${supportEmail}`} className={linkClass}>
+      {supportEmail}
     </a>
   );
   const [emailBefore, emailAfter] = t('help.email.text', { email: '\u0000' }).split('\u0000');
@@ -173,6 +174,7 @@ function Section({
 
 function ContactForm() {
   const { t } = useI18n();
+  const supportEmail = useSupportEmail();
   const { toast } = useToast();
   const { me } = useAuth();
   const email = me?.user.email ?? '';
@@ -249,7 +251,7 @@ function ContactForm() {
 
   const failure = error
     ? error.status === 429 || error.code === 'too-many-requests'
-      ? t('help.contact.tooMany', { email: SUPPORT_EMAIL })
+      ? t('help.contact.tooMany', { email: supportEmail })
       : `${t('help.contact.failed')} ${uiErrorText(t, error)}`
     : null;
 

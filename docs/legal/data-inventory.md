@@ -191,6 +191,12 @@ every action with IP and user agent). Since 0.8.5 operator sessions are deleted 
 operator audit after **24 months** (proposal, `RETENTION_OPERATOR_AUDIT_MONTHS`), except its records of organisation
 purges and person erasures (ids and counts: our proof the deletion happened) and of billing (the evidence of refused
 and refunded payments, kept like the invoices), which survive an organisation purge and have no expiry.
+Since 0.8.8 (unreleased, ED-101) the console's Settings (`identity.service_setting`, `identity.service_image`) keep the
+operator's email on the last change of each tab and on each uploaded image, and the service's own values: the mail
+account (its user name is often an email address; the password encrypted), the support address, our company details and
+the Google and Microsoft client keys (secrets encrypted). No customer's data. Camera data in an uploaded image is
+removed. Kept as long as the service runs; uploaded images are never deleted, because sent mails and issued invoices use
+them. A mail account set there may make **another mail provider a processor**: add it to the list of sub-processors.
 The console shows per organisation: name, slug, counts, owner's name and email, country, plan, payments; never the
 organisation's records.
 

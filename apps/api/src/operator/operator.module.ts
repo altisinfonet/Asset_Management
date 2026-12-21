@@ -16,12 +16,15 @@ import { OperatorPaymentsService } from './operator-payments.service.js';
 import { OperatorPlansService } from './operator-plans.service.js';
 import { OperatorPricesService } from './operator-prices.service.js';
 import { SupportAccessModule } from '../support-access/index.js';
+import { OperatorSettingsController } from './operator-settings.controller.js';
+import { OperatorSettingsService } from './operator-settings.service.js';
 import { OperatorSupportController } from './operator-support.controller.js';
 import { OperatorSupportRequestsService } from './operator-support-requests.service.js';
 import { OperatorSupportService } from './operator-support.service.js';
 import { OperatorUsageService } from './operator-usage.service.js';
 import { OperatorController } from './operator.controller.js';
 import { OperatorGuard } from './operator.guard.js';
+import { PublicSettingsController } from './public-settings.controller.js';
 
 /**
  * Operator console (M4-TOPS-01, ED-58): our own staff manage the organisations of the Cloud beta. Registers the
@@ -38,6 +41,9 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorSupportController,
     OperatorPaymentsController,
     OperatorLanguagesController,
+    // ED-101: Settings, and what the apps read of them before anybody is signed in
+    OperatorSettingsController,
+    PublicSettingsController,
   ],
   providers: [
     {
@@ -60,6 +66,7 @@ import { OperatorGuard } from './operator.guard.js';
     OperatorPaymentsService,
     OperatorLanguagesService,
     OperatorPricesService,
+    OperatorSettingsService,
     OperatorSupportService,
     OperatorSupportRequestsService,
     // M6-TOPS-03 (ED-96): an organisation's Usage page

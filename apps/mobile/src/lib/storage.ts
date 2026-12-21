@@ -25,6 +25,8 @@ export const KEYS = {
   updateDismissed: 'at.update-dismissed.v1',
   /** The layout direction the app last reloaded for, and when (the loop guard of `@/i18n/direction`). */
   directionReload: 'at.direction-reload.v1',
+  /** The support address the server last answered (ED-101), for Help without a connection. */
+  supportEmail: 'at.support-email.v1',
 } as const;
 
 export interface StoredTokens {

@@ -226,6 +226,15 @@ The lawyer and the pictures take the longest.
       (new accounts get up to $200 in credits) and apply for **AWS Activate Founders** ($1,000, up to $5,000) with a
       business email on your own domain and a company website.
 - [ ] **Email sending** (F-19): Amazon SES production access (or another provider) and the domain's email records.
+      From 0.8.8 you can enter the account yourself in the operator console: **Settings > Email** > Save account > Send a
+      test email > Switch on. No redeploy. Keep `SMTP_URL` in Coolify as the way back.
+- [ ] **Check the new Settings once** (operator console, from 0.8.8, about 20 minutes):
+  1. **Email**: with the real provider, send the test email and look at it in Gmail and in Outlook, on the computer and on
+     the phone.
+  2. **Branding**: upload the logo (PNG, at most 700 KB, readable on light and on dark), then look at the sign-in page,
+     an email and, after the next payment, the invoice.
+  3. **General**: check the support address and, **with the accountant**, the company details for the invoices.
+  4. Tell me whether a wide logo should take the place of the product name (it does now) or stand next to it.
 - [x] **Final domain** (F-03): **axemtra.com** (decided 2026-12-18, ED-100). It is printed on every label, so it must
       not change after the beta. One domain is enough (decision 32): `app.axemtra.com` for every organisation (the
       app, the API and the QR codes), the website `axemtra.com`, `docs.axemtra.com` and `status.axemtra.com`;
@@ -272,6 +281,8 @@ The lawyer and the pictures take the longest.
 Built and tested against a stand-in provider; each button stays hidden until its keys are set. Below, `<app host>` is
 the app's address (`app.axemtra.com`). The keys go only into Coolify (variables marked **Locked**), never a chat or an
 email. Do Google and Microsoft separately; each takes about 30 minutes (plus Google's brand check, a few days).
+**From 0.8.8** you can enter the keys in the operator console > **Settings** > **General** instead of Coolify (steps "into
+Coolify" below): no redeploy, stored encrypted, and the page shows the redirect address to copy.
 
 - [ ] **Google** (Google Cloud Console, https://console.cloud.google.com, with the company's Google account):
   1. Top bar > project picker > **New project**: name it `Axemtra` (no organisation needed) > **Create**, and

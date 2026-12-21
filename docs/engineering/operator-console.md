@@ -12,7 +12,7 @@ organisation's Administrator allowed (section 9, ED-82).
 - Sign-in: email, password **and** the 6-digit code of an authenticator app, every time. Sessions end after 15 minutes
   without activity and after 4 hours at most.
 - Menu: the side panel on the left (since 0.8.8): Organisations, Sign-ups, Payment providers, Prices, Languages, Usage,
-  Support requests, Audit log. The button at its foot collapses it to icons; on a phone the menu button opens it.
+  Support requests, Audit log, Settings. The button at its foot collapses it to icons; on a phone the menu button opens it.
 
 ## 1. What the server needs
 
@@ -29,7 +29,8 @@ organisation's Administrator allowed (section 9, ED-82).
 Production (managed Postgres): run `01-roles.sql` once as the master user with real passwords
 (`psql ... -v app_owner_password=... -v app_user_password=... -v app_operator_password=... -v app_identity_password=... -v app_retention_password=... -f docker/postgres/init/01-roles.sql`;
 every role, its pool and its variable: [database-roles.md](database-roles.md)),
-then migrate, add the role to PgBouncer, and set `OPERATOR_DATABASE_URL` on the api only (never on worker or scheduler).
+then migrate, add the role to PgBouncer, and set `OPERATOR_DATABASE_URL` on the api, the worker and the scheduler (both
+Compose files do): the console runs on the api only, but every process reads the console's Settings with it (section 7c).
 
 ## 2. Create the first operator account (CLI only)
 
@@ -474,6 +475,81 @@ API: `GET /v1/operator/organisations/{id}/usage?range=7d`; on `GET /v1/operator/
 the `usage` summary of each item and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`,
 `p95_7d`.
 
+## 7c. Settings (ED-101; unreleased, in 0.8.8)
+
+**Settings** changes values of the whole service that otherwise come from the server's environment. A change works in the
+api, the worker and the scheduler within about a minute, without a restart or a redeploy. A value that is not set here
+keeps coming from the environment. Three tabs: **Email**, **Branding**, **General**.
+
+Every change asks for the 6-digit code of your authenticator (wrong codes count like failed sign-ins), is refused when
+somebody changed the same tab in the meantime (**Load again**), and is in the audit log by the **names** of the changed
+fields. Passwords and client secrets are encrypted with the server's master key and never shown again: only "Stored, ends
+in 1a2b". An empty secret field keeps the stored one.
+
+**Not set here:** the product name, the file storage, the phone app's icon, the website's and the documentation's logo
+and address, the database passwords, the master key and the backup keys.
+
+### Email
+
+1. Enter the mail account: server, port, encryption (TLS, usually port 465, or STARTTLS, usually 587), user name,
+   password, sender name and address. **Save account** keeps it as a draft; nothing changes for customers.
+2. **Send a test email**: it goes to your own operator address. When it fails, the page says why in plain words (wrong
+   password, unknown server, untrusted certificate, no answer).
+3. **Switch on**, possible only when the test passed and nothing was changed since.
+
+- **Use the server's settings** goes back to `SMTP_URL` and `MAIL_FROM`; the account stays saved as a draft.
+- Editing the account in use makes a new draft; mail keeps going through the account in use until you switch the new one on.
+- Mail that is waiting is sent through the account in force when it is sent.
+- The password is asked again when the server or the user name changes: it is never sent to another server.
+- The connection is always encrypted and the certificate checked. A server on a private or reserved network is refused,
+  when you save it and again at every connection; a relay that really is on your network goes in
+  `OUTBOUND_PRIVATE_ALLOWLIST`.
+- The sender's domain needs its SPF, DKIM and DMARC records, as with the server's own settings.
+
+### Branding
+
+A **logo** and a **browser tab icon**: PNG, JPEG or WebP, at most 700 KB and 16 megapixels. The server decodes the file,
+drops everything but the picture (camera data, hidden content) and stores a PNG (the logo inside 480 x 160, the icon
+96 x 96). The page previews it on light and on dark.
+
+- Customers see the logo on the sign-in pages, in the side panel, in e-mails (inside the message, not a link) and on
+  invoices and credit notes issued from then on. An issued document keeps the logo it had.
+- A logo at least twice as wide as high takes the place of the mark **and** the product name; any other replaces only
+  the mark. The console keeps our own mark.
+- **Use the default** goes back. The phone app's logo and icon do not change.
+
+### General
+
+| Setting | What it does | When empty |
+| --- | --- | --- |
+| Support address | The address in the web app, the phone app and e-mails, and where Contact support messages go | `SUPPORT_EMAIL` |
+| Public sign-up | On, Off or As set on the server. The page says what switching on does before you save | `SIGNUP_ENABLED` |
+| Company details on invoices | Legal name, address, GSTIN and state, as a whole; the GSTIN's check character and state are checked | `BILLING_SUPPLIER_*` |
+| Google, Microsoft | Client id, client secret (and Microsoft's tenant); the page shows the redirect address to register. The button appears once both are set | `GOOGLE_OIDC_*`, `MICROSOFT_OIDC_*` |
+
+The client secret is asked again when the client id changes. The website and the documentation keep the support address
+they were built with (`SUPPORT_EMAIL` in Coolify, then Redeploy).
+
+### When the settings cannot be read
+
+Each process reads them again every 20 seconds (`SERVICE_SETTINGS_REFRESH_SECONDS`) on the operator role's connection.
+
+- **The database does not answer:** the values read last stay in force.
+- **A secret does not decrypt** (another master key), or **a process has no `OPERATOR_DATABASE_URL`** while a tab is
+  in use: that process logs an error (at most every 5 minutes) and **stops what depends on it instead of using the
+  server's value**: mail is not sent (the job is retried 6 times, then it is in the dead-letter list), no invoice is
+  issued, the Google or Microsoft button is not offered. A process that never read the General tab keeps sign-up closed.
+  Only the support address and the logo fall back.
+- **To repair:** enter the password or the client secret again here, or press **Use the server's settings**; mail
+  still being retried then goes out ([mail-not-sent.md](runbooks/mail-not-sent.md) for what is past its retries).
+
+API: `GET`/`PUT /v1/operator/settings/email`, `POST .../email/test`, `/switch-on`, `/use-server`;
+`GET /v1/operator/settings/branding`, `PUT .../branding/{logo|favicon}`, `POST .../branding/{kind}/use-default`;
+`GET`/`PUT /v1/operator/settings/general`. Public: `GET /v1/public/settings` (support address, logo and icon; cached
+for a minute) and `GET /v1/public/images/{sha256}.png` (never changes, cached for a year). Code:
+`apps/api/src/service-settings/` (what is in force), `src/operator/operator-settings.*` (the console's side),
+`src/mail/console-smtp.ts`.
+
 ## 8. Troubleshooting
 
 | Symptom                                                         | Cause and fix                                                                                     |
@@ -482,6 +558,7 @@ the `usage` summary of each item and the sorts `requests_24h`, `errors_24h`, `p9
 | The console says it is not enabled (404)                        | `OPERATOR_DATABASE_URL` is not set on the api.                                                     |
 | `password authentication failed for user "app_operator"` (pooled) | The PgBouncer `userlist.txt` lacks the role or has another password; restart PgBouncer after editing. |
 | Sign-in says "Something went wrong on our side"; the api log has `SASL authentication failed` | PgBouncer was started before `app_operator` was added to `userlist.txt` and still has the old list. `docker compose up -d` runs `pgbouncer-reload`; or `docker compose restart pgbouncer`. |
+| Mail stops, the worker's log says "set in the operator console but this process cannot read it" | The worker has no `OPERATOR_DATABASE_URL`, or its master key is not the one the password was encrypted with. Section 7c, "When the settings cannot be read". |
 | The code is always refused                                      | The phone's clock is off, or the CLI used another master key than the api (run `operator:reset` with the right key). |
 | `schema:lint` reports `app_operator has …`                      | A grant was widened by hand; remove it. The role may touch only the operator tables and the directory. |
 

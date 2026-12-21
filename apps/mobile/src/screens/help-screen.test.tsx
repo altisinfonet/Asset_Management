@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { configuredSiteUrl } from '@/lib/config';
 import { sendSupportRequest } from '@/lib/support-api';
 import { json, routedApi, wrap } from '@/test/routed';
-import { HelpScreen } from './HelpScreen';
+import { HelpScreen, sendFailure } from './HelpScreen';
 import { MeScreen } from './MeScreen';
 
 jest.mock('@/lib/session', () => ({
@@ -51,6 +51,23 @@ describe('Help and support', () => {
     expect(screen.getByText('If we need to look into your data')).toBeTruthy();
     expect(screen.getByText(/Settings > Support access/)).toBeTruthy();
     expect(screen.getByText(/The phone app has no support mode/)).toBeTruthy();
+  });
+
+  it("shows the operator's own support address (ED-101), also in the words of a failure", async () => {
+    const openLink = jest.fn();
+    await wrap(
+      <HelpScreen
+        email={null}
+        supportEmail="help@acme.example"
+        onSend={jest.fn()}
+        onBack={jest.fn()}
+        openLink={openLink}
+      />,
+    );
+    expect(screen.queryByText(SUPPORT_EMAIL)).toBeNull();
+    await fireEvent.press(screen.getByTestId('help-email'));
+    expect(openLink).toHaveBeenCalledWith('mailto:help@acme.example');
+    expect(sendFailure(new Error('boom'), 'help@acme.example')).toContain('help@acme.example');
   });
 
   it('refuses a short message without calling the API', async () => {

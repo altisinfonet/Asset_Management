@@ -39,6 +39,7 @@ import { StocktakesModule } from './stocktakes/index.js';
 import { SupportAccessModule } from './support-access/index.js';
 import { SupportModule } from './support/index.js';
 import { OrganisationLifecycleModule } from './organisation-lifecycle/index.js';
+import { ServiceSettingsModule } from './service-settings/index.js';
 import { StorageCleanupModule } from './storage-cleanup/index.js';
 import { TaggingModule } from './tagging/index.js';
 import { TenancyModule } from './tenancy/index.js';
@@ -67,6 +68,8 @@ export class AppModule {
         ConfigModule.forRoot(config),
         LoggerModule.forRoot(pinoHttpParams(config)),
         TenancyModule,
+        // ED-101: the operator console's settings in force (every role; the environment applies without them)
+        ServiceSettingsModule,
         PlatformModule,
         ControlPlaneModule,
         IdentityModule,

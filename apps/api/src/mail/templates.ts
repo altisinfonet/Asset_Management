@@ -512,6 +512,9 @@ function toText(layout: Layout, t: Translator, footer: string): string {
   return `${parts.join('\n\n')}\n\n--\n${footer}\n`;
 }
 
+/** Where the transport puts the logo in force when it sends the mail (ED-101); nothing without one. */
+export const LOGO_SLOT = '<!--logo-->';
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -563,7 +566,7 @@ function toHtml(layout: Layout, t: Translator, footer: string, locale: string): 
     `<span style="display:none;max-height:0;overflow:hidden">${e(layout.preheader)}</span>` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">` +
     `<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;padding:32px">` +
-    `<tr><td>\n${body}\n<hr style="border:none;border-top:1px solid #e3e5e8;margin:24px 0 12px">` +
+    `<tr><td>\n${LOGO_SLOT}${body}\n<hr style="border:none;border-top:1px solid #e3e5e8;margin:24px 0 12px">` +
     `<p style="margin:0;font-size:12px;color:#777">${e(footer)}</p></td></tr></table></td></tr></table>` +
     `</body></html>\n`
   );

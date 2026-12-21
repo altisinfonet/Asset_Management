@@ -91,7 +91,7 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `RETENTION_DATABASE_URL`, `AUDIT_LOG_RETENTION_MONTHS`, `ASSET_HISTORY_RETENTION_MONTHS` | scheduler, CLI `tenant:purge` / `person:erase` / `retention:run`, tests | The retention role `app_retention` (ED-62), through PgBouncer; the daily partition job drops the months past 36 / 84 (minimum 12). Unset on the scheduler = the drop is skipped (logged). The e2e suite derives the URL from `DATABASE_URL` (user `app_retention:dev`). Runbook: [database-roles.md](database-roles.md) |
 | `RETENTION_SESSION_DAYS`, `RETENTION_SECURITY_EVENT_MONTHS`, `RETENTION_OPERATOR_AUDIT_MONTHS`, `RETENTION_NOTIFICATION_MONTHS`, `RETENTION_SUPPORT_REQUEST_MONTHS`, `RETENTION_SIGNUP_DAYS`, `RETENTION_BATCH_SIZE` | scheduler, CLI `retention:run` | 0.8.5 (ED-93): retention of sessions (90 days after they ended), the security log (12), the operator audit (24), notifications (12), support messages (24 months) and sign-ups (30 days); proposals to confirm with the lawyer |
 | `LEGAL_TERMS_VERSION`, `NEW_LOGIN_KNOWN_DEVICE_DAYS`, `NEW_LOGIN_MAILS_PER_HOUR` | api | 0.8.5 (ED-93): the Terms version recorded at sign-up (a date); the New sign-in email: a device unseen this many days (90), at most this many mails an hour (3, 0 = off) |
-| `OPERATOR_DATABASE_URL`                | api, tests             | Operator console role `app_operator` (ED-58), through PgBouncer (`...@localhost:6432/app`); unset = console off. The e2e suite derives it from `DATABASE_URL` (user `app_operator:dev`) when unset; CI sets it. Runbook: [operator-console.md](operator-console.md) |
+| `OPERATOR_DATABASE_URL`                | api, worker, scheduler, tests | Operator console role `app_operator` (ED-58), through PgBouncer (`...@localhost:6432/app`); unset on the api = console off. The worker and the scheduler read the console's Settings with it (ED-101) and store the usage counts (ED-96). The e2e suite derives it from `DATABASE_URL` (user `app_operator:dev`) when unset; CI sets it. Runbook: [operator-console.md](operator-console.md) |
 | `ADMIN_DATABASE_URL`                   | e2e (full run)         | Superuser (`postgres`) for the isolation catalogue probes (tenant visibility, foreign keys) and one schema-lint fixture; without it those skip. Required for a full run (CI, merge check) |
 | `ISOLATION_MODE`                       | e2e                    | `direct` or `pooled` (labels the suite and selects the negative control)                                  |
 | `POOLED_ONE_URL`                       | e2e, pooled mode       | `app_user` on the `app_one` PgBouncer alias (`pool_size=1`) for the negative control                      |
@@ -123,7 +123,22 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `GOOGLE_OIDC_CLIENT_ID`, `GOOGLE_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_CLIENT_ID`, `MICROSOFT_OIDC_CLIENT_SECRET` (or `_FILE`), `MICROSOFT_OIDC_TENANT` | api | 0.8.7 (ED-98): Sign in with Google / Microsoft; each provider off until both its id and secret are set (`GET /v1/auth/federated/providers` lists the enabled ones, the web shows only their buttons). Redirect URIs `<WEB_BASE_URL>/auth/callback/google/` and `/auth/callback/microsoft/`. `MICROSOFT_OIDC_TENANT`: `common` (default), `organizations`, `consumers` or a directory id |
 | `GOOGLE_OIDC_ENDPOINT_BASE`, `MICROSOFT_OIDC_ENDPOINT_BASE` | api (tests) | 0.8.7 (ED-98): point the provider's authorize, token and JWKS endpoints at `<base>/authorize`, `/token`, `/jwks` (the e2e suite's `test/support/fake-oidc.ts`); refused when `NODE_ENV=production` |
 | `APP_REVIEW_TENANT_SLUG`, `APP_REVIEW_NIGHTLY_RESET` | scheduler, CLI | 0.8.5 (M6-MOBL-01, ED-95): the App Review demo organisation; with both set (and `RETENTION_DATABASE_URL`), `app_review.reset` resets it at 03:00 UTC. Create it with `pnpm --filter @assettracker/api cli demo:review-tenant` ([store-readiness.md](store-readiness.md) section 6) |
+| `SERVICE_SETTINGS_REFRESH_SECONDS` | api, worker, scheduler | 0.8.8 (ED-101): how often each process reads the operator console's Settings again (default 20, at most 60). 0 = never read them, the environment alone applies: for tests, refused when `NODE_ENV=production` |
 | `SEED_DEMO_DATA`                       | migrate                | create Acme and Globex after migrating (refused in production)                                            |
+
+**Values the operator console can override** (Settings, ED-101; unreleased, in 0.8.8). The variable is the fallback: it
+applies while the console has no value. **Never read these from the config in new code**: ask `ServiceSettings`
+(`apps/api/src/service-settings`), or a change in the console does not reach your code.
+
+| Variable | Console | Ask | Read by |
+| --- | --- | --- | --- |
+| `SMTP_URL`, `MAIL_FROM` | Email | the `MAIL_TRANSPORT` port (it picks the account and the sender for each mail) | the mail job, the billing and support mails, the internal `/status`, `plans:contract-check` |
+| `SUPPORT_EMAIL` | General | `supportEmail` | sign-in and organisation mails, Contact support, `GET /v1/public/settings` (web and phone) |
+| `SIGNUP_ENABLED` | General | `signupEnabled` | sign-up, Create an organisation, Sign in with Google / Microsoft |
+| `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE` | General | `company` (all or none) | invoices, the billing engine's tax |
+| `GOOGLE_OIDC_CLIENT_ID`, `_SECRET`; `MICROSOFT_OIDC_CLIENT_ID`, `_SECRET`, `_TENANT` | General | `oidc(provider)` | Sign in with Google / Microsoft |
+
+The logo and the browser tab icon (Branding) have no variable: without them the built-in ones show.
 
 Secrets never go in compose files or the repo: `*_FILE` variants read a mounted file (Docker secret).
 A real install generates its own key: `openssl rand -base64 32 > master_key && chmod 600 master_key`,

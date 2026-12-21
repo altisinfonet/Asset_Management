@@ -223,10 +223,15 @@ describe('Operator console: Settings (ED-101)', () => {
     // a page without a security policy, as on a development server: nothing to wait for
     beforeEach(() => server.use(http.head('*', () => new HttpResponse(null))));
 
+    /** Pastes the value, as people do with keys (and much faster than typing it on a busy machine). */
+    async function enter(user: User, field: string, value: string) {
+      await user.click(await screen.findByLabelText(field));
+      await user.paste(value);
+    }
     async function save(user: User, bucket: string, key: string) {
-      await user.type(await screen.findByLabelText('Bucket'), bucket);
-      await user.type(screen.getByLabelText('Access key ID'), 'an-access-key');
-      await user.type(screen.getByLabelText('Secret key'), key);
+      await enter(user, 'Bucket', bucket);
+      await enter(user, 'Access key ID', 'an-access-key');
+      await enter(user, 'Secret key', key);
       await user.click(screen.getByRole('button', { name: 'Save account' }));
       await confirm(user, 'Save account');
       await dialogGone();
@@ -290,8 +295,7 @@ describe('Operator console: Settings (ED-101)', () => {
       ['missing-files', 'files', /^12 of 200 checked files are missing in the new storage/],
     ] as const)('the bucket %s: says why step "%s" failed', async (bucket, name, text) => {
       const { user } = await open('Storage');
-      await screen.findByLabelText('Bucket');
-      await user.type(screen.getByLabelText('Account ID'), 'ab'.repeat(16));
+      await enter(user, 'Account ID', 'ab'.repeat(16));
       await save(user, bucket, secret());
       await user.click(screen.getByRole('button', { name: 'Test the account' }));
       expect(await step(name).findByText(text)).toBeVisible();
@@ -304,8 +308,8 @@ describe('Operator console: Settings (ED-101)', () => {
 
     it('marks what is missing or wrong, and asks the key again when anything changes', async () => {
       const { user } = await open('Storage');
-      await user.type(await screen.findByLabelText('Bucket'), 'Acme.Files');
-      await user.type(screen.getByLabelText('Account ID'), 'https://acme.example');
+      await enter(user, 'Bucket', 'Acme.Files');
+      await enter(user, 'Account ID', 'https://acme.example');
       await user.click(screen.getByRole('button', { name: 'Save account' }));
       expect(await screen.findByText(/^Enter 3 to 63 small letters/)).toBeVisible();
       expect(screen.getByText(/^Enter the 32 characters of the account ID/)).toBeVisible();
@@ -315,7 +319,7 @@ describe('Operator console: Settings (ED-101)', () => {
 
       await user.clear(screen.getByLabelText('Bucket'));
       await user.clear(screen.getByLabelText('Account ID'));
-      await user.type(screen.getByLabelText('Account ID'), 'ab'.repeat(16));
+      await enter(user, 'Account ID', 'ab'.repeat(16));
       await save(user, 'acme-files', secret());
       await choose(user, 'Where the data is kept', 'European Union');
       await user.click(screen.getByRole('button', { name: 'Save account' }));

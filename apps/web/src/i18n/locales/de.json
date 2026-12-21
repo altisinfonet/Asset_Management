@@ -4970,7 +4970,7 @@
     "branding": {
       "description": "Kunden sehen das Logo auf den Anmeldeseiten, in der Seitenleiste, in E-Mails sowie auf neuen Rechnungen und Gutschriften. Bereits ausgestellte Dokumente ändern sich nicht. Diese Konsole behält ihr eigenes Zeichen.",
       "logo": "Logo",
-      "logoHint": "PNG, JPEG oder WebP, bis 700 KB. Ein breites Logo mit Ihrem Namen ersetzt den Produktnamen. Es muss auf hellem und auf dunklem Grund gut zu sehen sein.",
+      "logoHint": "PNG, JPEG oder WebP, bis 700 KB. Der Produktname bleibt daneben stehen. Es muss auf hellem und auf dunklem Grund gut zu sehen sein.",
       "favicon": "Symbol im Browser-Tab",
       "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten.",
       "light": "Auf hellem Grund",

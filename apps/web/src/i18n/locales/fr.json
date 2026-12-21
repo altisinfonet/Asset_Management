@@ -5082,7 +5082,7 @@
     "branding": {
       "description": "Les clients voient le logo sur les pages de connexion, dans le panneau latéral, dans les e-mails et sur les nouvelles factures et notes de crédit. Les documents déjà émis ne changent pas. Cette console garde sa propre marque.",
       "logo": "Logo",
-      "logoHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Un logo large contenant votre nom prend la place du nom du produit. Il doit être bien visible sur fond clair et sur fond sombre.",
+      "logoHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Le nom du produit reste affiché à côté. Il doit être bien visible sur fond clair et sur fond sombre.",
       "favicon": "Icône de l'onglet du navigateur",
       "faviconHint": "PNG, JPEG ou WebP, 700 Ko au maximum. Une image carrée convient le mieux.",
       "light": "Sur fond clair",

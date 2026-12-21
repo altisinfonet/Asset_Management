@@ -144,6 +144,8 @@ test('branding and support address: customers see them, the console keeps its ow
     'href',
     /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/,
   );
+  // a wide logo never takes the place of the product's name (founder 2026-12-21)
+  await expect(page.getByRole('main').getByText('Axemtra', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);
   await shot(page, 'sign-in-with-logo');
   await page.goto('/delete-account');
@@ -161,13 +163,19 @@ test('branding and support address: customers see them, the console keeps its ow
 
 test.describe('a signed-in customer', () => {
   test.use({ session: 'alice@example.org' });
-  test('has the logo in the side panel, over the organisation name', async ({ page }) => {
+  test('has the logo in the side panel, next to the product name', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, 'Branding');
     await upload(page, 'logo', png(360, 100));
     await page.goto('/');
     await expect(page.getByTestId('service-logo').first()).toBeVisible();
     await expect(page.getByTestId('tenant-name').first()).toBeVisible();
+    const name = page.locator('aside').getByText('Axemtra', { exact: true });
+    await expect(name).toBeVisible();
+    // whole, not cut off by a wide logo
+    expect(await name.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
+      await page.locator('aside').evaluate((el) => el.getBoundingClientRect().right),
+    );
     expect(await violations(page)).toEqual([]);
     await shot(page, 'side-panel-with-logo');
   });

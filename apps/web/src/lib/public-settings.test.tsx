@@ -56,8 +56,9 @@ describe('the public settings (ED-101)', () => {
     await waitFor(() => expect(address()).toBe('help@acme.example'));
     const logos = screen.getAllByTestId('service-logo');
     expect(logos.map((l) => l.getAttribute('src'))).toEqual([WIDE.url, WIDE.url]);
-    // a wide logo has the name in it: the product's name stays for screen readers only
-    for (const name of screen.getAllByText('Axemtra')) expect(name).toHaveClass('sr-only');
+    // the product's name stays next to it, also next to a wide logo (founder 2026-12-21)
+    expect(screen.getAllByText('Axemtra')).toHaveLength(2);
+    for (const name of screen.getAllByText('Axemtra')) expect(name).not.toHaveClass('sr-only');
     expect(icons()).toEqual([ICON.url]);
     first.unmount();
     expect(icons()).toEqual(['/favicon.ico']);

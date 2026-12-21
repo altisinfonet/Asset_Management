@@ -48,9 +48,7 @@ export function AuthLayout({
               <Package className="size-6" />
             </span>
           )}
-          <span className={logo?.wordmark ? 'sr-only' : 'text-lg font-semibold tracking-tight'}>
-            {t('app.name')}
-          </span>
+          <span className="text-lg font-semibold tracking-tight">{t('app.name')}</span>
         </div>
         {children}
       </main>

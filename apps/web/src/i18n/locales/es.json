@@ -5082,7 +5082,7 @@
     "branding": {
       "description": "Los clientes ven el logotipo en las páginas de inicio de sesión, en el panel lateral, en los correos y en las facturas y notas de crédito nuevas. Los documentos ya emitidos no cambian. Esta consola conserva su propia marca.",
       "logo": "Logotipo",
-      "logoHint": "PNG, JPEG o WebP, hasta 700 KB. Un logotipo ancho que incluya su nombre ocupa el lugar del nombre del producto. Debe verse bien sobre fondo claro y sobre fondo oscuro.",
+      "logoHint": "PNG, JPEG o WebP, hasta 700 KB. El nombre del producto sigue apareciendo junto a él. Debe verse bien sobre fondo claro y sobre fondo oscuro.",
       "favicon": "Icono de la pestaña del navegador",
       "faviconHint": "PNG, JPEG o WebP, hasta 700 KB. Lo mejor es una imagen cuadrada.",
       "light": "Sobre fondo claro",

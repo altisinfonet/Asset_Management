@@ -24,7 +24,7 @@ interface SidebarNavProps {
 
 /**
  * Logo slot on the navy sidebar (the same in every theme): the 32px mark and the wordmark, or the operator's logo
- * (ED-101). A logo with a name in it stands alone, with the organisation under it.
+ * (ED-101) in the mark's place: the product's name always stands next to it (founder 2026-12-21).
  */
 export function Brand({
   collapsed = false,
@@ -36,15 +36,14 @@ export function Brand({
 }) {
   const t = useT();
   const logo = useServiceLogo(collapsed);
-  const wordmark = Boolean(logo?.wordmark) && !collapsed;
   return (
     <div
       className={cn('flex min-h-16 items-center gap-3 px-4', collapsed && 'justify-center px-2')}
     >
-      {wordmark ? null : logo ? (
+      {logo ? (
         <LogoImage
           logo={logo}
-          className={cn('max-h-8 shrink-0', collapsed ? 'max-w-full' : 'max-w-16')}
+          className={cn('max-h-8 shrink-0', collapsed ? 'max-w-full' : 'max-w-24')}
         />
       ) : (
         <span
@@ -60,15 +59,8 @@ export function Brand({
           {tenantName ? ` ${tenantName}` : ''}
         </span>
       ) : (
-        <span className={cn('flex min-w-0 flex-col leading-tight', wordmark && 'gap-1 py-2')}>
-          {logo && wordmark ? (
-            <>
-              <LogoImage logo={logo} className="max-h-8 max-w-full self-start" />
-              <span className="sr-only">{t('app.name')}</span>
-            </>
-          ) : (
-            <span className="text-base font-semibold tracking-wide uppercase">{t('app.name')}</span>
-          )}
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="text-base font-semibold tracking-wide uppercase">{t('app.name')}</span>
           {tenantName ? (
             <span data-testid="tenant-name" className="truncate text-xs text-muted">
               {tenantName}

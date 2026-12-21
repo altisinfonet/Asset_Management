@@ -7224,7 +7224,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   migration. An icon uploaded before 0.8.9 has no such version (the original is not kept): upload it once more.
 - **Tested:** together with B.140 to B.143 on the merged code: unit tests api 1388, web 1760, mobile 558, website 216,
   documentation 18; the web app's browser tests 1289; the API e2e suite directly on the database with two MinIO servers: 1526
-  passed, 5 skipped (no virus scanner in this run; CI has one). None failed. Found on the way: the Storage audit test read
+  passed, 5 skipped, 0 failed (no virus scanner, mail server or PgBouncer ran here; CI starts all three and accepts no skip). Found on the way: the Storage audit test read
   the newest 20 entries of a log other test files write to, and failed in 3 of 4 runs next to them; it now reads its own
   operator's entries (three clean runs).
 - **Not tested:** a real iPhone. It takes the icon when somebody adds the app to the home screen; an app already there may

@@ -100,10 +100,7 @@ function withoutBuild(/** @type {string} */ text) {
 }
 
 /** `${NAME:-default}` with the small server's default. */
-function withDefaults(
-  /** @type {string} */ text,
-  /** @type {Record<string, string>} */ values,
-) {
+function withDefaults(/** @type {string} */ text, /** @type {Record<string, string>} */ values) {
   for (const [name, value] of Object.entries(values)) {
     text = swap(text, new RegExp(`\\$\\{${name}:-[^}]*\\}`, 'g'), `\${${name}:-${value}}`);
   }
@@ -119,7 +116,8 @@ function compose(
   text = swap(text, '${IMAGE_NAMESPACE:-assettracker}', `\${IMAGE_NAMESPACE:-${REGISTRY}}`);
   text = swap(text, new RegExp(`\\$\\{${tag}:-[^}]*\\}`, 'g'), `\${${tag}:?the commit to run}`);
   // the version the api reports is the image's, not the commit of this file
-  if (text.includes('${SOURCE_COMMIT')) text = swap(text, '${SOURCE_COMMIT:-unknown}', `\${${tag}}`);
+  if (text.includes('${SOURCE_COMMIT'))
+    text = swap(text, '${SOURCE_COMMIT:-unknown}', `\${${tag}}`);
   return HEADER(source) + text;
 }
 
@@ -132,7 +130,8 @@ function env(/** @type {string} */ source, /** @type {Record<string, string>} */
 }
 
 const at = (/** @type {string} */ name) => fileURLToPath(new URL(name, import.meta.url));
-const read = (/** @type {string} */ name) => readFileSync(at(name), 'utf8').replaceAll('\r\n', '\n');
+const read = (/** @type {string} */ name) =>
+  readFileSync(at(name), 'utf8').replaceAll('\r\n', '\n');
 
 const files = {
   'small-server.yml': compose('docker-compose.yml', 'IMAGE_TAG', APP),

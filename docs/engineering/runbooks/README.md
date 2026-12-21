@@ -22,7 +22,8 @@ name the runbook in their `runbook` annotation. How the monitoring works: [monit
 ## Conventions used in the commands
 
 The Cloud runs on one server (plan decision 35: Coolify, PostgreSQL on the server, backups and files in Cloudflare R2;
-ED-97). Coolify names the containers `<service>-<resource id>`; find the real names with
+ED-97). Coolify names the containers `<service>-<resource id>-<time of the deploy>`; on a server shared with other projects
+put our database resource's id behind `postgres-` below; find the real names with
 `docker ps --format '{{.Names}}'` and set them once per shell:
 
 ```bash

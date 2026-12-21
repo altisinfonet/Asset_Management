@@ -7,7 +7,7 @@ a required check on `main`, it stays one (`docs/05_backlog.md` 9.3).
 
 | File                              | Triggers                                              | Jobs                                                                                                   |
 | --------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ci.yml`        | PR, push to `main`, weekly (Mon 04:17 UTC), manual    | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` (main only), `ci-gate` |
+| `.github/workflows/ci.yml`        | PR, push to `main`, weekly (Mon 04:17 UTC), manual    | `check`, `web-e2e` (mock API, optional), `api-e2e` (Postgres 16 and 18), `mobile`, `image`, `compose-smoke`, `web-e2e-real`, `image-scan`, `publish` and `publish-more` (main only), `ci-gate` |
 | `.github/workflows/security.yml`  | PR, push to `main`, daily (03:41 UTC), manual         | `dependency-audit`, `secret-scan`                                                                      |
 | `.github/workflows/codeql.yml`    | PR, push to `main`, weekly (Wed), manual              | CodeQL for `javascript-typescript` and `actions`                                                       |
 | `.github/workflows/perf.yml`      | nightly (01:30 UTC), manual                           | `perf` (performance budgets)                                                                           |
@@ -37,6 +37,7 @@ runs are never cancelled. Caching: the pnpm store (key = lockfile hash), the Tur
 | `Web e2e (real stack)`                                 | The production static export against the compose stack of the same image (`/v1` proxied to the API): sign in with password and TOTP, category + custom field + model, asset with a generated tag, edit and a 412, list filter, bulk edit / archive / restore, palette search, tag numbering template, 409 with usage counts, the other tenant gets 404, invitation mail in Mailpit, sign out. Playwright project `real`, `apps/web/e2e-real/`; traces are uploaded on failure |
 | `Image scan (Trivy) and SBOM`                          | No fixable HIGH or CRITICAL vulnerability in the runtime image (Debian packages and Node packages) with no exceptions (the bundled npm is removed from the image); the CycloneDX SBOM is stored as an artifact (90 days) |
 | `Publish image to GHCR (main only)`                    | On merge to `main`, pushes `ghcr.io/<owner>/<repo>/api:<sha>` and `:main` after everything above passed                                                                               |
+| `Publish web / site / docs / postgres image to GHCR (main only)` | Job `publish-more` (unreleased, in 0.8.10, ED-104), after the same checks: builds each image with `deploy/coolify/build-images.sh` (the addresses of `deploy/coolify/.env.example` are built into web, site and docs), scans web, site and docs with Trivy (the database image is built on Debian's PostgreSQL image and is not gated, AUDIT B.145), signs in and pushes `:<sha>` and `:main`. Permissions: `contents: read`, `packages: write`. Like `publish` not part of `CI gate` |
 | `CI gate`                                              | All of the above succeeded (one stable name for branch protection) and reports the total pipeline time (target: under 15 minutes; a warning above that)                                |
 | `Dependency audit`                                     | `pnpm audit --prod` is clean (no exceptions for what ships); `scripts/ci/audit.mjs` finds no unlisted high or critical advisory and no expired exception                                |
 | `Secret scan (gitleaks)`                               | No secret in the PR's commits (or the whole history on `main`) and none in the working tree                                                                                             |
@@ -76,6 +77,10 @@ enforced through it. If you prefer to see each one in the required list, also ad
 `2/2` are deliberately not required (two shards in parallel since 2026-12-08, the suite outgrew one 30-minute job):
 they check the screens on the mock; the real-stack suite is the gate. A check name only appears in the
 picker after it has run once, so open a first PR before configuring the rule.
+
+`Lint, typecheck, test, build` also runs `node deploy/coolify/small-server.mjs --check` (unreleased, in 0.8.10): the four
+`deploy/coolify/small-server*` files are made from the normal Coolify files and must be current. After an edit of
+`docker-compose.yml`, `database.yml` or their env examples run `node deploy/coolify/small-server.mjs` and commit the result.
 
 ## 3. Security scanning (M1-CI-03)
 

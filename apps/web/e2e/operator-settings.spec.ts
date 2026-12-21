@@ -144,6 +144,18 @@ test('branding and support address: customers see them, the console keeps its ow
     'href',
     /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/,
   );
+  // the framework may put its own icons back after ours (it does on a reload); the browser takes the last one added, so
+  // ours is added anew (AUDIT B.141). Added by hand here: when the framework does it depends on the timing.
+  await page.evaluate(() => {
+    const late = document.createElement('link');
+    late.rel = 'icon';
+    late.href = '/icon.svg';
+    document.head.append(late);
+  });
+  await expect(page.locator('head link[rel$="icon"]').last()).toHaveAttribute(
+    'data-service-favicon',
+    '',
+  );
   // a wide logo never takes the place of the product's name (founder 2026-12-21)
   await expect(page.getByRole('main').getByText('Axemtra', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);

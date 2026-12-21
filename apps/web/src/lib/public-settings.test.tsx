@@ -69,6 +69,21 @@ describe('the public settings (ED-101)', () => {
     expect(screen.getAllByTestId('service-logo')).toHaveLength(2);
   });
 
+  it('adds its tab icon anew after the framework put its own back (the browser takes the last one added)', async () => {
+    answer({ support_email: SUPPORT_EMAIL, logo: null, favicon: ICON });
+    show();
+    await waitFor(() => expect(icons()).toEqual([ICON.url]));
+    const before = document.head.querySelector('link[data-service-favicon]');
+    const late = document.createElement('link');
+    late.rel = 'icon';
+    late.href = '/icon.svg';
+    document.head.append(late);
+    await waitFor(() => expect(icons()).toEqual([ICON.url]));
+    const after = document.head.querySelector('link[data-service-favicon]');
+    expect(after).not.toBe(before);
+    expect(document.head.lastElementChild).toBe(after);
+  });
+
   it('keeps the product name next to a square logo, and its own mark when the logo cannot be loaded', async () => {
     answer({ support_email: SUPPORT_EMAIL, logo: SQUARE, favicon: null });
     show();

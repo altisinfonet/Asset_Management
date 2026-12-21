@@ -7138,6 +7138,19 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   the console, sign-in and responsive pages: 62 passed.
 - **Not tested:** a renewal with a real payment provider, and the deployment on the real server.
 
+### B.141 The operator's browser tab icon stays after a reload - 2026-12-21 (unreleased, in 0.8.9)
+
+- **Defect** (0.8.8, founder report): on the customer pages the operator's tab icon was replaced by the product's icon
+  after a reload. The framework adds its own icon links again after ours; ours were switched off by `rel`, but the
+  browser takes the icons when a link is added and does not look again when one is switched off. The page's code looked
+  right, so the browser test of 0.8.8 passed.
+- **Fix:** `apps/web/src/lib/public-settings.tsx` adds the operator's link anew each time it switches one off, so it is the last.
+- **Tested:** the icon the browser itself reports (its debugging list), six loads of each page: before the fix the wrong
+  icon on 18 of 18 loads of the sign-in, sign-up and forgot-password pages in Chrome; after it 0 of 18 in Chrome and in
+  Edge. The operator console keeps the product's icon, as designed. New unit and browser test steps fail without the
+  fix. The headless test browser reports no tab icon, so the tests check the order of the links.
+- **Not tested:** Firefox and Safari, and the signed-in pages with the real icon check (same code on every page).
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |

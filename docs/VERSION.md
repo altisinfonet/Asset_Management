@@ -44,6 +44,12 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased, in 0.8.9
+
+**Fixed**
+
+- The browser tab icon the operator sets stays after a reload; before, the product's icon came back (AUDIT B.141).
+
 ## 0.8.8 - 2026-12-21 - Renewals run on the server, Settings in the operator console, its side panel, the name of the developer library
 
 ### Fixed

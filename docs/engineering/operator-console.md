@@ -516,6 +516,7 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
   invoices and credit notes issued from then on. An issued document keeps the logo it had.
 - The logo takes the place of our mark; the name Axemtra always stays next to it (founder 2026-12-21). The console
   keeps our own mark.
+- Customers see the tab icon on every page of the web app; the console's own tab keeps ours.
 - **Use the default** goes back. The phone app's logo and icon do not change.
 
 ### General

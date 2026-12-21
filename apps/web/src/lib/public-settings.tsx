@@ -104,7 +104,9 @@ const ours = () => document.head.querySelector<HTMLLinkElement>('link[data-servi
 /**
  * The operator's favicon in place of the product's (the tab icon of the operator console itself stays the product's).
  * The product's links are switched off, not removed: they belong to the framework, which may put them back on a
- * navigation, so the head is watched while the operator's icon is shown.
+ * navigation, so the head is watched while the operator's icon is shown. The browser takes the icons when a link is
+ * added and does not look again when one is switched off (Chrome), so ours is then added anew, as the last one
+ * (AUDIT B.141: after a reload the tab went back to the product's icon).
  */
 function Favicon({ url }: { url: string | null }) {
   const pathname = usePathname();
@@ -113,12 +115,15 @@ function Favicon({ url }: { url: string | null }) {
   useEffect(() => {
     if (!shown) return;
     const apply = () => {
+      let switchedOff = false;
       for (const link of document.head.querySelectorAll<HTMLLinkElement>(
         'link[rel="icon"]:not([data-service-favicon])',
       )) {
         link.rel = 'product-icon';
+        switchedOff = true;
       }
-      if (ours()) return;
+      if (ours() && !switchedOff) return;
+      ours()?.remove();
       const link = document.createElement('link');
       link.rel = 'icon';
       link.type = 'image/png';

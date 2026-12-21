@@ -486,8 +486,8 @@ somebody changed the same tab in the meantime (**Load again**), and is in the au
 fields. Passwords and client secrets are encrypted with the server's master key and never shown again: only "Stored, ends
 in 1a2b". An empty secret field keeps the stored one.
 
-**Not set here:** the product name, the file storage, the phone app's icon, the website's and the documentation's logo
-and address, the database passwords, the master key and the backup keys.
+**Not set here:** the product name, the file storage, the phone app's icon, the website's and the documentation's
+support address, the database passwords, the master key and the backup keys.
 
 ### Email
 
@@ -516,8 +516,11 @@ drops everything but the picture (camera data, hidden content) and stores a PNG 
   invoices and credit notes issued from then on. An issued document keeps the logo it had.
 - The logo takes the place of our mark; the name Axemtra always stays next to it (founder 2026-12-21). The console
   keeps our own logo.
-- The tab icon shows on every page of the web app and in the console (founder 2026-12-21). The website and the
-  documentation site keep ours.
+- The tab icon shows on every page of the web app and in the console (founder 2026-12-21).
+- **The website and the documentation site** show the logo and the tab icon too (founder 2026-12-21; ED-103, unreleased, in
+  0.8.9), within about a minute and a half, at the next page load. Their servers ask the API once a minute
+  (`BRANDING_API_URL`) and keep the last answer when it is away. If they still show our look: is the variable set, and
+  what does the site's log say after `branding:`? A new site server shows our look until the api first answers.
 - **Use the default** goes back. The phone app's logo and icon do not change.
 
 ### General

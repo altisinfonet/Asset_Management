@@ -25,6 +25,7 @@ Lessons so far:
 17. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#17-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
 18. [Settings you can change while it runs: encrypting them, and testing before switching on](#18-settings-you-can-change-while-it-runs-encrypting-them-and-testing-before-switching-on)
 19. [One program, three processes: why a job can pass its tests and fail on the server](#19-one-program-three-processes-why-a-job-can-pass-its-tests-and-fail-on-the-server)
+21. [A static site that still shows something that changes](#21-a-static-site-that-still-shows-something-that-changes)
 
 ---
 
@@ -606,3 +607,36 @@ the fix, that hourly job stopped at its first step.
 **Where to look.** Decision ED-61 (its amendment of 2026-12-21) in [engineering/decisions.md](engineering/decisions.md);
 the connection in `apps/api/src/identity/identity.module.ts`; the test in
 `apps/api/test/billing/scheduler-role.e2e.test.ts`.
+
+## 21. A static site that still shows something that changes
+
+**What it is.** Our website and our documentation are *static*: every page is made once, when we build the site, and then
+sent to each visitor as it is, like a printed leaflet. The web app is different: it asks our API for fresh data while you
+use it. A static site is fast, cheap and hard to break, because there is nothing to calculate and no database to wait for.
+
+**Why we need more.** You can now change the logo and the browser tab icon in the operator console at any moment. A
+printed leaflet does not change by itself, and building both sites again for a new picture would take minutes.
+
+**How it works in our product.** A small program, the site's own *server*, hands out the pages. Once a minute it asks the
+API: "which logo and which icon?" It keeps the answer in its memory and gives it to every visitor. This has three parts:
+
+- **The server asks, not the visitor's browser** (*server-side fetch*). The visitor's browser talks only to the website, so
+  the page needs no extra program and no extra permission.
+- **A cache** is a copy kept close by. A thousand visitors in a minute cause one question to the API, not a thousand.
+  The price is a small delay: a new logo needs up to about a minute and a half to appear.
+- **Keep the last good answer.** If the API is down, the server goes on showing the logo it already has. A visitor never
+  waits for the API and never sees a broken page because of it. The server also checks each answer (is it really a
+  picture, is it small enough?) and ignores a wrong one.
+
+**The browser has a cache too, and it surprised us.** Chrome remembers the tab icon of an *address*. We tried one address
+that never changes: after a new icon, Chrome kept the old one and did not even ask, also after a restart. So the address
+now contains a fingerprint of the picture. Another picture has another address, and Chrome must fetch it.
+
+**A simple example.** A shop has a printed price list and one small board: "Today's soup". The waiter looks into the
+kitchen now and then and writes the soup on the board; guests read the board and do not walk into the kitchen. If the
+kitchen door is stuck, yesterday's soup stays on the board, which is better than an empty one. The price list is the
+static page, the waiter is the site's server, the kitchen is the API, the board is the cache.
+
+**Where to look.** Decision ED-103 in [engineering/decisions.md](engineering/decisions.md); the code in
+`scripts/lib/service-branding.mjs`; its tests in `apps/site/src/lib/service-branding.test.ts` show each kind of trouble
+(API down, slow, or sending something wrong).

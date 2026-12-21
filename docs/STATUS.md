@@ -1121,6 +1121,12 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### 0.8.9 (unreleased) — the operator's logo and tab icon on the website and the documentation site (2026-12-21)
+
+- **Done** (founder 2026-12-21; ED-103, AUDIT B.143): the two sites' servers ask the API for the logo and the tab icon of
+  Settings > Branding and serve them; the name Axemtra stays next to the logo, on phones too.
+- **Not checked yet:** on the real server behind Coolify; Firefox and Safari.
+
 ### 0.8.8 — renewals and unfinished sign-ups run on the scheduler ✅ (2026-12-21)
 
 - **Fixed** (AUDIT B.139, ED-61 amended by the founder): the two billing jobs failed every time in the real scheduler

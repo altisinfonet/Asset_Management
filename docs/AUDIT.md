@@ -6808,7 +6808,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Not run: mock and real-stack Playwright (the dialog's default, no box, is unchanged), the phone (it has no in-app
   create or join).
 
-### B.130 Sign in with Google and Sign in with Microsoft (OpenID Connect, ED-98) - 2026-12-18 (unreleased, in 0.8.7)
+### B.130 Sign in with Google and Sign in with Microsoft (OpenID Connect, ED-98) - 2026-12-18 (released in 0.8.7)
 
 - **Asked:** M4-SHA-01 for the Cloud (launch checklist P6): "Sign in with Google" and "Sign in with Microsoft" with the
   current best practice, tested against a local stand-in provider; the founder only registers the apps and sets the
@@ -6856,7 +6856,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   Entra and personal Microsoft accounts (`xms_edov` present once the optional claim is added), the redirect URIs as
   registered, and the keys' rotation in practice (launch checklist P6).
 
-### B.131 Leftovers of 0.8.6: the Terms for a sign-up from before 0.8.5, the guide screenshots, the browser tests not run - 2026-12-18 (unreleased, in 0.8.7)
+### B.131 Leftovers of 0.8.6: the Terms for a sign-up from before 0.8.5, the guide screenshots, the browser tests not run - 2026-12-18 (released in 0.8.7)
 
 - **Asked:** three leftovers. (1) B.129's note "a sign-up from before 0.8.5 that has no acceptance still creates or joins
   without one": find every path that still makes a login without a Terms acceptance and close it by B.129's rule. (2)
@@ -6910,7 +6910,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   checks, Prettier, contract regenerated with no further difference, `gen-api-md --check`, `gen-dev-docs --check`,
   UI-API parity. No migration.
 
-### B.132 Stripe for customers outside India, built against a fake Stripe server - 2026-12-18 (unreleased, in 0.8.7)
+### B.132 Stripe for customers outside India, built against a fake Stripe server - 2026-12-18 (released in 0.8.7)
 
 - **Asked:** add Stripe as a payment provider without a Stripe account, the way Paddle was built (B.116). The founder's
   decisions (2026-12-18): Stripe only for customers outside India (never offered in India, enforced in routing like
@@ -6959,7 +6959,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   and amounts, Stripe's emails and hosted invoice page settings (FOUNDER-TODO lists what to turn off), the payout and
   e-BRC side. Stripe's Managed Payments (Stripe as the seller) was researched, not built (ED-99).
 
-### B.133 The product name Trackora - 2026-12-18 (unreleased, in 0.8.7)
+### B.133 The product name Trackora - 2026-12-18 (released in 0.8.7)
 
 > **Superseded the same day by B.134** (Axemtra, domain axemtra.com, store id `com.axemtra.app`): the client changed
 > the name again before anything was pushed or released; no customer saw Trackora. Kept as the history of what was
@@ -6993,7 +6993,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   (Postgres 18, E2E_MAX_WORKERS=3) 1526 of 1526; web mock Playwright 1272 of 1272.
 - **Not verifiable here:** a trademark search, the domain, the store names (ED-100 lists the products that use the name).
 
-### B.134 The product name Axemtra, the domain axemtra.com and the store id com.axemtra.app - 2026-12-18 (unreleased, in 0.8.7)
+### B.134 The product name Axemtra, the domain axemtra.com and the store id com.axemtra.app - 2026-12-18 (released in 0.8.7)
 
 - **Asked:** the founder's decision (2026-12-18, the client's final choice, the same day as B.133): the product is
   **Axemtra** and the domain **axemtra.com**; later the same day the store id **`com.axemtra.app`**. Replace Trackora
@@ -7048,7 +7048,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not verifiable here:** a trademark search (a web search on 2026-12-18 found no other product named Axemtra), the
   domain's registration and DNS, the mailboxes.
 
-### B.135 One R2 bucket for the files and the database backups - 2026-12-21 (unreleased, in 0.8.7)
+### B.135 One R2 bucket for the files and the database backups - 2026-12-21 (released in 0.8.7)
 
 - **Decision** (founder 2026-12-21, ED-97 amended): the client can use only one bucket; two were recommended. It replaces
   the two buckets named in B.134. The bucket is `axemtra`: files under `tenants/` (unchanged keys), pgBackRest under

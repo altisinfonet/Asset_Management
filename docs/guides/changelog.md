@@ -12,7 +12,7 @@ add an entry for every release a customer can see; the engineering history stays
 
 <!-- docs-site:hide:end -->
 
-## 0.8.7 (not released yet)
+## 0.8.7 (21 December 2026)
 
 - **Asset Tracker is now Axemtra.** The product has its final name. The web app, the phone app (the name under its
   icon), emails, invoices and credit notes, labels, the website and these guides say Axemtra, in every language. Its

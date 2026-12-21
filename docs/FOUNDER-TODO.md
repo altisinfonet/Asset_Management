@@ -267,7 +267,7 @@ The lawyer and the pictures take the longest.
       month or ₹1,09,990 a year (before GST). The test-mode plans exist; I create the live ones when the live keys
       arrive.
 
-### Sign in with Google and Sign in with Microsoft (ED-98, unreleased 0.8.7)
+### Sign in with Google and Sign in with Microsoft (ED-98, released in 0.8.7)
 
 Built and tested against a stand-in provider; each button stays hidden until its keys are set. Below, `<app host>` is
 the app's address (`app.axemtra.com`). The keys go only into Coolify (variables marked **Locked**), never a chat or an
@@ -426,7 +426,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
   - [ ] **Confirm** (ED-89's founder questions): the plan-change proration (Paddle prorates with the next renewal),
         the tax category, and the version (0.9.0 as INTERNATIONAL-PLAN says, once the sandbox check passed).
 - [ ] **A Stripe account** (for customers outside India, next to Paddle; your decision of 2026-12-18). **Stripe is
-      built (unreleased, in 0.8.7; ED-99) without an account**; the technical steps are in
+      built (released in 0.8.7; ED-99) without an account**; the technical steps are in
       [payments.md section 12](engineering/payments.md#12-stripe-for-customers-outside-india-087-ed-99). With Stripe
       **we** are the seller: our invoice for every payment, and any foreign tax is ours to register and file.
   - [ ] **Which account.** Either **Stripe India** (by invitation only: ask a Stripe contact or apply at

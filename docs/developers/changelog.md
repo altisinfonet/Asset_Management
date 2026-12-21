@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.7)
+## 0.8.7 - 2026-12-21 - The product is Axemtra; Sign in with Google and Microsoft; Stripe for customers outside India; the Terms for an old sign-up
 
 386 operations (9 added: Sign in with Google and Microsoft). Additive: new operations, a new `LoginResponse` status and
 property, six problem codes; request bodies and responses gained optional fields (the sign-up's `accept_terms`,

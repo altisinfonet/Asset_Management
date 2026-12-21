@@ -30,7 +30,7 @@ Related: [data-inventory.md](data-inventory.md) (what data exists), [lawyer-brie
 
 ## 2a. Identity providers the person chooses (likely not our subprocessors; the lawyer to confirm the role)
 
-Since 0.8.7 (unreleased; ED-98), each **off** until the founder registers our app with it. A person uses one only if
+Since 0.8.7 (ED-98), each **off** until the founder registers our app with it. A person uses one only if
 they press **Sign in with Google** or **Sign in with Microsoft**; the person signs in at the provider, under the
 provider's own terms, and the provider tells us who they are.
 

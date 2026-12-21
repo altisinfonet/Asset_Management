@@ -274,7 +274,7 @@ language** and the **Default date and number format** for everybody. Guide [28](
   Since 0.8.2 every try is counted before it is checked, so trying many passwords at the same moment gets no more
   tries.
 
-### Sign in with Google or Microsoft (since 0.8.7, unreleased)
+### Sign in with Google or Microsoft (since 0.8.7)
 
 When the service has them switched on, the sign-in page shows **Sign in with Google** and **Sign in with Microsoft**
 below the form, after **or**. They replace typing the password; nothing else changes:

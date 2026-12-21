@@ -7,7 +7,7 @@ what happens when you already have a Free organisation, and how a signed-in pers
 - Written for **version 0.6.2** (unreleased; ED-78 and its amendments of 2026-12-09). On the real service sign-up
   opens at the Cloud launch; on a test stack it is open.
 - There is no sign-up in the phone app: sign up on the web, then sign in on the phone.
-- Since 0.8.7 (unreleased) you can also sign up with your **Google** or **Microsoft** account, when the service has
+- Since 0.8.7 you can also sign up with your **Google** or **Microsoft** account, when the service has
   them switched on: see [Sign up with Google or Microsoft](#sign-up-with-google-or-microsoft) below.
 
 ## Before you start
@@ -51,7 +51,7 @@ Next time, sign in on the sign-in page with your email and the password you chos
 
 ## Sign up with Google or Microsoft
 
-Since 0.8.7 (unreleased). The sign-up page shows **Sign up with Google** and **Sign up with Microsoft** under the form
+Since 0.8.7. The sign-up page shows **Sign up with Google** and **Sign up with Microsoft** under the form
 when the service has them switched on (a button that is not there is not switched on).
 
 1. Press **Sign up with Google** (or **Sign up with Microsoft**). Google's (or Microsoft's) own page opens: choose your

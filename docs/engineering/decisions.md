@@ -5706,7 +5706,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 
 ## ED-98. Sign in with Google and Sign in with Microsoft: OpenID Connect with PKCE, linking only on a verified email, our second factor still asked
 
-- **Context** (M4-SHA-01 in its Cloud form, launch checklist P6; AUDIT B.130; unreleased, in 0.8.7). The Cloud is
+- **Context** (M4-SHA-01 in its Cloud form, launch checklist P6; AUDIT B.130; released in 0.8.7). The Cloud is
   international (plan decision 37) and most of its customers already have a Google Workspace or Microsoft 365 account.
   "Sign in with Google / Microsoft" was planned as a self-hosted feature (FEATURES "Built-in OIDC login") and moves to
   the Cloud. The table `identity.external_identity` exists since migration 0007 (provider, subject, tenant, login) and
@@ -5818,12 +5818,12 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   chooses). A login can be reached by its password or a linked account, so "Sign out everywhere" and a password change
   do not unlink; unlinking is the person's (or the email change's). The founder must renew the Microsoft client secret
   before it expires (24 months at most), or Microsoft sign-in answers `502 federated-provider-error`.
-- **Milestone.** M4 Cloud beta (M4-SHA-01, launch checklist P6); unreleased, in 0.8.7.
+- **Milestone.** M4 Cloud beta (M4-SHA-01, launch checklist P6); released in 0.8.7.
 
 ## ED-99. Stripe for customers outside India: Stripe Billing runs the subscription, we stay the seller with our own invoices
 
 - **Context** (founder 2026-12-18: "we have to add Stripe as a payment provider", then "for now Stripe is planned as the
-  payment provider for customers OUTSIDE India only"; INTERNATIONAL-PLAN 2.4 amended the same day; unreleased, in 0.8.7,
+  payment provider for customers OUTSIDE India only"; INTERNATIONAL-PLAN 2.4 amended the same day; released in 0.8.7,
   AUDIT B.132). Stripe was "Coming soon" since ED-85 and "an option for later" since 2026-12-16 (INTERNATIONAL-PLAN
   2.4): with Stripe we are the seller, and a Stripe account from India is by invitation. The founder now wants it next
   to Paddle for customers abroad. Built without a Stripe account, from Stripe's API reference (docs.stripe.com, read
@@ -5929,7 +5929,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 
 ## ED-100. Product name Axemtra, domain axemtra.com, store id com.axemtra.app: what customers see says Axemtra, internal names stay `assettracker`
 
-- **Context** (founder 2026-12-18; unreleased, in 0.8.7, AUDIT B.133 and B.134). Until 0.8.6 every screen, mail,
+- **Context** (founder 2026-12-18; released in 0.8.7, AUDIT B.133 and B.134). Until 0.8.6 every screen, mail,
   invoice and guide said "Asset Tracker", a placeholder since the first design draft (F-30); an earlier brand draft
   spelled a new name "Trackrova" (only in examples of the site and docs settings). In the morning of 2026-12-18 the
   client chose **Trackora** ("TRACKORA is the final name based on what the client said") and main was renamed to it

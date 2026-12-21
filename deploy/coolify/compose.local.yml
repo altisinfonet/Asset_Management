@@ -10,11 +10,12 @@
 #   minio           the files bucket (Cloudflare R2)            mailpit   the SMTP provider
 #   traefik         Coolify's proxy: the same entry point names (http, https) and the labels of the production file;
 #                   its own self-signed certificate (no Let's Encrypt here)
-# In Coolify the database is its own resource on the predefined network; here the three files share one project
-# network, and POSTGRES_HOST is the database's container name, as on the server.
+# In Coolify the database is its own resource with its own network, which the app's pgbouncer, migrate and scheduler join;
+# here that network is `database` of one project. The database and its backup bucket are on it alone, as on the server.
 # Ports 472xx by default, overridable (never the founder's stack: 3000, 3001, 5433, 6432, 1025, 8025, 9000, 9001).
 services:
   postgres:
+    networks: [database]
     environment:
       PGBACKREST_REPO1_STORAGE_CA_FILE: /certs/ca.crt
     volumes:
@@ -46,6 +47,7 @@ services:
   backup-store:
     image: chainguard/minio:latest@sha256:59953701f8f8d0de81aab456f0b0b6c0a1804119415559bf7ede79d944108879
     user: '0'
+    networks: [database]
     command: ['server', '/data', '--certs-dir', '/certs']
     environment:
       MINIO_ROOT_USER: ${BACKUP_S3_KEY}
@@ -60,6 +62,7 @@ services:
   backup-bucket:
     image: ${IMAGE_NAMESPACE:-assettracker}/postgres:${DB_IMAGE_TAG:-18}
     pull_policy: never
+    networks: [database]
     entrypoint:
       [
         'bash',
@@ -115,3 +118,7 @@ volumes:
   miniodata:
   backup-certs:
   backup-store:
+
+networks:
+  database:
+    external: false

@@ -8,6 +8,8 @@
 # procedure), timed until the app answers again, the change still there, and smoke.sh once more.
 #
 #   deploy/coolify/local-test.sh            build, start, check, stop and delete the stack (volumes too)
+#   SMALL=1 deploy/coolify/local-test.sh    the small shared server (ED-104): small-server.yml and small-server-database.yml
+#                                           with their own limits; the images are built first, the stack only takes them
 #   KEEP=1 deploy/coolify/local-test.sh     leave it running (stop: docker compose -p atcoolify down -v)
 #   REMOVE_IMAGES=1 ...                     also delete the five images it built
 #   PROJECT, LOCAL_HTTPS_PORT, LOCAL_HTTP_PORT, LOCAL_MINIO_PORT, LOCAL_MAILPIT_UI_PORT   another project / ports
@@ -36,7 +38,8 @@ APP_DOMAIN=app.at.test
 SITE_DOMAIN=at.test
 DOCS_DOMAIN=docs.at.test
 SUPPORT_EMAIL=support@at.test
-POSTGRES_HOST=$PROJECT-postgres-1
+DATABASE_NETWORK=${PROJECT}_database
+POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 POSTGRES_DB=app
 POSTGRES_SSLMODE=disable
@@ -68,6 +71,7 @@ MAIL_FROM=Axemtra <no-reply@at.test>
 SIGNUP_ENABLED=true
 IMAGE_NAMESPACE=$PROJECT
 IMAGE_TAG=local
+DB_IMAGE_TAG=18
 SOURCE_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo local)
 LOCAL_HTTPS_PORT=$HTTPS_PORT
 LOCAL_HTTP_PORT=$HTTP_PORT
@@ -77,7 +81,12 @@ EOF
 
 PROD=(-f deploy/coolify/docker-compose.yml)
 DBFILE=(-f deploy/coolify/database.yml)
-LOCAL=(-f deploy/coolify/docker-compose.yml -f deploy/coolify/database.yml -f deploy/coolify/compose.local.yml)
+if [ "${SMALL:-0}" = 1 ]; then
+  PROD=(-f deploy/coolify/small-server.yml)
+  DBFILE=(-f deploy/coolify/small-server-database.yml)
+  echo SEARCH_NOINDEX=true >>"$ENV_FILE"
+fi
+LOCAL=("${PROD[@]}" "${DBFILE[@]}" -f deploy/coolify/compose.local.yml)
 compose() { docker compose -p "$PROJECT" --env-file "$ENV_FILE" "${LOCAL[@]}" "$@"; }
 cleanup() {
   if [ "${KEEP:-0}" != 1 ]; then
@@ -112,7 +121,9 @@ n="$(printf '%s\n' "$config" | grep -c 'traefik.http.routers.at-[a-z]*.rule' || 
 [ "$n" = 5 ] && ok "five Traefik routers (api, app, http redirect, site, docs)" || bad "$n Traefik routers"
 
 echo "== build (api once, web, site, docs, the database with pgBackRest)"
-compose build postgres migrate web site docs
+# always from the full files: the small server's have nothing to build
+docker compose -p "$PROJECT" --env-file "$ENV_FILE" -f deploy/coolify/docker-compose.yml -f deploy/coolify/database.yml \
+  build postgres migrate web site docs
 
 echo "== start"
 compose up -d --no-build --wait --wait-timeout 900
@@ -147,7 +158,7 @@ dbx() { docker exec "$DB" "$@"; } # as the container's user, postgres
 psql_() { dbx psql -X -At -d app -c "$1"; }
 docker port "$DB" 2>/dev/null | grep -q . && bad "the database publishes a port" || ok "the database publishes no port"
 # the superuser with its right password over the network: refused by pg_hba.conf before any password check
-su_net="$(dbx sh -c "PGPASSWORD=\$POSTGRES_PASSWORD psql -X -h $PROJECT-postgres-1 -U postgres -d app -Atc 'select 1'" 2>&1 || true)"
+su_net="$(dbx sh -c "PGPASSWORD=\$POSTGRES_PASSWORD psql -X -h postgres -U postgres -d app -Atc 'select 1'" 2>&1 || true)"
 case "$su_net" in
   *"pg_hba.conf rejects"*) ok "the superuser cannot sign in over the network, even with its password (pg_hba.conf)" ;;
   *) bad "superuser over the network: $su_net" ;;
@@ -160,7 +171,7 @@ echo
 
 smoke() {
   APP_DOMAIN=app.at.test SITE_DOMAIN=at.test DOCS_DOMAIN=docs.at.test HTTPS_PORT="$HTTPS_PORT" HTTP_PORT="$HTTP_PORT" \
-    RESOLVE_IP=127.0.0.1 INSECURE=1 MAILPIT_URL="http://127.0.0.1:$MAILPIT_PORT" \
+    RESOLVE_IP=127.0.0.1 INSECURE=1 NOINDEX="${SMALL:-0}" MAILPIT_URL="http://127.0.0.1:$MAILPIT_PORT" \
     bash deploy/coolify/smoke.sh || FAILED=1
 }
 readyz() {

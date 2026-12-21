@@ -7,11 +7,14 @@
 #   files.<domain> NOT routed here: the files bucket is outside (Cloudflare R2); see the runbook, "Files"
 #
 # The database: PostgreSQL on the same server as its OWN Coolify resource, deploy/coolify/database.yml (founder
-# 2026-12-18), reached over Coolify's predefined network as POSTGRES_HOST=postgres-<its resource id>; a managed
+# 2026-12-18), reached as `postgres` over that resource's OWN network (networks, at the end of this file); a managed
 # PostgreSQL later is the same file with another POSTGRES_HOST (runbook, "Later: moving to a managed database").
 # Outside services: the files bucket (S3-compatible, Cloudflare R2), SMTP.
 # In this file: pgbouncer, clamav, the one-shot migrate, api, worker, scheduler, web, site, docs. No port is published:
 # Coolify's proxy (Traefik) reaches web, site, docs and the api over the stack's network, through the labels below.
+#
+# A small shared server that must not build images runs small-server.yml, MADE FROM THIS FILE by small-server.mjs: after a
+# change here run `node deploy/coolify/small-server.mjs` (CI fails when it was forgotten; ED-104).
 #
 # Local test without Coolify (database.yml itself, MinIO for R2, Mailpit, Traefik): deploy/coolify/local-test.sh.
 name: assettracker-cloud
@@ -98,6 +101,10 @@ x-locked-down: &locked-down
   cap_drop: [ALL]
   security_opt: ['no-new-privileges:true']
   restart: unless-stopped
+  # Only for a server shared with other projects (small-server.mjs, ED-104): the weight when every CPU is busy (0 = Docker's
+  # 1024) and who the kernel stops first when the SERVER runs out of memory (0 = like any other process, 1000 = first)
+  cpu_shares: ${CPU_SHARES:-0}
+  oom_score_adj: ${OOM_SCORE_ADJ:-0}
 x-hardened: &hardened
   <<: *locked-down
   tmpfs:
@@ -180,6 +187,7 @@ services:
         log_disconnections = 0
         EOF
         exec pgbouncer /tmp/pgbouncer/pgbouncer.ini
+    networks: [default, database]
     environment:
       PGB_HOST: ${POSTGRES_HOST}
       PGB_PORT: ${POSTGRES_PORT:-5432}
@@ -208,6 +216,8 @@ services:
     image: clamav/clamav:stable@sha256:7054e3f34308c384ea43cd786ea17abf899bd44af40af9f1b099853d7a5c214e
     security_opt: ['no-new-privileges:true']
     restart: unless-stopped
+    cpu_shares: ${CPU_SHARES:-0}
+    oom_score_adj: ${OOM_SCORE_ADJ:-0}
     environment:
       # AUDIT B.109: 100 MiB uploads; a file it cannot scan to the end (or an encrypted zip) is FOUND, never clean
       CLAMD_CONF_StreamMaxLength: 105M
@@ -237,6 +247,7 @@ services:
     <<: [*hardened, *api-image]
     command: ['migrate']
     restart: 'no'
+    networks: [default, database]
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -253,6 +264,7 @@ services:
     init: true
     environment:
       <<: *app-env
+      NODE_OPTIONS: ${API_NODE_OPTIONS:-}
       IDENTITY_DATABASE_URL: postgres://app_identity:${APP_IDENTITY_PASSWORD}@pgbouncer:6432/${POSTGRES_DB:-app}
     secrets: [master_key]
     depends_on:
@@ -296,7 +308,9 @@ services:
     <<: [*locked-down, *api-image]
     command: ['worker']
     init: true
-    environment: *app-env
+    environment:
+      <<: *app-env
+      NODE_OPTIONS: ${WORKER_NODE_OPTIONS:-}
     secrets: [master_key]
     volumes:
       - workertmp:/tmp
@@ -316,8 +330,10 @@ services:
     <<: [*hardened, *api-image]
     command: ['scheduler']
     init: true
+    networks: [default, database]
     environment:
       <<: *app-env
+      NODE_OPTIONS: ${SCHEDULER_NODE_OPTIONS:-}
       MAINTENANCE_DATABASE_URL: *owner-url
       # the same owner connection, for the CLI's commands that read it (operator:create, tenant:export, ...)
       MIGRATOR_DATABASE_URL: *owner-url
@@ -356,6 +372,7 @@ services:
       # the browser's photos and uploads: the files bucket's public origin (allowed by the CSP)
       WEB_FILES_ORIGIN: ${WEB_FILES_ORIGIN:?the origin of S3_PUBLIC_ENDPOINT, e.g. https://<account>.r2.cloudflarestorage.com}
       WEB_ERROR_ORIGIN: ${WEB_ERROR_ORIGIN:-}
+      SEARCH_NOINDEX: ${SEARCH_NOINDEX:-false}
     depends_on:
       api: { condition: service_healthy }
     healthcheck: *static-healthcheck
@@ -401,6 +418,7 @@ services:
       # the operator's logo and tab icon (ED-103), asked over the stack's network. No depends_on: without the api the
       # site shows the last ones, or the built-in look
       BRANDING_API_URL: http://api:3000
+      SEARCH_NOINDEX: ${SEARCH_NOINDEX:-false}
     healthcheck: *static-healthcheck
     deploy:
       resources:
@@ -432,6 +450,7 @@ services:
     init: true
     environment:
       BRANDING_API_URL: http://api:3000 # as for site
+      SEARCH_NOINDEX: ${SEARCH_NOINDEX:-false}
     healthcheck: *static-healthcheck
     deploy:
       resources:
@@ -456,3 +475,12 @@ secrets:
 volumes:
   clamdata:
   workertmp:
+
+# The database resource's own network (Coolify makes one per resource, named by the resource's id): only the three
+# services that talk to PostgreSQL join it. NEVER "Connect to predefined network" in Coolify: that network is shared with
+# every project on the server, and there our `api`, `pgbouncer` or `clamav` and another project's container of the same
+# name answer in turn (proved in AUDIT B.145), with clamd and the ops port open to everybody on it.
+networks:
+  database:
+    external: true
+    name: ${DATABASE_NETWORK:?the database resource id}

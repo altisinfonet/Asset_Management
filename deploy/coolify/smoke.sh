@@ -8,6 +8,8 @@
 # Against the local test (local-test.sh sets these): HTTPS_PORT / HTTP_PORT (the proxy's ports), RESOLVE_IP (curl
 # --resolve: no hosts file), INSECURE=1 (self-signed certificate), MAILPIT_URL (enables the sign-up check: it reads the
 # verification mail there; never set it against production).
+# A test server (SEARCH_NOINDEX=true in Coolify): NOINDEX=1, and the three addresses must tell search engines not to list
+# them; without it they must NOT say so.
 set -euo pipefail
 
 : "${APP_DOMAIN:?}" "${SITE_DOMAIN:?}" "${DOCS_DOMAIN:?}"
@@ -49,6 +51,17 @@ expect_header() {
   if printf '%s' "$v" | grep -q -- "$3"; then ok "$4"; else bad "$4: $2 is '${v:-missing}'"; fi
 }
 
+# noindex NAME WHAT: X-Robots-Tag as this server should send it (ED-104)
+noindex() {
+  local v
+  v="$(header "$1" x-robots-tag)"
+  if [ "${NOINDEX:-0}" = 1 ]; then
+    case "$v" in *noindex*) ok "$2 is hidden from search engines" ;; *) bad "$2 is NOT hidden from search engines (SEARCH_NOINDEX)" ;; esac
+  else
+    case "$v" in *noindex*) bad "$2 is hidden from search engines (SEARCH_NOINDEX; a test server: NOINDEX=1)" ;; *) ok "$2 may be listed by search engines" ;; esac
+  fi
+}
+
 echo "== API ($APP_DOMAIN)"
 get health "$APP_DOMAIN" /v1/health
 expect_status health 200 "GET /v1/health"
@@ -67,6 +80,7 @@ expect_header login content-security-policy "script-src 'self'.*'sha256-" "CSP h
 expect_header login strict-transport-security 'max-age=31536000' "HSTS on the app"
 expect_header login x-frame-options DENY "X-Frame-Options DENY"
 expect_header login x-content-type-options nosniff "X-Content-Type-Options nosniff"
+noindex login "the app"
 get qr "$APP_DOMAIN" /s/AB12CD
 expect_status qr 200 "a label's QR address (/s/<code>) opens the app"
 code="$(curl_ -o /dev/null -w '%{http_code}' "http://$APP_DOMAIN:$HTTP_PORT/login/" || true)"
@@ -79,6 +93,7 @@ expect_status site 200 "GET /"
 expect_header site content-security-policy "default-src 'none'" "CSP header with default-src 'none'"
 expect_header site content-security-policy "connect-src 'self' https://$APP_DOMAIN" "CSP lets the page read the live prices from the app's address"
 expect_header site strict-transport-security 'max-age=31536000' "HSTS on the website"
+noindex site "the website"
 get prices "$APP_DOMAIN" "/v1/public/prices?country=IN"
 curl_ -o /dev/null -D "$WORK/cors.h" -H "Origin: https://$SITE_DOMAIN" "$(url "$APP_DOMAIN" "/v1/public/prices?country=IN")" || true
 expect_header cors access-control-allow-origin "https://$SITE_DOMAIN" "the price list answers CORS to the website"
@@ -115,6 +130,7 @@ get docs "$DOCS_DOMAIN" /
 expect_status docs 200 "GET /"
 expect_header docs content-security-policy "default-src 'none'" "CSP header with default-src 'none'"
 expect_header docs strict-transport-security 'max-age=31536000' "HSTS on the docs"
+noindex docs "the docs"
 branding "$DOCS_DOMAIN" "the docs"
 get pagefind "$DOCS_DOMAIN" /pagefind/pagefind.js
 expect_status pagefind 200 "the search index is served"

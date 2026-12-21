@@ -27,6 +27,7 @@ Lessons so far:
 19. [One program, three processes: why a job can pass its tests and fail on the server](#19-one-program-three-processes-why-a-job-can-pass-its-tests-and-fail-on-the-server)
 20. [Where files live: buckets, signed links and CORS, and moving them safely](#20-where-files-live-buckets-signed-links-and-cors-and-moving-them-safely)
 21. [A static site that still shows something that changes](#21-a-static-site-that-still-shows-something-that-changes)
+22. [Sharing a small server: memory limits, and an image registry](#22-sharing-a-small-server-memory-limits-and-an-image-registry)
 
 ---
 
@@ -690,3 +691,37 @@ static page, the waiter is the site's server, the kitchen is the API, the board 
 **Where to look.** Decision ED-103 in [engineering/decisions.md](engineering/decisions.md); the code in
 `scripts/lib/service-branding.mjs`; its tests in `apps/site/src/lib/service-branding.test.ts` show each kind of trouble
 (API down, slow, or sending something wrong).
+
+## 22. Sharing a small server: memory limits, and an image registry
+
+**What it is.** Our test version runs on a server where other people's projects already live. Two ideas make us a good
+neighbour: every program of ours has a **memory limit**, and we **build our programs somewhere else**.
+
+**Memory limits.** Each of our programs runs in a *container*, a closed box. We write on each box how much memory it may
+use; ours together may use 3.9 GB at most. A program that wants more than its limit is stopped by the system. This is called
+an *OOM kill* (out of memory), and Docker then starts it again. That sounds hard, but without a limit one hungry program
+takes the memory of everybody, and the system may stop somebody else's.
+
+- **A limit must fit the real need, so we measured.** The virus scanner uses about 1 GB all day. But once a day, during its
+  update, it needed 1.6 GB for a few seconds, and a limit of 1.5 GB stopped it. We saw this only because we ran a real update.
+- **Programs must know their limit.** Our api runs on Node.js, which cleans up unused memory only when it thinks it is
+  time (*garbage collection*). We tell it "clean up at 320 MB" when its box has 512 MB. PostgreSQL gets a cache that
+  fits its box.
+- **Swap** is disk space used as slow extra memory. It hides such short peaks; a server without it shows them at once.
+
+**An image registry.** An *image* is a finished, packed program, ready to start. Making one takes 2-3 GB of memory and all CPUs
+for minutes. So GitHub makes them, after all tests have passed, and puts them on a shelf, the **registry** (`ghcr.io`).
+The server only takes them from the shelf. Each image has a label (*tag*): the id of the commit it was made from. So we
+always know what runs, and going back means writing the old id again.
+
+**A shared network is a shared corridor.** Coolify offers one network to all projects of a server. On it a program calls
+another one by its short name, for example `api`. If two projects have an `api`, sometimes the wrong one answers. We tried
+it, and it happened. So we stay in our own rooms, with one private door between the app and its database.
+
+**A simple example.** You rent a corner in a shared kitchen. You cook the big meals at home (GitHub builds), bring them in
+labelled boxes (image and tag) and only warm them up there (the server pulls). You may use two shelves of the fridge
+(the memory limit). And you do not shout "waiter!" in the corridor, because the neighbour's waiter may come too.
+
+**Where to look.** Decision ED-104 in [engineering/decisions.md](engineering/decisions.md); the steps and the measured numbers in
+[engineering/runbooks/deploy-coolify.md](engineering/runbooks/deploy-coolify.md) section 17; the limits in
+`deploy/coolify/small-server.mjs`.

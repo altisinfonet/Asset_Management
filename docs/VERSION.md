@@ -44,6 +44,30 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.10) - A small shared server for testing
+
+### Added
+
+- **The full product on a small server shared with other projects** (founder 2026-12-21; ED-104, AUDIT B.145): compose files
+  that build nothing and need at most 3.9 GiB, with the steps in
+  [deploy-coolify.md](engineering/runbooks/deploy-coolify.md) section 17. GitHub now publishes the web, site, docs and
+  database images next to the api's.
+- `SEARCH_NOINDEX=true` asks search engines not to list a test server (web app, website, documentation). Off by default.
+
+### Fixed
+
+- The virus scanner's daily update needs about 1.1 GB instead of 1.6 GB. On a server without swap it could end the scanner while the
+  container still looked healthy; a scanner that has stopped is now restarted.
+
+### Security
+
+- **The Coolify set-up no longer uses the network all projects of a server share.** On it another project could use our
+  virus scanner and read our metrics without a password, and a service with the same name could receive our requests.
+  **Upgrade** (Coolify): set `DATABASE_NETWORK` to the database resource's id (now required) and
+  `POSTGRES_HOST=postgres`, and turn "Connect to predefined network" off in both resources.
+
+---
+
 ## 0.8.9 - 2026-12-21 - Storage in the operator console, the operator's logo and icons everywhere
 
 ### Added

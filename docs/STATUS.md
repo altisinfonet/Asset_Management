@@ -1121,6 +1121,15 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
+### Unreleased (in 0.8.10) — a small shared Coolify server for the testers 🟡 (2026-12-21)
+
+- **Built** (founder 2026-12-21; ED-104, AUDIT B.145; branch `small-server`): compose files that only download images, limits of
+  3.9 GiB in all (about 2 GiB in use), the web, site, docs and database images published by CI, `SEARCH_NOINDEX`, and
+  the steps in [deploy-coolify.md](engineering/runbooks/deploy-coolify.md) section 17. Two faults of the Coolify set-up
+  fixed on the way: the network shared with other projects, and the virus scanner's daily update.
+- **Not checked yet:** the real server and Coolify itself, the publish jobs on GitHub.
+- **Next:** the founder's steps in [FOUNDER-TODO.md](FOUNDER-TODO.md).
+
 ### 0.8.9 — Settings in the operator console, step 2: Storage ✅ (2026-12-21)
 
 - **Done** (ED-102, AUDIT B.140, [operator-console.md](engineering/operator-console.md) section 7d): the bucket of the

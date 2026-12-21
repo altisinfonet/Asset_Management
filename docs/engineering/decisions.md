@@ -5663,7 +5663,8 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
     and the move to a managed database stays one variable (`POSTGRES_HOST`) with no edit to the app's file. The cost:
     both resources turn on Coolify's "Connect to predefined network", and the app names the database by its container
     name `postgres-<resource id>`. Coolify's one-click PostgreSQL was not used: its backups are `pg_dump`s (no WAL
-    archiving, RPO a day instead of a minute) and its image has no pgBackRest.
+    archiving, RPO a day instead of a minute) and its image has no pgBackRest. (The predefined network and the name
+    `postgres-<resource id>` are replaced: ED-104.)
   - **The image is the restore drill's** (`docker/backup/Dockerfile`, B.117: the pinned `postgres:18` digest of the
     whole repository, built 2026-11-12, PostgreSQL 18.7, with pgBackRest 2.60.1 of 2026-11-17), now built from the
     repository root so that it also carries `docker/postgres/init/01-roles.sql`, a `pg_hba.conf` and `at-roles`; the
@@ -6141,3 +6142,38 @@ Status: decided 2026-12-21 (design approved by the founder the same day,
 - **Consequences.** A change shows on the sites within about a minute and a half (up to 20 seconds in the api, up to 60 in
   the site's server), at the next page load. A host that serves only the files, without our server, shows the built-in
   look. The support address, the preview picture for social media and the pages' texts still come from the build.
+
+## ED-104. A small shared Coolify server for testing: ready images, small limits, no shared network
+
+- **Context** (founder 2026-12-21: "for testing we have only this server", "we have live like a full version"; AUDIT B.145;
+  unreleased, in 0.8.10). A small group of invited testers gets the full product on a Coolify server with 4 CPUs and
+  7.8 GB of memory (about 4.2 GB free) that runs other people's live projects.
+- **Decision.**
+  - **GitHub builds, the server pulls.** CI publishes the web, site, docs and database images next to the api, named by
+    commit. The tags are required: no `latest`, so a deploy and a way back are always a chosen commit.
+  - **A second pair of compose files, made by a program.** `deploy/coolify/small-server.mjs` writes `small-server.yml`,
+    `small-server-database.yml` and their env examples from the normal files: no `build:`, `image:` with a required tag,
+    other default sizes. CI fails when they are not current. Rejected: one file with both `build:` and `image:` (Coolify runs
+    `docker compose build` and would build on the server); an override file (Coolify's build pack takes one file); `extends`
+    or `include` (Coolify reads and rewrites the one file it is given); Coolify's custom build and start commands
+    (settings in the panel that nobody reviews).
+  - **Limits of 3.9 GiB together**, a Node heap limit below each container's limit, so that Node collects garbage before
+    the kernel stops it, and `shared_buffers` of a quarter of PostgreSQL's limit.
+  - **The neighbours come first**: `cpu_shares` 512 (half of Docker's default when the CPUs are busy, no effect when they
+    are free), a CPU limit on every container, and a higher `oom_score_adj` (500, the database 250), so that on a server
+    without memory the kernel stops ours first.
+  - **No "Connect to predefined network", on any server** (amends ED-97). Coolify puts every container there under
+    its short name. Tested: with another project's `api` on it both answered in turn, in both directions; another project
+    could use our virus scanner and read `/metrics` of the api and the worker without a password. Now `pgbouncer`, `migrate`
+    and `scheduler` join the database resource's own network (`DATABASE_NETWORK`, required) and nothing of ours is on a
+    shared one except behind Coolify's proxy.
+  - **`SEARCH_NOINDEX`**, off by default: the header `X-Robots-Tag: noindex, nofollow` on every answer of web, site and docs.
+    Not a `Disallow` in `robots.txt`, which would stop a crawler from ever reading the header.
+  - **ClamAV's updater does not test-load the signatures** (`TestDatabases no`, on every server). It loaded them in a second
+    process, 1.6 GB together; without swap the scanner was killed and stayed dead. The price: a broken signature file
+    (they are signed, and checked for that) would be noticed by the scanner itself. A health check that finds the
+    scanner's process gone now ends the container, and Docker starts it again.
+- **Consequences.** **Upgrade:** an existing Coolify set-up must set `DATABASE_NETWORK` and `POSTGRES_HOST=postgres` and turn
+  the predefined network off in both resources. Another address for the test server needs its own images, because the
+  addresses are built in. The shared server has no spare capacity: the first paying customer needs the own server of
+  ED-97.

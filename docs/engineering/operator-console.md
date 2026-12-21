@@ -479,14 +479,15 @@ the `usage` summary of each item and the sorts `requests_24h`, `errors_24h`, `p9
 
 **Settings** changes values of the whole service that otherwise come from the server's environment. A change works in the
 api, the worker and the scheduler within about a minute, without a restart or a redeploy. A value that is not set here
-keeps coming from the environment. Three tabs: **Email**, **Branding**, **General**.
+keeps coming from the environment. Three tabs: **Email**, **Branding**, **General**; a fourth, **Storage**, is in section 7d
+(unreleased, in 0.8.9).
 
 Every change asks for the 6-digit code of your authenticator (wrong codes count like failed sign-ins), is refused when
 somebody changed the same tab in the meantime (**Load again**), and is in the audit log by the **names** of the changed
 fields. Passwords and client secrets are encrypted with the server's master key and never shown again: only "Stored, ends
 in 1a2b". An empty secret field keeps the stored one.
 
-**Not set here:** the product name, the file storage, the phone app's icon, the website's and the documentation's logo
+**Not set here:** the product name, the phone app's icon, the website's and the documentation's logo
 and address, the database passwords, the master key and the backup keys.
 
 ### Email
@@ -550,11 +551,65 @@ for a minute) and `GET /v1/public/images/{sha256}.png` (never changes, cached fo
 `apps/api/src/service-settings/` (what is in force), `src/operator/operator-settings.*` (the console's side),
 `src/mail/console-smtp.ts`.
 
+## 7d. Settings > Storage (ED-102; unreleased, in 0.8.9)
+
+Which bucket the customers' files are in: **Cloudflare R2** or **Amazon S3**. The rules of section 7c apply (the
+authenticator code, **Load again**, the audit log with field names only, the secret key encrypted and shown as "Stored,
+ends in ..."). A change works in every process within about a minute, without a restart.
+
+**The page copies nothing.** A developer copies the files first ([move-files.md](runbooks/move-files.md)). **Never delete
+the old bucket: the database backups are in it.**
+
+### Replace a key of the same bucket
+
+No developer is needed: make a new key at the provider, enter it here, **Save account**, **Test the account**, **Switch
+on**, then delete the old key at the provider.
+
+### Another bucket or provider
+
+1. Enter the account: provider, bucket, access key ID, secret key; for R2 the account ID and where the data is kept
+   (Default or European Union), for S3 the region. There is no field for an address: the server builds it from these.
+   **Save account** keeps it as a draft; nothing changes for customers.
+2. **Test the account** shows three results:
+   - **The server can use the bucket**: it lists, writes, reads and deletes a small file under `tenants/`, in a folder that
+     belongs to no organisation.
+   - **Your browser can upload and download files**: the only way to prove the bucket's CORS rule. When it fails, the page
+     shows the rule to paste at the provider. The first test after saving may say **Getting ready** for up to two minutes:
+     the page waits until the web server allows the new address, loads itself again and goes on by itself.
+   - **Customers' files are in the new bucket**: the server takes up to 200 files, from as many organisations as it can,
+     and looks for each in the new bucket with the same size. "12 of 200 checked files are missing in the new storage."
+     It is a safety net; the proof is the developer's full comparison.
+3. **Switch on** needs a passed test of exactly this draft, at most one hour old. The files are looked for once more; if
+   one is missing, the switch is refused. There is no "switch anyway".
+
+**Use the server's storage** goes back to the `S3_*` values in Coolify. If that is another bucket, the server is tested and
+the files must be there too: files added since the switch have to be copied back first.
+
+### When the account cannot be read
+
+The database is down when a process starts, or the master key is another one: uploads, downloads and photos answer "try
+again in a minute" (503), background jobs try again, and commands that touch files are refused. **The app never uses the
+server's bucket instead**: files would be split over two places. Enter the same account again with its secret key, then
+save, test and switch it on.
+
+On a server that keeps files on its own disk (development) the tab is read-only.
+
+**The browser's security policy.** The web server allows pages to load files only from known addresses. It asks the api for
+them (`file_origins` of `GET /v1/public/settings`) at its start and every 20 seconds: the server's own, the one in use, and
+the draft's from the moment it is saved. If the api does not answer, the last known ones stay. A page keeps the policy it
+was opened with, so one that was open since before the draft was saved needs a reload after the switch.
+
+API: `GET`/`PUT /v1/operator/settings/storage`, `POST .../storage/test`, `/test/browser`, `/switch-on`, `/use-server`. Code:
+`apps/api/src/service-settings/storage-account.ts`, `src/platform/service-storage.ts` (the one storage every process and
+command uses), `src/operator/operator-storage-settings.service.ts`, `src/operator/storage-check.ts`,
+`apps/web/scripts/lib/files-origins.mjs`.
+
 ## 8. Troubleshooting
 
 | Symptom                                                         | Cause and fix                                                                                     |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `migrate` fails: "role app_operator does not exist"             | Run `01-roles.sql` as the superuser (Compose: `docker compose up` runs `postgres-roles` first).    |
+| Photos and uploads fail for everybody after a change of the storage | Settings > Storage shows what is in use and whether its key can be read (section 7d); [move-files.md](runbooks/move-files.md) section 10. |
 | The console says it is not enabled (404)                        | `OPERATOR_DATABASE_URL` is not set on the api.                                                     |
 | `password authentication failed for user "app_operator"` (pooled) | The PgBouncer `userlist.txt` lacks the role or has another password; restart PgBouncer after editing. |
 | Sign-in says "Something went wrong on our side"; the api log has `SASL authentication failed` | PgBouncer was started before `app_operator` was added to `userlist.txt` and still has the old list. `docker compose up -d` runs `pgbouncer-reload`; or `docker compose restart pgbouncer`. |

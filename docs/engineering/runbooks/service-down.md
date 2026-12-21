@@ -41,6 +41,8 @@ psql_ -c "select count(*), state from pg_stat_activity group by state"
 `StorageUnavailable`: uploads and downloads fail with 503, the rest works. Check `ops /status` `checks.storage.error`
 (AccessDenied = the key; a timeout = network or Cloudflare). Cloudflare's status page: <https://www.cloudflarestatus.com>.
 Nothing to restore: the files stay in R2. Mail: [mail-not-sent.md](mail-not-sent.md).
+Since 0.8.9 (unreleased) the bucket may be the one of the operator console: look at Settings > Storage first (is its key
+readable?), then [move-files.md](move-files.md) section 10.
 
 ## 4. Escalate
 

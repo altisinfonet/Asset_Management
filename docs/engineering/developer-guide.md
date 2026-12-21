@@ -124,6 +124,8 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `GOOGLE_OIDC_ENDPOINT_BASE`, `MICROSOFT_OIDC_ENDPOINT_BASE` | api (tests) | 0.8.7 (ED-98): point the provider's authorize, token and JWKS endpoints at `<base>/authorize`, `/token`, `/jwks` (the e2e suite's `test/support/fake-oidc.ts`); refused when `NODE_ENV=production` |
 | `APP_REVIEW_TENANT_SLUG`, `APP_REVIEW_NIGHTLY_RESET` | scheduler, CLI | 0.8.5 (M6-MOBL-01, ED-95): the App Review demo organisation; with both set (and `RETENTION_DATABASE_URL`), `app_review.reset` resets it at 03:00 UTC. Create it with `pnpm --filter @assettracker/api cli demo:review-tenant` ([store-readiness.md](store-readiness.md) section 6) |
 | `SERVICE_SETTINGS_REFRESH_SECONDS` | api, worker, scheduler | 0.8.8 (ED-101): how often each process reads the operator console's Settings again (default 20, at most 60). 0 = never read them, the environment alone applies: for tests, refused when `NODE_ENV=production` |
+| `STORAGE_R2_ENDPOINT_BASE`, `STORAGE_S3_ENDPOINT_BASE` | api, worker, scheduler (tests) | 0.8.9, unreleased (ED-102): a stand-in (MinIO) for the address the server builds for Cloudflare R2 or Amazon S3; refused when `NODE_ENV=production` |
+| `S3_SECOND_ENDPOINT` | e2e | 0.8.9, unreleased (ED-102): a second, separate MinIO (region `ap-south-1`, the same dev key) for the tests that switch the storage from one server to another. CI sets it |
 | `SEED_DEMO_DATA`                       | migrate                | create Acme and Globex after migrating (refused in production)                                            |
 
 **Values the operator console can override** (Settings, ED-101; released in 0.8.8). The variable is the fallback: it
@@ -137,8 +139,13 @@ applies while the console has no value. **Never read these from the config in ne
 | `SIGNUP_ENABLED` | General | `signupEnabled` | sign-up, Create an organisation, Sign in with Google / Microsoft |
 | `BILLING_SUPPLIER_LEGAL_NAME`, `_ADDRESS`, `_GSTIN`, `_STATE_CODE` | General | `company` (all or none) | invoices, the billing engine's tax |
 | `GOOGLE_OIDC_CLIENT_ID`, `_SECRET`; `MICROSOFT_OIDC_CLIENT_ID`, `_SECRET`, `_TENANT` | General | `oidc(provider)` | Sign in with Google / Microsoft |
+| `S3_*` (unreleased, in 0.8.9; ED-102) | Storage | the `STORAGE_ADAPTER` port, which follows the console by itself. **Never build an adapter of your own**: `storage/boundaries.test.ts` fails. Outside Nest: `createServiceStorage` | every upload, download, export, thumbnail, scan, purge and erasure; the CLI's file commands |
 
 The logo and the browser tab icon (Branding) have no variable: without them the built-in ones show.
+
+**Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`; unreleased, in 0.8.9)
+first find out which storage is in force. They need `OPERATOR_DATABASE_URL` and the api's master key; without them they run
+only when `DATABASE_URL` shows that no account is switched on, else they are refused. The scheduler container has all of it.
 
 Secrets never go in compose files or the repo: `*_FILE` variants read a mounted file (Docker secret).
 A real install generates its own key: `openssl rand -base64 32 > master_key && chmod 600 master_key`,
@@ -176,6 +183,10 @@ export ADMIN_DATABASE_URL=postgres://postgres:dev@localhost:5433/app
 export SMTP_URL=smtp://localhost:1025 MAILPIT_API_URL=http://localhost:8025
 # File pipeline (M2-FILE): MinIO for the S3 variants, clamd for the ClamAV variants of test/files
 export S3_ENDPOINT=http://localhost:9000 CLAMD_HOST=localhost CLAMD_PORT=3310
+# Storage settings (ED-102): a second MinIO. docker run -d --name minio-second -p 9100:9000 --user 0 \
+#   -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin-dev -e MINIO_SITE_REGION=ap-south-1 \
+#   chainguard/minio:latest server /data
+export S3_SECOND_ENDPOINT=http://localhost:9100
 
 # Direct: app_user -> Postgres
 ISOLATION_MODE=direct DATABASE_URL=postgres://app_user:dev@localhost:5433/app \

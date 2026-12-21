@@ -194,9 +194,12 @@ and refunded payments, kept like the invoices), which survive an organisation pu
 Since 0.8.8 (ED-101) the console's Settings (`identity.service_setting`, `identity.service_image`) keep the
 operator's email on the last change of each tab and on each uploaded image, and the service's own values: the mail
 account (its user name is often an email address; the password encrypted), the support address, our company details and
-the Google and Microsoft client keys (secrets encrypted). No customer's data. Camera data in an uploaded image is
+the Google and Microsoft client keys (secrets encrypted); unreleased, in 0.8.9 (ED-102), also the storage account of the
+customers' files (secret key encrypted)
+and the results of its last test (counts only, no file names). No customer's data. Camera data in an uploaded image is
 removed. Kept as long as the service runs; uploaded images are never deleted, because sent mails and issued invoices use
 them. A mail account set there may make **another mail provider a processor**: add it to the list of sub-processors.
+The same holds for a storage account at another provider (Amazon S3 instead of Cloudflare R2).
 The console shows per organisation: name, slug, counts, owner's name and email, country, plan, payments; never the
 organisation's records.
 
@@ -306,6 +309,10 @@ Runs as the separate retention database role, in one transaction, recorded in th
   14 days after an Enterprise contract ends unless agreed) the organisation moves to Free limits with all its data.
 - **Backups:** not yet built. Planned: encrypted database backups in R2 kept **35 days**, so deleted data would remain
   in backups for up to 35 days (plan decision 35).
+- **After a move of the files to another bucket** (unreleased, in 0.8.9; ED-102): the old copies stay **35 days** (a restored
+  database may need them), then they are deleted by hand. A file deleted in that time still exists in the old bucket. With
+  Amazon S3 and versioning, old versions must expire after 35 days too
+  ([move-files.md](../engineering/runbooks/move-files.md)).
 
 ### 4.4 Data export and access requests
 
@@ -347,7 +354,7 @@ is to be confirmed with each provider (cookie-notice question in [lawyer-brief.m
 
 | Flow | Destination | Why |
 | ---- | ----------- | --- |
-| Files, photos, exports | Cloudflare R2 (no India jurisdiction available; location hint chosen at bucket creation) | Object storage |
+| Files, photos, exports | Cloudflare R2 (no India jurisdiction available; location hint chosen at bucket creation). Unreleased, in 0.8.9 (ED-102): the operator can move them to Amazon S3, where the region can be Mumbai | Object storage |
 | Database backups (planned) | Cloudflare R2, encrypted before upload with our key | Disaster recovery |
 | Emails | The email provider's region (not chosen: SES has a Mumbai region; Postmark and Brevo do not, to confirm) | Delivery |
 | Payments outside India | Paddle (Merchant of Record) | Sale and tax abroad |

@@ -256,6 +256,10 @@ is already root on the server, where the database files and the master key are t
    the files can take that name later without changing the app.
 6. The database backups have their own token (section 5 step 1). Both tokens reach the whole bucket (R2 cannot limit one
    to a folder), but with two, one can be revoked or replaced without stopping the other.
+7. **Another bucket, provider or key later** (unreleased, in 0.8.9; ED-102): in the operator console > Settings > **Storage**,
+   without a redeploy ([operator-console.md](../operator-console.md) section 7d). What is switched on there wins over the
+   `S3_*` variables. Another bucket needs the files copied first: [move-files.md](move-files.md). Keep the variables
+   filled in, and never delete this bucket: the database backups are in it.
 
 ## 7. DNS
 
@@ -340,7 +344,9 @@ refuses: found in the local test.)
   operator console > **Settings** ([operator-console.md](../operator-console.md) section 7c). What is set there wins over
   the variable in Coolify: when a changed variable has no effect, look there first. Keep `SMTP_URL` filled in as the way
   back. The website and the documentation still take `SUPPORT_EMAIL` from Coolify. The passwords are encrypted with the
-  master key (section 2): with another key they must be entered again.
+  master key (section 2): with another key they must be entered again. Since 0.8.9 (unreleased; ED-102) also **the file
+  storage** (`S3_*`; section 6 step 7); the web server's list of allowed file addresses follows it, and
+  `WEB_FILES_ORIGIN` always stays allowed.
 
 ## 11. Rollback
 

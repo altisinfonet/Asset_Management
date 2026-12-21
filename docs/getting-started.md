@@ -54,7 +54,8 @@ Open **http://localhost:3001**. Every demo user's password is `Demo-Passw0rd-202
 
 The server sends the app's Content Security Policy (since 0.8.5, ED-92): pictures and attachments may only come from
 the files address, `http://localhost:9000` unless you pass another one (`--files-origin=http://192.168.1.101:9000`, or
-`WEB_FILES_ORIGIN`). A blocked picture shows a CSP message in the browser console.
+`WEB_FILES_ORIGIN`). With `--proxy` it also allows the storage set in the operator console (unreleased, in 0.8.9). A
+blocked picture shows a CSP message in the browser console.
 
 | User                      | Role                                     | Sign-in                                                                                 |
 | ------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------- |

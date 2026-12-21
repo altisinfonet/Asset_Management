@@ -6061,3 +6061,48 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 - **Consequences.** `OPERATOR_DATABASE_URL` now matters on the worker and the scheduler too (both Compose files already
   set it), one more connection per process. The master key also protects these secrets: with another key they must be
   entered again. Migration **1000**, the first of the 1000s.
+
+## ED-102. The file storage as a setting of the operator console, keys only (0.8.9)
+
+Status: decided 2026-12-21 (design approved by the founder the same day,
+[design](../superpowers/specs/2026-12-21-operator-storage-settings-design.md); unreleased, in 0.8.9). Builds on ED-101.
+
+- **Context.** The client keeps customers' files in Cloudflare R2 and may want Amazon S3 later. They want to enter and
+  replace the keys without access to the server. The storage came from the environment of four processes, several jobs and
+  commands built a storage client of their own from it, and the web server's security policy named one storage address,
+  fixed at its start.
+- **Decision.** A fourth tab, **Storage**: R2 or S3, one bucket. The console stores and switches the account; a developer
+  copies the files (founder's choice C, "keys only").
+  - **The address is built, never typed.** From the provider, the bucket, and the account id and jurisdiction (R2) or the
+    region (S3), each checked by its shape. So nobody, not even an operator, can point the server or the browsers'
+    security policy at another host.
+  - **Draft, test, switch on**, as for e-mail. The test has three steps: the server lists, writes, reads and deletes a
+    file; the operator's own browser uploads and downloads one (only a browser proves the CORS rule); the files are there.
+  - **Files that would disappear refuse the switch.** Up to 200 files of the storage in use, first one of every
+    organisation, then spread by organisation, year and place, are looked for in the new one with the same size. Missing
+    ones refuse it, with no way around. The look is repeated at the switch, after the code, and on the way back to the
+    server's storage. A test counts for one hour from its start.
+  - **One storage for everything.** The `STORAGE_ADAPTER` port follows the setting; the erasure jobs, the organisation
+    purge and the command line, which built their own client, use the same one. A test fails on any other place that
+    builds one. A replaced client is closed after 15 minutes, so work under way can finish.
+  - **Unreadable is not the server's bucket.** An account that cannot be read answers 503 with "try again", jobs try again
+    and commands are refused. Falling back would split the files over two places.
+  - **The web server follows.** `GET /v1/public/settings` names the origins (`file_origins`): the server's, the one in use,
+    and the draft's from the moment it is saved, so pages opened during the copy work through the switch. The web server
+    asks at its start and every 20 seconds, accepts at most ten plain `https` origins, always keeps `WEB_FILES_ORIGIN`,
+    and keeps the last list when there is no answer or the api itself does not know (`null`).
+  - **The console's own page** has the policy it was opened with, from before the draft. On a test it asks for its own
+    headers until they name the new address (at most two minutes), loads itself again and runs the test by itself, once.
+  - **The secret key** goes only to the account it was entered for: it is asked again when anything else changes. Provider
+    messages are never shown or stored, because they can repeat a key or a signature; plain texts of our own take their place.
+  - **Old files stay 35 days**, as long as the database backups go back; the old bucket is never deleted, because the
+    backups are in it.
+- **Alternatives rejected.** **A**, copy, check and switch inside the app (Claude's recommendation): no developer and no
+  quiet hour, but the most work; it can be added on the same tab and test. **B**, switch at once and read from both
+  storages: both providers have to be kept for good. A free-text address or other S3-compatible providers: an open door in
+  the security policy for a case nobody has. Allowing `*.amazonaws.com` in the policy: any bucket of anybody.
+- **Consequences.** A move needs a developer, `rclone` and a quiet hour ([move-files.md](runbooks/move-files.md)). An upload
+  started in the minutes around the switch can fail and has to be repeated. The commands that touch files need
+  `OPERATOR_DATABASE_URL` and the master key. The three processes read the setting every 20 seconds, as in ED-101; for that
+  long two of them can use different buckets, which is why the runbook compares once more after the switch. Migration
+  **1020**.

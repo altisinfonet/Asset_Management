@@ -7138,6 +7138,38 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   the console, sign-in and responsive pages: 62 passed.
 - **Not tested:** a renewal with a real payment provider, and the deployment on the real server.
 
+### B.140 The file storage in the operator console: Cloudflare R2 or Amazon S3 - 2026-12-21 (unreleased, in 0.8.9)
+
+- **Change** (ED-102, design approved by the founder; [operator-console.md](engineering/operator-console.md) section 7d):
+  a fourth Settings tab, **Storage**: an account saved as a draft, tested in three steps (the server, the operator's
+  browser, whether the files are there) and switched on without a restart. The app copies no files. Migration 1020
+  (expand-only, no new grant). 404 operations (6 added), `file_origins` in the public settings.
+- **Who used a storage client of their own**, and now use the one that follows the setting: the jobs
+  `account.deletion-erase` and `person.erasure-requested`, the organisation purge, and the commands `tenant:purge`,
+  `person:erase`, `tenant:export` and `demo:review-tenant`. Left alone, they would have deleted from, or exported, the
+  wrong bucket after a switch. A test fails on any new one.
+- **Security properties, each with a test:** the address is built from checked parts, so no other host can be reached or
+  allowed; the secret key is stored encrypted, never answered, and asked again when anything else of the account changes; an
+  unreadable account answers 503 and never uses the server's bucket; results and audit entries hold no key, link or file
+  name; provider messages are never repeated; the stand-in addresses for tests are refused in production; the web server
+  accepts only plain `https` origins, at most ten.
+- **Found while building:** the console's own page keeps the security policy from before the draft, so its browser step
+  could never pass on the first try. The page now waits until its own headers name the new address, loads itself again and
+  goes on once. Tested against the real web server program with a stand-in api: blocked before, passing after.
+- **Tested** with two separate MinIO servers (the second one refuses every region but `ap-south-1`): a real switch and the
+  way back, both refused while a file is missing; a wrong key, a missing bucket and a wrong region each with their own
+  message; an unreadable key. CI starts the second server too, so these tests are not skipped there.
+- **Results** on the final code: API e2e 1564 of 1564 (143 files) direct, and again 1564 of 1564 through PgBouncer; browser
+  tests against the mock API 1289 of 1289; unit tests api 1387 of 1387, web 1758 of 1758. The web unit suite passed with
+  CI's limit of 30 seconds a test; with the local limit of 15 seconds, on a computer at full load, 2 to 14 tests ran out of
+  time in each of four runs. The Storage tests among them were made faster; the two that still ran out of time (Help,
+  Imports) are older and pass on their own. Type check, lint, contract, translation, right-to-left and parity checks: no
+  problem.
+- **Not tested:** real Cloudflare R2 and Amazon S3 accounts (their error codes and a CORS rule at the provider; the missing
+  CORS rule was tested with a mock and with the page's policy, not with a provider); a key that may read but not write, only
+  in a unit test; the `rclone` commands of [move-files.md](engineering/runbooks/move-files.md), because rclone was not
+  available; the five translations, by a native speaker.
+
 ## C. Open items
 
 | Item                                                                                                     | Why it matters                                                        | Owner / where tracked                                                                                    |
@@ -7154,6 +7186,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 | Phone notifications never delivered to a real phone (B.123): tested against a fake of Expo's push service only; Expo Go on Android cannot receive remote push (SDK 53+) | A store or development build could still miss a credential or a payload detail | Founder 👤 (Expo account, EAS project, FCM/APNs credentials; FOUNDER-TODO section 3), then Claude |
 | The Coolify set-up (B.126, B.128) tested only on one machine with stand-ins: Coolify itself (its predefined network between the database and the app, the scheduled backups), Let's Encrypt, R2 as the backup repository and the timed restore on the real server (launch checklist O3) not yet exercised | The first deploy may need small fixes; the RTO is measured only locally | Founder 👤 (server and accounts, FOUNDER-TODO), then Claude: the first deploy, smoke.sh against the real addresses, `db-restore.sh` timed on production before the first pilot customer |
 | Settings in the console (B.137): a real mail provider, the logo in Gmail and Outlook, real Google / Microsoft keys, a native read of the new texts | Rendering and provider details can differ from the stand-ins | Founder 👤 (FOUNDER-TODO section 4) |
+| Storage in the console (B.140): real R2 and S3 accounts, and the `rclone` commands of the move runbook, never run | A provider's error code or CORS detail can differ from the stand-ins; a wrong command in the runbook could cost files | Founder 👤 (FOUNDER-TODO section 4: a second key for the bucket in use, a test bucket at S3), then Claude: a rehearsal of the move with two test buckets |
 | Customers' files have no second copy (B.135): one R2 bucket, no versioning in R2 | A deleted or emptied bucket loses every photo and document for good | Founder 👤 chooses a second provider, then a nightly copy, before the first pilot customer |
 | The product name Axemtra and the domain axemtra.com (B.134) not yet secured: a trademark search, the domain bought or confirmed in the company's name, DNS at Cloudflare, the mailboxes | A conflict found late means another rename; the domain is printed on every label; the store id `com.axemtra.app` is permanent after the first store upload | Founder 👤 (FOUNDER-TODO section 2, store-readiness item 18) |
 | Sign in with Google / Microsoft (B.130) tested only against the stand-in provider: real accounts, consent screens and the `xms_edov` claim not yet exercised | A claim or redirect detail of the real providers could differ | Founder 👤 (the two registrations, FOUNDER-TODO section 4), then Claude: a check with real accounts on staging |

@@ -25,6 +25,7 @@ Lessons so far:
 17. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#17-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
 18. [Settings you can change while it runs: encrypting them, and testing before switching on](#18-settings-you-can-change-while-it-runs-encrypting-them-and-testing-before-switching-on)
 19. [One program, three processes: why a job can pass its tests and fail on the server](#19-one-program-three-processes-why-a-job-can-pass-its-tests-and-fail-on-the-server)
+20. [Where files live: buckets, signed links and CORS, and moving them safely](#20-where-files-live-buckets-signed-links-and-cors-and-moving-them-safely)
 
 ---
 
@@ -606,3 +607,52 @@ the fix, that hourly job stopped at its first step.
 **Where to look.** Decision ED-61 (its amendment of 2026-12-21) in [engineering/decisions.md](engineering/decisions.md);
 the connection in `apps/api/src/identity/identity.module.ts`; the test in
 `apps/api/test/billing/scheduler-role.e2e.test.ts`.
+
+## 20. Where files live: buckets, signed links and CORS, and moving them safely
+
+**What a bucket is.** Photos and documents are not in the database. They are in *object storage*: a service that keeps
+files, each under a long name (its *key*), in one big container called a *bucket*. Cloudflare R2 and Amazon S3 both offer
+this and speak the same language, so our code works with either. The database only remembers which name belongs to which
+asset. The bucket has no real folders; `tenants/<organisation>/2026/<file>` is just a name with slashes in it.
+
+**Signed links.** The bucket is private. When somebody opens a photo, our server checks that they may see it and then makes
+a *signed link*: the file's address with a signature that only our secret key can make, valid for two minutes. The browser
+fetches the file with it directly from the bucket. Our server never carries the heavy file, and a copied link is soon
+worthless.
+
+**CORS: the bucket's guest list.** A browser does not let the page of one website talk freely to another. Our page is
+`app.axemtra.com`; the bucket is at Cloudflare or Amazon. Before an upload the browser asks the bucket: "May a page from
+app.axemtra.com send files here?" The *CORS rule* is the bucket's answer. Without it every upload from a browser fails,
+although the key is right.
+
+**Content Security Policy: our own guest list.** The other way round, our page tells the browser: "Only load files from
+these addresses" (lesson 4). So a bad script cannot send data to a stranger. After a change of the storage this list must
+change too, so the web server now asks the api for it every 20 seconds.
+
+**Why the test runs in your browser too.** Our server is not a browser: it needs no CORS rule, so its own test passes even
+when every customer's upload would fail. Only a real browser can prove it. That is why the page uploads a small file from
+your own computer.
+
+**Why the switch can be refused.** The database remembers names, not places. If we switch to a bucket where the files are not,
+every photo is gone from the screen, although nothing was deleted. So the server first looks for up to 200 of the files in
+the new bucket. One missing file stops the switch. This is a *safety net*: it catches "nobody copied the files" and "one
+customer was forgotten", but 200 of a million is not a proof. The proof is the full comparison the developer makes.
+
+**Why there is no "use the old one if it fails".** That sounds helpful. But then new photos would land in the old bucket
+for ten minutes, and nobody would know which file is where. Waiting is better than two half-full places.
+
+**A simple example.** You move to a new office.
+
+1. You rent it and check that the key opens the door (the server's test).
+2. You check that your visitors can get in too, not only you (the browser's test).
+3. The movers bring all the folders while people keep working in the old office.
+4. On a quiet evening they bring the last ones and compare the lists.
+5. You put the new address on the door (switch on).
+6. You keep the old office for 35 days, in case something was forgotten. In its cellar are the backups: they were never part
+   of this move, so you do not give that building away.
+
+**Where to look.** Decision ED-102 in [engineering/decisions.md](engineering/decisions.md); the page's guide in
+[engineering/operator-console.md](engineering/operator-console.md) section 7d; the move in
+[engineering/runbooks/move-files.md](engineering/runbooks/move-files.md); the code in
+`apps/api/src/operator/storage-check.ts` (the three steps) and `apps/api/src/platform/service-storage.ts` (the one storage
+everything uses).

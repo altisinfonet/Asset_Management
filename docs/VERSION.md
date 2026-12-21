@@ -44,6 +44,29 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
+## Unreleased (in 0.8.9)
+
+### Added
+
+- **Storage in the operator console's Settings** (step 2; design approved 2026-12-21, ED-102, AUDIT B.140): the bucket of
+  the customers' files, Cloudflare R2 or Amazon S3. Save the account, test it (the server, your browser, and whether the
+  files are there), switch it on; back to the server's storage at any time. A new key for the same bucket needs no
+  developer. For another bucket a developer copies the files first
+  ([move-files.md](engineering/runbooks/move-files.md)); a switch after which files would be missing is refused. The web
+  server's security policy follows the storage without a restart. Migration 1020 (expand-only); 404 operations (6 added).
+
+### Changed
+
+- **Commands that touch files** (`tenant:purge`, `person:erase`, `tenant:export`, `demo:review-tenant`) use the storage in
+  force and are refused when they cannot find out which one it is: run them in the scheduler container.
+
+### Security
+
+- The storage address is built by the server from checked parts, never typed; the secret key is encrypted, never shown and
+  goes only to the account it was entered for; an account that cannot be read never falls back to another bucket.
+
+---
+
 ## 0.8.8 - 2026-12-21 - Renewals run on the server, Settings in the operator console, its side panel, the name of the developer library
 
 ### Fixed

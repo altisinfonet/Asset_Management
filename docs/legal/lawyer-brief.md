@@ -153,6 +153,8 @@ resale) fits the product.
    consent feature.
 2. **Transfers outside India**: files, photos, exports and (planned) backups at **Cloudflare R2**, which cannot be
    limited to India; the email provider (not chosen) may be abroad; Paddle abroad; logs (planned) at Grafana Cloud.
+   Unreleased, in 0.8.9 (ED-102): the operator can move the files to **Amazon S3** (a Mumbai region exists); Cloudflare then
+   still holds the encrypted backups.
 3. **Location evidence with payments**: billing country, the **country** of the IP address and the card's issuing
    country are stored with every payment and on the invoice; refused payments are logged with that evidence.
 4. **What we keep about cards**: network and last 4 digits, issuing country, the provider's token; never the card
@@ -215,7 +217,8 @@ F-1, F-2, F-3, F-6, F-7, F-8 and F-9 were fixed in 0.8.5 (ED-93, AUDIT B.121), t
    about GDPR Art. 8 and the UK Children's Code for schools in the EU/UK (no child signs in)?
 3. **Cross-border transfer.** Cloudflare R2 cannot be limited to India. Is this acceptable under DPDP Act s.16 and the
    Rules, and what do we tell customers? For EU/UK customers: SCC modules, UK IDTA/Addendum, transfer impact
-   assessment for India.
+   assessment for India. If the files move to Amazon S3 later: how many days before must customers be told, and may they
+   object?
 4. **Breach notification.** Confirm the timelines and content in [incident-response.md](incident-response.md) section 6:
    DPDP Rules (without delay, and a detailed report within 72 hours; from when the rule applies), GDPR Art. 33/34,
    and whether the **CERT-In directions** (6-hour reporting, 180-day log retention in India) apply to us.

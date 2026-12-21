@@ -234,6 +234,17 @@ The lawyer and the pictures take the longest.
   2. **Branding**: upload the logo (PNG, at most 700 KB, readable on light and on dark), then look at the sign-in page,
      an email and, after the next payment, the invoice.
   3. **General**: check the support address and, **with the accountant**, the company details for the invoices.
+- [ ] **Check the new Storage tab with real accounts** (operator console, unreleased, in 0.8.9; about 30 minutes). It was
+      tested with stand-ins only, not with Cloudflare or Amazon:
+  1. **Cloudflare R2**: make a second key for the bucket you use, enter it in Settings > **Storage**, Save, Test, Switch on.
+     Open a photo and upload one. This is also how you replace a key later.
+  2. **Amazon S3, only if the client wants it**: compare the prices first (S3 charges for downloads, R2 does not). Make a
+     test bucket in Mumbai and run the test: the first two steps must pass, the third must say that files are missing.
+     That is right: nobody copied them.
+  3. **Before a real move to S3**: Amazon then processes customers' data. Add it to the list of sub-processors and the
+     privacy policy, and send customers the notice the contract promises (ask the lawyer). Then I copy the files with
+     you, first as a rehearsal with two test buckets ([move-files.md](engineering/runbooks/move-files.md)).
+  4. **Never delete the old bucket.** The database backups are in it.
 - [x] **Final domain** (F-03): **axemtra.com** (decided 2026-12-18, ED-100). It is printed on every label, so it must
       not change after the beta. One domain is enough (decision 32): `app.axemtra.com` for every organisation (the
       app, the API and the QR codes), the website `axemtra.com`, `docs.axemtra.com` and `status.axemtra.com`;

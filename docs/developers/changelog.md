@@ -10,6 +10,19 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
+## Unreleased (in 0.8.9) - The file storage in the operator console
+
+404 operations (6 added). Additive.
+
+- **New field, public:** `file_origins` in `GET /v1/public/settings`: the addresses (scheme and host) that signed upload and
+  download links can point to; `null` when the server cannot tell at the moment (keep the last answer). Useful for a web
+  page of your own with a Content Security Policy.
+- **Keep following the links you are given.** The host of a signed link can change when the service moves its files to
+  another storage: never store a link or its host.
+- **New, operator console only:** `/v1/operator/settings/storage` (read, save, test, the browser's part of the test, switch
+  on, back to the server's storage) and the audit actions `operator.settings.storage_*`.
+- File operations can answer `503` `unavailable` with `Retry-After: 60` while the storage's key cannot be read.
+
 ## 0.8.8 - 2026-12-21 - Settings in the operator console; the public settings
 
 398 operations (12 added). Additive.

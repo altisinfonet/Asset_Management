@@ -27,6 +27,11 @@ logos and icons, append-only): `app_operator` SELECT, INSERT. `app_identity` and
 api, the worker and the scheduler each read them over one connection of their own as `app_operator`; no role that serves
 customers' requests can read a secret.
 
+**The Storage tab (unreleased, in 0.8.9; ED-102, migration 1020).** A fourth row of `identity.service_setting`: the storage
+account, its secret key as ciphertext, and the results of the last test (`draft_test_steps`). No new grant: `app_operator`
+reads and changes it, `app_user` sees only that a storage is switched on. The commands of section 4 that touch files need
+`OPERATOR_DATABASE_URL` and the master key next to `RETENTION_DATABASE_URL`.
+
 **Cancelled organisations (0.8.5, ED-94, migration 0890).** `identity.tenant_lifecycle` (one row per organisation that
 was cancelled or put on legal hold): `app_operator` SELECT, INSERT, UPDATE (Cancel organisation, Undo cancel, Legal
 hold); `app_retention` SELECT, DELETE and UPDATE of `purge_after`, `purge_notice_at`, `updated_at` only (the scheduler's

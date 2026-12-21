@@ -1,6 +1,6 @@
 # Operator console: Settings, step 2: Storage (keys only)
 
-Status: **waiting for the founder's approval**. Founder's choice 2026-12-21: option C, "keys only": the console stores and
+Status: **approved by the founder on 2026-12-21**. Founder's choice 2026-12-21: option C, "keys only": the console stores and
 switches the storage account; a developer copies the files. Builds on step 1
 ([design](2026-12-21-operator-settings-design.md), ED-101). Target: the release after 0.8.8.
 

@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Trackora",
-    "logoAlt": "Logotipo de Trackora"
+    "name": "Axemtra",
+    "logoAlt": "Logotipo de Axemtra"
   },
   "common": {
     "close": "Cerrar",
@@ -2547,7 +2547,7 @@
       "emailNamed": "Correo electrónico para {event}",
       "phone": "En el teléfono",
       "phoneNamed": "Enviar {event} a mi teléfono",
-      "phoneHint": "«En el teléfono» envía una notificación a los teléfonos donde activó las notificaciones en la aplicación Trackora (Yo > Notificaciones en este teléfono).",
+      "phoneHint": "«En el teléfono» envía una notificación a los teléfonos donde activó las notificaciones en la aplicación Axemtra (Yo > Notificaciones en este teléfono).",
       "isDefault": "Predeterminado",
       "save": "Guardar cambios",
       "saved": "Configuración de notificaciones guardada.",
@@ -4032,7 +4032,7 @@
     "problems": {
       "insecure": {
         "title": "La cámara necesita una dirección segura",
-        "body": "Los navegadores solo ofrecen la cámara en direcciones https:// y en http://localhost. Esta página está abierta en {origin}, así que el navegador no lo permitirá. En un teléfono, use la aplicación Trackora (o abra la aplicación web por https). En este equipo, abra la aplicación web en http://localhost."
+        "body": "Los navegadores solo ofrecen la cámara en direcciones https:// y en http://localhost. Esta página está abierta en {origin}, así que el navegador no lo permitirá. En un teléfono, use la aplicación Axemtra (o abra la aplicación web por https). En este equipo, abra la aplicación web en http://localhost."
       },
       "denied": {
         "title": "El acceso a la cámara está bloqueado",
@@ -4048,7 +4048,7 @@
       },
       "unsupported": {
         "title": "Este navegador no puede escanear con la cámara",
-        "body": "Use una versión actual de Chrome, Edge, Safari o Firefox, o la aplicación Trackora en un teléfono. Todavía puede escribir el código o usar un escáner USB."
+        "body": "Use una versión actual de Chrome, Edge, Safari o Firefox, o la aplicación Axemtra en un teléfono. Todavía puede escribir el código o usar un escáner USB."
       },
       "failed": {
         "title": "No se pudo iniciar la cámara",
@@ -4106,7 +4106,7 @@
     "sessionEnded": "Su sesión de operador ha terminado. Vuelva a iniciar sesión para continuar.",
     "login": {
       "title": "Consola del operador",
-      "description": "Para el personal de Trackora. Inicie sesión con su cuenta de operador y su aplicación de autenticación.",
+      "description": "Para el personal de Axemtra. Inicie sesión con su cuenta de operador y su aplicación de autenticación.",
       "email": "Correo electrónico",
       "password": "Contraseña",
       "code": "Código de autenticación",
@@ -5967,7 +5967,7 @@
       "api_key": "Claves de API",
       "integration": "Integraciones",
       "system": "Sistema",
-      "support": "Soporte (equipo de Trackora)"
+      "support": "Soporte (equipo de Axemtra)"
     },
     "gone": "Ya no existe",
     "filters": {
@@ -6141,7 +6141,7 @@
       "rotatedTitle": "Nuevo secreto de firma",
       "label": "Secreto de firma",
       "warning": "Copie este secreto ahora. No lo volverá a ver.",
-      "explain": "Su sistema usa este secreto para comprobar que cada solicitud viene realmente de Trackora.",
+      "explain": "Su sistema usa este secreto para comprobar que cada solicitud viene realmente de Axemtra.",
       "guide": "Cómo comprobar una solicitud se explica en la guía de usuario \"Webhooks\" (sección \"Comprobar la firma\").",
       "copy": "Copiar secreto",
       "copied": "Copiado",
@@ -6275,7 +6275,7 @@
   },
   "apiKeys": {
     "title": "Claves de API",
-    "description": "Una clave de API permite que un script u otro sistema use Trackora en su nombre. Solo puede hacer lo que usted permita y nunca más de lo que puede hacer su propietario.",
+    "description": "Una clave de API permite que un script u otro sistema use Axemtra en su nombre. Solo puede hacer lo que usted permita y nunca más de lo que puede hacer su propietario.",
     "create": "Crear clave de API",
     "tableLabel": "Claves de API",
     "cardsLabel": "Claves de API",
@@ -7193,9 +7193,9 @@
     }
   },
   "deleteAccountInfo": {
-    "title": "Eliminar su cuenta de Trackora",
+    "title": "Eliminar su cuenta de Axemtra",
     "draft": "Borrador: este texto se está revisando y puede cambiar.",
-    "intro": "Su cuenta de Trackora pertenece a una organización (por ejemplo, su escuela o empresa). Puede eliminarla usted mismo en cualquier momento. Esta página explica cómo hacerlo, qué se elimina, qué se conserva y cuánto tiempo tarda.",
+    "intro": "Su cuenta de Axemtra pertenece a una organización (por ejemplo, su escuela o empresa). Puede eliminarla usted mismo en cualquier momento. Esta página explica cómo hacerlo, qué se elimina, qué se conserva y cuánto tiempo tarda.",
     "howHeading": "Cómo eliminar su cuenta",
     "howApp": "En la aplicación móvil: abra Perfil y luego Eliminar mi cuenta. Confirme con su contraseña.",
     "howWeb": "En la web: inicie sesión, abra el menú de su cuenta y luego Seguridad > Eliminar mi cuenta. Confirme con su contraseña.",
@@ -7217,7 +7217,7 @@
   "support": {
     "access": {
       "title": "Acceso de soporte",
-      "description": "Permita que el equipo de Trackora examine su organización para ayudarle, durante un tiempo limitado. Sin este acceso, nadie de nuestro equipo puede verla.",
+      "description": "Permita que el equipo de Axemtra examine su organización para ayudarle, durante un tiempo limitado. Sin este acceso, nadie de nuestro equipo puede verla.",
       "canTitle": "Qué puede y qué no puede hacer el soporte",
       "can": "El soporte ve lo que ve un Administrador en la aplicación web, durante el tiempo que usted elija. Con acceso de solo lectura no se puede cambiar nada; con \"Permitir cambios\", el soporte también puede cambiar registros (activos, personas, ubicaciones, asignaciones, stock, reparaciones, inventarios, importaciones) como lo haría usted.",
       "never": "Nunca, elija lo que elija: la configuración personal y de inicio de sesión (contraseñas, verificación en dos pasos, sesiones, notificaciones, vistas guardadas, cambiar o crear organizaciones, eliminar una cuenta), las claves de API, los webhooks y las conexiones con otros sistemas, el plan y la facturación, la exportación de datos y las exportaciones de listas, el registro de auditoría, las claves de licencia, los usuarios y roles, la configuración de la organización y el propio acceso de soporte.",
@@ -7233,7 +7233,7 @@
       "revokeTitle": "¿Revocar el acceso de soporte?",
       "revokeDescription": "El acceso de soporte termina ahora, y cualquier sesión de soporte en curso termina con él.",
       "revoked": "Acceso de soporte revocado.",
-      "off": "El acceso de soporte está desactivado. Nadie del equipo de Trackora puede ver su organización.",
+      "off": "El acceso de soporte está desactivado. Nadie del equipo de Axemtra puede ver su organización.",
       "grantTitle": "Conceder acceso de soporte",
       "replaceTitle": "Sustituir la autorización",
       "replaceHint": "Una nueva autorización sustituye a la vigente; las sesiones de soporte de la autorización anterior terminan.",
@@ -7264,7 +7264,7 @@
       "grantsEmpty": "Todavía no se ha concedido ningún acceso de soporte.",
       "grantsTable": "Autorizaciones de acceso de soporte",
       "sessionsTitle": "Sesiones de soporte",
-      "sessionsEmpty": "Nadie del equipo de Trackora ha accedido todavía.",
+      "sessionsEmpty": "Nadie del equipo de Axemtra ha accedido todavía.",
       "sessionsTable": "Sesiones de soporte",
       "columns": {
         "status": "Estado",
@@ -7370,12 +7370,12 @@
   },
   "help": {
     "title": "Ayuda y soporte",
-    "intro": "Oriéntese con las guías o escriba al equipo de Trackora. Respondemos por correo electrónico.",
+    "intro": "Oriéntese con las guías o escriba al equipo de Axemtra. Respondemos por correo electrónico.",
     "menuItem": "Ayuda y soporte",
     "palette": "Ayuda y soporte",
     "guides": {
       "title": "Guías",
-      "intro": "Guías paso a paso en nuestro sitio web para las personas que configuran y administran Trackora. Cada una se abre en una pestaña nueva.",
+      "intro": "Guías paso a paso en nuestro sitio web para las personas que configuran y administran Axemtra. Cada una se abre en una pestaña nueva.",
       "all": "Todas las guías en el sitio web",
       "newTab": "(se abre en una pestaña nueva)"
     },

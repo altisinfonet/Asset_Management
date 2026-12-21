@@ -30,7 +30,7 @@ export const auditMessages = {
       api_key: 'API keys',
       integration: 'Integrations',
       system: 'System',
-      support: 'Support (Trackora team)',
+      support: 'Support (Axemtra team)',
     },
     gone: 'No longer exists',
     filters: {

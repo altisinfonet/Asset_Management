@@ -17,8 +17,8 @@ app, the phone app, the e-mails, the notifications and the invoice PDF use. A fi
   abbreviation or a placeholder ("API-Schlüssel", "CSV-Datei", "{name}-Tarif" is avoided: "Tarif {name}").
 - **Established IT terms stay** (Dashboard, Webhook, API, Link, Login only where the screen says so, E-Mail, Export,
   Import, Pool); otherwise German words.
-- "Trackora" is a name and is never translated (ED-100); compounds take a hyphen: Trackora-Konto, Trackora-App,
-  Trackora-Team. "GST" stays "GST" (an Indian tax).
+- "Axemtra" is a name and is never translated (ED-100); compounds take a hyphen: Axemtra-Konto, Axemtra-App,
+  Axemtra-Team. "GST" stays "GST" (an Indian tax).
 - Typography: German quotation marks „…" in sentences; the decimal and date formats are never written in the texts
   (they come from the regional format).
 - Legal drafts keep their "DRAFT FOR THE LAWYER" / "ENTWURF FÜR DIE ANWALTSPRÜFUNG" marker.

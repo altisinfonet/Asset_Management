@@ -74,7 +74,7 @@ export interface SnipePage {
  * more than a real asset, licence or activity entry.
  */
 export const JSON_MAX_BYTES = 8 * 1024 * 1024;
-const USER_AGENT = 'Trackora-SnipeIT-Importer/1';
+const USER_AGENT = 'Axemtra-SnipeIT-Importer/1';
 
 /**
  * The address a user typed, normalised: `https://snipe.example.com/`, `.../api/v1` and `.../api/v1/` all become

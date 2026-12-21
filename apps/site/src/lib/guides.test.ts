@@ -67,6 +67,6 @@ describe('help guides from docs/guides', () => {
     const all = fresh.listGuides().map((g) => fresh.getGuide(g.slug)!);
     const text = all.map((g) => `${g.title} ${g.description} ${g.html}`).join('\n');
     expect(text).toContain('Acme Assets');
-    expect(text).not.toContain('Trackora');
+    expect(text).not.toContain('Axemtra');
   });
 });

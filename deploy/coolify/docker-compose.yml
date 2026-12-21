@@ -40,7 +40,7 @@ x-app-env: &app-env
   S3_ENDPOINT: ${S3_ENDPOINT:?the bucket's S3 endpoint}
   S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}
   S3_REGION: ${S3_REGION:-auto}
-  S3_BUCKET: ${S3_BUCKET:-assettracker-files}
+  S3_BUCKET: ${S3_BUCKET:-axemtra-files}
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?the bucket key's access key id}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?the bucket key's secret}
   S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
@@ -49,7 +49,7 @@ x-app-env: &app-env
   CLAMD_PORT: '3310'
   SCAN_REQUIRED: 'true'
   SMTP_URL: ${SMTP_URL:?smtps://user:password@smtp.example.com:465}
-  MAIL_FROM: ${MAIL_FROM:?for example Trackora <no-reply@your-domain>}
+  MAIL_FROM: ${MAIL_FROM:?for example Axemtra <noreply@axemtra.com>}
   # The public addresses (plan decision 32): links in mails, the providers' webhook URLs, the website's CORS origin.
   WEB_BASE_URL: https://${APP_DOMAIN:?app.<domain>}
   API_PUBLIC_URL: https://${APP_DOMAIN}

@@ -387,8 +387,8 @@ describe('the Paddle adapter calls', () => {
             {
               quantity: 1,
               price: {
-                description: 'Trackora Starter plan, yearly',
-                name: 'Trackora Starter plan, yearly',
+                description: 'Axemtra Starter plan, yearly',
+                name: 'Axemtra Starter plan, yearly',
                 billing_cycle: { interval: 'year', frequency: 1 },
                 tax_mode: 'external',
                 unit_price: { amount: '10000', currency_code: 'USD' },
@@ -423,7 +423,7 @@ describe('the Paddle adapter calls', () => {
     });
     const price = (calls[0]!.args[0] as { items: Array<{ price: Record<string, unknown> }> })
       .items[0]!.price;
-    expect(price.product).toEqual({ name: 'Trackora Pro', tax_category: 'standard' });
+    expect(price.product).toEqual({ name: 'Axemtra Pro', tax_category: 'standard' });
     expect(price.billing_cycle).toEqual({ interval: 'month', frequency: 1 });
   });
 
@@ -555,7 +555,7 @@ describe('the Paddle adapter calls', () => {
       listProducts: [
         {
           id: 'pro_existing00000000000000001',
-          name: 'Trackora Starter',
+          name: 'Axemtra Starter',
           custom_data: { asset_tracker_plan: 'starter' },
         },
       ],
@@ -576,7 +576,7 @@ describe('the Paddle adapter calls', () => {
     });
     expect(created).toEqual([
       {
-        name: 'Trackora Pro',
+        name: 'Axemtra Pro',
         tax_category: 'saas',
         description: expect.any(String),
         custom_data: { asset_tracker_plan: 'pro' },

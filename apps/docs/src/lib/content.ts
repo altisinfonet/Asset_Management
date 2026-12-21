@@ -52,7 +52,7 @@ export interface Page extends PageSummary {
 }
 
 /** The name the documents are written with; replaced with the configured one. */
-const SOURCE_NAME = 'Trackora';
+const SOURCE_NAME = 'Axemtra';
 const GUIDE_FILE = /^(\d{2}-[a-z0-9-]+)\.md$/;
 const HIDDEN = /<!--\s*docs-site:hide:start\s*-->[\s\S]*?<!--\s*docs-site:hide:end\s*-->/g;
 

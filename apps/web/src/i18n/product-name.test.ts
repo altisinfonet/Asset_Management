@@ -7,17 +7,17 @@ import { en } from './messages/en';
 const LOCALES = path.join(__dirname, 'locales');
 
 describe('the product name (ED-100)', () => {
-  it('is Trackora in English (the page title is built from it)', () => {
-    expect(en.app.name).toBe('Trackora');
-    expect(en.app.logoAlt).toBe('Trackora logo');
+  it('is Axemtra in English (the page title is built from it)', () => {
+    expect(en.app.name).toBe('Axemtra');
+    expect(en.app.logoAlt).toBe('Axemtra logo');
   });
 
   // en.json is empty: English is the source (messages/*.ts)
-  it('is Trackora, never translated, in every language, and the old name is gone', () => {
+  it('is Axemtra, never translated, in every language, and the old name is gone', () => {
     for (const file of readdirSync(LOCALES).filter((f) => f.endsWith('.json') && f !== 'en.json')) {
       const text = readFileSync(path.join(LOCALES, file), 'utf8');
       const catalogue = JSON.parse(text) as { app: { name: string } };
-      expect(catalogue.app.name, file).toBe('Trackora');
+      expect(catalogue.app.name, file).toBe('Axemtra');
       expect(text, file).not.toMatch(/Asset[ -]Tracker/);
     }
   });

@@ -1,6 +1,6 @@
 # Delete your account
 
-You can delete your Trackora account yourself, in the phone app or on the web. Your account is switched off at
+You can delete your Axemtra account yourself, in the phone app or on the web. Your account is switched off at
 once and your personal data is erased **7 days** later; until then you can change your mind with the link in the
 email we send you. Administrators can also delete another person's account. This guide shows how, what is deleted and
 what is kept.
@@ -47,7 +47,7 @@ would be lost with your sign-in): tap **Open the queue**, send or discard them, 
 
 ## Changed your mind?
 
-Open the email "Your Trackora account in ... is being deleted" and press **Cancel the deletion** before the date
+Open the email "Your Axemtra account in ... is being deleted" and press **Cancel the deletion** before the date
 it names. Your account is switched on again; sign in as before. Your earlier sign-ins stay signed out and API keys you
 had must be created again.
 

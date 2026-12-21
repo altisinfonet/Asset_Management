@@ -334,7 +334,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(
       });
       expect(created.body!.automatic_tax).toBeUndefined();
       expect(String((created.body!.subscription_data as Obj).description)).toContain(
-        'the tax invoice is issued by Trackora',
+        'the tax invoice is issued by Axemtra',
       );
       expect(String(created.body!.success_url)).toContain(
         `checkout=${checkout.checkout_id}&provider=stripe&result=paid`,

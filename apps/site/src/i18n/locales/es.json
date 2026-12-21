@@ -544,7 +544,7 @@
       "grievance": {
         "heading": "Oficial de Reclamaciones",
         "paragraphs": {
-          "p1": "[Nombre], Oficial de Reclamaciones, {company}, {address}. Correo electrónico: [correo de reclamaciones, o {email}]. Respondemos en un plazo de [N días]."
+          "p1": "[Nombre], Oficial de Reclamaciones, {company}, {address}. Correo electrónico: {email}. Respondemos en un plazo de [N días]."
         }
       },
       "changes": {

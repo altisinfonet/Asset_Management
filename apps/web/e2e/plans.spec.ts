@@ -980,6 +980,10 @@ test.describe('operator console', () => {
     await expect(unfinished.getByText('Refund to do')).toBeVisible();
     await unfinished.getByRole('button', { name: 'Mark refunded: sub_EXAMPLEonly0091' }).click();
     await expect(unfinished.getByText('Refund to do')).toHaveCount(0);
+    // The notification slides in: read the colours only once every animation has finished.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((a) => a.playState !== 'running'),
+    );
     expect(await violations(page)).toEqual([]);
   });
 });

@@ -292,9 +292,9 @@ export class PaddleAdapter implements PaymentProviderAdapter {
           found?.id ??
           (
             await this.api.createProduct({
-              name: `Trackora ${PLAN_NAMES[plan]}`,
+              name: `Axemtra ${PLAN_NAMES[plan]}`,
               tax_category: this.taxCategory,
-              description: `The ${PLAN_NAMES[plan]} plan of Trackora (asset management, SaaS).`,
+              description: `The ${PLAN_NAMES[plan]} plan of Axemtra (asset management, SaaS).`,
               custom_data: { asset_tracker_plan: plan },
             })
           ).id;
@@ -337,7 +337,7 @@ export class PaddleAdapter implements PaymentProviderAdapter {
         ? { product_id: productId }
         : {
             product: {
-              name: `Trackora ${plan ? PLAN_NAMES[plan] : 'plan'}`,
+              name: `Axemtra ${plan ? PLAN_NAMES[plan] : 'plan'}`,
               tax_category: this.taxCategory,
             },
           }),
@@ -356,7 +356,7 @@ export class PaddleAdapter implements PaymentProviderAdapter {
             interval,
             amount: req.amount,
             currency: req.currency,
-            description: `Trackora ${req.description}`,
+            description: `Axemtra ${req.description}`,
           }),
         },
       ],
@@ -596,7 +596,7 @@ export class PaddleAdapter implements PaymentProviderAdapter {
       items: [
         {
           quantity: 1,
-          price: this.priceOf({ ...change, description: `Trackora ${change.description}` }),
+          price: this.priceOf({ ...change, description: `Axemtra ${change.description}` }),
         },
       ],
       proration_billing_mode: 'prorated_next_billing_period',

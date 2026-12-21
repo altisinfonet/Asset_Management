@@ -565,7 +565,7 @@ export const en = {
       grievance: {
         heading: 'Grievance Officer',
         paragraphs: {
-          p1: '[Name], Grievance Officer, {company}, {address}. Email: [grievance email, or {email}]. We answer within [N days].',
+          p1: '[Name], Grievance Officer, {company}, {address}. Email: {email}. We answer within [N days].',
         },
       },
       changes: {

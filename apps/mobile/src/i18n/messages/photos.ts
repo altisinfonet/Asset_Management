@@ -34,7 +34,7 @@ export const photosMessages = {
     },
     camera: {
       permissionTitle: 'Camera access needed',
-      permissionBody: 'To photograph the asset, allow Trackora to use the camera.',
+      permissionBody: 'To photograph the asset, allow Axemtra to use the camera.',
       allow: 'Allow camera',
       failed: 'The picture could not be taken. Try again.',
     },

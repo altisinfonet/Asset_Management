@@ -33,7 +33,7 @@ no backup can be read; without the master key encrypted columns cannot**).
 
 ## 2. Set-up (production, once)
 
-1. **R2:** a bucket of its own for the database (e.g. `assettracker-db-backups`), not the files bucket. An R2 API token
+1. **R2:** a bucket of its own for the database (e.g. `axemtra-db-backups`), not the files bucket. An R2 API token
    for that bucket only, Object Read and Write (pgBackRest deletes expired backups itself, so it needs delete). A
    lifecycle rule that deletes objects under `logical/` after 35 days (pgBackRest never touches that prefix). Bucket
    lock only if it is longer than 35 days, or pgBackRest cannot expire.
@@ -73,7 +73,7 @@ deploy/coolify/db-restore.sh "$DB"
 # 3. checks, then the app
 docker exec "$DB" psql -d app -Atc 'select pg_is_in_recovery()'   # f = open for writes
 # Coolify > the app resource > Deploy (migrate must say "no pending migrations" for the same release)
-curl -s https://app.<domain>/readyz                                # ready
+curl -s https://app.axemtra.com/readyz                               # ready
 docker exec "$DB" pgbackrest check    # archiving continues (a new timeline)
 docker exec "$DB" at-backup           # a fresh full backup of the new timeline
 ```

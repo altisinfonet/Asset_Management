@@ -118,7 +118,7 @@ describe('mail templates (M1-PLAT-09)', () => {
     const mail = renderTemplate(template, 'en', data);
     expect(mail.subject.length).toBeGreaterThan(5);
     expect(mail.subject).not.toMatch(/[\r\n{}]/);
-    expect(mail.text).toMatch(/Trackora/);
+    expect(mail.text).toMatch(/Axemtra/);
     expect(mail.html).toMatch(/^<!doctype html>/);
     expect(mail.html).toContain('<a href=');
     // the call-to-action link is in BOTH parts
@@ -132,13 +132,13 @@ describe('mail templates (M1-PLAT-09)', () => {
     const at = '18.11.2026, 10:00 (Europe/Berlin)';
     const en = renderTemplate('auth.mfa-enabled', 'en', { method: 'totp', occurredAt: at });
     expect(en.text).toContain(
-      `Two-factor authentication (authenticator app) was turned on for your Trackora account on ${at}.`,
+      `Two-factor authentication (authenticator app) was turned on for your Axemtra account on ${at}.`,
     );
     const de = renderTemplate('auth.mfa-enabled', 'de', { method: 'totp', occurredAt: at });
-    expect(de.text).toContain(`wurde am ${at} für Ihr Trackora-Konto aktiviert.`);
+    expect(de.text).toContain(`wurde am ${at} für Ihr Axemtra-Konto aktiviert.`);
     const without = renderTemplate('auth.mfa-enabled', 'en', { method: 'passkey' });
     expect(without.text).toContain(
-      'Two-factor authentication (passkey) was turned on for your Trackora account.',
+      'Two-factor authentication (passkey) was turned on for your Axemtra account.',
     );
   });
 
@@ -152,7 +152,7 @@ describe('mail templates (M1-PLAT-09)', () => {
         byAdministrator: true,
       }),
     );
-    expect(mail.text).toContain('An administrator of Acme deleted your Trackora account');
+    expect(mail.text).toContain('An administrator of Acme deleted your Axemtra account');
     expect(mail.text).toContain('ask an administrator of Acme before 2026-12-17');
     expect(mail.html).not.toContain('<a href=');
   });

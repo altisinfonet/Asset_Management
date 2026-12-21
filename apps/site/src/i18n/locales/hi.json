@@ -543,7 +543,7 @@
       "grievance": {
         "heading": "शिकायत अधिकारी (Grievance Officer)",
         "paragraphs": {
-          "p1": "[नाम], शिकायत अधिकारी, {company}, {address}। ईमेल: [शिकायत ईमेल, या {email}]। हम [N दिनों] के भीतर जवाब देते हैं।"
+          "p1": "[नाम], शिकायत अधिकारी, {company}, {address}। ईमेल: {email}। हम [N दिनों] के भीतर जवाब देते हैं।"
         }
       },
       "changes": {

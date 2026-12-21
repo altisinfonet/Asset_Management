@@ -1,5 +1,5 @@
 /**
- * What the phone calls a scanned label before the server has answered (B.51). A Trackora QR
+ * What the phone calls a scanned label before the server has answered (B.51). An Axemtra QR
  * label carries a 32-character label code, not the asset tag; offline the phone cannot look it up, so
  * the screens say "the scanned label" (or the tag, when an answer earlier in this session told it)
  * instead of showing the code. Typed tags and barcodes that are the tag itself stay as they are.
@@ -30,7 +30,7 @@ const LIMIT = 2000;
 
 const known = new Map<string, string>();
 
-/** A Trackora label code (32 hexadecimal characters, what the QR label's URL ends with). */
+/** An Axemtra label code (32 hexadecimal characters, what the QR label's URL ends with). */
 export function isLabelCode(code: string): boolean {
   return LABEL_CODE.test(code.trim());
 }

@@ -170,7 +170,7 @@ const ASSET = {
 function envelope(eventId: string, type: string, at: number, endpointId: string): string {
   const data =
     type === 'ping'
-      ? { message: 'This is a test event from Trackora.', endpoint_id: endpointId }
+      ? { message: 'This is a test event from Axemtra.', endpoint_id: endpointId }
       : type.startsWith('license.')
         ? { id: '0190a6b2-0040-7000-8000-000000000007', name: 'Adobe Creative Cloud', seats: 25 }
         : type.startsWith('stocktake.')
@@ -207,7 +207,7 @@ function headersFor(
 ): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'User-Agent': 'Trackora-Webhooks/1.0',
+    'User-Agent': 'Axemtra-Webhooks/1.0',
     'X-Event-Id': d.event_id,
     'X-Event-Type': d.event_type,
     'X-Delivery-Id': d.id,

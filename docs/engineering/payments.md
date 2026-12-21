@@ -805,7 +805,7 @@ then the live account after Paddle approved the business:
 1. Open the Paddle account in the company's name (sandbox: at once; live: Paddle reviews the business and the website,
    which must show the prices, the terms, the privacy policy and a refund policy).
 2. **Checkout > Checkout settings > Default payment link**: the web app's address (for example
-   `https://app.<domain>/settings/plan`). "You must set your default payment link to start selling with Paddle. You
+   `https://app.axemtra.com/settings/plan`). "You must set your default payment link to start selling with Paddle. You
    can't create transactions without it" ([default payment link](https://developer.paddle.com/build/transactions/default-payment-link)).
    Live: add the domain under **Paddle > My account > Settings > Website approval** and wait for the approval (each
    subdomain needs its own; the sandbox needs none).

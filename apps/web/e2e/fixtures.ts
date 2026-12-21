@@ -76,7 +76,7 @@ export async function gotoApp(page: Page, url: string): Promise<void> {
 /**
  * The visible `role="alert"` messages. Next.js keeps an alert element for route announcements
  * (`#__next-route-announcer__`, empty until a client navigation announces the new title, e.g.
- * "Sign in · Trackora"), which would make a plain `getByRole('alert')` ambiguous: it is left out.
+ * "Sign in · Axemtra"), which would make a plain `getByRole('alert')` ambiguous: it is left out.
  */
 export function alerts(page: Page): Locator {
   return page

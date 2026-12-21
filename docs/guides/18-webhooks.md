@@ -4,8 +4,8 @@ Version 0.5.4 (M5-HOOK-01..03, decision ED-74). Who can do this: **Administrator
 `webhook:manage`; a site-limited administrator does not have it).
 
 A **webhook** sends a short message to an address of yours (your helpdesk, a chat bot, a script) every time
-something happens in Trackora, for example when an asset is checked out. Your system does not have to ask
-Trackora again and again; the message comes to it.
+something happens in Axemtra, for example when an asset is checked out. Your system does not have to ask
+Axemtra again and again; the message comes to it.
 
 ## What can be sent
 

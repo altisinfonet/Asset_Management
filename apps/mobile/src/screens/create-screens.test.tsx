@@ -1,6 +1,6 @@
 /**
  * Quick-create from a scan (MOB-09, M3-FLOW-06; ED-50): an unknown code offers Create asset only to
- * roles with asset:create and never for a Trackora label; the form suggests tag or serial,
+ * roles with asset:create and never for an Axemtra label; the form suggests tag or serial,
  * needs a category, sends POST /v1/assets through the queue with its key, then uploads the photo
  * against the new asset, waits for the clean scan and sets it with the asset's ETag (ED-46), and
  * opens the new card.
@@ -105,7 +105,7 @@ describe('the scanner offers Create asset (FLOW-06)', () => {
     expect(screen.queryByTestId('create-asset')).toBeNull();
   });
 
-  it('a Trackora QR URL is never adopted: no Create asset, and why', async () => {
+  it('an Axemtra QR URL is never adopted: no Create asset, and why', async () => {
     await typeCode('https://assets.acme.example/s/0f3c9a7b2e4d4c1a9b8e7d6c5b4a3f21', jest.fn());
     expect(screen.queryByTestId('create-asset')).toBeNull();
     expect(screen.getByTestId('scan-label-not-creatable')).toHaveTextContent(
@@ -280,7 +280,7 @@ describe('the quick-create sheet (MOB-09)', () => {
     expect(q.value.snapshot.entries[0]!.kind).toBe('create');
   });
 
-  it('a Trackora label opened here says why it cannot be adopted', async () => {
+  it('an Axemtra label opened here says why it cannot be adopted', async () => {
     await open(api(), 'https://x.example/s/0f3c9a7b2e4d4c1a9b8e7d6c5b4a3f21');
     expect(screen.getByTestId('create-label')).toHaveTextContent(
       /This label cannot start a new asset/,

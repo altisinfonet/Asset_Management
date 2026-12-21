@@ -82,7 +82,7 @@ export interface WebhookDispatcherDeps {
 /** The headers of a delivery, without the signature (the log shows them before the first attempt). */
 export const baseHeaders = (d: Pick<DeliveryRow, 'id' | 'event_id' | 'event_type'>) => ({
   'Content-Type': 'application/json',
-  'User-Agent': 'Trackora-Webhooks/1',
+  'User-Agent': 'Axemtra-Webhooks/1',
   'X-Event-Id': d.event_id,
   'X-Event-Type': d.event_type,
   'X-Delivery-Id': d.id,

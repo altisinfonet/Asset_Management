@@ -876,7 +876,7 @@ describe.skipIf(!dbEnabled || !env.operatorUrl)(`payments engine (ED-85; ${mode}
     expect(docs.rows[1].number).toMatch(/^CN\/\d{4}\/\d{5}$/);
     expect(
       sent.some(
-        (m) => m.to === email && m.subject.includes('We cancelled your Trackora subscription'),
+        (m) => m.to === email && m.subject.includes('We cancelled your Axemtra subscription'),
       ),
     ).toBe(true);
     // a second run does nothing

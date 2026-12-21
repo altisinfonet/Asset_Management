@@ -1,6 +1,6 @@
 # Import your spreadsheet (CSV or Excel)
 
-Bring the devices you already track in a spreadsheet into Trackora, in one go. You upload the file, say which
+Bring the devices you already track in a spreadsheet into Axemtra, in one go. You upload the file, say which
 column is which, look at a preview, and only then save. This guide uses a small list of science tablets as the example.
 
 **Who can do this:** Administrators and Asset managers (the people who may "run imports").

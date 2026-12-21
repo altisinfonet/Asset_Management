@@ -625,7 +625,7 @@ function ProblemCard({
   const i18n = useI18n();
   const text = problemText(outcome);
   // Quick-create (M3-FLOW-06, ED-50): only for an unknown code, only for roles that create assets,
-  // never for a Trackora label (its code is the server's; decided from the text alone).
+  // never for an Axemtra label (its code is the server's; decided from the text alone).
   const scanned = onCreate && outcome.kind === 'not-found' && raw ? classifyScannedCode(raw) : null;
   return (
     <Card>

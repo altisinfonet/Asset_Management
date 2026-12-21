@@ -83,7 +83,7 @@ function invoice(over: Partial<InvoiceRow> = {}): InvoiceRow {
     place_of_supply: 'West Bengal (19)',
     supply_type: 'intra_state',
     sac: '998314',
-    description: 'Trackora Starter, monthly',
+    description: 'Axemtra Starter, monthly',
     period_start: null,
     period_end: null,
     currency: 'INR',

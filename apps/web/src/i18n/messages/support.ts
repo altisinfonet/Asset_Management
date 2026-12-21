@@ -8,7 +8,7 @@ export const supportMessages = {
     access: {
       title: 'Support access',
       description:
-        'Let the Trackora team look into your organisation to help you, for a limited time. Nobody from our side can look in without it.',
+        'Let the Axemtra team look into your organisation to help you, for a limited time. Nobody from our side can look in without it.',
       canTitle: 'What support can and cannot do',
       can: 'Support sees what an Administrator sees in the web app, for the time you choose. With read-only access nothing can be changed; with "Allow changes" support can also change records (assets, people, locations, check-outs, stock, repairs, stocktakes, imports) as you would.',
       never:
@@ -27,7 +27,7 @@ export const supportMessages = {
       revokeDescription:
         'Support access ends now, and any support session in progress ends with it.',
       revoked: 'Support access revoked.',
-      off: 'Support access is off. Nobody from the Trackora team can look into your organisation.',
+      off: 'Support access is off. Nobody from the Axemtra team can look into your organisation.',
       grantTitle: 'Grant support access',
       replaceTitle: 'Replace the grant',
       replaceHint: 'A new grant replaces the one in force; support sessions of the old grant end.',
@@ -56,7 +56,7 @@ export const supportMessages = {
       grantsEmpty: 'No support access was granted yet.',
       grantsTable: 'Support access grants',
       sessionsTitle: 'Support sessions',
-      sessionsEmpty: 'Nobody from the Trackora team has looked in yet.',
+      sessionsEmpty: 'Nobody from the Axemtra team has looked in yet.',
       sessionsTable: 'Support sessions',
       columns: {
         status: 'Status',

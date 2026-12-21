@@ -1,6 +1,6 @@
 # Get help and contact support
 
-When something is unclear or does not work, you can write to the Trackora team from inside the app, on the web or
+When something is unclear or does not work, you can write to the Axemtra team from inside the app, on the web or
 on the phone. You get a reference for your message and we reply by email. This guide shows where to find it, what to
 write, and what happens when we need to look into your data.
 
@@ -71,7 +71,7 @@ a new tab). The user menu has **Terms and privacy** too, and the sign-in page li
   email us at the address on the page.
 - **The confirmation email does not arrive.** Look in the spam folder. If it is not there, email us at the address on
   the page; your message was still received if the page showed a reference.
-- **No Help and support in the user menu.** You are in a support session of the Trackora team (a banner at the
+- **No Help and support in the user menu.** You are in a support session of the Axemtra team (a banner at the
   top says so); contacting support is for the people of the organisation.
 
 ## Related guides

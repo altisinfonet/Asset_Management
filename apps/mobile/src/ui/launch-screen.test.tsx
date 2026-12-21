@@ -32,7 +32,7 @@ describe('the launch screen', () => {
     const timing = jest.spyOn(ReactNative.Animated, 'timing');
     await render(ui(false));
     expect(launch()).toBeTruthy();
-    expect(screen.getByTestId('launch-name', hidden)).toHaveTextContent('Trackora');
+    expect(screen.getByTestId('launch-name', hidden)).toHaveTextContent('Axemtra');
     // Still loading: it stays and takes the touches meant for the screen being prepared below.
     expect(launch()!.props.pointerEvents).toBe('auto');
     await screen.rerender(ui(true));
@@ -53,13 +53,13 @@ describe('the launch screen', () => {
     expect(timing).not.toHaveBeenCalled();
   });
 
-  it('is announced once ("Trackora, loading") and never takes screen-reader focus', async () => {
+  it('is announced once ("Axemtra, loading") and never takes screen-reader focus', async () => {
     reduceMotion(false);
     const announce = jest.spyOn(ReactNative.AccessibilityInfo, 'announceForAccessibility');
     await render(ui(false));
     await screen.rerender(ui(false));
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(announce).toHaveBeenCalledWith('Trackora, loading');
+    expect(announce).toHaveBeenCalledWith('Axemtra, loading');
     const overlay = launch()!;
     expect(overlay.props.importantForAccessibility).toBe('no-hide-descendants');
     expect(overlay.props.accessibilityElementsHidden).toBe(true);

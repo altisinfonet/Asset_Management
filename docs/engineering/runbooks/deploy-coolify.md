@@ -13,6 +13,11 @@ repository:
 
 A managed PostgreSQL stays possible later without changing the app: section 16.
 
+**Our addresses** (the domain is **axemtra.com**, decided 2026-12-18, ED-100): the app and the API
+`https://app.axemtra.com` (also in every label's QR code), the website `https://axemtra.com`, the documentation
+`https://docs.axemtra.com`, the status page `status.axemtra.com` (at launch);
+`files.axemtra.com` reserved. Below, `<domain>` in a pattern means `axemtra.com`.
+
 **What Coolify is, in plain words.** Coolify is a free, open-source control panel you install on your own server. It
 does what Heroku or Vercel do for you: it takes our code from GitHub, builds the Docker images, starts the containers,
 gets the HTTPS certificates (Let's Encrypt) and sends each address to the right container through its proxy
@@ -151,9 +156,9 @@ server's settings keeps it in check). Files and photos are in R2, not on the dis
    installs Docker and Coolify). Read the script first if you like: it is the same URL in a browser.
 2. Open `http://<server ip>:8000` at once and create the admin account (the first visitor becomes admin). Turn on
    two-factor authentication (Profile).
-3. Settings > Instance's domain: `https://coolify.<domain>` (a DNS record for it, section 7), so the panel itself has
+3. Settings > Instance's domain: `https://coolify.axemtra.com` (a DNS record for it, section 7), so the panel itself has
    HTTPS.
-4. Close port 8000 in the firewall; use `https://coolify.<domain>` from now on.
+4. Close port 8000 in the firewall; use `https://coolify.axemtra.com` from now on.
 5. Servers > localhost: check that the proxy (Traefik) is running. Coolify's default resolver for certificates is
    called `letsencrypt` (our labels use that name: `TRAEFIK_CERT_RESOLVER`).
 
@@ -165,7 +170,7 @@ WAL file to the backup bucket (at least once a minute: at most about a minute of
 accepts only those five roles over the network. What you add: the bucket, the resource, three scheduled tasks.
 
 1. **The backup bucket** (Cloudflare R2, backup-and-restore.md section 2): R2 > Create bucket
-   `assettracker-db-backups` (location hint: Asia-Pacific; **not public**). Its own API token: Manage API tokens >
+   `axemtra-db-backups` (location hint: Asia-Pacific; **not public**). Its own API token: Manage API tokens >
    Create > **Object Read & Write**, this bucket only (pgBackRest deletes expired backups itself). A lifecycle rule:
    delete objects under `logical/` after 35 days. No bucket lock shorter than 35 days.
 2. **The resource:** Projects > `assettracker` > Production > **+ New resource** > the same GitHub App and repository >
@@ -220,7 +225,7 @@ is already root on the server, where the database files and the master key are t
 
 ## 6. The files bucket (Cloudflare R2)
 
-1. R2 > Create bucket `assettracker-files` (location hint: Asia-Pacific). **Not public.**
+1. R2 > Create bucket `axemtra-files` (location hint: Asia-Pacific). **Not public.**
 2. R2 > Manage API tokens > Create: **Object Read & Write**, this bucket only. Copy the Access Key ID and Secret into
    `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`; `S3_ENDPOINT` and `WEB_FILES_ORIGIN` are
    `https://<account id>.r2.cloudflarestorage.com` (shown on the bucket's page).
@@ -229,7 +234,7 @@ is already root on the server, where the database files and the master key are t
    ```json
    [
      {
-       "AllowedOrigins": ["https://app.<domain>"],
+       "AllowedOrigins": ["https://app.axemtra.com"],
        "AllowedMethods": ["GET", "PUT", "HEAD"],
        "AllowedHeaders": ["content-type", "if-none-match"],
        "ExposeHeaders": ["etag"],
@@ -257,6 +262,10 @@ At Cloudflare (or the registrar), A records to the server's public IP, **DNS onl
 | `@` (the domain itself) | server IP | the website |
 | `docs` | server IP | the documentation site |
 | `coolify` | server IP | Coolify's panel |
+| `status` | Better Stack (a CNAME it gives you), at launch | the status page `status.axemtra.com` (section 14) |
+
+`files.axemtra.com` is reserved (decision 32) and gets no record yet (section 6 step 5). Mail: only
+`support@axemtra.com` and the send-only `noreply@axemtra.com` (founder 2026-12-18).
 
 Grey cloud because Let's Encrypt's check and the real visitor addresses (per-address limits, audit rows) both need
 the proxy to see the visitor directly. Turning Cloudflare's proxy on later is possible: then Traefik must trust
@@ -297,10 +306,10 @@ refuses: found in the local test.)
 
    ```bash
    SCHED=$(docker ps --format '{{.Names}}' | grep scheduler)
-   docker exec "$SCHED" node dist/cli/main.js operator:create --email you@<domain> --name "Your Name"
+   docker exec "$SCHED" node dist/cli/main.js operator:create --email you@axemtra.com --name "Your Name"
    ```
 
-   It prints a one-time password and the two-step set-up; sign in at `https://app.<domain>/operator`.
+   It prints a one-time password and the two-step set-up; sign in at `https://app.axemtra.com/operator`.
 5. Payment providers are added in the operator console (never in the environment). Public sign-up stays off
    (`SIGNUP_ENABLED=false`) until launch day.
 
@@ -382,13 +391,13 @@ When one fires: [backup-failed.md](backup-failed.md) or [database-full-or-slow.m
 From your laptop (Git Bash), in the repository:
 
 ```bash
-APP_DOMAIN=app.<domain> SITE_DOMAIN=<domain> DOCS_DOMAIN=docs.<domain> deploy/coolify/smoke.sh
+APP_DOMAIN=app.axemtra.com SITE_DOMAIN=axemtra.com DOCS_DOMAIN=docs.axemtra.com deploy/coolify/smoke.sh
 ```
 
 It checks, through the real proxy and certificates: `/v1/health` and `/readyz` answer 200 (database, sign-in
 database, migrations), the API answers carry HSTS, `/metrics` is not public, the web app, the website and the docs
 answer with their Content Security Policy, HSTS and the other headers, a label's QR address opens the app, HTTP goes
-to HTTPS, the website may read the price list (CORS), and the docs' API contract names `https://app.<domain>`. It
+to HTTPS, the website may read the price list (CORS), and the docs' API contract names `https://app.axemtra.com`. It
 ends with `smoke: all checks passed`.
 
 Then, by hand, once per deploy: sign in to the app and open an asset with a photo (the files bucket and its CORS);
@@ -406,9 +415,10 @@ shows every dependency (database, sign-in database, jobs and the worker's last j
 
 [monitoring.md](../monitoring.md) section 5, with these addresses:
 
-1. **Better Stack**: an HTTP monitor on `https://app.<domain>/readyz` (expect 200 and `ready`), one on
-   `https://<domain>/` and `https://docs.<domain>/`, the status page, the on-call route to your phone.
-2. **GlitchTip**: its own Coolify resource (Coolify's one-click service "GlitchTip") on `errors.<domain>`; one project
+1. **Better Stack**: an HTTP monitor on `https://app.axemtra.com/readyz` (expect 200 and `ready`), one on
+   `https://axemtra.com/` and `https://docs.axemtra.com/`, the status page on `status.axemtra.com` (its CNAME in
+   section 7), the on-call route to your phone.
+2. **GlitchTip**: its own Coolify resource (Coolify's one-click service "GlitchTip") on `errors.axemtra.com`; one project
    each for api, web and mobile; `SENTRY_DSN` (api), `WEB_SENTRY_DSN` and `WEB_ERROR_ORIGIN` (web), then Redeploy.
 3. **Grafana Cloud**: Grafana Alloy as one more Coolify resource on the same Docker network ("Connect to predefined
    network"), scraping `<api container>:9464`, `<worker container>:9464`, `<scheduler container>:9464` (job names

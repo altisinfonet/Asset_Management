@@ -58,7 +58,7 @@ test.describe('delete my account', () => {
       await expect(page.getByRole('link', { name: /Delete your account/ })).toHaveCount(0);
       await page.goto('/delete-account');
       await expect(
-        page.getByRole('heading', { level: 1, name: 'Delete your Trackora account' }),
+        page.getByRole('heading', { level: 1, name: 'Delete your Axemtra account' }),
       ).toBeVisible();
       await expect(page.getByRole('heading', { name: 'What is kept' })).toBeVisible();
       expect(await violations(page)).toEqual([]);

@@ -235,7 +235,7 @@ const envSchema = z
     /** SMTP relay, e.g. `smtp://mailpit:1025` (dev) or `smtps://user:pass@smtp.example.com:465`. */
     SMTP_URL: z.string().min(1).optional(),
     /** RFC 5322 From header of every outgoing mail. */
-    MAIL_FROM: z.string().min(3).default('Trackora <no-reply@assettracker.local>'),
+    MAIL_FROM: z.string().min(3).default('Axemtra <no-reply@assettracker.local>'),
 
     /**
      * `scheduler` role only: owner role (app_owner), DIRECT to Postgres. Runs the single pg-boss
@@ -399,7 +399,7 @@ const envSchema = z
     NEW_LOGIN_KNOWN_DEVICE_DAYS: z.coerce.number().int().min(1).max(730).default(90),
     NEW_LOGIN_MAILS_PER_HOUR: z.coerce.number().int().min(0).max(20).default(3),
     /** Issuer shown in authenticator apps. */
-    TOTP_ISSUER: z.string().min(1).max(60).default('Trackora'),
+    TOTP_ISSUER: z.string().min(1).max(60).default('Axemtra'),
 
     // --- operator console (M4-TOPS-01, ED-58, src/operator) -----------------------------------
     /**
@@ -591,7 +591,7 @@ const envSchema = z
     /**
      * Help and support (M6-TOPS-06, ED-83): where a Contact support message is sent (the reference, the organisation,
      * the person, the plan and the message). Defaults to the address the web and the phone app show
-     * (`SUPPORT_EMAIL` of @assettracker/schemas, a placeholder until the domain is decided).
+     * (`SUPPORT_EMAIL` of @assettracker/schemas, `support@axemtra.com`).
      */
     SUPPORT_EMAIL: z.email().max(254).default(SUPPORT_EMAIL),
     /** Contact support messages one person may send in an hour (`429 too-many-requests` after that). */
@@ -687,7 +687,7 @@ const envSchema = z
      */
     BILLING_PUBLIC_MAX_PER_IP: z.coerce.number().int().min(1).max(1_000_000).default(3000),
     /**
-     * 0.8.1: the public website's origin(s), comma-separated (`https://assettrack.com,https://www.assettrack.com`):
+     * 0.8.1: the public website's origin(s), comma-separated (`https://axemtra.com,https://www.axemtra.com`):
      * the public price list (`GET /v1/public/prices`) answers CORS (`Access-Control-Allow-Origin`) to these only, so
      * the website (another origin, a static export with no server) reads the prices the app charges. Each entry is a
      * URL; only its origin counts. Default: the website's development server.
@@ -845,7 +845,7 @@ export function siteUrl(config: Pick<AppConfig, 'SITE_URL'>): string {
   return first.replace(/\/+$/, '');
 }
 
-/** The origins of SITE_URL (`https://assettrack.com`), for the public price list's CORS answer. */
+/** The origins of SITE_URL (`https://axemtra.com`), for the public price list's CORS answer. */
 export function siteOrigins(config: Pick<AppConfig, 'SITE_URL'>): string[] {
   return [
     ...new Set(

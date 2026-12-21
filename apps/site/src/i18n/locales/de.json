@@ -543,7 +543,7 @@
       "grievance": {
         "heading": "Beschwerdebeauftragter",
         "paragraphs": {
-          "p1": "[Name], Beschwerdebeauftragter, {company}, {address}. E-Mail: [E-Mail-Adresse für Beschwerden oder {email}]. Wir antworten innerhalb von [N Tagen]."
+          "p1": "[Name], Beschwerdebeauftragter, {company}, {address}. E-Mail: {email}. Wir antworten innerhalb von [N Tagen]."
         }
       },
       "changes": {

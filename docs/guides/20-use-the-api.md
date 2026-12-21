@@ -3,7 +3,7 @@
 Version 0.5.5 (M5-API-03..05, decision ED-76). Who can do this: **Administrators** make API keys (permission
 `apikey:manage`); anyone who writes the script needs only the key.
 
-Everything you can do in Trackora on screen, a script can do too, through the **API** (the same one the web
+Everything you can do in Axemtra on screen, a script can do too, through the **API** (the same one the web
 app and the phone app use). Use it to bring devices in from another system every night, to send a daily list to a
 spreadsheet, or to check out a cart of Chromebooks from your own tool.
 
@@ -13,7 +13,7 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 ## Before you start
 
 - Somebody who can write a small script (PowerShell, Python, Node.js) or use a tool such as Postman.
-- The address you open Trackora at, for example `https://app.assettracker.example`. The API is at the
+- The address you open Axemtra at: `https://app.axemtra.com` on the Cloud. The API is at the
   same address, under `/v1`.
 
 ## Steps
@@ -30,12 +30,12 @@ curl, PowerShell and Node.js, is in [`../developers/`](../developers/README.md).
 
    ```powershell
    $headers = @{ Authorization = "Bearer <the key>" }
-   Invoke-RestMethod -Uri "https://app.assettracker.example/v1/assets?limit=5" -Headers $headers
+   Invoke-RestMethod -Uri "https://app.axemtra.com/v1/assets?limit=5" -Headers $headers
    ```
 
    You see five assets. Next steps for the developer: [Getting started](../developers/getting-started.md).
 5. **Optional: try it without code.** Import the Postman collection
-   [`asset-tracker.postman_collection.json`](../developers/asset-tracker.postman_collection.json) into Postman, set the
+   [`axemtra.postman_collection.json`](../developers/axemtra.postman_collection.json) into Postman, set the
    collection variables `baseUrl` (the address above) and `apiKey` (the key), and send any request.
 
 ## Good to know

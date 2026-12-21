@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-18 (unreleased, in 0.8.7: **the product name is Trackora** (founder decision 2026-12-18, ED-100, AUDIT B.133; trademark, domain and store names still to check); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-18 (unreleased, in 0.8.7: **the product name is Axemtra, the domain axemtra.com, the store id `com.axemtra.app`** (founder decisions 2026-12-18, ED-100, AUDIT B.134; Trackora, chosen the same morning (B.133), was superseded the same day before any release; trademark search, domain ownership and DNS still to do); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -1121,7 +1121,18 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
-### Unreleased (in 0.8.7) — the product name Trackora ✅ (2026-12-18)
+### Unreleased (in 0.8.7) — the product name Axemtra, the domain axemtra.com ✅ (2026-12-18)
+
+- **Done** (ED-100, AUDIT B.134): the client changed the name again the same day, before anything was pushed: every
+  place below that said Trackora now says **Axemtra** (French « d'Axemtra », English "an Axemtra label"); the real
+  addresses replace the placeholders (website `axemtra.com`, app and API `app.axemtra.com`, docs `docs.axemtra.com`,
+  status `status.axemtra.com`, only `support@` and `noreply@axemtra.com`; R2 buckets `axemtra-files`, `axemtra-db-backups`); the Postman file is
+  `axemtra.postman_collection.json`; the store id is `com.axemtra.app` (founder 2026-12-18; permanent after the first
+  upload). Branch `axemtra`.
+- **Waiting for the founder:** a trademark search (the lawyer), the domain bought or confirmed in the company's name,
+  DNS at Cloudflare, the mailboxes.
+
+### Unreleased (in 0.8.7) — the product name Trackora (superseded the same day by Axemtra, above)
 
 - **Done** (ED-100, AUDIT B.133): every place a customer, reviewer or visitor sees the name says **Trackora** instead
   of "Asset Tracker": web app and phone app in six languages, mails, invoices, credit notes, labels, checkout, the
@@ -1507,7 +1518,7 @@ Everything in one list, in plain words and grouped by when it is needed: [FOUNDE
 - [x] One Free organisation per person, any number of paid ones (decision 30, re-confirmed 2026-12-09); one shared
       `app.<domain>` for every organisation (decision 32, 2026-12-09); no Beta exemption, every organisation starts on
       Free (2026-12-09); docs site, npm package and the deprecation promise (ED-76, 2026-12-09; 6 months since 2026-12-10); a second Free organisation must be paid, no customer request for approval (decision 30, 2026-12-10), and no operator approval either (2026-12-11, in 0.6.7: the operator's Create organisation handles a special case).
-- [ ] Product name and primary colour — before M3 store testing (F-30). **Name decided 2026-12-18: Trackora** (ED-100, in 0.8.7); still to check: trademark, domain, store names. Colour: placeholder teal since v0.2.7.
+- [ ] Product name and primary colour — before M3 store testing (F-30). **Name decided 2026-12-18: Axemtra, domain axemtra.com, store id `com.axemtra.app`** (ED-100, in 0.8.7; Trackora the same morning, superseded); still to do: trademark search, domain ownership and DNS. Colour: placeholder teal since v0.2.7.
 
 **Hardware / data for M2 acceptance**
 

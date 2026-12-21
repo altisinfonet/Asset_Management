@@ -14,7 +14,7 @@ import { siteConfig } from '@site/config';
 export const GUIDES_DIR = path.resolve(process.cwd(), '../../docs/guides');
 
 /** The name the guides are written with. */
-const SOURCE_NAME = 'Trackora';
+const SOURCE_NAME = 'Axemtra';
 
 /**
  * Guides that are not for customers: 10 is the founder's Expo Go test guide (a development set-up), replaced by

@@ -5,7 +5,7 @@
  * Runs before `dev` and `build`:
  *
  *   docs/guides/img/*                                       -> public/guides/img/            (guide screenshots)
- *   docs/developers/asset-tracker.postman_collection.json   -> public/downloads/             (the Postman collection)
+ *   docs/developers/axemtra.postman_collection.json   -> public/downloads/             (the Postman collection)
  *   docs/engineering/openapi.yaml, public part, as JSON     -> public/downloads/openapi.json (scripts/lib/openapi-public.mjs)
  *   node_modules/redoc/bundles/redoc.standalone.js          -> public/api-reference/         (the API reference renderer)
  *
@@ -45,10 +45,10 @@ if (existsSync(path.join(docs, 'guides', 'img')))
 const downloads = fresh(path.join(pub, 'downloads'));
 // the published collection leaves out the operator console too (like the reference: scripts/lib/openapi-public.mjs)
 const collection = JSON.parse(
-  readFileSync(path.join(docs, 'developers', 'asset-tracker.postman_collection.json'), 'utf8'),
+  readFileSync(path.join(docs, 'developers', 'axemtra.postman_collection.json'), 'utf8'),
 );
 writeFileSync(
-  path.join(downloads, 'asset-tracker.postman_collection.json'),
+  path.join(downloads, 'axemtra.postman_collection.json'),
   `${JSON.stringify(withoutOperatorRequests(collection), null, 2)}\n`,
 );
 const spec = publicSpec(path.join(docs, 'engineering', 'openapi.yaml'), {

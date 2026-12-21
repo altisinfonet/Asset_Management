@@ -12,7 +12,7 @@ export function Bad({ late }: { late: boolean }) {
       <Text placeholder={'Search assets'}>{i18n.t('common.nothingLikeThis')}</Text>
       <Text testID="ok-not-a-text">{t(`nowhere.${String(late)}`)}</Text>
       {/* i18n-ignore: a brand name the stores require */}
-      <Text>Trackora</Text>
+      <Text>Axemtra</Text>
       <Text>{t('common.back')} · 3</Text>
     </View>
   );

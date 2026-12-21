@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Trackora",
+    "name": "Axemtra",
     "slug": "assettracker",
     "version": "0.8.6",
     "orientation": "portrait",
@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "ios": {
-      "bundleIdentifier": "app.assettracker.mobile",
+      "bundleIdentifier": "com.axemtra.app",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -18,7 +18,7 @@
       }
     },
     "android": {
-      "package": "app.assettracker.mobile",
+      "package": "com.axemtra.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1F2440"
@@ -44,7 +44,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Trackora uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
+          "cameraPermission": "Axemtra uses the camera to scan asset labels and to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -52,8 +52,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Trackora lets you choose photos from your library to attach to a check-out, check-in, repair or new asset. Only the photos you choose are uploaded.",
-          "cameraPermission": "Trackora uses the camera to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
+          "photosPermission": "Axemtra lets you choose photos from your library to attach to a check-out, check-in, repair or new asset. Only the photos you choose are uploaded.",
+          "cameraPermission": "Axemtra uses the camera to take photos of assets that you attach to a check-out, check-in, repair or new asset.",
           "microphonePermission": false
         }
       ],

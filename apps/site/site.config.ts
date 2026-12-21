@@ -1,25 +1,25 @@
 /**
  * THE settings of the public website (M6-GTM-01, F-25). The product name, the domain and every other brand fact the
- * pages show come from here, so when the founder decides the domain and the company details (the name is Trackora,
+ * pages show come from here, so when the company details are decided (the name is Axemtra and the domain axemtra.com,
  * ED-100), only this file (or the matching `NEXT_PUBLIC_SITE_*` variables at build time) changes. No page spells the
  * product name or the domain itself (a unit test checks the sources).
  *
  * Build-time overrides (each optional; an empty value keeps the default):
  *
- *   NEXT_PUBLIC_SITE_PRODUCT_NAME    productName      default "Trackora" (ED-100)
- *   NEXT_PUBLIC_SITE_DOMAIN          domain           e.g. "trackora.com" (no scheme)
- *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.trackora.com" (no trailing slash)
+ *   NEXT_PUBLIC_SITE_PRODUCT_NAME    productName      default "Axemtra" (ED-100)
+ *   NEXT_PUBLIC_SITE_DOMAIN          domain           e.g. "axemtra.com" (no scheme)
+ *   NEXT_PUBLIC_SITE_APP_URL         appUrl           e.g. "https://app.axemtra.com" (no trailing slash)
  *   NEXT_PUBLIC_SITE_SUPPORT_EMAIL   supportEmail
  *   NEXT_PUBLIC_SITE_COMPANY_NAME    companyName      the legal entity in the footer and the legal drafts
  *   NEXT_PUBLIC_SITE_CONTACT_ADDRESS contactAddress   the registered postal address
- *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.trackora.com" (no trailing slash; default:
+ *   NEXT_PUBLIC_SITE_API_URL         apiUrl           e.g. "https://app.axemtra.com" (no trailing slash; default:
  *                                                     the app's URL, where the edge serves the API under /v1)
- *   NEXT_PUBLIC_SITE_DOCS_URL        docsUrl          the documentation site (apps/docs), e.g. "https://docs.trackora.com"
+ *   NEXT_PUBLIC_SITE_DOCS_URL        docsUrl          the documentation site (apps/docs), e.g. "https://docs.axemtra.com"
  *                                                     (no trailing slash). Set: the header's "Docs" and every guide link
  *                                                     lead there, and /help/... forwards to it. Empty (the default): the
  *                                                     guides stay on this site's /help/ pages.
  *
- * Example: `NEXT_PUBLIC_SITE_DOMAIN=trackora.com pnpm --filter @assettracker/site build`.
+ * Example: `NEXT_PUBLIC_SITE_DOMAIN=axemtra.com pnpm --filter @assettracker/site build`.
  */
 
 export interface SiteConfig {
@@ -56,13 +56,13 @@ export interface SiteConfig {
   docsUrl: string;
 }
 
-/** The defaults: the product name Trackora (ED-100); domain and company are placeholders until decided (F-25, F-15). */
+/** The defaults: the product name Axemtra and the domain axemtra.com (ED-100); the company is a placeholder until decided (F-15). */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
-  productName: 'Trackora',
-  domain: 'assettrack.com',
+  productName: 'Axemtra',
+  domain: 'axemtra.com',
   appUrl: 'http://localhost:3001',
   apiUrl: '',
-  supportEmail: 'support@assettrack.com',
+  supportEmail: 'support@axemtra.com',
   companyName: '[Company name]',
   contactAddress: '[Registered address]',
   ogImage: '/og.png',
@@ -117,7 +117,7 @@ export const siteConfig: SiteConfig = resolveSiteConfig({
   NEXT_PUBLIC_SITE_DOCS_URL: process.env.NEXT_PUBLIC_SITE_DOCS_URL,
 });
 
-/** The site's own origin, e.g. `https://assettrack.com`. */
+/** The site's own origin, e.g. `https://axemtra.com`. */
 export const siteUrl = `https://${siteConfig.domain}`;
 
 /** Sign-up, sign-in and Help and support links into the web app. */

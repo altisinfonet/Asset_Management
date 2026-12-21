@@ -17,7 +17,7 @@ const token = () => `ExponentPushToken[${randomBytes(16).toString('base64url')}]
 const msg = (to = token()): ExpoMessage => ({
   to,
   title: 'An asset was checked out to you',
-  body: 'Open Trackora to see it.',
+  body: 'Open Axemtra to see it.',
   data: { notification_id: 'n', type: 'asset.checked_out' },
   sound: 'default',
   priority: 'high',

@@ -70,11 +70,20 @@ The details behind each item are in [05_backlog.md](05_backlog.md) (the F-number
 
 Until these exist, the app runs only in Expo Go. They are the only thing blocking the real app builds.
 
-- [ ] **Product name and main colour** (F-30). **Product name decided 2026-12-18: Trackora** (ED-100; the apps, mails,
-      invoices, website and docs say Trackora since 0.8.7). Still to check: **trademark** (a search in India and the
-      main markets), the **domain**, and the **store names** (an App Store app "Trackora: Family GPS Tracker" exists;
-      the store name can be "Trackora: Asset Tracking" or similar). Main colour: still the placeholder teal.
-- [ ] **Domain and business email** on it (F-03). Apple asks for a website and a domain email.
+- [ ] **Product name and main colour** (F-30). **Product name decided 2026-12-18: Axemtra, domain axemtra.com**
+      (ED-100, final; the apps, mails, invoices, website and docs say Axemtra since 0.8.7). Still to do: a
+      **trademark** search by the lawyer (India and the main markets; a web search on 2026-12-18 found no other
+      product named Axemtra), the store name "Axemtra" (30 characters). The store id is decided: **`com.axemtra.app`** (iPhone
+      and Android, 2026-12-18); it can never change after the first store upload. A phone with an old development
+      build must uninstall it and install the new one (Expo Go is not affected). Main colour: still the placeholder
+      teal.
+- [ ] **Domain axemtra.com and business email** on it (F-03; domain decided 2026-12-18). Still to do: **buy it or
+      confirm it is registered in the company's name** (not a person's), put its **DNS at Cloudflare** (the records
+      are in the Coolify runbook, section 7), and create the **two mailboxes** (founder 2026-12-18: only these
+      two): **`support@axemtra.com`** (customers, and also the contact for privacy requests, grievances and security
+      reports; the apps already show it) and **`noreply@axemtra.com`** (send-only, the sender of our mails,
+      `MAIL_FROM`). DNS records: `axemtra.com`, `app.` and `docs.` now; `status.` at launch (Better Stack);
+      `files.` reserved, no record yet (runbook section 7). Apple asks for a website and a domain email.
 - [ ] **Legal entity details** ready: registered company, address, bank account, tax IDs (F-04).
 - [x] **D-U-N-S number** for the company (F-05): done (the Apple organisation account exists, founder 2026-12-16).
 - [x] **Apple Developer Program**, organisation account (F-06): **exists** (founder 2026-12-16). Still to do: add me
@@ -93,12 +102,12 @@ The lawyer and the pictures take the longest.
 - [ ] **Privacy policy** (F-11, with India's data-protection law, F-31): written with the lawyer, published on a public
       web page on your domain (not a PDF, no sign-in). **Send me the link.**
 - [ ] **Support**: a `support@` mailbox and a public help page (F-27). **Send me the link.**
-- [ ] **The real support address and a help desk** (ED-83, Help and support, unreleased 0.6.7): the app shows and
-      mails `support@assettrack.com`, a placeholder. Tell me the real address once the domain is decided (I change it in
-      one file, `packages/schemas/src/support.ts`, and set `SUPPORT_EMAIL` on the server). Choose where the messages
-      land: a **shared mailbox** to start (my recommendation; every message has its reference SR-... in the subject) or
-      a **help desk** that takes email in (Zoho Desk or Freshdesk) once several people answer. Also say if 5 messages
-      per person an hour is right.
+- [ ] **The support mailbox and a help desk** (ED-83, Help and support, unreleased 0.6.7): the app shows and mails
+      `support@axemtra.com` (the domain is decided); create that mailbox. If you want another address, tell me (I
+      change it in one file, `packages/schemas/src/support.ts`, and set `SUPPORT_EMAIL` on the server). Choose where
+      the messages land: a **shared mailbox** to start (my recommendation; every message has its reference SR-... in
+      the subject) or a **help desk** that takes email in (Zoho Desk or Freshdesk) once several people answer. Also say
+      if 5 messages per person an hour is right.
 - [ ] **Account deletion**: agree with the lawyer how a person asks for their account to be deleted, and publish that on
       a page. Apple and Google may require it; it is not confirmed for accounts an organisation creates. My suggestion:
       a "Delete my account" row on Me that opens the page ("ask your administrator, or write to support").
@@ -199,7 +208,7 @@ The lawyer and the pictures take the longest.
      only with GlitchTip outside (glitchtip.com) and a swap file: tight. Turn on its weekly backups. Add my SSH key if
      you want me to do the set-up with you.
   4. **Cloudflare R2**: turn it on (needs a card; the first 10 GB are free) and create **two buckets**, each with an
-     API token for that bucket only: `assettracker-files` (runbook section 6) and **`assettracker-db-backups`** for the
+     API token for that bucket only: `axemtra-files` (runbook section 6) and **`axemtra-db-backups`** for the
      database backups (section 5 step 1, with a lifecycle rule deleting `logical/` after 35 days).
   5. **Two more secrets** in the password manager: the database superuser password and the **backup passphrase**
      (`openssl rand -base64 48`; without it no backup can be read: keep it next to the master key).
@@ -214,9 +223,10 @@ The lawyer and the pictures take the longest.
       (new accounts get up to $200 in credits) and apply for **AWS Activate Founders** ($1,000, up to $5,000) with a
       business email on your own domain and a company website.
 - [ ] **Email sending** (F-19): Amazon SES production access (or another provider) and the domain's email records.
-- [ ] **Final domain** (F-03): it is printed on every label, so it must not change after the beta. One domain is
-      enough (decision 32): `app.<domain>` for every organisation, `files.<domain>`, and at launch the main site,
-      `docs.` and `status.`; subdomains are free. Check the name as a trademark, in the stores and on npm.
+- [x] **Final domain** (F-03): **axemtra.com** (decided 2026-12-18, ED-100). It is printed on every label, so it must
+      not change after the beta. One domain is enough (decision 32): `app.axemtra.com` for every organisation (the
+      app, the API and the QR codes), the website `axemtra.com`, `docs.axemtra.com` and `status.axemtra.com`;
+      subdomains are free. Buying it, Cloudflare DNS and the mailboxes: section 2, "Domain axemtra.com".
 - [ ] **Two settings on the Cloud server when the file storage is set up** (security review 2026-12-16, AUDIT
       B.109; I can do them with you): the virus scanner (clamd) runs with `AlertExceedsMax yes` and
       `AlertEncryptedArchive yes` (as in `docker-compose.yml`), and the files bucket's CORS rule allows the request
@@ -257,23 +267,23 @@ The lawyer and the pictures take the longest.
 ### Sign in with Google and Sign in with Microsoft (ED-98, unreleased 0.8.7)
 
 Built and tested against a stand-in provider; each button stays hidden until its keys are set. Below, `<app host>` is
-the app's address (`app.<domain>`). The keys go only into Coolify (variables marked **Locked**), never a chat or an
+the app's address (`app.axemtra.com`). The keys go only into Coolify (variables marked **Locked**), never a chat or an
 email. Do Google and Microsoft separately; each takes about 30 minutes (plus Google's brand check, a few days).
 
 - [ ] **Google** (Google Cloud Console, https://console.cloud.google.com, with the company's Google account):
-  1. Top bar > project picker > **New project**: name it `Trackora` (no organisation needed) > **Create**, and
+  1. Top bar > project picker > **New project**: name it `Axemtra` (no organisation needed) > **Create**, and
      select it.
   2. Menu > **Google Auth Platform** (older screens: APIs & Services > **OAuth consent screen**) > **Get started**:
-     App name `Trackora`, User support email (a support address of the company) > Audience **External** >
+     App name `Axemtra`, User support email `support@axemtra.com` > Audience **External** >
      Contact email (yours) > agree > **Create**.
   3. **Branding**: the app logo (optional; a logo needs Google's brand verification), **Application home page**
-     `https://<domain>`, **Privacy policy** `https://<domain>/privacy/`, **Terms of service** `https://<domain>/terms/`,
-     **Authorised domains**: `<domain>` (the main domain, without `app.`). Save.
+     `https://axemtra.com`, **Privacy policy** `https://axemtra.com/privacy/`, **Terms of service**
+     `https://axemtra.com/terms/`, **Authorised domains**: `axemtra.com` (the main domain, without `app.`). Save.
   4. **Data access** > **Add or remove scopes**: tick only `openid`, `.../auth/userinfo.email` and
      `.../auth/userinfo.profile` (all three are "non-sensitive", so **no Google security assessment** is needed) >
      Update > Save.
   5. **Clients** (older: Credentials > Create credentials > **OAuth client ID**): Application type **Web application**,
-     name `Trackora web`; **Authorised JavaScript origins**: leave empty; **Authorised redirect URIs**:
+     name `Axemtra web`; **Authorised JavaScript origins**: leave empty; **Authorised redirect URIs**:
      `https://<app host>/auth/callback/google/` (exactly, with the final `/`; add the staging address the same way
      if there is a staging server) > **Create**.
   6. Copy the **Client ID** and **Client secret** into Coolify, the app resource > Environment Variables:
@@ -285,7 +295,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
      days. Until then people see the app's domain instead of its name on Google's screen.
 - [ ] **Microsoft** (Microsoft Entra admin center, https://entra.microsoft.com, with a work account of the company's
       Microsoft 365, or create a free Microsoft Entra tenant):
-  1. **Identity** > **Applications** > **App registrations** > **New registration**: Name `Trackora`; Supported
+  1. **Identity** > **Applications** > **App registrations** > **New registration**: Name `Axemtra`; Supported
      account types **Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and
      personal Microsoft accounts (e.g. Skype, Xbox)**; Redirect URI: platform **Web**,
      `https://<app host>/auth/callback/microsoft/` (exactly, with the final `/`) > **Register**.
@@ -300,8 +310,8 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
   5. **API permissions**: keep **Microsoft Graph > User.Read** (delegated, already there) and check that `openid`,
      `email` and `profile` are listed (add them under Microsoft Graph > Delegated permissions if not). No admin consent
      is needed for these.
-  6. **Branding & properties**: Home page `https://<domain>`, Terms of service `https://<domain>/terms/`, Privacy
-     statement `https://<domain>/privacy/`, the logo. Optional but recommended: **Publisher verification** (needs a
+  6. **Branding & properties**: Home page `https://axemtra.com`, Terms of service `https://axemtra.com/terms/`, Privacy
+     statement `https://axemtra.com/privacy/`, the logo. Optional but recommended: **Publisher verification** (needs a
      Microsoft AI Cloud Partner Program (MPN) ID of the company); without it Microsoft shows "unverified" on the
      consent screen, and some organisations block unverified apps.
   7. Into Coolify (Locked): `MICROSOFT_OIDC_CLIENT_ID`, `MICROSOFT_OIDC_CLIENT_SECRET`, and `MICROSOFT_OIDC_TENANT=common`
@@ -464,7 +474,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
       prices you set in the operator console (**Prices**) within 5 minutes, in the visitor's currency, with no
       website release; the rupee prices in `apps/site/site.config.ts` (`PRICES_INR`) are only shown when the API
       cannot be reached, so keep them close to the console's INR prices. When the website goes online, set `SITE_URL`
-      on the API to the website's address (for example `https://assettrack.com,https://www.assettrack.com`) and build
+      on the API to the website's address (for example `https://axemtra.com,https://www.axemtra.com`) and build
       the website with `NEXT_PUBLIC_SITE_API_URL` if the API is not at the app's address.
 - [ ] **Prices in other currencies** (USD, EUR, GBP at least) for Starter and Pro, monthly and yearly (0.8.0, ED-88:
       you set them yourself in the operator console, **Prices**, with your authenticator code; nothing is set yet, and
@@ -563,7 +573,7 @@ email. Do Google and Microsoft separately; each takes about 30 minutes (plus Goo
   - [ ] Check the wording of the home, features, pricing and security pages (a "yes" or your changes is enough).
 - [ ] **Documentation site (built 2026-12-16, `apps/docs`, ADR 0013; look at it with `pnpm --filter
       @assettracker/docs build` then `pnpm --filter @assettracker/docs serve`, http://localhost:3006)**. To publish it:
-  - [ ] **Choose its subdomain with the domain** (F-03, F-25): `docs.<domain>` is the plan. Then **add the DNS record**
+  - [ ] **Its address is `docs.axemtra.com`** (F-03, F-25; the docs build uses it by default). **Add the DNS record**
         (a `CNAME` or `A` record for `docs` pointing at the server or CDN that serves it, like the website) and I set
         `NEXT_PUBLIC_DOCS_URL` (the docs' own address), `NEXT_PUBLIC_SITE_DOCS_URL` (the website then says "Docs" and
         forwards its `/help/` pages), `NEXT_PUBLIC_DOCS_URL` of the web app and `CLOUD_DOCS_URL` of the phone app.

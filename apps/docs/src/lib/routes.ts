@@ -15,7 +15,7 @@ export const DEVELOPERS_DIR = path.join(DOCS_ROOT, 'developers');
 /** The customer changelog (curated; the release steps in docs/engineering/contributing.md update it). */
 export const CHANGELOG_FILE = path.join(GUIDES_DIR, 'changelog.md');
 export const OPENAPI_FILE = path.join(DOCS_ROOT, 'engineering', 'openapi.yaml');
-export const POSTMAN_FILE = path.join(DEVELOPERS_DIR, 'asset-tracker.postman_collection.json');
+export const POSTMAN_FILE = path.join(DEVELOPERS_DIR, 'axemtra.postman_collection.json');
 
 /** The site's fixed paths (without a language prefix). */
 export const PATHS = {
@@ -25,7 +25,7 @@ export const PATHS = {
   api: '/api/',
   operations: '/api/operations/',
   changelog: '/changelog/',
-  postman: '/downloads/asset-tracker.postman_collection.json',
+  postman: '/downloads/axemtra.postman_collection.json',
   openapi: '/downloads/openapi.json',
 } as const;
 
@@ -59,7 +59,7 @@ export function targetOfRepoPath(repoPath: string): Target | null {
   }
   if (p === 'docs/developers' || p === 'docs/developers/README.md')
     return { path: PATHS.developers, page: true };
-  if (p === 'docs/developers/asset-tracker.postman_collection.json')
+  if (p === 'docs/developers/axemtra.postman_collection.json')
     return { path: PATHS.postman, page: false };
   const dev = /^docs\/developers\/([a-z0-9-]+)\.md$/.exec(p);
   if (dev) return { path: developerPath(dev[1]!), page: true };

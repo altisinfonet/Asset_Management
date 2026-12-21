@@ -1,7 +1,7 @@
-# Trackora API: developer documentation
+# Axemtra API: developer documentation
 
 This is the home of the developer documentation. It is for people who write scripts and integrations against the
-Trackora REST API: a helpdesk sync, a nightly report, a bulk change from a spreadsheet. The language is kept
+Axemtra REST API: a helpdesk sync, a nightly report, a bulk change from a spreadsheet. The language is kept
 simple on purpose, and every page has examples you can copy.
 
 Everything the web app does goes through this same API, so a script can do everything a person can do on screen.
@@ -37,7 +37,7 @@ when a screen calls something that is not documented.
   and a curl sample to copy: the [API reference](../engineering/openapi.yaml) and the
   [list of every operation](../API.md). The contract behind it is OpenAPI 3.1; a running server also serves it at
   `GET /v1/openapi.json`.
-- **A Postman collection.** [`asset-tracker.postman_collection.json`](asset-tracker.postman_collection.json)
+- **A Postman collection.** [`axemtra.postman_collection.json`](axemtra.postman_collection.json)
   (format v2.1, also imported by Insomnia), generated from the contract: one request per operation, in a folder per
   area. Import it, set the collection variables `baseUrl` and `apiKey`, and send.
 
@@ -46,7 +46,7 @@ when a screen calls something that is not documented.
 ## Where these pages live (repository notes)
 
 These Markdown files are the one source of the **Developers** section of the public documentation site
-(`apps/docs`, served at `docs.<domain>`, ADR 0013); the user guides of `docs/guides` are its **User guides**. The
+(`apps/docs`, served at `https://docs.axemtra.com`, ADR 0013); the user guides of `docs/guides` are its **User guides**. The
 site reads them at build time, no copies: a page is a file here, its title is the first `# ` heading, and its place
 in the sidebar is set in `apps/docs/src/lib/nav.ts` (a unit test fails when a page is missing there). Links between
 pages are written as repository links (`errors.md#...`, `../guides/19-api-keys.md`) and become site links; a link to

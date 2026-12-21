@@ -225,17 +225,26 @@ services:
       # Reload new signatures in place instead of loading a second copy next to the first: about 1 GB less at the
       # daily update (the server is shared with the database, ED-97); scans wait a minute during the reload.
       CLAMD_CONF_ConcurrentDatabaseReload: 'no'
+      # The updater would also load the new signatures once itself, to try them, NEXT TO the running scanner: 1.6 GB for some
+      # seconds a day, over a 1.5 GB limit without swap, and the kernel then killed the scanner (measured, AUDIT B.145).
+      # They are signed by ClamAV and checked; should they still not load, no file becomes "clean" until they do.
+      FRESHCLAM_CONF_TestDatabases: 'no'
     volumes:
       - clamdata:/var/lib/clamav
     healthcheck:
-      test: ['CMD', '/usr/local/bin/clamdcheck.sh']
+      # The image lives on when its scanner has died, and Docker restarts only a container that ends: end it then (the
+      # socket is there from the scanner's first start; a dead scanner stays in the list as `[clamd]`). One that is only
+      # busy or reloading is left alone.
+      test:
+        - CMD-SHELL
+        - '/usr/local/bin/clamdcheck.sh || { [ -S /tmp/clamd.sock ] && ! ps -o args | grep -q "^clamd " && kill 1; exit 1; }'
       interval: 30s
       timeout: 10s
       retries: 20
       start_period: 180s
     deploy:
       resources:
-        limits: { cpus: '1', memory: '${CLAMAV_MEMORY:-1536M}' }
+        limits: { cpus: '1', memory: '${CLAMAV_MEMORY:-1408M}' }
 
   # One-shot, before every deploy: applies new migrations as the owner, DIRECT to the database (session advisory lock
   # and DDL never go through the pooler). The api, worker and scheduler start only after it succeeds; migrations are

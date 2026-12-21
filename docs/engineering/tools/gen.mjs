@@ -196,9 +196,10 @@ const PROBLEM_CODES = {
   'payment-location-mismatch': [[409], "The payment's evidence places the customer in India (the card or UPI was issued in India: `reason` `card_issued_in_india`; or the provider did not say and the billing or client address's country is India: `located_in_india`) and the payment is not in INR. A customer in India pays in rupees with GST, so the payment was refunded in full and nothing was activated or invoiced. Extension members: `reason`, `currency`."],
   'payment-provider-error': [[502], 'The payment provider (Razorpay) could not be reached, did not answer in time, or refused the request. Nothing was changed.'],
   // [M6-PAYMENTS] ED-85: payment providers managed by the operator
+  'settings-not-ready': [[409], 'The change needs a step before it: a mail account must be saved before it is tested, and pass its test unchanged before it is switched on.'],
   'provider-in-use': [[409], 'The payment provider is still used: a subscription, a saved payment method (mandate) or a pending payment names it. Extension members: `subscriptions`, `mandates`, `pending_payments` (counts). Disable it instead: it takes no new checkout and the renewals already on it continue.'],
   'provider-not-available': [[422], 'This kind of payment provider is not built yet (Stripe comes in phase 2, ED-85), or the fake provider in production.'],
-  'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`).'],
+  'signup-disabled': [[403], 'Self-service sign-up is switched off on this server (`SIGNUP_ENABLED`, or the operator console\'s Settings).'],
   // [ED-98] Sign in with Google / Microsoft
   'federated-state-invalid': [[400], 'Sign in with Google or Microsoft (ED-98): the callback does not belong to a sign-in this browser started (no flow cookie, another `state`, another provider), the 10 minutes at the provider ran out, or a ticket expired or is not ours. Start again.'],
   'federated-token-invalid': [[401], 'Sign in with Google or Microsoft (ED-98): the provider refused the code (used, expired, another browser) or its ID token did not verify (signature, issuer, audience, expiry or nonce). Nothing was signed in.'],
@@ -7443,6 +7444,217 @@ S_.Me.required.push('mfa_policy');
 }
 // [M6-LIFECYCLE] END
 
+// [OPERATOR-SETTINGS] BEGIN - the operator console's Settings (0.8.8, ED-101), additive only: Email, Branding and General
+// under /v1/operator/settings, and what the apps read of them without a sign-in (/v1/public/settings, .../images)
+{
+  const OPERATOR = { security: [{ operatorSession: [] }], 'x-operator': true };
+  const OP_401 = { codes: ['unauthorized', 'session-expired'], text: 'No operator session, or it expired or was revoked.' };
+  const OP_403 = { codes: ['forbidden', 'csrf-invalid'], text: 'A mutation without the operator session\'s `X-CSRF-Token`.' };
+  const OP_404 = { codes: ['not-found'], text: 'The operator console is not enabled on this server (`OPERATOR_DATABASE_URL` unset).' };
+  const OP_429 = { codes: ['account-locked', 'too-many-requests'], text: 'Too many wrong codes.' };
+  const NOT_READY = (text) => ({ codes: ['settings-not-ready'], text });
+  const EVERY = ' Needs `If-Match` and the operator\'s authenticator code again (a wrong code counts like a failed sign-in).';
+  const CODE = str({ pattern: '^\\d{6}$', examples: ['123456'], description: 'The operator\'s authenticator code, asked again for every change. A code works once.' });
+  const SECRET = (what) => obj({
+    set: bool({ description: `Whether ${what} is stored.` }),
+    last4: nstr({ examples: ['x9Qa'], description: 'Its last 4 characters, the only part ever shown again; `null` when nothing is stored or it is shorter than 12 characters.' }),
+  }, ['set', 'last4']);
+  const UPDATED = {
+    updated_at: ndt({ description: 'The last change (`null`: never changed).' }),
+    updated_by: nstr({ examples: ['priya@axemtra.com'], description: 'The operator who made it.' }),
+  };
+
+  // ---- Email
+  const HOST = str({ maxLength: 253, examples: ['smtp.example.com'], description: 'The mail server\'s name or address. One on a private or reserved network is refused (`blocked-address`) unless the server allows it (`OUTBOUND_PRIVATE_ALLOWLIST`); checked again at every connection.' });
+  const PORT = int({ minimum: 1, maximum: 65535, examples: [587] });
+  const SECURITY = en(['tls', 'starttls'], { description: '`tls`: encrypted from the start (usually port 465). `starttls`: upgraded to an encrypted connection before anything is sent (usually port 587); a server that does not offer it is refused.' });
+  const account = {
+    host: HOST, port: PORT, security: SECURITY,
+    username: nstr({ maxLength: 320, examples: ['mailer@example.com'], description: '`null`: the mail server takes mail without signing in.' }),
+    from_name: str({ minLength: 1, maxLength: 100, examples: ['Axemtra'], description: 'The sender\'s name on every email.' }),
+    from_email: str({ format: 'email', maxLength: 254, examples: ['no-reply@example.com'], description: 'The sender\'s address; the mail server must be allowed to send for it.' }),
+  };
+  const ACCOUNT_KEYS = ['host', 'port', 'security', 'username', 'from_name', 'from_email'];
+  S_.OperatorMailAccount = obj({ ...account, password: SECRET('a password') }, [...ACCOUNT_KEYS, 'password'], { description: 'A mail account of the console. The password is encrypted and never answered.' });
+  S_.OperatorEmailSettings = obj({
+    source: en(['console', 'server'], { description: 'Which account sends the product\'s email now: the one switched on here, or the server\'s own (`SMTP_URL`, `MAIL_FROM`).' }),
+    in_force: { oneOf: [S('OperatorMailAccount'), { type: 'null' }], description: 'The account switched on here; `null` while the server\'s is used.' },
+    server: obj({
+      host: nstr({ examples: ['relay.example.com:465'], description: 'The host of the server\'s own mail account; `null`: none is configured, so without one switched on here no email is sent.' }),
+      from: str({ examples: ['Axemtra <no-reply@example.com>'] }),
+    }, ['host', 'from']),
+    draft: {
+      oneOf: [obj({
+        ...account, password: SECRET('a password'),
+        last_test: { oneOf: [obj({ at: dt(), ok: bool(), error: nstr({ examples: ['The mail server did not accept the user name or the password.'], description: 'Why the test email was not sent, in plain words.' }) }, ['at', 'ok', 'error']), { type: 'null' }], description: 'The last test of this draft (`null`: not tested since it was saved).' },
+      }, [...ACCOUNT_KEYS, 'password', 'last_test']), { type: 'null' }],
+      description: 'The account saved but not switched on; nothing but test emails goes through it.',
+    },
+    can_switch_on: bool({ description: 'The draft passed its test and was not changed since.' }),
+    test_recipient: str({ format: 'email', examples: ['priya@axemtra.com'], description: 'Where a test email goes: the signed-in operator\'s own address.' }),
+    ...UPDATED,
+  }, ['source', 'in_force', 'server', 'draft', 'can_switch_on', 'test_recipient', 'updated_at', 'updated_by']);
+  S_.OperatorEmailDraft = obj({
+    ...account,
+    password: str({ minLength: 1, maxLength: 500, writeOnly: true, description: 'Left out: the stored one is kept. Needed when the host or the user name changes: a stored password only goes to the server it was entered for.' }),
+    code: CODE,
+  }, [...ACCOUNT_KEYS, 'code'], { additionalProperties: false });
+  S_.OperatorSettingsCode = obj({ code: CODE }, ['code'], { additionalProperties: false });
+
+  const emailOk = (text) => ({ 200: okResp(200, text, S('OperatorEmailSettings'), { etag: true, replay: false }) });
+  addOp('/v1/operator/settings/email', 'get', {
+    tag: 'Operator', id: 'getOperatorEmailSettings', summary: 'The mail account', hasId: false, extensions: OPERATOR,
+    description: '[ED-101, 0.8.8] The mail account in force, the draft waiting to be tested or switched on, and the server\'s own. Passwords only as "set" and their last 4 characters.',
+    problems: { 401: OP_401, 404: OP_404 }, success: emailOk('The email settings.'),
+  });
+  addOp('/v1/operator/settings/email', 'put', {
+    tag: 'Operator', id: 'saveOperatorEmailDraft', summary: 'Save a mail account as a draft', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: `[ED-101, 0.8.8] Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared.${EVERY} Audited (\`operator.settings.email_saved\`, the names of the changed fields).`,
+    body: jsonBody(S('OperatorEmailDraft'), true, { host: 'smtp.example.com', port: 587, security: 'starttls', username: 'mailer@example.com', password: 'EXAMPLE-only-password', from_name: 'Axemtra', from_email: 'no-reply@example.com', code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field, a host on a private network (`blocked-address`), a password that must be entered again, or a wrong code.' }, 429: OP_429 },
+    success: emailOk('The email settings with the new draft.'),
+  });
+  addOp('/v1/operator/settings/email/test', 'post', {
+    tag: 'Operator', id: 'testOperatorEmailDraft', summary: 'Send a test email', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: '[ED-101, 0.8.8] Sends one email through the draft to the signed-in operator\'s own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).',
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft.') },
+    success: emailOk('The email settings with the result of the test.'),
+  });
+  addOp('/v1/operator/settings/email/switch-on', 'post', {
+    tag: 'Operator', id: 'switchOnOperatorEmail', summary: 'Switch the tested mail account on', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: `[ED-101, 0.8.8] The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed.${EVERY} Audited (\`operator.settings.email_switched_on\`).`,
+    body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('There is no draft, or its test has not passed since it was saved.'), 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' }, 429: OP_429 },
+    success: emailOk('The email settings.'),
+  });
+  addOp('/v1/operator/settings/email/use-server', 'post', {
+    tag: 'Operator', id: 'useServerEmail', summary: 'Use the server\'s mail account again', ifMatch: true, idem: 'none', hasId: false, extensions: OPERATOR,
+    description: `[ED-101, 0.8.8] Email goes through the server's own account (\`SMTP_URL\`, \`MAIL_FROM\`) again. The account that was in force is kept as a draft unless another one is waiting.${EVERY} Audited (\`operator.settings.email_switched_off\`).`,
+    body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 409: NOT_READY('The server\'s account is already in use.'), 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' }, 429: OP_429 },
+    success: emailOk('The email settings.'),
+  });
+
+  // ---- Branding
+  const IMAGE_ID = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08';
+  S_.PublicImage = obj({
+    url: str({ examples: [`/v1/public/images/${IMAGE_ID}.png`], description: 'On the API\'s own origin. It changes with the image, so it may be cached for ever.' }),
+    width: int({ minimum: 1, examples: [480] }), height: int({ minimum: 1, examples: [120] }),
+  }, ['url', 'width', 'height'], { description: 'A logo or favicon set by the operator (a PNG encoded by the server).' });
+  const IMAGE = (description) => ({ oneOf: [S('PublicImage'), { type: 'null' }], description });
+  S_.OperatorBrandingSettings = obj({
+    logo: IMAGE('`null`: the product\'s own mark.'), favicon: IMAGE('`null`: the product\'s own icon.'), ...UPDATED,
+  }, ['logo', 'favicon', 'updated_at', 'updated_by']);
+  S_.OperatorImageUpload = obj({
+    content_type: en(['image/png', 'image/jpeg', 'image/webp'], { description: 'Must be what the file really is. SVG is not taken.' }),
+    data_base64: str({ minLength: 1, maxLength: 960000, contentEncoding: 'base64', description: 'The file, at most 700 KB and 16 million pixels.' }),
+    code: CODE,
+  }, ['content_type', 'data_base64', 'code'], { additionalProperties: false });
+  const KIND = { name: 'kind', in: 'path', required: true, description: 'Which image.', schema: en(['logo', 'favicon'], { examples: ['logo'] }) };
+  const brandingOk = (text) => ({ 200: okResp(200, text, S('OperatorBrandingSettings'), { etag: true, replay: false }) });
+  addOp('/v1/operator/settings/branding', 'get', {
+    tag: 'Operator', id: 'getOperatorBrandingSettings', summary: 'The logo and the favicon', hasId: false, extensions: OPERATOR,
+    description: '[ED-101, 0.8.8] The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser\'s tab.',
+    problems: { 401: OP_401, 404: OP_404 }, success: brandingOk('The branding.'),
+  });
+  addOp('/v1/operator/settings/branding/{kind}', 'put', {
+    tag: 'Operator', id: 'setOperatorBrandingImage', summary: 'Change the logo or the favicon', params: [KIND], ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: `[ED-101, 0.8.8] The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had.${EVERY} Audited (\`operator.settings.branding_updated\`).`,
+    body: jsonBody(S('OperatorImageUpload'), true, { content_type: 'image/png', data_base64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'Not a picture that can be used (`unsupported-type`, `type-mismatch`, `too-large`, `too-small`, `unreadable`), or a wrong code.' }, 429: OP_429 },
+    success: brandingOk('The branding.'),
+  });
+  addOp('/v1/operator/settings/branding/{kind}/use-default', 'post', {
+    tag: 'Operator', id: 'useDefaultBrandingImage', summary: 'Use the product\'s own logo or favicon again', params: [KIND], ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: `[ED-101, 0.8.8] Removes the uploaded image from the apps, emails and new documents.${EVERY} Audited (\`operator.settings.branding_updated\`).`,
+    body: jsonBody(S('OperatorSettingsCode'), true, { code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A wrong code.' }, 429: OP_429 },
+    success: brandingOk('The branding.'),
+  });
+
+  // ---- General
+  const SUPPORT = { format: 'email', maxLength: 254, examples: ['support@axemtra.com'] };
+  const STATE = { pattern: '^[0-9]{2}$', examples: ['27'], description: 'The GST state code: decides between CGST and SGST, or IGST.' };
+  const GSTIN = nstr({ pattern: '^[0-9]{2}[A-Z0-9]{13}$', examples: ['27ABCDE1234F1Z0'], description: 'Checked (its check character, and its state); `null`: not registered.' });
+  const LEGAL = str({ minLength: 1, maxLength: 200, examples: ['Example Software Private Limited'] });
+  const ADDRESS = str({ minLength: 1, maxLength: 400, examples: ['12 Example Road, Mumbai 400001'] });
+  S_.OperatorCompany = obj({ legal_name: LEGAL, address: ADDRESS, gstin: GSTIN, state_code: str(STATE) }, ['legal_name', 'address', 'gstin', 'state_code'], { additionalProperties: false, description: 'Our company as printed on the invoices issued from now on; an issued document never changes, and a credit note keeps the company of its invoice.' });
+  const CLIENT_ID = str({ minLength: 8, maxLength: 300, examples: ['example-client-id.apps.example.com'] });
+  const CLIENT_SECRET = str({ minLength: 8, maxLength: 500, writeOnly: true, description: 'Left out: the stored one is kept. Needed when the client ID is new or changes.' });
+  const TENANT = str({ examples: ['common'], description: '`common` (work, school and personal accounts), `organizations`, `consumers`, or the id of one directory.' });
+  const SIGNUP = en(['server', 'on', 'off'], { description: 'Public sign-up: open, closed, or as the server is set (`SIGNUP_ENABLED`).' });
+  S_.OperatorGeneralSettings = obj({
+    support_email: nstr({ ...SUPPORT, description: 'Shown in the web and phone apps and used by the emails; `null`: the server\'s.' }),
+    signup: SIGNUP,
+    company: { oneOf: [S('OperatorCompany'), { type: 'null' }], description: '`null`: the server\'s.' },
+    google: { oneOf: [obj({ client_id: CLIENT_ID, client_secret: SECRET('the client secret') }, ['client_id', 'client_secret']), { type: 'null' }], description: '"Sign in with Google"; `null`: as the server is set.' },
+    microsoft: { oneOf: [obj({ client_id: CLIENT_ID, client_secret: SECRET('the client secret'), tenant: TENANT }, ['client_id', 'client_secret', 'tenant']), { type: 'null' }], description: '"Sign in with Microsoft"; `null`: as the server is set.' },
+    server: obj({
+      support_email: str(SUPPORT), signup: bool(),
+      company: obj({ legal_name: LEGAL, address: ADDRESS, gstin: GSTIN, state_code: nstr(STATE) }, ['legal_name', 'address', 'gstin', 'state_code']),
+      google: bool({ description: 'The server has its own Google keys.' }), microsoft: bool({ description: 'The server has its own Microsoft keys.' }),
+    }, ['support_email', 'signup', 'company', 'google', 'microsoft'], { description: 'What applies where nothing is set above.' }),
+    redirect_uris: obj({
+      google: str({ format: 'uri', examples: ['https://app.example.org/auth/callback/google/'] }),
+      microsoft: str({ format: 'uri', examples: ['https://app.example.org/auth/callback/microsoft/'] }),
+    }, ['google', 'microsoft'], { description: 'To be registered with the provider, exactly as written.' }),
+    ...UPDATED,
+  }, ['support_email', 'signup', 'company', 'google', 'microsoft', 'server', 'redirect_uris', 'updated_at', 'updated_by']);
+  S_.OperatorGeneralSettingsUpdate = obj({
+    support_email: nstr(SUPPORT), signup: SIGNUP, company: { oneOf: [S('OperatorCompany'), { type: 'null' }] },
+    google: { oneOf: [obj({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET }, ['client_id'], { additionalProperties: false }), { type: 'null' }] },
+    microsoft: { oneOf: [obj({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, tenant: TENANT }, ['client_id', 'tenant'], { additionalProperties: false }), { type: 'null' }] },
+    code: CODE,
+  }, ['support_email', 'signup', 'company', 'google', 'microsoft', 'code'], { additionalProperties: false });
+  const generalOk = { 200: okResp(200, 'The general settings.', S('OperatorGeneralSettings'), { etag: true, replay: false }) };
+  addOp('/v1/operator/settings/general', 'get', {
+    tag: 'Operator', id: 'getOperatorGeneralSettings', summary: 'General settings', hasId: false, extensions: OPERATOR,
+    description: '[ED-101, 0.8.8] The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server\'s own configuration says. Client secrets only as "set" and their last 4 characters.',
+    problems: { 401: OP_401, 404: OP_404 }, success: generalOk,
+  });
+  addOp('/v1/operator/settings/general', 'put', {
+    tag: 'Operator', id: 'updateOperatorGeneralSettings', summary: 'Change the general settings', ifMatch: true, idem: 'none', conflict: false, extensions: OPERATOR,
+    description: `[ED-101, 0.8.8] Replaces the whole tab; \`null\` (\`server\` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards.${EVERY} Audited (\`operator.settings.general_updated\`, the names of the changed fields).`,
+    body: jsonBody(S('OperatorGeneralSettingsUpdate'), true, { support_email: 'support@axemtra.com', signup: 'on', company: { legal_name: 'Example Software Private Limited', address: '12 Example Road, Mumbai 400001', gstin: null, state_code: '27' }, google: null, microsoft: null, code: '123456' }),
+    problems: { 401: OP_401, 403: OP_403, 404: OP_404, 422: { codes: ['validation', 'mfa-invalid-code'], text: 'A malformed field, a GSTIN that is not valid or of another state, a client secret that must be entered again, or a wrong code.' }, 429: OP_429 },
+    success: generalOk,
+  });
+
+  S_.OperatorAuditEvent.properties.action.enum.push(
+    'operator.settings.email_saved', 'operator.settings.email_tested', 'operator.settings.email_switched_on',
+    'operator.settings.email_switched_off', 'operator.settings.branding_updated', 'operator.settings.general_updated',
+  );
+
+  // ---- what the apps read before anybody is signed in
+  S_.PublicSettings = obj({
+    support_email: str({ ...SUPPORT, description: 'Where people get help.' }),
+    logo: IMAGE('`null`: show the app\'s own mark.'), favicon: IMAGE('`null`: show the app\'s own icon.'),
+  }, ['support_email', 'logo', 'favicon'], { description: 'What the operator set for everybody to see (ED-101).' });
+  const CACHE = (value) => ({ description: `Always \`${value}\`.`, schema: str({ examples: [value] }) });
+  addOp('/v1/public/settings', 'get', {
+    tag: 'System', id: 'getPublicSettings', summary: 'The support address, logo and favicon', anon: true, noAuthError: true, hasId: false,
+    description: '[ED-101, 0.8.8] Public and read-only, no private data: what the web and phone apps show as the operator set it. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.',
+    success: { 200: okResp(200, 'The settings.', S('PublicSettings'), { replay: false }) },
+  });
+  doc.paths['/v1/public/settings'].get.responses['200'].headers['Cache-Control'] = CACHE('public, max-age=60');
+  addOp('/v1/public/images/{file}', 'get', {
+    tag: 'System', id: 'getPublicImage', summary: 'A logo or favicon', anon: true, noAuthError: true,
+    params: [
+      { name: 'file', in: 'path', required: true, description: 'The SHA-256 of the image with `.png`, as answered by `GET /v1/public/settings`.', schema: str({ pattern: '^[0-9a-f]{64}\\.png$', examples: [`${IMAGE_ID}.png`] }) },
+      { name: 'If-None-Match', in: 'header', required: false, description: 'The `ETag` of a cached copy: the answer is `304` with no body.', schema: str({ maxLength: 200 }) },
+    ],
+    description: '[ED-101, 0.8.8] Public. An image the operator set, now or earlier: the address names the content, so it never changes and may be cached for ever.',
+    problems: { 400: { codes: ['bad-request'], text: 'Not the address of an image.' }, 404: { codes: ['not-found'], text: 'There is no such image.' } },
+    success: {
+      200: { description: 'The PNG.', headers: { 'X-Request-Id': H('RequestId'), 'Cache-Control': CACHE('public, max-age=31536000, immutable'), ETag: { description: 'The image\'s id.', schema: str({ examples: [`"${IMAGE_ID}"`] }) } }, content: { 'image/png': { schema: str({ format: 'binary' }) } } },
+      304: { description: 'Not modified. No body.', headers: { 'X-Request-Id': H('RequestId') } },
+    },
+  });
+
+  doc.info.description += '\n\n## Operator settings (0.8.8)\nThe operator console sets the mail account, the logo and favicon, the support address, public sign-up, the company on the invoices and the sign-in keys (`/v1/operator/settings/...`) in place of the server\'s configuration. The apps read the public part at `GET /v1/public/settings`.';
+}
+// [OPERATOR-SETTINGS] END
+
 // [M5-API-DOCS] BEGIN OpenAPI polish (M5-API-04, ED-76): an example request and response for every operation, a curl
 // sample (`x-codeSamples`), the fix for every problem code, and the developer-docs sections of `info.description`.
 // Everything here is DERIVED from the operations above, so a new operation gets its examples without an edit:
@@ -7703,6 +7915,8 @@ S_.Me.required.push('mfa_policy');
     'payment-location-mismatch': 'Set India as the billing country in Billing details (Settings > Plan and billing) and pay again: in rupees, with GST. The refused payment was refunded in full.',
     'payment-provider-error': 'Try again in a minute. If it keeps failing, the payment provider may be down (for Razorpay: status.razorpay.com) or its keys in the operator console are wrong (an operator tests the connection).',
     'provider-in-use': 'Disable the provider instead (Actions > Disable): it then takes no new checkout. Remove it once no subscription, saved payment method or pending payment uses it.',
+    // [OPERATOR-SETTINGS] ED-101
+    'settings-not-ready': 'Follow the order in the operator console: save the mail account, send a test email, then switch it on. A change after the test needs a new test.',
     'provider-not-available': 'Add a Razorpay, Cashfree or PayU provider; Stripe follows in phase 2.',
     'signup-disabled': "Ask us (or the server's administrator) to create the organisation for you, or try again when sign-up is open.",
     // [ED-98]

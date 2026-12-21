@@ -5,6 +5,7 @@ import { ENTITLEMENT_SOURCE, type EntitlementSource } from '../control-plane/ind
 import { recipientRegional } from '../languages/index.js';
 import { type OutboxDelivery, OutboxSubscribers } from '../outbox/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import type { Tx } from '../tenancy/index.js';
 import { getVersionInfo } from '../version.js';
 import { supportRoles } from './support-person.js';
@@ -45,6 +46,11 @@ export class SupportRequestMailer implements OnModuleInit {
     @Inject(MAIL_SENDER) private readonly mail: MailSender,
     @Inject(ENTITLEMENT_SOURCE) private readonly plans: EntitlementSource,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    // constructed by hand (tests): the server's own address
+    @Inject(ServiceSettings)
+    private readonly settings: Pick<ServiceSettings, 'supportEmail'> = {
+      supportEmail: config.SUPPORT_EMAIL,
+    },
   ) {}
 
   onModuleInit(): void {
@@ -79,7 +85,7 @@ export class SupportRequestMailer implements OnModuleInit {
       .join(' ');
 
     await this.mail.send({
-      to: this.config.SUPPORT_EMAIL,
+      to: this.settings.supportEmail,
       template: 'support.request',
       data: {
         reference: r.reference,

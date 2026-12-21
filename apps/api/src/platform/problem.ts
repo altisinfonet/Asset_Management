@@ -73,6 +73,7 @@ export const PROBLEM_CATALOG = {
   'federated-provider-error': { status: 502, title: 'Sign-in provider not reachable' },
   // Payment providers of the operator console (ED-85): one still in use cannot be removed; a kind not built yet
   'provider-in-use': { status: 409, title: 'Payment provider in use' },
+  'settings-not-ready': { status: 409, title: 'Settings not ready' },
   'provider-not-available': { status: 422, title: 'Payment provider not available yet' },
   'signup-disabled': { status: 403, title: 'Sign-up is closed' },
   // ED-98: a sign-up with Google or Microsoft needs an email the provider verified

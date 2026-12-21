@@ -7,6 +7,7 @@ import type { AppConfig } from '../config/env.js';
 import { ControlPlaneService, TenantInactiveError } from '../control-plane/index.js';
 import { hashToken, IdentityDb, IdentityLookupService } from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { loadGrants, loadMfaPolicy, mfaRequired, tenantSlugFromHost } from './access-data.js';
 import { type AuthContext, clientInfo } from './auth-context.js';
@@ -49,6 +50,7 @@ export class AuthenticationService {
     private readonly securityLog: SecurityLogService,
     private readonly mobileTokens: MobileTokenService,
     private readonly supportSessions: SupportSessionService,
+    private readonly settings: ServiceSettings,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
     this.invalidCredentials = new InvalidCredentialLimiter(
@@ -136,7 +138,7 @@ export class AuthenticationService {
       user: {
         id: user.id,
         // Review 2026-12-16 (M3): an organisation sees the operator's name and the team's support address only.
-        email: this.config.SUPPORT_EMAIL,
+        email: this.settings.supportEmail,
         displayName: `${found.operatorName} (support)`,
         status: user.status,
         locale: user.locale,

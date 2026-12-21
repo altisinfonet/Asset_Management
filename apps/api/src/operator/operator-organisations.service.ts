@@ -29,6 +29,7 @@ import {
 } from '../platform/index.js';
 import type { GuideStatus } from '../onboarding/index.js';
 import { MAIL_SENDER, type MailSender } from '../ports/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import {
   afterTenantCommit,
   asBytes,
@@ -169,6 +170,7 @@ export class OperatorOrganisationsService {
     // M6-TOPS-02 (ED-94): the cancellation mail to the Administrators (a control-plane mail: the organisation's own
     // mail queue is not served while it is inactive)
     private readonly cpMailer: ControlPlaneMailer,
+    private readonly settings: ServiceSettings,
   ) {}
 
   // ------------------------------------------------------------------------------------- reads
@@ -876,7 +878,7 @@ export class OperatorOrganisationsService {
     );
     try {
       await mailLifecycleNotice(
-        { tenancy: this.tenancy, mailer: this.cpMailer, supportEmail: this.config.SUPPORT_EMAIL },
+        { tenancy: this.tenancy, mailer: this.cpMailer, supportEmail: this.settings.supportEmail },
         tenantId,
         'cancelled',
         { cancelledAt, purgeAfter },

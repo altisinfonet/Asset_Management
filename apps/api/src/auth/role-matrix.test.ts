@@ -88,6 +88,9 @@ describe('contract coverage', () => {
         'listLanguages',
         // 0.8.1: the public price list the website reads (the operator's list prices, no private data)
         'getPublicPrices',
+        // 0.8.8 (ED-101): the support address, logo and favicon the operator set
+        'getPublicSettings',
+        'getPublicImage',
         'checkoutSignup',
         // ED-98: Sign in with Google / Microsoft (the sealed flow cookie, the provider's code or the sealed ticket is
         // the credential)
@@ -180,6 +183,17 @@ describe('role x operation matrix', () => {
         'removeOperatorPaymentProvider',
         'testOperatorPaymentProvider',
         'updateOperatorLanguage',
+        // ED-101: Settings
+        'getOperatorEmailSettings',
+        'saveOperatorEmailDraft',
+        'testOperatorEmailDraft',
+        'switchOnOperatorEmail',
+        'useServerEmail',
+        'getOperatorBrandingSettings',
+        'setOperatorBrandingImage',
+        'useDefaultBrandingImage',
+        'getOperatorGeneralSettings',
+        'updateOperatorGeneralSettings',
         'enableOperatorPaymentProvider',
         'disableOperatorPaymentProvider',
         'getOperatorPaymentRouting',

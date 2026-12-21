@@ -2,6 +2,7 @@
 // customer-supplied URL (the Snipe-IT importer; webhooks, M5-HOOK-02).
 export { OutboundPolicy, isPrivateAddress, unmapped } from './ssrf.js';
 export {
+  guardedLookup,
   OutboundError,
   outboundRequest,
   parseOutboundUrl,

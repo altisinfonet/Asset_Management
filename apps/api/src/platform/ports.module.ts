@@ -14,12 +14,15 @@ import { JobHandlerRegistry, JobsModule, JobsRuntime } from '../jobs/index.js';
 import {
   type MailTransport,
   QueuedMailSender,
+  ServiceMailTransport,
   SmtpMailTransport,
   UnconfiguredMailTransport,
   registerMailJob,
 } from '../mail/index.js';
+import { OutboundPolicy } from '../outbound/index.js';
 import { OutboxSubscribers, PgOutboxPublisher } from '../outbox/index.js';
 import { createVirusScanner } from '../scanner/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { createStorageAdapter } from '../storage/index.js';
 import {
   AUDIT_WRITER,
@@ -80,9 +83,16 @@ export const MAIL_TRANSPORT = Symbol('MAIL_TRANSPORT');
     },
     {
       provide: MAIL_TRANSPORT,
-      inject: [APP_CONFIG],
-      useFactory: (config: AppConfig): MailTransport =>
-        config.SMTP_URL ? new SmtpMailTransport(config.SMTP_URL) : new UnconfiguredMailTransport(),
+      inject: [APP_CONFIG, ServiceSettings],
+      // ED-101: the operator console's account when one is switched on, else the server's
+      useFactory: (config: AppConfig, settings: ServiceSettings): MailTransport =>
+        new ServiceMailTransport(
+          settings,
+          config.SMTP_URL
+            ? new SmtpMailTransport(config.SMTP_URL)
+            : new UnconfiguredMailTransport(),
+          new OutboundPolicy(config.OUTBOUND_PRIVATE_ALLOWLIST),
+        ),
     },
     {
       provide: MAIL_SENDER,

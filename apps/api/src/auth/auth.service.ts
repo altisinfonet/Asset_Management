@@ -3,7 +3,7 @@ import { effectiveTimeZone } from '@assettracker/schemas';
 import { APP_CONFIG } from '../config/config.module.js';
 import { ControlPlaneService } from '../control-plane/index.js';
 import { availableLanguages, regionalOf } from '../languages/index.js';
-import { type AppConfig, signupEnabled } from '../config/env.js';
+import type { AppConfig } from '../config/env.js';
 import {
   IdentityDb,
   IdentityLookupService,
@@ -13,6 +13,7 @@ import {
 } from '../identity/index.js';
 import { ApiProblem, problem } from '../platform/index.js';
 import { AUDIT_WRITER, type AuditWriter } from '../ports/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { asBytes, TenancyService, type Tx } from '../tenancy/index.js';
 import {
   loadGrants,
@@ -114,6 +115,7 @@ export class AuthService {
     private readonly controlPlane: ControlPlaneService,
     private readonly signupResume: SignupResumeHook,
     private readonly supportSessions: SupportSessionService,
+    private readonly settings: ServiceSettings,
     private readonly newDevice: NewDeviceService,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -401,7 +403,7 @@ export class AuthService {
     eligible: boolean,
   ): Promise<{ id: string; verified: boolean } | null> {
     const row =
-      eligible && signupEnabled(this.config)
+      eligible && this.settings.signupEnabled
         ? await this.identityDb.tx((itx) =>
             itx.signup_request.findFirst({
               where: {
@@ -845,7 +847,7 @@ export class AuthService {
               session_id: auth.support.sessionId,
               operator_name: auth.support.operatorName,
               // Review 2026-12-16 (M3): the team's support address, never the operator's own (kept for the audit only).
-              operator_email: this.config.SUPPORT_EMAIL,
+              operator_email: this.settings.supportEmail,
               organisation_name: tenant.name,
               level: auth.support.level,
               reason: auth.support.reason,

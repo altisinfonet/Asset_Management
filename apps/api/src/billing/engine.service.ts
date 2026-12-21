@@ -842,11 +842,7 @@ export class BillingEngine {
     customer: { country: string | null; stateCode: string | null },
     payment: { currency: string; international?: boolean | null },
   ) {
-    const supply = supplyForPayment(
-      customer,
-      this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
-      payment,
-    );
+    const supply = supplyForPayment(customer, this.invoices.supplier().state_code, payment);
     const tax = taxOn(price, this.config.BILLING_GST_RATE_BP, supply.supplyType);
     return { taxable: price, tax, total: price + tax };
   }
@@ -865,7 +861,7 @@ export class BillingEngine {
   ): { taxable: number; tax: number } {
     const supply = supplyForPayment(
       { country: profile?.country ?? null, stateCode: profile?.state_code ?? null },
-      this.config.BILLING_SUPPLIER_STATE_CODE ?? null,
+      this.invoices.supplier().state_code,
       // charged as domestic: the GST is inside it whatever the card (a foreign card gets it back with a credit note)
       { currency, international: currency === 'INR' ? null : international },
     );

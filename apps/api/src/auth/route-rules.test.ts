@@ -216,8 +216,8 @@ describe('route access rules', async () => {
     // audit log (0.6.7: its CSV export and the operator accounts for its filter), and the Support requests page
     // (ED-83 follow-up), and the 10 of the payment providers and the routing rules (ED-85), and the refund of a
     // payment (0.7.2), the 3 of the price list (ED-88) and the 2 of the languages (ED-87), the 3 of cancelling an
-    // organisation and the legal hold (ED-94), and an organisation's usage (ED-96)
-    expect(operator.length).toBe(41);
+    // organisation and the legal hold (ED-94), an organisation's usage (ED-96), and the 10 of Settings (ED-101)
+    expect(operator.length).toBe(51);
     const missing = operator
       .filter((o) => !implemented.has(`${o.method} ${o.path}`))
       .map((o) => `${o.method.toUpperCase()} ${o.path} (${o.operationId})`);

@@ -34,7 +34,14 @@ import { TenancyService, tenantToday } from '../tenancy/index.js';
 import { lastFour, runContractCheck, sealSecrets } from '../billing/index.js';
 import { uuidv7 } from '../ids/uuidv7.js';
 import { readSecret } from '../crypto/index.js';
-import { renderTemplate, SmtpMailTransport } from '../mail/index.js';
+import {
+  renderTemplate,
+  ServiceMailTransport,
+  SmtpMailTransport,
+  UnconfiguredMailTransport,
+} from '../mail/index.js';
+import { OutboundPolicy } from '../outbound/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import {
   DEFAULT_REVIEW_SLUG,
   ensureReviewTenant,
@@ -664,12 +671,20 @@ ${USAGE}`);
         poolMax: 1,
         applicationName: 'assettracker-cli',
       });
-      const transport = config.SMTP_URL ? new SmtpMailTransport(config.SMTP_URL) : null;
+      // ED-101: the mail account of the operator console when one is switched on, as the scheduler's own run uses
+      const settings = new ServiceSettings(config, createStandaloneSecretBox(config), db, db);
+      await settings.refresh();
+      const transport = new ServiceMailTransport(
+        settings,
+        config.SMTP_URL ? new SmtpMailTransport(config.SMTP_URL) : new UnconfiguredMailTransport(),
+        new OutboundPolicy(config.OUTBOUND_PRIVATE_ALLOWLIST),
+      );
+      const mailOn = transport.verify !== undefined;
       try {
         const result = await runContractCheck({
           db,
           mail: async (to, mail) => {
-            if (!transport) return false;
+            if (!mailOn) return false;
             const rendered = renderTemplate('notification.message', undefined, { ...mail });
             await transport.deliver({
               from: config.MAIL_FROM,
@@ -685,10 +700,14 @@ ${USAGE}`);
           consoleUrl: `${config.WEB_BASE_URL.replace(/\/+$/, '')}/operator`,
         });
         console.log(`contract check: ${result.reminded} reminded, ${result.lapsed} lapsed`);
-        if (!transport) console.log('(no SMTP_URL: no mail was sent)');
+        if (!mailOn) {
+          console.log(
+            '(no SMTP_URL and no mail account in the operator console: no mail was sent)',
+          );
+        }
         return 0;
       } finally {
-        transport?.close();
+        transport.close();
         await db.onModuleDestroy();
       }
     }

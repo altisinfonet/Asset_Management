@@ -1684,6 +1684,69 @@
           "response": []
         },
         {
+          "id": "4689ee9f-452c-481e-ac1f-2952cf0f5714",
+          "name": "A logo or favicon",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "If-None-Match",
+                "value": "",
+                "description": "The `ETag` of a cached copy: the answer is `304` with no body.",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/public/images/:file",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "public",
+                "images",
+                ":file"
+              ],
+              "variable": [
+                {
+                  "key": "file",
+                  "value": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.png",
+                  "description": "The SHA-256 of the image with `.png`, as answered by `GET /v1/public/settings`."
+                }
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Public. An image the operator set, now or earlier: the address names the content, so it never changes and may be cached for ever.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "6cdc1020-21ab-4fed-a42b-ad7dc092193a",
+          "name": "The support address, logo and favicon",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/public/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "public",
+                "settings"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Public and read-only, no private data: what the web and phone apps show as the operator set it. An app keeps the last answer (offline too) and falls back to its built-in support address and mark. Cached for a minute.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "id": "5699d2fc-b0f0-47f0-a818-33b8fae56c59",
           "name": "Build version",
           "request": {
@@ -13975,6 +14038,431 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"prices\": {\n    \"starter\": {\n      \"monthly\": 1900,\n      \"yearly\": 19000\n    },\n    \"pro\": {\n      \"monthly\": 5900,\n      \"yearly\": 59000\n    }\n  },\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "29544b3a-3607-4f44-a167-54fb99bcc334",
+          "name": "The logo and the favicon",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/branding",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "branding"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] The images customers see: the logo on the sign-in pages, in the side panel, on emails and on invoices and credit notes issued from now on; the favicon in the browser's tab.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "b9518c35-a113-4da2-a9b6-d70212898a8e",
+          "name": "Change the logo or the favicon",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/branding/:kind",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "branding",
+                ":kind"
+              ],
+              "variable": [
+                {
+                  "key": "kind",
+                  "value": "logo",
+                  "description": "Which image."
+                }
+              ]
+            },
+            "description": "[ED-101, 0.8.8] The picture is checked (its real type, its size), decoded and encoded again as a PNG: a logo fits into 480 by 160 pixels, a favicon becomes 96 by 96. Documents already issued keep the logo they had. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content_type\": \"image/png\",\n  \"data_base64\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "487cb05c-3417-476e-aa6e-0935084780ef",
+          "name": "Use the product's own logo or favicon again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/branding/:kind/use-default",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "branding",
+                ":kind",
+                "use-default"
+              ],
+              "variable": [
+                {
+                  "key": "kind",
+                  "value": "logo",
+                  "description": "Which image."
+                }
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Removes the uploaded image from the apps, emails and new documents. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.branding_updated`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "7c68d27c-77f6-476b-aa63-76490124bc5f",
+          "name": "The mail account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "email"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] The mail account in force, the draft waiting to be tested or switched on, and the server's own. Passwords only as \"set\" and their last 4 characters.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "b17063fa-94ae-41da-adc0-d0962fab1e1d",
+          "name": "Save a mail account as a draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "email"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Saves the account as a draft: nothing is sent through it until a test email passed and it is switched on. Any earlier test result is cleared. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_saved`, the names of the changed fields).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"host\": \"smtp.example.com\",\n  \"port\": 587,\n  \"security\": \"starttls\",\n  \"username\": \"mailer@example.com\",\n  \"password\": \"EXAMPLE-only-password\",\n  \"from_name\": \"Axemtra\",\n  \"from_email\": \"no-reply@example.com\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "36e4400c-d65a-4846-a4d4-de4250253715",
+          "name": "Switch the tested mail account on",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/email/switch-on",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "email",
+                "switch-on"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] The draft becomes the account of every outgoing email, within a minute in every process; mail already waiting in the queue goes through it too. Only a draft whose test passed. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_on`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "5179cbce-f666-4d4b-ae62-0ff75bedee41",
+          "name": "Send a test email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/email/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "email",
+                "test"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Sends one email through the draft to the signed-in operator's own address and stores the result (`draft.last_test`): `200` also when it was not sent, with the reason in plain words. No code is asked: it changes no setting. Audited (`operator.settings.email_tested`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "6d0a090b-17be-4f0a-a030-9a394fa23286",
+          "name": "Use the server's mail account again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/email/use-server",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "email",
+                "use-server"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Email goes through the server's own account (`SMTP_URL`, `MAIL_FROM`) again. The account that was in force is kept as a draft unless another one is waiting. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.email_switched_off`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "f0583874-10cc-4eac-afb3-dce921aca82e",
+          "name": "General settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/general",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "general"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] The support address, public sign-up, the company on the invoices and the keys of Google and Microsoft sign-in, with what the server's own configuration says. Client secrets only as \"set\" and their last 4 characters.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "id": "06126d59-1d39-4848-a7ee-e8a4a9d442b3",
+          "name": "Change the general settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-Token",
+                "value": "{{csrfToken}}",
+                "description": "Browser sessions only."
+              },
+              {
+                "key": "If-Match",
+                "value": "{{etag}}",
+                "description": "ETag of the version being modified. `428` if absent, `412` if stale."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/operator/settings/general",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "operator",
+                "settings",
+                "general"
+              ]
+            },
+            "description": "[ED-101, 0.8.8] Replaces the whole tab; `null` (`server` for the sign-up) leaves the server's own value in force. Applies within a minute in every process. The company applies to documents issued afterwards. Needs `If-Match` and the operator's authenticator code again (a wrong code counts like a failed sign-in). Audited (`operator.settings.general_updated`, the names of the changed fields).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"support_email\": \"support@axemtra.com\",\n  \"signup\": \"on\",\n  \"company\": {\n    \"legal_name\": \"Example Software Private Limited\",\n    \"address\": \"12 Example Road, Mumbai 400001\",\n    \"gstin\": null,\n    \"state_code\": \"27\"\n  },\n  \"google\": null,\n  \"microsoft\": null,\n  \"code\": \"123456\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

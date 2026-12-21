@@ -5,6 +5,7 @@ import type { AppConfig } from '../config/env.js';
 import { JobHandlerRegistry } from '../jobs/index.js';
 import { observeOrganisationLifecycle } from '../observability/index.js';
 import { createStorageAdapter } from '../storage/index.js';
+import { ServiceSettings } from '../service-settings/index.js';
 import { TenancyService } from '../tenancy/index.js';
 import { ORGANISATION_LIFECYCLE_JOB, runOrganisationLifecycle } from './lifecycle-job.js';
 import { mailLifecycleNotice } from './lifecycle-mail.js';
@@ -25,6 +26,7 @@ export class OrganisationLifecycleModule implements OnModuleInit, OnModuleDestro
     private readonly mailer: ControlPlaneMailer,
     private readonly tenancy: TenancyService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: ServiceSettings,
   ) {}
 
   onModuleInit(): void {
@@ -45,7 +47,11 @@ export class OrganisationLifecycleModule implements OnModuleInit, OnModuleDestro
         noticeDays: this.config.ORGANISATION_PURGE_NOTICE_DAYS,
         notify: (tenantId, at) =>
           mailLifecycleNotice(
-            { tenancy: this.tenancy, mailer: this.mailer, supportEmail: this.config.SUPPORT_EMAIL },
+            {
+              tenancy: this.tenancy,
+              mailer: this.mailer,
+              supportEmail: this.settings.supportEmail,
+            },
             tenantId,
             'purge_soon',
             at,

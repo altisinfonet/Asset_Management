@@ -25,6 +25,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
+import { noindexHeaders } from '../../../scripts/lib/noindex.mjs';
 import { createServiceBranding } from '../../../scripts/lib/service-branding.mjs';
 import {
   DOCS_HSTS,
@@ -69,12 +70,16 @@ const plain = {
  * @param {{
  *   root: string,
  *   cspReportLog?: string,
+ *   noindex?: string,
  *   branding?: ReturnType<typeof createServiceBranding>,
- * }} options  cspReportLog: test runs only (see --csp-report)
+ * }} options  cspReportLog: test runs only (see --csp-report); noindex: `true` = every answer tells search engines not to
+ *   list it (scripts/lib/noindex.mjs)
  */
-export function createStaticServer({ root, cspReportLog, branding }) {
+export function createStaticServer({ root, cspReportLog, branding, noindex }) {
   const absRoot = path.resolve(root);
+  const robots = Object.entries(noindexHeaders(noindex));
   const server = createServer(async (req, res) => {
+    for (const [name, value] of robots) res.setHeader(name, value);
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (cspReportLog && url.pathname === CSP_REPORT_PATH && req.method === 'POST') {
@@ -164,7 +169,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     refreshMs:
       Number(args.find((a) => a.startsWith('--branding-refresh-ms='))?.slice(22)) || 60_000,
   });
-  const server = createStaticServer({ root, cspReportLog, branding });
+  const server = createStaticServer({
+    root,
+    cspReportLog,
+    branding,
+    noindex: process.env.SEARCH_NOINDEX,
+  });
   server.listen(port, () => {
     // --port=0 (tests): the free port the system chose
     const { port: chosen } = /** @type {import('node:net').AddressInfo} */ (server.address());

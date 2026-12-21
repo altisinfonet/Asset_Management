@@ -39,6 +39,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CSP_REPORT_PATH, pageCsp, takeCspReport } from '../../../scripts/lib/export-csp.mjs';
+import { noindexHeaders } from '../../../scripts/lib/noindex.mjs';
 import {
   EDGE_HSTS,
   EDGE_SECURITY_HEADERS,
@@ -95,7 +96,8 @@ async function isFile(p) {
  *   apiOrigins?: readonly string[],
  *   errorOrigins?: readonly string[],
  *   cspReportLog?: string,
- * }} options
+ *   noindex?: string,
+ * }} options  noindex: `true` = every answer tells search engines not to list it (scripts/lib/noindex.mjs)
  */
 export function createStaticServer({
   root,
@@ -106,11 +108,14 @@ export function createStaticServer({
   apiOrigins = [],
   errorOrigins = [],
   cspReportLog,
+  noindex,
 }) {
   const absRoot = path.resolve(root);
   const upstream = proxy ? new URL(proxy) : undefined;
+  const robots = Object.entries(noindexHeaders(noindex));
 
   return createServer(async (req, res) => {
+    for (const [name, value] of robots) res.setHeader(name, value);
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (upstream && (url.pathname === '/v1' || url.pathname.startsWith('/v1/'))) {
@@ -314,6 +319,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     apiOrigins,
     errorOrigins,
     cspReportLog,
+    noindex: process.env.SEARCH_NOINDEX,
   });
   server.listen(port, () => {
     console.log(

@@ -7,7 +7,7 @@ import { expect, settled, test } from './fixtures';
 
 /**
  * The operator console's Settings (ED-101): a mail account is saved, tested and switched on; the logo, the tab icon
- * and the support address reach the pages customers see, and the console keeps its own mark; 360 px, light and dark,
+ * and the support address reach the pages customers see, and the console keeps its own logo; 360 px, light and dark,
  * axe. With `OPERATOR_SETTINGS_SHOTS=<dir>` it also saves screenshots.
  */
 test.use({ session: 'none' });
@@ -119,7 +119,7 @@ test('email: save, test, switch on, and back to the server', async ({ page }) =>
   await expect(page.getByText("The server's own mail settings")).toBeVisible();
 });
 
-test('branding and support address: customers see them, the console keeps its own mark', async ({
+test('branding and support address: customers see them, the console shows the tab icon and keeps its own logo', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -127,7 +127,14 @@ test('branding and support address: customers see them, the console keeps its ow
   await upload(page, 'logo', png(360, 100));
   await upload(page, 'favicon', png(96, 96));
   await shot(page, 'branding-desktop');
-  await expect(page.locator('head link[rel="icon"][data-service-favicon]')).toHaveCount(0);
+  // the console's own tab shows it at once, and after a reload
+  const tabIcon = page.locator('head link[rel="icon"]');
+  await expect(tabIcon).toHaveAttribute('href', /^\/v1\/public\/images\/[0-9a-f]{64}\.png$/);
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Use the default: Browser tab icon' }),
+  ).toBeVisible();
+  await expect(tabIcon).toHaveAttribute('data-service-favicon', '');
 
   await page.getByRole('tab', { name: 'General' }).click();
   await expect(page).toHaveURL(/tab=general/);
@@ -168,6 +175,10 @@ test('branding and support address: customers see them, the console keeps its ow
   await expect(page.getByTestId('service-logo')).toHaveCount(0);
   await page.getByRole('button', { name: 'Use the default: Logo' }).click();
   await confirm(page, 'Use the default');
+  await page.getByRole('button', { name: 'Use the default: Browser tab icon' }).click();
+  await confirm(page, 'Use the default');
+  await expect(page.locator('head link[data-service-favicon]')).toHaveCount(0);
+  await expect(page.locator('head link[rel="icon"]').first()).toHaveAttribute('href', /icon/);
   await page.goto('/login');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByTestId('service-logo')).toHaveCount(0);

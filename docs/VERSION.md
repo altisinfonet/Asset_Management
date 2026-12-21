@@ -50,6 +50,11 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 - The browser tab icon the operator sets stays after a reload; before, the product's icon came back (AUDIT B.141).
 
+**Changed**
+
+- The operator console shows the operator's browser tab icon too, at once after saving; its logo stays ours (founder
+  2026-12-21, AUDIT B.142).
+
 ## 0.8.8 - 2026-12-21 - Renewals run on the server, Settings in the operator console, its side panel, the name of the developer library
 
 ### Fixed

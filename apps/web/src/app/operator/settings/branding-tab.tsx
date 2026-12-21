@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/cn';
+import { useShowBranding } from '@/lib/public-settings';
 import {
   operatorSettingsApi,
   type BrandingSettings,
@@ -31,6 +32,7 @@ export function BrandingTab() {
   const { tab, setTab, failed, reload, sessionEnded } = useSettingsTab(
     operatorSettingsApi.branding,
   );
+  const showBranding = useShowBranding();
   const [action, setAction] = useState<CodeAction | null>(null);
   const [refused, setRefused] = useState<string>();
   if (!tab) return <TabPlaceholder failed={failed} reload={reload} />;
@@ -45,7 +47,11 @@ export function BrandingTab() {
         setAction(next);
       }}
       refused={refused}
-      onChanged={setTab}
+      onChanged={(next) => {
+        setTab(next);
+        // this browser's tab shows the new icon at once
+        showBranding(next.settings);
+      }}
     />
   );
   return (

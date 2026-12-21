@@ -76,12 +76,13 @@ export const operatorSettingsMessages = {
     },
     branding: {
       description:
-        'Customers see the logo on the sign-in pages, in the side panel, in emails and on new invoices and credit notes. Documents that are already issued do not change. This console keeps its own mark.',
+        'Customers see the logo on the sign-in pages, in the side panel, in emails and on new invoices and credit notes. Documents that are already issued do not change. This console keeps its own logo.',
       logo: 'Logo',
       logoHint:
         'PNG, JPEG or WebP, up to 700 KB. The product name stays next to it. It must be easy to see on light and on dark.',
       favicon: 'Browser tab icon',
-      faviconHint: 'PNG, JPEG or WebP, up to 700 KB. A square image works best.',
+      faviconHint:
+        'PNG, JPEG or WebP, up to 700 KB. A square image works best. It shows on every page of the web app and in this console.',
       light: 'On light',
       dark: 'On dark',
       previewOf: 'Preview: {name}',

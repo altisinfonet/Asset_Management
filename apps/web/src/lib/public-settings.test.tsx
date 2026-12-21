@@ -94,13 +94,13 @@ describe('the public settings (ED-101)', () => {
     expect(screen.getAllByTestId('service-logo')).toHaveLength(1);
   });
 
-  it('the operator console keeps the mark and the tab icon of the product', async () => {
+  it('the operator console keeps the mark of the product and shows the tab icon the operator set', async () => {
     window.history.pushState({}, '', '/operator/login');
     answer({ support_email: 'help@acme.example', logo: WIDE, favicon: ICON });
     show(true);
     await waitFor(() => expect(address()).toBe('help@acme.example'));
     expect(screen.getAllByTestId('service-logo')).toHaveLength(1);
-    expect(icons()).toEqual(['/favicon.ico']);
+    expect(icons()).toEqual([ICON.url]);
   });
 
   it("without an answer: the product's own address and mark", async () => {

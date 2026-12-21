@@ -4968,11 +4968,11 @@
       "testFirst": "Sie können das Konto einschalten, sobald eine Test-E-Mail darüber gesendet wurde."
     },
     "branding": {
-      "description": "Kunden sehen das Logo auf den Anmeldeseiten, in der Seitenleiste, in E-Mails sowie auf neuen Rechnungen und Gutschriften. Bereits ausgestellte Dokumente ändern sich nicht. Diese Konsole behält ihr eigenes Zeichen.",
+      "description": "Kunden sehen das Logo auf den Anmeldeseiten, in der Seitenleiste, in E-Mails sowie auf neuen Rechnungen und Gutschriften. Bereits ausgestellte Dokumente ändern sich nicht. Diese Konsole behält ihr eigenes Logo.",
       "logo": "Logo",
       "logoHint": "PNG, JPEG oder WebP, bis 700 KB. Der Produktname bleibt daneben stehen. Es muss auf hellem und auf dunklem Grund gut zu sehen sein.",
       "favicon": "Symbol im Browser-Tab",
-      "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten.",
+      "faviconHint": "PNG, JPEG oder WebP, bis 700 KB. Ein quadratisches Bild eignet sich am besten. Es erscheint auf jeder Seite der Web-App und in dieser Konsole.",
       "light": "Auf hellem Grund",
       "dark": "Auf dunklem Grund",
       "previewOf": "Vorschau: {name}",

@@ -2,10 +2,8 @@
 
 import type { components } from '@axemtra/api-client';
 import { SUPPORT_EMAIL } from '@assettracker/schemas';
-import { usePathname } from 'next/navigation';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getApi } from '@/lib/api';
-import { routes } from '@/lib/routes';
 
 /**
  * What the operator set for everybody in Settings (ED-101): the support address, the logo and the favicon, read from
@@ -54,7 +52,20 @@ function stored(): PublicSettings | null {
   }
 }
 
+function keep(settings: PublicSettings): void {
+  try {
+    window.localStorage.setItem(PUBLIC_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // blocked storage: the next visit asks the server
+  }
+}
+
 const Context = createContext<PublicSettings>(DEFAULTS);
+
+type Branding = Pick<PublicSettings, 'logo' | 'favicon'>;
+const ShowBranding = createContext<(branding: Branding) => void>(() => undefined);
+/** For the operator console: shows the logo and the tab icon just saved in this browser at once. */
+export const useShowBranding = () => useContext(ShowBranding);
 
 export const usePublicSettings = (): PublicSettings => useContext(Context);
 /** The address people write to for help: the operator's, else the product's. */
@@ -62,6 +73,13 @@ export const useSupportEmail = (): string => usePublicSettings().support_email;
 
 export function PublicSettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<PublicSettings>(DEFAULTS);
+  const showBranding = useCallback(({ logo, favicon }: Branding) => {
+    setSettings((now) => {
+      const next = { ...now, logo: imageOf(logo), favicon: imageOf(favicon) };
+      keep(next);
+      return next;
+    });
+  }, []);
   useEffect(() => {
     const copy = stored();
     // read after mount: the static export renders without a window
@@ -72,13 +90,16 @@ export function PublicSettingsProvider({ children }: { children: ReactNode }) {
     const ask = async () => {
       askedAt = Date.now();
       try {
-        const { data } = await getApi().http.GET('/v1/public/settings', {});
+        const { data } = await getApi().http.GET('/v1/public/settings', {
+          // never the browser's copy of up to a minute ago: a reload right after a change shows the change
+          cache: 'no-cache',
+        });
         const next = publicSettingsOf(data);
         if (gone || !next) return;
         setSettings(next);
-        window.localStorage.setItem(PUBLIC_SETTINGS_KEY, JSON.stringify(next));
+        keep(next);
       } catch {
-        // offline, an older server or blocked storage: what is shown stays
+        // offline or an older server: what is shown stays
       }
     };
     void ask();
@@ -94,7 +115,7 @@ export function PublicSettingsProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={settings}>
       <Favicon url={settings.favicon?.url ?? null} />
-      {children}
+      <ShowBranding.Provider value={showBranding}>{children}</ShowBranding.Provider>
     </Context.Provider>
   );
 }
@@ -102,16 +123,13 @@ export function PublicSettingsProvider({ children }: { children: ReactNode }) {
 const ours = () => document.head.querySelector<HTMLLinkElement>('link[data-service-favicon]');
 
 /**
- * The operator's favicon in place of the product's (the tab icon of the operator console itself stays the product's).
+ * The operator's favicon in place of the product's, on every page, the operator console too (founder 2026-12-21).
  * The product's links are switched off, not removed: they belong to the framework, which may put them back on a
  * navigation, so the head is watched while the operator's icon is shown. The browser takes the icons when a link is
  * added and does not look again when one is switched off (Chrome), so ours is then added anew, as the last one
  * (AUDIT B.141: after a reload the tab went back to the product's icon).
  */
-function Favicon({ url }: { url: string | null }) {
-  const pathname = usePathname();
-  const inConsole = pathname === routes.operator || pathname?.startsWith(`${routes.operator}/`);
-  const shown = inConsole ? null : url;
+function Favicon({ url: shown }: { url: string | null }) {
   useEffect(() => {
     if (!shown) return;
     const apply = () => {

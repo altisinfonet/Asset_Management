@@ -4,7 +4,7 @@ What changed, release by release. Newest first. Format follows [Keep a Changelog
 each release lists **Added**, **Changed**, **Fixed** and **Security**. For what each feature does see
 [FEATURES.md](FEATURES.md); for how it was verified see [AUDIT.md](AUDIT.md); for the API see [API.md](API.md).
 
-**Current version: 0.8.7** (the product name Axemtra with the domain axemtra.com and the store id `com.axemtra.app`, Sign in with Google and Microsoft (off until registered), Stripe for customers outside India, the Terms for a sign-up from before 0.8.5, the Usage chart labels, one R2 bucket). Tag `v0.8.7`; see the entry below for the commit.
+**Current version: 0.8.8** (automatic renewals and the refund of unfinished sign-ups run on the scheduler, Settings in the operator console (Email, Branding, General), its side panel, the developer library named `@axemtra/api-client`). Tag `v0.8.8`; see the entry below for the commit.
 
 ## Versioning scheme
 
@@ -44,7 +44,7 @@ that set the versions (the release content itself is `2d9a14b` plus that commit)
 
 ---
 
-## Unreleased (in 0.8.8)
+## 0.8.8 - 2026-12-21 - Renewals run on the server, Settings in the operator console, its side panel, the name of the developer library
 
 ### Fixed
 

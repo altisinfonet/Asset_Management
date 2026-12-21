@@ -10,7 +10,7 @@ listed; the full release notes are [`../VERSION.md`](../VERSION.md).
 The product is in beta (version `0.x`). Until the first stable release the policy is applied from the **0.5.5**
 release on; earlier entries are listed for completeness.
 
-## Unreleased (in 0.8.8) - Settings in the operator console; the public settings
+## 0.8.8 - 2026-12-21 - Settings in the operator console; the public settings
 
 398 operations (12 added). Additive.
 

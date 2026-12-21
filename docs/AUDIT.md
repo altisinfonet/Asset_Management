@@ -7065,7 +7065,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   ready 47.1 s after the loss.
 - **Not tested:** both uses in one real R2 bucket (locally the files and the backups are two MinIO servers).
 
-### B.136 The operator console's sections in a side panel - 2026-12-21 (unreleased, in 0.8.8)
+### B.136 The operator console's sections in a side panel - 2026-12-21 (released in 0.8.8)
 
 - **Change** (founder request): `operator-shell.tsx` uses the app's `SidebarNav`, `SidebarCollapseButton` and `Drawer`
   with its own sections (`components/operator/operator-nav.ts`); addresses, permissions and the API are unchanged.
@@ -7073,7 +7073,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   kept after a reload, the phone's drawer closes on a choice, axe): 3 runs, all passed. The other browser tests that use
   the console: 116 passed. Web unit tests 1731 passed; typecheck, lint, i18n, RTL and parity checks OK.
 
-### B.137 Settings in the operator console, step 1: Email, Branding, General - 2026-12-21 (unreleased, in 0.8.8)
+### B.137 Settings in the operator console, step 1: Email, Branding, General - 2026-12-21 (released in 0.8.8)
 
 - **Change** (ED-101, design approved 2026-12-21): the console's Settings override the server's environment for the mail
   account and sender, the support address, public sign-up, the company on invoices and the Google and Microsoft keys, and
@@ -7106,7 +7106,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
   process with `APP_ROLE=scheduler`, both fail with "the identity pool is not configured on this process"; with
   `APP_ROLE=api` both work. The tests run them in the api role, so they did not notice. Fixed in B.139.
 
-### B.138 The npm package is named `@axemtra/api-client` - 2026-12-21 (unreleased, in 0.8.8)
+### B.138 The npm package is named `@axemtra/api-client` - 2026-12-21 (released in 0.8.8)
 
 - **Change** (founder decision, ED-76 amendment): the API client's name in its `package.json`, the web and phone apps'
   imports, the lockfile and the current docs. The phone's integration test configuration picks packages to transform by
@@ -7117,7 +7117,7 @@ Four small items the founder approved (B.125 and B.126 are parallel changes). Br
 - **Not tested:** the phone's live integration tests (they need a running API; only the changed pattern was checked), a
   real publish, and whether the npm organisation name `axemtra` is free (no public package uses it on 2026-12-21).
 
-### B.139 The scheduler's billing jobs run in the scheduler; the name stays next to the logo - 2026-12-21 (unreleased, in 0.8.8)
+### B.139 The scheduler's billing jobs run in the scheduler; the name stays next to the logo - 2026-12-21 (released in 0.8.8)
 
 - **Defect** (since 0.7.0, found while building B.137): `billing.renewals` and `billing.unfinished-signups` run in the
   scheduler, but `identity.module.ts` opened the sign-in pool in the api only. Every run failed: no renewal charged, no

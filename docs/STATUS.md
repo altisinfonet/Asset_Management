@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-21 (unreleased, in 0.8.8: **renewals fixed on the scheduler** (AUDIT B.139); **Settings in the operator console** (Email, Branding, General; ED-101, AUDIT B.137) and **the operator console's side panel** (AUDIT B.136); v0.8.7 released 2026-12-21: **one R2 bucket** for the files and the database backups (ED-97 amended, AUDIT B.135); **the product name is Axemtra, the domain axemtra.com, the store id `com.axemtra.app`** (founder decisions 2026-12-18, ED-100, AUDIT B.134; Trackora, chosen the same morning (B.133), was superseded the same day before any release; trademark search, domain ownership and DNS still to do); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
+_Last updated: 2026-12-21 (v0.8.8 released 2026-12-21: **renewals fixed on the scheduler** (AUDIT B.139); **Settings in the operator console** (Email, Branding, General; ED-101, AUDIT B.137) and **the operator console's side panel** (AUDIT B.136); v0.8.7 released 2026-12-21: **one R2 bucket** for the files and the database backups (ED-97 amended, AUDIT B.135); **the product name is Axemtra, the domain axemtra.com, the store id `com.axemtra.app`** (founder decisions 2026-12-18, ED-100, AUDIT B.134; Trackora, chosen the same morning (B.133), was superseded the same day before any release; trademark search, domain ownership and DNS still to do); **Sign in with Google and Sign in with Microsoft** (ED-98, AUDIT B.130; off until the founder registers the two apps); **Stripe as a payment provider for customers outside India** (founder decisions 2026-12-18, ED-99, AUDIT B.132, migration 0990; built without a Stripe account against a fake Stripe server): next to Paddle, never in India and never INR; Stripe Billing renews, **we stay the seller with our own invoice for every payment** (an export of services) and our credit note for every refund; Stripe Tax optional and shown apart on our invoice; the account, test-mode check, Stripe Tax and the accountant's questions are with the founder (FOUNDER-TODO); v0.8.6 released 2026-12-18: **a signed-in person's new organisation carries their Terms acceptance, or asks again** (AUDIT B.129, founder decision 2026-12-18); AUDIT B.127: **a main site (head office) per organisation**,
 preselected for new assets on the web and the phone (migration 0960); the operator console's **Prices checks** (yearly
 against monthly, the plan ladder, a currency out of line at approximate rates; never blocking), a searchable **country
 picker** for the currency exceptions, and an **"Already added"** note in Add provider; the website's headline and
@@ -8,7 +8,7 @@ wording without "small"; **invited people agree to the Terms of Service and the 
 one-screen summary._
 
 Related pages: [PLAN-OVERVIEW.md](PLAN-OVERVIEW.md) (the whole plan, which feature comes when) · [FEATURES.md](FEATURES.md) (every feature and its state) · [API.md](API.md) (API reference) ·
-[VERSION.md](VERSION.md) (version history, current 0.8.7) · [AUDIT.md](AUDIT.md) (quality and security audit record).
+[VERSION.md](VERSION.md) (version history, current 0.8.8) · [AUDIT.md](AUDIT.md) (quality and security audit record).
 
 Legend: ✅ done · 🟡 in progress / partly done · ⏳ not started · 👤 needs the founder
 
@@ -1121,14 +1121,14 @@ external pen test wait on the founder.
   still to do); the Stripe adapter; moving saved payment methods off a disabled provider; ~~an operator Refund
   action with its credit note~~ **built** (0.7.2, AUDIT B.97).
 
-### Unreleased (in 0.8.8) — renewals and unfinished sign-ups run on the scheduler ✅ (2026-12-21)
+### 0.8.8 — renewals and unfinished sign-ups run on the scheduler ✅ (2026-12-21)
 
 - **Fixed** (AUDIT B.139, ED-61 amended by the founder): the two billing jobs failed every time in the real scheduler
   process, which had no connection for the billing rows. It has one now, required at start; a test runs both jobs in the
   scheduler role. The name Axemtra stays next to an uploaded logo.
 - **Not checked yet:** a renewal with a real payment provider.
 
-### Unreleased (in 0.8.8) — Settings in the operator console, step 1 ✅ (2026-12-21)
+### 0.8.8 — Settings in the operator console, step 1 ✅ (2026-12-21)
 
 - **Done** (ED-101, AUDIT B.137, [operator-console.md](engineering/operator-console.md) section 7c): the tabs Email,
   Branding and General, stored encrypted where secret, read by the api, the worker and the scheduler within about a
@@ -1137,7 +1137,7 @@ external pen test wait on the founder.
   keys entered in the console, a real phone, a native review of the new texts in five languages.
 - **Next:** step 2, Storage (R2 or S3 from the console, with the move of the files), its own design.
 
-### Unreleased (in 0.8.8) — the operator console's side panel ✅ (2026-12-21)
+### 0.8.8 — the operator console's side panel ✅ (2026-12-21)
 
 - **Done** (AUDIT B.136, founder request): the console's eight sections moved from the top row to a side panel like the
   app's; collapsible, a drawer on phones.

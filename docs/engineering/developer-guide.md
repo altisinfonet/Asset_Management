@@ -126,7 +126,7 @@ use another project name and other host ports: `docker compose -p other up -d` w
 | `SERVICE_SETTINGS_REFRESH_SECONDS` | api, worker, scheduler | 0.8.8 (ED-101): how often each process reads the operator console's Settings again (default 20, at most 60). 0 = never read them, the environment alone applies: for tests, refused when `NODE_ENV=production` |
 | `SEED_DEMO_DATA`                       | migrate                | create Acme and Globex after migrating (refused in production)                                            |
 
-**Values the operator console can override** (Settings, ED-101; unreleased, in 0.8.8). The variable is the fallback: it
+**Values the operator console can override** (Settings, ED-101; released in 0.8.8). The variable is the fallback: it
 applies while the console has no value. **Never read these from the config in new code**: ask `ServiceSettings`
 (`apps/api/src/service-settings`), or a change in the console does not reach your code.
 

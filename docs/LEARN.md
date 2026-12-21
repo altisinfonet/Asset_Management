@@ -24,6 +24,7 @@ Lessons so far:
 16. [Stripe next to Paddle: seller or Merchant of Record, and webhook signatures](#16-stripe-next-to-paddle-seller-or-merchant-of-record-and-webhook-signatures)
 17. [Sign in with Google or Microsoft: OAuth, OpenID Connect, PKCE and ID tokens](#17-sign-in-with-google-or-microsoft-oauth-openid-connect-pkce-and-id-tokens)
 18. [Settings you can change while it runs: encrypting them, and testing before switching on](#18-settings-you-can-change-while-it-runs-encrypting-them-and-testing-before-switching-on)
+19. [One program, three processes: why a job can pass its tests and fail on the server](#19-one-program-three-processes-why-a-job-can-pass-its-tests-and-fail-on-the-server)
 
 ---
 

@@ -20,7 +20,7 @@ The exact grants of `app_identity` and of `app_user` in schema `identity` are in
 role audit checks both ways; those of `app_retention` in ED-62 and in `auditRetentionRole` (computed from the catalogue:
 a tenant table created without the retention grant fails `schema:lint`; `app.apply_tenant_conventions` gives it).
 
-**The console's Settings (unreleased, in 0.8.8, ED-101, migration 1000).** `identity.service_setting` (three rows: the
+**The console's Settings (released in 0.8.8, ED-101, migration 1000).** `identity.service_setting` (three rows: the
 settings, the SMTP password and the client secrets as ciphertext): `app_operator` SELECT, UPDATE; `app_user` SELECT of
 `section`, `active`, `version` only (to notice that settings exist, never what they are). `identity.service_image` (the
 logos and icons, append-only): `app_operator` SELECT, INSERT. `app_identity` and `app_retention`: nothing on either. The

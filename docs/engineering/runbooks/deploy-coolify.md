@@ -335,7 +335,7 @@ refuses: found in the local test.)
 - **A deploy that changes only environment variables** still needs Redeploy (containers read them at start). A change
   to `APP_DOMAIN`, `SITE_DOMAIN`, `DOCS_DOMAIN`, `PRODUCT_NAME`, `SUPPORT_EMAIL` or `WEB_SENTRY_DSN` also rebuilds the
   static sites (they are baked in at build time).
-- **Values you can change without a redeploy** (unreleased, in 0.8.8; ED-101): the e-mail account and sender, the support
+- **Values you can change without a redeploy** (released in 0.8.8; ED-101): the e-mail account and sender, the support
   address in the apps and mails, public sign-up, the company on invoices and the Google and Microsoft keys, in the
   operator console > **Settings** ([operator-console.md](../operator-console.md) section 7c). What is set there wins over
   the variable in Coolify: when a changed variable has no effect, look there first. Keep `SMTP_URL` filled in as the way

@@ -475,7 +475,7 @@ API: `GET /v1/operator/organisations/{id}/usage?range=7d`; on `GET /v1/operator/
 the `usage` summary of each item and the sorts `requests_24h`, `errors_24h`, `p95_24h`, `requests_7d`, `errors_7d`,
 `p95_7d`.
 
-## 7c. Settings (ED-101; unreleased, in 0.8.8)
+## 7c. Settings (ED-101; released in 0.8.8)
 
 **Settings** changes values of the whole service that otherwise come from the server's environment. A change works in the
 api, the worker and the scheduler within about a minute, without a restart or a redeploy. A value that is not set here

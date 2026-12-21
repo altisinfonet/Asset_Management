@@ -2166,7 +2166,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   run `01-roles.sql` as the superuser first; runbook `engineering/database-roles.md`). `bootstrapTenant`, `addUser`,
   `seedDemoData` and `seedDemoLogins` take both pools; the CLI's `tenant:create` and `seed` need
   `IDENTITY_DATABASE_URL`. ED-05 is done. No contract change. Tests: AUDIT B.57.
-- **Amendment of 2026-12-21 (founder): the scheduler gets the sign-in pool too** (unreleased, in 0.8.8, AUDIT B.139).
+- **Amendment of 2026-12-21 (founder): the scheduler gets the sign-in pool too** (released in 0.8.8, AUDIT B.139).
   Since ED-85 the billing rows are in schema `identity`, and the renewals and the refund of unfinished sign-ups run in
   the scheduler, which had no pool: both jobs always failed. `IDENTITY_DATABASE_URL` is now required on the api and the
   scheduler; the worker still never gets it. **Why this is acceptable:** the scheduler serves no requests from outside
@@ -3397,7 +3397,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
   changelog (security fixes excepted, as before). Applies from 2026-12-10 to every deprecation announced from then on;
   nothing had been deprecated before. Updated: the contract's `info.description`, the deprecation policy page and the
   developer README, STATUS, the plan (6.11) and the architecture table.
-- **Amendment of 2026-12-21 (founder): the npm package is `@axemtra/api-client`** (unreleased, in 0.8.8), under the npm
+- **Amendment of 2026-12-21 (founder): the npm package is `@axemtra/api-client`** (released in 0.8.8), under the npm
   organisation `axemtra`, not `@assettracker`. It is the only package customers' developers see, and a published name
   cannot be changed. It was never published, so nobody has to switch. The private workspace packages keep the scope
   `@assettracker/*` (ED-100). Still at the Cloud launch, still MIT for this package; `private: true` until then.
@@ -6010,7 +6010,7 @@ Milestone = the milestone in which the decision takes effect (M1 tenancy/identit
 
 - **Context** (founder 2026-12-21: the client wants to manage the logo, the e-mail account and other settings from the
   operator console; design approved the same day,
-  `docs/superpowers/specs/2026-12-21-operator-settings-design.md`; step 1, unreleased, in 0.8.8, AUDIT B.137). Until now
+  `docs/superpowers/specs/2026-12-21-operator-settings-design.md`; step 1, released in 0.8.8, AUDIT B.137). Until now
   every such value was an environment variable read once at start: a change needed Coolify and a redeploy. No product
   name setting (founder) and no storage settings (step 2).
 - **Decision.**
